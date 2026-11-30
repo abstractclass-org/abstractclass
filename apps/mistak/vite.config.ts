@@ -1,10 +1,11 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defaultClientConditions, defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
 
 // Mistak, Tak's site (docs/design/34-tak-site.md), on Hedge School's and Cyanotype's build (apps/cyanotype).
@@ -32,11 +33,21 @@ const userscriptCode = createHash('sha256')
 		.map(f => readFileSync(f, 'utf8')).join('\0'))
 	.digest('hex').slice(0, 12);
 
+// The engine files that the stored results name (src/lib/review/earlierResults.ts), as Cyanotype's: the CPU module and
+// the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored
+// game needs.
+const files = engineFiles(JSON.parse(readFileSync('engine.lock.json', 'utf8')));
+
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
 		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion), __USERSCRIPT_CODE__: JSON.stringify(userscriptCode),
+		__ENGINE_FILES__: JSON.stringify(files),
 	},
+	// ONNX Runtime Web (the GPU worker, which the shared engine session can start) in its form that takes its
+	// WebAssembly from the page, as on Cyanotype (its vite.config.ts says why): its usual form makes the build copy that
+	// file (25.5 MiB) into the site, over Cloudflare Pages' 25 MiB for a file.
+	resolve: { conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions] },
 	plugins: [
 		// A malformed analytics token stops the build.
 		analyticsTokenCheck(),
@@ -52,7 +63,7 @@ export default defineConfig({
 			adapter: adapter({ fallback: '404.html' })
 		})
 	],
-	// The engine's rules worker as a module (@abstractclass/engine/client.ts), as on Cyanotype: it loads the engine's
-	// library by URL.
+	// The engine's workers as modules (@abstractclass/engine/client.ts), as on Cyanotype: they load the engine's library
+	// by URL.
 	worker: { format: 'es' }
 });

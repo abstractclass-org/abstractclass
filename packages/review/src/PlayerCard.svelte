@@ -1,10 +1,11 @@
 <script lang="ts" module>
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import { fmtScore } from "./game.ts";
+  import { fmtScore, type CardText } from "./game.ts";
 
   /** A number of the player's beside the points (the game's second number: Enclosure's area), with its word after
-   *  it and its title. `accent`: it is not the position's, but a line's (the engine's line), in the accent colour. */
-  export interface CardNumber { value: number; word: string; title: string; accent?: boolean }
+   *  it and its title. `accent`: it is not the position's, but a line's (the engine's line), in the accent colour.
+   *  `text`: the card's text in place of the number and its word, where they do not say it (Tak's reserve). */
+  export interface CardNumber { value: number; word: string; title: string; accent?: boolean; text?: CardText }
 
   // The row above the board (design 06), in the review, in its skeleton and in Practice: the classes that set its
   // height, the same in each, so that a skeleton's board has the page's size. Each card has two lines, its name over its
@@ -36,10 +37,11 @@
     name: string;
     tag?: string | null; // a word after the name: the side ("Blue") where the names are not the sides
     points: number; // the points so far
+    word?: string; // the points' word: the game's name of its score ("flats"), "points" by default
     second?: CardNumber | null; // the game's second number (Enclosure's area), or none
     toMove?: boolean; // the player to move: marked as the board marks the last move
   }
-  let { player: p, name, tag = null, points, second = null, toMove = false }: Props = $props();
+  let { player: p, name, tag = null, points, word = "points", second = null, toMove = false }: Props = $props();
 </script>
 
 <div class={[playerBox(p), toMove && "bg-panel-2 shadow-[inset_0_-2px_0_var(--last)]"]}>
@@ -49,11 +51,16 @@
     {#if tag}<span class="text-xs text-muted whitespace-nowrap">{tag}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> points</span>
+    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}</span>
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>
-      <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
-                    title={second.title}>{fmtScore(second.value)}</strong> {second.word}</span>
+      {#if second.text}
+        <span title={second.title}>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
+          class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}>{fmtScore(part)}</strong>{:else}{part}{/if}{/each}</span>
+      {:else}
+        <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
+                      title={second.title}>{fmtScore(second.value)}</strong> {second.word}</span>
+      {/if}
     {/if}
   </span>
 </div>

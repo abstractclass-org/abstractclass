@@ -20,6 +20,8 @@ import type { AreaMark, MapStyle } from "./ownership.ts";
 
 /** The players, in every game (the glossary): Blue moves first, Red second. */
 export const PLAYER_NAME = ["Blue", "Red"] as const;
+/** The players' names as a game gives them (ViewGame `players`): Tak's "White" and "Black". */
+export type PlayerNames = readonly [string, string];
 /** A whole number, with thousands separated. Made once: a formatter is costly to make. */
 export const WHOLE = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 /** A score as the players' cards, the Report and an image's caption show it: whole, with thousands separated. */
@@ -40,23 +42,26 @@ export function smallMargin(m: number): string | undefined {
 export const drawNote = (draw: number | undefined): string | undefined =>
   (draw === undefined ? undefined : `Draw chance ${chancePct(draw)}`);
 /** A result in words: the words that the game gives (GameResult), or by the scores: "A draw", or the winner and the
- *  margin with no unit (the glossary's "Score"): "Blue won by 28.5". `fmtMargin` writes the margin in the game's format
- *  (ViewGame `fmtMargin`). */
-export const resultText = (r: GameResult | ScoreResult, fmtMargin: (m: number) => string): string =>
-  "words" in r ? r.words : r.winner === null ? "A draw" : `${PLAYER_NAME[r.winner]} won by ${fmtMargin(r.margin)}`;
+ *  margin: "Blue won by 28.5", with no unit (the glossary's "Score"), or "White won by 2.5 flats". `fmtMargin` writes
+ *  the margin in the game's format (ViewGame `fmtMargin`), and `names` names the players (ViewGame `players`), Blue and
+ *  Red by default. */
+export const resultText = (r: GameResult | ScoreResult, fmtMargin: (m: number) => string,
+                           names: PlayerNames = PLAYER_NAME): string =>
+  "words" in r ? r.words : r.winner === null ? "A draw" : `${names[r.winner]} won by ${fmtMargin(r.margin)}`;
 /** A game's outcome in words, for each game's `ending`: when the rules ended the game (`overByRules`), the last
  *  position's result, its own or by the scores (finalOf); else as the record says it ended (the record's own words, a
- *  result by the scores, a resignation, a forfeit, or no end yet). `move`: the game's word for a move ("edge"). */
+ *  result by the scores, a resignation, a forfeit, or no end yet). `move`: the game's word for a move ("edge").
+ *  `names`: the players' names, as resultText takes them. */
 export function endingWords(data: FinalData & Pick<ReviewData<GameTypes>, "ending">, overByRules: boolean, move: string,
-                            fmtMargin: (m: number) => string): string {
-  if (overByRules) return resultText(resultAt(finalOf(data)), fmtMargin);
+                            fmtMargin: (m: number) => string, names: PlayerNames = PLAYER_NAME): string {
+  if (overByRules) return resultText(resultAt(finalOf(data)), fmtMargin, names);
   if (data.ending?.own) return data.ending.own.words;
   const result = data.ending?.result ?? "", byScores = resultOfRecord(result), n = data.moves.length;
-  if (byScores) return resultText(byScores, fmtMargin);
+  if (byScores) return resultText(byScores, fmtMargin, names);
   const m = /^([br])\+([RF])$/.exec(result);
   if (!m) return `Unfinished after ${move} ${n}`;
-  const winner: Player = m[1] === "b" ? 0 : 1, loser = PLAYER_NAME[winner === 0 ? 1 : 0];
-  return `${PLAYER_NAME[winner]} won: ${loser} ${m[2] === "R" ? "resigned" : "left the game"} after ${move} ${n}`;
+  const winner: Player = m[1] === "b" ? 0 : 1, loser = names[winner === 0 ? 1 : 0];
+  return `${names[winner]} won: ${loser} ${m[2] === "R" ? "resigned" : "left the game"} after ${move} ${n}`;
 }
 /** The class of a number in a shape or a badge: trimmed to the digits' height (cap height to baseline), so that flex
  *  centring centres the digits in any font. */
@@ -122,6 +127,9 @@ export interface MoveInput<R> {
   rules: R | null;
   readonly pending: unknown; // a move begun (Enclosure: an edge's first point): Escape cancels it
   reset(): void;
+  // Forgets the input's last move, which it may replace (`input`'s `replace`): the board shows a position that the
+  // move did not make (ownMoves.ts). None: the input replaces no move
+  forget?(): void;
 }
 
 /** A candidate on the board: its move, its rank (1: the engine's first choice), and the note shown on hover. */
@@ -195,8 +203,40 @@ export interface SecondNumber<G extends GameTypes> {
   after: string; // its title while a line shows, before "the threat" or "the engine's line": "The area after"
   name: string; // in the chart's note: "Area"
   /** The Advantage chart's line of Blue's number less Red's: its name in the legend, its setting and the setting's
-   *  help, its colour in the legend and its box's colour (classes). */
-  chart: { legend: string; setting: string; help: string; swatch: string; tint: string };
+   *  help, its colour in the legend and its box's colour (classes). None: the chart has no line of it (Tak's
+   *  reserves). */
+  chart?: { legend: string; setting: string; help: string; swatch: string; tint: string };
+  /** The card's text of the number, where one number and `word` do not say it (Tak's reserve: "21 stones, 1 capstone"):
+   *  each player's text now, or after a line's move (`step`), as `of` gives it. `widest`: the widest text of a game,
+   *  which the card's skeleton holds, so that the row keeps its height when the review loads. */
+  card?: { of(position: G["position"], step?: G["step"]): readonly [CardText, CardText] | undefined; widest: CardText };
+}
+
+/** The Advantage chart's lines beside the win chance (its legend, its tip and the display settings): the score's line,
+ *  by the game's name of its score (ScoreName) or as "Score difference", and the second number's line where the game
+ *  gives one (Enclosure's area; Tak's reserves have none). `first`: the name of the player whose lead is above the
+ *  middle. */
+export function advantageLines<G extends GameTypes>(view: { score?: ScoreName<G>; second?: SecondNumber<G>; words: GameWords },
+                                                    first: string) {
+  const score = view.score?.chart ?? {
+    legend: "Score difference", name: "Score", setting: "Score line",
+    help: `Shown when a review opens: the score difference after each ${view.words.move}, above the middle when ${first} leads. Its box under the chart shows or hides it for the moment.`,
+  };
+  return { score, second: view.second?.chart ?? null };
+}
+
+/** A card's text of numbers and words: each number in the card's number style (fmtScore), each word as it is. */
+export type CardText = readonly (number | string)[];
+
+/** The score's name, where the game's score is not points (Tak's flat count): its word after the number in a card, which
+ *  is also the unit of the lead and the margin in the view's texts ("lead White +2.5 flats", the table's "Lead
+ *  (flats)"), and its line on the Advantage chart (the name in the legend, in the chart's tip, the setting and the
+ *  setting's help). `card`: each player's number in a card, where it is not the score with the komi: Tak's flats on
+ *  top, as the board has them. */
+export interface ScoreName<G extends GameTypes> {
+  word: string;
+  chart: { legend: string; name: string; setting: string; help: string };
+  card?(position: G["position"]): readonly [number, number];
 }
 
 /** The game's own layer of the board in the display settings (`key`: its name in the display's layers): before the
@@ -345,8 +385,10 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   noteKeys?: readonly (readonly [string, readonly (readonly string[])[]])[];
 
   // --- The player's own moves
-  /** The player's own moves on the board, which call `play` with a move. */
-  input(play: (move: G["move"]) => void): G["input"];
+  /** The player's own moves on the board, which call `play` with a move, and `replace` with a move that takes the
+   *  place of the one just entered (Tak's piece changed just after it was placed): the view plays it from the position
+   *  before, as a variation where the move replaced is the game's (ownMoves.ts). */
+  input(play: (move: G["move"]) => void, replace: (move: G["move"]) => void): G["input"];
   /** What the move begun needs next, or why a click did nothing, for the status line: null when nothing is begun. */
   inputStatus(input: G["input"], mover: Player): string | null;
   /** The clicks on the board, for the list of keys and clicks: the player's own moves, and the notes. */
@@ -385,6 +427,9 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   // Each move on a line of its own in the move list, the turn's number at its first: moves too long for two to a row
   // (Blueprints', as on Cyanotype's Practice). None: two to a row, as Lichess's
   oneMoveALine?: boolean;
+  // Each turn is one move (Tak's): the status line gives the turn and who plays, with no "move 1 of 1". None: a turn
+  // can hold more moves, and the status line counts them
+  oneMoveATurn?: boolean;
   nameText: string; // the class of a candidate's name in the table: as wide as the widest move's name
   /** Each candidate's name in the table as large as its cell allows, measured: its full size, or smaller where it is
    *  wider than the cell, down to this share of its size, where it is cut. For names whose widths differ much
@@ -406,13 +451,19 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   // --- The players
   /** The number of each player's beside the score. None: the cards show the score alone. */
   second?: SecondNumber<G>;
+  /** The score's name in the cards and on the chart, where it is not points (Tak's flat count). None: "points". */
+  score?: ScoreName<G>;
+  /** The players' names in the view's texts, where they are not Blue and Red (Tak's White and Black). The view's data
+   *  keeps its fields' names (`players.blue`, `blueWin`). */
+  players?: PlayerNames;
 
   // --- The texts
   words: GameWords;
   /** The game's outcome in words. */
   ending(data: ReviewData<G>): string;
-  /** A margin in the game's format, with no unit, for the result's words (resultText): Enclosure's with one decimal,
-   *  "27.5", and Blueprints' whole points, "24", or "24.5" from a half komi. Each takes smallMargin first ("0.03"). */
+  /** A margin in the game's format, for the result's words (resultText): with no unit where the score is points,
+   *  Enclosure's with one decimal, "27.5", and Blueprints' whole points, "24", or "24.5" from a half komi, each after
+   *  smallMargin ("0.03"). With its unit where the score has a name (`score`): Tak's "2.5 flats". */
   fmtMargin(m: number): string;
   /** A move's note in the move list, in one line: its label, and the engine's choice when the move was not it. Its text,
    *  or its parts, where the note names moves that the lists write in glyphs (`NotePart`). `before`: the position

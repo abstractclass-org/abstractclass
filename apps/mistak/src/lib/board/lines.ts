@@ -1,0 +1,93 @@
+// What the review's board draws of moves (docs/design/34-tak-site.md, "The review"): the squares of a move played, the
+// engine's line from the position, the candidates' ranks and the player's notes, in the board's measures (a square is
+// 100 across, Board.svelte). The drawing is the site's own. A placement of the line shows its piece faded on top of the
+// square's stack, as the position before it holds the stack. A stack move shows an arrow from its square to the last
+// square that it drops on, and the pieces that it drops on each square of its path. Each move of the line has its
+// number in a disc at its square's top left corner, as the line's numbers on the two other sites' boards. The site has
+// no rules: a move's parts come from its name (input.ts, partsOf), and the stacks after a move of the line come from
+// the engine, once it has played the move (the line's step).
+import type { Stone, StoneKind } from "../game/tps.ts";
+import { partsOf, squareAlong, type Direction } from "./input.ts";
+import type { Player } from "./position.ts";
+import { placeOf } from "./squares.ts";
+
+/** A move's parts: a placement's square and piece, or a stack move's square, its direction, the pieces that it drops
+ *  on each square, and those squares in order. */
+export type MoveParts =
+  | { kind: "place"; at: number; piece: StoneKind }
+  | { kind: "spread"; from: number; direction: Direction; drops: number[]; path: number[] };
+
+export function moveParts(size: number, name: string): MoveParts {
+  const p = partsOf(size, name);
+  if (!("from" in p)) return { kind: "place", at: p.square, piece: p.piece };
+  const path = p.drops.map((_, i) => squareAlong(size, p.from, p.direction, i + 1));
+  if (path.some(s => s === null)) throw new Error(`a stack move past the board's edge: ${name}`);
+  return { kind: "spread", from: p.from, direction: p.direction, drops: p.drops, path: path as number[] };
+}
+
+/** The squares that a move touches: a placement's square, or a stack move's square and the squares of its path. */
+export const touched = (m: MoveParts): number[] => (m.kind === "place" ? [m.at] : [m.from, ...m.path]);
+/** The square where a move ends: a placement's, or the last square that a stack move drops on. */
+export const endOf = (m: MoveParts): number => (m.kind === "place" ? m.at : m.path.at(-1)!);
+/** The square where a move starts. */
+export const startOf = (m: MoveParts): number => (m.kind === "place" ? m.at : m.from);
+
+/** The stone that a placement puts down: each player's first move places the other player's flat (Tak's rules), so the
+ *  ply decides its owner. `ply`: the plies played before the move. */
+export function placedStone(mover: Player, piece: StoneKind, ply: number): Stone {
+  const owner = ply < 2 ? 1 - mover : mover;
+  return { player: owner === 0 ? 1 : 2, kind: piece };
+}
+
+/** A move of a line as the board draws it. A placement: its square, and the square's stack with the piece on top (the
+ *  board draws the top piece faded). `covers`: the board's position has a stack on that square, which an earlier move of
+ *  the line has moved away (a placement goes on an empty square): the board covers that stack. A stack move: its parts. Each with its number, from 1, its player, and the slot of
+ *  its number on its square (0 for the first number there, 1 for the next). */
+export type LineDrawing = { n: number; player: Player; slot: number } & (
+  | { kind: "place"; at: number; stack: readonly Stone[]; covers: boolean }
+  | { kind: "spread"; from: number; path: number[]; drops: number[] }
+);
+
+/** A line's moves for the board: from the position's stacks and ply, each move by its name, its player, and the stacks
+ *  after it where the engine has played it. A placement's stack is the one after it, else the one before it with the
+ *  piece on top. */
+export function lineDrawing(size: number, squares: readonly (readonly Stone[])[], ply: number,
+                            line: readonly { name: string; player: Player; after?: readonly (readonly Stone[])[] }[]):
+  LineDrawing[] {
+  let before = squares;
+  const slots = new Map<number, number>();
+  return line.map((l, i) => {
+    const m = moveParts(size, l.name), start = startOf(m), slot = slots.get(start) ?? 0;
+    slots.set(start, slot + 1);
+    const out: LineDrawing = m.kind === "place"
+      ? { n: i + 1, player: l.player, slot, kind: "place", at: m.at,
+          stack: l.after?.[m.at] ?? [...before[m.at], placedStone(l.player, m.piece, ply + i)],
+          covers: squares[m.at].length > 0 }
+      : { n: i + 1, player: l.player, slot, kind: "spread", from: m.from, path: m.path, drops: m.drops };
+    if (l.after) before = l.after;
+    return out;
+  });
+}
+
+/** A square's centre on the screen, as the board places it (squares.ts, placeOf). */
+export function centre(size: number, square: number, turned: boolean): [number, number] {
+  const { column, row } = placeOf(size, square, turned);
+  return [column * 100 + 50, row * 100 + 50];
+}
+
+/** An arrow from one point to another, in the board's measures: its shaft, which stops at the head's base, and its
+ *  head, a triangle whose tip is `inset` short of the end. */
+export function arrow(from: readonly [number, number], to: readonly [number, number], head = 26, inset = 8):
+  { shaft: [number, number, number, number]; head: string } {
+  const [x1, y1] = from, dx = to[0] - x1, dy = to[1] - y1, length = Math.hypot(dx, dy) || 1;
+  const ux = dx / length, uy = dy / length, tip: [number, number] = [to[0] - ux * inset, to[1] - uy * inset];
+  const base: [number, number] = [tip[0] - ux * head, tip[1] - uy * head], half = head * 0.55;
+  const left = [base[0] - uy * half, base[1] + ux * half], right = [base[0] + uy * half, base[1] - ux * half];
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return { shaft: [r(x1), r(y1), r(base[0]), r(base[1])],
+           head: [tip, left, right].map(([x, y]) => `${r(x)},${r(y)}`).join(" ") };
+}
+
+/** The place of a number's disc in a square, from the square's top left, by its slot: along the top edge, then along
+ *  the next row down. */
+export const slotPlace = (slot: number): [number, number] => [18 + (slot % 3) * 32, 18 + Math.floor(slot / 3) * 32];

@@ -46,20 +46,23 @@ export function squareAlong(size: number, square: number, direction: Direction, 
   return file < 0 || rank < 0 || file >= size || rank >= size ? null : rank * size + file;
 }
 
+/** One move in the short form: a placement's square and piece, or a stack move. A text that is not one throws. */
+export function partsOf(size: number, move: string): { square: number; piece: StoneKind; move: string } | StackMove {
+  const place = /^([FSC]?)([a-h][1-8])$/.exec(move);
+  if (place) return { square: squareOf(size, place[2]), piece: KINDS[place[1]], move };
+  const spread = /^([1-8]?)([a-h][1-8])([-+<>])([1-8]*)$/.exec(move);
+  if (!spread) throw new Error(`not a move in the short form: ${move}`);
+  const count = Number(spread[1] || 1), drops = spread[4] ? [...spread[4]].map(Number) : [count];
+  return { from: squareOf(size, spread[2]), count, direction: spread[3] as Direction, drops, move };
+}
+
 export function legalOf({ position: { size }, legal }: InputRules): Legal {
   const placements = new Map<number, Map<StoneKind, string>>(), stackMoves: StackMove[] = [];
   for (const move of legal) {
-    const place = /^([FSC]?)([a-h][1-8])$/.exec(move);
-    if (place) {
-      const square = squareOf(size, place[2]);
-      if (!placements.has(square)) placements.set(square, new Map());
-      placements.get(square)!.set(KINDS[place[1]], move);
-      continue;
-    }
-    const spread = /^([1-8]?)([a-h][1-8])([-+<>])([1-8]*)$/.exec(move);
-    if (!spread) throw new Error(`not a move in the short form: ${move}`);
-    const count = Number(spread[1] || 1), drops = spread[4] ? [...spread[4]].map(Number) : [count];
-    stackMoves.push({ from: squareOf(size, spread[2]), count, direction: spread[3] as Direction, drops, move });
+    const parts = partsOf(size, move);
+    if ("from" in parts) { stackMoves.push(parts); continue; }
+    if (!placements.has(parts.square)) placements.set(parts.square, new Map());
+    placements.get(parts.square)!.set(parts.piece, move);
   }
   return { placements, stackMoves };
 }

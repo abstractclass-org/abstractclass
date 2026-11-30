@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Home (design 34, as Hedge School's design 22): what Mistak is, and what is here now. The review, the Analysis board
-  // and Practice come with the engine (design 34, "Before the network"), and each joins this page with its work, as on
-  // Cyanotype's home page. Until a replay of one of the engine's own games comes (design 34, "The pages"), the logo
+  // Home (design 34, as Hedge School's design 22): what Mistak is, and what is here now: the review, with the engine's
+  // test network. The Analysis board and Practice come later (design 34, "Before the network"), and each joins this
+  // page with its work, as on Cyanotype's home page. Until a replay of one of the engine's own games comes (design 34, "The pages"), the logo
   // stands where the board's scene will be. Plain web writing: the page invites.
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Logo from "#lib/brand/Logo.svelte";
@@ -21,7 +21,7 @@
 </script>
 
 <PageMeta title="{SITE_NAME}: learn Tak"
-          description="Learn Tak. Mistak will review the games you play on playtak.com and analyze any line, with an engine that runs in your browser." />
+          description="Learn Tak. Mistak reviews the games you play on playtak.com, with an engine that runs in your browser." />
 <svelte:head>{@html `<script type="application/ld+json">${JSON.stringify(STRUCTURED)}</script>`}</svelte:head>
 
 <main class="box-content max-w-[1040px] mx-auto px-4 pt-8 pb-10 grid gap-12 max-sm:pt-5 max-sm:gap-9">
@@ -32,9 +32,9 @@
       <p class="max-w-[34rem] text-lg max-sm:text-base text-muted text-pretty">Bring the games you play on playtak.com,
         and see where they turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your
         browser.</p>
-      <p class="max-w-[34rem] text-muted text-pretty">We are building {SITE_NAME} now. The review, the Analysis board and
-        practice games against {ENGINE_NAME} come with the engine. You can bring a game now, and see what the site reads
-        in it.</p>
+      <p class="max-w-[34rem] text-muted text-pretty">We are building {SITE_NAME} now. You can review your games today,
+        with an early test version of {ENGINE_NAME}, so its verdicts will change as it learns. The Analysis board and
+        practice games against {ENGINE_NAME} come next.</p>
       <a class="text-ink underline decoration-line underline-offset-4 hover:decoration-accent" href="/review">Review a game you played</a>
       <a class="text-ink underline decoration-line underline-offset-4 hover:decoration-accent" href="/tools">Bring a game from playtak.com in one click</a>
     </div>

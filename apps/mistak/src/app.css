@@ -1,6 +1,10 @@
 @import "tailwindcss";
 /* The sites' shared style: Hedge School's colour tokens, its base styles and its page area (packages/site). */
 @import "@abstractclass/site/site.css";
+/* The review's view and its parts, with their style (packages/review): Tailwind finds their classes there. */
+@import "@abstractclass/review/review.css";
+/* The import page's choice for a tool's game (packages/import): Tailwind finds its classes there. */
+@import "@abstractclass/import/import.css";
 /* The font-mono utility, with its setting of no ligatures (site.css). Mistak's pages hold code only in the prose's
    style for now (prose.ts: `[&_code]:font-mono`), so Tailwind finds no `font-mono` of its own to make. The parts that
    use it come with the board and the review, as on both sites, and the layout test reads the utility's settings as

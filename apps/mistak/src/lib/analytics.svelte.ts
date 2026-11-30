@@ -12,4 +12,4 @@ export const analytics = new Analytics({
   cfToken: import.meta.env.VITE_CF_ANALYTICS_TOKEN, games: undefined, isInternal,
 });
 
-export const { startAnalytics } = analytics;
+export const { startAnalytics, track, trackOnce, engineError, siteError, setVisitor } = analytics;

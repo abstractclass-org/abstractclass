@@ -15,7 +15,7 @@
   import { chartMarks, listed, type Analysis } from "@abstractclass/analysis/model.ts";
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
   import type { BranchNode, MapState, ThreatCost, ThreatState, WallState } from "@abstractclass/analysis/analysis.svelte.ts";
-  import { drawNote, PLAYER_NAME, resultText, smallMargin, WHOLE, type ViewTypes } from "./game.ts";
+  import { advantageLines, drawNote, PLAYER_NAME, resultText, smallMargin, WHOLE, type CardText, type PlayerNames, type ViewTypes } from "./game.ts";
   import { resultAt, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
 
   /** The review in progress: what the engine does now, and the stages as parts of one bar, each with its share of the
@@ -115,9 +115,15 @@
    *  the same. Text that a player follows: strict Simplified Technical English. */
   export const NETWORK_LOADS = "Loading the engine's network…";
   export { reviewSkeleton };
-  /** The game's parts that the skeleton shows (the view's game interface, game.ts): its empty board, and the word of
-   *  the players' second number. */
-  export interface SkeletonParts { EmptyBoard: Component; second?: { word: string }; box?: { form: "fill"; oneColumn: string } }
+  /** The game's parts that the skeleton shows (the view's game interface, game.ts): its empty board, the word of the
+   *  players' second number or its widest card text, the score's word, and the players' names. */
+  export interface SkeletonParts {
+    EmptyBoard: Component;
+    second?: { word: string; card?: { widest: CardText } };
+    score?: { word: string };
+    players?: PlayerNames;
+    box?: { form: "fill"; oneColumn: string };
+  }
 
   /** The skeleton's row above the board sets --strip, as the review's row does (stripHeight): the board's size takes
    *  the row's height from the window's. */
@@ -141,6 +147,7 @@
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
   import { CUSTOM_REVIEW, DEPTHS, REVIEW_PRESETS, TIME_LIMITS, maxWorkers, nearestStep, type EngineSettings, type GpuMode,
            type ReviewDepth } from "@abstractclass/analysis/settings.ts";
+  import { ownMoves } from "./ownMoves.ts";
   import { gpuStatusText, type GpuStatus } from "@abstractclass/analysis/gpu.svelte.ts";
   import { SIDE_BG, SIDE_BORDER, SIDE_TEXT } from "@abstractclass/site/side.ts";
   import AdvantageChart from "./AdvantageChart.svelte";
@@ -247,6 +254,12 @@
   // the board, in the counts and on the chart. A game that numbers its moves apart from its turns has one move a turn:
   // by turn and by move judge the same, so it has no choice ("Review by"), and each move shows its own label.
   const unit = $derived<Unit>(view.numbers ? "edge" : display.judge);
+  // The players' names in the texts: the game's (Tak's White and Black), else Blue and Red (game.ts, PLAYER_NAME).
+  const sideName = $derived(view.players ?? PLAYER_NAME);
+  // The unit after the lead and the margin, where the game names its score (Tak's " flats"), else none.
+  const scoreUnit = $derived(view.score ? ` ${view.score.word}` : "");
+  // The Advantage chart's lines beside the win chance: the score's, and the second number's where the game has one.
+  const chartLines = $derived(advantageLines(view, sideName[0]));
   // Whose moves the review explains ("Review for"): both, or one player. The other's moves show without labels, numbers,
   // notes or the engine's lines, on the board and on the chart too. The counts keep both players.
   // The labels of the player chosen in "Review for". The board labels the moves the player asked for, on both sides.
@@ -428,7 +441,7 @@
   // it, by a little: its cost then has a plus. A symmetric twin is drawn too, with its move's rank and note: it is the
   // same move, and either edge can be played.
   const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
-    const note = rank === 1 ? `${PLAYER_NAME[mover]} wins ${chancePct(moverWin(c.blueWin, mover))}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
+    const note = rank === 1 ? `${sideName[mover]} wins ${chancePct(moverWin(c.blueWin, mover))}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
       : costText(gap, gapPts);
     return [c, ...twins].map(x => ({ move: x.edge, rank, note }));
   }));
@@ -553,7 +566,10 @@
 
   // The player's own moves, always on (Lichess's Analysis board): the puzzles' edge input, on the position's rules from
   // the engine. A move that is the game's goes along the game; another makes a variation.
-  const input = untrack(() => view.input(move => playPath([...path, view.moveName(move)], `own ${view.words.move} played`)));
+  // A move that the input replaces plays from the position before it (ownMoves.ts).
+  const own = untrack(() => ownMoves(view, () => path, target => game?.nodesOf(target) ?? target,
+                                     target => void playPath(target, `own ${view.words.move} played`)));
+  const input = own.input;
   // A move's shape in the lists (the game's `Shape`), read once: a component read from `view` in the markup is made
   // anew for each move, with effects of its own.
   const Shape = untrack(() => view.Shape);
@@ -563,7 +579,7 @@
   const knownRules = new Map<string, G["rules"]>();
   $effect(() => {
     const key = here, end = over;
-    input.reset();
+    own.shown(key);
     input.rules = null;
     if (end || !game) return;
     const known = knownRules.get(key);
@@ -930,7 +946,7 @@
     if (display.mapStyle === "change")
       return { lead: mapPlace ? `${mapPlace}, forecast vs board:` : "Forecast vs board:",
                marks: [{ kind: "close", text: view.map?.close ?? "" }, { kind: "lose", text: view.map?.lose ?? "" }] };
-    const mover = diffBase?.mover ?? 0, name = PLAYER_NAME[mover];
+    const mover = diffBase?.mover ?? 0, name = sideName[mover];
     return { lead: `${mapPlace}:`, marks: [{ kind: "fall", text: `fell for ${name}` }, { kind: "rise", text: `rose for ${name}` }] };
   });
   // The map's work, always in the legend's slot while the map is on (design 30): for a line, how many of its positions
@@ -1020,6 +1036,9 @@
   const lineStep = $derived(drawnLine ? stepsNow?.[drawnLine.length - 1] : undefined);
   const lineSeconds = $derived(lineStep && view.second ? view.second.of(position, lineStep) ?? null : null);
   const seconds = $derived(lineSeconds ?? view.second?.of(position));
+  // The cards' texts of the second number, where the game gives them (Tak's reserves), as the numbers above.
+  const lineCards = $derived(lineStep && view.second?.card ? view.second.card.of(position, lineStep) ?? null : null);
+  const cards = $derived(lineCards ?? view.second?.card?.of(position));
 
   // The table: every candidate, in the engine's order, in a box of TABLE_ROWS rows that scrolls. The rows on the board
   // have their number in a badge, as the board draws it.
@@ -1634,11 +1653,11 @@
   const rows = $derived(moveRows(view, R)); // the move list's
   const difficultyBars = $derived((unit === "turn"
     ? R.turns.map(t => ({ from: t.start, to: t.end, c: t.complexity, hard: t.hard, player: t.player,
-                          title: `${t.number}. ${PLAYER_NAME[t.player]} to play`, played: t.edges.map(e => view.notation(e)).join(" ") }))
+                          title: `${t.number}. ${sideName[t.player]} to play`, played: t.edges.map(e => view.notation(e)).join(" ") }))
     : R.edges.map(e => {
         const t = R.turnOf[e.index], k = e.index - t.start, own = ownNumber(e.index);
         return { from: e.index, to: e.index + 1, c: e.complexity, hard: e.hard, player: e.player, played: view.notation(e),
-                 title: `${own ? turnText(own) : `${t.number}.`} ${PLAYER_NAME[e.player]} to play${t.edges.length > 1 ? `, ${view.words.move} ${k + 1}` : ""}` };
+                 title: `${own ? turnText(own) : `${t.number}.`} ${sideName[e.player]} to play${t.edges.length > 1 ? `, ${view.words.move} ${k + 1}` : ""}` };
       }))
     .flatMap(({ player, c, played, ...b }) => (c !== undefined && forSide(player)
       ? [{ ...b, c, details: [`Played ${played}`, ...(b.hard ? [HARD_NOTE] : [])] }] : [])));
@@ -1654,17 +1673,19 @@
     // The position's own turn, in a variation and on the board: the turn as in the game.
     const turnHere = () => {
       const t = moveFrom(path), k = t.first ? 1 : 2;
-      return `Turn ${numberFrom(path).turn} · ${PLAYER_NAME[mover]} to play, ${view.words.move} ${k} of ${k - 1 + view.movesLeft(position)}`;
+      return `Turn ${numberFrom(path).turn} · ${sideName[mover]} to play${
+        view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${k - 1 + view.movesLeft(position)}`}`;
     };
     if (mainAt === null) return `A variation from ${view.words.move} ${pos + 1} · ${over ? "Game over" : turnHere()}`; // where it leaves the game
     if (board) {
-      if (over) return `Game over · ${resultText(resultAt(position), view.fmtMargin)}`;
+      if (over) return `Game over · ${resultText(resultAt(position), view.fmtMargin, sideName)}`;
       return `${view.words.Move} ${(position.count ?? path.length) + 1} · ${turnHere()}`;
     }
     if (pos === last) return R.endedByRules ? `Game over · ${ending}` : `The record ends here · ${ending}`;
     const t = R.turnOf[pos];
     const k = t.edges.findIndex(e => e.index === pos) + 1;
-    return `${view.words.Move} ${pos + 1} of ${last} · Turn ${ownNumber(pos)?.turn ?? t.number} · ${PLAYER_NAME[mover]} to play, ${view.words.move} ${k} of ${t.edges.length}`;
+    return `${view.words.Move} ${pos + 1} of ${last} · Turn ${ownNumber(pos)?.turn ?? t.number} · ${sideName[mover]} to play${
+      view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${t.edges.length}`}`;
   });
   const statusLine = $derived(
     branchPreview ? `Variation preview: ${branchPreview.edges.length} ${branchPreview.edges.length > 1 ? view.words.moves : view.words.move}, numbered from ${
@@ -1698,14 +1719,14 @@
   // (Go writes "B+3.5"). Even: "even" in a sentence, "0" among numbers. In short, from 1,000 on: "Red +1.2k".
   const sideText = (blue: number, digits = 0, even = "even") => {
     const v = Number(Math.abs(blue).toFixed(digits));
-    return v === 0 ? even : `${PLAYER_NAME[blue > 0 ? 0 : 1]} +${(digits ? ONE_DIGIT : WHOLE).format(v)}`;
+    return v === 0 ? even : `${sideName[blue > 0 ? 0 : 1]} +${(digits ? ONE_DIGIT : WHOLE).format(v)}`;
   };
   // A game's result in the same form, with one decimal, by the rule for a draw (resultOfScores): `even` for a draw, and
   // a win that one decimal writes as 0.0 with more decimals, "Red +0.03" (smallMargin). The game's own result has no
   // margin: its words.
   const resultSide = (r: GameResult | ScoreResult, even = "even") => {
     if ("words" in r) return r.words;
-    return r.winner === null ? even : `${PLAYER_NAME[r.winner]} +${smallMargin(r.margin) ?? ONE_DIGIT.format(r.margin)}`;
+    return r.winner === null ? even : `${sideName[r.winner]} +${smallMargin(r.margin) ?? ONE_DIGIT.format(r.margin)}`;
   };
   // The position whose number is the game's result: the end of a game that the rules ended (the model's rule,
   // R.endedByRules). The end of a record that ends before is not: its number is the engine's lead.
@@ -1721,10 +1742,10 @@
   const leadOrResult = (i: number) => {
     if (isResult(i)) return `Result: ${resultSide(resultAt(finalOf(R.data)))}`;
     const s = R.blueScore[i];
-    return s === undefined ? undefined : `Lead: ${sideText(s, 1)}`;
+    return s === undefined ? undefined : `Lead: ${sideText(s, 1)}${scoreUnit}`;
   };
   const sideShort = (blue: number) =>
-    Math.abs(blue) >= 999.5 ? `${PLAYER_NAME[blue > 0 ? 0 : 1]} +${shortPoints(Math.abs(blue))}` : sideText(blue, 0, "0");
+    Math.abs(blue) >= 999.5 ? `${sideName[blue > 0 ? 0 : 1]} +${shortPoints(Math.abs(blue))}` : sideText(blue, 0, "0");
   // The chart's hover, as Lichess's: the move that led to the position and its label, then one number. The number is
   // the engine's lead, which KaTrain's graph plots (B+n) and from which the loss in the lead comes, or the game's
   // result after its last move when the rules ended it (leadOrResult). Under it, the score and the area of the lines
@@ -1741,8 +1762,8 @@
     // The end of a game that the rules ended is settled (chartSettled): its result never reads as a first estimate.
     const words = leadOrResult(i);
     const value = words === undefined ? "Not analyzed yet" : `${words}${chartSettled[i] ? "" : " · first estimate"}`;
-    const details = [showScore && (!isResult(i) || !!ownResult) && `Score: ${sideText(scoreDiff[i], 1)}`,
-                     showArea && !!view.second && `${view.second.name}: ${sideText(areaDiff[i], 1)}`].filter(d => d !== false);
+    const details = [showScore && (!isResult(i) || !!ownResult) && `${chartLines.score.name}: ${sideText(scoreDiff[i], 1)}`,
+                     showArea && !!chartLines.second && `${view.second!.name}: ${sideText(areaDiff[i], 1)}`].filter(d => d !== false);
     return { title, value, details };
   }
   // The positions whose search has the review's depth (or the book's values), and the end when the rules ended the
@@ -1768,13 +1789,13 @@
   // on, as the area map's note shows it.
   const threatNote = $derived.by((): { text: string; busy: boolean; title?: string } | null => {
     if (!threatState) return null;
-    const name = PLAYER_NAME[mover];
+    const name = sideName[mover];
     if (threatState === "none") return { text: over ? "No threat: the game is over" : "No threat: a pass ends the game", busy: false };
     if (threatState === "unavailable") return { text: "No threat saved: review snapshots do no searches", busy: false };
     if (threatCost) return {
       text: `Threat to ${name}: ${costText(threatCost.win, threatCost.points)}`, busy: false,
       title: `What ${name} loses with a pass: the value now less the value after the pass.`
-        + (threatEdges ? ` ${PLAYER_NAME[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
+        + (threatEdges ? ` ${sideName[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
     };
     if (threatState === "searching") return { text: "Threat: searching", busy: true };
     if (threatState === "waiting") return { text: "Threat: waiting for the engine", busy: true };
@@ -1879,8 +1900,8 @@
 <!-- A player's name, side and score, in the row above the board (PlayerCard), and the game's second number (Enclosure's
      area). While the engine's line shows, the second number after its last drawn move, in the accent colour. -->
 {#snippet player(p: Player)}
-  <PlayerCard player={p} name={p === 0 ? R.data.players.blue : R.data.players.red} tag={board ? null : PLAYER_NAME[p]} points={position.scores[p]}
-              second={view.second && seconds ? { value: seconds[p], word: view.second.word, accent: !!lineSeconds,
+  <PlayerCard player={p} name={p === 0 ? R.data.players.blue : R.data.players.red} tag={board ? null : sideName[p]} points={(view.score?.card?.(position) ?? position.scores)[p]}
+              word={view.score?.word} second={view.second && seconds ? { value: seconds[p], word: view.second.word, accent: !!lineSeconds, text: cards?.[p],
                       title: lineSeconds ? `${view.second.after} ${threatShown ? "the threat" : "the engine's line"}` : view.second.title } : null}
               toMove={!over && mover === p} />
 {/snippet}
@@ -1906,11 +1927,11 @@
         <span class="inline-flex items-center gap-1"><span class="inline-block size-2.5 bg-ink"></span> Hard position</span>
         <span class="inline-flex items-center gap-1"><span class="inline-block size-2.5 bg-muted/50"></span> Easier</span>
       {:else}
-        <span class="inline-flex items-center gap-1"><span class="inline-block w-[1.2em] h-0.5 bg-ink"></span> Win chance for {PLAYER_NAME[0]}</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-[1.2em] h-0.5 bg-ink"></span> Win chance for {sideName[0]}</span>
         {#if chartRough}<span class="inline-flex items-center gap-1" title="Refined as the review runs">
           <span class="inline-block w-[1.2em] h-0.5 flex-none bg-ink opacity-35"></span> Win chance, first estimate</span>{/if}
-        {@render lineBox("Score difference", "bg-score", "accent-score", () => showScore, v => (showScore = v))}
-        {#if view.second}{@render lineBox(view.second.chart.legend, view.second.chart.swatch, view.second.chart.tint, () => showArea, v => (showArea = v))}{/if}
+        {@render lineBox(chartLines.score.legend, "bg-score", "accent-score", () => showScore, v => (showScore = v))}
+        {#if chartLines.second}{@render lineBox(chartLines.second.legend, chartLines.second.swatch, chartLines.second.tint, () => showArea, v => (showArea = v))}{/if}
       {/if}
     </p>
   </div>
@@ -1918,7 +1939,7 @@
     {#if chart === "difficulty"}
       <DifficultyChart positions={gamePositions.length} current={pos} onjump={i => { used("chart jump"); go(i); }} dots={chartDots} bars={difficultyBars} />
     {:else}
-    <AdvantageChart blueWin={R.blueWin} {scoreDiff} {areaDiff} current={pos} {showScore} showArea={showArea && !!view.second}
+    <AdvantageChart blueWin={R.blueWin} {scoreDiff} {areaDiff} current={pos} {showScore} showArea={showArea && !!chartLines.second}
            tip={chartTip} settled={chartSettled} onjump={i => { used("chart jump"); go(i); }} dots={chartDots}
            points={unit === "turn" ? [0, ...R.turns.map(t => t.end)] : undefined} />
     {/if}
@@ -1949,8 +1970,8 @@
     <thead>
       <tr class="[&>th]:pb-1 [&>th+th]:pl-3 [&>th]:font-semibold [&>th]:text-right [&>th]:whitespace-nowrap">
         <th></th>
-        <th><Swatch player={0} /> {PLAYER_NAME[0]}</th>
-        <th><Swatch player={1} /> {PLAYER_NAME[1]}</th>
+        <th><Swatch player={0} /> {sideName[0]}</th>
+        <th><Swatch player={1} /> {sideName[1]}</th>
       </tr>
     </thead>
     <tbody class={["[&_td]:py-0.5 [&_td]:border-t [&_td]:border-line [&_td+td]:w-px [&_td+td]:pl-3 [&_td+td]:text-right",
@@ -2045,7 +2066,8 @@
               title={movesOpen ? "Make the column narrow again" : `Show the ${view.words.moves} in full`}
               onmousedown={e => e.preventDefault()} onclick={() => (movesOpen = !movesOpen)}>{view.words.Move}<span
               aria-hidden="true">{movesOpen ? "‹" : "›"}</span></button>{:else}{view.words.Move}{/if}</th>
-        <th>{PLAYER_NAME[mover]} wins</th><th>Lead</th>{#if drawColumn}<th>Draw</th>{/if}
+        <!-- Each title gives the heading in full where its column cuts it ("White wins", "Lead (flats)") -->
+        <th title="{sideName[mover]} wins">{sideName[mover]} wins</th><th title="Lead{scoreUnit && ` (${view.score?.word})`}">Lead{scoreUnit && ` (${view.score?.word})`}</th>{#if drawColumn}<th>Draw</th>{/if}
         <th>Visits</th>
       </tr>
     </thead>
@@ -2637,7 +2659,7 @@
       {/if}
       {#if !board}<!-- the board's labels are the moves asked for, on both sides -->
         {@render choice("Review for", "Both players, or one: the quality labels, numbers, notes and the engine's lines of that player's moves. The counts keep both.",
-          [["both", "Both"], ["blue", PLAYER_NAME[0]], ["red", PLAYER_NAME[1]]], () => display.reviewFor, v => (display.reviewFor = v as Display["reviewFor"]))}
+          [["both", "Both"], ["blue", sideName[0]], ["red", sideName[1]]], () => display.reviewFor, v => (display.reviewFor = v as Display["reviewFor"]))}
       {/if}
       <h3 class={SETTINGS_HEAD}>Board</h3>
       {@render choice("Win chance", "A bar above the board, or a gauge beside it.",
@@ -2703,10 +2725,10 @@
       </div>
       {#if !board}<!-- the board has no chart -->
         <h3 class={SETTINGS_HEAD}>Advantage chart</h3>
-        {@render toggle("Score line", `Shown when a review opens: the score difference after each ${view.words.move}, above the middle when ${PLAYER_NAME[0]} leads. Its box under the chart shows or hides it for the moment.`,
+        {@render toggle(chartLines.score.setting, chartLines.score.help,
           () => display.scoreLine, v => (display.scoreLine = v))}
-        {#if view.second}
-          {@render toggle(view.second.chart.setting, view.second.chart.help, () => display.areaLine, v => (display.areaLine = v))}
+        {#if chartLines.second}
+          {@render toggle(chartLines.second.setting, chartLines.second.help, () => display.areaLine, v => (display.areaLine = v))}
         {/if}
       {/if}
     </div>
@@ -2857,9 +2879,9 @@
     <section class="board-col">
       <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip>
         <div class={stripRow(gauge)}>
-          <PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : PLAYER_NAME[0]} second={parts.second?.word} />
+          <PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.second?.card?.widest ?? parts.second?.word} />
           {#if gauge}<div></div>{:else}<div class="h-[1.15rem] {BONE}"></div>{/if}
-          <PlayerCardSkeleton player={1} name={players.red} tag={board ? null : PLAYER_NAME[1]} second={parts.second?.word} />
+          <PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.second?.card?.widest ?? parts.second?.word} />
         </div>
       </div>
       <div class="flex">
@@ -2926,7 +2948,7 @@
     <div class="flex">
       {#if display.win === "gauge"}
         <ShareBar upright share={blueWin} labels={[chancePct(blueWin), chancePct(1 - blueWin)]}
-                  title={Number.isNaN(blueWin) ? "Win chance: not analyzed yet" : `${PLAYER_NAME[0]}'s win chance ${chancePct(blueWin)}`} note={drawNote(draw)} />
+                  title={Number.isNaN(blueWin) ? "Win chance: not analyzed yet" : `${sideName[0]}'s win chance ${chancePct(blueWin)}`} note={drawNote(draw)} />
       {/if}
       <div class="board-wrap relative rounded overflow-hidden" bind:this={boardWrap}>
         <!-- The game's board (the game's `Board`). While a variation's preview shows, the board is at the row's start,
@@ -3026,15 +3048,15 @@
         {#if threatOn}
           <!-- The threat's values: the position after the pass, as Lichess's engine box shows its threat's evaluation. -->
           {#if threat?.lead !== undefined}
-            If {PLAYER_NAME[mover]} passes: margin
-            <strong class="text-ink">{sideText(threat.margin!, 0, "0")} ± {Math.round(threat.spread!)}</strong>
-            · lead {sideText(threat.lead, 0, "0")}
-          {:else}If {PLAYER_NAME[mover]} passes: not analyzed yet{/if}
+            If {sideName[mover]} passes: margin
+            <strong class="text-ink">{sideText(threat.margin!, 0, "0")} ± {Math.round(threat.spread!)}</strong>{scoreUnit}
+            · lead {sideText(threat.lead, 0, "0")}{scoreUnit}
+          {:else}If {sideName[mover]} passes: not analyzed yet{/if}
         {:else if analysis?.lead !== undefined}
           <!-- Who is ahead, with the side named, as everywhere on the page. -->
           Expected final margin
-          <strong class="text-ink">{sideText(analysis.margin!, 0, "0")} ± {Math.round(analysis.spread!)}</strong>
-          · lead {sideText(analysis.lead, 0, "0")}
+          <strong class="text-ink">{sideText(analysis.margin!, 0, "0")} ± {Math.round(analysis.spread!)}</strong>{scoreUnit}
+          · lead {sideText(analysis.lead, 0, "0")}{scoreUnit}
         {:else if over}
           {position.result ? "Result" : "Final margin"} <strong class="text-ink">{resultSide(resultAt(position), "0")}</strong>
         {:else}{engineNote ?? "Not analyzed yet"}{/if}

@@ -1,0 +1,132 @@
+// Tak's view for the shared review (@abstractclass/review/game.ts, ViewGame; docs/design/34-tak-site.md, "The
+// review"): the game (tak.ts), its board with the review's marks (ReviewBoard.svelte), the move's shape in the lists,
+// the players' names and numbers, the texts and the image. The players are White and Black. The score is the flat
+// count, in flats: the cards show each player's flats on top, and the pieces left in reserve under them, which have no
+// line on the chart. No move sounds yet (abscls-shfz.18.14), no area map, no weak walls and no opening book.
+import type { CardText, ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
+import type { ComponentProps } from "svelte";
+import { imageParts, joinedSvg } from "@abstractclass/review/boardImage.ts";
+import { inputStatus } from "../board/input.ts";
+import { PLAYER_NAMES } from "../board/position.ts";
+import { TakInput } from "../board/takInput.svelte.ts";
+import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts";
+import { ENGINE_NAME, SITE_NAME } from "../site.ts";
+import { loadDisplay, saveDisplay } from "./display.ts";
+import EmptyBoard from "./EmptyBoard.svelte";
+import MoveShape from "./MoveShape.svelte";
+import ReviewBoard, { NOTE_KEYS } from "./ReviewBoard.svelte";
+import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
+import { imageCaption, imageName } from "./takImage.ts";
+
+/** The board's box in one column: the window's width, and the room under the board for the pieces' row. */
+const ONE_COLUMN_HEIGHT = "calc(100vw + 4.5rem)";
+
+/** No moves for the board of an image: it takes none. */
+const STILL = new TakInput(() => {}, () => {});
+
+/** The board's properties for an image: the position, the move that led to it, the line and the notes, with no
+ *  candidates and no labels. */
+export const imageBoard = (b: ImageBoard<Tak>): ComponentProps<typeof ReviewBoard> => ({
+  position: b.position, last: b.last, earlier: [], candidates: [], pointed: null, line: b.line.length ? b.line : null,
+  lineShape: "circle", preview: null, previewPlayer: 0, marks: [], layers: b.layers, input: STILL, inputOn: false,
+  areaMap: null, areaOf: null, walls: null, notes: b.notes, oncandidate: () => {}, oncandidateclick: () => {},
+  onpointat: () => {}, image: true,
+});
+
+/** The board's drawing for an image: its SVG, in its own proportions (the room over the board for the tallest pile). */
+export const boardSvg = joinedSvg("[data-board-image]", "svg.board");
+
+export const takView: ViewGame<Tak> = {
+  ...tak,
+
+  Board: ReviewBoard,
+  EmptyBoard,
+  box: { form: "fill", oneColumn: ONE_COLUMN_HEIGHT },
+  layers: [],
+  noteKeys: NOTE_KEYS,
+
+  input: (play, replace) => new TakInput(play, replace),
+  inputStatus,
+  clicks: [
+    ["Click an empty square", "Place a flat. Right-click to place a capstone, or a wall where no capstone is left"],
+    ["Click the piece that you just placed", "Change it: a flat to a wall, a wall to a capstone. Right-click to change it the other way"],
+    ["Click a stack that you control", "Pick up as many pieces as you can carry. Right-click to pick up one. Click the stack again to carry one fewer"],
+    ["Click a square next to the stack, then the squares after it", "Drop the lowest piece that you carry. Click the same square again to drop one more there. Right-click to drop all the pieces"],
+    ["Hold Alt and right-click a square, or right-drag to another square", "Highlight the square, or draw an arrow, as a note. Do it again to remove the note. Hold Ctrl or Shift too for another colour (below)"],
+    ["Hold Alt and click the board", "Clear the position's notes"],
+  ],
+
+  notation: played => played.edge ?? "",
+  lineNotation: move => move,
+  Shape: MoveShape,
+  shape: {
+    name: "Pieces",
+    help: "Each move as a small piece or arrow, or its notation. A placement is the piece that it places, in the mover's colour. A stack move is an arrow in its direction. In the engine's line, the board numbers the moves.",
+  },
+  // PTN's moves run from 2 characters (a1) to 9 (6a1>1113, on 6x6 and less): two moves fit a row of the move list
+  moveText: "min-w-[7ch]",
+  engineName: ENGINE_NAME,
+  nameText: "w-[9ch] font-mono",
+  twinWords: "Same position",
+  oneMoveATurn: true,
+
+  movesLeft: () => 1,
+  lineMovers,
+  treeStep: (played, after) => ({ flattened: played.flattened, reserves: after.reserves, flats: after.scores,
+                                  squares: after.squares }),
+
+  second: {
+    of: (p, step) => {
+      const r = step ? step.reserves : p.reserves;
+      return [r[0].stones + r[0].capstones, r[1].stones + r[1].capstones];
+    },
+    word: "in reserve",
+    title: "The pieces left in reserve",
+    after: "The pieces in reserve after",
+    name: "Reserve",
+    card: {
+      of: (p, step) => {
+        const r = step ? step.reserves : p.reserves;
+        const text = (k: 0 | 1): CardText => [r[k].stones, r[k].stones === 1 ? " stone, " : " stones, ", r[k].capstones,
+                                               r[k].capstones === 1 ? " capstone" : " capstones"];
+        return [text(0), text(1)];
+      },
+      widest: [21, " stones, ", 1, " capstone"],
+    },
+  },
+  score: {
+    word: "flats",
+    chart: {
+      legend: "Flat count difference",
+      name: "Flat count",
+      setting: "Flat count line",
+      help: "Shown when a review opens: the difference of the players' flats on top after each move, above the middle when White has more. Its box under the chart shows or hides it for the moment.",
+    },
+    card: p => p.flats,
+  },
+  players: PLAYER_NAMES,
+
+  words: WORDS,
+  ending: endingText,
+  fmtMargin,
+  shortNote,
+  turnShortNote,
+
+  display: { load: loadDisplay, save: saveDisplay },
+
+  networks: {
+    offered: NETWORKS,
+    name: networkName,
+    mb: networkMB,
+    help: board => `The network that ${board ? "searches the positions" : "reviews the game"}. A change ${board ? "searches the positions again" : "reviews the game again"}. A network downloads once, and the browser keeps it.`,
+  },
+
+  image: imageParts({
+    Board: ReviewBoard,
+    props: imageBoard,
+    svg: boardSvg,
+    caption: ({ position }, end, moves) => imageCaption(position, end, moves),
+    name: imageName,
+    site: SITE_NAME,
+  }),
+};

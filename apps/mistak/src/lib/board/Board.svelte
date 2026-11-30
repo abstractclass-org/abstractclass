@@ -7,7 +7,12 @@
   // the board draws them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`)
   // and the square of the move begun (`chosen`). The board is one stop of the Tab key, and the arrow keys, Home and
   // End walk its squares as the screen shows them (squares.ts). Each square says its stack in words. The board tells
-  // the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine).
+  // the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine). A mouse's press
+  // does not give a square the focus, so that a click leaves the arrow keys to the page (the review's steps through the
+  // game): the keyboard comes to the board by the Tab key. With `fill`, the board fits the box that the page gives it
+  // (the review's), else it is as wide as its box. The page draws over the squares with `overlay` (the review's
+  // candidates, lines and notes, ReviewBoard.svelte), in the board's measures.
+  import type { Snippet } from "svelte";
   import { drawStack, LIFT, overhang, raisedLine } from "./pieces.ts";
   import { PLAYER_NAMES, type BoardPosition } from "./position.ts";
   import { fileName, squareAt, squareByKey, squareWords } from "./squares.ts";
@@ -25,8 +30,14 @@
     chosen?: number | null;
     /** The carried pieces: the square that they are over, and how many of its top pieces they are. */
     lifted?: { at: number; count: number } | null;
+    fill?: boolean;
+    overlay?: Snippet;
+    /** The same room right of the board as the rank numbers take on its left: the image of a line, which has no panel
+     *  around the board. */
+    balanced?: boolean;
   }
-  let { position, turned = false, onpoint, onsquare, onaltsquare, targets = [], chosen = null, lifted = null }: Props =
+  let { position, turned = false, onpoint, onsquare, onaltsquare, targets = [], chosen = null, lifted = null, fill = false,
+        overlay, balanced = false }: Props =
     $props();
   const marked = $derived(new Set(targets));
 
@@ -38,8 +49,12 @@
   const room = $derived(overhang(size) + 2);
   const indexes = $derived(Array.from({ length: size }, (_, i) => i));
 
-  let width = $state(0); // the board's width in pixels, 0 before the page has measured it
-  const pixels = $derived(width ? (width / (side + margin + 1)) * 100 : 90); // a square's side
+  // The board's box in pixels, 0 before the page has measured it, and a square's side: the drawing fits the box's width,
+  // and with `fill` its height too
+  let width = $state(0), height = $state(0);
+  const right = $derived(balanced ? margin : 1); // the room right of the board
+  const scale = $derived(Math.min(width / (side + margin + right), fill && height ? height / (side + margin + room) : Infinity));
+  const pixels = $derived(width ? scale * 100 : 90);
 
   let walked = $state(0); // the square that the Tab key comes to
   const current = $derived(walked < size * size ? walked : 0);
@@ -70,8 +85,8 @@
   }
 </script>
 
-<div role="presentation" bind:clientWidth={width} onpointerleave={() => point({ hovered: null })}>
-  <svg class="board" viewBox="{-margin} {-room} {side + margin + 1} {side + margin + room}" role="grid"
+<div role="presentation" class={{ fill }} bind:clientWidth={width} bind:clientHeight={height} onpointerleave={() => point({ hovered: null })}>
+  <svg class="board" viewBox="{-margin} {-room} {side + margin + right} {side + margin + room}" role="grid"
        aria-label="Tak board, {size} by {size}, {PLAYER_NAMES[position.mover]} to move"
        style:--raised="{raisedLine(pixels)}px">
     <!-- The rows from the one farthest away: a pile can reach into the square behind it, and paints over it. -->
@@ -100,6 +115,7 @@
              }}
              onpointerenter={ev => { if (ev.pointerType === "mouse") point({ hovered: square }); }}
              onpointerdown={ev => { pointer = ev.pointerType; point({ held: square }); }}
+             onmousedown={ev => ev.preventDefault()}
              onfocus={() => { walked = square; point({ held: square }); }}
              onblur={() => { if (held === square) point({ held: null }); }}>
             <rect class="square" width="100" height="100" />
@@ -124,6 +140,7 @@
         {/each}
       </g>
     {/each}
+    {#if overlay}<g class="overlay">{@render overlay()}</g>{/if}
     <g class="edge" aria-hidden="true" font-size={letter}>
       {#each indexes as i (i)}
         {@const file = turned ? size - 1 - i : i}
@@ -137,6 +154,9 @@
 <style>
   /* The carried pieces over a tall pile of the row farthest away may reach past the board's top. */
   .board { display: block; width: 100%; height: auto; user-select: none; overflow: visible; }
+  .fill { width: 100%; height: 100%; }
+  .fill .board { height: 100%; }
+  .overlay { pointer-events: none; }
   .square { fill: var(--board-bg); stroke: var(--board-line); stroke-width: 1.5; }
   [role="gridcell"]:focus { outline: none; }
   .focus { fill: none; stroke: none; pointer-events: none; }

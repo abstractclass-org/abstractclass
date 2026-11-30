@@ -4,8 +4,9 @@
   // set no cookies. Its Support Us opens Ko-fi's tip panel, so the page has the sites' part on Ko-fi
   // (@abstractclass/site/KofiPrivacy.svelte). The page says what the site does now. The request to api.playtak.com is
   // the Function's (src/lib/import/playtakProxy.ts), for a playtak game. The request to url.ptn.ninja is the page's own
-  // (src/lib/import/shortLink.ts), for a short PTN Ninja link. The work that adds a stored game adds its part here:
-  // Practice's stored games (design 34, "The pages").
+  // (src/lib/import/shortLink.ts), for a short PTN Ninja link. The review keeps its games in the browser
+  // (src/lib/game/store.ts), and a link that shares a review holds its game (src/lib/game/share.ts). The work that adds
+  // a stored game adds its part here: Practice's stored games (design 34, "The pages").
   import { PROSE } from "@abstractclass/site/prose.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import KofiPrivacy from "@abstractclass/site/KofiPrivacy.svelte";
@@ -17,12 +18,13 @@
 
 <main class={PROSE}>
   <h1>Privacy</h1>
-  <p>{SITE_NAME} has no accounts and no server of its own. Its engine will run in your browser, so your games and their
-    reviews will stay on your computer.</p>
+  <p>{SITE_NAME} has no accounts and no server of its own. The engine runs in your browser, so your games and their
+    reviews stay on your computer.</p>
 
   <h2>What your browser keeps</h2>
-  <p>Your browser keeps your settings and your choices, such as the theme. They stay in this browser on this computer.
-    To delete them, clear this site's data in your browser's settings.</p>
+  <p>Your browser keeps the games that you review, with their reviews and analyses. It also keeps your settings and
+    your choices, such as the theme. They stay in this browser on this computer. To delete them, clear this site's data
+    in your browser's settings.</p>
 
   <h2>Games that you import</h2>
   <ul>
@@ -42,7 +44,11 @@
     <li><strong>Open in PTN Ninja.</strong> This link holds the game in its address. When you open it, ptn.ninja receives
       the game.</li>
   </ul>
-  <p>The site does not keep the games that you import.</p>
+  <p>Your browser keeps the games that you import, as the section above says. The site sends them to no server.</p>
+  <p>A link that shares a review holds the game's record and the moves of your variations, after the <code>#</code>.
+    The record has its tags, such as the players' names. The link also names the engine, the network and the depth of
+    your review. Browsers never send that part of an address to a server. Anyone who has such a link can open what it
+    holds.</p>
 
   <h2>Visits</h2>
   <ul>

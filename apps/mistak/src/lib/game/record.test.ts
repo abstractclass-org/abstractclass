@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { komiLimit } from "./komi.ts";
-import { markFlattenings, moveLabel, openingOf, parseRecord, RecordError, reservesProblem, startOf, takeRecord, turnsOf,
-         writeRecord } from "./record.ts";
+import { markFlattenings, moveLabel, openingOf, parseRecord, playerNames, RecordError, reservesProblem, startOf, takeRecord,
+         turnsOf, writeRecord } from "./record.ts";
 
 const refused = (text: string): [string, number] => {
   try { parseRecord(text); } catch (e) { assert.ok(e instanceof RecordError, String(e)); return [e.message, e.offset]; }
@@ -332,4 +332,9 @@ test("the turns of a record: a turn with one move, and Black's move first from a
                    [{ number: 1, white: "a1", black: "f6" }, { number: 2, white: "b1", black: null }]);
   assert.deepEqual(turnsOf(parseRecord('[TPS "x6/x6/x6/x6/x6/2,x4,1 2 2"]\n\n2. -- b2\n3. c3\n')),
                    [{ number: 2, white: null, black: "b2" }, { number: 3, white: "c3", black: null }]);
+});
+
+test("the players' names: Player1 is White's and Player2 Black's, the colour where a tag is missing or ?", () => {
+  assert.deepEqual(playerNames({ Player1: "Ann Example", Player2: "?" }), { blue: "Ann Example", red: "Black" });
+  assert.deepEqual(playerNames({}), { blue: "White", red: "Black" });
 });

@@ -186,3 +186,10 @@ export function writeRecord({ tags, moves, marked, result }: Pick<GameRecord, "t
     `${number}. ${white ?? "--"}${black === null ? "" : ` ${black}`}`);
   return `${head}\n\n${lines.join("\n")} ${result ?? "*"}\n`;
 }
+
+/** The players' names from the record's tags, `Player1` White's and `Player2` Black's, or the player's colour where a
+ *  tag is missing or "?". The shared parts name the players `blue` (the first player) and `red`. */
+export function playerNames(tags: Record<string, string>): { blue: string; red: string } {
+  const name = (tag: string, side: string) => value(tags, tag) ?? side;
+  return { blue: name("Player1", "White"), red: name("Player2", "Black") };
+}

@@ -1,0 +1,90 @@
+// Checks Tak's game for the shared packages: the position from the engine's fields, the moves' numbers, the flat margin,
+// the record's own results and the game's ending in words. Run: npm test.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { GamePosition } from "../board/described.ts";
+import { emptyBoard } from "../game/tps.ts";
+import { withKomi } from "@abstractclass/analysis/game.ts";
+import { endingText, fmtMargin, lineMovers, numberOf, ownResult, parseMove, positionOf, SIZES, tak,
+         type ReviewData } from "./tak.ts";
+
+/** The engine's fields of a position of 5x5, with the stacks, the flats, the ply and the end that a test gives. */
+const fields = (over: Partial<GamePosition> = {}): GamePosition => ({
+  position: "x5/x5/x5/x5/x5 1 1", size: 5, mover: "white", ply: 0, moveNumber: 1, drawClock: 0, stacks: {},
+  reserves: { white: { stones: 21, capstones: 1 }, black: { stones: 21, capstones: 1 } }, flats: { white: 0, black: 0 },
+  outcome: null, move: null, flattened: null, ...over,
+});
+
+test("a position: the flat counts are the scores, the plies the count, with the reserves and the mover", () => {
+  const p = positionOf(fields({ mover: "black", ply: 3, flats: { white: 2, black: 1 }, stacks: { a1: [["white", "flat"]] },
+                                reserves: { white: { stones: 19, capstones: 1 }, black: { stones: 20, capstones: 0 } } }));
+  assert.deepEqual([p.player, p.count, p.scores, p.over, p.result], [1, 3, [2, 1], false, undefined]);
+  assert.deepEqual(p.reserves, [{ stones: 19, capstones: 1 }, { stones: 20, capstones: 0 }]);
+  assert.equal(p.squares[0].length, 1);
+  // The komi that the analysis adds goes to the scores only: the cards and the image show the flats on top
+  const komi = withKomi(p, 2);
+  assert.deepEqual([komi.scores, komi.flats], [[2, 3], [2, 1]]);
+});
+
+test("a road and the 50-ply rule give the position's own result; a flat ending is a result by the scores", () => {
+  const road = positionOf(fields({ outcome: { winner: "black", kind: "road win", result: "0-R" } }));
+  assert.deepEqual([road.over, road.result], [true, { winner: 1, words: "Black won by a road" }]);
+  const clock = positionOf(fields({ outcome: { winner: null, kind: "50-ply draw", result: "1/2-1/2" } }));
+  assert.deepEqual(clock.result, { winner: null, words: "A draw by the 50-ply rule" });
+  for (const kind of ["flat win", "flat tie"] as const) {
+    const flat = positionOf(fields({ outcome: { winner: kind === "flat win" ? "white" : null, kind, result: "F-0" } }));
+    assert.deepEqual([flat.over, flat.result], [true, undefined]);
+  }
+});
+
+test("the notation's numbers: White's and Black's move after it share one", () => {
+  assert.deepEqual([0, 1, 2, 22, 23].map(numberOf), [{ turn: 1, first: true }, { turn: 1, first: false },
+    { turn: 2, first: true }, { turn: 12, first: true }, { turn: 12, first: false }]);
+  assert.deepEqual(lineMovers({ player: 1 }, 3), [1, 0, 1]);
+});
+
+test("the sizes keep their own empty boards, so that 5x5's and 6x6's stored results stay apart", () => {
+  assert.deepEqual(SIZES, [{ name: "5x5", start: emptyBoard(5) }, { name: "6x6", start: emptyBoard(6) }]);
+  assert.notEqual(SIZES[0].start, SIZES[1].start);
+  assert.equal(tak.sizes, SIZES);
+});
+
+test("a move's name is its one spelling", () => {
+  assert.deepEqual(["a1", "Fa1", "1a1>1", "3c3>12*", "Cc4'"].map(parseMove), ["a1", "a1", "a1>", "3c3>12", "Cc4"]);
+  assert.throws(() => parseMove("a1→"), /arrow/);
+});
+
+test("the flat margin with its unit, on the half-flat grid", () => {
+  assert.deepEqual([2, 1, 1.5, 0.5, 15].map(fmtMargin), ["2 flats", "1 flat", "1.5 flats", "0.5 flats", "15 flats"]);
+});
+
+test("the record's own results: a road, the flat count, a resignation or time, a draw; none for *", () => {
+  assert.deepEqual(ownResult("R-0"), { winner: 0, words: "White won by a road" });
+  assert.deepEqual(ownResult("0-F"), { winner: 1, words: "Black won by the flat count" });
+  assert.deepEqual(ownResult("1-0"), { winner: 0, words: "White won: Black resigned or ran out of time" });
+  assert.deepEqual(ownResult("1/2-1/2"), { winner: null, words: "A draw" });
+  assert.equal(ownResult("*"), undefined);
+  assert.equal(ownResult(null), undefined);
+});
+
+/** A game's data as endingText reads it: its moves, its positions' counts and ends, its final scores and its ending. */
+function data(moves: number, last: { over: boolean; result?: { winner: 0 | 1 | null; words: string } },
+              scores: [number, number], result: string | null, start = 0): ReviewData {
+  const positions = Array.from({ length: moves + 1 }, (_, i) => ({ count: start + i, over: false, ...(i === moves ? last : {}) }));
+  return { moves: Array(moves).fill("a1"), positions, result: { blue: scores[0], red: scores[1] },
+           ending: { result, own: ownResult(result) } } as unknown as ReviewData;
+}
+
+test("the ending: the rules' result, the flat count with the komi, the record's own, or an unfinished game (*)", () => {
+  assert.equal(endingText(data(30, { over: true, result: { winner: 0, words: "White won by a road" } }, [9, 8], "R-0")),
+               "White won by a road");
+  // A flat win: 12 flats to 10, with a komi of 2.5 for Black
+  assert.equal(endingText(data(50, { over: true }, [12, 12.5], "0-F")), "Black won by 0.5 flats");
+  assert.equal(endingText(data(50, { over: true }, [12, 12], "1/2-1/2")), "A draw");
+  assert.equal(endingText(data(24, { over: false }, [5, 6], "0-1")), "Black won: White resigned or ran out of time");
+  assert.equal(endingText(data(23, { over: false }, [5, 6], "*")), "Unfinished after White's move 12");
+  assert.equal(endingText(data(24, { over: false }, [5, 6], null)), "Unfinished after Black's move 12");
+  // From a set-up start with Black to move at move 7 (13 plies before it)
+  assert.equal(endingText(data(1, { over: false }, [5, 6], "*", 13)), "Unfinished after Black's move 7");
+  assert.equal(endingText(data(0, { over: false }, [0, 0], "*")), "Unfinished: no move played");
+});

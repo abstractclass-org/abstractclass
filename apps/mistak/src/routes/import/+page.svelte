@@ -1,60 +1,127 @@
 <script lang="ts">
-  // The import page (docs/design/34-tak-site.md, item 10; design 22): where a game from outside arrives, after the `#`
-  // (@abstractclass/import's importHash.ts). It takes a playtak game's number (`playtak=`, a parameter that its payload
-  // names), which the site's Function fetches, a game from the tools for playtak's pages (src/lib/import/tools.ts),
-  // with the tool, its version and the position that the page showed, and a record as the other sites take it
-  // (`record=`, from another site's link). The game leaves the address at once, and the visit counts start after that.
-  // The engine's rules check the game first (checked.ts), and refuse a game with a move that they refuse or a false
-  // mark. Until the review exists, a game that the site takes shows its tags and its moves (BroughtGame.svelte), and
-  // nothing is kept. For an out-of-date tool, the page also says how to update it. The page alone goes to the tools
-  // page, as on the two other sites. The texts are strict Simplified Technical English.
+  // The import page (docs/design/34-tak-site.md, item 10; Hedge School's designs 21 and 22, as on Cyanotype): a game
+  // that comes in from outside, after the `#` (@abstractclass/import's importHash.ts). It takes a playtak game's number
+  // (`playtak=`, a parameter that its payload names), which the site's Function fetches, a game from the tools for
+  // playtak's pages (src/lib/import/tools.ts), with the tool, its version and the position that the page showed, and a
+  // record as the other sites take it (`record=`, from another site's link, with a partner's `save=`). The game leaves
+  // the address at once, and the visit counts start after that. The engine's rules then check the record once, with
+  // each move's flattening mark (recordCheck.ts): a record that they refuse shows why, and opens nothing. Else the
+  // player chooses the review or the Analysis board. The review's choice keeps the game in this browser (game/import.ts,
+  // keepChecked, with this page's check), then opens its review by the game's id (openReview). A link (`record=` or
+  // `playtak=`) asks no choice: the page keeps its game, with the partner's save page when `save=` is on a partner's
+  // host (game/partners.ts), and opens its review at once. A partner's page that sends a review that it kept (`from=`)
+  // gets the review's arrival step (PartnerArrival.svelte). A browser that cannot keep the game stays on this page, with
+  // why. The Analysis board opens by its own address with the record, at the position that the game's page showed. For
+  // an out-of-date tool, the page also says how to update it, and counts it. The page counts the import as Hedge
+  // School's does (its design 17): the review's import once the game is kept, by its source, and the board's by the
+  // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
+  // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
   import { onMount } from "svelte";
-  import { goto, replaceState } from "$app/navigation";
-  import { holdsGame } from "@abstractclass/site/addressHash.ts";
+  import { replaceState } from "$app/navigation";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
-  import { readImportHash, staleTool, type FetchHash, type Tool } from "@abstractclass/import/importHash.ts";
+  import { analysisAddress, readImportHash, staleTool, type FetchHash,
+           type Tool } from "@abstractclass/import/importHash.ts";
+  import { holdsGame } from "@abstractclass/site/addressHash.ts";
+  import { openReview } from "@abstractclass/import/openReview.ts";
+  import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
+  import { errorSentence } from "@abstractclass/engine/errors.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
-  import { startAnalytics } from "#lib/analytics.svelte.ts";
-  import BroughtGame from "#lib/import/BroughtGame.svelte";
-  import { checkBrought } from "#lib/import/checked.ts";
+  import { keepChecked } from "#lib/game/import.ts";
+  import { gamePartner } from "#lib/game/partners.ts";
+  import { setGamePartner } from "#lib/game/store.ts";
+  import { playerNames } from "#lib/game/record.ts";
   import { bringPlaytak, bringRecord, type Brought } from "#lib/import/ways.ts";
+  import { checkRecord, type Checked } from "#lib/review/recordCheck.ts";
+  import { startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { toolSource, trackImport, trackImportFailed, type ImportFailure, type ImportSource } from "#lib/game/sources.ts";
   import { SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
+  import PartnerArrival from "#lib/review/PartnerArrival.svelte";
 
-  type Phase = { at: "opening" | "playtak" } | { at: "game"; brought: Brought } | { at: "refused"; why: string };
-  let phase = $state.raw<Phase>({ at: "opening" });
-  let sent = $state.raw<FetchHash | null>(null); // what the address held
-  // The tool, when it is out of date. Mistak's tools always send their version, so a record with no tool (a link's,
-  // which staleTool calls "older") has no tool to update.
-  const stale = $derived.by((): Tool | null => {
-    const old = sent && staleTool(sent, { bookmarklet: String(BOOKMARK_VERSION), userscript: __USERSCRIPT_CODE__ });
-    return old === "older" ? null : old;
-  });
+  const MESSAGE = "box-content max-w-184 mx-auto my-6 px-4 grid gap-4";
+
+  // What the page shows: the fetch of a playtak game, the game while the engine checks it, then the choice with the
+  // check's answer, the review's wait while the game is kept, a partner's kept review, or why the page opens nothing.
+  // `keeping`: the failure came while the page kept the game, not while it read or checked it. `source`: the import's
+  // source, for its events.
+  type Phase = { at: "reading" } | { at: "playtak" } | { at: "partner"; from: string; save: string | null }
+    | { at: "checking"; sent: FetchHash; brought: Brought; source: ImportSource }
+    | { at: "choose"; sent: FetchHash; brought: Brought; source: ImportSource; checked: Checked } | { at: "keeping" }
+    | { at: "failed"; message: string; keeping: boolean };
+  let phase = $state.raw<Phase>({ at: "reading" });
+  let stale = $state<Tool | null>(null); // the tool, when it is out of date
 
   onMount(async () => {
-    if (!holdsGame(location.hash)) return goto("/tools", { replaceState: true });
+    if (!holdsGame(location.hash)) { location.replace("/tools"); return; }
     const hash = location.hash.slice(1);
-    let read: FetchHash | null = null;
-    try { read = readImportHash(hash, "playtak"); } catch { /* the address is not one that the page can read */ }
-    sent = read;
-    if (read?.id != null) phase = { at: "playtak" };
-    await replaceState(location.pathname, {});
+    await replaceState(location.pathname, {}); // async: the address changes only once it resolves
     startAnalytics();
+    // A failure by the step that fails (Hedge School's design 17): the address, then the record, then the rules.
+    let sent: FetchHash, brought: Brought, source: ImportSource = "site_link", failure: ImportFailure = "link";
     try {
-      if (!read) throw new URIError();
-      const brought = read.id === null ? readGame(read) : await bringPlaytak(read.id, fetch);
-      phase = { at: "game", brought: await checkBrought(brought) };
+      sent = readImportHash(hash, "playtak");
+      if (sent.tool) source = toolSource(sent.tool);
+      // A partner's page that sends a kept review (`from=`): the review's arrival step. A shared review (`packed=`)
+      // does not come in here.
+      if (sent.from) { phase = { at: "partner", from: sent.from, save: sent.save }; return; }
+      // Mistak's tools always send their version, so a record with no tool (a link's) has no tool to update.
+      const old = staleTool(sent, { bookmarklet: String(BOOKMARK_VERSION), userscript: __USERSCRIPT_CODE__ });
+      stale = old === "older" ? null : old;
+      if (stale) track("tool_out_of_date", { stale_tool: stale });
+      if (sent.id !== null) {
+        phase = { at: "playtak" };
+        brought = await bringPlaytak(sent.id, fetch);
+      } else {
+        if (!sent.record.trim()) throw new Error(sent.link ? "the link has no record=, which carries the game"
+          : "this link does not hold a game record");
+        failure = "record";
+        brought = bringRecord(sent.record, false);
+      }
     } catch (e) {
-      phase = { at: "refused", why: e instanceof URIError ? "The site cannot read this link." : (e as Error).message };
+      phase = { at: "failed", keeping: false, message: `${SITE_NAME} could not read the game: ${errorSentence(e)}` };
+      trackImportFailed("review", source, failure);
+      return;
     }
+    // A link goes straight to the review: the page says that it imports the game while the rules check it.
+    const linked = sent.link || sent.id !== null;
+    phase = linked ? { at: "keeping" } : { at: "checking", sent, brought, source };
+    const checked = await checkRecord(brought.game);
+    if (checked.problem) {
+      trackImportFailed("review", source, "rejected");
+      phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(checked.problem)}`, keeping: false };
+    } else if (linked) await keepAndReview({ sent, brought, source, checked });
+    else phase = { at: "choose", sent, brought, source, checked };
   });
-  /** The game whose record the address holds. */
-  function readGame({ record }: FetchHash): Brought {
-    if (!record.trim()) throw new Error("This link holds no game.");
-    return bringRecord(record, false);
+
+  // Each choice replaces this page in the history: Back then leads to the page before it.
+  /** The review's choice. */
+  const reviewChosen = () => { if (phase.at === "choose") void keepAndReview(phase); };
+  /** The review: the game kept with this page's check, with its partner's save page when a link names one, then its
+   *  review. The import counts by its source and the game's length, and a failure as rejected (Hedge School's design
+   *  17). A failure says why in Hedge School's words ("… could not import the game:"), then the import's own
+   *  (game/import.ts), in whole sentences. */
+  async function keepAndReview({ sent, brought, source, checked }: Omit<Extract<Phase, { at: "choose" }>, "at">) {
+    phase = { at: "keeping" };
+    try {
+      const id = await keepChecked(brought.text, brought.game, checked);
+      const partner = gamePartner(sent.save);
+      if (partner) await setGamePartner(id, partner);
+      trackImport("review", source, brought.game.moves.length);
+      openReview(id);
+    } catch (e) {
+      phase = { at: "failed", keeping: true, message: `${SITE_NAME} could not import the game: ${errorSentence(e)}` };
+      trackImportFailed("review", source, "rejected");
+    }
   }
-  /** A link with a game opened in this tab: a change of the `#` alone loads nothing. */
-  const linked = () => { if (holdsGame(location.hash)) location.reload(); };
+  /** The Analysis board, by its own address: the board counts the import, by the source that the address names. */
+  const analyzeChosen = (sent: FetchHash, brought: Brought, source: ImportSource) =>
+    location.replace(analysisAddress({ record: brought.text, at: sent.at }, brought.game.moves.length, source));
+  // What each choice does, in strict Simplified Technical English: the player follows it.
+  const REVIEW_TEXT = `The engine examines all the moves of the game. It gives a quality label to each move. ${SITE_NAME} `
+    + "keeps the game in this browser.";
+  const analyzeText = (sent: FetchHash) => `The Analysis board shows ${sent.at === null
+    ? "the position after the last move of the game" : "the position that you saw on playtak.com"}. Make your own `
+    + "moves to examine other lines.";
 
   /** The position that the game's page showed, in words: `at` is the moves before it. PTN numbers two moves a number,
    *  White's first. */
@@ -65,13 +132,16 @@
     return `The playtak.com page showed the position after ${at % 2 === 1 ? "White's" : "Black's"} move `
       + `${Math.ceil(at / 2)}.`;
   }
+  /** A link with a game opened in this tab: a change of the `#` alone loads nothing. */
+  const linkedAgain = () => { if (holdsGame(location.hash)) location.reload(); };
 </script>
 
-<svelte:window onhashchange={linked} />
+<svelte:window onhashchange={linkedAgain} />
 
 <PageMeta title={SITE_NAME} noindex /> <!-- a game that a link carries, nothing to index (design 23) -->
 
-{#snippet notice()}
+<main class={MESSAGE}>
+  <!-- The texts that a player follows, in strict Simplified Technical English. -->
   {#if stale}
     <p class="px-4 py-3 bg-panel border border-accent rounded-lg" role="status">
       {#if stale === "bookmarklet"}Your bookmarklet is an old version. Go to the <a href="/tools">tools page</a>. Drag
@@ -81,28 +151,35 @@
         update.{/if}
     </p>
   {/if}
-{/snippet}
-
-{#if phase.at === "game"}
-  {@const brought = phase.brought}
-  <BroughtGame {brought}>
-    {#snippet note()}
-      {@render notice()}
-      {#if sent?.tool}<p>{shown(sent.at, brought.game.moves.length)}</p>{/if}
-    {/snippet}
-    <a href="/review">Review another game</a>
-  </BroughtGame>
-{:else}
-  <main class="box-content max-w-184 mx-auto my-6 px-4 grid gap-4">
-    {@render notice()}
-    {#if phase.at === "refused"}
-      <h1 class="text-2xl font-bold">The site did not take this game</h1>
-      <p class="[overflow-wrap:anywhere]" role="alert">{phase.why}</p>
-      {#if sent?.tool}<p>The newest bookmarklet and userscript are on the <a href="/tools">tools page</a>.</p>{/if}
-      <p><a href="/review">Review another game</a></p>
-    {:else}
-      <p class="text-muted" role="status">{phase.at === "playtak" ? "Getting the game from playtak…" : `Opening ${SITE_NAME}…`}</p>
-    {/if}
-  </main>
-  <SiteFooter />
-{/if}
+  {#if phase.at === "reading"}
+    <p class="text-muted">Opening the game…</p>
+  {:else if phase.at === "playtak"}
+    <p class="text-muted" role="status">Getting the game from playtak…</p>
+  {:else if phase.at === "keeping"}
+    <p class="text-muted">Importing the game…</p>
+  {:else if phase.at === "partner"}
+    <PartnerArrival from={phase.from} save={phase.save} />
+  {:else if phase.at === "failed"}
+    <p class="text-blunder [overflow-wrap:anywhere]" role="alert">{phase.message}</p>
+    {#if !phase.keeping}<p>The newest bookmarklet and userscript are on the <a href="/tools">tools page</a>.</p>{/if}
+    <p><a href="/review">Review another game</a></p>
+  {:else}
+    {@const { sent, brought, source } = phase}
+    {@const names = playerNames(brought.game.tags)}
+    {@const moves = brought.game.moves.length}
+    <ToolChoice heading={sent.site === "playtak.com" ? "A game from playtak.com" : "A game"}
+                players="{names.blue} against {names.red}" length="{moves} {moves === 1 ? 'move' : 'moves'}"
+                pending={phase.at === "checking" ? "The engine examines the moves of the game…" : undefined}
+                review={{ label: "Review the game", text: REVIEW_TEXT, onclick: reviewChosen }}
+                analyze={{ label: "Analyze on the board", text: analyzeText(sent),
+                           onclick: () => analyzeChosen(sent, brought, source) }}>
+      {#if sent.tool}<p>{shown(sent.at, moves)}</p>{/if}
+    </ToolChoice>
+    <details>
+      <summary class="cursor-pointer">The record</summary>
+      <pre class="mt-2 p-3 bg-panel border border-line rounded font-mono text-sm whitespace-pre-wrap
+                  [overflow-wrap:anywhere]">{brought.text}</pre>
+    </details>
+  {/if}
+</main>
+<SiteFooter />

@@ -28,6 +28,16 @@ test("the caption: the turn and who plays at the line's start, then each score a
   assert.deepEqual(lineCaption(WORDS, { ...start, over: true }, null, 0)[0], "The game is over.");
 });
 
+test("the caption with the game's names of its players and its score (Tak's); without them, Blue, Red and a score", () => {
+  const start = { turn: 3, first: true, player: 1 as const, movesLeft: 1, over: false,
+                  scores: [10, 12] as [number, number], marks: [1, 2] as [number, number] };
+  const tak = { ...WORDS, players: ["White", "Black"] as const, more: () => "",
+                score: (n: { scores: [number, number]; marks: [number, number] }, p: 0 | 1) => `${n.marks[p]} flats` };
+  assert.deepEqual(lineCaption(tak, start, null, 0), ["Turn 3. Black plays one step.", "White has 1 flats. Black has 2 flats."]);
+  assert.deepEqual(lineCaption({ ...WORDS, more: () => "" }, start, null, 0),
+                   ["Turn 3. Red plays one step.", "Blue has a score of 10. Red has a score of 12."]);
+});
+
 test("the file's name: the site's word, where the line starts in the site's word for a move, the line, a GIF's end", () => {
   assert.equal(lineImageName(WORDS, ["a", "b"], 3), "a-site-after-step-2-line-3.png");
   assert.equal(lineImageName(WORDS, [], 1), "a-site-start-line-1.png");
