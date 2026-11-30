@@ -2,9 +2,8 @@
   // A game that the import took, until the review exists (docs/design/34-tak-site.md, "Before the network"): its tags
   // and its moves as the record gives them, the links back (item 10), and one line that the review comes with the
   // engine. It draws no position yet. The result is the rules' when the rules end the game (recordCheck.ts, endOf), and
-  // the record's other result is named beside it. The review page and the
-  // import page show it. `note` says more about how the game came (the import page's, for a tool's game), and
-  // `children` is the way to another game.
+  // the record's other result is named beside it. The review page and the import page show it. `note` says more about
+  // how the game came (the import page's, for a tool's game), and `children` is the way to another game.
   import type { Snippet } from "svelte";
   import { tagValue } from "@abstractclass/record/record.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";

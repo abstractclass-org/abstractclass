@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { parseRecord, takeRecord } from "../game/record.ts";
+import { takeRecord } from "../game/record.ts";
 import { NEEDS_ENGINE, nodeRules } from "./nodeRules.ts";
 import { endOf, engineProblem, recordChecked, startChecked, startProblem } from "./recordCheck.ts";
 
@@ -100,5 +100,4 @@ test("an engine's refusal of a move names the record's move only for the moves' 
                "the rules refuse move 1. x: a1 is not empty");
   assert.equal(engineProblem(new EngineError({ id: "d", error: "move 0: no", field: "position" }), label), "move 0: no");
   assert.equal(engineProblem(new Error("the worker stopped")), "the worker stopped");
-  assert.equal(parseRecord(FIVE + "1. a1").moves.length, 1);
 });

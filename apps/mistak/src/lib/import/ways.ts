@@ -15,7 +15,6 @@ import { SHORT_ID, shortRecord } from "./shortLink.ts";
 export type Way = { way: "playtak"; id: string; linked: boolean } | { way: "short"; id: string }
   | { way: "link" | "pasted"; record: string };
 
-/** A game that came in: its record's text, and the record. */
 /** A game that the import took: its text and its record, and after the check by the rules (checked.ts), the end of the
  *  game by the rules (null while the game goes on by them). */
 export interface Brought { text: string; game: GameRecord; outcome?: Outcome | null }

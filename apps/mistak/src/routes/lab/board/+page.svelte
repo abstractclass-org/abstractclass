@@ -10,7 +10,7 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Board from "#lib/board/Board.svelte";
-  import { boardOf, outcomeWords, PLAYER_OF, type DescribeReply } from "#lib/board/described.ts";
+  import { boardOf, outcomeWords, type DescribeReply } from "#lib/board/described.ts";
   import { FIXTURES, GAME_DATA } from "#lib/board/fixtures.ts";
   import { firstStatus, inputStatus, PIECES, placeable } from "#lib/board/input.ts";
   import { PLAYER_NAMES, positionOf } from "#lib/board/position.ts";
@@ -104,13 +104,17 @@
     }
     history.replaceState(history.state, "", url);
   }
-  function choose() { typed = null; text = ""; moves = []; input.forget(); address(); }
-  function show(ev: SubmitEvent) {
-    ev.preventDefault();
-    typed = text.trim() || null;
+  /** A new start, with no move: the box's TPS, or null for the fixture's. */
+  function begin(tps: string | null) {
+    typed = tps;
+    text = tps ?? "";
     moves = [];
     input.forget();
     address();
+  }
+  function show(ev: SubmitEvent) {
+    ev.preventDefault();
+    begin(text.trim() || null);
   }
   function onkeydown(ev: KeyboardEvent) {
     if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement) return;
@@ -125,7 +129,7 @@
 <main class="mx-auto flex flex-col gap-2 px-4 pt-2 pb-4" style:max-width="max(20rem, 100dvh - var(--site-header) - 10rem)">
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
     <label class="flex min-w-0 items-center gap-2">Position
-      <select class="min-w-0 rounded-md border border-line bg-panel px-2 py-1" bind:value={index} onchange={choose}>
+      <select class="min-w-0 rounded-md border border-line bg-panel px-2 py-1" bind:value={index} onchange={() => begin(null)}>
         {#each FIXTURES as f, i (f.name)}<option value={i}>{f.name}</option>{/each}
       </select>
     </label>

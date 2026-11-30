@@ -40,12 +40,15 @@ export interface GamePosition extends TakPosition { move: string | null; flatten
 
 export const PLAYER_OF: Record<Colour, Player> = { white: 0, black: 1 };
 
+/** A square's index from its name in PTN ("c3"): the files from a, the ranks from 1. */
+export const squareOf = (size: number, name: string): number =>
+  (Number(name.slice(1)) - 1) * size + name.charCodeAt(0) - 97;
+
 /** The board's position of the engine's fields. */
 export function boardOf(p: TakPosition): BoardPosition {
   const squares: Stone[][] = Array.from({ length: p.size * p.size }, () => []);
   for (const [name, pieces] of Object.entries(p.stacks)) {
-    const square = (Number(name.slice(1)) - 1) * p.size + name.charCodeAt(0) - 97;
-    squares[square] = pieces.map(([colour, kind]) => ({ player: colour === "white" ? 1 : 2, kind }));
+    squares[squareOf(p.size, name)] = pieces.map(([colour, kind]) => ({ player: colour === "white" ? 1 : 2, kind }));
   }
   return { size: p.size, squares, flats: [p.flats.white, p.flats.black], mover: PLAYER_OF[p.mover], ply: p.ply };
 }
@@ -54,7 +57,7 @@ export function boardOf(p: TakPosition): BoardPosition {
 export function outcomeWords({ winner, kind, result }: Outcome): string {
   const who = winner === "white" ? "White" : "Black";
   if (kind === "road win") return `${who} wins with a road (${result}).`;
-  if (kind === "flat win") return `${who} wins on flats (${result}).`;
-  if (kind === "flat tie") return `The game is a draw: the flats are equal (${result}).`;
+  if (kind === "flat win") return `${who} wins by the flat count (${result}).`;
+  if (kind === "flat tie") return `The game is a draw: the flat counts are equal (${result}).`;
   return `The game is a draw: 50 plies without a placement or a flattening (${result}).`;
 }

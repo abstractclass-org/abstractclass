@@ -4,8 +4,8 @@
 //   node scripts/release-check.mjs <base URL> [<commit>]
 // The checks, and the commit that each address takes without <commit>, are those that every site shares
 // (@abstractclass/site/release-check.mjs, design 29), with the engine's files of Mistak's engine.lock.json. Its
-// pages.dev address is the project's, which Cloudflare gives when the project is made
-// (docs/hosting.md, section 10, step 1): mistak.pages.dev if that address is free.
+// pages.dev address is the project's, which Cloudflare gives when the project is made (docs/hosting.md, section 10,
+// step 1): mistak.pages.dev if that address is free.
 import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 
 await releaseCheck({

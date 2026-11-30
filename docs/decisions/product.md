@@ -13323,9 +13323,10 @@ own move" and "Where it is", gives the result.
   match ptn ninja. But one question: it seems playtak doesn't have the same input for playing a piece as ptn ninja?"
   tak-coord's reading: the look passes, and the input stays as built. PlayTak's client takes a placement in another
   order. The input does not change for it.
-- **A Result tag that the rules contradict.** When the rules end the game, their result counts, as Hedge School's and
-  Cyanotype's `endOf` count it, and the page names the record's result beside it. The owner did not answer this
-  choice. tak-coord kept the recommendation and told the owner (its comment of 11:41 CST in abscls-shfz.18.11).
+- **A Result tag that the rules contradict.** When the rules end the game, their result counts, as the shared
+  review's `endingWords` (`packages/review/src/game.ts`) counts it on Hedge School and Cyanotype. Mistak's page also
+  names the record's result beside it (`endOf` in `recordCheck.ts`). The owner did not answer this choice. tak-coord
+  kept the recommendation and told the owner (its comment of 11:41 CST in abscls-shfz.18.11).
 - **What the rules check** (`src/lib/review/recordCheck.ts`): the position check of a `TPS` start, the reserve tags
   against the engine's reserve of the size (this replaces the site's own table, `RESERVES` in `record.ts`), each move
   against the legal moves, and each `*` against what its move did. The marks `'` and `"` are read and not checked:

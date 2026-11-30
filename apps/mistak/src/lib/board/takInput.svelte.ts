@@ -7,7 +7,7 @@
 import { untrack } from "svelte";
 import type { MoveInput } from "@abstractclass/review/game.ts";
 import type { StoneKind } from "../game/tps.ts";
-import { carriedOf, choosePiece, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun, type Button,
+import { choosePiece, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun, type Button,
          type Click, type InputRules, type InputState, type InputView, type Placed, type Refusal } from "./input.ts";
 import type { BoardPosition } from "./position.ts";
 
@@ -36,7 +36,6 @@ export class TakInput implements MoveInput<InputRules>, InputView {
   legal = $derived(this.rules ? legalOf(this.rules) : null);
   /** The squares that the next click can go to. */
   targets = $derived<number[]>(this.rules && this.legal ? targetsOf(this.pending, this.rules, this.legal) : []);
-  carried = $derived(carriedOf(this.pending));
 
   /** `play`: a move made. `replace`: a move that takes the place of the last one, the placement just made. */
   constructor(private play: (move: string) => void, private replace: (move: string) => void) {}

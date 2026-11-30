@@ -53,27 +53,28 @@ export function engineProblem(e: unknown, label?: (i: number) => string): string
 /** A record by the engine's rules: what is wrong with it, or null, with each move's flattening and the end of the game
  *  by the rules (null while the game goes on). No flattenings and no end when the rules refuse it. */
 export interface Checked { problem: string | null; flattens: boolean[]; outcome: Outcome | null }
+/** A record that the rules refuse. */
+const refusal = (problem: string): Checked => ({ problem, flattens: [], outcome: null });
 
 /** A record's check: a start that the engine refuses or that no game reaches, a reserve tag that is not the engine's
  *  reserve, a move that the engine refuses, or a mark `*` on a move that flattens no wall. `what` names the start in
  *  the problem's words (Unreached). */
 export async function recordChecked(rules: Rules, record: GameRecord, what: Unreached = "its start"): Promise<Checked> {
-  const refused = (problem: string): Checked => ({ problem, flattens: [], outcome: null });
   try {
     const tps = startOf(record.tags), start = setUpStart(tps), size = tps.split("/").length;
     const first = await rules.describe(takQuery(start, size, []));
     const problem = start ? unreached(first.check, what) : null;
-    if (problem) return refused(problem);
+    if (problem) return refusal(problem);
     const empty = start ? await rules.describe(takQuery(undefined, size, [])) : first;
     const reserve = reservesProblem(record.tags, size, empty.reserves.white);
-    if (reserve) return refused(reserve);
+    if (reserve) return refusal(reserve);
     const positions = await rules.describeGame(takQuery(start, size, record.moves, record.komi));
     const flattens = positions.slice(1).map(p => p.flattened === true);
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);
-    if (wrong >= 0) return refused(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
+    if (wrong >= 0) return refusal(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
   } catch (e) {
-    return refused(engineProblem(e, i => moveLabel(record, i)));
+    return refusal(engineProblem(e, i => moveLabel(record, i)));
   }
 }
 
@@ -118,10 +119,7 @@ async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (prob
 
 /** A record's check (recordChecked) in a rules worker of its own. */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(r, record, what), problem => ({ problem, flattens: [], outcome: null }));
-/** A set-up start's check (startProblem) in a rules worker of its own. */
-export const checkStart = (start: string): Promise<string | null> =>
-  inOwnWorker(r => startProblem(r, start), problem => problem);
+  inOwnWorker(r => recordChecked(r, record, what), refusal);
 
 /** The end of a checked game as the page shows it: the rules' result when the rules end the game, else the record's.
  *  `differs` is the record's own result when the rules give another: the page names both. */

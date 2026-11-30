@@ -155,6 +155,8 @@ test("a click that matches no legal move is refused, and says why", () => {
   const nothing = steps("e5").state;
   assert.deepEqual(nothing, { ...IDLE, refused: "nothing" });
   assert.match(view(nothing)!, /^No move starts on this square\. /);
+  // With a piece chosen, the refusal names that piece: the next empty square takes it
+  assert.match(view(steps("wall", "b3").state)!, / Click an empty square to place a wall, or click a stack /);
   // A square off the path: the move stays, and the page says why
   const off = steps("c3", "d3", "a5").state;
   assert.equal(off.refused, "path");

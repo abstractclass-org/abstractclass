@@ -5,9 +5,9 @@
   // press on a touch screen), and the page's input (takInput.svelte.ts) decides what it does. The page gives the
   // position as the move begun shows it (the pieces dropped so far on their squares), the carried pieces (`lifted`:
   // the board draws them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`)
-  // and the square of the move begun (`chosen`). The board is one stop of the Tab key, and the
-  // arrow keys, Home and End walk its squares as the screen shows them (squares.ts). Each square says its stack in words.
-  // The board tells the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine).
+  // and the square of the move begun (`chosen`). The board is one stop of the Tab key, and the arrow keys, Home and
+  // End walk its squares as the screen shows them (squares.ts). Each square says its stack in words. The board tells
+  // the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine).
   import { drawStack, LIFT, overhang, raisedLine } from "./pieces.ts";
   import { PLAYER_NAMES, type BoardPosition } from "./position.ts";
   import { fileName, squareAt, squareByKey, squareWords } from "./squares.ts";
@@ -86,7 +86,8 @@
           <g role="gridcell" tabindex={square === current ? 0 : -1} data-square={square}
              class={{ input: !!onsquare, target: marked.has(square), chosen: chosen === square }}
              aria-label={squareWords(size, square, stack.slice(0, stack.length - carried))
-               + (chosen === square ? ", chosen" : "") + (carried ? `, ${carried} carried over it` : "")
+               + (chosen === square ? ", chosen" : "")
+               + (carried ? `, ${carried} ${carried === 1 ? "piece" : "pieces"} carried over it` : "")
                + (marked.has(square) ? ", marked" : "")}
              aria-selected={onsquare ? chosen === square : undefined}
              transform="translate({column * 100} {row * 100})"
