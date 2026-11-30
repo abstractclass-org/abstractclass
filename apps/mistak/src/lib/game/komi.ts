@@ -11,6 +11,9 @@ const KOMI_LIMIT: Record<number, number> = { 5: 3, 6: 5 };
 /** The sizes that the network learns. */
 export const TRAINED_SIZES = Object.keys(KOMI_LIMIT).map(Number);
 
+/** The largest komi of any size, in flats: the engine step's komi limit (scripts/engine.mjs). */
+export const MAX_KOMI = Math.max(...Object.values(KOMI_LIMIT));
+
 /** The komi limit at a start, in TPS. No start: the smallest limit, as no size is known. A size that the network does
  *  not learn has no limit: the import refuses the size itself (record.ts, takeRecord). */
 export const komiLimit: Exclude<KomiLimit, number> = start => {

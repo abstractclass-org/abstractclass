@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { EngineError } from "@abstractclass/engine/client.ts";
+import { parseRecord, takeRecord } from "../game/record.ts";
+import { NEEDS_ENGINE, nodeRules } from "./nodeRules.ts";
+import { endOf, engineProblem, recordChecked, startChecked, startProblem } from "./recordCheck.ts";
+
+// A record's check by the engine's rules (recordCheck.ts) on hand-made games of 5x5: a road in 5 turns, a capstone that
+// flattens a wall, a false flattening mark, a move that the rules refuse, a reserve tag that is not the engine's, and
+// set-up starts that the engine refuses or that no game reaches. The engine runs on the CPU in Node from the site's
+// static/engine: without its files, this is skipped.
+const FIVE = '[Size "5"]\n\n';
+/** White's road along the first row: Black places White's first flat at a1 (the swap opening). */
+const ROAD = "1. e5 a1 2. b1 a2 3. c1 a3 4. d1 a4 5. e1";
+
+test("the rules confirm a record, give each flattening and the end of the game", { skip: NEEDS_ENGINE }, async () => {
+  const rules = await nodeRules();
+  const road = await recordChecked(rules, takeRecord(FIVE + ROAD + " R-0"));
+  assert.deepEqual(road, { problem: null, flattens: Array(9).fill(false),
+                           outcome: { winner: "white", kind: "road win", result: "R-0" } });
+  // A capstone onto Black's wall flattens it: the mark is true, and a mark that the record leaves out is no problem
+  const capstone = "1. e5 a1 2. Cb1 Sc1 3. b1>";
+  assert.deepEqual((await recordChecked(rules, takeRecord(FIVE + capstone + "*"))).flattens,
+                   [false, false, false, false, true]);
+  assert.equal((await recordChecked(rules, takeRecord(FIVE + capstone))).problem, null);
+  // The marks ' and " are read and not checked
+  assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5' a1\" 2. b1'' a2"))).problem, null);
+});
+
+test("a false flattening mark refuses the record", { skip: NEEDS_ENGINE }, async () => {
+  const rules = await nodeRules();
+  assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 c1 3. b1<*"))).problem,
+               "move 3. b1<* has the mark *, but the move flattens no wall");
+});
+
+test("a move that the rules refuse names the record's move", { skip: NEEDS_ENGINE }, async () => {
+  const rules = await nodeRules();
+  assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 b1"))).problem,
+               "the rules refuse move 2... b1: b1 is not empty");
+  // After the road, the game is over
+  assert.equal((await recordChecked(rules, takeRecord(FIVE + ROAD + " b2"))).problem,
+               "the rules refuse move 5... b2: the game is over");
+  // From a set-up start, the record numbers its moves from the start's number
+  const black = takeRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 2"]\n\n2... a1');
+  assert.equal((await recordChecked(rules, black)).problem, "the rules refuse move 2... a1: a1 is not empty");
+});
+
+test("the reserve tags must be the engine's reserve of the size", { skip: NEEDS_ENGINE }, async () => {
+  const rules = await nodeRules();
+  const tags = '[Size "5"]\n[Flats "21"]\n[Caps "1"]\n[Flats2 "21"]\n\n';
+  assert.equal((await recordChecked(rules, takeRecord(tags + ROAD))).problem, null);
+  assert.equal((await recordChecked(rules, takeRecord('[Size "6"]\n[Flats "21"]\n\n1. a1'))).problem,
+               "the Flats tag must be 30, each player's stones on 6 × 6: 21");
+  // The size of a TPS tag's board, and the reserve of the empty board, not of the start
+  assert.equal((await recordChecked(rules, takeRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 2"]\n[Caps1 "0"]\n\n2... c1')))
+    .problem, "the Caps1 tag must be 1, each player's capstones on 5 × 5: 0");
+});
+
+test("a record from a TPS gets the position check first", { skip: NEEDS_ENGINE }, async () => {
+  const rules = await nodeRules();
+  // White's capstone in the opening: no game reaches the start, and the move after it is not checked
+  const opening = takeRecord('[TPS "x5/x5/x5/x5/1C,2,x3 1 2"]\n\n2. a1');
+  assert.equal((await recordChecked(rules, opening)).problem, "no game can reach its start. White has no flat stone "
+    + "on the board, but the swap opening places a flat of each colour: no flat becomes a wall or a capstone, and no "
+    + "piece leaves the board.");
+  // A start that the engine cannot hold: its words, then its other reasons
+  const caps = takeRecord('[TPS "1C,1C,x3/x5/x5/x5/2,2,x3 2 5"]\n\n5... c1');
+  assert.equal((await recordChecked(rules, caps)).problem, "White has 2 capstones on the board, more than the 1 that a "
+    + "5x5 game gives each player. White has no flat stone on the board, but the swap opening places a flat of each "
+    + "colour: no flat becomes a wall or a capstone, and no piece leaves the board.");
+});
+
+test("a start alone: the engine's refusal, its check with the squares, or nothing wrong", { skip: NEEDS_ENGINE },
+  async () => {
+    const rules = await nodeRules();
+    const unreached = await startChecked(rules, "x5/x5/x5/x5/1C,2,x3 1 2");
+    assert.equal(unreached.refused, null);
+    assert.deepEqual(unreached.reply?.check?.reasons.map(r => [r.code, r.squares]), [["opening", ["a1"]]]);
+    assert.match((await startProblem(rules, "x5/x5/x5/x5/1C,2,x3 1 2"))!, /^no game can reach it\. White has no flat/);
+    assert.equal(await startProblem(rules, "x5/x5/x5/x5/1,2,x3 1 2"), null);
+    assert.equal((await startChecked(rules, "x8/x8/x8/x8/x8/x8/x8/x8 1 1")).refused, "this build reads boards up to 6x6");
+    assert.equal((await startChecked(rules, "x5/x5 1 1")).refused,
+                 "the board has 2 rows: Tak's boards are 3 x 3 to 6 x 6");
+  });
+
+test("the end that the page shows: the rules' result counts, and the record's other result is named", () => {
+  const road = { winner: "white", kind: "road win", result: "R-0" } as const;
+  assert.deepEqual(endOf({ result: "R-0" }, road), { result: "R-0", byRules: road, differs: null });
+  assert.deepEqual(endOf({ result: "F-0" }, road), { result: "R-0", byRules: road, differs: "F-0" });
+  assert.deepEqual(endOf({ result: null }, road), { result: "R-0", byRules: road, differs: null });
+  assert.deepEqual(endOf({ result: "*" }, road), { result: "R-0", byRules: road, differs: null });
+  // A resignation or a time loss: the rules do not end the game, and the record's result stands
+  assert.deepEqual(endOf({ result: "1-0" }, null), { result: "1-0", byRules: null, differs: null });
+  assert.deepEqual(endOf({ result: "*" }, null), { result: null, byRules: null, differs: null });
+});
+
+test("an engine's refusal of a move names the record's move only for the moves' field", () => {
+  const label = (i: number) => `${i + 1}. x`;
+  assert.equal(engineProblem(new EngineError({ id: "g", error: "move 0: a1 is not empty", field: "moves" }), label),
+               "the rules refuse move 1. x: a1 is not empty");
+  assert.equal(engineProblem(new EngineError({ id: "d", error: "move 0: no", field: "position" }), label), "move 0: no");
+  assert.equal(engineProblem(new Error("the worker stopped")), "the worker stopped");
+  assert.equal(parseRecord(FIVE + "1. a1").moves.length, 1);
+});

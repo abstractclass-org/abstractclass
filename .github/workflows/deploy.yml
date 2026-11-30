@@ -191,7 +191,7 @@ jobs:
           npx --yes wrangler@4.144.0 pages deploy build "${args[@]}"
 
   # Mistak, Tak's site (design 34; docs/hosting.md, "Mistak"): apps/mistak, built and checked as Cyanotype's build is,
-  # to the Pages project mistak. It ships no engine yet, so it has no engine step. A push to another branch deploys a
+  # to the Pages project mistak, with its engine's release files (engine.lock.json). A push to another branch deploys a
   # preview. A push to main deploys the live site only after Mistak's launch (the launch switch, at the top). Its pages
   # are prerendered, and the canonical address is the live one in src/lib/site.ts. Its build takes the branch
   # variables, as Cyanotype's does, for the address of its tools for playtak's pages. Wrangler is the site job's
@@ -247,14 +247,16 @@ jobs:
           echo "CF_PAGES_BRANCH=$BRANCH" >> "$GITHUB_ENV"
           echo "CF_PAGES_URL=https://$alias.$host" >> "$GITHUB_ENV"
 
-      # The shared packages' checks and tests (design 29), then the site's own: a failed step deploys nothing.
+      # The shared packages' checks and tests (design 29), then the site's own: a failed step deploys nothing. The
+      # engine's files come first, from the release that engine.lock.json pins, each with its SHA-256 checked. --deploy
+      # refuses a file from this machine. The engine's tests need the files, and the build copies them.
       - name: The packages' checks and tests
         run: npm run check --workspace=packages && npm test --workspace=packages
         working-directory: .
       # The build's edition: Mistak's own repository variable, MISTAK_EDITION (docs/hosting.md, section 3). Its
       # analytics: the shared POSTHOG_KEY and CF_ANALYTICS_TOKEN, as for both sites' builds. Only the live site has
       # them: previews are not counted.
-      - run: npm run check && npm test && npm run build
+      - run: npm run engine -- --deploy && npm run check && npm test && npm run build
         env:
           VITE_EDITION: ${{ vars.MISTAK_EDITION }}
           VITE_POSTHOG_KEY: ${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}

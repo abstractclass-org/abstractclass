@@ -13303,3 +13303,50 @@ frame of `packages/import`, as Hedge School's and Cyanotype's tools do.
   18 layout cases pass, with the tools page's sweep. `npm run check:all` passes all its 29 steps, and the whole
   browser suite (`scripts/site-suite`) passes 505 cases, with none failed, flaky or skipped. Not checked: each tool on
   playtak.com in a real browser, with a game that the server sends.
+
+### Mistak: the engine's rules on the site (2026-11-30)
+
+Ticket 9 of design 34 (abscls-shfz.18.11): the player's moves on `/lab/board` from the engine's legal moves, the
+rules' check of a record and of a TPS, and Takumi's first release in Mistak's engine lock. Design 34, "The player's
+own move" and "Where it is", gives the result.
+
+- **The input follows PTN Ninja's.** A first input took a stack move with "+1" and "+2" buttons. The owner's answer
+  to it (typed in tak-coord's chat, session c8a4634c, 11:40 CST, recorded verbatim in tak-coord's comment in
+  abscls-shfz.18.11): "input interface: I don't quite like it, to be honest. can you use ptn ninja's design as
+  reference? the move with numbers "+1" "+2" is not as good as seeing the stones drop while you click. And also I think
+  the flat/wall/capstone choice we can follow ptn ninja's input flow." The method is from PTN Ninja's public source
+  (AGPL-3.0), read only: `BoardIX.selectSquare` and `dropSelection` in `src/Game/Board/ix.js`, and
+  `src/i18n/en-us/usage.md`. No code, theme or image is copied. The departures, each with its reason, are in design
+  34. PTN Ninja's gap between a lifted stack and its square, three steps, is `LIFT` in `pieces.ts`.
+- **The owner's second look** (typed in tak-coord's pane, session 0b9774b0, 22:17 CST, recorded verbatim in
+  tak-coord's comment in abscls-shfz.18.11): "Mistak's move input: move stack looks better. Playing a piece seem to
+  match ptn ninja. But one question: it seems playtak doesn't have the same input for playing a piece as ptn ninja?"
+  tak-coord's reading: the look passes, and the input stays as built. PlayTak's client takes a placement in another
+  order. The input does not change for it.
+- **A Result tag that the rules contradict.** When the rules end the game, their result counts, as Hedge School's and
+  Cyanotype's `endOf` count it, and the page names the record's result beside it. The owner did not answer this
+  choice. tak-coord kept the recommendation and told the owner (its comment of 11:41 CST in abscls-shfz.18.11).
+- **What the rules check** (`src/lib/review/recordCheck.ts`): the position check of a `TPS` start, the reserve tags
+  against the engine's reserve of the size (this replaces the site's own table, `RESERVES` in `record.ts`), each move
+  against the legal moves, and each `*` against what its move did. The marks `'` and `"` are read and not checked:
+  the reader drops them. A refused TPS shows each of the engine's reasons.
+- **The lock is on the release.** The branch waited for Takumi's first public release (abscls-shfz.46), so that the
+  site ships only a release's files. The lock takes 5 files of the release engine-9b52e8d6e of
+  abstractclass-org/tak-engine: `tak-engine.wasm`, `gpu_engine.mjs`, `NOTICES.txt`, `LICENSE.txt` and the network
+  `takumi-test-b4c256h4-s0-d0`. Their SHA-256 and bytes are those of the engine repository's
+  `games/tak/docs/decisions/port.md`, "Takumi's first public release", "The files". The module speaks protocol 0.8.2.
+  The lock's `protocol` stays 0.8.1, the protocol of the site's code: 0.8.2 adds only the move `pass`, and
+  `speaksProtocol` takes a later patch. The release's `NOTICES.txt` writes the Eigen line as Blueprints' and
+  Enclosure's do, so `notices.spec.ts` checks it with their pattern, with any space between the words.
+- **CI builds the engine's files.** `check:all` has a step `mistak-engine` (`npm run engine -- --deploy`), and Mistak's
+  steps come after Cyanotype's, so that a failure of its engine step skips only Mistak's steps. The Tests workflow
+  keeps Mistak's downloads in a cache, by the lock, in the jobs `test`, `test-webkit` and `test-windows`, and
+  `test-windows` gets them in a step of its own. Deploy's job `mistak` gets them before its check. The check of a
+  deployed Mistak (`scripts/release-check.mjs`) takes the lock.
+- **Checks:** Mistak's `npm test` (141 pass, with the engine tests on the release's module in Node, on the CPU).
+  `input.engine.test.ts` enters each legal move of the test positions in two ways: each placement by a piece chosen
+  first and by clicks with the change, and each stack move by clicks and by the count keys (more than 600 of each).
+  `npm run check` with no error. `npm run check:all` passes all its 30 steps, with `mistak-engine` on the release. The
+  whole browser suite (`scripts/site-suite`, headless Chromium with no WebGPU flag) passes 507 cases, with none
+  failed, flaky or skipped. Its first run had one skip: the case of ONNX Runtime Web on Mistak, whose lock has no GPU
+  module. That case now checks, for a site with no GPU module, that its page names no ONNX Runtime.

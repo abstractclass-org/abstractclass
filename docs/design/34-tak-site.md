@@ -1,7 +1,8 @@
 # Mistak, the Tak site: a plan, on Hedge School's and Cyanotype's design
 
 **Status:** proposed. Built: the site's shell (abscls-shfz.18.4), `apps/mistak`, unlaunched, PTN's moves and records
-and TPS (abscls-shfz.18.5), the board drawn from a position (abscls-shfz.18.6), and the import (abscls-shfz.18.7).
+and TPS (abscls-shfz.18.5), the board drawn from a position (abscls-shfz.18.6), the import (abscls-shfz.18.7), the
+tools for playtak's pages (abscls-shfz.18.21), and the engine's rules on the site (abscls-shfz.18.11).
 **Planned:** 2026-11-23 (abscls-teoc). **Revised:** 2026-11-23 (abscls-shfz.18.1).
 **Scope:** every feature of Hedge School and of Cyanotype, unless a fact blocks it ("The rules of this work").
 
@@ -386,11 +387,33 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
 - **The colours:** the first player's pieces are light and the second's dark, as Tak's white and black. The shared
   code calls the first player "blue" (design 29, item 2), and the site's texts say "White" and "Black".
 - **The player's own move,** from the engine's list of legal moves, as Cyanotype's board takes a move. The site has no
-  rules. A placement: the square, then the piece. A stack move: the stack, the count, then each square of the path,
-  where each click drops one more piece. The input matches the clicks against the list. The engine's `describe` reply
-  gives the list for the position on the board, as it does for Cyanotype (`packages/engine/src/client.ts`). The
-  analysis replies do not carry it. 6x6 has 4,572 move slots (`games/tak/docs/design/03-moves-and-policy.md`), so the
-  list is short enough for that reply.
+  rules: the input matches the clicks against the list (`lib/board/input.ts`). The engine's `describe` reply gives the
+  list for the position on the board, as it does for Cyanotype (`packages/engine/src/client.ts`). The analysis replies
+  do not carry it. 6x6 has 4,572 move slots (`games/tak/docs/design/03-moves-and-policy.md`), so the list is short
+  enough for that reply. The clicks are PTN Ninja's, the board that Tak's players know. Mistak reads PTN Ninja's code
+  (AGPL-3.0: `BoardIX.selectSquare` and `dropSelection` in `src/Game/Board/ix.js`, and its `usage.md`) for the method
+  only, and copies no code.
+  - **A placement:** a click on an empty square places a flat at once, and a right click places a capstone (else a
+    wall). A click on the piece just placed changes it, in the order flat, wall, capstone, among the pieces legal
+    there, and a right click changes it the other way. The changed move takes the place of the move just made. A
+    piece chosen first, from the buttons Flat, Wall and Capstone under the board, goes on the next empty square
+    clicked. These buttons are PTN Ninja's unplayed pieces.
+  - **A stack move:** a click on a stack with the mover's piece on top picks up as many pieces as a move can carry,
+    and a right click picks up the fewest. The board draws the carried pieces lifted over their square, by PTN
+    Ninja's gap of three steps. A click on the stack again carries one fewer piece, and a right click one more. A
+    click on a square next to the stack moves the carried pieces there and drops the lowest one, and the board draws
+    it there at once. A click on the same square drops one more, and a click on the next square goes on. A right click
+    drops all the carried pieces there, or picks up the last piece dropped again. When the pieces can go no farther,
+    the rest drop at once. A capstone carried with other pieces flattens a wall: a click on the wall drops the others
+    on the square before it. After a drop, a click on the stack's square stops the move. Escape stops it too. A dot
+    marks each square that the next click can go to.
+  - **The keys:** 1 to 8 pick up or drop that many pieces on the square under the pointer or with the focus. F, S (or
+    W) and C choose the piece, as the buttons do. Enter and Space click the square with the focus.
+  - **Where Mistak departs from PTN Ninja, and why:** a separate Wall button, where PTN Ninja makes the selected flat
+    a wall with a second click on it: a button that keeps one meaning is clearer, also to a screen reader. Enter and
+    Space click the square with the focus, for play with no mouse: PTN Ninja's Enter picks up or drops as many pieces
+    as possible, and the count keys do that here. PTN Ninja's backtick key (pick up or drop so that the mover's piece
+    stays on top) is not taken. The keys F, S, W and C are Mistak's own.
 - **The board editor** chooses the size, then builds each stack piece by piece: a click puts the chosen piece (a flat,
   a wall or a capstone, of either colour) on top of the square's stack, and a second action takes the top
   piece off. Only the top piece of a stack can be a wall or a capstone, as TPS writes it. The editor sets
@@ -804,7 +827,8 @@ A ticket with no "After" can start at once. Takana's own marks and snapshots hav
 9. **Mistak: the engine's rules on the site:** the player's own moves from the engine's legal moves (placements
     with their piece, stack moves with their drops), the rules' check of a record's moves and marks, and the position
     check of a TPS. Check: each legal move of the test positions entered by clicks, a click that matches no move
-    refused, and a record with a false `*` refused. After: ticket 1's first `engines` issue, 4, 5.
+    refused, and a record with a false `*` refused. After: ticket 1's first `engines` issue, 4, 5. Built ("Where it
+    is").
 10. **Mistak: the review and the Analysis board on Tak's board:** the view's Tak part, the lines drawn on Tak's board
     and their image and GIF, the review's settings, the players' cards, the flat line on the chart and the flat
     margin, the review of an unfinished game, and the archive check of playtak's games, run locally. Check: a review
@@ -860,27 +884,27 @@ This document is the plan. The engine's plan is in the engine repository's `game
 - **The shell** (ticket 2, abscls-shfz.18.4): `apps/mistak` with the sites' frame, the pages Home, About, Notation,
   How a review works, For developers, Privacy and Notices, the logo (a stack under a capstone, on a pine tile, the
   lowest stone in a mist), the check of a deployed site, and the deploy job `mistak` with the launch switch
-  (`docs/hosting.md`, section 10). The site ships no engine yet, so its notices page and its check of a deployed site
-  have no engine's parts, and its engine lock's exceptions name the issues that bring each part. The Pages project is
+  (`docs/hosting.md`, section 10). The engine's files came with ticket 9 (below). The Pages project is
   the owner's step.
 - **PTN's moves and records, and TPS** (ticket 3, abscls-shfz.18.5): `apps/mistak/src/lib/game`. `notation.ts` reads a
   move, `record.ts` reads and writes a record and gives its start and its opening, `tps.ts` reads and writes a position,
   and `komi.ts` holds each size's komi limit. The reader is the shared one, in PTN's form. It reads the main line, and
   does not read the branches, the engine notes or the clocks. Writing branches and notes is ticket 11. The refusals of
-  a size, an opening and a komi before the review are the import's (ticket 5, below). The engine's check of a `*` is
-  ticket 9.
+  a size, an opening and a komi before the review are the import's (ticket 5, below). The rules' check of the moves,
+  the marks and the reserve tags is ticket 9's.
 - **The board and its stacks** (ticket 4, abscls-shfz.18.6): `apps/mistak/src/lib/board`, on `/lab/board`.
   `position.ts` makes the engine's position fields from a TPS, without the ones that need the rules (the reserves, the
   end and the legal moves). `pieces.ts` draws a stack, for the page's board and for the link previews' image.
   `squares.ts` gives the squares' places, their words, the line of text with a whole stack and the walk with the keys.
   `Board.svelte` draws the board. The lab's positions are from games of the engine repository's alpha-beta bot
-  (`scripts/board-games.py`) and from hand-made TPS. The board takes no move (ticket 9) and edits no position (ticket
-  19).
+  (`scripts/board-games.py`) and from hand-made TPS. The board edits no position (ticket 19). Ticket 9 gives it the
+  player's moves.
 - **The import** (ticket 5, abscls-shfz.18.7): `apps/mistak/src/lib/import`, `src/lib/review/ReviewHome.svelte`,
   `src/routes/review` and `src/routes/import`. The Review tab's box takes a link to a playtak game, a PTN Ninja link
   or PTN (`ways.ts`), and `shortLink.ts` reads a short link.
-  `takeRecord` (`src/lib/game/record.ts`) refuses, in this order: a record that does not read, a size, an opening, a
-  reserve and a komi. The Function is `functions/api/playtak/[[path]].ts`, with its handler in `playtakProxy.ts`.
+  `takeRecord` (`src/lib/game/record.ts`) refuses, in this order: a record that does not read, a size, an opening and
+  a komi. The rules' check (ticket 9) then refuses a reserve tag, a move and a mark. The Function is
+  `functions/api/playtak/[[path]].ts`, with its handler in `playtakProxy.ts`.
   Until the review exists, a record that the import takes shows its tags, its moves and the links back, and nothing is
   kept. Not built: the import's events, which come with the review. Not checked: a game fetched by its id from a
   preview in a real browser, and a short link that exists.
@@ -896,6 +920,20 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `src/lib/import/tools.test.ts` and `apps/hedgeschool/tests/mistak-tools.spec.ts`. Not checked: each tool on
   playtak.com in a real browser, with a game that the server sends (an id above 0, a result from the server, and the
   game of a player who plays it).
+- **The engine's rules** (ticket 9, abscls-shfz.18.11): Mistak ships Takumi's release engine-9b52e8d6e, with the CPU
+  module, the test network, the GPU's library, the terms and the notices (`apps/mistak/engine.lock.json`, from
+  `npm run engine`). `engine.lock.exceptions.json` names the issues that bring the GPU module and Practice. The site
+  speaks protocol 0.8.1, and the release's 0.8.2 adds only the move `pass`. `src/lib/board/described.ts` gives
+  describe's fields. `input.ts` turns clicks, right clicks and the count keys into one of describe's legal moves, in
+  PTN Ninja's flow ("The player's own move", above), and refuses a click that matches none with its reason.
+  `takInput.svelte.ts` is the board's part of the view's move input, and `/lab/board` alone takes moves.
+  `src/lib/review/recordCheck.ts` checks a record by the rules: the start's position check for a `TPS` tag, the
+  reserve tags against the engine's reserve, each move against the legal moves, and each `*` against what its move
+  did. The marks `'` and `"` are read and not checked. When the rules end the game, their result counts, and the page
+  names the record's result beside it. `src/lib/import/checked.ts` runs the check before the import page or the review
+  page's form shows a game. The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of the test
+  positions entered by clicks and by the keys), `recordCheck.engine.test.ts` and `checked.test.ts`, with Mistak's case
+  in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module, Practice and the review on the board.
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

@@ -32,8 +32,8 @@
 // FAIL on its check's line, with the reason, and the check goes on to its last line. Another error of a check, such
 // as a body that is not JSON or a wrong SHA-256, gives FAIL with its message.
 //
-// A site that ships no engine release yet (Mistak, until its engine comes: its design 34, "Before the network") gives
-// its folder in the place of a lock. Its check then has no engine's lines, and Git runs in that folder.
+// A site that ships no engine release gives its folder in the place of a lock. Its check then has no engine's lines,
+// and Git runs in that folder.
 //
 // It reads public pages only, and a site's own checks may send a request that stores nothing. Each line says PASS,
 // FAIL or INFO. The last line is `release-check: PASS` or `release-check: FAIL`.

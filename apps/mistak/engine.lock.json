@@ -1,0 +1,48 @@
+{
+  "repository": "abstractclass-org/tak-engine",
+  "protocol": "0.8.1",
+  "artifacts": [
+    {
+      "id": "engine-9b52e8d6e",
+      "kind": "module",
+      "interface": "engine-protocol-0.8.2",
+      "file": "tak-engine.wasm",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "tak-engine.wasm" } },
+      "sha256": "f8424c0cf4e46590c2d3a4c9809ce6230bec9add307e56075c253865d22f12fc",
+      "bytes": 1388106,
+      "search": "9b52e8d6e"
+    },
+    {
+      "id": "engine-9b52e8d6e-lib",
+      "kind": "gpu-library",
+      "file": "gpu_engine.mjs",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "gpu_engine.mjs" } },
+      "sha256": "3127e1554a28b0f18427dbb85f605b0fe66d35303355706319d7e073d30e81d5",
+      "bytes": 18527
+    },
+    {
+      "id": "engine-9b52e8d6e-notices",
+      "kind": "notices",
+      "file": "NOTICES.txt",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "NOTICES.txt" } },
+      "sha256": "210eb9537a6256abebc5c95142232ee9327667a18f888157dfa0067787d87419",
+      "bytes": 10736
+    },
+    {
+      "id": "engine-9b52e8d6e-terms",
+      "kind": "terms",
+      "file": "LICENSE.txt",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "LICENSE.txt" } },
+      "sha256": "62b7cec12df087f06222f323dce502d5d398b73c53cd8aee65215b324186b6fb",
+      "bytes": 2073
+    },
+    {
+      "id": "takumi-test-b4c256h4-s0-d0",
+      "kind": "model",
+      "file": "model-float16.bin",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "takumi-test-b4c256h4-s0-d0.model-float16.bin" } },
+      "sha256": "7fad23d0a16c355d750095f0d36646285e33da89a0962660fdf29bc6db69a4bb",
+      "bytes": 4539617
+    }
+  ]
+}

@@ -2,8 +2,9 @@
 // (tps.ts). The reader is the shared one, in PTN's form (@abstractclass/record/record.ts): it keeps the main line and the
 // tags. A record names its board by its `Size` tag or by a set-up start's `TPS` tag.
 //
-// The reader checks the notation, not the rules: the engine checks that each move is legal and that its `*` is true, and
-// the import refuses a size, an opening or a komi that the network does not learn (takeRecord).
+// The reader checks the notation, not the rules: the engine checks that each move is legal, that its `*` is true and
+// that the reserve tags are the size's (review/recordCheck.ts), and the import refuses a size, an opening or a komi
+// that the network does not learn (takeRecord).
 import * as shared from "@abstractclass/record/record.ts";
 import { komiLimit, TRAINED_SIZES } from "./komi.ts";
 import { readMove } from "./notation.ts";
@@ -38,23 +39,17 @@ export function startOf(tags: Record<string, string>): string {
   return typeof position === "string" ? tps : writePosition(position);
 }
 
-/** Each player's reserve at the start, by size: the standard game's stones and capstones (docs/design/34-tak-site.md,
- *  "Tak, as the site needs it", and the engine repository's games/tak/docs/research/ptn-ninja.md, 5.2). */
-const RESERVES: Record<number, { Flats: number; Caps: number }> = {
-  3: { Flats: 10, Caps: 0 }, 4: { Flats: 15, Caps: 0 }, 5: { Flats: 21, Caps: 1 },
-  6: { Flats: 30, Caps: 1 }, 7: { Flats: 40, Caps: 2 }, 8: { Flats: 50, Caps: 2 },
-};
-
 /** What is wrong with the tags of the reserve (`Flats` and `Caps`, and `Flats1` to `Caps2` for one player each), or
- *  null: another reserve is another game, which the engine would play with the size's own. A tag that names the size's
- *  own count is taken, as playtak writes it on every game. */
-function reservesProblem(tags: Record<string, string>, size: number): { tag: string; problem: string } | null {
+ *  null: another reserve is another game, which the engine would play with the size's own. `own` is each player's
+ *  reserve on an empty board of `size`, from the engine (review/recordCheck.ts). A tag that names the size's own count
+ *  is taken, as playtak writes it on every game. */
+export function reservesProblem(tags: Record<string, string>, size: number,
+                                own: { stones: number; capstones: number }): string | null {
   for (const [kind, what] of [["Flats", "stones"], ["Caps", "capstones"]] as const) {
-    const own = RESERVES[size][kind];
     for (const player of ["", "1", "2"]) {
       const tag = kind + player, count = value(tags, tag);
-      if (count !== null && Number(count) !== own)
-        return { tag, problem: `the ${tag} tag must be ${own}, each player's ${what} on ${size} × ${size}` };
+      if (count !== null && Number(count) !== own[what])
+        return `the ${tag} tag must be ${own[what]}, each player's ${what} on ${size} × ${size}: ${count}`;
     }
   }
   return null;
@@ -64,8 +59,8 @@ function reservesProblem(tags: Record<string, string>, size: number): { tag: str
 const SIZES = TRAINED_SIZES.map(n => `${n} × ${n}`).join(" and ");
 
 /** What is wrong with a record's tags. `trained`: the game must be of a size and an opening that the network learns. A
- *  problem that makes the record unreadable comes first, then the size, the opening and the reserve: on a size that the
- *  site does not take, the reserve says nothing. The komi comes last (the shared reader checks it after these). */
+ *  problem that makes the record unreadable comes first, then the size and the opening. The komi comes last (the shared
+ *  reader checks it after these), and the engine checks the reserve (reservesProblem). */
 function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: string | null; problem: string } | null {
   const size = value(tags, "Size"), tps = value(tags, "TPS");
   if (value(tags, "Position") !== null) return { tag: "Position", problem: "a Tak record gives its start in a TPS tag, not in a Position tag" };
@@ -86,7 +81,7 @@ function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: str
   }
   if (trained && opening !== "swap")
     return { tag: "Opening", problem: "the engine learned the swap opening only, so the site does not take a game with another opening" };
-  return reservesProblem(tags, side);
+  return null;
 }
 
 /** A result in its one spelling, or null. playtak writes `0-0` for a game with no result. */
@@ -167,6 +162,14 @@ export function turnsOf({ tags, moves, marked }: Pick<GameRecord, "tags" | "move
   for (let i = 0; i < written.length; i += 2)
     turns.push({ number: turn + i / 2, white: written[i], black: written[i + 1] ?? null });
   return turns;
+}
+
+/** A move of a record as a player finds it there: its number, `.` for White's move or `...` for Black's, and the move
+ *  as the record writes it, such as `3... b1<*`. `i` counts the moves from the record's first. */
+export function moveLabel(record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): string {
+  const { turn, first } = startTurn(record.tags);
+  const at = i + (first ? 0 : 1), white = at % 2 === 0;
+  return `${turn + Math.floor(at / 2)}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
 }
 
 /** Writes a game record: its tags in PTN's order, then a line for each number, with the result after the last move. The

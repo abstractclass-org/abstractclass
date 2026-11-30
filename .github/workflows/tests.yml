@@ -99,6 +99,13 @@ jobs:
         with:
           path: apps/cyanotype/node_modules/.cache/engine
           key: cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}
+      # Mistak's engine files (apps/mistak/engine.lock.json), in Mistak's own download cache, for its step mistak-engine
+      # in check:all.
+      - name: Cache Mistak's engine files
+        uses: actions/cache@v6
+        with:
+          path: apps/mistak/node_modules/.cache/engine
+          key: mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}
 
       # The checks before the browser tests, in the one command that people run too. Its list of steps, each with its
       # flags and environment, is in scripts/check-all.mjs.
@@ -166,7 +173,12 @@ jobs:
         with:
           path: apps/cyanotype/node_modules/.cache/engine
           key: cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}
-      - run: npm run check:all -- --only engine,build,mistak-build,cyanotype-engine,cyanotype-build
+      - name: Cache Mistak's engine files
+        uses: actions/cache@v6
+        with:
+          path: apps/mistak/node_modules/.cache/engine
+          key: mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}
+      - run: npm run check:all -- --only engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
         working-directory: .
 
       - name: Cache Playwright's browsers
@@ -236,7 +248,14 @@ jobs:
         env:
           VITE_EDITION: early
           VITE_STORE_PRACTICE_GAMES: "on"
-      # Mistak's build in the early edition, for the layout test below, as Cyanotype's. It has no engine yet.
+      # Mistak's build with its engine's release files, in the early edition, for the layout test below, as Cyanotype's.
+      - name: Cache Mistak's engine files
+        uses: actions/cache@v6
+        with:
+          path: apps/mistak/node_modules/.cache/engine
+          key: mistak-engine-v1-windows-${{ hashFiles('apps/mistak/engine.lock.json') }}
+      - run: npm run engine -- --deploy
+        working-directory: apps/mistak
       - run: npm run build
         working-directory: apps/mistak
         env:

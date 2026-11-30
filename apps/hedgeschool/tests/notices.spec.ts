@@ -1,24 +1,26 @@
 // Each site's Notices page names the works of others that the site ships (design 11), from packages/site's
 // NoticesPage.svelte. Hedge School's tests run on the preview of BASE_URL. Cyanotype's tests run when
-// CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. Mistak ships no engine yet, so its
-// page has the font's test and one of its own library. The test of the engine's section waits for abscls-shfz.18.11,
-// and that of ONNX Runtime Web for abscls-shfz.18.28. The tests on each page:
+// CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. Mistak's engine lock has the
+// CPU module alone, so its page has no ONNX Runtime Web (a lock with a GPU module: packages/site's engineLock.ts,
+// shipsGpu). The tests on each page:
 //   - The font Fira Code, its copyright line and its licence, the SIL Open Font License 1.1 (design 11, item 10, and
 //     design 06, item 11). The licence asks that each copy of the font carries the copyright line and the licence. The
 //     page gives both as the package's own LICENSE file has them (LibraryNotices.svelte).
 //   - ONNX Runtime Web, which the engine on the GPU uses: its version and its copyright line, as the npm package has
-//     them (LibraryNotices.svelte).
+//     them (LibraryNotices.svelte). A site whose lock has no GPU module names no ONNX Runtime: Mistak's, until
+//     abscls-shfz.18.28 brings its GPU module.
 //   - The engine's section (NoticesPage.svelte): its links to the release's LICENSE.txt and NOTICES.txt open the
 //     files that the site ships, the outputs paragraph is LICENSE.txt's section "The engine's outputs" word for word,
 //     KataGo's copyright notice is NOTICES.txt's, the list of works has each version of NOTICES.txt's contents, and
 //     Eigen is in the modules that run the network on the CPU, as the list says. The build's ONNX Runtime files are the
-//     version that the page names. A build with no engine files (before `npm run engine`) skips this test, and fails
-//     it in CI, where the Tests workflow builds each site with them.
+//     version that the page names, for a site that ships them. A build with no engine files (before `npm run engine`)
+//     skips this test, and fails it in CI, where the Tests workflow builds each site with them.
 //   - lz-string, on Mistak's page alone: its copyright line and its licence's text, as the npm package's LICENSE file
 //     has them.
 // Run: npm run test:layout -- tests/notices.spec.ts
 import { expect, test } from "./page-log.ts";
 import { readFileSync } from "node:fs";
+import { shipsGpu } from "@abstractclass/site/engineLock.ts";
 
 // The packages' files, by their paths from apps/hedgeschool, where the browser tests run. The font's LICENSE file has
 // the copyright line first, and the licence runs from its title to the file's end. ONNX Runtime Web's files start with
@@ -39,6 +41,12 @@ if (!LZ_COPYRIGHT || !LZ_TERMS) throw new Error("lz-string's LICENSE file has no
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
 
+/** Whether each site ships the engine on the GPU, and so ONNX Runtime Web: its lock has a GPU module. */
+const lockOf = (dir: string) => JSON.parse(readFileSync(`../${dir}/engine.lock.json`, "utf8"));
+const GPU: Record<string, boolean> = {
+  "Hedge School": shipsGpu(lockOf("hedgeschool")), "Cyanotype": shipsGpu(lockOf("cyanotype")),
+  "Mistak": shipsGpu(lockOf("mistak")),
+};
 /** Why a site's test skips: its preview's address is not given. */
 const noPreview = (site: string) => `${site.toUpperCase()}_BASE_URL gives no ${site} preview`;
 
@@ -68,13 +76,17 @@ for (const [site, url] of Object.entries({
       expect(text).toContain(LZ_COPYRIGHT);
       expect(words(text)).toContain(words(LZ_TERMS));
     });
-    continue;
   }
 
-  test(`${site}'s Notices page names ONNX Runtime Web, its version and its copyright line`, async ({ page }) => {
+  test(GPU[site] ? `${site}'s Notices page names ONNX Runtime Web, its version and its copyright line`
+    : `${site}'s Notices page names no ONNX Runtime Web: its engine lock has no GPU module`, async ({ page }) => {
     test.skip(!url, noPreview(site));
     await page.goto(url);
     const text = await page.locator("main").innerText();
+    if (!GPU[site]) {
+      expect(text).not.toContain("ONNX Runtime");
+      return;
+    }
     await expect(page.locator("main a", { hasText: "ONNX Runtime Web" }))
       .toHaveAttribute("href", "https://github.com/microsoft/onnxruntime");
     expect(text).toContain(`ONNX Runtime Web ${ORT_VERSION}, under the MIT licence`);
@@ -91,7 +103,8 @@ for (const [site, url] of Object.entries({
     if (!manifest.ok() && process.env.CI) throw new Error(noEngine);
     test.skip(!manifest.ok(), noEngine);
     const ids: string[] = (await manifest.json()).artifacts.map((a: { id: string }) => a.id);
-    expect(ids, "the build's ONNX Runtime files").toContain(`ort-${ORT_VERSION}`);
+    if (GPU[site]) expect(ids, "the build's ONNX Runtime files").toContain(`ort-${ORT_VERSION}`);
+    else expect(ids.filter(id => id.startsWith("ort-")), "no ONNX Runtime files without a GPU module").toEqual([]);
     const file = async (name: string) => {
       const href = await page.locator("main").getByRole("link", { name, exact: true }).getAttribute("href");
       expect(href, name).toMatch(new RegExp(`^/engine/[^/]+/${name.replace(".", "\\.")}$`));
@@ -111,6 +124,7 @@ for (const [site, url] of Object.entries({
     const versions = contents!.match(/\d+\.\d+\.\d+/g) ?? [];
     expect(versions.length, "the versions in NOTICES.txt's contents").toBeGreaterThan(0);
     for (const version of versions) expect(works, "NOTICES.txt's contents").toContain(version);
-    expect(notices).toMatch(/Eigen \(4\) is in [\w-]+-engine\.wasm,\s+[\w-]+-bot\.wasm and [\w-]+-eval\.wasm only\./);
+    expect(notices).toMatch(
+      /Eigen \(4\) is in [\w-]+-engine\.wasm,\s+[\w-]+-bot\.wasm\s+and\s+[\w-]+-eval\.wasm\s+only\./);
   });
 }

@@ -7,6 +7,7 @@
   // and the player's games come with the review. The heading and its line invite: plain web writing. The form's texts
   // are followed: strict Simplified Technical English.
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
+  import { checkBrought } from "#lib/import/checked.ts";
   import { bringGame, readWay, type Brought } from "#lib/import/ways.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   let { onbring }: { onbring: (brought: Brought) => void } = $props(); // the game that the site took
@@ -25,7 +26,7 @@
     problem = "";
     busy = true;
     try {
-      onbring(await bringGame(text, fetch));
+      onbring(await checkBrought(await bringGame(text, fetch)));
     } catch (e) {
       problem = (e as Error).message;
     } finally {

@@ -63,27 +63,11 @@ const allSteps = [
   },
   // No file of a build over 25 MiB: Cloudflare Pages refuses the upload of a larger file (docs/hosting.md, section 2).
   { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build" },
-  // Mistak, Tak's site (design 34): its type check, its unit tests, its build without the key and the check that it
-  // holds none of PostHog's code, its build for the browser tests and its build's file sizes. It ships no engine yet,
-  // so it has no engine step, and its steps come before Cyanotype's, whose engine step stops the steps after it when it
-  // fails.
-  { name: "mistak-check", cwd: mistak, command: "npm run check" },
-  { name: "mistak-test", cwd: mistak, command: "npm test" },
-  // A build without the key, as the previews': the next build replaces it.
-  {
-    name: "mistak-build-no-key", cwd: mistak, command: "npm run build",
-    env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: "" },
-  },
-  { name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build" },
-  {
-    name: "mistak-build", cwd: mistak, command: "npm run build",
-    env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
-  },
-  { name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build" },
   // Cyanotype, Blueprints' site (design 33): its engine's release files, its type check, its unit tests, its build
   // without the key and the check that it holds none of PostHog's code, its build for the browser tests and its build's
   // file sizes.
-  // Cyanotype's steps come last, so that a failure of its engine step skips only Cyanotype's steps.
+  // Cyanotype's steps come after the others but Mistak's, so that a failure of its engine step skips only Cyanotype's
+  // steps and Mistak's.
   { name: "cyanotype-engine", cwd: cyanotype, command: "npm run engine -- --deploy", stopsOnFailure: true },
   { name: "cyanotype-check", cwd: cyanotype, command: "npm run check" },
   { name: "cyanotype-test", cwd: cyanotype, command: "npm test" },
@@ -98,6 +82,23 @@ const allSteps = [
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
   { name: "cyanotype-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/cyanotype/build" },
+  // Mistak, Tak's site (design 34): its engine's release files, its type check, its unit tests, its build without the
+  // key and the check that it holds none of PostHog's code, its build for the browser tests and its build's file sizes.
+  // Mistak's steps come last, so that a failure of its engine step skips only Mistak's steps.
+  { name: "mistak-engine", cwd: mistak, command: "npm run engine -- --deploy", stopsOnFailure: true },
+  { name: "mistak-check", cwd: mistak, command: "npm run check" },
+  { name: "mistak-test", cwd: mistak, command: "npm test" },
+  // A build without the key, as the previews': the next build replaces it.
+  {
+    name: "mistak-build-no-key", cwd: mistak, command: "npm run build",
+    env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: "" },
+  },
+  { name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build" },
+  {
+    name: "mistak-build", cwd: mistak, command: "npm run build",
+    env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
+  },
+  { name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build" },
 ];
 
 const names = allSteps.map(step => step.name);

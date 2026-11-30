@@ -44,6 +44,9 @@ export const raisedLine = (pixels: number): number => Math.max(1.75, pixels * 0.
 /** The bars: the pile's foot, where the lowest one stands, the column's place and a bar's width and height, the step from
  *  a bar to the next one, and how many there are at most. */
 export const BARS = { foot: BASE + FLAT / 2, x: 79, width: 15, height: 6.4, pitch: 7.6, most: 10 };
+/** How far the pieces that a stack move carries stand over their square's pile: three steps, PTN Ninja's gap between
+ *  the selected pieces and the stack under them (its Piece.vue, SELECTED_GAP). */
+export const LIFT = 3 * STEP;
 /** The number's size, and its least height in pixels, where the piece has the room for it. */
 const NUMBER = 17, NUMBER_PIXELS = 9, NUMBER_LARGEST = 26;
 

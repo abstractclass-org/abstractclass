@@ -1,13 +1,16 @@
 <script lang="ts">
   // A game that the import took, until the review exists (docs/design/34-tak-site.md, "Before the network"): its tags
   // and its moves as the record gives them, the links back (item 10), and one line that the review comes with the
-  // engine. It draws no position: the rules that make one from the moves are the engine's. The review page and the
+  // engine. It draws no position yet. The result is the rules' when the rules end the game (recordCheck.ts, endOf), and
+  // the record's other result is named beside it. The review page and the
   // import page show it. `note` says more about how the game came (the import page's, for a tool's game), and
   // `children` is the way to another game.
   import type { Snippet } from "svelte";
   import { tagValue } from "@abstractclass/record/record.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
+  import { outcomeWords } from "#lib/board/described.ts";
   import { startOf, turnsOf } from "#lib/game/record.ts";
+  import { endOf } from "#lib/review/recordCheck.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import { playtakPage, ptnNinjaLink, type Brought } from "./ways.ts";
   let { brought, note, children }: { brought: Brought; note?: Snippet; children: Snippet } = $props();
@@ -19,13 +22,17 @@
     return (tag(`Player${n}`) ?? (n === 1 ? "White" : "Black")) + (rating ? ` (${rating})` : "");
   };
   const size = $derived(startOf(game.tags).split("/").length);
+  const end = $derived(endOf(game, brought.outcome ?? null));
+  const result = $derived(end.byRules
+    ? `${outcomeWords(end.byRules)}${end.differs ? ` The record gives ${end.differs}.` : ""}`
+    : end.result ?? "No result");
   const facts = $derived([
     ["Board", `${size} × ${size}`],
     ["Komi", game.komi === 0 ? "None" : `${game.komi} ${Math.abs(game.komi) === 1 ? "flat" : "flats"}`],
     ["Date", tag("Date")],
     ["Event", tag("Event")],
     ["Start", tag("TPS")],
-    ["Result", game.result === null || game.result === "*" ? "No result" : game.result],
+    ["Result", result],
     ["Length", `${game.moves.length} ${game.moves.length === 1 ? "move" : "moves"}`],
   ].filter((fact): fact is [string, string] => fact[1] !== null));
   const turns = $derived(turnsOf(game));

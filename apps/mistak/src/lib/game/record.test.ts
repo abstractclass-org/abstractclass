@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { komiLimit } from "./komi.ts";
-import { markFlattenings, openingOf, parseRecord, RecordError, startOf, takeRecord, turnsOf, writeRecord } from "./record.ts";
+import { markFlattenings, moveLabel, openingOf, parseRecord, RecordError, reservesProblem, startOf, takeRecord, turnsOf,
+         writeRecord } from "./record.ts";
 
 const refused = (text: string): [string, number] => {
   try { parseRecord(text); } catch (e) { assert.ok(e instanceof RecordError, String(e)); return [e.message, e.offset]; }
@@ -243,22 +244,30 @@ test("the komi: half flats within the limit of the record's size", () => {
   assert.equal(komiLimit(null), 3);
 });
 
-test("the reserve: a tag that names the size's own is taken, and any other is another game", () => {
-  const own = { 3: [10, 0], 4: [15, 0], 5: [21, 1], 6: [30, 1], 7: [40, 2], 8: [50, 2] };
-  for (const [size, [flats, caps]] of Object.entries(own)) {
-    const counts = ["", "1", "2"].map(player => `[Flats${player} "${flats}"]\n[Caps${player} "${caps}"]`).join("\n");
-    assert.deepEqual(parseRecord(`[Size "${size}"]\n${counts}\n\n1. a1`).moves, ["a1"], size);
-    for (const player of ["", "1", "2"]) {
-      const more = `[Size "${size}"]\n[Flats${player} "${flats + 1}"]\n\n1. a1`;
-      assert.deepEqual(refused(more), [`the Flats${player} tag must be ${flats}, each player's stones on ${size} × ${size}: ${flats + 1}`, 11]);
-      assert.equal(refused(`[Size "${size}"]\n[Caps${player} "${caps + 1}"]\n\n1. a1`)[0],
-        `the Caps${player} tag must be ${caps}, each player's capstones on ${size} × ${size}: ${caps + 1}`);
-    }
+test("the reserve: the reader takes any tag, and the engine's reserve checks it", () => {
+  // The engine's reserve on an empty board of 6 x 6 (describe's reserves): the record check gives it (recordCheck.ts).
+  const own = { stones: 30, capstones: 1 };
+  assert.deepEqual(parseRecord('[Size "6"]\n[Flats "31"]\n[Caps2 "4"]\n\n1. a1').moves, ["a1"]);
+  const tags = (text: string) => parseRecord(`[Size "6"]\n${text}\n\n1. a1`).tags;
+  const all = ["", "1", "2"].map(player => `[Flats${player} "30"]\n[Caps${player} "1"]`).join("\n");
+  assert.equal(reservesProblem(tags(all), 6, own), null);
+  for (const player of ["", "1", "2"]) {
+    assert.equal(reservesProblem(tags(`[Flats${player} "31"]`), 6, own),
+                 `the Flats${player} tag must be 30, each player's stones on 6 × 6: 31`);
+    assert.equal(reservesProblem(tags(`[Caps${player} "2"]`), 6, own),
+                 `the Caps${player} tag must be 1, each player's capstones on 6 × 6: 2`);
   }
-  assert.equal(refused('[Size "6"]\n[flats "no"]\n\n1. a1')[0], "the Flats tag must be 30, each player's stones on 6 × 6: no");
-  // The size is the TPS tag's too, and an empty tag names nothing.
-  assert.equal(refused('[TPS "x5/x5/x5/x5/x5 1 1"]\n[Flats "30"]\n\n1. a1')[0], "the Flats tag must be 21, each player's stones on 5 × 5: 30");
-  assert.deepEqual(parseRecord('[Size "6"]\n[Flats "?"]\n[Caps ""]\n\n1. a1').moves, ["a1"]);
+  assert.equal(reservesProblem(tags('[flats "no"]'), 6, own),
+               "the Flats tag must be 30, each player's stones on 6 × 6: no");
+  // An empty tag names nothing.
+  assert.equal(reservesProblem(tags('[Flats "?"]\n[Caps ""]'), 6, own), null);
+});
+
+test("a move's label is its number and the record's spelling", () => {
+  const record = parseRecord('[Size "5"]\n\n1. a1 e5 2. b1 c1 3. Sb2 1b2-*');
+  assert.deepEqual([0, 1, 2, 5].map(i => moveLabel(record, i)), ["1. a1", "1... e5", "2. b1", "3... b2-*"]);
+  const black = parseRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 4"]\n\n4... c1 5. d1');
+  assert.deepEqual([0, 1].map(i => moveLabel(black, i)), ["4... c1", "5. d1"]);
 });
 
 test("a flattening's mark goes where the record has none, before the evaluation marks", () => {
@@ -309,17 +318,13 @@ test("the import refuses a komi out of the size's range", () => {
   assert.match(notTaken('[Size "6"]\n[Komi "-5.5"]'), /Komi tag must be from -5 to 5 flats: -5\.5$/);
 });
 
-test("the import refuses another reserve", () => {
-  assert.equal(notTaken('[Size "6"]\n[Flats "20"]'), "the Flats tag must be 30, each player's stones on 6 × 6: 20");
-  assert.equal(notTaken('[Size "5"]\n[Caps2 "0"]'), "the Caps2 tag must be 1, each player's capstones on 5 × 5: 0");
-});
-
-test("of several refusals the import names the size first, then the opening, the reserve and the komi", () => {
-  const size = '[Size "8"]', six = '[Size "6"]', opening = '[Opening "no-swap"]', flats = '[Flats "9"]', komi = '[Komi "9"]';
-  assert.match(notTaken([komi, flats, opening, size].join("\n")), /another size/);
-  assert.match(notTaken([komi, flats, opening, six].join("\n")), /another opening/);
-  assert.match(notTaken([komi, flats, six].join("\n")), /Flats tag/);
+test("of several refusals the import names the size first, then the opening and the komi", () => {
+  const size = '[Size "8"]', six = '[Size "6"]', opening = '[Opening "no-swap"]', komi = '[Komi "9"]';
+  assert.match(notTaken([komi, opening, size].join("\n")), /another size/);
+  assert.match(notTaken([komi, opening, six].join("\n")), /another opening/);
   assert.match(notTaken([komi, six].join("\n")), /Komi tag/);
+  // The reserve is the engine's check, after the reader (recordCheck.ts).
+  assert.match(notTaken(['[Flats "9"]', komi, six].join("\n")), /Komi tag/);
 });
 
 test("the turns of a record: a turn with one move, and Black's move first from a set-up start", () => {

@@ -10,9 +10,11 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "node --test \"src/**/*.test.ts\""
+		"test": "node --test \"src/**/*.test.ts\"",
+		"engine": "node scripts/engine.mjs"
 	},
 	"dependencies": {
+		"@abstractclass/engine": "*",
 		"@abstractclass/import": "*",
 		"@abstractclass/record": "*",
 		"@abstractclass/review": "*",

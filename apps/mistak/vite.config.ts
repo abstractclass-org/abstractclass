@@ -51,5 +51,8 @@ export default defineConfig({
 			// home page for any address (its rule for single-page applications).
 			adapter: adapter({ fallback: '404.html' })
 		})
-	]
+	],
+	// The engine's rules worker as a module (@abstractclass/engine/client.ts), as on Cyanotype: it loads the engine's
+	// library by URL.
+	worker: { format: 'es' }
 });

@@ -5,6 +5,7 @@
 // (shortLink.ts).
 import lz from "lz-string";
 import { pastedError, RecordError as SharedRecordError, withTags } from "@abstractclass/record/record.ts";
+import type { Outcome } from "../board/described.ts";
 import { takeRecord, type GameRecord } from "../game/record.ts";
 import { GAME_ID, PLAYTAK_PATH } from "./playtakProxy.ts";
 import { SHORT_ID, shortRecord } from "./shortLink.ts";
@@ -15,7 +16,9 @@ export type Way = { way: "playtak"; id: string; linked: boolean } | { way: "shor
   | { way: "link" | "pasted"; record: string };
 
 /** A game that came in: its record's text, and the record. */
-export interface Brought { text: string; game: GameRecord }
+/** A game that the import took: its text and its record, and after the check by the rules (checked.ts), the end of the
+ *  game by the rules (null while the game goes on by them). */
+export interface Brought { text: string; game: GameRecord; outcome?: Outcome | null }
 
 const PLAYTAK = /^(?:https?:\/\/)?(?:www\.)?playtak\.com(?:[/?#]|$)/i;
 /** A link to a game on playtak: an address under its number (GAME_ID), such as the one of a viewer. Only the number

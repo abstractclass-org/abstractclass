@@ -3,23 +3,23 @@
   // works of others in its modules, then what the pages ship of others' work (LibraryNotices.svelte: the libraries,
   // ONNX Runtime Web and the font Fira Code), and the icon. A site that ships sounds gives their items (`sounds`), and
   // the last section's title names them. Each site puts its own footer after the page. A site that ships no engine
-  // release yet (Mistak, design 34, "Before the network") gives no lock: its page has no engine's section, and no
-  // section on the engine on the GPU, whose library comes with the engine.
+  // gives no lock: its page has no engine's section. The section on the engine on the GPU shows for a lock with a GPU
+  // module (engineLock.ts, shipsGpu), whose library comes with that module: Mistak's lock has the CPU module alone.
   //
   // The engine release's terms (its LICENSE.txt: the engine's own code and the networks) and its notices (its
   // NOTICES.txt: the works compiled into the modules, with their licences' full texts) are shipped beside the modules,
   // and the engine's section links to both. Its first paragraph is the engine repository's wording (Enclosure's
   // games/enclosure/docs/design/21-release-terms.md), and the outputs paragraph is LICENSE.txt's section "The engine's
-  // outputs", word for word (Hedge School's request 21). Enclosure's and Blueprints' releases have that section,
+  // outputs", word for word (Hedge School's request 21). Enclosure's, Blueprints' and Tak's releases have that section,
   // KataGo's copyright notice and the works in their modules in the same words (apps/hedgeschool/tests/notices.spec.ts
   // compares the page with the files that each site ships).
   import type { Snippet } from "svelte";
   import PageMeta from "./PageMeta.svelte";
   import LibraryNotices from "./LibraryNotices.svelte";
   import { PROSE } from "./prose.ts";
+  import { shipsGpu, type Lock } from "./engineLock.ts";
 
-  interface Lock { repository: string; artifacts: { id: string; kind: string; file: string; dir?: string }[] }
-  let { site, copyright, engine, lock, sounds, libraries }: {
+  let { site, copyright, engine, lock, draws = false, sounds, libraries }: {
     /** The site's name. */
     site: string;
     /** The holder's copyright of the site, the engine and its networks. */
@@ -29,6 +29,9 @@
     /** The site's engine.lock.json: its release's terms and notices, and its repository. None while the site ships no
      *  engine. */
     lock?: Lock;
+    /** Whether the game has draws: then the engine's outputs hold draw chances, as its release's LICENSE.txt lists them
+     *  (Tak's). */
+    draws?: boolean;
     /** The list items of the sounds that the site ships, if any. */
     sounds?: Snippet;
     /** The libraries under the MIT licence that this site's pages ship and the others' do not, if any. */
@@ -71,10 +74,10 @@
     works that the engine compiles in are under their own licences. Each engine release carries its terms
     (<a href={shipped(lock, "terms")}>LICENSE.txt</a>) and these licences (<a href={shipped(lock, "notices")}>NOTICES.txt</a>).</p>
   <p><strong>The engine's outputs.</strong> The engine's outputs are what these files produce: analyses, moves, scores,
-    win chances, policies, ownership, and the review files that hold them. You may keep, share and publish the outputs
-    as analysis, for example the review of a game. Players and the sites that the holder works with may do so too. You
-    must not use the outputs to train, distil or tune another model, network or engine, unless you have written
-    permission from the holder. To ask, open an issue in
+    win chances, {draws ? "draw chances, " : ""}policies, ownership, and the review files that hold them. You may keep,
+    share and publish the outputs as analysis, for example the review of a game. Players and the sites that the holder
+    works with may do so too. You must not use the outputs to train, distil or tune another model, network or engine,
+    unless you have written permission from the holder. To ask, open an issue in
     <a href="https://github.com/{lock.repository}">the repository</a>.</p>
   <p>KataGo's copyright notice, with the MIT licence's terms below:</p>
   <pre>Copyright 2025 David J Wu ("lightvector") and/or other authors of the content in this repository.
@@ -85,7 +88,7 @@
   </ul>
   {/if}
 
-  <LibraryNotices {libraries} gpu={lock !== undefined} />
+  <LibraryNotices {libraries} gpu={shipsGpu(lock)} />
 
   <h2>{sounds ? "An icon and the sounds" : "An icon"}</h2>
   <ul>

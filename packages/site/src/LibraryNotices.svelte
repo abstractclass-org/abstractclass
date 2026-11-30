@@ -31,7 +31,7 @@
   // Its WebAssembly module also contains the works that the repository's ThirdPartyNotices.txt lists. The version is
   // the package's (notices.spec.ts compares both with node_modules/onnxruntime-web).
   const ORT_VERSION = "1.30.0";
-  // `gpu`: the site ships the engine, and so ONNX Runtime Web with it. A site with no engine yet ships neither.
+  // `gpu`: the site ships the engine's GPU module, and so ONNX Runtime Web with it (engineLock.ts, shipsGpu).
   // `libraries`: the libraries under the MIT licence that one site's pages ship and the others' do not.
   let { gpu, libraries = [] }: { gpu: boolean; libraries?: [name: string, href: string, copyright: string][] } = $props();
   const ORT_COPYRIGHT = "Copyright (c) Microsoft Corporation. All rights reserved.";

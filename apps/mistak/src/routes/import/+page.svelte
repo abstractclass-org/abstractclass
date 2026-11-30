@@ -4,9 +4,10 @@
   // names), which the site's Function fetches, a game from the tools for playtak's pages (src/lib/import/tools.ts),
   // with the tool, its version and the position that the page showed, and a record as the other sites take it
   // (`record=`, from another site's link). The game leaves the address at once, and the visit counts start after that.
-  // Until the review exists, a game that the site takes shows its tags and its moves (BroughtGame.svelte), and nothing
-  // is kept. For an out-of-date tool, the page also says how to update it. The page alone goes to the tools page, as on
-  // the two other sites. The texts are strict Simplified Technical English.
+  // The engine's rules check the game first (checked.ts), and refuse a game with a move that they refuse or a false
+  // mark. Until the review exists, a game that the site takes shows its tags and its moves (BroughtGame.svelte), and
+  // nothing is kept. For an out-of-date tool, the page also says how to update it. The page alone goes to the tools
+  // page, as on the two other sites. The texts are strict Simplified Technical English.
   import { onMount } from "svelte";
   import { goto, replaceState } from "$app/navigation";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
@@ -15,6 +16,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { startAnalytics } from "#lib/analytics.svelte.ts";
   import BroughtGame from "#lib/import/BroughtGame.svelte";
+  import { checkBrought } from "#lib/import/checked.ts";
   import { bringPlaytak, bringRecord, type Brought } from "#lib/import/ways.ts";
   import { SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
@@ -40,7 +42,8 @@
     startAnalytics();
     try {
       if (!read) throw new URIError();
-      phase = { at: "game", brought: read.id === null ? readGame(read) : await bringPlaytak(read.id, fetch) };
+      const brought = read.id === null ? readGame(read) : await bringPlaytak(read.id, fetch);
+      phase = { at: "game", brought: await checkBrought(brought) };
     } catch (e) {
       phase = { at: "refused", why: e instanceof URIError ? "The site cannot read this link." : (e as Error).message };
     }

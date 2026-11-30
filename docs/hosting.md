@@ -22,7 +22,7 @@ entries before it).
 | Practice games | Cloudflare D1: `hedgeschool-games` for production, `hedgeschool-games-preview` for the previews. Cyanotype has `cyanotype-games` and `cyanotype-games-preview` | A Pages Function (`functions/api/practice-games.ts`) keeps each game against HedgeFund when it ends (design 25). Cyanotype's own Function keeps its games against StampDuty (section 9). |
 | The hub | `apps/hub/public`, deployed by the job `hub` of **Deploy** to the Pages project `abstractclass` | The organization's front page at `abstractclass.org`: static files, with no build, script or storage (section 8). |
 | Cyanotype | `apps/cyanotype`, deployed by the job `cyanotype` of **Deploy** to the Pages project `cyanotype` | Blueprints' site at `cyanotype.abstractclass.org`: prerendered pages, with its own Function for its practice games, and the same analytics as Hedge School's (section 9). |
-| Mistak | `apps/mistak`, deployed by the job `mistak` of **Deploy** to the Pages project `mistak`, previews only until its launch | Tak's site, to be at `mistak.abstractclass.org`: prerendered pages, with no engine yet (section 10) |
+| Mistak | `apps/mistak`, deployed by the job `mistak` of **Deploy** to the Pages project `mistak`, previews only until its launch | Tak's site, to be at `mistak.abstractclass.org`: prerendered pages, with the engine's release files that `apps/mistak/engine.lock.json` pins (section 10) |
 
 The site is static files: every page is prerendered, and the engine runs in the visitor's browser. Two Pages
 Functions run at Cloudflare, on their paths only (`static/_routes.json`): `/api/practice-games` keeps the practice
@@ -616,11 +616,12 @@ it, apart from the other sites'. It is not launched: the job `mistak` of the wor
 and a push to `main` does not run it ("The launch switch", below). Until the owner's setup below, the job also waits
 for the repository variable `MISTAK_EDITION`: without it, GitHub skips the job, so a push deploys no preview of Mistak
 and fails no run. Once the variable is set, on each push to another branch, the job checks and
-builds the site, as Cyanotype's job does: the packages' checks and tests, then the site's type check, unit tests and
-build. Mistak ships no engine yet ([design 34](design/34-tak-site.md), "Before the network"), so the job has no engine
-step. Then it uploads `build/` with Wrangler, to a preview at `<branch>.<the project's pages.dev address>`. A failed
-step deploys nothing. The job uses the site's secret `CLOUDFLARE_API_TOKEN` and the repository variables of section 3:
-the shared `CLOUDFLARE_ACCOUNT_ID`, `POSTHOG_KEY` and `CF_ANALYTICS_TOKEN`, and Mistak's own edition, `MISTAK_EDITION`.
+builds the site, as Cyanotype's job does: the packages' checks and tests, the engine's release files that
+`apps/mistak/engine.lock.json` pins, each checked by its SHA-256 (`npm run engine -- --deploy`, which refuses a local
+engine file), then the site's type check, unit tests and build. Then it uploads `build/` with Wrangler, to a preview
+at `<branch>.<the project's pages.dev address>`. A failed step deploys nothing. The job uses the site's secret
+`CLOUDFLARE_API_TOKEN` and the repository variables of section 3: the shared `CLOUDFLARE_ACCOUNT_ID`, `POSTHOG_KEY`
+and `CF_ANALYTICS_TOKEN`, and Mistak's own edition, `MISTAK_EDITION`.
 
 - **The early access:** the build takes `MISTAK_EDITION` as its `VITE_EDITION`, from the first deploy. With `early`,
   the header shows "Early Access" beside the name, and it leads to the About page's section on the early access.
@@ -747,8 +748,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
   Each job also serves Mistak's build (`apps/mistak`) on port 4175, and sets `MISTAK_BASE_URL=http://127.0.0.1:4175`,
   in the same way: the early access, from the step `mistak-build` of `check:all` in the jobs `test` and
-  `test-webkit`, and from a step of its own in `test-windows`. Mistak has no engine yet, so it has no engine step and
-  no cache. In CI, `playwright.config.ts` stops the run when `MISTAK_BASE_URL` is missing. Outside CI, the Mistak tests
+  `test-webkit`, and from a step of its own in `test-windows`. It has the engine's release files that
+  `apps/mistak/engine.lock.json` pins, from the step `mistak-engine` of `check:all` in the jobs `test` and
+  `test-webkit`, and from a step of its own in `test-windows`. Each job keeps Mistak's downloads in a cache, by the
+  lock. In CI, `playwright.config.ts` stops the run when `MISTAK_BASE_URL` is missing. Outside CI, the Mistak tests
   skip without it.
 - **The sweep in Edge, as an option,** on this computer, by the owner: it shows Edge's own drawing, with this
   computer's settings. A plain `npm run test:layout` runs Chromium alone. The project `edge` comes only when the

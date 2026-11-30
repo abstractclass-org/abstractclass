@@ -1,9 +1,14 @@
 <script lang="ts">
   // Tak's board (docs/design/34-tak-site.md, "The board"), drawn from a position: the squares with their files and ranks,
-  // and each square's stack (pieces.ts). It has no rules and takes no move. The board is one stop of the Tab key, and the
+  // and each square's stack (pieces.ts). It has no rules: with `onsquare`, it tells the page of each click on a square
+  // (a pointer's, or Enter or Space on the square with the focus), and with `onaltsquare` of each right click (a long
+  // press on a touch screen), and the page's input (takInput.svelte.ts) decides what it does. The page gives the
+  // position as the move begun shows it (the pieces dropped so far on their squares), the carried pieces (`lifted`:
+  // the board draws them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`)
+  // and the square of the move begun (`chosen`). The board is one stop of the Tab key, and the
   // arrow keys, Home and End walk its squares as the screen shows them (squares.ts). Each square says its stack in words.
   // The board tells the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine).
-  import { drawStack, overhang, raisedLine } from "./pieces.ts";
+  import { drawStack, LIFT, overhang, raisedLine } from "./pieces.ts";
   import { PLAYER_NAMES, type BoardPosition } from "./position.ts";
   import { fileName, squareAt, squareByKey, squareWords } from "./squares.ts";
 
@@ -12,8 +17,18 @@
     turned?: boolean; // seen from Black's side
     /** The square under the mouse, else the one with the keyboard's focus or the last one tapped, else null. */
     onpoint?: (square: number | null) => void;
+    /** A click on a square: `touch` when a finger made it. Without it, the board takes no click. */
+    onsquare?: (square: number, touch: boolean) => void;
+    /** A right click on a square, or a long press on a touch screen. */
+    onaltsquare?: (square: number, touch: boolean) => void;
+    targets?: readonly number[];
+    chosen?: number | null;
+    /** The carried pieces: the square that they are over, and how many of its top pieces they are. */
+    lifted?: { at: number; count: number } | null;
   }
-  let { position, turned = false, onpoint }: Props = $props();
+  let { position, turned = false, onpoint, onsquare, onaltsquare, targets = [], chosen = null, lifted = null }: Props =
+    $props();
+  const marked = $derived(new Set(targets));
 
   const size = $derived(position.size);
   const side = $derived(size * 100);
@@ -31,6 +46,7 @@
 
   let hovered: number | null = null; // under the mouse
   let held: number | null = null; // with the focus, or tapped
+  let pointer = ""; // the type of the last pointer pressed on a square: a click is "touch" when a finger made it
   function point(to: { hovered?: number | null; held?: number | null }) {
     ({ hovered = hovered, held = held } = to);
     onpoint?.(hovered ?? held);
@@ -38,6 +54,12 @@
 
   function onkeydown(ev: KeyboardEvent & { currentTarget: SVGGElement }, square: number) {
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (onsquare && (ev.key === "Enter" || ev.key === " ")) {
+      onsquare(square, false);
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
     const to = squareByKey(size, square, ev.key, turned);
     if (to === null) return;
     walked = to;
@@ -59,22 +81,43 @@
           {@const square = squareAt(size, column, row, turned)}
           {@const stack = position.squares[square]}
           {@const drawing = drawStack(stack, size, pixels)}
+          {@const carried = lifted?.at === square ? lifted.count : 0}
+          {@const firstLifted = drawing.shapes.length - carried}
           <g role="gridcell" tabindex={square === current ? 0 : -1} data-square={square}
-             aria-label={squareWords(size, square, stack)} transform="translate({column * 100} {row * 100})"
+             class={{ input: !!onsquare, target: marked.has(square), chosen: chosen === square }}
+             aria-label={squareWords(size, square, stack.slice(0, stack.length - carried))
+               + (chosen === square ? ", chosen" : "") + (carried ? `, ${carried} carried over it` : "")
+               + (marked.has(square) ? ", marked" : "")}
+             aria-selected={onsquare ? chosen === square : undefined}
+             transform="translate({column * 100} {row * 100})"
              onkeydown={ev => onkeydown(ev, square)}
+             onclick={() => onsquare?.(square, pointer === "touch")}
+             oncontextmenu={ev => {
+               if (!onaltsquare) return;
+               ev.preventDefault();
+               onaltsquare(square, pointer === "touch");
+             }}
              onpointerenter={ev => { if (ev.pointerType === "mouse") point({ hovered: square }); }}
-             onpointerdown={() => point({ held: square })}
+             onpointerdown={ev => { pointer = ev.pointerType; point({ held: square }); }}
              onfocus={() => { walked = square; point({ held: square }); }}
              onblur={() => { if (held === square) point({ held: null }); }}>
             <rect class="square" width="100" height="100" />
+            {#if chosen === square}<rect class="chosen-fill" x="1" y="1" width="98" height="98" />{/if}
             {#each drawing.shapes as { shape: [tag, attributes], owner, part }, i (i)}
-              <svelte:element this={tag} {...attributes} class={["piece", part, owner ? "black" : "white"]} />
+              {#if i < firstLifted}
+                <svelte:element this={tag} {...attributes} class={["piece", part, owner ? "black" : "white"]} />
+              {:else}
+                <g class="lifted" transform="translate(0 {-LIFT})">
+                  <svelte:element this={tag} {...attributes} class={["piece", part, owner ? "black" : "white"]} />
+                </g>
+              {/if}
             {/each}
-            {#if drawing.count}
+            {#if drawing.count && !carried}
               {@const { text, x, y, size: font, on } = drawing.count}
               <text class={["count", on === null ? "on-square" : on ? "on-black" : "on-white"]} {x} {y} font-size={font}
                     text-anchor={on === null ? "start" : "middle"}>{text}</text>
             {/if}
+            {#if marked.has(square)}<circle class="target-dot" cx="86" cy="86" r="7" />{/if}
             <rect class="focus" x="3" y="3" width="94" height="94" rx="4" />
           </g>
         {/each}
@@ -91,10 +134,18 @@
 </div>
 
 <style>
-  .board { display: block; width: 100%; height: auto; user-select: none; }
+  /* The carried pieces over a tall pile of the row farthest away may reach past the board's top. */
+  .board { display: block; width: 100%; height: auto; user-select: none; overflow: visible; }
   .square { fill: var(--board-bg); stroke: var(--board-line); stroke-width: 1.5; }
   [role="gridcell"]:focus { outline: none; }
   .focus { fill: none; stroke: none; pointer-events: none; }
+  .input { cursor: pointer; }
+  /* The move begun and the squares that the next click can go to: a colour and a mark, so that the colour is not the
+     only sign. */
+  .chosen-fill { fill: var(--accent); opacity: 0.22; pointer-events: none; }
+  .target .square { stroke: var(--accent); stroke-width: 3; }
+  .target-dot { fill: var(--accent); stroke: var(--board-bg); stroke-width: 2; pointer-events: none; }
+  .lifted { pointer-events: none; }
   [role="gridcell"]:focus-visible .focus { stroke: var(--accent); stroke-width: 5; }
   .piece { stroke-width: 1.25px; vector-effect: non-scaling-stroke; }
   .piece.raised { stroke-width: var(--raised); }
