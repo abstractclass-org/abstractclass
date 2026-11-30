@@ -8,7 +8,7 @@ import type { BoardPosition, Player } from "./position.ts";
 
 export type Colour = "white" | "black";
 /** A query of Takumi's module: the shared one (a TPS in `position`, and the moves), or the standard start of `size`
- *  in place of a position, with the komi in half flats. */
+ *  in place of a position, with the komi in flats: a multiple of half a flat, added to Black's flat count. */
 export interface TakQuery extends PositionQuery { size?: number; komi?: number }
 
 /** A player's pieces off the board. */

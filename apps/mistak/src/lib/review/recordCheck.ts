@@ -28,9 +28,9 @@ export const rulesBy = (rules: Pick<EngineWorker, "describe" | "describeGame">):
 });
 
 /** The query of `moves` from a set-up start in TPS, or from the standard start of `size` when there is none. `komi` is
- *  in flats, and the engine takes half flats. */
+ *  in flats, a multiple of half a flat, as the engine takes it (Takumi's protocol, readKomi). */
 export const takQuery = (start: string | undefined, size: number, moves: string[], komi = 0): TakQuery =>
-  ({ ...(start ? { position: start } : { size }), moves, ...(komi ? { komi: Math.round(komi * 2) } : {}) });
+  ({ ...(start ? { position: start } : { size }), moves, ...(komi ? { komi } : {}) });
 
 /** The words before the engine's reasons when no game can reach a set-up start (checkProblem), by the words before
  *  them, as on Cyanotype: "cannot open this position: no game can reach it.". */
