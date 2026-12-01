@@ -114,6 +114,18 @@ export function rankPlaces<C extends { move: string }>(size: number, candidates:
   return lineShown ? placed.filter(c => c.move === pointed) : placed;
 }
 
+/** A stack move's symbol in the move list and the engine's line (MoveShape.svelte), in a box of 60 centred on 0: a
+ *  shaft 10 wide and a head 26 long and 40 wide, 4 shafts wide (Lichess's arrow head is 4 shafts wide), 54 long in
+ *  all. It was a shaft of 12 and a head 20 long and 32 wide, 50 long in all, whose head read small at 15 pixels. */
+export const SYMBOL_ARROW = { shaft: 10, head: 26, width: 40, length: 54 } as const;
+/** The symbol's outline, pointing up, as one polygon: the tail, the shaft's sides, the head's base and its tip. */
+export function symbolArrow(): string {
+  const { shaft, head, width, length } = SYMBOL_ARROW, tail = length / 2, base = tail - (length - head);
+  const s = shaft / 2, w = width / 2;
+  return [[-s, tail], [s, tail], [s, base], [w, base], [0, -tail], [-w, base], [-s, base]]
+    .map(([x, y]) => `${x},${y}`).join(" ");
+}
+
 /** A line's number disc, in the board's measures: as wide as a rank's badge (20 in a square of 100), with a number of
  *  the same height (13), so that the pieces read first. */
 export const NUMBER_DISC = { radius: 10, text: 13 } as const;

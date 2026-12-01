@@ -392,14 +392,18 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   is in the ink colour.
 - **The marks on the board:** the candidates' ranks are a small badge at the top right corner of the square where the
   move ends. While a candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and
-  the line goes. A stack move of a line is an arrow from its square to its last square, in its player's colour. The
-  arrow has a border only where its fill alone is under 3:1 against the squares, in the colour that stands out from
-  them: White's arrow on the light board and Black's arrow on the dark board have one, and the other two have none.
-  A border near the board's own lightness blends with the board. A move shown faintly (a candidate pointed at, or the
-  move that → plays at a fork) is under 3:1 on both boards, so its arrow keeps a border on both. Each move of a line
-  has its number in a small disc at the square's top left corner, as large as a rank's badge. The player's notes are
-  drawn as Lichess draws its shapes: an arrow from one square's centre to another's, with a thick shaft and a large
-  head, and a ring inside a square, both translucent (`lib/board/lines.ts`).
+  the line goes. A stack move of a line is an arrow from its square to its last square, in its player's colour, with
+  an outline in the piece's line colour. A move shown faintly (a candidate pointed at, or the move that → plays at a
+  fork) is drawn the same, in its mover's colour. Each move of a line has its number in a small disc at the square's
+  top left corner, as large as a rank's badge. The player's notes are drawn as Lichess draws its shapes: an arrow
+  from one square's centre to another's, with a thick shaft and a large head, and a ring inside a square, both
+  translucent (`lib/board/lines.ts`).
+- **The moves' shapes in the move list:** in the variations and in the engine's line under the table, a placement is
+  its piece and a stack move an arrow with a head 4 shafts wide (`MoveShape.svelte`, `SYMBOL_ARROW`). Each shape has
+  one outline, outside its fill, so that no line cuts into the shape. The outline shows only where the fill alone is
+  under 3:1 against the row, in the colour that stands out: White's shapes on the light theme and Black's on the dark
+  theme have one, and the others have none. A hollow shape (a move in the tree already) is its outline alone, in the
+  colour that stands out.
 - **The player's own move,** from the engine's list of legal moves, as Cyanotype's board takes a move. The site has no
   rules: the input matches the clicks against the list (`lib/board/input.ts`). The engine's `describe` reply gives the
   list for the position on the board, as it does for Cyanotype (`packages/engine/src/client.ts`). The analysis replies

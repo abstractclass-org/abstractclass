@@ -64,13 +64,14 @@
   --piece-white-line: #3a3327;
   --piece-black: #2c2b29;
   --piece-black-line: #efe6d2;
-  /* The border of a stack move's arrow in a line (ReviewBoard.svelte): only where the arrow's fill alone is under 3:1
-     against the squares, in the colour that stands out from them. On the light board, White's arrow (1.3:1 at its
-     opacity of 0.75) has a dark border (4.3:1), and Black's arrow (4.7:1) has none. The faint arrow (opacity 0.4)
-     is under 3:1 for both players, so it keeps a border on both boards. */
-  --arrow-white-edge: var(--piece-white-line);
-  --arrow-black-edge: transparent;
-  --faint-arrow-edge: var(--piece-white-line);
+  /* The border of a move's shape in the move list and the engine's line (MoveShape.svelte): only where its fill alone
+     is under 3:1 against the row, in the colour that stands out. On the light theme White's fill is 1.0:1 to 1.1:1
+     against the panels and the page, with its dark border 10.8:1 to 12.5:1, and Black's fill is 12.2:1 to 14.1:1, so
+     it has none. A hollow shape is its outline alone: White's in the dark line, Black's in its own fill. */
+  --shape-white-edge: var(--piece-white-line);
+  --shape-black-edge: transparent;
+  --shape-white-hollow: var(--piece-white-line);
+  --shape-black-hollow: var(--piece-black);
 }
 :root[data-theme="dark"] {
   --board-bg: #575042;
@@ -79,8 +80,10 @@
   --piece-white-line: #1b1a17;
   --piece-black: #1e1e1f;
   --piece-black-line: #cfc4ad;
-  /* On the dark board, White's arrow (4.5:1) has no border, and Black's arrow (1.8:1) has a light border (3.4:1) */
-  --arrow-white-edge: transparent;
-  --arrow-black-edge: var(--piece-black-line);
-  --faint-arrow-edge: var(--piece-black-line);
+  /* On the dark theme White's fill is 10.6:1 to 13.7:1, so it has no border, and Black's fill is 1.0:1 to 1.3:1, with
+     its light border 7.5:1 to 9.7:1 */
+  --shape-white-edge: transparent;
+  --shape-black-edge: var(--piece-black-line);
+  --shape-white-hollow: var(--piece-white);
+  --shape-black-hollow: var(--piece-black-line);
 }

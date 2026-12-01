@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Stone } from "../game/tps.ts";
 import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, placedStone, rankPlaces,
-         slotPlace, touched } from "./lines.ts";
+         slotPlace, SYMBOL_ARROW, symbolArrow, touched } from "./lines.ts";
 
 const W = (kind: Stone["kind"] = "flat"): Stone => ({ player: 1, kind });
 const B = (kind: Stone["kind"] = "flat"): Stone => ({ player: 2, kind });
@@ -107,6 +107,15 @@ test("a line's arrow reads at a phone's width: its head at least 3 shafts wide",
   assert.ok(LINE_ARROW.shaft >= 12);
   assert.ok(LINE_ARROW.width >= 3 * LINE_ARROW.shaft);
   assert.ok(LINE_ARROW.head >= 36);
+});
+
+test("a stack move's symbol in the move list: one outline round a shaft and a head 4 shafts wide", () => {
+  // In a box of 60 (MoveShape.svelte), pointing up: the tail at the bottom, the tip at the top
+  assert.deepEqual(SYMBOL_ARROW, { shaft: 10, head: 26, width: 40, length: 54 });
+  assert.equal(symbolArrow(), "-5,27 5,27 5,-1 20,-1 0,-27 -20,-1 -5,-1");
+  // The head: 4 shafts wide and about half the symbol's length (it was 32 wide on a shaft of 12, and 20 of 50 long)
+  assert.equal(SYMBOL_ARROW.width, 4 * SYMBOL_ARROW.shaft);
+  assert.ok(SYMBOL_ARROW.head / SYMBOL_ARROW.length >= 0.45);
 });
 
 test("the ranks: at the square where each move ends, side by side on one square", () => {

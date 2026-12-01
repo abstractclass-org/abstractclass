@@ -251,17 +251,14 @@
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
   .ghost-arrow line, .line-arrow line { stroke-linecap: round; }
-  /* Each arrow in its player's colour. A border under the shaft (4 wider than it) and round the head only where the
-     arrow alone is under 3:1 against the board's squares (app.css, --arrow-white-edge and the others): White's arrow
-     on the light board, Black's on the dark board, and the faint arrow on both. Elsewhere the border is transparent:
-     a border near the board's own lightness blends with the board and blurs the arrow's edge. */
+  /* Each arrow in its player's colour, the faint arrow too, with an outline in the piece's line colour under each
+     shaft (4 wider than the shaft) and round the head, so that White's pale arrow shows on the light board */
   .by-white line { stroke: var(--piece-white); }
-  .by-white line.casing { stroke: var(--arrow-white-edge); }
-  .by-white polygon { fill: var(--piece-white); stroke: var(--arrow-white-edge); stroke-width: 1.5; }
+  .by-white line.casing { stroke: var(--piece-white-line); }
+  .by-white polygon { fill: var(--piece-white); stroke: var(--piece-white-line); stroke-width: 1.5; }
   .by-black line { stroke: var(--piece-black); }
-  .by-black line.casing { stroke: var(--arrow-black-edge); }
-  .by-black polygon { fill: var(--piece-black); stroke: var(--arrow-black-edge); stroke-width: 1.5; }
-  .ghost-arrow line.casing, .ghost-arrow polygon { stroke: var(--faint-arrow-edge); }
+  .by-black line.casing { stroke: var(--piece-black-line); }
+  .by-black polygon { fill: var(--piece-black); stroke: var(--piece-black-line); stroke-width: 1.5; }
   .drop { font-size: 20px; font-weight: 700; fill: var(--ink); stroke: var(--board-bg); stroke-width: 4px;
           paint-order: stroke; text-anchor: middle; }
   /* A line's number: a disc as wide as a rank's badge, its number as high and as heavy (lines.ts, NUMBER_DISC) */

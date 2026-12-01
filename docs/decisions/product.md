@@ -13487,15 +13487,23 @@ gives the result.
   fork and a candidate pointed at whose line is not known. The arrow's shape is a required argument, so no drawing
   keeps the old one. A move played on the board, in the game or in a variation, has no arrow: the board outlines the
   squares that it touched, as for each move played.
-- **An arrow has a border only where its fill alone is under 3:1 against the board's squares.** Each arrow had a
-  border in the other lightness, so Black's arrow on the light board and White's arrow on the dark board had a border
-  near the board's own lightness, which blended with the board. The rule is the one of the sides' colours: the side
-  of the page's own lightness gets a rim. Measured from the tokens, at a line's opacity of 0.75: on the light board,
-  White's arrow 1.33:1 with its dark border 4.27:1, and Black's arrow 4.74:1, now with no border (its light border
-  was 1.23:1); on the dark board, White's arrow 4.50:1, now with no border (its dark border was 1.86:1), and Black's
-  arrow 1.78:1 with its light border 3.35:1. The faint arrow (opacity 0.4) is 1.17:1 to 2.42:1, so it keeps a
-  border on both boards, in the colour that stands out from the board. It took White's colours for either player:
-  it now takes the player's, as the line's arrows and the faint piece of a placement do.
+- **The board's arrows keep their outlines; the move list's shapes lose the ones that blend.** The owner's words on
+  the arrows were about the moves' shapes in the move list: the variations and the engine's line under the table. The
+  board's arrows keep an outline in the piece's line colour, as before. The faint arrow takes its mover's colour: it
+  took White's for either player.
+- **A move's shape in the move list has one outline, outside its fill.** Its stroke straddled the shape's edge, 5
+  wide in a box of 60, so at about 15 pixels its inner half cut into the fill: a dark arrow on the light theme showed
+  a light line where the head meets the shaft. The stroke is now under the fill, 8 wide, so 4 show outside.
+- **The outline shows only where the fill alone is under 3:1 against the row,** as the sides' colours do. Measured from
+  the tokens against the panels and the page: on the light theme White's fill is 1.02:1 to 1.12:1, with its dark
+  outline 10.8:1 to 12.5:1, and Black's fill is 12.2:1 to 14.1:1, so it has none (its light outline was 1.07:1 to
+  1.24:1). On the dark theme White's fill is 10.6:1 to 13.7:1, with none (its dark outline was 1.04:1 to 1.35:1), and
+  Black's fill is 1.00:1 to 1.29:1, with its light outline 7.5:1 to 9.7:1. A hollow shape is its outline alone, in
+  the colour that stands out: on the light theme White's in its dark line and Black's in its own fill, and the other
+  way on the dark theme.
+- **A stack move's shape has a larger head:** 40 wide, 4 shafts, and 26 long, in a shape 54 long on a shaft of 10. It
+  was 32 wide and 20 long, in a shape 50 long on a shaft of 12. At about 15 pixels the head is now about 10 by 6.5
+  pixels; it was 8 by 5.
 - **A line's covers are drawn under all of its marks.** A placement on a square whose stack an earlier move of the
   line moved away covers that stack with the board's colour. The cover was drawn in the placement's turn, so it hid
   the shaft of the earlier move's arrow: in the test position, the line b2< d2> Sb2 showed only the head of b2<. Each
