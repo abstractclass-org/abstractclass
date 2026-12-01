@@ -159,7 +159,8 @@ reason. Design 05 gives the searches that the labels read: their schedule, their
      its last position is searched as any position, and its last move has a label from that search. The report names
      the end as the record's result gives it ("Blue won: Red resigned after edge 74", "Unfinished after edge 40"), with
      the scores on the board then. A game that the rules end takes its result from the scores, as before
-     (`endingText` in `src/lib/review/enclosure.ts`).
+     (`endingText` in `src/lib/review/enclosure.ts`). On Mistak, a road and the draw after 50 plies have a result of
+     their own, with no margin, and a flat win takes the scores with the komi ([design 34](34-tak-site.md), "Draws").
    - **A variation's moves** have no labels until the player asks ("Evaluate quality" in the move menu). Then every
      variation move of that turn is searched and judged as the game's moves are (`judgeTurn`, `judgeMove`). A variation
      that stops in a turn's middle has no turn label until the turn ends. A move that would be Great waits for its extra

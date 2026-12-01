@@ -60,7 +60,9 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      chart's note** gives the move and its label, the engine's lead, then a line each for the score and the area of the
      lines shown, with the side ahead named ("Score: Blue +88.9"): the lines have no axis, so their numbers are only
      there. When the rules ended the game, the game's result takes the lead's place at its last position, as in the
-     move's tooltip ("Result: Red +0.03", item 8). The note there has no score: the result repeats it. A record can end
+     move's tooltip ("Result: Red +0.03", item 8). The note there has no score: the result repeats it. A result
+     with no margin (Mistak's road, or its draw after 50 plies) does not repeat the score, so the note shows it there
+     ([design 34](34-tak-site.md), "Draws"). A record can end
      before the rules end the game. At its end, the note gives the engine's lead and the score so far, as at every other
      position. No other line of the note gives that score. **The score and area lines show or hide** in two ways: the
      display settings ("Score line", "Area line") say whether each shows when a review opens, and a box beside its name
