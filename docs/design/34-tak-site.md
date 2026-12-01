@@ -265,7 +265,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | The threat | 31 | Blocked by the engine's search with the other player to move | Tak has no pass. The threat needs the engine to search the position with the other player to move. In Tak that is the road threat, and it is worth the work. |
 | The opening book in the review | 32 | Blocked by the engine's opening book for Tak | With the Openings page. |
 | The move sounds | 08 | With a change | "The sounds". |
-| The player's notes | 33 | As it is | `packages/review/src/notes.ts`, with Tak's move names. |
+| The player's notes | 33 | With a change | `packages/review/src/notes.ts`, with Tak's move names. The right button on every board, and Lichess's shapes ("The board"). |
 | The review lock, the kept tree, the removal of earlier results | 11, 20, 29 | As it is | The analysis package. |
 | The archive check: an archive's records read through the site's code path | 33 | With a change | playtak's games through the import, the reader and the engine's check. It runs locally and commits no game (item 14). |
 
@@ -385,7 +385,16 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   wall on a stack stands one step lower. A wall or a capstone on top has a stronger line, because on a flat of its own
   colour this line alone shows it.
 - **The colours:** the first player's pieces are light and the second's dark, as Tak's white and black. The shared
-  code calls the first player "blue" (design 29, item 2), and the site's texts say "White" and "Black".
+  code calls the first player "blue" (design 29, item 2), and the site's texts say "White" and "Black". The review's
+  parts (the win bar, the dots, the chart's areas and the line's badges) draw the two sides in Tak's colours: the site
+  sets the shared tokens of the first and the second player to White and Black (`app.css`). As on chess and Go sites,
+  the side of the page's own lightness has a rim: White on the light theme, Black on the dark theme. The moves' text
+  is in the ink colour.
+- **The marks on the board:** the candidates' ranks are a small badge at the top right corner of the square where the
+  move ends. While a candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and
+  the line goes. A stack move of a line is an arrow from its square to its last square. The player's notes are drawn
+  as Lichess draws its shapes: an arrow from one square's centre to another's, with a thick shaft and a large head,
+  and a ring inside a square, both translucent (`lib/board/lines.ts`).
 - **The player's own move,** from the engine's list of legal moves, as Cyanotype's board takes a move. The site has no
   rules: the input matches the clicks against the list (`lib/board/input.ts`). The engine's `describe` reply gives the
   list for the position on the board, as it does for Cyanotype (`packages/engine/src/client.ts`). The analysis replies

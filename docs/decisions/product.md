@@ -13426,3 +13426,36 @@ gives the result.
   only, and no player's name. The repository holds its scripts and no game. Of 883,190 games, the review takes
   836,181. 136 games (0.015%) are where Takumi's rules and playtak's differ: a move after the rules' end (85) and a
   flat placed when the player has no stone left (51).
+- **The status line counts plies.** It reads "Ply 15 of 15 · Move 8 · White to play": a ply is one player's move, and
+  a move is a row of the notation, as in PTN. The shared view takes these words from each game (`GameWords`), so the
+  other two sites keep "Move 15 of 15 · Turn 8".
+- **The Lead heading gives its unit in its title** ("Lead (flats)"), so that the heading fits its column. Wider
+  columns were the other way, on the condition that the Move column fits every move. It does not: the longest 6x6
+  move with a mark ("6a1>11112?!") needs 86 px, and the Move column has 50 px at 1400 px, 33 px at 1280 px, 43 px
+  at 1024 px and 32 px at 390 and 360 px. It fits only at 768 and 600 px. The heading "White wins" needs 78 px in
+  its column of 72 px at every width.
+- **The notes take the right button, and no board takes a move by a right click.** A right click rings a square, a
+  right drag draws an arrow, and a left click clears the notes, as on Hedge School, Cyanotype, Lichess and chess.com.
+  The colours take Hedge School's keys. PTN Ninja's right clicks (a capstone, a piece changed the other way, the
+  fewest pieces picked up, one more carried, all the pieces dropped, one picked up again) are not taken. The left
+  clicks, the piece buttons and the keys enter each legal move of the engine's test positions. Practice takes the
+  notes too, so this holds on every board.
+- **The notes are drawn as Lichess draws its shapes,** read for the method: an arrow from one square's centre to
+  another's, with a shaft 15 wide in a square of 100 and a head 3 shafts long and 4 shafts wide, translucent, with no
+  halo, and a ring inside the square. Hedge School draws a note as a line with no head, so its drawing is not
+  changed here.
+- **The candidates' ranks are a small badge** at the square's top right corner: 20 by 17 in a square of 100 (it was
+  28 by 26), with a number 13 high (it was 18). With the test network, a position shows up to about 40 ranks, and
+  the larger badges took the eye from the pieces.
+- **A stack move's arrow in a line is larger:** a shaft 13 wide (it was 10) and a head 38 long and 46 wide (it was
+  26 by 29), so that it reads on a phone's board, where a square is about 60 px.
+- **The rank under the pointer stays while its line shows.** The line hid every rank, also the one under the
+  pointer. So the pointer could not leave it, and the line stayed when the pointer moved away. Hedge School's board
+  keeps its lit candidate for the same reason.
+- **White and Black, not Blue and Red.** The win bar, the dots, the chart's areas and the line's badges take Tak's
+  colours. Lichess, chess.com and OGS, read for the method, never draw the side of the page's own lightness plain:
+  they dim it toward grey, or give it a rim or an inner shadow. Mistak gives White a rim on the light theme and Black
+  a rim on the dark theme. The moves' text is in the ink colour, as in Lichess's move list. The shared tokens of
+  `site.css` give each side its ink, its text on its fill and its rim. Their defaults keep Hedge School's and
+  Cyanotype's colours. Each text on a fill is at least 11:1, and each rim at least 3.3:1 against the panel and the
+  page.
