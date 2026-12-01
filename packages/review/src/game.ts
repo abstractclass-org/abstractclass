@@ -363,7 +363,14 @@ export interface NetworkParts {
 }
 
 /** The game's word for a move: "edge", "edges", "Edge" (Enclosure's), "move", "moves", "Move" (Blueprints'). */
-export interface GameWords { move: string; moves: string; Move: string }
+export interface GameWords {
+  move: string; moves: string; Move: string;
+  /** The status line's word for a position's count ("Ply 15 of 15", Tak's), lower case where it starts no sentence.
+   *  None: the move's word. */
+  ply?: string; Ply?: string;
+  /** The status line's word for a row of the notation ("Move 8", Tak's). None: "Turn". */
+  Turn?: string;
+}
 
 /** What a site gives the view about its game. */
 export interface ViewGame<G extends ViewTypes> extends Game<G> {

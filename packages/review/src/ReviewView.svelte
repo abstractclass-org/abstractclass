@@ -1673,18 +1673,18 @@
     // The position's own turn, in a variation and on the board: the turn as in the game.
     const turnHere = () => {
       const t = moveFrom(path), k = t.first ? 1 : 2;
-      return `Turn ${numberFrom(path).turn} · ${sideName[mover]} to play${
+      return `${view.words.Turn ?? "Turn"} ${numberFrom(path).turn} · ${sideName[mover]} to play${
         view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${k - 1 + view.movesLeft(position)}`}`;
     };
-    if (mainAt === null) return `A variation from ${view.words.move} ${pos + 1} · ${over ? "Game over" : turnHere()}`; // where it leaves the game
+    if (mainAt === null) return `A variation from ${view.words.ply ?? view.words.move} ${pos + 1} · ${over ? "Game over" : turnHere()}`; // where it leaves the game
     if (board) {
       if (over) return `Game over · ${resultText(resultAt(position), view.fmtMargin, sideName)}`;
-      return `${view.words.Move} ${(position.count ?? path.length) + 1} · ${turnHere()}`;
+      return `${view.words.Ply ?? view.words.Move} ${(position.count ?? path.length) + 1} · ${turnHere()}`;
     }
     if (pos === last) return R.endedByRules ? `Game over · ${ending}` : `The record ends here · ${ending}`;
     const t = R.turnOf[pos];
     const k = t.edges.findIndex(e => e.index === pos) + 1;
-    return `${view.words.Move} ${pos + 1} of ${last} · Turn ${ownNumber(pos)?.turn ?? t.number} · ${sideName[mover]} to play${
+    return `${view.words.Ply ?? view.words.Move} ${pos + 1} of ${last} · ${view.words.Turn ?? "Turn"} ${ownNumber(pos)?.turn ?? t.number} · ${sideName[mover]} to play${
       view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${t.edges.length}`}`;
   });
   const statusLine = $derived(
@@ -2066,8 +2066,11 @@
               title={movesOpen ? "Make the column narrow again" : `Show the ${view.words.moves} in full`}
               onmousedown={e => e.preventDefault()} onclick={() => (movesOpen = !movesOpen)}>{view.words.Move}<span
               aria-hidden="true">{movesOpen ? "‹" : "›"}</span></button>{:else}{view.words.Move}{/if}</th>
-        <!-- Each title gives the heading in full where its column cuts it ("White wins", "Lead (flats)") -->
-        <th title="{sideName[mover]} wins">{sideName[mover]} wins</th><th title="Lead{scoreUnit && ` (${view.score?.word})`}">Lead{scoreUnit && ` (${view.score?.word})`}</th>{#if drawColumn}<th>Draw</th>{/if}
+        <!-- A game with a unit for its score (Tak's flats) gives it in the Lead heading's title only ("Lead (flats)"), so
+             that the heading fits its column, and the side's title gives its heading in full where its column cuts it.
+             A game with no unit has no titles. -->
+        <th title={view.score ? `${sideName[mover]} wins` : undefined}>{sideName[mover]} wins</th><th
+          title={view.score ? `Lead (${view.score.word})` : undefined}>Lead</th>{#if drawColumn}<th>Draw</th>{/if}
         <th>Visits</th>
       </tr>
     </thead>
