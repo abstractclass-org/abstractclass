@@ -18,8 +18,8 @@
   import { brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
-  import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, rankPlaces, slotPlace,
-           touched } from "../board/lines.ts";
+  import { arrowPath, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, rankPlaces,
+           slotPlace, touched } from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
   import { placeOf, squareName, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
@@ -118,11 +118,8 @@
         <svelte:element this={shape.shape[0]} {...shape.shape[1]} class={["piece", stoneClass(ghost.stack.at(-1)!)]} />
       </g>{/if}
     {:else}
-      {@const a = arrow(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW)}
       <g class={["ghost-arrow", ghost.player ? "by-black" : "by-white"]}>
-        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width + 4} />
-        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
-        <polygon points={a.head} />
+        <path class="arrow" d={arrowPath(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW, true)} />
       </g>
     {/if}
   {/if}
@@ -145,11 +142,8 @@
         <svelte:element this={shape.shape[0]} {...shape.shape[1]} class={["piece", stoneClass(l.stack.at(-1)!)]} />
       </g>{/if}
     {:else}
-      {@const a = arrow(at(l.from), at(l.path.at(-1)!), LINE_ARROW)}
       <g class={["line-arrow", l.player ? "by-black" : "by-white"]}>
-        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width + 4} />
-        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
-        <polygon points={a.head} />
+        <path class="arrow" d={arrowPath(at(l.from), at(l.path.at(-1)!), LINE_ARROW, true)} />
       </g>
       {#if l.drops.length > 1}
         {#each l.path as s, k (s)}
@@ -194,9 +188,7 @@
   {#each shownNotes as n, i (i)}
     <g class={["note", { drawing: !!sketch && i === shownNotes.length - 1 }]} style:--note="var(--note-{n.brush})">
       {#if n.to}
-        {@const a = arrow(at(squareOfPoint(n.at)), at(squareOfPoint(n.to)), NOTE_ARROW)}
-        <line class="note-line" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
-        <polygon class="note-head" points={a.head} />
+        <path class="note-arrow" d={arrowPath(at(squareOfPoint(n.at)), at(squareOfPoint(n.to)), NOTE_ARROW)} />
       {:else}
         {@const [cx, cy] = at(squareOfPoint(n.at))}
         <circle class="note-ring" {cx} {cy} r="44" />
@@ -250,15 +242,12 @@
   /* A square whose stack the line moved away before it places a piece there: the stack hides under the board's colour */
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
-  .ghost-arrow line, .line-arrow line { stroke-linecap: round; }
-  /* Each arrow in its player's colour, the faint arrow too, with an outline in the piece's line colour under each
-     shaft (4 wider than the shaft) and round the head, so that White's pale arrow shows on the light board */
-  .by-white line { stroke: var(--piece-white); }
-  .by-white line.casing { stroke: var(--piece-white-line); }
-  .by-white polygon { fill: var(--piece-white); stroke: var(--piece-white-line); stroke-width: 1.5; }
-  .by-black line { stroke: var(--piece-black); }
-  .by-black line.casing { stroke: var(--piece-black-line); }
-  .by-black polygon { fill: var(--piece-black); stroke: var(--piece-black-line); stroke-width: 1.5; }
+  /* Each arrow in its player's colour, the faint arrow too, as one path (lines.ts, arrowPath), with one outline in the
+     piece's line colour round it: the stroke under the fill, 2 outside it all round, so that White's pale arrow shows
+     on the light board and no line crosses the arrow between its head and its shaft */
+  .arrow { stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+  .by-white .arrow { fill: var(--piece-white); stroke: var(--piece-white-line); }
+  .by-black .arrow { fill: var(--piece-black); stroke: var(--piece-black-line); }
   .drop { font-size: 20px; font-weight: 700; fill: var(--ink); stroke: var(--board-bg); stroke-width: 4px;
           paint-order: stroke; text-anchor: middle; }
   /* A line's number: a disc as wide as a rank's badge, its number as high and as heavy (lines.ts, NUMBER_DISC) */
@@ -277,6 +266,5 @@
   .note { opacity: 0.7; }
   .note.drawing { opacity: 0.45; }
   .note-ring { fill: none; stroke: var(--note); stroke-width: 7; }
-  .note-line { stroke: var(--note); stroke-linecap: butt; }
-  .note-head { fill: var(--note); }
+  .note-arrow { fill: var(--note); }
 </style>

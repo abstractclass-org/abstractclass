@@ -32,8 +32,9 @@
 <style>
   /* One outline round each shape: the stroke under the fill, so that only its outer half shows and no line cuts into
      the shape where the arrow's head meets its shaft. A border only where the fill alone is under 3:1 against the
-     row (app.css, --shape-white-edge and --shape-black-edge). A hollow shape is its outline alone, in the colour that
-     stands out from the row (--shape-white-hollow and --shape-black-hollow). */
+     row (app.css, --shape-white-edge and --shape-black-edge). Elsewhere the edge is the fill's own colour, so that a
+     shape with no border is as large as one with a border: 4 more all round. A hollow shape is its outline alone, in
+     the colour that stands out from the row (--shape-white-hollow and --shape-black-hollow). */
   .shape { stroke-width: 8; paint-order: stroke; stroke-linejoin: round; }
   .white { fill: var(--piece-white); stroke: var(--shape-white-edge); }
   .black { fill: var(--piece-black); stroke: var(--shape-black-edge); }

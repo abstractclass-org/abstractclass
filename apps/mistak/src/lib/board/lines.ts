@@ -86,18 +86,21 @@ export const NOTE_ARROW: ArrowShape = { shaft: 15, head: 45, width: 60, inset: 6
  *  square is about 60 pixels. */
 export const LINE_ARROW: ArrowShape = { shaft: 13, head: 38, width: 46, inset: 6 };
 
-/** An arrow from one point to another, in the board's measures: its shaft, which stops at the head's base, its width,
- *  and its head, a triangle whose tip is the shape's `inset` short of the end. */
-export function arrow(from: readonly [number, number], to: readonly [number, number], shape: ArrowShape):
-  { shaft: [number, number, number, number]; width: number; head: string } {
-  const [x1, y1] = from, dx = to[0] - x1, dy = to[1] - y1, length = Math.hypot(dx, dy) || 1;
-  const ux = dx / length, uy = dy / length;
-  const tip: [number, number] = [to[0] - ux * shape.inset, to[1] - uy * shape.inset];
-  const base: [number, number] = [tip[0] - ux * shape.head, tip[1] - uy * shape.head], half = shape.width / 2;
-  const left = [base[0] - uy * half, base[1] + ux * half], right = [base[0] + uy * half, base[1] - ux * half];
-  const r = (n: number) => Math.round(n * 10) / 10;
-  return { shaft: [r(x1), r(y1), r(base[0]), r(base[1])], width: shape.shaft,
-           head: [tip, left, right].map(([x, y]) => `${r(x)},${r(y)}`).join(" ") };
+/** An arrow from one point to another as one outline, in the board's measures, as an SVG path: from its tail along the
+ *  shaft's sides to the head's base, round the head, whose tip is the shape's `inset` short of the end, and back. A
+ *  stroke round it draws one outline, with no line between the head and the shaft. `round`: a round tail, as a line's
+ *  arrow had with its shaft's round end; else a square one (a note's). */
+export function arrowPath(from: readonly [number, number], to: readonly [number, number], shape: ArrowShape,
+                          round = false): string {
+  const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy) || 1;
+  const nx = -dy / length, ny = dx / length; // the normal on the head's left side
+  const tip: [number, number] = [to[0] - dx / length * shape.inset, to[1] - dy / length * shape.inset];
+  const base: [number, number] = [tip[0] - dx / length * shape.head, tip[1] - dy / length * shape.head];
+  const s = shape.shaft / 2, w = shape.width / 2;
+  const r = (n: number) => Math.round(n * 10) / 10 + 0; // + 0: no "-0"
+  const p = ([x, y]: readonly [number, number], k: number) => `${r(x + nx * k)},${r(y + ny * k)}`;
+  const tail = round ? ` A${r(s)} ${r(s)} 0 0 0 ${p(from, s)}` : "";
+  return `M${p(from, s)} L${p(base, s)} L${p(base, w)} L${p(tip, 0)} L${p(base, -w)} L${p(base, -s)} L${p(from, -s)}${tail} Z`;
 }
 
 /** The candidates' ranks, each at the square where its move ends, side by side where several end on one square (`slot`,

@@ -67,9 +67,10 @@
   /* The border of a move's shape in the move list and the engine's line (MoveShape.svelte): only where its fill alone
      is under 3:1 against the row, in the colour that stands out. On the light theme White's fill is 1.0:1 to 1.1:1
      against the panels and the page, with its dark border 10.8:1 to 12.5:1, and Black's fill is 12.2:1 to 14.1:1, so
-     it has none. A hollow shape is its outline alone: White's in the dark line, Black's in its own fill. */
+     it has none: its edge is its own fill, so that it is as large as a shape with a border. A hollow shape is its
+     outline alone: White's in the dark line, Black's in its own fill. */
   --shape-white-edge: var(--piece-white-line);
-  --shape-black-edge: transparent;
+  --shape-black-edge: var(--piece-black);
   --shape-white-hollow: var(--piece-white-line);
   --shape-black-hollow: var(--piece-black);
 }
@@ -80,9 +81,9 @@
   --piece-white-line: #1b1a17;
   --piece-black: #1e1e1f;
   --piece-black-line: #cfc4ad;
-  /* On the dark theme White's fill is 10.6:1 to 13.7:1, so it has no border, and Black's fill is 1.0:1 to 1.3:1, with
-     its light border 7.5:1 to 9.7:1 */
-  --shape-white-edge: transparent;
+  /* On the dark theme White's fill is 10.6:1 to 13.7:1, so it has no border (its edge is its own fill), and Black's
+     fill is 1.0:1 to 1.3:1, with its light border 7.5:1 to 9.7:1 */
+  --shape-white-edge: var(--piece-white);
   --shape-black-edge: var(--piece-black-line);
   --shape-white-hollow: var(--piece-white);
   --shape-black-hollow: var(--piece-black-line);
