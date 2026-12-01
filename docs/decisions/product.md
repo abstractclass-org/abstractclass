@@ -13351,3 +13351,64 @@ own move" and "Where it is", gives the result.
   whole browser suite (`scripts/site-suite`, headless Chromium with no WebGPU flag) passes 507 cases, with none
   failed, flaky or skipped. Its first run had one skip: the case of ONNX Runtime Web on Mistak, whose lock has no GPU
   module. That case now checks, for a site with no GPU module, that its page names no ONNX Runtime.
+
+### Mistak: the review and the Analysis board on Tak's board (2026-12-01)
+
+Ticket 10 of design 34 (abscls-shfz.18.12): the shared review on Tak's board, the Analysis board, the archive check of
+playtak's games, and a review of a long game. Design 34, "Where it is" and "The archive check of playtak's games",
+gives the result.
+
+- **A move's loss is in flats.** The engine's score is the flat margin (SCORE_SCALE 0.15625, the engine repository's
+  `games/tak/docs/design/08-levers.md`). The players' cards, the chart's lead and a move's loss give it in flats. The
+  shared parts keep their default, points, for Hedge School and Cyanotype.
+- **One move a turn.** Tak numbers two plies a row, as chess does, and the review judges each ply. So each ply has its
+  own turn in the shared code (`oneMoveATurn`), and the notation's numbers give only the move list's rows.
+- **A game is its start and its moves.** Each game names its start, the record's TPS or the empty board of its size,
+  in its id (`gameId` in `src/lib/game/store.ts`) and in its results' keys. So the same moves on 5x5 and on 6x6 are
+  two games. Each Analysis board keeps its start in TPS for the same reason.
+- **A link's game opens in the review at once,** as on Hedge School. A tool's game from playtak.com shows the choice of
+  the review or the Analysis board, and the board opens at the position that the page showed. Hedge School and
+  Cyanotype open the review from the start and put only the board at that position, and Mistak does the same.
+- **The import's sources** are Hedge School's where they mean the same thing (`pasted_record`, `pasted_link`,
+  `site_link`), and Mistak's own for playtak: `pasted_playtak`, `playtak_bookmarklet` and `playtak_userscript`
+  (`src/lib/game/sources.ts`).
+- **No record in the Export menu yet.** The annotated record in PTN, with the review's notes and branches, has its own
+  ticket (design 34's ticket 11, abscls-shfz.18.13). Until then the review's Export menu has the link that shares the
+  review and the review file, and for a partner's game the save to the partner's site.
+- **The engine's line on Tak's board is the site's own drawing.** PTN Ninja (AGPL-3.0) and PlayTak were read for their
+  method only. No code, theme or image is copied.
+- **The Analysis board starts as an empty 5x5 board** when nothing is kept and nothing is brought: 73% of playtak's
+  games in the archive check are on 5x5. New holds only "Load an analysis file" until the board's starts and the
+  editor (design 34's ticket 19).
+- **The komi's unit in the shared checks.** The shared board link, kept board and analysis file name a komi that they
+  refuse in the site's unit: flats on Mistak, points by default.
+- **The record check sent the komi doubled.** `takQuery` sent `Math.round(komi * 2)`, in half flats, where the engine
+  takes the komi in flats (Takumi's protocol, `readKomi`). So a komi of 2 went as 4. On `dev`, the import page and
+  the review page's form through BroughtGame decided a flat win or a flat tie with the doubled komi. The check now
+  sends the komi in flats, and a test checks it.
+- **A long game.** The owner's rule (tak-coord's record of the owner's words in abscls-shfz.18.12, 2026-11-25): "We
+  should review any legal game." The rule of 50 plies allows about 6,100 plies on 6x6. This is an estimate: on 6x6
+  each player has 30 stones and a capstone, so a game has at most 62 placements and 60 flattenings, and each one
+  allows at most 50 plies after it.
+  - **The bug was on main, in all three sites.** Hedge School's, Cyanotype's and Mistak's review pages call
+    `warmCache`, and every site reads results through `cacheGetAtLeast` (`packages/analysis/src/cache.ts`). The cache
+    kept a position's moves in each of its 24 keys (12 depths, 2 shapes) and in each key that a read did not find,
+    and `warmCache` made all the line's keys before one read. So its memory grew with the square of a game's length,
+    24 times over, and the review of a game of 3,212 plies did not open in 240 seconds.
+  - **The fix** (471e4db0): the cache keeps each position's moves once, as a number in the keys that a read did not
+    find, and `warmCache` reads a long line in parts. The factor 24 is gone, but the square is not: a line of N plies
+    keeps about N²/2 moves. If the heap at 6,100 plies is too much for a phone, a later step can keep each position's
+    moves as its parent's number and one move.
+  - **Measured** on Mistak, in headless Chromium, with the engine off, to all the moves listed:
+
+    | Plies | Before | After | Live heap after |
+    | --- | --- | --- | --- |
+    | 800 | 1.9 s | 1.8 s | 24 MB |
+    | 1,600 | 4.8 s | 3.1 s | 47 MB |
+    | 3,212 | no end in 240 s | 8.7 s | 117 MB |
+
+    The games are legal 6x6 games, made with the engine's rules in Node and not kept in the repository.
+- **The archive check runs locally, with counts only.** It reads a local copy of playtak's anonymized database, read
+  only, and no player's name. The repository holds its scripts and no game. Of 883,190 games, the review takes
+  836,181. 136 games (0.015%) are where Takumi's rules and playtak's differ: a move after the rules' end (85) and a
+  flat placed when the player has no stone left (51).

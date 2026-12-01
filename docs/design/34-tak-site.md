@@ -674,6 +674,31 @@ PTN Ninja's shortener keeps a game under an id, and a short link holds the id al
 - **The site sends no game to the shortener:** "Open in PTN Ninja" is a long link.
 - **Not checked:** a short link that exists. The tests use the form that the source shows.
 
+## The archive check of playtak's games
+
+The check reads playtak's games through the site's own path, on the owner's machine only.
+`apps/mistak/scripts/archive-rows.py` opens a local copy of playtak's anonymized database, read only. It reads each
+game's number, size, moves, result, komi, reserve and opening, and no player's name.
+`apps/mistak/scripts/archive-check.mjs` writes each game as playtak's PTN. Then it runs the import's reader
+(`bringRecord`), the engine's check of the record (`recordChecked`, with the engine's CPU module in Node), the review's
+positions and the end that the page shows (`endOf`). The scripts take the database's path as an argument, send no
+request to playtak.com and print counts only. No game is in the repository.
+
+The run with engine-9b52e8d6e:
+
+- **The games:** 883,190. 648,111 on 5x5, 206,196 on 6x6, and 28,883 of the sizes that the network does not learn
+  (4x4, 3x3, 7x7 and 8x8). So the Analysis board starts on 5x5.
+- **Reviewed:** 836,181 (636,421 on 5x5 and 199,760 on 6x6), with 28,722,252 positions. The longest has 218 plies on
+  5x5 and 300 on 6x6.
+- **Refused by the import's reader:** a size that the network does not learn 28,883, no moves 14,821, the opening
+  "double black stack" 2,753, a komi above the limit of 5x5 164, and 1 move that the script's converter does not read.
+- **Refused by the engine's check:** a reserve tag that is not the size's reserve 251, a move after the rules' end 85,
+  and a flat placed when the player has no stone left 51. The last two (136 games, 0.015%) are where Takumi's rules
+  and playtak's differ.
+- **The end that the review shows:** the rules end 753,096 games as the record says. 83,012 records end before the
+  rules' end (time, resignation, a draw by agreement, or `*`). In 73 games the rules end the game and the record gives
+  another result: the page shows the rules' result, as on Hedge School.
+
 ## Before the network
 
 Tak has no engine code and no network. The engine's rules come first (abscls-shfz.3), and the network's training waits
@@ -834,7 +859,7 @@ A ticket with no "After" can start at once. Takana's own marks and snapshots hav
     margin, the review of an unfinished game, and the archive check of playtak's games, run locally. Check: a review
     end to end in a real browser with the test network (the sweep, the variations, the exports, the review file, the
     snapshot), a review of a record with the result `*`, and the archive check with no game committed.
-    After: 6, 7, 8, 9.
+    After: 6, 7, 8, 9. Built ("Where it is").
 11. **Mistak: the annotated record in PTN, and links to ptn.ninja:** ptn.ninja's branches and engine notes, and
     "Open in PTN Ninja". Check: an exported record that ptn.ninja opens with its branches and notes, and that the
     site's reader reads back. After: 3, 10.
@@ -905,14 +930,17 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `takeRecord` (`src/lib/game/record.ts`) refuses, in this order: a record that does not read, a size, an opening and
   a komi. The rules' check (ticket 9) then refuses a reserve tag, a move and a mark. The Function is
   `functions/api/playtak/[[path]].ts`, with its handler in `playtakProxy.ts`.
-  Until the review exists, a record that the import takes shows its tags, its moves and the links back, and nothing is
-  kept. Not built: the import's events, which come with the review. Not checked: a game fetched by its id from a
-  preview in a real browser, and a short link that exists.
+  A link's game opens in the review at once. A tool's game shows the choice of the review or the Analysis board, which
+  opens at the position that the page showed. The import's events count each import by its source
+  (`src/lib/game/sources.ts`) and each failure by its step, and `tool_out_of_date` counts an out-of-date tool. Not
+  checked: a game fetched by its id from a preview in a real browser, and a short link that exists.
 - **The shared specs on Mistak** (abscls-shfz.18.24): `error-page`, `load-notice`, `notices`, `analytics` and
   `error-reports` in `apps/hedgeschool/tests` open Mistak too, for what its pages have. check:all also builds Mistak
-  once without PostHog's key, and its step `mistak-no-posthog` checks that build. Not on Mistak yet, each with its
-  issue in the spec's comment: the engine's cases and the engine's notices, the consent and the practice games,
-  the home page's replay, and all of `site-failure`.
+  once without PostHog's key, and its step `mistak-no-posthog` checks that build. With ticket 10, `error-reports` has
+  Mistak's engine that fails to load and its search worker that fails, `site-failure` its image that the browser does
+  not make and its export that the clipboard refuses, and `analytics` its import events. Not on Mistak yet, each with
+  its issue in the spec's comment: the engine's notices, the consent and the practice games, the home page's replay,
+  and `site-failure`'s removal of a practice game.
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
   `/bookmarklet.js`, `/mistak.user.js` and `/mistak.meta.js`, and `src/routes/tools` is the tools page. The import
@@ -933,7 +961,38 @@ This document is the plan. The engine's plan is in the engine repository's `game
   names the record's result beside it. `src/lib/import/checked.ts` runs the check before the import page or the review
   page's form shows a game. The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of the test
   positions entered by clicks and by the keys), `recordCheck.engine.test.ts` and `checked.test.ts`, with Mistak's case
-  in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module, Practice and the review on the board.
+  in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
+- **The review and the Analysis board** (ticket 10, abscls-shfz.18.12): the shared review (`packages/review`) on
+  Tak's board.
+  - `src/lib/review/tak.ts` is Tak's game for the shared code: one move a turn, and the score as the flat margin, in
+    flats. `takView.ts` is the view's Tak part: the players' cards with the flat counts and the reserves, the flat
+    count line on the chart, and the image and its GIF (`takImage.ts`).
+  - `src/lib/board/lines.ts` and `ReviewBoard.svelte` draw the engine's line on Tak's board. The drawing is the
+    site's own: PTN Ninja and PlayTak were read for their method only.
+  - `src/routes/review` and the Review tab (`ReviewHome.svelte`) review a game, with the review file
+    (`reviewFile.ts`), a shared review (`share.ts`) and the stored games (`store.ts`). A record with the result `*`
+    is reviewed to its last move. The rules' check sends the komi in flats, as the engine takes it.
+  - `src/routes/analysis` is the Analysis board, from a record, a shared link or an analysis file
+    (`src/lib/game/board.ts` and `analysisFile.ts`). Each board keeps its start in TPS, so its size names its moves
+    and its results' keys. A link or a file with no start, or of a size that the network does not learn, is refused.
+    With nothing kept, the board is an empty 5x5 board. New holds only "Load an analysis file" until ticket 19.
+  - The shared parts that Mistak needed: the players' names are optional (Blue and Red by default), a card's score
+    is in the game's unit, the refusals of the shared board link, kept board and analysis file name the komi in the
+    site's unit (flats on Mistak, points by default), and the move input replaces only the move that the player has
+    just entered, when its piece changes just after its placement (`ownMoves.ts`).
+  - **A long game:** the review takes any legal game. The rule of 50 plies allows about 6,100 plies on 6x6. This is
+    an estimate: on 6x6 each player has 30 stones and a capstone, so a game has at most 62 placements and 60
+    flattenings, and each one allows at most 50 plies after it (4,300 on 5x5 in the same way). The result cache
+    (`packages/analysis/src/cache.ts`) keeps each position's moves once. Before, it kept them once for each of a
+    position's 24 keys, and the review of a game of 3,212 plies did not open. This bug was on main, in all three
+    sites. A line of N plies still keeps about N²/2 moves. Now a legal 6x6 game of
+    3,212 plies lists all its moves in 9 seconds in headless Chromium with the engine off, with a live heap of
+    117 MB. With the engine on, it lists them in 11 seconds, with a heap of about 230 MB, and the sweep's first stage
+    searches about 6 positions a second with the test network on 2 threads.
+  - The archive check: "The archive check of playtak's games", above.
+  - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
+    19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record
+    in PTN with the links to ptn.ninja (ticket 11).
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log
