@@ -13406,8 +13406,13 @@ gives the result.
     | 800 | 1.9 s | 1.8 s | 24 MB |
     | 1,600 | 4.8 s | 3.1 s | 47 MB |
     | 3,212 | no end in 240 s | 8.7 s | 117 MB |
+    | 5,598 | not measured | 25.6 s | 265 MB |
 
-    The games are legal 6x6 games, made with the engine's rules in Node and not kept in the repository.
+    The games are legal 6x6 games, made with the engine's rules in Node and not kept in the repository. The longest,
+    5,598 plies, places every stone and flattens 56 walls: each player places a wall beside its capstone, and the
+    capstone flattens it about 50 plies later. It is 92% of the estimate of 6,100 plies. At 5,598 plies the heap
+    before a collection was 2.2 GB, so the garbage that the review makes grows with the square of the length too.
+    Squared from 5,598 plies, a game of 6,100 plies needs a live heap of about 315 MB (an estimate, not measured).
 - **The archive check runs locally, with counts only.** It reads a local copy of playtak's anonymized database, read
   only, and no player's name. The repository holds its scripts and no game. Of 883,190 games, the review takes
   836,181. 136 games (0.015%) are where Takumi's rules and playtak's differ: a move after the rules' end (85) and a

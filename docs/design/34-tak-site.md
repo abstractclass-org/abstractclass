@@ -985,9 +985,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
     flattenings, and each one allows at most 50 plies after it (4,300 on 5x5 in the same way). The result cache
     (`packages/analysis/src/cache.ts`) keeps each position's moves once. Before, it kept them once for each of a
     position's 24 keys, and the review of a game of 3,212 plies did not open. This bug was on main, in all three
-    sites. A line of N plies still keeps about N²/2 moves. Now a legal 6x6 game of
-    3,212 plies lists all its moves in 9 seconds in headless Chromium with the engine off, with a live heap of
-    117 MB. With the engine on, it lists them in 11 seconds, with a heap of about 230 MB, and the sweep's first stage
+    sites. A line of N plies still keeps about N²/2 moves. In headless Chromium with the engine off, a legal 6x6 game
+    lists all its moves in 9 seconds at 3,212 plies, with a live heap of 117 MB, and in 26 seconds at 5,598 plies,
+    the longest game made, with 265 MB (`docs/decisions/product.md`). With the engine on, the game of 3,212 plies
+    lists them in 11 seconds, with a heap of about 230 MB, and the sweep's first stage
     searches about 6 positions a second with the test network on 2 threads.
   - The archive check: "The archive check of playtak's games", above.
   - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
