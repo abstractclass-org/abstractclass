@@ -29,6 +29,15 @@
   --border: #dddad3;
   --blue: #2f6fde;
   --red: #d2453f;
+  /* A side's text on the page, the text on its fill, and a 1 px rim inside its fill: the side's colour, white and none,
+     unless a site sets them. Mistak sets them for Tak's White and Black (its app.css), whose fills are near the page's
+     own lightness. */
+  --blue-ink: var(--blue);
+  --red-ink: var(--red);
+  --on-blue: #ffffff;
+  --on-red: #ffffff;
+  --blue-edge: transparent;
+  --red-edge: transparent;
   color-scheme: light;
 }
 /* The dark theme: the system's when the visitor has not chosen, else the visitor's choice (theme.svelte.ts). A script
@@ -60,6 +69,10 @@
   --color-on-accent: var(--on-accent);
   --color-blue: var(--blue);
   --color-red: var(--red);
+  --color-blue-ink: var(--blue-ink);
+  --color-red-ink: var(--red-ink);
+  --color-on-blue: var(--on-blue);
+  --color-on-red: var(--on-red);
   --font-mono: "Fira Code Variable", ui-monospace, monospace;
   /* No ligatures: a record's text must show as it is (k3x9q, not k3×9q). Fira Code has all of its ligatures in
      "calt". Tailwind gives this setting with the font, to the font-mono utility and to preflight's code, kbd, samp and

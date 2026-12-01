@@ -21,7 +21,10 @@
   let { share, upright = false, labels = null, empty = "", sub = null, title, note }: Props = $props();
 
   const GAUGE_TEXT_PX = 40; // the length of a side's part of the gauge that has room for its text, written up
-  const GAUGE_TEXT = "absolute left-1/2 -translate-x-1/2 rotate-180 [writing-mode:vertical-rl] text-[0.6rem] leading-none font-semibold tracking-[0.1em] text-white tabular-nums";
+  const GAUGE_TEXT = "absolute left-1/2 -translate-x-1/2 rotate-180 [writing-mode:vertical-rl] text-[0.6rem] leading-none font-semibold tracking-[0.1em] tabular-nums";
+  // Each side's fill with its rim, and its text in the side's colour for text on its fill (site.css's tokens)
+  const BLUE = "bg-blue text-on-blue shadow-[inset_0_0_0_1px_var(--blue-edge)]";
+  const RED = "bg-red text-on-red shadow-[inset_0_0_0_1px_var(--red-edge)]";
   const none = $derived(Number.isNaN(share));
   const full = $derived(note ? `${title} · ${note}` : title);
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -33,11 +36,11 @@
     <div class={["flex rounded-[3px] overflow-hidden", sub ? "h-3" : "h-[1.15rem]", none ? "items-center justify-center bg-panel-2" : "bg-red"]}>
       {#if !none}
         <!-- A flex item is never narrower than its padding, so a side with no share has no padding (and no sliver). -->
-        <div class={["flex items-center text-xs font-bold text-white bg-blue transition-[width] duration-200", share > 0 && "pl-1.5"]}
+        <div class={["flex items-center text-xs font-bold transition-[width] duration-200", BLUE, share > 0 && "pl-1.5"]}
              style="width: {100 * share}%">
           {#if labels && share >= 0.12}<span>{labels[0]}</span>{/if}
         </div>
-        <div class={["flex flex-1 items-center justify-end text-xs font-bold text-white bg-red", share < 1 && "pr-1.5"]}>
+        <div class={["flex flex-1 items-center justify-end text-xs font-bold", RED, share < 1 && "pr-1.5"]}>
           {#if labels && share <= 0.88}<span>{labels[1]}</span>{/if}
         </div>
       {:else}
@@ -55,13 +58,13 @@
   </div>
 {:else}
   <div class="flex flex-none self-stretch gap-0.5 mr-1.5">
-    <div class={["relative flex flex-col-reverse w-4 rounded-[3px] overflow-hidden", none ? "bg-panel-2" : "bg-red"]}
+    <div class={["relative flex flex-col-reverse w-4 rounded-[3px] overflow-hidden", none ? "bg-panel-2" : RED]}
          role="img" aria-label={full} title={note ? full : undefined} bind:clientHeight={height}>
       {#if !none}
-        <div class="bg-blue transition-[height] duration-200" style="height: {100 * share}%"></div>
+        <div class={["transition-[height] duration-200", BLUE]} style="height: {100 * share}%"></div>
         <!-- Each side's text at its own end, inside the gauge. Small and written up the gauge, so that it can be narrow. -->
-        {#if labels && (1 - share) * height >= GAUGE_TEXT_PX}<span class="{GAUGE_TEXT} top-1.25">{labels[1]}</span>{/if}
-        {#if labels && share * height >= GAUGE_TEXT_PX}<span class="{GAUGE_TEXT} bottom-1.25">{labels[0]}</span>{/if}
+        {#if labels && (1 - share) * height >= GAUGE_TEXT_PX}<span class="{GAUGE_TEXT} top-1.25 text-on-red">{labels[1]}</span>{/if}
+        {#if labels && share * height >= GAUGE_TEXT_PX}<span class="{GAUGE_TEXT} bottom-1.25 text-on-blue">{labels[0]}</span>{/if}
       {/if}
     </div>
     {#if sub}

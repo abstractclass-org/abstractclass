@@ -7,4 +7,5 @@
 </script>
 
 <span class={["inline-block flex-none size-[0.8em] rounded-full",
-              player === "either" ? "bg-[linear-gradient(90deg,var(--blue)_50%,var(--red)_50%)]" : SIDE_BG[player]]}></span>
+              player === "either" ? "bg-[linear-gradient(90deg,var(--blue)_50%,var(--red)_50%)] shadow-[inset_0_0_0_1px_var(--blue-edge)]"
+                : SIDE_BG[player]]}></span>

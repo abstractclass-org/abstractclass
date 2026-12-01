@@ -23,6 +23,30 @@
   --on-accent: #16181c;
 }
 
+/* Tak's White and Black in the shared parts (design 34, "The board"): the win bar, the dots, the chart's areas and
+   the line's badges take the shared tokens of the first player ("blue") and the second ("red"), with Tak's colours.
+   As on chess and Go sites, the side of the page's own lightness is not drawn plain: White on the light page is a
+   warm light grey with a mid-grey rim, and Black on the dark page is near black with a grey rim. The moves' text is in
+   the ink colour for both sides. Each text on a fill is at least 4.5:1, and each rim at least 3:1 against the page. */
+:root, [data-theme="light"] {
+  --blue: #ebe6db;
+  --red: #34322e;
+  --blue-ink: var(--text);
+  --red-ink: var(--text);
+  --on-blue: #24252a;
+  --on-red: #f6f5f2;
+  --blue-edge: #8c8474;
+  --red-edge: transparent;
+}
+:root[data-theme="dark"] {
+  --blue: #d6d0c3;
+  --red: #0f1012;
+  --on-blue: #16181c;
+  --on-red: #e4e4e6;
+  --blue-edge: transparent;
+  --red-edge: #74777e;
+}
+
 /* The board's tokens (design 34, "The board"): the squares and their lines, and each player's pieces, light for White
    and dark for Black, each with a line of the other lightness around it, so that a piece reads on every square. */
 :root, [data-theme="light"] {

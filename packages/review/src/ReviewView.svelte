@@ -149,7 +149,7 @@
            type ReviewDepth } from "@abstractclass/analysis/settings.ts";
   import { ownMoves } from "./ownMoves.ts";
   import { gpuStatusText, type GpuStatus } from "@abstractclass/analysis/gpu.svelte.ts";
-  import { SIDE_BG, SIDE_BORDER, SIDE_TEXT } from "@abstractclass/site/side.ts";
+  import { SIDE_BG, SIDE_BORDER, SIDE_ON, SIDE_TEXT } from "@abstractclass/site/side.ts";
   import AdvantageChart from "./AdvantageChart.svelte";
   import DifficultyChart from "./DifficultyChart.svelte";
   import { DIGITS, fmtScore, GLYPH_SEPARATOR, inGlyphs, type BoardCandidate, type BoardMark, type BookJudgment,
@@ -2297,7 +2297,7 @@
      way). Hollow when the edge is already in the tree: played in the game, or in a variation. -->
 {#snippet edgeCircle(n: number, player: Player, hollow: boolean, cls: string)}
   <span class={["inline-flex items-center justify-center min-w-[1.55em] h-[1.55em] px-[0.15em] rounded-full font-sans text-[0.75em] font-bold leading-none",
-                hollow ? `border-2 ${SIDE_BORDER[player]} ${SIDE_TEXT[player]}` : `text-white ${SIDE_BG[player]}`,
+                hollow ? `border-2 ${SIDE_BORDER[player]} ${SIDE_TEXT[player]}` : `${SIDE_ON[player]} ${SIDE_BG[player]}`,
                 cls]}>{@render digits(n)}</span>
 {/snippet}
 
