@@ -248,7 +248,8 @@
   .arrow { stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
   .by-white .arrow { fill: var(--piece-white); stroke: var(--piece-white-line); }
   .by-black .arrow { fill: var(--piece-black); stroke: var(--piece-black-line); }
-  .drop { font-size: 20px; font-weight: 700; fill: var(--ink); stroke: var(--board-bg); stroke-width: 4px;
+  /* The theme's text colour, as the page's text: light on the dark theme's board and badges, dark on the light one's */
+  .drop { font-size: 20px; font-weight: 700; fill: var(--text); stroke: var(--board-bg); stroke-width: 4px;
           paint-order: stroke; text-anchor: middle; }
   /* A line's number: a disc as wide as a rank's badge, its number as high and as heavy (lines.ts, NUMBER_DISC) */
   .number text { font-weight: 600; text-anchor: middle; }
@@ -259,10 +260,10 @@
   .number.by-black text { fill: var(--piece-white); }
   .rank { pointer-events: auto; cursor: pointer; outline: none; }
   .rank rect.hit { fill: transparent; stroke: none; }
-  .rank rect:not(.hit) { fill: color-mix(in srgb, var(--panel) 85%, transparent); stroke: var(--line); stroke-width: 1.5; }
+  .rank rect:not(.hit) { fill: color-mix(in srgb, var(--panel) 85%, transparent); stroke: var(--border); stroke-width: 1.5; }
   .rank.first rect:not(.hit) { stroke: var(--engine); stroke-width: 2; }
   .rank.pointed rect:not(.hit) { fill: color-mix(in srgb, var(--engine) 35%, var(--panel)); }
-  .rank text { font-size: 13px; font-weight: 600; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+  .rank text { font-size: 13px; font-weight: 600; fill: var(--text); text-anchor: middle; pointer-events: none; }
   .note { opacity: 0.7; }
   .note.drawing { opacity: 0.45; }
   .note-ring { fill: none; stroke: var(--note); stroke-width: 7; }
