@@ -413,7 +413,12 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
     a wall with a second click on it: a button that keeps one meaning is clearer, also to a screen reader. Enter and
     Space click the square with the focus, for play with no mouse: PTN Ninja's Enter picks up or drops as many pieces
     as possible, and the count keys do that here. PTN Ninja's backtick key (pick up or drop so that the mover's piece
-    stays on top) is not taken. The keys F, S, W and C are Mistak's own.
+    stays on top) is not taken. The keys F, S, W and C are Mistak's own. On a board that takes the player's notes
+    (the review's and the Analysis board's), the right button draws the notes, and the input takes no right click.
+    The notes take the right click on Hedge School's and Cyanotype's boards, and on Lichess's and chess.com's. So the
+    right clicks above work only on a board with no notes. Every move stays possible there without them: a click on
+    the piece just placed, the piece buttons, a click on the stack again, the clicks that drop one piece at a time,
+    and the keys enter each legal move (`lib/board/input.engine.test.ts`).
 - **The board editor** chooses the size, then builds each stack piece by piece: a click puts the chosen piece (a flat,
   a wall or a capstone, of either colour) on top of the square's stack, and a second action takes the top
   piece off. Only the top piece of a stack can be a wall or a capstone, as TPS writes it. The editor sets

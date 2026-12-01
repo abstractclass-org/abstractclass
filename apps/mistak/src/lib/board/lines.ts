@@ -75,17 +75,43 @@ export function centre(size: number, square: number, turned: boolean): [number, 
   return [column * 100 + 50, row * 100 + 50];
 }
 
-/** An arrow from one point to another, in the board's measures: its shaft, which stops at the head's base, and its
- *  head, a triangle whose tip is `inset` short of the end. */
-export function arrow(from: readonly [number, number], to: readonly [number, number], head = 26, inset = 8):
-  { shaft: [number, number, number, number]; head: string } {
+/** An arrow's measures, in the board's (a square is 100 across): the shaft's width, the head's length and width, and
+ *  how far its tip stops short of the end. */
+export interface ArrowShape { shaft: number; head: number; width: number; inset: number }
+
+/** The arrow of a player's note, in the proportions of Lichess's arrows (chessground's arrow head: 3 shafts long and 4
+ *  shafts wide), from one square's centre to the other's: a thick shaft and a large head. */
+export const NOTE_ARROW: ArrowShape = { shaft: 15, head: 45, width: 60, inset: 6 };
+/** The arrow of a stack move in a line or a variation's preview: a shaft and a head that read on a phone's board, where a
+ *  square is about 60 pixels. */
+export const LINE_ARROW: ArrowShape = { shaft: 13, head: 38, width: 46, inset: 6 };
+
+/** An arrow from one point to another, in the board's measures: its shaft, which stops at the head's base, its width,
+ *  and its head, a triangle whose tip is the shape's `inset` short of the end. */
+export function arrow(from: readonly [number, number], to: readonly [number, number], shape: ArrowShape):
+  { shaft: [number, number, number, number]; width: number; head: string } {
   const [x1, y1] = from, dx = to[0] - x1, dy = to[1] - y1, length = Math.hypot(dx, dy) || 1;
-  const ux = dx / length, uy = dy / length, tip: [number, number] = [to[0] - ux * inset, to[1] - uy * inset];
-  const base: [number, number] = [tip[0] - ux * head, tip[1] - uy * head], half = head * 0.55;
+  const ux = dx / length, uy = dy / length;
+  const tip: [number, number] = [to[0] - ux * shape.inset, to[1] - uy * shape.inset];
+  const base: [number, number] = [tip[0] - ux * shape.head, tip[1] - uy * shape.head], half = shape.width / 2;
   const left = [base[0] - uy * half, base[1] + ux * half], right = [base[0] + uy * half, base[1] - ux * half];
   const r = (n: number) => Math.round(n * 10) / 10;
-  return { shaft: [r(x1), r(y1), r(base[0]), r(base[1])],
+  return { shaft: [r(x1), r(y1), r(base[0]), r(base[1])], width: shape.shaft,
            head: [tip, left, right].map(([x, y]) => `${r(x)},${r(y)}`).join(" ") };
+}
+
+/** The candidates' ranks, each at the square where its move ends, side by side where several end on one square (`slot`,
+ *  0 for the first). While a line shows, only the rank pointed at stays, in its place: the line hides the other ranks,
+ *  and the pointer that leaves this one ends the line (as Hedge School's board keeps the candidate that it lights). */
+export function rankPlaces<C extends { move: string }>(size: number, candidates: readonly C[], lineShown: boolean,
+                                                      pointed: string | null): (C & { end: number; slot: number })[] {
+  const slots = new Map<number, number>();
+  const placed = candidates.map(c => {
+    const end = endOf(moveParts(size, c.move)), slot = slots.get(end) ?? 0;
+    slots.set(end, slot + 1);
+    return { ...c, end, slot };
+  });
+  return lineShown ? placed.filter(c => c.move === pointed) : placed;
 }
 
 /** The place of a number's disc in a square, from the square's top left, by its slot: along the top edge, then along

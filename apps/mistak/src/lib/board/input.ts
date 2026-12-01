@@ -15,6 +15,8 @@
 //   with other pieces flattens a wall: the click on the wall drops the others on the square before it. After a drop,
 //   a click on the stack's square stops the move.
 // - The keys 1 to 8 pick up or drop that many pieces on the square pointed at.
+// The right clicks are for a board with no player's notes: on the review's board, the right button draws the notes,
+// and the left clicks, the piece buttons and the keys enter every legal move (design 34, "The board").
 // Pure functions, for the board's input (takInput.svelte.ts) and its tests.
 import type { Stone, StoneKind } from "../game/tps.ts";
 import { squareOf } from "./described.ts";

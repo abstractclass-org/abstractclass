@@ -1,13 +1,9 @@
 <script lang="ts" module>
-  import type { BrushKeys } from "@abstractclass/review/notes.ts";
+  import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 
-  /** Tak's keys for the notes' colours (docs/design/34-tak-site.md, "The review"): the right click plays a move on
-   *  Tak's board (a capstone, or the other way of a stack move), so a note takes Alt (Option on a Mac) held with the
-   *  right button. Ctrl adds yellow, Shift green, and both grey. */
-  export const NOTE_BRUSHES: BrushKeys = [["purple", []], ["yellow", [["Ctrl"]]], ["green", [["Shift"]]],
-                                          ["grey", [["Ctrl"], ["Shift"]]]];
-  /** The same keys for the list of keys and clicks, with the Alt that every note takes. */
-  export const NOTE_KEYS = NOTE_BRUSHES.map(([brush, groups]) => [brush, [["Alt"], ...groups]] as const);
+  /** Tak's keys for the notes' colours (docs/design/34-tak-site.md, "The player's notes"): Hedge School's, as chessground
+   *  picks its brushes. The right button draws the notes, so the board's input takes no right click. */
+  export const NOTE_KEYS = BRUSH_KEYS;
 </script>
 
 <script lang="ts">
@@ -22,7 +18,8 @@
   import { brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
-  import { arrow, centre, endOf, lineDrawing, moveParts, slotPlace, touched } from "../board/lines.ts";
+  import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, rankPlaces, slotPlace, touched }
+    from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
   import { placeOf, squareName, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
@@ -43,16 +40,9 @@
 
   // The move that led to the position: an outline on each square that it touched.
   const lastSquares = $derived(last?.edge ? touched(moveParts(size, last.edge)) : []);
-  // The candidates' ranks at the square where each move ends, side by side where several end on one square.
-  const ranks = $derived.by(() => {
-    if (!layers.candidates || line) return [];
-    const slots = new Map<number, number>();
-    return candidates.map(c => {
-      const end = endOf(moveParts(size, c.move)), slot = slots.get(end) ?? 0;
-      slots.set(end, slot + 1);
-      return { ...c, end, slot };
-    });
-  });
+  // The candidates' ranks at the square where each move ends, side by side where several end on one square. While a
+  // line shows, the rank pointed at stays under the pointer, so that leaving it ends the line (lines.ts, rankPlaces).
+  const ranks = $derived(layers.candidates ? rankPlaces(size, candidates, !!line, pointed) : []);
   const drawnLine = $derived(line ? lineDrawing(size, position.squares, position.count, line.map(l =>
     ({ name: l.move, player: l.player, after: l.step?.squares }))) : []);
   // The move shown faintly (the candidate pointed at, or the move that → plays at a fork), where no line shows.
@@ -61,16 +51,18 @@
   // The quality labels, at the square where the move that led to the position ends.
   const labels = $derived(layers.marks && last?.edge ? marks.map(m => ({ ...m, end: endOf(moveParts(size, m.move)) })) : []);
 
-  // The player's notes: Alt with the right button, from the square under the pointer to the square where it lets go.
-  // Alt with a click clears them.
+  // The player's notes: the right button, from the square under the pointer to the square where it lets go, as on
+  // Hedge School's board and Lichess's. The left button clears them (chessground's eraseOnClick), and goes on to the
+  // board: a click that clears the notes also plays.
   let sketch = $state.raw<{ from: number; to: number; brush: BoardNote["brush"] } | null>(null);
   const point = (s: number): [number, number] => [s % size, Math.floor(s / size)];
   const squareOfPoint = (p: readonly [number, number]) => p[1] * size + p[0];
   const shownNotes = $derived([...notes, ...(sketch ? [drawnNote(point(sketch.from), point(sketch.to), sketch.brush)] : [])]);
-  const noting = (ev: MouseEvent) => !!onnotes && (ev.altKey || ev.metaKey);
   function onpointerdown(ev: PointerEvent) {
-    if (!noting(ev) || ev.button !== 2 || square === null) return;
-    sketch = { from: square, to: square, brush: brushFor(ev, NOTE_BRUSHES) };
+    if (!onnotes) return;
+    if (ev.button === 0 && notes.length) onnotes([]);
+    if (ev.button !== 2 || square === null) return;
+    sketch = { from: square, to: square, brush: brushFor(ev, NOTE_KEYS) };
     ev.preventDefault();
     ev.stopPropagation();
   }
@@ -81,16 +73,10 @@
     onnotes?.(toggleNote(notes, note, sameEndpoints));
     ev.stopPropagation();
   }
-  function onclick(ev: MouseEvent) {
-    if (!noting(ev)) return;
-    if (notes.length) onnotes?.([]);
-    ev.preventDefault();
-    ev.stopPropagation();
-  }
+  // No menu of the browser: the right button is the notes'. The view's board takes notes on each page that shows it,
+  // also while a preview leaves `onnotes` out for a moment, so its input never takes the right click (design 34).
   function oncontextmenu(ev: MouseEvent) {
-    if (!noting(ev)) return;
     ev.preventDefault();
-    ev.stopPropagation();
   }
   function onpoint(s: number | null) {
     if (s !== null) square = s;
@@ -133,10 +119,11 @@
         <svelte:element this={shape.shape[0]} {...shape.shape[1]} class={["piece", stoneClass(ghost.stack.at(-1)!)]} />
       </g>{/if}
     {:else}
-      {@const a = arrow(at(ghost.from), at(ghost.path.at(-1)!))}
+      {@const a = arrow(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW)}
       <g class="ghost-arrow">
-        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} />
-        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} /><polygon points={a.head} />
+        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width + 4} />
+        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
+        <polygon points={a.head} />
       </g>
     {/if}
   {/if}
@@ -152,10 +139,11 @@
         <svelte:element this={shape.shape[0]} {...shape.shape[1]} class={["piece", stoneClass(l.stack.at(-1)!)]} />
       </g>{/if}
     {:else}
-      {@const a = arrow(at(l.from), at(l.path.at(-1)!))}
+      {@const a = arrow(at(l.from), at(l.path.at(-1)!), LINE_ARROW)}
       <g class={["line-arrow", l.player ? "by-black" : "by-white"]}>
-        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} />
-        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} /><polygon points={a.head} />
+        <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width + 4} />
+        <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
+        <polygon points={a.head} />
       </g>
       {#if l.drops.length > 1}
         {#each l.path as s, k (s)}
@@ -171,16 +159,18 @@
     </g>
   {/each}
 
-  <!-- The candidates' ranks: the pointer and a click take them. -->
+  <!-- The candidates' ranks: a small badge at the square's top right corner, 20 by 17 in a square of 100, so that the
+       board's pieces stay in front. The pointer and a click take a larger room round it. -->
   {#each ranks as c (c.move)}
     {@const [x, y] = corner(c.end)}
-    {@const cx = x + 82 - c.slot * 30}
+    {@const cx = x + 85 - c.slot * 24}
     <g class={["rank", { pointed: pointed === c.move, first: c.rank === 1 }]} role="button" tabindex="-1"
        aria-label="{c.rank}: {c.move}" onpointerenter={() => oncandidate(c.move)}
        onpointerleave={() => oncandidate(null)} onclick={() => oncandidateclick(c.move)}
        ondblclick={() => oncandidatedblclick?.(c.move)} onkeydown={() => {}}>
       <title>{c.move}{c.note ? `: ${c.note}` : ""}</title>
-      <rect x={cx - 14} y={y + 4} width="28" height="26" rx="6" /><text x={cx} y={y + 23}>{c.rank}</text>
+      <rect class="hit" x={cx - 12} y={y} width="24" height="26" />
+      <rect x={cx - 10} y={y + 4} width="20" height="17" rx="4" /><text x={cx} y={y + 17}>{c.rank}</text>
     </g>
   {/each}
 
@@ -192,19 +182,18 @@
     </g>
   {/each}
 
-  <!-- The player's notes, and the one being drawn: a ring inside a square, and an arrow between two squares'
-       centres. Each has a halo in the board's colour, so that it reads on a piece of either player. -->
+  <!-- The player's notes, and the one being drawn, as Lichess and chess.com draw theirs: a thick arrow from one
+       square's centre to the other's with a large head (lines.ts, NOTE_ARROW), and a ring inside a square, in the
+       brush's colour, which lets the pieces show through. -->
   {#each shownNotes as n, i (i)}
     <g class={["note", { drawing: !!sketch && i === shownNotes.length - 1 }]} style:--note="var(--note-{n.brush})">
       {#if n.to}
-        {@const a = arrow(at(squareOfPoint(n.at)), at(squareOfPoint(n.to)), 30, 12)}
-        <line class="note-halo" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} />
-        <line class="note-line" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} />
+        {@const a = arrow(at(squareOfPoint(n.at)), at(squareOfPoint(n.to)), NOTE_ARROW)}
+        <line class="note-line" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
         <polygon class="note-head" points={a.head} />
       {:else}
-        {@const [x, y] = corner(squareOfPoint(n.at))}
-        <rect class="note-halo" x={x + 7} y={y + 7} width="86" height="86" rx="10" />
-        <rect class="note-ring" x={x + 7} y={y + 7} width="86" height="86" rx="10" />
+        {@const [cx, cy] = at(squareOfPoint(n.at))}
+        <circle class="note-ring" {cx} {cy} r="44" />
       {/if}
     </g>
   {/each}
@@ -216,10 +205,10 @@
 
 <div class="flex size-full min-h-0 flex-col">
   <div class="relative min-h-0 flex-1" role="presentation" onpointerdowncapture={onpointerdown}
-       onpointerupcapture={onpointerup} onclickcapture={onclick} oncontextmenucapture={oncontextmenu}
+       onpointerupcapture={onpointerup} oncontextmenucapture={oncontextmenu}
        onpointerleave={() => { sketch = null; }}>
     <Board position={shown.position} fill {onpoint} lifted={shown.lifted}
-           onsquare={inputOn ? input.clickSquare : undefined} onaltsquare={inputOn ? input.altSquare : undefined}
+           onsquare={inputOn ? input.clickSquare : undefined}
            targets={inputOn ? input.targets : []} chosen={inputOn ? (input.pending?.from ?? null) : null}
            overlay={drawn} />
   </div>
@@ -255,9 +244,9 @@
   /* A square whose stack the line moved away before it places a piece there: the stack hides under the board's colour */
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
-  .ghost-arrow line, .line-arrow line { stroke-width: 10; stroke-linecap: round; }
-  /* An outline in the piece's line colour under each shaft, so that White's pale arrow shows on the light board */
-  .ghost-arrow line.casing, .line-arrow line.casing { stroke-width: 13; }
+  .ghost-arrow line, .line-arrow line { stroke-linecap: round; }
+  /* An outline in the piece's line colour under each shaft (4 wider than the shaft), so that White's pale arrow shows
+     on the light board */
   .by-white line, .ghost-arrow line { stroke: var(--piece-white); }
   .by-white line.casing, .ghost-arrow line.casing { stroke: var(--piece-white-line); }
   .by-white polygon, .ghost-arrow polygon { fill: var(--piece-white); stroke: var(--piece-white-line); stroke-width: 1.5; }
@@ -273,14 +262,14 @@
   .number.by-black circle { fill: var(--piece-black); stroke: var(--piece-black-line); }
   .number.by-black text { fill: var(--piece-white); }
   .rank { pointer-events: auto; cursor: pointer; outline: none; }
-  .rank rect { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
-  .rank.first rect { stroke: var(--engine); stroke-width: 3; }
-  .rank.pointed rect { fill: color-mix(in srgb, var(--engine) 35%, var(--panel)); }
-  .rank text { font-size: 18px; font-weight: 700; fill: var(--ink); text-anchor: middle; }
-  .note { opacity: 0.85; }
-  .note.drawing { opacity: 0.55; }
-  .note-halo { fill: none; stroke: var(--board-bg); stroke-width: 14; stroke-linecap: round; }
+  .rank rect.hit { fill: transparent; stroke: none; }
+  .rank rect:not(.hit) { fill: color-mix(in srgb, var(--panel) 85%, transparent); stroke: var(--line); stroke-width: 1.5; }
+  .rank.first rect:not(.hit) { stroke: var(--engine); stroke-width: 2; }
+  .rank.pointed rect:not(.hit) { fill: color-mix(in srgb, var(--engine) 35%, var(--panel)); }
+  .rank text { font-size: 13px; font-weight: 600; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+  .note { opacity: 0.7; }
+  .note.drawing { opacity: 0.45; }
   .note-ring { fill: none; stroke: var(--note); stroke-width: 7; }
-  .note-line { stroke: var(--note); stroke-width: 9; stroke-linecap: round; }
-  .note-head { fill: var(--note); stroke: var(--board-bg); stroke-width: 3; paint-order: stroke; }
+  .note-line { stroke: var(--note); stroke-linecap: butt; }
+  .note-head { fill: var(--note); }
 </style>

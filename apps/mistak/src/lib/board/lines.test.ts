@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Stone } from "../game/tps.ts";
-import { arrow, centre, endOf, lineDrawing, moveParts, placedStone, slotPlace, touched } from "./lines.ts";
+import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, placedStone, rankPlaces, slotPlace,
+         touched } from "./lines.ts";
 
 const W = (kind: Stone["kind"] = "flat"): Stone => ({ player: 1, kind });
 const B = (kind: Stone["kind"] = "flat"): Stone => ({ player: 2, kind });
@@ -80,8 +81,35 @@ test("the squares' centres, from White's side and from Black's", () => {
 });
 
 test("an arrow: its shaft stops at its head, and its tip is short of the end", () => {
-  const a = arrow([50, 50], [250, 50]);
+  const a = arrow([50, 50], [250, 50], { shaft: 10, head: 26, width: 30, inset: 8 });
   assert.deepEqual(a.shaft, [50, 50, 216, 50]);
-  assert.equal(a.head, "242,50 216,64.3 216,35.7");
+  assert.equal(a.head, "242,50 216,65 216,35");
+  assert.equal(a.width, 10);
   assert.deepEqual([0, 1, 3].map(slotPlace), [[18, 18], [50, 18], [18, 50]]);
+});
+
+test("a note's arrow has Lichess's proportions: a head 3 shafts long and 4 shafts wide", () => {
+  assert.equal(NOTE_ARROW.head, 3 * NOTE_ARROW.shaft);
+  assert.equal(NOTE_ARROW.width, 4 * NOTE_ARROW.shaft);
+  // Between two squares side by side, the shaft still shows between the head and the square where it starts
+  const a = arrow([50, 50], [150, 50], NOTE_ARROW);
+  assert.ok(a.shaft[2] - a.shaft[0] >= 30);
+});
+
+test("a line's arrow reads at a phone's width: its head at least 3 shafts wide", () => {
+  assert.ok(LINE_ARROW.shaft >= 12);
+  assert.ok(LINE_ARROW.width >= 3 * LINE_ARROW.shaft);
+  assert.ok(LINE_ARROW.head >= 36);
+});
+
+test("the ranks: at the square where each move ends, side by side on one square", () => {
+  const c = [{ move: "a1", rank: 1 }, { move: "b2", rank: 2 }, { move: "a2-", rank: 3 }];
+  assert.deepEqual(rankPlaces(5, c, false, null).map(r => [r.move, r.end, r.slot]),
+                   [["a1", 0, 0], ["b2", 6, 0], ["a2-", 0, 1]]);
+});
+
+test("while a line shows, the rank pointed at stays in its place, so that the pointer can leave it", () => {
+  const c = [{ move: "a1", rank: 1 }, { move: "b2", rank: 2 }, { move: "a2-", rank: 3 }];
+  assert.deepEqual(rankPlaces(5, c, true, "a2-").map(r => [r.move, r.end, r.slot]), [["a2-", 0, 1]]);
+  assert.deepEqual(rankPlaces(5, c, true, null), []);
 });

@@ -48,12 +48,12 @@ export const takView: ViewGame<Tak> = {
   input: (play, replace) => new TakInput(play, replace),
   inputStatus,
   clicks: [
-    ["Click an empty square", "Place a flat. Right-click to place a capstone, or a wall where no capstone is left"],
-    ["Click the piece that you just placed", "Change it: a flat to a wall, a wall to a capstone. Right-click to change it the other way"],
-    ["Click a stack that you control", "Pick up as many pieces as you can carry. Right-click to pick up one. Click the stack again to carry one fewer"],
-    ["Click a square next to the stack, then the squares after it", "Drop the lowest piece that you carry. Click the same square again to drop one more there. Right-click to drop all the pieces"],
-    ["Hold Alt and right-click a square, or right-drag to another square", "Highlight the square, or draw an arrow, as a note. Do it again to remove the note. Hold Ctrl or Shift too for another colour (below)"],
-    ["Hold Alt and click the board", "Clear the position's notes"],
+    ["Click an empty square", "Place a flat. To place a wall or a capstone, click the piece again, or choose the piece first"],
+    ["Click the piece that you just placed", "Change it: a flat to a wall, a wall to a capstone, a capstone to a flat"],
+    ["Click a stack that you control", "Pick up as many pieces as you can carry. Click the stack again to carry one fewer"],
+    ["Click a square next to the stack, then the squares after it", "Drop the lowest piece that you carry. Click the same square again to drop one more there"],
+    ["Right-click a square, or right-drag to another square", "Highlight the square, or draw an arrow, as a note. Do it again to remove the note. Do it in another colour (below) to change the colour of the note"],
+    ["Click the board", "Clear the position's notes"],
   ],
 
   notation: played => played.edge ?? "",
