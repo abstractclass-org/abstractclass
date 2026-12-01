@@ -13487,3 +13487,16 @@ gives the result.
   fork and a candidate pointed at whose line is not known. The arrow's shape is a required argument, so no drawing
   keeps the old one. A move played on the board, in the game or in a variation, has no arrow: the board outlines the
   squares that it touched, as for each move played.
+- **An arrow has a border only where its fill alone is under 3:1 against the board's squares.** Each arrow had a
+  border in the other lightness, so Black's arrow on the light board and White's arrow on the dark board had a border
+  near the board's own lightness, which blended with the board. The rule is the one of the sides' colours: the side
+  of the page's own lightness gets a rim. Measured from the tokens, at a line's opacity of 0.75: on the light board,
+  White's arrow 1.33:1 with its dark border 4.27:1, and Black's arrow 4.74:1, now with no border (its light border
+  was 1.23:1); on the dark board, White's arrow 4.50:1, now with no border (its dark border was 1.86:1), and Black's
+  arrow 1.78:1 with its light border 3.35:1. The faint arrow (opacity 0.4) is 1.17:1 to 2.42:1, so it keeps a
+  border on both boards, in the colour that stands out from the board. It took White's colours for either player:
+  it now takes the player's, as the line's arrows and the faint piece of a placement do.
+- **A line's covers are drawn under all of its marks.** A placement on a square whose stack an earlier move of the
+  line moved away covers that stack with the board's colour. The cover was drawn in the placement's turn, so it hid
+  the shaft of the earlier move's arrow: in the test position, the line b2< d2> Sb2 showed only the head of b2<. Each
+  cover is now drawn first.

@@ -119,7 +119,7 @@
       </g>{/if}
     {:else}
       {@const a = arrow(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW)}
-      <g class="ghost-arrow">
+      <g class={["ghost-arrow", ghost.player ? "by-black" : "by-white"]}>
         <line class="casing" x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width + 4} />
         <line x1={a.shaft[0]} y1={a.shaft[1]} x2={a.shaft[2]} y2={a.shaft[3]} stroke-width={a.width} />
         <polygon points={a.head} />
@@ -127,13 +127,20 @@
     {/if}
   {/if}
 
-  <!-- The line: each placement's piece on top of its stack, each stack move's arrow with the pieces that it drops
-       on each square, and each move's number in its player's colour at its square's corner. -->
+  <!-- The line: first the cover of each square whose stack an earlier move of the line moved away, under all of the
+       line's marks, so that it hides no earlier move's arrow. Then each placement's piece on top of its stack, each
+       stack move's arrow with the pieces that it drops on each square, and each move's number in its player's colour
+       at its square's corner. -->
+  {#each drawnLine as l (l.n)}
+    {#if l.kind === "place" && l.covers}
+      {@const [x, y] = corner(l.at)}
+      <rect class="cover" x={x + 3} y={y + 3} width="94" height="94" rx="4" />
+    {/if}
+  {/each}
   {#each drawnLine as l (l.n)}
     {#if l.kind === "place"}
       {@const [x, y] = corner(l.at)}
       {@const shape = topShape(l.stack)}
-      {#if l.covers}<rect class="cover" x={x + 3} y={y + 3} width="94" height="94" rx="4" />{/if}
       {#if shape}<g class="line-piece" transform="translate({x} {y})">
         <svelte:element this={shape.shape[0]} {...shape.shape[1]} class={["piece", stoneClass(l.stack.at(-1)!)]} />
       </g>{/if}
@@ -244,14 +251,17 @@
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
   .ghost-arrow line, .line-arrow line { stroke-linecap: round; }
-  /* An outline in the piece's line colour under each shaft (4 wider than the shaft), so that White's pale arrow shows
-     on the light board */
-  .by-white line, .ghost-arrow line { stroke: var(--piece-white); }
-  .by-white line.casing, .ghost-arrow line.casing { stroke: var(--piece-white-line); }
-  .by-white polygon, .ghost-arrow polygon { fill: var(--piece-white); stroke: var(--piece-white-line); stroke-width: 1.5; }
+  /* Each arrow in its player's colour. A border under the shaft (4 wider than it) and round the head only where the
+     arrow alone is under 3:1 against the board's squares (app.css, --arrow-white-edge and the others): White's arrow
+     on the light board, Black's on the dark board, and the faint arrow on both. Elsewhere the border is transparent:
+     a border near the board's own lightness blends with the board and blurs the arrow's edge. */
+  .by-white line { stroke: var(--piece-white); }
+  .by-white line.casing { stroke: var(--arrow-white-edge); }
+  .by-white polygon { fill: var(--piece-white); stroke: var(--arrow-white-edge); stroke-width: 1.5; }
   .by-black line { stroke: var(--piece-black); }
-  .by-black line.casing { stroke: var(--piece-black-line); }
-  .by-black polygon { fill: var(--piece-black); stroke: var(--piece-black-line); stroke-width: 1.5; }
+  .by-black line.casing { stroke: var(--arrow-black-edge); }
+  .by-black polygon { fill: var(--piece-black); stroke: var(--arrow-black-edge); stroke-width: 1.5; }
+  .ghost-arrow line.casing, .ghost-arrow polygon { stroke: var(--faint-arrow-edge); }
   .drop { font-size: 20px; font-weight: 700; fill: var(--ink); stroke: var(--board-bg); stroke-width: 4px;
           paint-order: stroke; text-anchor: middle; }
   /* A line's number: a disc as wide as a rank's badge, its number as high and as heavy (lines.ts, NUMBER_DISC) */
