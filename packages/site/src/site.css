@@ -42,6 +42,20 @@
      differs from both sides' fills, unless a site sets it. Hedge School's and Cyanotype's engines give no draw. */
   --draw: #c9cbd0;
   --on-draw: #24252a;
+  /* The candidates' table of the review (ReviewView.svelte): the background under its rows, its muted text, and the
+     tint of a row whose move favours a side, in four steps from the least advantage to the most. Unless a site sets
+     them: the panel, the page's muted text, and the side's colour at 14%, 24%, 34% and 44% over the background.
+     Mistak sets them (its app.css), because Tak's White and Black are near the panel's lightness. */
+  --table-bg: var(--panel);
+  --table-muted: var(--muted);
+  --blue-step-1: color-mix(in srgb, var(--blue) 14%, transparent);
+  --blue-step-2: color-mix(in srgb, var(--blue) 24%, transparent);
+  --blue-step-3: color-mix(in srgb, var(--blue) 34%, transparent);
+  --blue-step-4: color-mix(in srgb, var(--blue) 44%, transparent);
+  --red-step-1: color-mix(in srgb, var(--red) 14%, transparent);
+  --red-step-2: color-mix(in srgb, var(--red) 24%, transparent);
+  --red-step-3: color-mix(in srgb, var(--red) 34%, transparent);
+  --red-step-4: color-mix(in srgb, var(--red) 44%, transparent);
   color-scheme: light;
 }
 /* The dark theme: the system's when the visitor has not chosen, else the visitor's choice (theme.svelte.ts). A script

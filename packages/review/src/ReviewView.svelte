@@ -429,12 +429,13 @@
   // A candidate's row, tinted by Blue's win chance after it: blue when it favours Blue, red when it favours Red. The
   // tint is a diverging scale in equal steps per side, not a continuous one: steps are easier to tell apart than shades.
   // The steps start at chess.com's win-chance bands (labels.ts: 2%, 5%, 10%, 20%), here as the distance from 50%, so
-  // that they are narrow near 50%, where small differences matter. Under 2% from 50%, no tint.
-  const TINT_STEPS: [number, number][] = [[0.02, 14], [0.05, 24], [0.10, 34], [0.20, 44]]; // [from, strength in percent]
+  // that they are narrow near 50%, where small differences matter. Under 2% from 50%, no tint. Each step's colour is a
+  // token of the site's style sheets, over the table's background (site.css, `--table-bg` and `--blue-step-1` to
+  // `--red-step-4`): a site whose sides' colours are near its panel's lightness sets them (Mistak).
+  const TINT_STEPS = [0.02, 0.05, 0.10, 0.20]; // where each step starts
   function rowTint(blueWin: number) {
-    const d = Math.abs(blueWin - 0.5);
-    const step = TINT_STEPS.findLast(([from]) => d >= from);
-    return step ? `background: color-mix(in srgb, var(${blueWin > 0.5 ? "--blue" : "--red"}) ${step[1]}%, transparent)` : "";
+    const step = TINT_STEPS.findLastIndex(from => Math.abs(blueWin - 0.5) >= from) + 1;
+    return step ? `background: var(--${blueWin > 0.5 ? "blue" : "red"}-step-${step})` : "";
   }
 
   // The engine's candidates on the board (model.ts), each with its note: rank 1's own values, and the others' cost
@@ -2068,13 +2069,13 @@
   {#snippet child({ props })}
   <div {...props} class="contents" onpointerdowncapture={e => { lineGuard.pressed(e); lineMenuImage = engineLineAt(e.target as Element); }}
        oncontextmenucapture={e => (lineMenuImage = engineLineAt(e.target as Element))} onclickcapture={lineGuard.click}>
-  <div class="@container/candidates flex-none mb-3 overflow-y-auto [scrollbar-gutter:stable] text-sm" bind:this={tableBox}
+  <div class="@container/candidates flex-none mb-3 overflow-y-auto [scrollbar-gutter:stable] text-sm bg-(--table-bg) [--muted:var(--table-muted)]" bind:this={tableBox}
        style="height: calc({(TABLE_ROWS + 1) * ROW_EM}em + {scrollBar}px); --row: {ROW_EM}em">
   <table class={["w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate", drawColumn && "min-w-[calc(17rem+6.9ch)]"]}
          bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}>
     <colgroup><col class="w-7" /><col /><col class="w-18" />{#if drawColumn}<col class="w-[calc(6.9ch+0.5rem)]" />{/if}<col class="w-19 @min-[24rem]/candidates:w-22" /><col class="w-12" /></colgroup>
     <thead>
-      <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-panel [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
+      <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-(--table-bg) [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not
              focus it, so that the page's keys stay on the game. -->
         <th>#</th>

@@ -13533,3 +13533,20 @@ gives the result.
   whole pile at each height would move every piece of a pile at each move that adds to it or takes from it. The
   board's room over its top row grows by as much: 1% of a square on 5x5 (it was none), and 20.5% on 8x8 (14.5%). Ten
   bars beside a pile now reach 0.2% under the square's top (6.2%). The link preview picture is drawn again.
+- **The candidates' table has a mid-tone background,** so that it shows who is ahead in Tak's White and Black. Its
+  rows took the side's fill over the panel, 14% to 44%, as Hedge School's rows take Blue and Red. On the light theme
+  White's steps were 1.03 to 1.10:1 against the panel, and on the dark theme Black's were 1.04 to 1.14:1: those did
+  not show. On the dark theme, the light text on White's strongest step was 3.8:1. The owner chose the mid-tone
+  background from four forms drawn into the page: the rows as built, the mid-tone background, a bar under the win
+  number, and a shaded strip at each row's start.
+  - The background is #cfc9bd on the light theme and #4b4d52 on the dark theme. White's steps mix 18%, 34%, 53% and
+    74% toward white on the light theme, and 3%, 7%, 10% and 14% on the dark theme. Black's mix 6%, 11%, 16% and 22%
+    toward Black's piece on the light theme, and 8%, 15%, 23% and 32% toward black on the dark theme. Each side's
+    steps are at 1.10, 1.20, 1.32 and 1.46:1 against the background.
+  - The text is at least 6.3:1 on every step on the light theme, and 4.5:1 on the dark theme. The page's muted text
+    was 3.18:1 (light) and 3.08:1 (dark) on the background, and 2.17:1 and 2.10:1 on the strongest steps. The table's
+    muted text is now #3a3c41 on the light theme, at least 4.57:1, and the text's own colour on the dark theme, since
+    a dimmer grey falls under 4.5:1 on Black's strongest step.
+  - The shared view takes each step's colour, the background and the muted text from tokens of the site's style
+    sheets (`packages/site/src/site.css`), whose defaults are the old values. Hedge School's table is the same, pixel
+    for pixel, at plies 6, 10 and 16 of its layout game, at 1,400 and 360 pixels, in both themes.

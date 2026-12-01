@@ -393,6 +393,12 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   sets the shared tokens of the first and the second player to White and Black (`app.css`). As on chess and Go sites,
   the side of the page's own lightness has a rim: White on the light theme, Black on the dark theme. The moves' text
   is in the ink colour.
+- **The candidates' table:** a mid-tone background, between White's and Black's lightness, so that a row whose move
+  favours White is lighter and one that favours Black darker. Each side has four steps, as Hedge School's table has,
+  at 1.10, 1.20, 1.32 and 1.46:1 against the background. Each side mixes toward its own colour by its own amounts,
+  because equal amounts give one side almost nothing. The table's muted text is darker than the page's on the light
+  theme, and the text's own colour on the dark theme, so that it is at least 4.5:1 on every step. The site sets these
+  tokens (`app.css`). Hedge School and Cyanotype keep the panel and their sides' colours (`site.css`).
 - **The marks on the board:** the candidates' ranks are a small badge at the top right corner of the square where the
   move ends. Its number, and the numbers of the pieces that a stack move drops, are in the theme's text colour. While a
   candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and the line goes. A stack

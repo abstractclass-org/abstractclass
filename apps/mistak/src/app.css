@@ -41,6 +41,20 @@
      and 4.0:1 against Black's, with dark text at 4.8:1 */
   --draw: #968f84;
   --on-draw: #24252a;
+  /* The candidates' table (site.css): a mid-tone background, so that White's rows are lighter and Black's darker.
+     Each side's 4 steps are at 1.10, 1.20, 1.32 and 1.46:1 against it: each side mixes toward its own colour by its
+     own amounts, because equal amounts give one side almost nothing. The text is at least 6.3:1 on every step, and
+     the muted text, darker than the page's, at least 4.5:1. */
+  --table-bg: #cfc9bd;
+  --table-muted: #3a3c41;
+  --blue-step-1: color-mix(in srgb, #ffffff 18%, var(--table-bg));
+  --blue-step-2: color-mix(in srgb, #ffffff 34%, var(--table-bg));
+  --blue-step-3: color-mix(in srgb, #ffffff 53%, var(--table-bg));
+  --blue-step-4: color-mix(in srgb, #ffffff 74%, var(--table-bg));
+  --red-step-1: color-mix(in srgb, #2c2b29 6%, var(--table-bg));
+  --red-step-2: color-mix(in srgb, #2c2b29 11%, var(--table-bg));
+  --red-step-3: color-mix(in srgb, #2c2b29 16%, var(--table-bg));
+  --red-step-4: color-mix(in srgb, #2c2b29 22%, var(--table-bg));
 }
 :root[data-theme="dark"] {
   --blue: #d6d0c3;
@@ -53,6 +67,18 @@
      4.8:1 */
   --draw: #66625b;
   --on-draw: #e4e4e6;
+  /* The text is at least 4.5:1 on every step. A grey dimmer than the text falls under 4.5:1 on Black's strongest
+     step, so the table's muted text is the text's own colour. */
+  --table-bg: #4b4d52;
+  --table-muted: var(--text);
+  --blue-step-1: color-mix(in srgb, #ffffff 3%, var(--table-bg));
+  --blue-step-2: color-mix(in srgb, #ffffff 7%, var(--table-bg));
+  --blue-step-3: color-mix(in srgb, #ffffff 10%, var(--table-bg));
+  --blue-step-4: color-mix(in srgb, #ffffff 14%, var(--table-bg));
+  --red-step-1: color-mix(in srgb, #000000 8%, var(--table-bg));
+  --red-step-2: color-mix(in srgb, #000000 15%, var(--table-bg));
+  --red-step-3: color-mix(in srgb, #000000 23%, var(--table-bg));
+  --red-step-4: color-mix(in srgb, #000000 32%, var(--table-bg));
 }
 
 /* The board's tokens (design 34, "The board"): the squares and their lines, and each player's pieces, light for White
