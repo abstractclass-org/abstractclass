@@ -492,13 +492,22 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
 (`games/tak/docs/design/06-heads-and-results.md`). The shared code reads a win chance.
 
 - **The win chance counts a draw as half,** as KataGo's no-result does. The engine's reply gives it so (the request,
-  item 6), and the labels' bands and the charts work as they are.
-- **The draw chance shows** in the meter's tooltip and the table's row, from the reply's draw field. The meter is the
-  win-chance bar and its gauge, which has a tooltip only with a draw chance. The table has a column "Draw" where the
-  results have one. Where its box is too narrow for the column (a phone), the table scrolls sideways, as it does with
-  the Move column open, so that the moves keep their room. At the game's end and at an opening book's values, the meter
-  shows none. A reply with no draw field leaves the results, the bar and the table as they were. The field's name is
-  the engine's choice. Until its build gives one, the shared code reads `drawChance`
+  item 6), and the labels' bands, the move list's losses and the charts work as they are.
+- **The meter shows three parts** where the reply has a draw field: White's win, the draw and Black's win. The meter
+  is the win-chance bar and its gauge. A bar with a draw counted as half hides the draw, so its numbers do not add up
+  to what the players see. A side's own win is its win chance less half the draw chance (`winParts` in
+  `packages/review/src/game.ts`). Each part is as large as its chance, and its text shows only where the part has
+  room for it, so that a text never changes a part's size. The three texts have one decimal and add up to 100.0%, by
+  the largest remainder. The rule of every chance holds over that: a part above 0 that the remainders round to 0.0%
+  reads "<0.1%", and one below 1 that they round to 100.0% reads ">99.9%" (`chancePct`). The tooltip gives the three
+  chances ("White wins 31.0% · Draw 42.0% · Black wins 27.0%"). At the game's end, the meter shows the result: the
+  whole bar to the winner, or to the draw. At an opening book's values, the meter has two parts.
+- **The table gives the mover's own win** in its win column, and the draw chance beside it in a column "Draw", so that
+  a row adds up with the meter. The win column's heading is "Wins", and its title names the side ("White wins"), so
+  that the heading fits its column. Where the table's box is too narrow for the Draw column (a phone), the table
+  scrolls sideways, as it does with the Move column open, so that the moves keep their room.
+- **A reply with no draw field** leaves the results, the bar, the gauge and the table as they were: two parts, and no
+  Draw column. The field's name is the engine's choice. Until its build gives one, the shared code reads `drawChance`
   (`packages/engine/src/protocol.ts`), in `reply.ts` alone.
 - **The result takes the game's kind:** a road, the flats, a resignation or time, or a draw (`R-0`, `F-0`, `1-0`,
   `1/2-1/2`). The review's value at the end and the records' result read it. The result by the scores

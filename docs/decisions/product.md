@@ -13459,3 +13459,31 @@ gives the result.
   `site.css` give each side its ink, its text on its fill and its rim. Their defaults keep Hedge School's and
   Cyanotype's colours. Each text on a fill is at least 11:1, and each rim at least 3.3:1 against the panel and the
   page.
+- **The win bar has three parts where the engine gives a draw chance:** White's win, the draw and Black's win. The
+  other form kept the bar of two parts, with the draw counted as half and the draw chance in the tooltip. A draw
+  counted as half hides the draw, and the bar's numbers do not add up with what the players see. A side's own win is
+  its win chance less half the draw chance: in the test position, 52% with a draw of 42% gives 31%, 42% and 27%. The
+  labels, the move list's losses and the charts keep the win chance with a draw as half. A reply with no draw field
+  (Hedge School's, Cyanotype's) keeps the bar of two parts. The draw's grey is between Tak's two sides: on the light
+  theme 2.6:1 against White's fill and 4.0:1 against Black's, with dark text at 4.8:1, and on the dark theme 4.0:1
+  and 3.1:1, with light text at 4.8:1.
+- **The three texts add up to 100.0%, by the largest remainder** in tenths of a percent. Each rounded alone, they can
+  give 99.9% or 100.1%. The rule of every chance holds over the remainders: a part above 0 that they round to 0.0%
+  reads "<0.1%", and one below 1 that they round to 100.0% reads ">99.9%". For 0.04%, 0.03% and 99.93%, the
+  remainders give 0.1%, 0.0% and 99.9%, and the texts are "0.1%", "<0.1%" and "99.9%". The stored chances have 9
+  digits, so a side's win can come out a hair below 0 (0.012345679 less half of 0.024691359): it is then 0.
+- **The table gives the mover's own win, with the draw beside it,** so that a row adds up with the bar. Hedge School's
+  test of the shared view's draws, on its game with draws written into the results, now reads a draw of 6.2% where it
+  read 6.3%: 57.6% + 6.2% + 36.2% by the largest remainder, where each part rounded alone gives 100.1% in all. The
+  Draw column's widest text, ">99.9%", has 3.75 px to spare in Segoe UI and 1.14 px in DejaVu Sans, and the win
+  column's texts at least 25.7 px and 13.4 px, at 1376 and 360 px.
+- **The heading "Wins"** has the side's name in its title ("White wins"). "White wins" needs 78 px in a column of 72
+  px. Hedge School's and Cyanotype's headings stay "Blue wins" and "Red wins".
+- **The line's numbers are as small as the ranks' badges:** a disc 20 across in a square of 100 (it was 28), with a
+  number 13 high and semibold (it was 18 and bold), and the discs of one square 24 apart (it was 32), so that the
+  pieces read first.
+- **Every drawing of a stack move takes the larger arrow:** the engine's line, its row's and its rank's previews, the
+  move list's preview of a variation, the engine's line under a note, and, drawn faintly, the move that → plays at a
+  fork and a candidate pointed at whose line is not known. The arrow's shape is a required argument, so no drawing
+  keeps the old one. A move played on the board, in the game or in a variation, has no arrow: the board outlines the
+  squares that it touched, as for each move played.
