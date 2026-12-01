@@ -178,8 +178,10 @@ export function analysisFileName(format: string, now = new Date()): string {
  *  `Komi` tag is (Hedge School's design 24). It is within the game's limit `maxKomi`, either way (its record's
  *  `MAX_RECORD_KOMI`, its engine's cap), at the board's start (KomiLimit): beyond it, the analysis module searches
  *  with no error, but its numbers mean nothing. A site reads the file before it keeps its results (keepAnalyses), so
- *  a file that the board cannot open puts none in the store. */
-export function readAnalysisFile(text: string, site: string, format: string, maxKomi: KomiLimit): AnalysisFile {
+ *  a file that the board cannot open puts none in the store. `unit` names the komi's unit in a refusal (Mistak's komi
+ *  is in flats). */
+export function readAnalysisFile(text: string, site: string, format: string, maxKomi: KomiLimit,
+                                 unit = "points"): AnalysisFile {
   const f = readSiteFile(text, site, format, ANALYSIS_FILE_VERSION, "analysis file") as Partial<AnalysisFile> & { analyses: [string, unknown][] };
   const b = f.board;
   const boardOk = !!b && b.version === 2 && Array.isArray(b.main) && b.main.every(m => typeof m === "string") && Array.isArray(b.nodes) &&
@@ -188,7 +190,7 @@ export function readAnalysisFile(text: string, site: string, format: string, max
     (b.komi === undefined || isKomi(b.komi));
   if (!boardOk) throw new Error(`${site} cannot read the analysis file's lines.`);
   const komi = b.komi ?? 0;
-  const beyond = komiLimitProblem(komi, limitAt(maxKomi, b.start ?? null), komi, "the analysis file's komi");
+  const beyond = komiLimitProblem(komi, limitAt(maxKomi, b.start ?? null), komi, "the analysis file's komi", unit);
   if (beyond) throw new Error(beyond);
   // An engine that the reader cannot use is as none: the results' keys then give the network (fileNetwork).
   const e = f.engine as Partial<FileEngine> | null | undefined;

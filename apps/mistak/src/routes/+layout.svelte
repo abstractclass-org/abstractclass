@@ -27,7 +27,7 @@
   // browser: the footer leads to it below 640. The others are in the footer. The game's other pages (Practice,
   // Analysis) join the header with the work that makes each one (design 34, "The tickets proposed"), as Cyanotype's
   // header holds them: the row then needs less than Cyanotype's, whose name is wider.
-  const NAV = [{ href: "/review", label: "Review" }];
+  const NAV = [{ href: "/review", label: "Review" }, { href: "/analysis", label: "Analysis" }];
   const ABOUT = [{ href: "/tools", label: "Tools", wide: true }, { href: "/notation", label: "Notation" },
                  { href: "/about", label: "About" }];
   const linkClass = (href: string) => ["no-underline hover:text-ink", page.url.pathname.startsWith(href) ? "text-ink" : "text-muted"];

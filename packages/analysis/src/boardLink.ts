@@ -31,14 +31,14 @@ export const linkAt = (at: string | null): number => Math.max(0, Math.floor(Numb
 /** A board from a link's `packed` and `at`. `start` reads the link's `Position` tag as the board's set-up start: none
  *  for the standard start. The `Komi` tag is the board's komi: none for 0. `maxKomi` is the game's komi limit, either
  *  way (its record's `MAX_RECORD_KOMI`, its engine's cap), at the board's start (KomiLimit): beyond it, the analysis
- *  module searches with no error, but its numbers mean nothing (Hedge School's design 24). Throws an Error that says
- *  what is wrong with the link. */
+ *  module searches with no error, but its numbers mean nothing (Hedge School's design 24). `unit` names the komi's
+ *  unit in the link's refusal (Mistak's komi is in flats). Throws an Error that says what is wrong with the link. */
 export function readBoardLink(packed: string, at: string | null, code: MoveCode,
                               start: (position: string | undefined) => string | null | undefined,
-                              maxKomi: KomiLimit): { board: KeptBoard; at: number } {
+                              maxKomi: KomiLimit, unit = "points"): { board: KeptBoard; at: number } {
   const s = decodeShare(packed, code), from = start(s.tags.Position), komi = komiOf(s.tags.Komi);
-  if (komi === null) throw new Error(`the link's komi is not a number of points, whole or half: ${s.tags.Komi}`);
-  const beyond = komiLimitProblem(komi, limitAt(maxKomi, from ?? null), s.tags.Komi ?? komi);
+  if (komi === null) throw new Error(`the link's komi is not a number of ${unit}, whole or half: ${s.tags.Komi}`);
+  const beyond = komiLimitProblem(komi, limitAt(maxKomi, from ?? null), s.tags.Komi ?? komi, undefined, unit);
   if (beyond) throw new Error(beyond);
   return { board: { version: 2, main: [], nodes: s.branches, ...(from ? { start: from } : {}), ...(komi ? { komi } : {}) },
            at: linkAt(at) };
