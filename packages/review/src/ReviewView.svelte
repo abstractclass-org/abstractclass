@@ -15,7 +15,8 @@
   import { chartMarks, listed, type Analysis } from "@abstractclass/analysis/model.ts";
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
   import type { BranchNode, MapState, ThreatCost, ThreatState, WallState } from "@abstractclass/analysis/analysis.svelte.ts";
-  import { advantageLines, drawNote, PLAYER_NAME, resultText, smallMargin, WHOLE, type CardText, type PlayerNames, type ViewTypes } from "./game.ts";
+  import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardText, type PlayerNames,
+           type ViewTypes } from "./game.ts";
   import { resultAt, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
 
   /** The review in progress: what the engine does now, and the stages as parts of one bar, each with its share of the
@@ -441,7 +442,8 @@
   // it, by a little: its cost then has a plus. A symmetric twin is drawn too, with its move's rank and note: it is the
   // same move, and either edge can be played.
   const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
-    const note = rank === 1 ? `${sideName[mover]} wins ${chancePct(moverWin(c.blueWin, mover))}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
+    const own = ownChances(c);
+    const note = rank === 1 ? `${sideName[mover]} wins ${own.win}${own.draw !== null ? ` · draw ${own.draw}` : ""}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
       : costText(gap, gapPts);
     return [c, ...twins].map(x => ({ move: x.edge, rank, note }));
   }));
@@ -1708,6 +1710,21 @@
     : mainAt !== null ? R.data.analysis[mainAt]?.draw : analysis?.draw);
   // The table's column of draw chances: in a game whose engine gives them
   const drawColumn = $derived(analysis?.draw !== undefined || R.data.analysis.some(a => a?.draw !== undefined));
+  // The bar's three parts in a game whose engine gives draws (design 34, "Draws"): Blue's win, the draw and Red's win,
+  // with their texts, which add up to 100.0%. At the game's end there, the result's: all to the winner, or all the
+  // draw. None in a game with no draws: the bar has two parts, the win chance and the rest.
+  const parts = $derived(over && drawColumn && !Number.isNaN(blueWin) ? winParts(blueWin, blueWin === 0.5 ? 1 : 0)
+    : winParts(blueWin, draw));
+  const partsText = $derived(parts && winPartsText(parts));
+  const partsNote = $derived(parts ? winPartsNote(parts, sideName) : undefined);
+  // A candidate's chances as the table and its rank's tooltip write them: in a game with draws, the mover's own win and
+  // the draw, by the bar's rule (winPartsText); else the mover's win chance, and no draw
+  function ownChances(c: { blueWin: number; draw?: number }): { win: string; draw: string | null } {
+    const p = winParts(c.blueWin, c.draw);
+    if (!p) return { win: chancePct(moverWin(c.blueWin, mover)), draw: null };
+    const t = winPartsText(p);
+    return { win: mover === 0 ? t.blue : t.red, draw: t.draw };
+  }
   // A turn's or an edge's loss in the move list: the mover's loss in the lead, in at most 5 characters (−1.2k), or the win
   // chance lost when the analysis has no scores. Nothing until it is judged.
   function lossShort(e: Pick<MoveJudgment<G["move"]>, "label" | "loss" | "pointsLost">): string {
@@ -2055,7 +2072,7 @@
        style="height: calc({(TABLE_ROWS + 1) * ROW_EM}em + {scrollBar}px); --row: {ROW_EM}em">
   <table class={["w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate", drawColumn && "min-w-[calc(17rem+6.9ch)]"]}
          bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}>
-    <colgroup><col class="w-7" /><col /><col class="w-18" /><col class="w-19 @min-[24rem]/candidates:w-22" />{#if drawColumn}<col class="w-[calc(6.9ch+0.5rem)]" />{/if}<col class="w-12" /></colgroup>
+    <colgroup><col class="w-7" /><col /><col class="w-18" />{#if drawColumn}<col class="w-[calc(6.9ch+0.5rem)]" />{/if}<col class="w-19 @min-[24rem]/candidates:w-22" /><col class="w-12" /></colgroup>
     <thead>
       <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-panel [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not
@@ -2067,10 +2084,11 @@
               onmousedown={e => e.preventDefault()} onclick={() => (movesOpen = !movesOpen)}>{view.words.Move}<span
               aria-hidden="true">{movesOpen ? "‹" : "›"}</span></button>{:else}{view.words.Move}{/if}</th>
         <!-- A game with a unit for its score (Tak's flats) gives it in the Lead heading's title only ("Lead (flats)"), so
-             that the heading fits its column, and the side's title gives its heading in full where its column cuts it.
-             A game with no unit has no titles. -->
-        <th title={view.score ? `${sideName[mover]} wins` : undefined}>{sideName[mover]} wins</th><th
-          title={view.score ? `Lead (${view.score.word})` : undefined}>Lead</th>{#if drawColumn}<th>Draw</th>{/if}
+             that the heading fits its column. A game's short word for the win chance's heading (Tak's "Wins") has the
+             side's name and "wins" in its title. A game with neither has no titles. The Draw column, in a game with
+             draws, is beside the win column: a row's mover's win and draw add up with the bar's parts. -->
+        <th title={view.words.Wins || view.score ? `${sideName[mover]} wins` : undefined}>{view.words.Wins ?? `${sideName[mover]} wins`}</th>{#if drawColumn}<th>Draw</th>{/if}<th
+          title={view.score ? `Lead (${view.score.word})` : undefined}>Lead</th>
         <th>Visits</th>
       </tr>
     </thead>
@@ -2087,8 +2105,8 @@
           <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : ''} [--on-text:var(--panel)]
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
                 class="flex-none leading-none font-normal text-muted" title="{view.twinWords ?? "Mirror"}: {twins.map(t => view.moveName(t.edge)).join(', ')}">⇅</span>{/if}</div></td>
-          <td>{chancePct(moverWin(c.blueWin, mover))}</td>
-          <td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>{#if drawColumn}<td>{c.draw !== undefined ? chancePct(c.draw) : "–"}</td>{/if}
+          <td>{ownChances(c).win}</td>{#if drawColumn}<td>{ownChances(c).draw ?? "–"}</td>{/if}
+          <td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>
           <td>{c.visits}</td>
         </tr>
       {/each}
@@ -2944,14 +2962,17 @@
       {#snippet blue()}{@render player(0)}{/snippet}
       {#snippet red()}{@render player(1)}{/snippet}
       {#snippet bar()}
-        <ShareBar share={blueWin} labels={[chancePct(blueWin), chancePct(1 - blueWin)]} empty="not analyzed yet" title="Win chance from the engine's search" note={drawNote(draw)} />
+        <ShareBar share={parts ? parts.blue : blueWin} draw={parts?.draw} labels={partsText ? [partsText.blue, partsText.red, partsText.draw]
+                  : [chancePct(blueWin), chancePct(1 - blueWin)]} empty="not analyzed yet" title="Win chance from the engine's search" note={partsNote} />
       {/snippet}
     </PlayerRow>
     </div>
     <div class="flex">
       {#if display.win === "gauge"}
-        <ShareBar upright share={blueWin} labels={[chancePct(blueWin), chancePct(1 - blueWin)]}
-                  title={Number.isNaN(blueWin) ? "Win chance: not analyzed yet" : `${sideName[0]}'s win chance ${chancePct(blueWin)}`} note={drawNote(draw)} />
+        <ShareBar upright share={parts ? parts.blue : blueWin} draw={parts?.draw}
+                  labels={partsText ? [partsText.blue, partsText.red, partsText.draw] : [chancePct(blueWin), chancePct(1 - blueWin)]}
+                  title={Number.isNaN(blueWin) ? "Win chance: not analyzed yet" : parts ? "Win chance from the engine's search"
+                    : `${sideName[0]}'s win chance ${chancePct(blueWin)}`} note={partsNote} />
       {/if}
       <div class="board-wrap relative rounded overflow-hidden" bind:this={boardWrap}>
         <!-- The game's board (the game's `Board`). While a variation's preview shows, the board is at the row's start,

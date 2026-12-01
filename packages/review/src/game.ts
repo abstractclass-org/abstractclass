@@ -37,10 +37,38 @@ export function smallMargin(m: number): string | undefined {
   while (digits < 6 && Number(m.toFixed(digits)) === 0) digits++;
   return m.toFixed(digits);
 }
-/** The draw chance in words, for the win-chance bar's tooltip (the glossary's "Win chance"): "Draw chance 25.4%". None in
- *  a game whose engine gives none. */
-export const drawNote = (draw: number | undefined): string | undefined =>
-  (draw === undefined ? undefined : `Draw chance ${chancePct(draw)}`);
+/** A position's three chances in a game whose engine gives a draw chance (Tak's): Blue's win, the draw and Red's win,
+ *  adding up to 1. The win-chance bar draws them as three parts. */
+export interface WinParts { blue: number; draw: number; red: number }
+/** The three chances from the win chance and the draw chance. The win chance counts a draw as half a win (the
+ *  glossary's "Draw chance"), so Blue's own win is its win chance less half the draw chance. The engine's rounding can
+ *  put that a little below 0 or above the room that the draw leaves: Blue's win then stays in that room, and Red's win
+ *  is the rest. None in a game whose engine gives no draw chance, and with no win chance (NaN). The labels judge a move
+ *  by the win chance itself. */
+export function winParts(blueWin: number, draw: number | undefined): WinParts | null {
+  if (draw === undefined || Number.isNaN(blueWin)) return null;
+  const d = Math.min(1, Math.max(0, draw)), blue = Math.min(1 - d, Math.max(0, blueWin - d / 2));
+  return { blue, draw: d, red: Math.max(0, 1 - d - blue) };
+}
+/** The three chances as text, with one decimal, adding up to 100.0%: each part's tenths of a percent rounded down, and
+ *  the tenths left over to the parts with the largest remainders (Blue first, then the draw, on a tie). chancePct's rule
+ *  holds over this one: "100.0%" and "0.0%" only for an exact 1 and 0, and ">99.9%" or "<0.1%" for a part that the
+ *  remainders round to them. */
+export function winPartsText(p: WinParts): Record<keyof WinParts, string> {
+  const parts = [p.blue, p.draw, p.red], tenths = parts.map(x => 1000 * x), whole = tenths.map(Math.floor);
+  let left = 1000 - whole.reduce((a, b) => a + b, 0);
+  for (const i of [0, 1, 2].sort((a, b) => tenths[b] - whole[b] - (tenths[a] - whole[a])))
+    if (left > 0 && tenths[i] > whole[i]) { whole[i]++; left--; }
+  const text = (x: number, t: number) => (t === 1000 && x !== 1 ? ">99.9%" : t === 0 && x !== 0 ? "<0.1%"
+    : `${(t / 10).toFixed(1)}%`);
+  return { blue: text(p.blue, whole[0]), draw: text(p.draw, whole[1]), red: text(p.red, whole[2]) };
+}
+/** The three chances in words, for the tooltips of the bar and the gauge: "White wins 31.0% · Draw 42.0% · Black wins
+ *  27.0%". `names`: the players' names, as resultText takes them. */
+export function winPartsNote(p: WinParts, names: PlayerNames = PLAYER_NAME): string {
+  const t = winPartsText(p);
+  return `${names[0]} wins ${t.blue} · Draw ${t.draw} · ${names[1]} wins ${t.red}`;
+}
 /** A result in words: the words that the game gives (GameResult), or by the scores: "A draw", or the winner and the
  *  margin: "Blue won by 28.5", with no unit (the glossary's "Score"), or "White won by 2.5 flats". `fmtMargin` writes
  *  the margin in the game's format (ViewGame `fmtMargin`), and `names` names the players (ViewGame `players`), Blue and
@@ -370,6 +398,9 @@ export interface GameWords {
   ply?: string; Ply?: string;
   /** The status line's word for a row of the notation ("Move 8", Tak's). None: "Turn". */
   Turn?: string;
+  /** The heading of the candidates' table's column of the mover's win chance ("Wins", Tak's), where the side's name and
+   *  "wins" do not fit the column: its title then gives them ("White wins"). None: the side's name and "wins". */
+  Wins?: string;
 }
 
 /** What a site gives the view about its game. */

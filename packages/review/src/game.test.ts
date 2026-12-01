@@ -1,11 +1,11 @@
 // How the lists write a note's moves in glyphs (game.ts, inGlyphs): a middle dot between two moves side by side. A
-// game's result in words (resultText, smallMargin, endingWords), and the draw chance (drawNote). The rule for a draw has
-// its own tests (@abstractclass/analysis's result.test.ts).
+// game's result in words (resultText, smallMargin, endingWords), and the three chances of a game with draws (winParts).
+// The rule for a draw has its own tests (@abstractclass/analysis's result.test.ts).
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advantageLines, drawNote, endingWords, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin, type NotePart,
-         type ViewTypes } from "./game.ts";
+import { advantageLines, endingWords, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin, winParts,
+         winPartsNote, winPartsText, type NotePart, type ViewTypes } from "./game.ts";
 
 /** A move as a note names it: an object, as each game's played move is. */
 const move = (name: string) => ({ player: 0, edge: name }) as unknown as NotePart<ViewTypes>;
@@ -103,8 +103,49 @@ test("the chart's lines: Hedge School's and Cyanotype's as on dev; Tak's names i
                    { score: flats, second: null }); // Tak
 });
 
-test("the draw chance in the meter's words: none where the reply gives none", () => {
-  assert.equal(drawNote(0.254), "Draw chance 25.4%");
-  assert.equal(drawNote(0), "Draw chance 0.0%");
-  assert.equal(drawNote(undefined), undefined);
+test("a game with draws: the three chances add up to 1, from a win chance that counts a draw as half", () => {
+  const p = winParts(0.52, 0.42)!;
+  assert.equal(p.draw, 0.42);
+  assert.ok(Math.abs(p.blue - 0.31) < 1e-12, `Blue's win ${p.blue}`);
+  assert.ok(Math.abs(p.red - 0.27) < 1e-12, `Red's win ${p.red}`);
+  assert.ok(Math.abs(p.blue + p.draw + p.red - 1) < 1e-12);
+  assert.equal(winPartsNote(p, ["White", "Black"]), "White wins 31.0% · Draw 42.0% · Black wins 27.0%");
+  assert.equal(winPartsNote(winParts(0.5, 0)!), "Blue wins 50.0% · Draw 0.0% · Red wins 50.0%");
+});
+
+test("a game with draws: a side's win that the engine's rounding puts below 0 is 0, and the draw keeps its chance", () => {
+  // A stored pair, each rounded to 9 digits: 0.012345679 − 0.024691359 / 2 is −0.0000000005
+  const stored = winParts(0.012345679, 0.024691359)!;
+  assert.ok(0.012345679 - 0.024691359 / 2 < 0);
+  assert.equal(stored.blue, 0);
+  assert.equal(stored.draw, 0.024691359);
+  assert.ok(stored.red >= 0 && stored.red <= 1 && Math.abs(stored.blue + stored.draw + stored.red - 1) < 1e-12);
+  assert.deepEqual(winParts(0.005, 0.03), { blue: 0, draw: 0.03, red: 0.97 });
+  assert.deepEqual(winParts(0.995, 0.03), { blue: 0.97, draw: 0.03, red: 0 });
+  assert.deepEqual(winParts(0.5, 1), { blue: 0, draw: 1, red: 0 });
+});
+
+test("the three chances as text add up to 100.0%, by the largest remainder in tenths of a percent", () => {
+  assert.deepEqual(winPartsText(winParts(0.52, 0.42)!), { blue: "31.0%", draw: "42.0%", red: "27.0%" });
+  // Each rounded alone: 12.3% + 44.4% + 43.2% = 99.9%. The tenth left goes to Blue's 0.47, the largest remainder.
+  assert.deepEqual(winPartsText({ blue: 0.12347, draw: 0.44445, red: 0.43208 }),
+                   { blue: "12.4%", draw: "44.4%", red: "43.2%" });
+  // Three equal remainders: the tenth goes to the first, Blue's
+  assert.deepEqual(winPartsText({ blue: 1 / 3, draw: 1 / 3, red: 1 / 3 }), { blue: "33.4%", draw: "33.3%", red: "33.3%" });
+});
+
+test("the three chances as text: chancePct's rule holds where the largest remainder would write 0.0% or 100.0%", () => {
+  // 0.04%, 0.03% and 99.93%: the largest remainder gives 0.1%, 0.0% and 99.9%. The draw is above 0, so it reads <0.1%.
+  assert.deepEqual(winPartsText({ blue: 0.0004, draw: 0.0003, red: 0.9993 }),
+                   { blue: "0.1%", draw: "<0.1%", red: "99.9%" });
+  // 99.996%, 0.002% and 0.002%: the largest remainder gives 100.0%, 0.0% and 0.0%, and none of them is exact
+  assert.deepEqual(winPartsText({ blue: 0.99996, draw: 0.00002, red: 0.00002 }),
+                   { blue: ">99.9%", draw: "<0.1%", red: "<0.1%" });
+  assert.deepEqual(winPartsText({ blue: 1, draw: 0, red: 0 }), { blue: "100.0%", draw: "0.0%", red: "0.0%" });
+  assert.deepEqual(winPartsText({ blue: 0, draw: 1, red: 0 }), { blue: "0.0%", draw: "100.0%", red: "0.0%" });
+});
+
+test("no draw chance, or no win chance: no three chances, so the bar keeps its two parts", () => {
+  assert.equal(winParts(0.5, undefined), null);
+  assert.equal(winParts(Number.NaN, 0.2), null);
 });

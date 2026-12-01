@@ -38,6 +38,10 @@
   --on-red: #ffffff;
   --blue-edge: transparent;
   --red-edge: transparent;
+  /* The draw's part of the win-chance bar and its text, in a game with draws (ShareBar.svelte): a neutral grey that
+     differs from both sides' fills, unless a site sets it. Hedge School's and Cyanotype's engines give no draw. */
+  --draw: #c9cbd0;
+  --on-draw: #24252a;
   color-scheme: light;
 }
 /* The dark theme: the system's when the visitor has not chosen, else the visitor's choice (theme.svelte.ts). A script
@@ -51,6 +55,8 @@
   --border: #3a3d42;
   --blue: #5b8ff0;
   --red: #e8635c;
+  --draw: #45484e;
+  --on-draw: #ffffff;
   color-scheme: dark;
 }
 /* The tokens as Tailwind's colours (bg-panel, text-muted, border-line, …). Tailwind's own palette is cleared, so every
@@ -73,6 +79,8 @@
   --color-red-ink: var(--red-ink);
   --color-on-blue: var(--on-blue);
   --color-on-red: var(--on-red);
+  --color-draw: var(--draw);
+  --color-on-draw: var(--on-draw);
   --font-mono: "Fira Code Variable", ui-monospace, monospace;
   /* No ligatures: a record's text must show as it is (k3x9q, not k3×9q). Fira Code has all of its ligatures in
      "calt". Tailwind gives this setting with the font, to the font-mono utility and to preflight's code, kbd, samp and

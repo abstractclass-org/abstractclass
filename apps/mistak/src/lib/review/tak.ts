@@ -23,8 +23,10 @@ import { emptyBoard } from "../game/tps.ts";
 import type { Display } from "./display.ts";
 
 /** Tak's word for a move: the shared glossary's (a ply is a move). The status line counts the positions in plies and
- *  names the notation's row a move, as PTN does ("Ply 15 of 15 · Move 8 · White to play"). */
-export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", ply: "ply", Ply: "Ply", Turn: "Move" };
+ *  names the notation's row a move, as PTN does ("Ply 15 of 15 · Move 8 · White to play"). The candidates' table heads
+ *  the mover's win with "Wins", and its title names the side ("White wins"), so that the heading fits its column. */
+export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", ply: "ply", Ply: "Ply", Turn: "Move",
+                                  Wins: "Wins" };
 
 /** The board sizes that the network learns (game/komi.ts, TRAINED_SIZES): each with its empty board as its start. */
 export const SIZES = [5, 6].map(size => ({ name: `${size}x${size}`, start: emptyBoard(size) }));
