@@ -71,6 +71,16 @@ test("the pieces that one move carries stand as a pile, each a step higher, from
   assert.deepEqual(drawStack([], 5), { shapes: [], count: null });
 });
 
+test("a lone piece stands at its square's middle, and a pile grows up from it", () => {
+  for (const size of SIZES) for (const kind of ["flat", "wall", "capstone"] as const) {
+    const stone: Stone = { player: 1, kind };
+    assert.deepEqual(drawStack([stone], size).shapes[0].shape, pieceShape(stone, 50, 50));
+    // The lowest piece stays where it is when others land on it.
+    assert.deepEqual(drawStack([...flats("1".repeat(size - 1)), stone], size).shapes[0].shape,
+      pieceShape({ player: 1, kind: "flat" }, 50, 50));
+  }
+});
+
 test("the top ten of the pieces under the carry limit are bars, in one column from the pile's foot up", () => {
   for (const size of SIZES) {
     const foot = Number(drawStack(flats("1"), size).shapes[0].shape[1].y) + FLAT;

@@ -13520,3 +13520,16 @@ gives the result.
   line moved away covers that stack with the board's colour. The cover was drawn in the placement's turn, so it hid
   the shaft of the earlier move's arrow: in the test position, the line b2< d2> Sb2 showed only the head of b2<. Each
   cover is now drawn first.
+- **The ranks' numbers are in the theme's text colour.** The board filled them, and the drop numbers of a stack move,
+  with a token that no style sheet sets (`--ink`), so the fill was not valid and SVG drew them black in both themes:
+  1.40 to 2.63:1 on the dark theme. They now take the text's colour. Against the plain badge (over the board or over
+  either side's piece), the first candidate's and the pointed one's, the numbers are at least 9.40:1 on the light
+  theme and 7.31:1 on the dark theme. The drop numbers are 9.41:1 and 6.29:1 against the board. The plain badge's
+  border had an unset token too (`--line`), so it had no border: it now takes the line colour of the panels. A test
+  holds that each token of the board's drawings is in both themes, or set by the drawing itself.
+- **A lone piece stands at its square's middle,** and a pile grows up from it. The middle of the pile's lowest piece
+  was 6% of a square under the middle, so that a lone piece sat low. A pile now grows up from the middle, and no piece
+  moves when another lands on it or leaves it, so the lowest pieces of all squares stay on one line. Centring the
+  whole pile at each height would move every piece of a pile at each move that adds to it or takes from it. The
+  board's room over its top row grows by as much: 1% of a square on 5x5 (it was none), and 20.5% on 8x8 (14.5%). Ten
+  bars beside a pile now reach 0.2% under the square's top (6.2%). The link preview picture is drawn again.

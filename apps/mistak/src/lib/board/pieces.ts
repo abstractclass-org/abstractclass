@@ -26,8 +26,9 @@ export interface StackDrawing {
 
 /** The box of every piece: a flat's side. */
 export const FLAT = 50;
-/** The middle of the pile's lowest piece, the same for each height. */
-export const BASE = 56;
+/** The middle of the pile's lowest piece, the same for each height: the square's middle. A lone piece stands at the
+ *  middle, and a pile grows up from it, so that no piece moves when another lands on it or leaves it. */
+export const BASE = 50;
 /** A flat's corners' radius. */
 const CORNER = 7;
 /**

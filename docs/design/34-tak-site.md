@@ -376,6 +376,9 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
 - **The measures:** a full pile never touches the piece in the square behind it: the board's width less one, times the
   step, plus a flat's side, is less than the square's side. A flat is 50% of the square and the step 6.5%, which
   leaves 4.5% on 8x8, more than the pieces' lines on the smallest squares. A test holds it for each width from 3 to 8.
+  A lone piece stands at the square's middle, and a pile grows up from it. So no piece moves when another piece lands
+  on it or leaves it, and the lowest pieces of all squares stay on one line. The board keeps a room over its top row
+  for the tallest pile of that row: 1% of a square on 5x5, and 20.5% on 8x8.
   The site takes the way to show a stack from the sources of PTN-Ninja (`src/components/board/Piece.vue`,
   `src/i18n/en-us/usage.md`) and of playtak-ui (`src/js/board.js`, `src/index.html`), and no code, theme or image:
   PTN-Ninja is AGPL-3.0. The sizes that are PTN-Ninja's, taken as facts, are the flat's 50%, the bar's width of 15%
@@ -391,14 +394,15 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   the side of the page's own lightness has a rim: White on the light theme, Black on the dark theme. The moves' text
   is in the ink colour.
 - **The marks on the board:** the candidates' ranks are a small badge at the top right corner of the square where the
-  move ends. While a candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and
-  the line goes. A stack move of a line is an arrow from its square to its last square, in its player's colour: one
-  path, the shaft and the head, with one outline round it in the piece's line colour, so that no line crosses the
-  arrow between its head and its shaft (`arrowPath`). A move shown faintly (a candidate pointed at, or the move that →
-  plays at a fork) is drawn the same, in its mover's colour. Each move of a line has its number in a small disc at
-  the square's top left corner, as large as a rank's badge. The player's notes are drawn as Lichess draws its shapes:
-  an arrow from one square's centre to another's, with a thick shaft and a large head, one path too, and a ring
-  inside a square, both translucent (`lib/board/lines.ts`).
+  move ends. Its number, and the numbers of the pieces that a stack move drops, are in the theme's text colour. While a
+  candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and the line goes. A stack
+  move of a line is an arrow from its square to its last square, in its player's colour: one path, the shaft and the
+  head, with one outline round it in the piece's line colour, so that no line crosses the arrow between its head and its
+  shaft (`arrowPath`). A move shown faintly (a candidate pointed at, or the move that → plays at a fork) is drawn the
+  same, in its mover's colour. Each move of a line has its number in a small disc at the square's top left corner, as
+  large as a rank's badge. The player's notes are drawn as Lichess draws its shapes: an arrow from one square's centre
+  to another's, with a thick shaft and a large head, one path too, and a ring inside a square, both translucent
+  (`lib/board/lines.ts`).
 - **The moves' shapes in the move list:** in the variations and in the engine's line under the table, a placement is
   its piece and a stack move an arrow with a head 4 shafts wide (`MoveShape.svelte`, `SYMBOL_ARROW`). Each shape has
   one outline, outside its fill, so that no line cuts into the shape. The outline shows only where the fill alone is
