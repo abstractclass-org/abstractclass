@@ -52,7 +52,8 @@
         <div class={["flex flex-none min-w-0 items-center overflow-hidden text-xs font-bold transition-[width] duration-200",
                      part.fill, widths[i] > 0 && part.place]}
              style="width: {100 * widths[i]}%" bind:clientWidth={room[i]}>
-          {#if labels?.[part.label]}<span class={["whitespace-nowrap", textWidth[i] + 6 > room[i] && "invisible"]}
+          <!-- A text with no room is out of the flow and unseen, so that its part hides nothing: it stays measured. -->
+          {#if labels?.[part.label]}<span class={["whitespace-nowrap", textWidth[i] + 6 > room[i] && "invisible absolute"]}
                 bind:offsetWidth={textWidth[i]}>{labels[part.label]}</span>{/if}
         </div>
       {/each}

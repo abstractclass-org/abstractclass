@@ -16,7 +16,7 @@
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
-// page leads. Three check the site's menu open on a narrow window, on each site. Three check the Support Us dialog,
+// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, and one its Analysis board. Three check the site's menu open on a narrow window, on each site. Three check the Support Us dialog,
 // on each site, in a wide window and on a phone. Six check the header's "Early Access" link, on each site in each
 // theme. Two check Cyanotype's Practice (CYANOTYPE_BASE_URL): its page, and a game in progress when the site has its
 // practice bot. Four check that a practice game's and a review's one column agree with themselves between 799 and
@@ -33,7 +33,8 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
-import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { REFUSED, SPREAD_BOARD, expectNoSearch, noReview, reviewStoredFile, storeReview, toolLink }
   from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
@@ -332,8 +333,8 @@ test("Mistak's board walks with the keys", async ({ page }) => {
 });
 
 // Mistak's import (its design 34, item 10). The Review tab: its form, a record that the site refuses, with why under
-// the box, and a record that it takes, with a long name and a long comment. The import page: a refusal. The records are
-// written by hand for this test.
+// the box, and a record that it takes, with a long name and a long comment, which opens its review. The import page: a
+// refusal. The records are written by hand for this test. The engine is off, so that a review searches nothing.
 const MISTAK_TAKEN = `[Player1 "${"Ann".repeat(20)}"]\n[Player2 "Bob Example"]\n[Size "6"]\n[Komi "2"]\n[PlayTakID "123"]\n\n`
   + `1. a1 f6\n2. c3 {${"long".repeat(30)}} d4\n3. Sb2 Cc4 *\n`;
 const MISTAK_REFUSED = MISTAK_TAKEN.replace('[Size "6"]', '[Size "8"]');
@@ -342,11 +343,12 @@ for (const [name, record, shows] of [["form", "", "Review your Tak game"], ["ref
                                      ["taken game", MISTAK_TAKEN, "View this game on playtak"]]) {
   test(`layout of Mistak's Review tab with its ${name}`, async ({ page }) => {
     test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+    await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
     await page.goto(new URL("/review", MISTAK).href);
     await page.waitForLoadState("networkidle");
     if (record) {
       await page.getByLabel("A link to a game, or a game record").fill(record);
-      await page.getByRole("button", { name: "Review" }).click();
+      await page.getByRole("button", { name: "Review", exact: true }).click();
     }
     await expect(page.getByText(shows)).toBeVisible();
     expect(await sweep(page, `Mistak's Review tab, ${name}`)).toBe("");
@@ -358,17 +360,52 @@ test("layout of Mistak's import page with its refusal", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("another size: 8");
   expect(await sweep(page, "Mistak's import page, refusal")).toBe("");
 });
-test("Mistak's import page takes a game out of its address, and alone leads to the tools page", async ({ page }) => {
+test("Mistak's import page takes a game out of its address into its review, and alone leads to the tools page", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
   await page.goto(mistakImport(MISTAK_TAKEN));
-  await expect(page.getByRole("link", { name: "Open in PTN Ninja" })).toBeVisible();
-  expect(new URL(page.url()).hash).toBe("");
-  await page.getByRole("link", { name: "Review another game" }).click();
-  await expect(page.getByRole("heading", { name: "Review your Tak game" })).toBeVisible();
+  await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith("#game="));
+  await expect(page.getByRole("link", { name: "View this game on playtak.com" })).toBeVisible();
+  expect(new URL(page.url()).hash).not.toContain("record");
   await page.goto("about:blank");
   await page.goto(new URL("/import", MISTAK).href);
   await page.waitForURL(url => url.pathname === "/tools");
   await expect(page.getByRole("heading", { name: "Bring your games from playtak.com" })).toBeVisible();
+});
+
+// Mistak's review and Analysis board (its design 34, "The review"), when MISTAK_BASE_URL gives its preview. The review:
+// the 5x5 test game of 15 plies, reviewed with the engine's test network on the CPU and exported from the Export menu
+// as a review file (tests/fixtures/mistak-review.json), with a variation of two plies that starts in the middle of a
+// row, at Black's ply 14: the move list's rows of two plies, and the row that starts with "7...". The engine is off,
+// so the page shows the stored results: the win bar in three parts, and the candidates' table with its Wins and Draw
+// columns. In one column, the sweep goes again with the panel's Analysis tab open. The Analysis board: the empty 5x5
+// board, the engine off. Each sweep checks the header's row, with its Review and Analysis tabs.
+const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
+test("layout of Mistak's review", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await page.goto(new URL("/review", MISTAK).href);
+  await loadReviewFile(page, MISTAK_REVIEW);
+  await page.waitForURL(/#game=/, { timeout: 60_000 });
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  await expect(page.locator('div[title^="Win chance"]:not([role])')).toHaveAttribute("title", / · Draw \d/);
+  const reports = [await sweep(page, "Mistak's review")];
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+  await expect(page.locator("table").filter({ hasText: "Visits" }).first()).toBeVisible();
+  // The candidates' box scrolls sideways where it is narrower than its columns with the Draw column (design 34,
+  // "Draws": up to 410 pixels in Segoe UI, a little more in DejaVu Sans), so that the moves keep their room.
+  // draw-chance.spec.ts checks that scroll.
+  const tableScrolls = /^Mistak's review, the Analysis tab: div\.@container\/candidates\S* hides \d+ pixels sideways \(\d+ in \d+\), at widths 360 to 4\d0 \(height \d+\)(; 360 to 4\d0 \(height \d+\))*$/;
+  reports.push(...(await sweep(page, "Mistak's review, the Analysis tab")).split("\n").filter(r => !tableScrolls.test(r)));
+  expect(reports.filter(Boolean).join("\n")).toBe("");
+});
+test("layout of Mistak's Analysis board", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await page.goto(new URL("/analysis", MISTAK).href);
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  expect(await sweep(page, "Mistak's Analysis board")).toBe("");
 });
 
 // The buttons for partner sites on both sites' pages for developers (Hedge School's design 18, item 11, and
