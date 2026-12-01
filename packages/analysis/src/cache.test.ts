@@ -4,8 +4,8 @@
 // shape that they read is found, and the removal of older shapes takes the others, once. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
-         mapPut, parentKeyMoves, removalDue, searchHolding, snapshotPositions, snapshotSearch } from "./cache.ts";
+import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, cachePut, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
+         mapPut, parentKeyMoves, removalDue, searchHolding, snapshotPositions, snapshotSearch, warmCache } from "./cache.ts";
 import type { BoardSize } from "./game.ts";
 import { positionKeys } from "./kept.ts";
 import { STORES } from "@abstractclass/storage/db.ts";
@@ -141,6 +141,34 @@ test("a map added to a stored review is kept beside the results, under its own m
   assert.deepEqual(await mapGet("s7", "ab12", ["a1", "b2"]), map);
   assert.equal(await mapGet("s7", "ab12", ["a1"]), undefined);
   assert.equal(await cacheGetAtLeast("s7", "ab12", ["a1", "b2"], 1), undefined); // never read as the position's result
+});
+
+test("a result that a read did not find is not read again in the visit, until the visit puts it", async () => {
+  const moves = ["a1", "b2", "c3", "d4"], key = analysisKey("s9", "n1", moves, 512);
+  assert.equal(await cacheGetAtLeast("s9", "n1", moves, 512), undefined);
+  db.rows(STORES.analysis).set(key, { visits: 512 }); // another tab stores it: this visit does not read it again
+  assert.equal(await cacheGetAtLeast("s9", "n1", moves, 512), undefined);
+  assert.equal(await cacheGetAtLeast("s9", "n1", moves.slice(0, 3), 256), undefined);
+  db.rows(STORES.analysis).set(analysisKey("s9", "n1", moves.slice(0, 3), 1024), { visits: 1024 });
+  await cachePut(key, { visits: 512, put: true });
+  assert.deepEqual(await cacheGetAtLeast("s9", "n1", moves, 512), { visits: 512, put: true });
+  assert.equal(await cacheGetAtLeast("s9", "n1", moves.slice(0, 3), 256), undefined); // a put of one key reads no other
+  // A position's keys at another network, another search or another start are other keys
+  db.rows(STORES.analysis).set(analysisKey("s9", "n2", moves, 512), { visits: 512, network: 2 });
+  assert.deepEqual(await cacheGetAtLeast("s9", "n2", moves, 512), { visits: 512, network: 2 });
+});
+
+test("a long game's keys are read in parts, and the parts find what one read finds", async () => {
+  const long = Array.from({ length: 40 }, (_, i) => Array.from({ length: i + 1 }, (_, j) => `m${j}`));
+  for (const search of ["w1", "w2"]) {
+    store([...keys(search, "n1", 512, long.filter((_, i) => i % 3 === 0)), ...keys(search, "n1", 2048, long.slice(30))]);
+    store([...keys(search, "n1", 256, long.slice(5, 9))]); // shallower than the review's depth: not read
+  }
+  const strip = (found: string[]) => found.map(k => k.replace(/\|w\d\|/, "|")).sort();
+  const whole = await warmCache("w1", "n1", long, 512), parts = await warmCache("w2", "n1", long, 512, 1);
+  assert.equal(whole.length, 14 + 10);
+  assert.deepEqual(strip(parts), strip(whole));
+  assert.deepEqual(await cacheGetAtLeast("w2", "n1", long[39], 512), { visits: 1 });
 });
 
 test("a review snapshot never takes the added maps as a search", () => {

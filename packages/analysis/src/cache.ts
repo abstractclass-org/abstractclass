@@ -7,11 +7,34 @@ import { STORES, dbDeleteWhere, dbGetMany, dbKeys, dbPut } from "@abstractclass/
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 
 const memory = new Map<string, unknown>(); // every result put or read in this visit
-const absent = new Set<string>(); // the keys read and not found in this visit: read again only after a put
+// The keys read and not found in this visit: read again only after a put. Each one is kept with its position's moves as
+// their number in `movesIds` (absentKey): a position's reads try 24 keys (every depth, each in two shapes, depthKeys),
+// and a game of 6,000 moves, which the rule of 50 plies allows on 6 x 6, would keep its line's moves 24 times over
+// (some gigabytes) where the numbers keep them once.
+const absent = new Set<string>();
+const movesIds = new Map<string, number>();
+/** A key as `absent` holds it: its moves as their number, which `add` gives them when they have none. Undefined when
+ *  they have none and `add` is false. A key whose form is not an analysis's stays as it is. */
+function absentKey(key: string, add = true): string | undefined {
+  let at = key.startsWith(MAP_PREFIX) ? MAP_PREFIX.length : 0;
+  for (let field = 0; field < 4; field++) { // the shape, the search, the network and the visits come before the moves
+    const bar = key.indexOf("|", at);
+    if (bar < 0) return key;
+    at = bar + 1;
+  }
+  const moves = key.slice(at);
+  let id = movesIds.get(moves);
+  if (id === undefined) {
+    if (!add) return undefined;
+    movesIds.set(moves, (id = movesIds.size));
+  }
+  return `${key.slice(0, at)}#${id}`;
+}
 
 export async function cachePut(key: string, value: unknown): Promise<void> {
   memory.set(key, value);
-  absent.delete(key);
+  const noted = absentKey(key, false);
+  if (noted !== undefined) absent.delete(noted);
   await dbPut(STORES.analysis, key, value);
 }
 
@@ -59,7 +82,10 @@ export function parentKeyMoves(moves: string): string | null {
   return !moves || word.startsWith("@") || word.startsWith("komi=") ? null : moves.slice(0, Math.max(last, 0));
 }
 export const analysisKey = (search: string, model: string, moves: string[], visits: number, shape = SHAPE) =>
-  `${shape}|${search}|${model}|${visits}|${moves.join(" ")}`;
+  textKey(search, model, moves.join(" "), visits, shape);
+/** analysisKey of the moves as one text. */
+const textKey = (search: string, model: string, moves: string, visits: number, shape: number) =>
+  `${shape}|${search}|${model}|${visits}|${moves}`;
 /** A stored analysis's key read back: the shape, the search, the network's SHA-256, the visits and the position's
  *  moves, and whether it is an added map's (mapKey). A result kept before request 17 names its build there: the first
  *  build of a search is the search's name. */
@@ -167,17 +193,22 @@ async function lastStored<T>(keys: string[]): Promise<T | undefined> {
 }
 /** The keys of a position's results at `visits`, in the shapes that the readers read, the oldest first. */
 const shapeKeys = (search: string, model: string, moves: string[], visits: number) =>
-  READ_SHAPES.map(s => analysisKey(search, model, moves, visits, s));
+  shapeKeysOf(search, model, moves.join(" "), visits);
+/** shapeKeys of the moves as one text: a position's 24 keys join its moves once, as a long game needs. */
+const shapeKeysOf = (search: string, model: string, moves: string, visits: number) =>
+  READ_SHAPES.map(s => textKey(search, model, moves, visits, s));
 /** The keys of a position's results at `visits` and every budget deeper, each depth's in the shapes that the readers
  *  read, the oldest first. */
-const depthKeys = (search: string, model: string, moves: string[], visits: number) =>
-  [visits, ...BUDGETS.filter(v => v > visits)].flatMap(v => shapeKeys(search, model, moves, v));
+function depthKeys(search: string, model: string, moves: string[], visits: number) {
+  const text = moves.join(" ");
+  return [visits, ...BUDGETS.filter(v => v > visits)].flatMap(v => shapeKeysOf(search, model, text, v));
+}
 /** Reads the keys not read yet in this visit into memory, in one transaction, and notes the ones not stored. */
 async function readStored(keys: string[]) {
-  const unread = keys.filter(k => !memory.has(k) && !absent.has(k));
+  const unread = keys.filter(k => !memory.has(k) && !absent.has(absentKey(k)!));
   (await dbGetMany(STORES.analysis, unread)).forEach((value, i) => {
     if (value !== undefined) memory.set(unread[i], value);
-    else absent.add(unread[i]);
+    else absent.add(absentKey(unread[i])!);
   });
 }
 
@@ -256,10 +287,26 @@ export function searchHolding(keys: string[], model: string, positions: string[]
 
 /** Reads the stored results of these positions into memory, at `least` visits and every depth above, and notes the
  *  ones not stored. Answers the keys of the results found. The review starts it with the engine, so that its reads
- *  after the rules find everything in memory, and its first frame waits for neither more than for the other. */
-export async function warmCache(search: string, model: string, positions: string[][], least: number): Promise<string[]> {
-  const keys = positions.flatMap(moves => depthKeys(search, model, moves, least));
-  await readStored(keys);
-  return keys.filter(k => memory.has(k));
+ *  after the rules find everything in memory, and its first frame waits for neither more than for the other. The keys
+ *  of a long game are read in parts of about `part` characters: each key holds its position's moves, so a game of
+ *  6,000 moves has keys of some gigabytes, where a game of some hundred moves is one part. */
+export async function warmCache(search: string, model: string, positions: string[][], least: number,
+                                part = WARM_CHARACTERS): Promise<string[]> {
+  const found: string[] = [];
+  for (let next = 0; next < positions.length;) {
+    const keys: string[] = [];
+    let characters = 0;
+    while (next < positions.length && (!keys.length || characters < part)) {
+      const more = depthKeys(search, model, positions[next++], least);
+      keys.push(...more);
+      characters += more.reduce((sum, k) => sum + k.length, 0);
+    }
+    await readStored(keys);
+    found.push(...keys.filter(k => memory.has(k)));
+  }
+  return found;
 }
+/** About the most characters of keys that warmCache reads at once. A game of 400 moves needs some 8 million, in one
+ *  part. */
+export const WARM_CHARACTERS = 16_000_000;
 
