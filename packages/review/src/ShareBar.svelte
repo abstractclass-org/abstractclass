@@ -42,6 +42,8 @@
   const PARTS = [{ fill: BLUE, label: 0, place: "justify-start pl-1.5" }, { fill: DRAW, label: 2, place: "justify-center" },
                  { fill: RED, label: 1, place: "justify-end pr-1.5" }] as const;
   let room = $state([0, 0, 0]), textWidth = $state([0, 0, 0]);
+  // A part's text with no room (a phone's narrow bar): the three numbers then show on a line under the bar
+  const hidden = $derived(PARTS.some((part, i) => !!labels?.[part.label] && textWidth[i] + 6 > room[i]));
 </script>
 
 {#if !upright && three}
@@ -58,6 +60,15 @@
         </div>
       {/each}
     </div>
+    <!-- Where a part's text has no room, the three numbers on one line under the bar, each under its own end and the
+         draw's in the middle. The line keeps its height at every move, its numbers shown or not, so that a step that
+         gives a part room or takes it away does not move the page. The bar's name and tooltip give them in words. -->
+    {#if labels}
+      <div class={["flex justify-between gap-1 text-[0.65rem] leading-none font-semibold tabular-nums whitespace-nowrap text-ink",
+                   !hidden && "invisible"]} aria-hidden="true">
+        <span>{labels[0]}</span><span>{labels[2]}</span><span>{labels[1]}</span>
+      </div>
+    {/if}
   </div>
 {:else if !upright}
   <div class="grid gap-0.5 min-w-0" title={full}>

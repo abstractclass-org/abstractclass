@@ -398,6 +398,31 @@ test("layout of Mistak's review", async ({ page }) => {
   // draw-chance.spec.ts checks that scroll.
   const tableScrolls = /^Mistak's review, the Analysis tab: div\.@container\/candidates\S* hides \d+ pixels sideways \(\d+ in \d+\), at widths 360 to 4\d0 \(height \d+\)(; 360 to 4\d0 \(height \d+\))*$/;
   reports.push(...(await sweep(page, "Mistak's review, the Analysis tab")).split("\n").filter(r => !tableScrolls.test(r)));
+  // The win bar's line of numbers (ShareBar.svelte, three parts) keeps its height at every move, shown or not: a step
+  // through the game at each narrow width leaves the board in place, also where a part's text gains or loses room
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (const width of [360, 430, 600]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.press("Home");
+    const seen = new Set<string>(), tops = new Set<number>(), heights = new Set<number>();
+    for (let ply = 0; ply <= 15; ply++) {
+      if (ply) await page.keyboard.press("ArrowRight");
+      await page.waitForTimeout(250); // the bar's parts change width over 200 ms
+      const at = await page.evaluate(() => {
+        const line = document.querySelector('div[title^="Win chance"]:not([role]) > div:nth-child(2)');
+        const board = document.querySelector(".board-wrap")!.getBoundingClientRect();
+        return { top: Math.round(board.top + scrollY), line: line ? getComputedStyle(line).visibility : "none",
+                 height: line ? Math.round(line.getBoundingClientRect().height) : -1 };
+      });
+      seen.add(at.line); tops.add(at.top); heights.add(at.height);
+    }
+    const where = `Mistak's review at ${width} px`;
+    if (tops.size > 1) reports.push(`${where}: the board moves while the moves step: tops ${[...tops].join(", ")}`);
+    if (seen.has("none")) reports.push(`${where}: the bar has no line of numbers`);
+    else if (heights.size > 1 || heights.has(0))
+      reports.push(`${where}: the bar's line of numbers changes height: ${[...heights].join(", ")}`);
+    test.info().annotations.push({ type: "line of numbers", description: `${width} px: ${[...seen].join(" and ")}` });
+  }
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 test("layout of Mistak's Analysis board", async ({ page }) => {
