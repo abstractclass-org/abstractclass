@@ -2,8 +2,7 @@
 // of check:all, each with a made-up PostHog key. No request reaches PostHog: the context's route (tests/posthog.ts)
 // answers in its place and keeps what the pages sent. Each case gives a page a game: a record with a typed name in its
 // tags, in the page's address or in an error's message. Each report reaches the route, and no event holds the game.
-// Mistak has no engine and no Analysis board yet, so the engine's two cases wait for abscls-shfz.18.12. It has no tools
-// until abscls-shfz.18.21, so its Import page takes a link with a record.
+// Mistak's Import page takes a link with a record, as its own page reads it.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
@@ -29,8 +28,8 @@ const record = (fixture: string) => {
 const MISTAK_RECORD = `[Event "${EVENT}"]\n[Player1 "${TYPED}"]\n[Player2 "Bob Example"]\n[Size "6"]\n[Komi "2"]\n\n` +
   "1. a1 f6\n2. Cc3 Sd4\n3. Sc4 Cd3\n";
 
-// `missing`: the site has no preview. `engine`, `game` and `taken` differ on Mistak, which has no engine and no tools
-// yet, and whose Import page shows the game at once (BroughtGame.svelte).
+// `missing`: the site has no preview. `game` and `read` differ on Mistak, whose Import page opens a link's game in
+// the review at once.
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, record: record("hedgefund-review.json"),
     // The bookmarklet's link on meaf.us (tests/tool-choice.spec.ts)
@@ -39,7 +38,7 @@ const SITES = [
   { site: "Cyanotype", missing: !CYANOTYPE, base: () => CYANOTYPE!, record: record("cyanotype-review.json"),
     importLink: (_base: string, game: string) => toolLink({ record: game }) },
   { site: "Mistak", missing: !MISTAK, base: () => MISTAK!, record: MISTAK_RECORD,
-    engine: false, game: "a link's game", taken: new RegExp(`^${TYPED} against Bob Example$`),
+    game: "a link's game", read: (page: Page) => page.getByText(/^Review done/),
     importLink: (base: string, game: string) =>
       new URL(`/import#${new URLSearchParams({ record: game })}`, base).href },
 ];
@@ -73,8 +72,8 @@ const uncaught = (page: Page, code: string) => page.addScriptTag({ content: code
 
 lookLikeAVisitor();
 
-for (const { site, missing = false, base, record: text, engine = true, game = "a tool's game",
-             taken = /^A game from /, importLink } of SITES) {
+for (const { site, missing = false, base, record: text, game = "a tool's game",
+             read = (page: Page) => page.getByRole("heading", { name: /^A game from / }), importLink } of SITES) {
   test.describe(site, () => {
     test.skip(missing, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
     const at = (path: string) => new URL(path, base()).href;
@@ -118,7 +117,7 @@ for (const { site, missing = false, base, record: text, engine = true, game = "a
       await expect(page.locator("[data-error-page]")).not.toContainText(/module|Internal Error|500/);
     });
 
-    if (engine) test("an engine that fails to load, on the Analysis board opened with a record, and an error with a player's name are reported without them", async ({ context }) => {
+    test("an engine that fails to load, on the Analysis board opened with a record, and an error with a player's name are reported without them", async ({ context }) => {
       const sent = await answerPostHog(context);
       const page = await context.newPage();
       // The engine's network cannot load (packages/engine/src/artifacts.ts: its HTTP status)
@@ -134,7 +133,7 @@ for (const { site, missing = false, base, record: text, engine = true, game = "a
       expect(leaked(sent, text)).toEqual([]);
     });
 
-    if (engine) test("a search worker that fails after it loaded, on the Analysis board opened with a record, is reported once, with its task's rerun", async ({ context }) => {
+    test("a search worker that fails after it loaded, on the Analysis board opened with a record, is reported once, with its task's rerun", async ({ context }) => {
       const sent = await answerPostHog(context);
       const page = await context.newPage();
       // The first worker that loads a network fails for good at its first search, as one out of memory does: its error
@@ -173,8 +172,8 @@ for (const { site, missing = false, base, record: text, engine = true, game = "a
       const sent = await answerPostHog(context);
       const page = await context.newPage();
       await page.goto(importLink(base(), text));
-      // The page has read the record: it asks where the game goes, or on Mistak shows the game.
-      await expect(page.getByRole("heading", { name: taken })).toBeVisible({ timeout: 60_000 });
+      // The page has read the record: it asks where the game goes, or on Mistak reviews it.
+      await expect(read(page)).toBeVisible({ timeout: 60_000 });
       await expect.poll(() => sent.some(e => e.event === "$pageview"), { timeout: 15_000 }).toBe(true);
       await uncaught(page, `throw new Error(${JSON.stringify(`no rating for ${TYPED} at ${EVENT}`)})`);
       await expect.poll(() => exceptions(sent).map(x => x.value), { timeout: 15_000 }).toContain("no rating for … at …");

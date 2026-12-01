@@ -1,11 +1,10 @@
-// The site's own failures that are not the engine's, on Hedge School and Cyanotype: the image of a line that the site
-// did not make, an export that did not complete, and the practice games that the site did not delete. Each shows the
-// site's line in strict Simplified Technical English (what failed, then what the player can do), and the error's
-// message goes into the error report only (design 17, "Error reports": siteError), with no engine_error event. The page
-// never shows the message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the
+// The site's own failures that are not the engine's, on Hedge School, Cyanotype and Mistak: the image of a line that
+// the site did not make, an export that did not complete, and the practice games that the site did not delete. Each
+// shows the site's line in strict Simplified Technical English (what failed, then what the player can do), and the
+// error's message goes into the error report only (design 17, "Error reports": siteError), with no engine_error event.
+// The page never shows the message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the
 // export run on the Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off. Mistak
-// has none of the three yet: the image and the export come with its Analysis board (abscls-shfz.18.12), and the
-// practice games with its Practice (abscls-shfz.18.22).
+// keeps no practice games until its Practice (abscls-shfz.18.22), so it has no delete case.
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -13,14 +12,19 @@ import { keepBefore } from "./keep-before.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
+const MISTAK = process.env.MISTAK_BASE_URL;
 
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, engineKey: ENGINE_KEY,
     record: "1. D10-G10 2. N11-Q10 L10-N11 *", number: BROWSER_NUMBER_KEY },
-  { site: "Cyanotype", base: () => CYANOTYPE!, engineKey: CYANOTYPE_ENGINE_KEY, record: CYANOTYPE ? testRecord() : "",
-    number: "cyanotype:browser-number:1" },
+  { site: "Cyanotype", missing: !CYANOTYPE, base: () => CYANOTYPE!, engineKey: CYANOTYPE_ENGINE_KEY,
+    record: CYANOTYPE ? testRecord() : "", number: "cyanotype:browser-number:1" },
+  // Mistak's record, our own moves by hand. Mistak keeps no practice games (abscls-shfz.18.22): no delete case.
+  { site: "Mistak", missing: !MISTAK, base: () => MISTAK!, engineKey: MISTAK_ENGINE_KEY,
+    record: '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. Cc3 Sd4\n3. Sc4 Cd3\n', number: null },
 ];
 
 const IMAGE_FAILED = "The site did not make the image. Try again.";
@@ -50,9 +54,9 @@ async function shows(page: Page, line: string, message: string) {
 
 lookLikeAVisitor();
 
-for (const { site, base, engineKey, record, number } of SITES) {
+for (const { site, missing = false, base, engineKey, record, number } of SITES) {
   test.describe(site, () => {
-    test.skip(site === "Cyanotype" && CYANOTYPE === undefined, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+    test.skip(missing, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
     let sent: Sent[];
     let page: Page;
     test.beforeEach(async ({ context }) => {
@@ -97,7 +101,7 @@ for (const { site, base, engineKey, record, number } of SITES) {
       expect(messages(sent, "export")).toEqual([`NotAllowedError: ${NO_CLIPBOARD}`]);
     });
 
-    test("a delete that the site's store refuses: the line, one report, and the button stays", async ({ context }) => {
+    if (number) test("a delete that the site's store refuses: the line, one report, and the button stays", async ({ context }) => {
       await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [number, "0123456789abcdef"]);
       await context.route("**/api/practice-games", r =>
         r.request().method() === "DELETE" ? r.fulfill({ status: 503, body: "" }) : r.fallback());

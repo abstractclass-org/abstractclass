@@ -5,7 +5,8 @@
 // code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key. Mistak's
 // consent banner waits for its practice games (abscls-shfz.18.22).
 import { test, expect, type Page } from "./page-log.ts";
-import { answerPostHog, lookLikeAVisitor } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
@@ -149,15 +150,11 @@ test("Mistak, a build with PostHog's key: without the flag, no `internal`, and n
   const sent = await answerPostHog(context);
   const page = await context.newPage();
   await page.goto(at(`/import#${new URLSearchParams({ record: MISTAK_RECORD })}`));
-  await expect(page.getByRole("link", { name: "Open in PTN Ninja" })).toBeVisible();
+  // A link's game goes straight to its review, whose address names the game kept in this browser (`#game=`).
+  await page.waitForURL(/\/review#game=/, { timeout: 60_000 });
   const views = () => sent.filter(e => e.event === "$pageview");
-  await expect.poll(() => views().length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
-  expect(views()[0].properties).toMatchObject({ $current_url: at("/import"), $pathname: "/import" });
-
-  // The next page, by the site's router: a page view of its own, which names the import page as the one before.
-  await page.getByRole("link", { name: "Review another game" }).click();
-  await page.waitForURL("**/review");
   await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/review");
+  expect(views()[0].properties).toMatchObject({ $current_url: at("/import"), $pathname: "/import" });
   for (const e of views()) expect(e.properties.internal, `the page view of ${e.properties.$pathname}`).toBeUndefined();
   // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other text of an
   // event holds a `#` either.
@@ -166,4 +163,52 @@ test("Mistak, a build with PostHog's key: without the flag, no `internal`, and n
       if (typeof value === "string") expect(value, `${e.event}'s ${name}`).not.toContain("#");
     }
   }
+});
+
+// Mistak's imports as events (Hedge School's design 17, as on Cyanotype): each import by its source and where it goes,
+// each failure by its source and the step that failed, and a tool that is out of date. The beacons keep the events that
+// a page sends as it goes (tests/posthog.ts).
+test("Mistak, a build with PostHog's key: each import by its source, each failure by its step, and an out-of-date tool", async ({ context }) => {
+  test.skip(MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
+  test.setTimeout(180_000);
+  const at = (path: string) => new URL(path, MISTAK).href;
+  const sent = await answerPostHog(context);
+  await keepBeacons(context);
+  const page = await context.newPage();
+  const events = async (name: string) => named(await withBeacons(page, sent), name);
+  /** The import page with `hash`, loaded as a new page: a change of the `#` alone would load nothing. */
+  const open = async (hash: Record<string, string>) => {
+    await page.goto("about:blank");
+    await page.goto(at(`/import#${new URLSearchParams(hash)}`));
+  };
+  // A link's game: its review
+  await open({ record: MISTAK_RECORD });
+  await page.waitForURL(/\/review#game=/, { timeout: 60_000 });
+  // An out-of-date userscript's game: its notice, then the Analysis board
+  await open({ tool: "userscript", v: "old", site: "playtak.com", at: "2", record: MISTAK_RECORD });
+  await expect(page.getByText("Your userscript is older than the userscript on this site.")).toBeVisible();
+  await page.getByRole("button", { name: "Analyze on the board" }).click();
+  await page.waitForURL(/\/analysis$/, { timeout: 30_000 });
+  // The board counts the import once the engine's rules accepted the record, with its own open
+  await expect.poll(async () => (await events("analysis_open")).length, { timeout: 60_000 }).toBe(1);
+  // A record that the page cannot read: a size that the engine did not learn
+  await open({ record: MISTAK_RECORD.replace('[Size "6"]', '[Size "4"]') });
+  await expect(page.getByText(/^Mistak could not read the game/)).toBeVisible({ timeout: 30_000 });
+  // PostHog sends it once its client is ready: then the next page
+  await expect.poll(async () => (await events("import_failed")).length, { timeout: 15_000 }).toBe(1);
+  // A record that the rules refuse: a stone on a square that a stone holds
+  await open({ record: MISTAK_RECORD.replace("2. c3 d4", "2. c3 c3") });
+  await expect(page.getByText(/^Mistak cannot open this game/)).toBeVisible({ timeout: 60_000 });
+  // The page of the site after them: every event of the pages before it has come
+  await page.goto(at("/about"));
+  const edges = range(4, EDGE_RANGES);
+  await expect.poll(() => events("import_game"), { timeout: 15_000 }).toEqual([
+    { import_to: "review", import_source: "site_link", edges },
+    { import_to: "analysis", import_source: "playtak_userscript", edges },
+  ]);
+  expect(await events("import_failed")).toEqual([
+    { import_to: "review", import_source: "site_link", import_failure: "record" },
+    { import_to: "review", import_source: "site_link", import_failure: "rejected" },
+  ]);
+  expect(await events("tool_out_of_date")).toEqual([{ stale_tool: "userscript" }]);
 });

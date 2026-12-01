@@ -3,7 +3,8 @@
 // (a game in progress), each written by hand with made-up players. Playwright's routes serve each page at playtak.com's
 // address, and the browser resolves no address of playtak (playwright.config.ts), so nothing goes to playtak. The
 // bookmarklet from the tools page and the userscript from /mistak.user.js run on the page, with Tampermonkey's
-// functions as stubs, and Mistak's import page shows the game that each opens. Run, with MISTAK_BASE_URL:
+// functions as stubs, and Mistak's import page shows the game that each opens, with the choice of the review or the
+// Analysis board. The board opens at the position that the playtak page showed. Run, with MISTAK_BASE_URL:
 // npm run test:layout -- tests/mistak-tools.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -15,11 +16,12 @@ const PLAYTAK = "https://playtak.com/";
 /** An address of playtak, PTN Ninja or ustak.org: the browser resolves none (playwright.config.ts). */
 const OUTSIDE = /^https?:\/\/([^/]*\.)?(playtak\.com|ptn\.ninja|ustak\.org)\//;
 const OPEN = "Open this game in Mistak";
+// `at`: the moves before the position that the page showed.
 const GAMES = [
-  { name: "finished", shown: "The playtak.com page showed the position after the last move.", result: "R-0",
-    moves: ["1", "e5", "a1"], length: "11 moves" },
-  { name: "playing", shown: "The playtak.com page showed the position after Black's move 3.", result: "No result",
-    moves: ["1", "a6", "f1"], length: "9 moves" },
+  { name: "finished", shown: "The playtak.com page showed the position after the last move.", result: '[Result "R-0"]',
+    first: "1. e5 a1", length: "11 moves", at: 11 },
+  { name: "playing", shown: "The playtak.com page showed the position after Black's move 3.", result: "5. b3 *",
+    first: "1. a6 f1", length: "9 moves", at: 6 },
 ] as const;
 
 /** Shows the saved page `name` at playtak.com's address, and keeps each address that the browser asks for from then. */
@@ -48,18 +50,25 @@ async function bookmarkletCode(page: Page): Promise<string> {
   return decodeURIComponent(href!.slice("javascript:".length));
 }
 
-/** Checks the game that the tool opened in a new tab, on Mistak's import page. */
+/** Checks the game that the tool opened in a new tab, on Mistak's import page, then opens it on the Analysis board:
+ *  the board is at the position that the playtak page showed. */
 async function checkOpened(tab: Page, game: (typeof GAMES)[number], asked: string[]) {
-  await expect(tab.getByRole("heading", { level: 1 })).toHaveText("alder_test against birch_test");
+  await expect(tab.getByRole("heading", { level: 1 })).toHaveText("A game from playtak.com");
   await expect(tab).toHaveURL(`${BASE}/import`); // the game left the address
+  await expect(tab.getByText(`alder_test against birch_test, ${game.length}.`)).toBeVisible();
   await expect(tab.getByText(game.shown)).toBeVisible();
-  await expect(tab.getByRole("definition").filter({ hasText: game.result })).toBeVisible();
-  await expect(tab.getByRole("definition").filter({ hasText: game.length })).toBeVisible();
-  await expect(tab.getByRole("row").nth(1)).toHaveText(game.moves.join(""));
+  await tab.getByText("The record").click();
+  await expect(tab.locator("details pre")).toContainText(game.result);
+  await expect(tab.locator("details pre")).toContainText(game.first);
   await expect(tab.getByText("Your bookmarklet is an old version")).toHaveCount(0);
   await expect(tab.getByText("Your userscript is older")).toHaveCount(0);
   // The saved page was the one address of playtak that the browser asked for, and Playwright's route answered it.
   expect(asked.filter(url => OUTSIDE.test(url))).toEqual([PLAYTAK]);
+  await tab.getByRole("button", { name: "Analyze on the board" }).click();
+  await expect(tab).toHaveURL(`${BASE}/analysis`, { timeout: 30_000 });
+  // The current move's path holds the moves to it, one word each.
+  const here = tab.locator('button.mv[aria-current="location"]');
+  await expect(here).toHaveAttribute("data-path", new RegExp(`^\\S+( \\S+){${game.at - 1}}$`), { timeout: 60_000 });
 }
 
 for (const game of GAMES) {
@@ -138,5 +147,5 @@ test("an out-of-date userscript: the notice says how to update it, over the game
   const record = '[Player1 "alder_test"]\n[Player2 "birch_test"]\n[Size "5"]\n\n1. e5 a1 *\n';
   await page.goto(`${BASE}/import#${new URLSearchParams({ tool: "userscript", v: "old", site: "playtak.com", at: "2", record })}`);
   await expect(page.getByText("Your userscript is older than the userscript on this site.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("alder_test against birch_test");
+  await expect(page.getByText("alder_test against birch_test, 2 moves.")).toBeVisible();
 });
