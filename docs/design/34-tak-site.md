@@ -987,9 +987,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
     position's 24 keys, and the review of a game of 3,212 plies did not open. This bug was on main, in all three
     sites. A line of N plies still keeps about N²/2 moves. In headless Chromium with the engine off, a legal 6x6 game
     lists all its moves in 9 seconds at 3,212 plies, with a live heap of 117 MB, and in 26 seconds at 5,598 plies,
-    the longest game made, with 265 MB (`docs/decisions/product.md`). With the engine on, the game of 3,212 plies
-    lists them in 11 seconds, with a heap of about 230 MB, and the sweep's first stage
-    searches about 6 positions a second with the test network on 2 threads.
+    the longest game made, with 265 MB (`docs/decisions/product.md`). With the engine on (the CPU module and the
+    test network), the review of a game of 4,029 plies ran to its end in 51 minutes with 8 search workers. Then the
+    Export menu, the review file, the link, a reload and the Analysis board at the last position worked. The review
+    file had 160 MB.
   - The archive check: "The archive check of playtak's games", above.
   - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
     19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record

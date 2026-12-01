@@ -13413,6 +13413,15 @@ gives the result.
     capstone flattens it about 50 plies later. It is 92% of the estimate of 6,100 plies. At 5,598 plies the heap
     before a collection was 2.2 GB, so the garbage that the review makes grows with the square of the length too.
     Squared from 5,598 plies, a game of 6,100 plies needs a live heap of about 315 MB (an estimate, not measured).
+  - **The whole review of a long game,** with the engine on: a legal 6x6 game of 4,029 plies (a flat win), the CPU
+    module and the test network, in headless Chromium on 16 logical cores, so with the pool's 8 search workers. The
+    review listed all the moves in 10.7 seconds, with a live heap of 336 MB. It ran to its end in 3,059 seconds
+    (51 minutes), with 512 visits a move. Then the Export menu opened. The review file took 10 seconds and had
+    159.5 MB. The link that shares the review had 9,388 characters. A reload listed the moves again in 13.7 seconds,
+    with the review done. The site's storage used 208.8 MB. The Analysis board at the game's last position opened in
+    11.2 seconds, with a live heap of 232 MB. The page reported no error. An earlier run with 2 threads (under
+    `scripts/machine run`) searched the first stage at about 5 positions a second, and was stopped at 900 seconds.
+    The size of the review file grows with the game's length: about 40 KB a position.
 - **The archive check runs locally, with counts only.** It reads a local copy of playtak's anonymized database, read
   only, and no player's name. The repository holds its scripts and no game. Of 883,190 games, the review takes
   836,181. 136 games (0.015%) are where Takumi's rules and playtak's differ: a move after the rules' end (85) and a
