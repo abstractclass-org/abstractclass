@@ -18,8 +18,8 @@
   import { brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
-  import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, rankPlaces, slotPlace, touched }
-    from "../board/lines.ts";
+  import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, rankPlaces, slotPlace,
+           touched } from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
   import { placeOf, squareName, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
@@ -153,8 +153,8 @@
     {/if}
     {@const [x, y] = corner(l.kind === "place" ? l.at : l.from)}
     {@const [dx, dy] = slotPlace(l.slot)}
-    <g class={["number", l.player ? "by-black" : "by-white"]}>
-      <circle cx={x + dx} cy={y + dy} r="14" /><text x={x + dx} y={y + dy + 6}>{l.n}</text>
+    <g class={["number", l.player ? "by-black" : "by-white"]} style:font-size="{NUMBER_DISC.text}px">
+      <circle cx={x + dx} cy={y + dy} r={NUMBER_DISC.radius} /><text x={x + dx} y={y + dy + 4.5}>{l.n}</text>
     </g>
   {/each}
 
@@ -254,8 +254,9 @@
   .by-black polygon { fill: var(--piece-black); stroke: var(--piece-black-line); stroke-width: 1.5; }
   .drop { font-size: 20px; font-weight: 700; fill: var(--ink); stroke: var(--board-bg); stroke-width: 4px;
           paint-order: stroke; text-anchor: middle; }
-  .number text { font-size: 18px; font-weight: 700; text-anchor: middle; }
-  .number circle { stroke-width: 2; }
+  /* A line's number: a disc as wide as a rank's badge, its number as high and as heavy (lines.ts, NUMBER_DISC) */
+  .number text { font-weight: 600; text-anchor: middle; }
+  .number circle { stroke-width: 1.5; }
   .number.by-white circle { fill: var(--piece-white); stroke: var(--piece-white-line); }
   .number.by-white text { fill: var(--piece-black); }
   .number.by-black circle { fill: var(--piece-black); stroke: var(--piece-black-line); }

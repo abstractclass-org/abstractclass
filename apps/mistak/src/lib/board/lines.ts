@@ -3,9 +3,9 @@
 // 100 across, Board.svelte). The drawing is the site's own. A placement of the line shows its piece faded on top of the
 // square's stack, as the position before it holds the stack. A stack move shows an arrow from its square to the last
 // square that it drops on, and the pieces that it drops on each square of its path. Each move of the line has its
-// number in a disc at its square's top left corner, as the line's numbers on the two other sites' boards. The site has
-// no rules: a move's parts come from its name (input.ts, partsOf), and the stacks after a move of the line come from
-// the engine, once it has played the move (the line's step).
+// number in a small disc at its square's top left corner, as the line's numbers on the two other sites' boards. The
+// site has no rules: a move's parts come from its name (input.ts, partsOf), and the stacks after a move of the line
+// come from the engine, once it has played the move (the line's step).
 import type { Stone, StoneKind } from "../game/tps.ts";
 import { partsOf, squareAlong, type Direction } from "./input.ts";
 import type { Player } from "./position.ts";
@@ -114,6 +114,13 @@ export function rankPlaces<C extends { move: string }>(size: number, candidates:
   return lineShown ? placed.filter(c => c.move === pointed) : placed;
 }
 
-/** The place of a number's disc in a square, from the square's top left, by its slot: along the top edge, then along
- *  the next row down. */
-export const slotPlace = (slot: number): [number, number] => [18 + (slot % 3) * 32, 18 + Math.floor(slot / 3) * 32];
+/** A line's number disc, in the board's measures: as wide as a rank's badge (20 in a square of 100), with a number of
+ *  the same height (13), so that the pieces read first. */
+export const NUMBER_DISC = { radius: 10, text: 13 } as const;
+
+/** The place of a number's disc in a square, from the square's top left, by its slot: 3 from the square's edges, along
+ *  the top edge with 4 between two discs, then along the next row down. */
+export const slotPlace = (slot: number): [number, number] => {
+  const first = 3 + NUMBER_DISC.radius, step = 2 * NUMBER_DISC.radius + 4;
+  return [first + (slot % 3) * step, first + Math.floor(slot / 3) * step];
+};

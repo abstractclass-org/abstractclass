@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Stone } from "../game/tps.ts";
-import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, placedStone, rankPlaces, slotPlace,
-         touched } from "./lines.ts";
+import { arrow, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, placedStone, rankPlaces,
+         slotPlace, touched } from "./lines.ts";
 
 const W = (kind: Stone["kind"] = "flat"): Stone => ({ player: 1, kind });
 const B = (kind: Stone["kind"] = "flat"): Stone => ({ player: 2, kind });
@@ -85,7 +85,14 @@ test("an arrow: its shaft stops at its head, and its tip is short of the end", (
   assert.deepEqual(a.shaft, [50, 50, 216, 50]);
   assert.equal(a.head, "242,50 216,65 216,35");
   assert.equal(a.width, 10);
-  assert.deepEqual([0, 1, 3].map(slotPlace), [[18, 18], [50, 18], [18, 50]]);
+});
+
+test("a line's numbers: a disc as wide as a rank's badge, side by side along the square's top edge", () => {
+  // A rank's badge is 20 by 17 in a square of 100, with a number 13 high (ReviewBoard.svelte)
+  assert.deepEqual(NUMBER_DISC, { radius: 10, text: 13 });
+  assert.deepEqual([0, 1, 2, 3].map(slotPlace), [[13, 13], [37, 13], [61, 13], [13, 37]]);
+  // The third disc ends before the first rank's badge at the top right corner, which starts at 75
+  assert.ok(slotPlace(2)[0] + NUMBER_DISC.radius < 75);
 });
 
 test("a note's arrow has Lichess's proportions: a head 3 shafts long and 4 shafts wide", () => {
