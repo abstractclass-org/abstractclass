@@ -1,8 +1,8 @@
 <script lang="ts" module>
   import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 
-  /** Tak's keys for the notes' colours (docs/design/34-tak-site.md, "The player's notes"): Hedge School's, as chessground
-   *  picks its brushes. The right button draws the notes, so the board's input takes no right click. */
+  /** Tak's keys for the notes' colours: Hedge School's, as chessground picks its brushes. The right button draws the
+   *  notes, and the board's input takes no right click (docs/design/34-tak-site.md, "The board"). */
   export const NOTE_KEYS = BRUSH_KEYS;
 </script>
 
@@ -73,8 +73,7 @@
     onnotes?.(toggleNote(notes, note, sameEndpoints));
     ev.stopPropagation();
   }
-  // No menu of the browser: the right button is the notes'. The view's board takes notes on each page that shows it,
-  // also while a preview leaves `onnotes` out for a moment, so its input never takes the right click (design 34).
+  // No menu of the browser: the right button is the notes', also while a preview leaves `onnotes` out for a moment.
   function oncontextmenu(ev: MouseEvent) {
     ev.preventDefault();
   }

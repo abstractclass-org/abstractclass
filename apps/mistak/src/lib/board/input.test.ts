@@ -14,15 +14,14 @@ const rules: InputRules = { position, legal: LEGAL };
 const legal = legalOf(rules);
 const sq = (name: string) => (Number(name[1]) - 1) * 5 + name.charCodeAt(0) - 97;
 
-/** The steps in order from nothing begun: a square's name (a click), "alt:" and a name (a right click), "key:", a
- *  count and a name (a count's key on that square), or a piece (its button). The last step's result. */
+/** The steps in order from nothing begun: a square's name (a click), "key:", a count and a name (a count's key on that
+ *  square), or a piece (its button). The last step's result. */
 function steps(...all: string[]): Click {
   let click: Click = { state: IDLE, move: null };
   for (const step of all) {
     assert.equal(click.move, null, `a move was made before ${step}`);
     const [kind, a, b] = step.split(":");
-    const next = kind === "alt" ? clickSquare(click.state, rules, legal, sq(a), "alt")
-      : kind === "key" ? countKey(click.state, rules, legal, sq(b), Number(a))
+    const next = kind === "key" ? countKey(click.state, rules, legal, sq(b), Number(a))
       : ["flat", "wall", "capstone"].includes(kind) ? choosePiece(click.state, legal, kind as "flat")
       : clickSquare(click.state, rules, legal, sq(kind));
     assert.ok(next, `${step} did nothing`);
@@ -31,25 +30,28 @@ function steps(...all: string[]): Click {
   return click;
 }
 
-test("a click on an empty square places a flat, and a right click a capstone", () => {
+test("a click on an empty square places a flat", () => {
   const flat = steps("a1");
   assert.equal(flat.move, "a1");
   assert.deepEqual(flat.state.placed, { at: sq("a1"), choices: legal.placements.get(sq("a1")), piece: "flat" });
-  assert.equal(steps("alt:a1").move, "Ca1");
-  // b1 has no capstone: the reserve has none left in this list
-  assert.equal(steps("alt:b1").move, "Sb1");
 });
 
-test("a click on the piece just placed changes it: flat, wall, capstone, and a right click the other way", () => {
-  const changed = (from: InputState, button: "main" | "alt" = "main") =>
-    clickSquare(from, rules, legal, sq("a1"), button);
+test("the input takes no right click: a click has no button (the right button draws the notes)", () => {
+  assert.equal(clickSquare.length, 4);
+});
+
+test("a click on the piece just placed changes it: flat, wall, capstone, and the flat again", () => {
+  const changed = (from: InputState) => clickSquare(from, rules, legal, sq("a1"));
   const flat = steps("a1").state;
   assert.deepEqual(changed(flat), { state: { ...IDLE, placed: { ...flat.placed!, piece: "wall" } }, move: "Sa1",
                                     replaces: true });
   const wall = changed(flat).state;
   assert.equal(changed(wall).move, "Ca1");
   assert.equal(changed(changed(wall).state).move, "a1");
-  assert.equal(changed(flat, "alt").move, "Ca1");
+  // b1 has no capstone: the reserve has none left in this list
+  assert.equal(clickSquare(steps("b1").state, rules, legal, sq("b1")).move, "Sb1");
+  const b1 = (from: InputState) => clickSquare(from, rules, legal, sq("b1"));
+  assert.equal(b1(b1(steps("b1").state).state).move, "b1");
   // Where only one piece is legal, as in the opening, the piece stays
   const opening: InputRules = { position: positionOf("x5/x5/x5/x5/x5 1 1"), legal: ["a1", "b1"] };
   const first = clickSquare(IDLE, opening, legalOf(opening), 0);
@@ -89,24 +91,18 @@ test("where the pieces can go no farther, the rest drop at once", () => {
   assert.equal(steps("c3", "c3", "d3", "e3").move, "2c3>11");
 });
 
-test("a click on the stack again carries one fewer piece, and a right click one more", () => {
+test("a click on the stack again carries one fewer piece", () => {
+  assert.equal(steps("c3", "c3").state.begun?.count, 2);
   assert.equal(steps("c3", "c3", "c3", "d3").move, "c3>");
   assert.deepEqual(steps("c3", "c3", "c3", "c3").state, IDLE, "past the last count the move stops");
-  assert.deepEqual(steps("alt:c3").state.begun?.count, 1, "a right click picks up the fewest");
-  assert.equal(steps("alt:c3", "alt:c3").state.begun?.count, 2);
-  assert.deepEqual(steps("alt:c3", "alt:c3", "alt:c3", "alt:c3").state, IDLE);
   // After a drop, the stack's square stops the move
   assert.deepEqual(steps("c3", "d3", "c3").state, IDLE);
 });
 
-test("a right click on the path drops all the pieces, or picks one up again", () => {
-  assert.equal(steps("c3", "alt:d3").move, "3c3>");
-  assert.equal(steps("c3", "d3", "alt:e3").move, "3c3>12");
-  const two = steps("c3", "d3", "d3");
-  assert.deepEqual(two.state.begun?.drops, [2]);
-  assert.deepEqual(clickSquare(two.state, rules, legal, sq("d3"), "alt").state.begun?.drops, [1]);
-  // With 1 piece dropped there, a right click drops all the rest there
-  assert.equal(steps("c3", "d3", "alt:d3").move, "3c3>");
+test("clicks on one square of the path drop all the pieces there, one at a time", () => {
+  assert.deepEqual(steps("c3", "d3", "d3").state.begun?.drops, [2]);
+  assert.equal(steps("c3", "d3", "d3", "d3").move, "3c3>");
+  assert.equal(steps("c3", "d3", "e3").move, "3c3>12");
 });
 
 test("the keys 1 to 8 pick up or drop that many pieces on the square pointed at", () => {

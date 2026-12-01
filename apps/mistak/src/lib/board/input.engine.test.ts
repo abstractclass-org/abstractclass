@@ -10,14 +10,14 @@ import { choosePiece, clickSquare, countKey, IDLE, legalOf, squareAlong, type Cl
 // with stacks of 10 and 20 (fixtures.ts), entered as a player enters it, must give that move. A placement is entered
 // both ways: by its piece's button and a click, and by clicks on the piece just placed. A stack move is entered both
 // ways: by clicks (the stack, the stack again for fewer pieces, then each square of the path), and by the count keys
-// on the stack and on each square of the path. Every click is a left click: on a board that takes the player's notes,
-// the right button draws them, and the input takes no right click (design 34, "How the board takes a move"). The engine
-// runs on the CPU in Node from the site's static/engine: without its files, this is skipped.
+// on the stack and on each square of the path. The input takes no right click: on every board, the right button draws
+// the player's notes (design 34, "The board"). The engine runs on the CPU in Node from the site's static/engine:
+// without its files, this is skipped.
 const STARTS = [...GAME_DATA.positions.filter(p => p.size === 5 || p.size === 6).map(p => p.tps),
                 "x5/x5/x5/x5/x5 1 1", "x6/x6/x6/x6/x6/x6 1 1", "x6/x6/x6/x6/x6/2,x5 2 1",
                 FIXTURES.find(f => f.name === "6x6, stacks of 10 and 20")!.tps];
 
-test("every legal move of the engine is entered by left clicks and keys, with no right click", { skip: NEEDS_ENGINE },
+test("every legal move of the engine is entered by clicks and keys, with no right click", { skip: NEEDS_ENGINE },
      async () => {
   const rules = await nodeRules();
   let moves = 0, stackMoves = 0;
@@ -25,7 +25,7 @@ test("every legal move of the engine is entered by left clicks and keys, with no
     const reply = await rules.describe({ position: tps, moves: [] });
     const input: InputRules = { position: boardOf(reply), legal: reply.legal };
     const legal = legalOf(input), size = reply.size;
-    const left = (state: Click["state"], square: number) => clickSquare(state, input, legal, square, "main");
+    const left = (state: Click["state"], square: number) => clickSquare(state, input, legal, square); // a left click
     const placements = [...legal.placements.values()].reduce((n, kinds) => n + kinds.size, 0);
     assert.equal(placements + legal.stackMoves.length, reply.legal.length, `${tps}: each legal move is read`);
 

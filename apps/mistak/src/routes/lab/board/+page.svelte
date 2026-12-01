@@ -173,7 +173,6 @@
     </p>
     <Board position={shown.position} {turned} onpoint={square => (pointed = square)}
            onsquare={input.rules ? input.clickSquare : undefined}
-           onaltsquare={input.rules ? input.altSquare : undefined}
            targets={input.targets} {chosen} lifted={shown.lifted} />
   {/if}
   <!-- What the move needs next. Two lines of room are kept, so that the board does not move. Then the pieces to place,

@@ -1,11 +1,11 @@
 <script lang="ts">
   // Tak's board (docs/design/34-tak-site.md, "The board"), drawn from a position: the squares with their files and ranks,
   // and each square's stack (pieces.ts). It has no rules: with `onsquare`, it tells the page of each click on a square
-  // (a pointer's, or Enter or Space on the square with the focus), and with `onaltsquare` of each right click (a long
-  // press on a touch screen), and the page's input (takInput.svelte.ts) decides what it does. The page gives the
-  // position as the move begun shows it (the pieces dropped so far on their squares), the carried pieces (`lifted`:
-  // the board draws them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`)
-  // and the square of the move begun (`chosen`). The board is one stop of the Tab key, and the arrow keys, Home and
+  // (a pointer's, or Enter or Space on the square with the focus), and the page's input (takInput.svelte.ts) decides
+  // what it does. The right button is the player's notes' (the review's board). The page gives the position as the
+  // move begun shows it (the pieces dropped so far on their squares), the carried pieces (`lifted`: the board draws
+  // them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`) and the square
+  // of the move begun (`chosen`). The board is one stop of the Tab key, and the arrow keys, Home and
   // End walk its squares as the screen shows them (squares.ts). Each square says its stack in words. The board tells
   // the page which square is pointed at, for the line with its whole stack (squares.ts, stackLine). A mouse's press
   // does not give a square the focus, so that a click leaves the arrow keys to the page (the review's steps through the
@@ -24,8 +24,6 @@
     onpoint?: (square: number | null) => void;
     /** A click on a square: `touch` when a finger made it. Without it, the board takes no click. */
     onsquare?: (square: number, touch: boolean) => void;
-    /** A right click on a square, or a long press on a touch screen. */
-    onaltsquare?: (square: number, touch: boolean) => void;
     targets?: readonly number[];
     chosen?: number | null;
     /** The carried pieces: the square that they are over, and how many of its top pieces they are. */
@@ -36,7 +34,7 @@
      *  around the board. */
     balanced?: boolean;
   }
-  let { position, turned = false, onpoint, onsquare, onaltsquare, targets = [], chosen = null, lifted = null, fill = false,
+  let { position, turned = false, onpoint, onsquare, targets = [], chosen = null, lifted = null, fill = false,
         overlay, balanced = false }: Props =
     $props();
   const marked = $derived(new Set(targets));
@@ -108,11 +106,6 @@
              transform="translate({column * 100} {row * 100})"
              onkeydown={ev => onkeydown(ev, square)}
              onclick={() => onsquare?.(square, pointer === "touch")}
-             oncontextmenu={ev => {
-               if (!onaltsquare) return;
-               ev.preventDefault();
-               onaltsquare(square, pointer === "touch");
-             }}
              onpointerenter={ev => { if (ev.pointerType === "mouse") point({ hovered: square }); }}
              onpointerdown={ev => { pointer = ev.pointerType; point({ held: square }); }}
              onmousedown={ev => ev.preventDefault()}

@@ -393,32 +393,32 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   enough for that reply. The clicks are PTN Ninja's, the board that Tak's players know. Mistak reads PTN Ninja's code
   (AGPL-3.0: `BoardIX.selectSquare` and `dropSelection` in `src/Game/Board/ix.js`, and its `usage.md`) for the method
   only, and copies no code.
-  - **A placement:** a click on an empty square places a flat at once, and a right click places a capstone (else a
-    wall). A click on the piece just placed changes it, in the order flat, wall, capstone, among the pieces legal
-    there, and a right click changes it the other way. The changed move takes the place of the move just made. A
+  - **A placement:** a click on an empty square places a flat at once. A click on the piece just placed changes it,
+    in the order flat, wall, capstone, and then the flat again, among the pieces legal there. The changed move takes
+    the place of the move just made. A
     piece chosen first, from the buttons Flat, Wall and Capstone under the board, goes on the next empty square
     clicked. These buttons are PTN Ninja's unplayed pieces.
-  - **A stack move:** a click on a stack with the mover's piece on top picks up as many pieces as a move can carry,
-    and a right click picks up the fewest. The board draws the carried pieces lifted over their square, by PTN
-    Ninja's gap of three steps. A click on the stack again carries one fewer piece, and a right click one more. A
-    click on a square next to the stack moves the carried pieces there and drops the lowest one, and the board draws
-    it there at once. A click on the same square drops one more, and a click on the next square goes on. A right click
-    drops all the carried pieces there, or picks up the last piece dropped again. When the pieces can go no farther,
-    the rest drop at once. A capstone carried with other pieces flattens a wall: a click on the wall drops the others
-    on the square before it. After a drop, a click on the stack's square stops the move. Escape stops it too. A dot
-    marks each square that the next click can go to.
+  - **A stack move:** a click on a stack with the mover's piece on top picks up as many pieces as a move can carry.
+    The board draws the carried pieces lifted over their square, by PTN Ninja's gap of three steps. A click on the
+    stack again carries one fewer piece. A click on a square next to the stack moves the carried pieces there and
+    drops the lowest one, and the board draws it there at once. A click on the same square drops one more, and a
+    click on the next square goes on. When the pieces can go no farther, the rest drop at once. A capstone carried
+    with other pieces flattens a wall: a click on the wall drops the others on the square before it. After a drop, a
+    click on the stack's square stops the move. Escape stops it too. A dot marks each square that the next click can
+    go to.
   - **The keys:** 1 to 8 pick up or drop that many pieces on the square under the pointer or with the focus. F, S (or
     W) and C choose the piece, as the buttons do. Enter and Space click the square with the focus.
   - **Where Mistak departs from PTN Ninja, and why:** a separate Wall button, where PTN Ninja makes the selected flat
     a wall with a second click on it: a button that keeps one meaning is clearer, also to a screen reader. Enter and
     Space click the square with the focus, for play with no mouse: PTN Ninja's Enter picks up or drops as many pieces
     as possible, and the count keys do that here. PTN Ninja's backtick key (pick up or drop so that the mover's piece
-    stays on top) is not taken. The keys F, S, W and C are Mistak's own. On a board that takes the player's notes
-    (the review's and the Analysis board's), the right button draws the notes, and the input takes no right click.
-    The notes take the right click on Hedge School's and Cyanotype's boards, and on Lichess's and chess.com's. So the
-    right clicks above work only on a board with no notes. Every move stays possible there without them: a click on
-    the piece just placed, the piece buttons, a click on the stack again, the clicks that drop one piece at a time,
-    and the keys enter each legal move (`lib/board/input.engine.test.ts`).
+    stays on top) is not taken. The keys F, S, W and C are Mistak's own. No board takes a move by a right click, as
+    PTN Ninja's does (a capstone, a piece changed the other way, the fewest pieces picked up, one more carried, all
+    the pieces dropped, or one picked up again). The right button draws the player's notes on every board that takes
+    a move: the review's, the Analysis board's and Practice's. The notes take it on Hedge School's and Cyanotype's
+    boards, and on Lichess's and chess.com's. Every move stays possible without it: a click on the piece just placed,
+    the piece buttons, a click on the stack again, the clicks that drop one piece at a time, and the keys enter each
+    legal move (`lib/board/input.engine.test.ts`).
 - **The board editor** chooses the size, then builds each stack piece by piece: a click puts the chosen piece (a flat,
   a wall or a capstone, of either colour) on top of the square's stack, and a second action takes the top
   piece off. Only the top piece of a stack can be a wall or a capstone, as TPS writes it. The editor sets

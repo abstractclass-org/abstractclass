@@ -3,20 +3,18 @@
 // which moves are legal. It only matches what the player points at against the list. The clicks are PTN Ninja's
 // (its BoardIX.selectSquare and dropSelection, read for the method: the design's "How the board takes a move" names
 // what Mistak takes and where it departs).
-// - A placement: a click on an empty square places a flat at once, and a right click places a capstone (else a wall).
-//   A click on the piece just placed changes it: a flat to a wall, a wall to a capstone, a capstone to a flat, among
-//   the pieces legal there. A right click changes it the other way. A piece chosen first (the page's Flat, Wall and
-//   Capstone, PTN Ninja's unplayed pieces) goes on the next empty square clicked.
-// - A stack move: a click on a stack with the mover's piece on top picks up as many pieces as a move can carry, and a
-//   right click picks up the fewest. A click on the stack again carries one fewer, and a right click one more. Then a
-//   click on a square next to it drops the lowest carried piece there, a click on the same square drops one more, and
-//   a click on the next square goes on. A right click drops all the pieces carried, or on the square where the last
-//   pieces dropped picks one up again. When the pieces can go no farther, the rest drop at once. A capstone carried
-//   with other pieces flattens a wall: the click on the wall drops the others on the square before it. After a drop,
-//   a click on the stack's square stops the move.
+// - A placement: a click on an empty square places a flat at once. A click on the piece just placed changes it: a flat
+//   to a wall, a wall to a capstone, a capstone to a flat, among the pieces legal there. A piece chosen first (the
+//   page's Flat, Wall and Capstone, PTN Ninja's unplayed pieces) goes on the next empty square clicked.
+// - A stack move: a click on a stack with the mover's piece on top picks up as many pieces as a move can carry. A click
+//   on the stack again carries one fewer. Then a click on a square next to it drops the lowest carried piece there, a
+//   click on the same square drops one more, and a click on the next square goes on. When the pieces can go no
+//   farther, the rest drop at once. A capstone carried with other pieces flattens a wall: the click on the wall drops
+//   the others on the square before it. After a drop, a click on the stack's square stops the move.
 // - The keys 1 to 8 pick up or drop that many pieces on the square pointed at.
-// The right clicks are for a board with no player's notes: on the review's board, the right button draws the notes,
-// and the left clicks, the piece buttons and the keys enter every legal move (design 34, "The board").
+// No right click: on every board of Mistak, the right button draws the player's notes, as on the two other sites. PTN
+// Ninja's right clicks are not taken (design 34, "The board"). The left clicks, the piece buttons and the keys enter
+// every legal move (input.engine.test.ts).
 // Pure functions, for the board's input (takInput.svelte.ts) and its tests.
 import type { Stone, StoneKind } from "../game/tps.ts";
 import { squareOf } from "./described.ts";
@@ -90,9 +88,6 @@ export const IDLE: InputState = { begun: null, refused: null, chosen: null, plac
 /** A click's result: the input's next state, and the move made, if any, as the engine gives it. `replaces`: the move
  *  takes the place of the placement made last (a click on the piece just placed). */
 export interface Click { state: InputState; move: string | null; replaces?: boolean }
-/** A click: the primary button's, or the secondary button's ("alt": a right click, or a long press on a touch screen). */
-export type Button = "main" | "alt";
-
 const sum = (drops: readonly number[]) => drops.reduce((a, b) => a + b, 0);
 /** The drops, with `by` more pieces on the last square. */
 const bump = (drops: readonly number[], by: number) => [...drops.slice(0, -1), drops.at(-1)! + by];
@@ -136,12 +131,12 @@ function settle(state: InputState, begun: Begun, legal: Legal, direction: Direct
   return move ? { state: { ...state, begun: null, refused: null, placed: null }, move: move.move } : null;
 }
 
-/** `n` carried pieces dropped on `square`, the square where the last pieces dropped or the next one ("all": every piece
- *  carried). Null when no legal move drops them so. A capstone carried with others flattens a wall: when the pieces
+/** `n` carried pieces dropped on `square`, the square where the last pieces dropped or the next one. Null when no
+ *  legal move drops them so. A capstone carried with others flattens a wall: when the pieces
  *  cannot go to the next square, but the capstone alone can, the others drop on the square before it. */
-function drop(state: InputState, begun: Begun, legal: Legal, where: Where, n: number | "all"): Click | null {
+function drop(state: InputState, begun: Begun, legal: Legal, where: Where, n: number): Click | null {
   if (where?.at !== "here" && where?.at !== "next") return null;
-  const k = n === "all" ? carriedOf(begun) : Math.min(n, carriedOf(begun));
+  const k = Math.min(n, carriedOf(begun));
   if (where.at === "here") return settle(state, begun, legal, begun.direction!, bump(begun.drops, k));
   const { direction } = where;
   const click = settle(state, begun, legal, direction, [...begun.drops, k]);
@@ -156,34 +151,31 @@ function drop(state: InputState, begun: Begun, legal: Legal, where: Where, n: nu
 const keep = (state: InputState, refused: Refusal): Click => ({ state: { ...state, refused }, move: null });
 const stopped = (state: InputState): Click => ({ state: { ...state, begun: null, refused: null }, move: null });
 
-/** A click on the stack's square of the move begun: before a drop, the main click carries one fewer piece and the
- *  alt click one more, and past the last count the move stops. After a drop, it stops the move. */
-function onStack(state: InputState, begun: Begun, button: Button): Click {
+/** A click on the stack's square of the move begun: before a drop, it carries one fewer piece, and past the last count
+ *  the move stops. After a drop, it stops the move. */
+function onStack(state: InputState, begun: Begun): Click {
   if (begun.drops.length) return stopped(state);
-  const count = button === "main" ? begun.counts.find(c => c < begun.count)
-    : begun.counts.findLast(c => c > begun.count);
+  const count = begun.counts.find(c => c < begun.count);
   return count === undefined ? stopped(state) : moving(state, { ...begun, count });
 }
 
-/** A placement on an empty square: the piece chosen first, else a flat (a capstone with the alt click), or the piece
- *  that the reserve still has. */
-function place(state: InputState, at: number, choices: Map<StoneKind, string>, button: Button): Click {
-  const order = button === "main" ? PIECES : [...PIECES].reverse();
-  const piece = state.chosen && choices.has(state.chosen) ? state.chosen : order.find(p => choices.has(p))!;
+/** A placement on an empty square: the piece chosen first, else a flat, or the piece that the reserve still has. */
+function place(state: InputState, at: number, choices: Map<StoneKind, string>): Click {
+  const piece = state.chosen && choices.has(state.chosen) ? state.chosen : PIECES.find(p => choices.has(p))!;
   return { state: { ...IDLE, placed: { at, choices, piece } }, move: choices.get(piece)! };
 }
 
 /** The piece that a click on the piece just placed changes it to: the next piece legal there, in the order flat,
- *  wall, capstone (the other way with the alt click). Null when only one piece is legal there. */
-function nextPiece(placed: Placed, button: Button): StoneKind | null {
+ *  wall, capstone, and from the capstone to the flat again. Null when only one piece is legal there. */
+function nextPiece(placed: Placed): StoneKind | null {
   const pieces = PIECES.filter(p => placed.choices.has(p));
   if (pieces.length < 2) return null;
-  return pieces[(pieces.indexOf(placed.piece) + (button === "main" ? 1 : pieces.length - 1)) % pieces.length];
+  return pieces[(pieces.indexOf(placed.piece) + 1) % pieces.length];
 }
 
 /** A click on the piece just placed: the next piece's move (nextPiece) takes the place of the placement. */
-function change(placed: Placed, button: Button): Click | null {
-  const piece = nextPiece(placed, button);
+function change(placed: Placed): Click | null {
+  const piece = nextPiece(placed);
   if (piece === null) return null;
   return { state: { ...IDLE, placed: { ...placed, piece } }, move: placed.choices.get(piece)!, replaces: true };
 }
@@ -195,16 +187,16 @@ const countsOf = (legal: Legal, square: number) =>
 /** A click on a square with no move begun: the piece just placed changes, an empty square takes a piece, and a stack
  *  of the mover's is picked up. `count`: the pieces to pick up, by a key (the most that a legal move carries, up to
  *  it). */
-function start(state: InputState, rules: InputRules, legal: Legal, square: number, button: Button, count?: number): Click {
+function start(state: InputState, rules: InputRules, legal: Legal, square: number, count?: number): Click {
   if (count === undefined && state.placed?.at === square) {
-    const changed = change(state.placed, button);
+    const changed = change(state.placed);
     if (changed) return changed;
   }
   const choices = legal.placements.get(square);
-  if (choices?.size) return count === undefined ? place(state, square, choices, button) : keep(state, "nothing");
+  if (choices?.size) return count === undefined ? place(state, square, choices) : keep(state, "nothing");
   const counts = countsOf(legal, square);
   if (counts.length) {
-    const picked = count !== undefined ? counts.find(c => c <= count) : button === "main" ? counts[0] : counts.at(-1);
+    const picked = count !== undefined ? counts.find(c => c <= count) : counts[0];
     if (picked === undefined) return keep(state, "nothing");
     const begun: Begun = { from: square, count: picked, counts, direction: null, drops: [] };
     return moving({ ...state, chosen: null }, begun);
@@ -213,18 +205,13 @@ function start(state: InputState, rules: InputRules, legal: Legal, square: numbe
   return keep(state, top && ownerOf(top) !== rules.position.mover ? "opponent" : "nothing");
 }
 
-/** A click on a square. */
-export function clickSquare(state: InputState, rules: InputRules, legal: Legal, square: number,
-                            button: Button = "main"): Click {
+/** A click on a square (the left button's, a tap, or Enter or Space on the square with the focus). */
+export function clickSquare(state: InputState, rules: InputRules, legal: Legal, square: number): Click {
   const begun = state.begun;
-  if (!begun) return start(state, rules, legal, square, button);
+  if (!begun) return start(state, rules, legal, square);
   const where = whereOf(rules.position.size, begun, square);
-  if (where?.at === "from") return onStack(state, begun, button);
-  if (button === "alt" && where?.at === "here" && begun.drops.at(-1)! > 1) {
-    // Pick up the last piece dropped here again.
-    return moving(state, { ...begun, drops: bump(begun.drops, -1) });
-  }
-  return drop(state, begun, legal, where, button === "alt" ? "all" : 1) ?? keep(state, "path");
+  if (where?.at === "from") return onStack(state, begun);
+  return drop(state, begun, legal, where, 1) ?? keep(state, "path");
 }
 
 /** The key of a count (1 to 8) on the square pointed at: with no move begun, pick up that many pieces from the stack
@@ -232,7 +219,7 @@ export function clickSquare(state: InputState, rules: InputRules, legal: Legal, 
  *  the key does nothing there. */
 export function countKey(state: InputState, rules: InputRules, legal: Legal, square: number, n: number): Click | null {
   const begun = state.begun;
-  if (!begun) return legal.placements.has(square) ? null : start(state, rules, legal, square, "main", n);
+  if (!begun) return legal.placements.has(square) ? null : start(state, rules, legal, square, n);
   const where = whereOf(rules.position.size, begun, square);
   if (where?.at === "from") {
     if (begun.drops.length || n >= begun.count) return stopped(state);
@@ -309,7 +296,7 @@ const firstPiece = (legal: Legal | null): StoneKind =>
  *  Strict Simplified Technical English, and "Tap" on a touch screen. */
 export function firstStatus(input: Pick<InputView, "touch" | "legal" | "placed" | "rules">, mover: Player): string {
   const Verb = input.touch ? "Tap" : "Click", first = startText(Verb, mover, firstPiece(input.legal));
-  const placed = input.placed, size = input.rules?.position.size, next = placed && nextPiece(placed, "main");
+  const placed = input.placed, size = input.rules?.position.size, next = placed && nextPiece(placed);
   if (!placed || !next || size === undefined) return first;
   const at = squareName(size, placed.at);
   return `${first} To change the ${placed.piece} on ${at} to ${article(next)}, ${Verb.toLowerCase()} ${at} again.`;

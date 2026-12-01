@@ -1,13 +1,13 @@
 // The player's own moves on Tak's board: the board's part of the view's game interface (MoveInput,
 // @abstractclass/review/game.ts), as Cyanotype's BlueprintInput is Blueprints'. What a click does is in input.ts. The
-// board calls `clickSquare` (a right click: `altSquare`), and draws the board as the move begun shows it (`shown`: the
-// pieces dropped so far, and the carried pieces lifted) and the marked squares (`targets`). The page shows the pieces
-// to choose (`choosePiece`), and its keys go to `key`. The page sets `rules` for each position, and calls `forget` when
-// it shows a position that the input's last move did not make.
+// board calls `clickSquare` (no right click: the right button draws the notes), and draws the board as the move begun
+// shows it (`shown`: the pieces dropped so far, and the carried pieces lifted) and the marked squares (`targets`). The
+// page shows the pieces to choose (`choosePiece`), and its keys go to `key`. The page sets `rules` for each position,
+// and calls `forget` when it shows a position that the input's last move did not make.
 import { untrack } from "svelte";
 import type { MoveInput } from "@abstractclass/review/game.ts";
 import type { StoneKind } from "../game/tps.ts";
-import { choosePiece, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun, type Button,
+import { choosePiece, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun,
          type Click, type InputRules, type InputState, type InputView, type Placed, type Refusal } from "./input.ts";
 import type { BoardPosition } from "./position.ts";
 
@@ -45,12 +45,10 @@ export class TakInput implements MoveInput<InputRules>, InputView {
     this.#state = click.state;
     if (click.move) (click.replaces ? this.replace : this.play)(click.move);
   }
-  #click(square: number, touch: boolean, button: Button) {
+  clickSquare = (square: number, touch: boolean) => {
     this.touch = touch;
-    if (this.rules && this.legal) this.#take(clickSquare(this.#state, this.rules, this.legal, square, button));
-  }
-  clickSquare = (square: number, touch: boolean) => this.#click(square, touch, "main");
-  altSquare = (square: number, touch: boolean) => this.#click(square, touch, "alt");
+    if (this.rules && this.legal) this.#take(clickSquare(this.#state, this.rules, this.legal, square));
+  };
   choosePiece = (piece: StoneKind) => { if (this.legal) this.#take(choosePiece(this.#state, this.legal, piece)); };
   /** The board as the move begun shows it. */
   shown = (position: BoardPosition) => shownOf(this.pending, position);
