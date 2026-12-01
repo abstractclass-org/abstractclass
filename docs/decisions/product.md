@@ -13504,6 +13504,18 @@ gives the result.
 - **A stack move's shape has a larger head:** 40 wide, 4 shafts, and 26 long, in a shape 54 long on a shaft of 10. It
   was 32 wide and 20 long, in a shape 50 long on a shaft of 12. At about 15 pixels the head is now about 10 by 6.5
   pixels; it was 8 by 5.
+- **A shape with no border is as large as one with a border.** With its edge transparent, a shape lost the outline's
+  4 units all round, and it looked smaller than its neighbour with a border. Its edge is now its own fill colour.
+- **A board's arrow is one path.** The shaft was a line, its outline a wider line under it, and the head a triangle
+  with its own outline, so the triangle's base crossed the arrow between the head and the shaft. Now the shaft and
+  the head are one path with one outline, the stroke under the fill, 2 units outside it all round: the line's arrows,
+  the faint arrow and the notes' arrows. The board's lines between squares still show through an arrow where it
+  crosses them: a line's arrow is drawn at 75% opacity, so that the pieces under it show.
+- **On a narrow bar, the three numbers go on a line under it** where a part's text has no room: at 360 pixels the
+  sides' parts of about 30% are 24 to 28 pixels wide, and their texts need about 33. The line keeps its height at
+  every move, shown or not, so that a step through the moves does not move the page. With the test game, the line
+  shows at every position at 360 and 430 pixels, and at 13 of the 16 positions at 600 pixels, and the board stays in
+  place at each width (the layout test steps through the moves at 360, 430 and 600 pixels).
 - **A line's covers are drawn under all of its marks.** A placement on a square whose stack an earlier move of the
   line moved away covers that stack with the board's colour. The cover was drawn in the placement's turn, so it hid
   the shaft of the earlier move's arrow: in the test position, the line b2< d2> Sb2 showed only the head of b2<. Each

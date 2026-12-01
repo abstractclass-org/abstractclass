@@ -392,17 +392,19 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   is in the ink colour.
 - **The marks on the board:** the candidates' ranks are a small badge at the top right corner of the square where the
   move ends. While a candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and
-  the line goes. A stack move of a line is an arrow from its square to its last square, in its player's colour, with
-  an outline in the piece's line colour. A move shown faintly (a candidate pointed at, or the move that → plays at a
-  fork) is drawn the same, in its mover's colour. Each move of a line has its number in a small disc at the square's
-  top left corner, as large as a rank's badge. The player's notes are drawn as Lichess draws its shapes: an arrow
-  from one square's centre to another's, with a thick shaft and a large head, and a ring inside a square, both
-  translucent (`lib/board/lines.ts`).
+  the line goes. A stack move of a line is an arrow from its square to its last square, in its player's colour: one
+  path, the shaft and the head, with one outline round it in the piece's line colour, so that no line crosses the
+  arrow between its head and its shaft (`arrowPath`). A move shown faintly (a candidate pointed at, or the move that →
+  plays at a fork) is drawn the same, in its mover's colour. Each move of a line has its number in a small disc at
+  the square's top left corner, as large as a rank's badge. The player's notes are drawn as Lichess draws its shapes:
+  an arrow from one square's centre to another's, with a thick shaft and a large head, one path too, and a ring
+  inside a square, both translucent (`lib/board/lines.ts`).
 - **The moves' shapes in the move list:** in the variations and in the engine's line under the table, a placement is
   its piece and a stack move an arrow with a head 4 shafts wide (`MoveShape.svelte`, `SYMBOL_ARROW`). Each shape has
   one outline, outside its fill, so that no line cuts into the shape. The outline shows only where the fill alone is
   under 3:1 against the row, in the colour that stands out: White's shapes on the light theme and Black's on the dark
-  theme have one, and the others have none. A hollow shape (a move in the tree already) is its outline alone, in the
+  theme have one, and the others have none. A shape with no border draws its edge in its own fill colour, so that it
+  is as large as a shape with a border. A hollow shape (a move in the tree already) is its outline alone, in the
   colour that stands out.
 - **The player's own move,** from the engine's list of legal moves, as Cyanotype's board takes a move. The site has no
   rules: the input matches the clicks against the list (`lib/board/input.ts`). The engine's `describe` reply gives the
@@ -506,7 +508,9 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   is the win-chance bar and its gauge. A bar with a draw counted as half hides the draw, so its numbers do not add up
   to what the players see. A side's own win is its win chance less half the draw chance (`winParts` in
   `packages/review/src/game.ts`). Each part is as large as its chance, and its text shows only where the part has
-  room for it, so that a text never changes a part's size. The three texts have one decimal and add up to 100.0%, by
+  room for it, so that a text never changes a part's size. Where a part's text has no room (a phone's narrow bar),
+  the three texts show on one line under the bar. That line keeps its height at every move, shown or not, so that a
+  step through the moves does not move the page. The three texts have one decimal and add up to 100.0%, by
   the largest remainder. The rule of every chance holds over that: a part above 0 that the remainders round to 0.0%
   reads "<0.1%", and one below 1 that they round to 100.0% reads ">99.9%" (`chancePct`). The tooltip gives the three
   chances ("White wins 31.0% · Draw 42.0% · Black wins 27.0%"). At the game's end, the meter shows the result: the
