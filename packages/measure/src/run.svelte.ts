@@ -307,9 +307,9 @@ export class EngineMeasure {
 
   /** The GPU part (design 15's first-use test): the site's default pool and the GPU worker with GPU_SEARCHES searches,
    *  on the review's label stage of the game's positions, until each kind has searched for TEST_SECONDS
-   *  (EnginePool.measureGpu). Not run where the build has no GPU module (Mistak's, until its GPU path is measured), where
-   *  the browser cannot run the GPU module, or where WebGPU gives no adapter. The build is asked first: on any device, a
-   *  build without the module says so. */
+   *  (EnginePool.measureGpu). Not run where the build has no GPU module, where the browser cannot run the GPU module,
+   *  or where WebGPU gives no adapter. The build is asked first, so that a build without the module gives that reason
+   *  on every device. */
   private async measureGpu(run: StepRun): Promise<GpuResult> {
     if (!this.gpuModule) return { state: "none", reason: "this build has no GPU module" };
     const support = gpuSupport();

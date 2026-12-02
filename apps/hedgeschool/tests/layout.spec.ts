@@ -186,6 +186,19 @@ async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = H
   return found.length ? report(label, found) : "";
 }
 
+/** A sweep's `byDesign` rule for a box that scrolls sideways by design, `box` being its name in a problem: at each
+ *  size, the box is narrower than the least width that `leastOf` measures there (NaN where the box must not scroll),
+ *  and its content is no wider. Each size where the box scrolls goes into `scrolled`, for the case's annotation. */
+const scrollsByDesign = (box: RegExp, leastOf: (page: Page) => Promise<number>, scrolled: string[]) =>
+  async (page: Page, problem: string) => {
+    const hides = new RegExp(`^${box.source} hides \\d+ pixels sideways \\((\\d+) in (\\d+)\\)$`).exec(problem);
+    if (!hides) return false;
+    const least = await leastOf(page);
+    const scrolls = Number(hides[2]) < least && Number(hides[1]) <= Math.ceil(least);
+    if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
+    return scrolls;
+  };
+
 /** The engine header's state at each size, as a page's own rule: its line (`line`, from headerLine) has the words
  *  while the network loads (`loads`), and only then. A line that the page hides or removes is a problem at that size:
  *  the rule does not wait for it. */
@@ -295,21 +308,14 @@ for (const [name, path] of [["home page", "/"], ["About page", "/about"], ["Nota
 // The engine measure's page on each site (packages/measure, MeasurePage.svelte), before Start: its plan and its table of
 // pool sizes. The table's box scrolls sideways by design where the table has no room, as in Linux's font at a phone's
 // width, so that the page does not. Measured at each size: the box's content is its padding on the left and the table
-// at its least width (min-content). The box is narrower than that, and its content is no wider.
-const measureTableScrolls = (scrolled: string[]) => async (page: Page, problem: string) => {
-  const hides = /^div\.mb-3\.-mx-4\.pl-4\.overflow-x-auto hides \d+ pixels sideways \((\d+) in (\d+)\)$/.exec(problem);
-  if (!hides) return false;
-  const least = await page.getByTestId("measure-pools").evaluate(table => {
-    const t = table as HTMLElement, width = t.style.width;
-    t.style.width = "min-content";
-    const least = t.getBoundingClientRect().width;
-    t.style.width = width;
-    return least + parseFloat(getComputedStyle(t.parentElement!).paddingLeft);
-  });
-  const scrolls = Number(hides[2]) < least && Number(hides[1]) <= Math.ceil(least);
-  if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
-  return scrolls;
-};
+// at its least width (min-content).
+const measureTableLeast = (page: Page) => page.getByTestId("measure-pools").evaluate(table => {
+  const t = table as HTMLElement, width = t.style.width;
+  t.style.width = "min-content";
+  const least = t.getBoundingClientRect().width;
+  t.style.width = width;
+  return least + parseFloat(getComputedStyle(t.parentElement!).paddingLeft);
+});
 for (const [site, base] of [["Hedge School", null], ["Cyanotype", CYANOTYPE], ["Mistak", MISTAK]] as const) {
   test(`layout of ${site}'s engine measure`, async ({ page }) => {
     test.skip(base === undefined, NO_PREVIEW[site]);
@@ -317,7 +323,8 @@ for (const [site, base] of [["Hedge School", null], ["Cyanotype", CYANOTYPE], ["
     await expect(page.getByTestId("measure-estimate")).toContainText("approximately", { timeout: 60_000 });
     await page.waitForLoadState("networkidle");
     const scrolled: string[] = [];
-    expect(await sweep(page, `${site}'s /lab/measure`, undefined, HEIGHTS, measureTableScrolls(scrolled))).toBe("");
+    const tableScrolls = scrollsByDesign(/div\.mb-3\.-mx-4\.pl-4\.overflow-x-auto/, measureTableLeast, scrolled);
+    expect(await sweep(page, `${site}'s /lab/measure`, undefined, HEIGHTS, tableScrolls)).toBe("");
     test.info().annotations.push({ type: "the table scrolls by design", description: scrolled.join(", ") || "nowhere" });
   });
 }
@@ -430,16 +437,10 @@ test("layout of Mistak's review", async ({ page }) => {
   // with the Draw column (design 34, "Draws"), so that the moves keep their room. Measured at each size: the page is in
   // one column, the box's inside is narrower than the table's least width, and the table is no wider than that.
   // draw-chance.spec.ts checks that scroll.
-  const tableScrolls = async (page: Page, problem: string) => {
-    const hides = /^div\.@container\/candidates\S* hides \d+ pixels sideways \((\d+) in (\d+)\)$/.exec(problem);
-    if (!hides) return false;
-    const least = await page.locator("div[class*='@container/candidates'] table").evaluate(table =>
-      matchMedia("(max-width: 799px)").matches ? parseFloat(getComputedStyle(table).minWidth) : NaN);
-    const scrolls = Number(hides[2]) < least && Number(hides[1]) <= Math.ceil(least);
-    if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
-    return scrolls;
-  };
   const scrolled: string[] = [];
+  const tableScrolls = scrollsByDesign(/div\.@container\/candidates\S*/, page =>
+    page.locator("div[class*='@container/candidates'] table").evaluate(table =>
+      matchMedia("(max-width: 799px)").matches ? parseFloat(getComputedStyle(table).minWidth) : NaN), scrolled);
   reports.push(await sweep(page, "Mistak's review, the Analysis tab", undefined, HEIGHTS, tableScrolls));
   test.info().annotations.push({ type: "the table scrolls by design", description: scrolled.join(", ") || "nowhere" });
   // The win bar's line of numbers (ShareBar.svelte, three parts) keeps its height at every move, shown or not: a step

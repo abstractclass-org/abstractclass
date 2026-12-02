@@ -33,8 +33,7 @@ export function poolSizes(cores: number, defaultWorkers: number): number[] {
 }
 
 /** The game's positions: each the moves before one of `moves`, from `start` (the game's start in the engine's form), or
- *  from the engine's standard start where the site gives none. Tak's engine starts a 6x6 board by default, so Mistak
- *  gives the start of its 5x5 game. */
+ *  from the engine's standard start where the site gives none. */
 export const positionsOf = (start: string | undefined, moves: string[]): PositionQuery[] =>
   moves.map((_, k) => positionQuery(start ?? null, moves.slice(0, k)));
 
@@ -252,7 +251,7 @@ export function resultsText(r: MeasureResults): string {
         "(it needs a cross-origin isolated page)" : `${r.memory.pageMB.toFixed(0)} MB`}, the page's JavaScript heap ` +
         `${r.memory.heapMB === null ? "not given" : `${r.memory.heapMB.toFixed(0)} MB`}.`
       : "- Not measured.",
-    // A build with no GPU module (Mistak's, until its GPU path is measured) has no GPU files to download.
+    // A build with no GPU module has no GPU files to download.
     `- Download, by the manifest: the CPU workers' files ${r.download.cpuMB} MB` +
       `${r.build.gpuModule ? `, the GPU's ${r.download.gpuMB} MB more` : ""}. ` +
       `Transferred for the page's own fetches of the engine's files: ` +

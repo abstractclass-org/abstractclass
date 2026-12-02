@@ -104,10 +104,9 @@
     <!-- The table's box scrolls sideways where the table has no room (a phone's width in a wide font, such as Linux's
          DejaVu Sans), so that the page does not. The box holds nothing that takes the keyboard's focus, so it takes it
          itself, with its name, and the keys scroll it (axe's rule scrollable-region-focusable, WCAG 2.1.1). Its focus
-         ring is drawn inside it, where the page area cannot clip it. The box reaches into the column's padding on both
-         sides, so that it clips neither the edge of the first letter nor the table's empty padding on the right where
-         the text fits. The table keeps the column's width (its maximum: the box less its padding on the left), so that
-         it lays out as without the box. The box keeps the table's margin below it. -->
+         ring is drawn inside it, where the page area cannot clip it. The box reaches 1rem into the column's padding on
+         each side, so that it clips no letter's edge. The table's maximum width, the box's inside less that 1rem on the
+         right, is the column's width, so the table lays out as without the box. The box takes the table's margin. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="mb-3 -mx-4 pl-4 overflow-x-auto focus-visible:-outline-offset-2" tabindex="0" role="region"
          aria-label="The review's speed by pool size" data-testid="measure-pools-box">
