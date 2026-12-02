@@ -13550,3 +13550,19 @@ gives the result.
   - The shared view takes each step's colour, the background and the muted text from tokens of the site's style
     sheets (`packages/site/src/site.css`), whose defaults are the old values. Hedge School's table is the same, pixel
     for pixel, at plies 6, 10 and 16 of its layout game, at 1,400 and 360 pixels, in both themes.
+- **The candidates' table with the Draw column fits its box in two columns, in every font.** Its least width was 17rem +
+  6.9ch, for the moves' 2.5rem on a phone. In `ch`, the width follows the font's digit: in DejaVu Sans, the font of
+  Linux and of CI's layout test, the table was 333 pixels in a box of 325 at the side column's least width (1,260 to
+  1,460 pixels wide), and its box scrolled 8 pixels sideways. In Segoe UI it was 323.8. The Draw column needs 56.3
+  pixels in Segoe UI and 68.3 in DejaVu Sans (">99.9%" in the first row's weight, and its padding). So at 325 pixels,
+  the moves' 2.5rem and the other columns leave too little room in DejaVu Sans, whatever the rule for the Draw column.
+  Design 34 gives the scroll to a phone only.
+  - The Draw column takes the measured width of its widest text, and the least width holds in one column only (the
+    `one-column-layout` variant). At 1,300 pixels the moves have 44 pixels in Segoe UI and 32 in DejaVu Sans, and the
+    table is as wide as its box. At 360 pixels they keep their 40 pixels, and the table is 321 and 333 pixels wide in a
+    box of 264.
+  - The layout test's Mistak case measures the scroll at each size, in place of a pattern of widths: the page in one
+    column, the box narrower than the table's least width, and the table no wider than that. It finds it at 360 to 410
+    pixels in Segoe UI and at 360 to 420 in DejaVu Sans, at each height, and nowhere else. The case and
+    draw-chance.spec.ts pass in both fonts. DejaVu Sans was drawn on Windows from WSL's font files as web fonts, and
+    before the change the case failed there with CI's 8 and 69 pixels.

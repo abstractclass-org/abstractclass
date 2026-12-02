@@ -525,10 +525,13 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   reads "<0.1%", and one below 1 that they round to 100.0% reads ">99.9%" (`chancePct`). The tooltip gives the three
   chances ("White wins 31.0% · Draw 42.0% · Black wins 27.0%"). At the game's end, the meter shows the result: the
   whole bar to the winner, or to the draw. At an opening book's values, the meter has two parts.
-- **The table gives the mover's own win** in its win column, and the draw chance beside it in a column "Draw", so that
-  a row adds up with the meter. The win column's heading is "Wins", and its title names the side ("White wins"), so
-  that the heading fits its column. Where the table's box is too narrow for the Draw column (a phone), the table
-  scrolls sideways, as it does with the Move column open, so that the moves keep their room.
+- **The table gives the mover's own win** in its win column, and the draw chance beside it in a column "Draw", so that a
+  row adds up with the meter. The win column's heading is "Wins", and its title names the side ("White wins"), so that
+  the heading fits its column. The Draw column is as wide as its widest text, ">99.9%" in the first row's weight,
+  measured in the table's own font: a width in `ch` follows the font's digit, and Linux's DejaVu Sans made it wider than
+  the text needs. In one column (a phone), the table keeps the room that the moves have there without the Draw column,
+  2.5rem. Where its box is narrower, the table scrolls sideways, as it does with the Move column open. In two columns,
+  the side column's box holds the table, and the moves take the room that the other columns leave.
 - **A reply with no draw field** leaves the results, the bar, the gauge and the table as they were: two parts, and no
   Draw column. The field's name is the engine's choice. Until its build gives one, the shared code reads `drawChance`
   (`packages/engine/src/protocol.ts`), in `reply.ts` alone.

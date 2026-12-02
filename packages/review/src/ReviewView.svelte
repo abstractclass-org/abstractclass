@@ -1060,6 +1060,22 @@
   let nameFit = $state({ short: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
+  /** The Draw column's text width in px: its widest text (">99.9%"), measured in the table's own font at the first row's
+   *  weight, so that the column fits it in every font. A width in `ch` follows the font's digit, not the text: in CI's
+   *  DejaVu Sans, the table was 8 px wider than the side column's box. Until it is measured, 6.9ch. */
+  let drawText = $state(0);
+  function measureDraw() {
+    if (!tableBox || !drawColumn) return;
+    const probe = document.createElement("span");
+    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre; font-weight: 600";
+    tableBox.append(probe);
+    const widths = [">99.9%", "100.0%", "Draw"].map(text => {
+      probe.textContent = text;
+      return probe.getBoundingClientRect().width;
+    });
+    probe.remove();
+    if (widths[0]) drawText = Math.ceil(Math.max(...widths)); // a hidden tab's box measures nothing
+  }
   /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
    *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
    *  it is wider than the cell, down to the game's least size, where it is cut. Else its class (`nameText`) gives its
@@ -1096,19 +1112,24 @@
     if (nameFit.short !== short || nameFit.open !== open) nameFit = { short, open };
   }
   // The names are measured once the table shows a position's rows, in their form, open or closed; again when the Draw
-  // column comes or goes, or the box's width changes (a hidden tab's box has none); and when the fonts load.
+  // column comes or goes or is measured, or the box's width changes (a hidden tab's box has none); and when the fonts
+  // load. The Draw column is measured when it comes, when the box gets a width, and when the fonts load.
   $effect(() => {
-    void here; void tableNames; void glyphs; void movesOpen; void table; void drawColumn;
+    void drawColumn; void tableBox;
+    untrack(measureDraw);
+  });
+  $effect(() => {
+    void here; void tableNames; void glyphs; void movesOpen; void table; void drawColumn; void drawText;
     untrack(fitNames);
   });
   $effect(() => {
     if (!tableBox) return;
     let width = -1;
     const sized = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; fitNames(); }
+      if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; measureDraw(); fitNames(); }
     });
     sized.observe(tableBox);
-    void document.fonts?.ready.then(() => fitNames());
+    void document.fonts?.ready.then(() => { measureDraw(); fitNames(); });
     return () => sized.disconnect();
   });
   // The scroll bar of the open table, under its rows, and of a table with the Draw column, which can be wider than its
@@ -2071,9 +2092,14 @@
        oncontextmenucapture={e => (lineMenuImage = engineLineAt(e.target as Element))} onclickcapture={lineGuard.click}>
   <div class="@container/candidates flex-none mb-3 overflow-y-auto [scrollbar-gutter:stable] text-sm bg-(--table-bg) [--muted:var(--table-muted)]" bind:this={tableBox}
        style="height: calc({(TABLE_ROWS + 1) * ROW_EM}em + {scrollBar}px); --row: {ROW_EM}em">
-  <table class={["w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate", drawColumn && "min-w-[calc(17rem+6.9ch)]"]}
-         bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}>
-    <colgroup><col class="w-7" /><col /><col class="w-18" />{#if drawColumn}<col class="w-[calc(6.9ch+0.5rem)]" />{/if}<col class="w-19 @min-[24rem]/candidates:w-22" /><col class="w-12" /></colgroup>
+  <!-- With the Draw column, in one column (a phone), the table is at least as wide as the other columns and 2.5rem for
+       the moves, the room that they have there without it (16.5rem with the win column), and its box scrolls sideways
+       where it is narrower (design 34, "Draws"). In two columns, the side column's box holds the table, and the moves
+       take what the others leave. -->
+  <table class={["w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate", drawColumn && "one-column-layout:min-w-[calc(16.5rem+var(--draw-col))]"]}
+         bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}
+         style:--draw-col={drawColumn ? (drawText ? `calc(${drawText}px + 0.5rem)` : "calc(6.9ch + 0.5rem)") : undefined}>
+    <colgroup><col class="w-7" /><col /><col class="w-18" />{#if drawColumn}<col class="w-(--draw-col)" />{/if}<col class="w-19 @min-[24rem]/candidates:w-22" /><col class="w-12" /></colgroup>
     <thead>
       <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-(--table-bg) [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not

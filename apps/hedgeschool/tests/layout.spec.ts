@@ -162,8 +162,10 @@ async function allProblems(page: Page, own?: OwnRules): Promise<Problem[]> {
 }
 
 /** Sweeps the page at every size: the report of what broke the rules, empty when nothing did. `ownRules`: the page's
- *  own rules, checked at each size too. `heights`: the heights of the sweep, HEIGHTS by default. */
-async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = HEIGHTS): Promise<string> {
+ *  own rules, checked at each size too. `heights`: the heights of the sweep, HEIGHTS by default. `byDesign`: whether a
+ *  problem is the page's by design at the size where it shows, measured there: the report leaves it out. */
+async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = HEIGHTS,
+                     byDesign?: (page: Page, problem: string) => Promise<boolean>): Promise<string> {
   // The browser must show scroll bars: without them, the sweep misses the room that they take.
   const bar = await page.evaluate(() => {
     const d = document.createElement("div");
@@ -178,7 +180,8 @@ async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = H
   for (const height of heights) for (const width of WIDTHS) {
     await page.setViewportSize({ width, height });
     await settle(page);
-    for (const p of await allProblems(page, ownRules)) found.push({ width, height, ...p });
+    for (const p of await allProblems(page, ownRules))
+      if (!await byDesign?.(page, p.problem)) found.push({ width, height, ...p });
   }
   return found.length ? report(label, found) : "";
 }
@@ -393,11 +396,22 @@ test("layout of Mistak's review", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("tab", { name: "Analysis", exact: true }).click();
   await expect(page.locator("table").filter({ hasText: "Visits" }).first()).toBeVisible();
-  // The candidates' box scrolls sideways where it is narrower than its columns with the Draw column (design 34,
-  // "Draws": up to 410 pixels in Segoe UI, a little more in DejaVu Sans), so that the moves keep their room.
+  // The candidates' box scrolls sideways by design in one column, where it is narrower than the table's least width
+  // with the Draw column (design 34, "Draws"), so that the moves keep their room. Measured at each size: the page is in
+  // one column, the box's inside is narrower than the table's least width, and the table is no wider than that.
   // draw-chance.spec.ts checks that scroll.
-  const tableScrolls = /^Mistak's review, the Analysis tab: div\.@container\/candidates\S* hides \d+ pixels sideways \(\d+ in \d+\), at widths 360 to 4\d0 \(height \d+\)(; 360 to 4\d0 \(height \d+\))*$/;
-  reports.push(...(await sweep(page, "Mistak's review, the Analysis tab")).split("\n").filter(r => !tableScrolls.test(r)));
+  const tableScrolls = async (page: Page, problem: string) => {
+    const hides = /^div\.@container\/candidates\S* hides \d+ pixels sideways \((\d+) in (\d+)\)$/.exec(problem);
+    if (!hides) return false;
+    const least = await page.locator("div[class*='@container/candidates'] table").evaluate(table =>
+      matchMedia("(max-width: 799px)").matches ? parseFloat(getComputedStyle(table).minWidth) : NaN);
+    const scrolls = Number(hides[2]) < least && Number(hides[1]) <= Math.ceil(least);
+    if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
+    return scrolls;
+  };
+  const scrolled: string[] = [];
+  reports.push(await sweep(page, "Mistak's review, the Analysis tab", undefined, HEIGHTS, tableScrolls));
+  test.info().annotations.push({ type: "the table scrolls by design", description: scrolled.join(", ") || "nowhere" });
   // The win bar's line of numbers (ShareBar.svelte, three parts) keeps its height at every move, shown or not: a step
   // through the game at each narrow width leaves the board in place, also where a part's text gains or loses room
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
