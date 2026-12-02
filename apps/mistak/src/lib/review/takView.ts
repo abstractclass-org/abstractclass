@@ -6,6 +6,7 @@
 import type { CardText, ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
 import type { ComponentProps } from "svelte";
 import { imageParts, joinedSvg } from "@abstractclass/review/boardImage.ts";
+import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 import { inputStatus } from "../board/input.ts";
 import { PLAYER_NAMES } from "../board/position.ts";
 import { TakInput } from "../board/takInput.svelte.ts";
@@ -14,7 +15,7 @@ import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import EmptyBoard from "./EmptyBoard.svelte";
 import MoveShape from "./MoveShape.svelte";
-import ReviewBoard, { NOTE_KEYS } from "./ReviewBoard.svelte";
+import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
 import { imageCaption, imageName } from "./takImage.ts";
 
@@ -43,7 +44,8 @@ export const takView: ViewGame<Tak> = {
   EmptyBoard,
   box: { form: "fill", oneColumn: ONE_COLUMN_HEIGHT },
   layers: [],
-  noteKeys: NOTE_KEYS,
+  // Hedge School's keys for the notes' colours, as chessground picks its brushes (ReviewBoard.svelte draws the notes)
+  noteKeys: BRUSH_KEYS,
 
   input: (play, replace) => new TakInput(play, replace),
   inputStatus,

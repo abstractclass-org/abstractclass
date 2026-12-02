@@ -1,11 +1,3 @@
-<script lang="ts" module>
-  import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
-
-  /** Tak's keys for the notes' colours: Hedge School's, as chessground picks its brushes. The right button draws the
-   *  notes, and the board's input takes no right click (docs/design/34-tak-site.md, "The board"). */
-  export const NOTE_KEYS = BRUSH_KEYS;
-</script>
-
 <script lang="ts">
   // Tak's board in the review (design 34, "The review"): the view's board (@abstractclass/review/game.ts, BoardProps)
   // as Mistak's board takes it (board/Board.svelte), with the review's marks over its squares (board/lines.ts): the
@@ -15,7 +7,7 @@
   // mouse leaves, as a tap does. The board's keys (F, S or W, C, and 1 to 8) go to the input before the view's.
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
-  import { brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
+  import { BRUSH_KEYS, brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
   import { arrowPath, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, rankPlaces,
@@ -62,7 +54,7 @@
     if (!onnotes) return;
     if (ev.button === 0 && notes.length) onnotes([]);
     if (ev.button !== 2 || square === null) return;
-    sketch = { from: square, to: square, brush: brushFor(ev, NOTE_KEYS) };
+    sketch = { from: square, to: square, brush: brushFor(ev, BRUSH_KEYS) };
     ev.preventDefault();
     ev.stopPropagation();
   }

@@ -205,10 +205,15 @@ function depthKeys(search: string, model: string, moves: string[], visits: numbe
 }
 /** Reads the keys not read yet in this visit into memory, in one transaction, and notes the ones not stored. */
 async function readStored(keys: string[]) {
-  const unread = keys.filter(k => !memory.has(k) && !absent.has(absentKey(k)!));
+  const unread: string[] = [], noted: string[] = []; // each key not read yet, and the same key as `absent` holds it
+  for (const k of keys) {
+    if (memory.has(k)) continue;
+    const n = absentKey(k)!;
+    if (!absent.has(n)) { unread.push(k); noted.push(n); }
+  }
   (await dbGetMany(STORES.analysis, unread)).forEach((value, i) => {
     if (value !== undefined) memory.set(unread[i], value);
-    else absent.add(absentKey(unread[i])!);
+    else absent.add(noted[i]);
   });
 }
 

@@ -11,6 +11,8 @@
   // share of its own part of the bar (Practice's areas, against each player's points), from the same end. `draw`: a
   // third part between the two sides' parts, in a game with draws (Tak's win chance: design 34, "Draws"). Red's part
   // is then the rest after Blue's and the draw's.
+  import { SIDE_BG, SIDE_ON } from "@abstractclass/site/side.ts";
+
   interface Props {
     share: number; // Blue's share, 0 to 1. NaN: none yet
     draw?: number; // the draw's part, 0 to 1, between Blue's and Red's. None: two parts
@@ -26,8 +28,7 @@
   const GAUGE_TEXT_PX = 40; // the length of a side's part of the gauge that has room for its text, written up
   const GAUGE_TEXT = "absolute left-1/2 -translate-x-1/2 rotate-180 [writing-mode:vertical-rl] text-[0.6rem] leading-none font-semibold tracking-[0.1em] tabular-nums";
   // Each side's fill with its rim, and its text in the side's colour for text on its fill (site.css's tokens)
-  const BLUE = "bg-blue text-on-blue shadow-[inset_0_0_0_1px_var(--blue-edge)]";
-  const RED = "bg-red text-on-red shadow-[inset_0_0_0_1px_var(--red-edge)]";
+  const BLUE = `${SIDE_BG[0]} ${SIDE_ON[0]}`, RED = `${SIDE_BG[1]} ${SIDE_ON[1]}`;
   const DRAW = "bg-draw text-on-draw";
   const none = $derived(Number.isNaN(share));
   const full = $derived(note ? `${title} · ${note}` : title);

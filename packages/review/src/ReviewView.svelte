@@ -443,8 +443,8 @@
   // it, by a little: its cost then has a plus. A symmetric twin is drawn too, with its move's rank and note: it is the
   // same move, and either edge can be played.
   const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
-    const own = ownChances(c);
-    const note = rank === 1 ? `${sideName[mover]} wins ${own.win}${own.draw !== null ? ` · draw ${own.draw}` : ""}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
+    const chances = rank === 1 ? ownChances(c) : null;
+    const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
       : costText(gap, gapPts);
     return [c, ...twins].map(x => ({ move: x.edge, rank, note }));
   }));
@@ -2095,6 +2095,7 @@
     </thead>
     <tbody>
       {#each tableRows as { c, rank, twins } (rank)}
+        {@const chances = ownChances(c)}
         <tr class={["h-(--row)", rank === 1 && "font-semibold", hoverRank === rank && "lit outline outline-accent -outline-offset-1",
                     pinned && rank === selectedRank && "shadow-[inset_3px_0_0_var(--accent)]"]}
             style={rowTint(c.blueWin)} onpointerenter={byMouse(() => { hoverOnBoard = false; hover = c.edge; })} onpointerleave={byMouse(() => (hover = null))}
@@ -2106,7 +2107,7 @@
           <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : ''} [--on-text:var(--panel)]
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
                 class="flex-none leading-none font-normal text-muted" title="{view.twinWords ?? "Mirror"}: {twins.map(t => view.moveName(t.edge)).join(', ')}">⇅</span>{/if}</div></td>
-          <td>{ownChances(c).win}</td>{#if drawColumn}<td>{ownChances(c).draw ?? "–"}</td>{/if}
+          <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
           <td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>
           <td>{c.visits}</td>
         </tr>

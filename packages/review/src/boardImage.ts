@@ -104,15 +104,12 @@ export function imageParts<G extends ViewTypes, P extends Record<string, any>>(s
 
 /** A site's words in its image's caption and file name: the game's word for a move ("edge", "edges"), the file name's
  *  first word ("hedge-school"), and the words after a player's score in the caption, with their space first (" and
- *  an area of 12"), or none (""). `N` holds the site's numbers of a position. `players`: the players' names ("Blue"
- *  and "Red" by default). `score`: a player's score in words, where it is not "a score of 12" (Tak's "12 flats"). */
+ *  an area of 12"), or none (""). `N` holds the site's numbers of a position. */
 export interface CaptionWords<N> {
   move: string;
   moves: string;
   file: string;
   more(numbers: N, player: Player): string;
-  players?: readonly [string, string];
-  score?(numbers: N, player: Player): string;
 }
 
 /** The numbers of a position that each site's caption gives: each player's score. */
@@ -128,13 +125,11 @@ export type CaptionStart<N extends Scores> =
  *  position's numbers. */
 export function lineCaption<N extends Scores>(words: CaptionWords<N>, start: CaptionStart<N>, end: N | null,
                                               moves: number): string[] {
-  const names = words.players ?? PLAYER_NAME;
-  const score = (at: N, p: Player) => words.score?.(at, p) ?? `a score of ${fmtScore(at.scores[p])}`;
   const numbers = (at: N) => ([0, 1] as const)
-    .map(p => `${names[p]} has ${score(at, p)}${words.more(at, p)}.`).join(" ");
+    .map(p => `${PLAYER_NAME[p]} has a score of ${fmtScore(at.scores[p])}${words.more(at, p)}.`).join(" ");
   const plays = !start.first ? `the second ${words.move} of the turn`
     : start.movesLeft > 1 ? `two ${words.moves}` : `one ${words.move}`;
-  const turn = start.over ? "The game is over." : `Turn ${start.turn}. ${names[start.player]} plays ${plays}.`;
+  const turn = start.over ? "The game is over." : `Turn ${start.turn}. ${PLAYER_NAME[start.player]} plays ${plays}.`;
   if (!end || !moves) return [turn, numbers(start)];
   return [turn, `Before ${words.move} 1: ${numbers(start)}`, `After ${words.move} ${moves}: ${numbers(end)}`];
 }

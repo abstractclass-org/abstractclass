@@ -90,10 +90,11 @@ export function rulesResult(outcome: Outcome | null): GameResult | undefined {
 }
 
 /** A position from the engine's fields. */
-export const positionOf = (f: TakPosition): Position => ({
-  ...boardOf(f), player: PLAYER_OF[f.mover], over: !!f.outcome, scores: [f.flats.white, f.flats.black], flats: [f.flats.white, f.flats.black],
-  ...(rulesResult(f.outcome) ? { result: rulesResult(f.outcome) } : {}), count: f.ply, reserves: reservesOf(f),
-});
+export function positionOf(f: TakPosition): Position {
+  const result = rulesResult(f.outcome);
+  return { ...boardOf(f), player: PLAYER_OF[f.mover], over: !!f.outcome, scores: [f.flats.white, f.flats.black],
+           flats: [f.flats.white, f.flats.black], ...(result ? { result } : {}), count: f.ply, reserves: reservesOf(f) };
+}
 
 /** What a move did, from the position after it. */
 export const stepOfAfter = (after: GamePosition): Step =>
@@ -142,19 +143,16 @@ export type TurnReview = shared.TurnReview<Tak>;
 /** The note's word on what a Great does besides being the only good move (design 10). */
 const KEPT_NOTE = "It keeps the gain from the opponent's last move.";
 
-/** A note for the move list, in one line: the label, and the engine's choice when the move was not it. */
-export function shortNote(e: MoveReview): string {
-  if (e.label === "great") return `Great. The only good move. ${KEPT_NOTE}`;
-  const better = e.best && e.edge && e.label !== "best" && e.best.edge !== e.edge ? ` ${e.best.edge} was best.` : "";
-  return `${e.label ? shared.LABEL_TEXT[e.label] : "Not analyzed yet"}.${better}`;
+/** A note in one line: the label, and the engine's choice (`best`) when the move was not it. */
+function noteOf(label: MoveReview["label"], best: string | null): string {
+  if (label === "great") return `Great. The only good move. ${KEPT_NOTE}`;
+  return `${label ? shared.LABEL_TEXT[label] : "Not analyzed yet"}.${best && label !== "best" ? ` ${best} was best.` : ""}`;
 }
-
+/** A note for the move list: the move's label, and the engine's choice when the move was not it. */
+export const shortNote = (e: MoveReview): string =>
+  noteOf(e.label, e.best && e.edge && e.best.edge !== e.edge ? e.best.edge : null);
 /** A turn's note: a turn is one move, so its move's note. */
-export function turnShortNote(t: TurnReview): string {
-  if (t.label === "great") return `Great. The only good move. ${KEPT_NOTE}`;
-  const better = t.best && t.label !== "best" ? ` ${t.best.join(" ")} was best.` : "";
-  return `${t.label ? shared.LABEL_TEXT[t.label] : "Not analyzed yet"}.${better}`;
-}
+export const turnShortNote = (t: TurnReview): string => noteOf(t.label, t.best ? t.best.join(" ") : null);
 
 /** A number of flats with its unit: half flats from a half komi, "1 flat", "2.5 flats". */
 export const flatsText = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} ${m === 1 ? "flat" : "flats"}`;

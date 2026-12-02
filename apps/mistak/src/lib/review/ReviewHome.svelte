@@ -79,10 +79,12 @@
     track("game_delete");
   }
 
-  /** Whether the text is a game that another site holds, so that the button says what it waits for. */
-  const asks = $derived.by(() => {
-    try { return ["playtak", "short"].includes(readWay(text).way); } catch { return false; }
+  /** The way of the text in the box (ways.ts): a link when it reads as no way. */
+  const way = $derived.by((): Way["way"] => {
+    try { return readWay(text).way; } catch { return "link"; }
   });
+  /** Whether the text is a game that another site holds, so that the button says what it waits for. */
+  const asks = $derived(way === "playtak" || way === "short");
 
   /** The game in the box: read or fetched (ways.ts), checked by the engine's rules, kept and reviewed (game/import.ts).
    *  The import counts by its source and the game's length, and a failure by its step: no record leaves. */
@@ -91,13 +93,13 @@
     if (busy) return;
     problem = "";
     busy = true;
-    let way: Way["way"] = "pasted", brought: Brought;
+    const sent = way;
+    let brought: Brought;
     try {
-      try { way = readWay(text).way; } catch { way = "link"; }
       brought = await bringGame(text, fetch);
     } catch (e) {
       problem = errorText(e);
-      trackImportFailed("review", pastedSource(way), way === "pasted" ? "record" : "link");
+      trackImportFailed("review", pastedSource(sent), sent === "pasted" ? "record" : "link");
       busy = false;
       return;
     }
@@ -106,12 +108,12 @@
       id = await keepChecked(brought.text, brought.game, await checkRecord(brought.game));
     } catch (e) {
       problem = errorText(e);
-      trackImportFailed("review", pastedSource(way), "rejected");
+      trackImportFailed("review", pastedSource(sent), "rejected");
       return;
     } finally {
       busy = false;
     }
-    trackImport("review", pastedSource(way), brought.game.moves.length);
+    trackImport("review", pastedSource(sent), brought.game.moves.length);
     location.assign(`/review#game=${id}`); // the review loads it (hashchange)
   }
 
