@@ -154,7 +154,7 @@
   {#if phase.at === "reading"}
     <p class="text-muted">Opening the game…</p>
   {:else if phase.at === "playtak"}
-    <p class="text-muted" role="status">Getting the game from playtak…</p>
+    <p class="text-muted" role="status">Getting the game from playtak.com…</p>
   {:else if phase.at === "keeping"}
     <p class="text-muted">Importing the game…</p>
   {:else if phase.at === "partner"}
