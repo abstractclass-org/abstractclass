@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anchorOf, ARROW, arrowPath, arrowPoints, boxOf, center, fromMiddle, hexAt, hexesAlong, hexKey, hexPath, inFrame,
+import { anchorOf, boxOf, center, fromMiddle, hexAt, hexesAlong, hexKey, hexPath, inFrame, NOTE_ARROW_HEX, noteArrowPath,
   outlinePath, parseHex, TOUCHING, type Hex } from "./hex.ts";
 import { footprintOf } from "./position.ts";
 
@@ -79,23 +79,16 @@ test("hexes from their middle: the nearest the middle of their centres first", (
   assert.deepEqual(fromMiddle([[5, -2]]), [[5, -2]]);
 });
 
-test("a note's arrow runs from a hex's centre to the other's, its tip short of the centre, even between touching hexes", () => {
-  for (const [a, b] of [[[0, 0], [1, 0]], [[0, 0], [-1, 1]], [[2, -3], [-4, 5]]] as [Hex, Hex][]) {
-    const ps = arrowPoints(a, b), [ax, ay] = center(a), [bx, by] = center(b);
-    const d = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / d, uy = (by - ay) / d;
-    // Each point as its distance along the line from a's centre, and its offset across it.
-    const along = ps.map(([x, y]) => (x - ax) * ux + (y - ay) * uy), across = ps.map(([x, y]) => (y - ay) * ux - (x - ax) * uy);
-    assert.equal(ps.length, 7);
-    near([along[3], across[3]], [d - ARROW.short, 0]); // the tip, on the line
-    near([along[0], along[6]], [0, 0]); // the shaft starts at the centre
-    for (let i = 0; i < 3; i++) near([along[i], across[i]], [along[6 - i], -across[6 - i]]); // the two sides mirror
-    near([Math.abs(across[0]), Math.abs(across[2])], [ARROW.shaft, ARROW.head]);
-    near([along[2]], [d - ARROW.short - ARROW.length]); // the head's base
-    assert.ok(along[1] > 0.5, "the shaft shows between touching hexes");
-  }
-  // As a path: seven corners, rounded as the hexes' paths
-  assert.match(arrowPath([0, 0], [-1, 1]), /^M(-?\d+(\.\d+)?,-?\d+(\.\d+)?L){6}-?\d+(\.\d+)?,-?\d+(\.\d+)?Z$/);
-  assert.doesNotMatch(arrowPath([0, 0], [0, 1]), /-0[,L]/); // no -0
+test("a note's arrow runs from a hex's centre to the other's, Mistak's arrow scaled to the hex", () => {
+  // A square of 100 across is a hex √3 across: the shaft 0.26 wide, as Lichess's arrows a sixth of a square or so
+  const k = Math.sqrt(3) / 100;
+  near([NOTE_ARROW_HEX.shaft, NOTE_ARROW_HEX.head, NOTE_ARROW_HEX.width, NOTE_ARROW_HEX.inset], [15 * k, 45 * k, 60 * k, 6 * k]);
+  // Between touching hexes, up and to the left: from (0, 0)'s centre, the tip short of (0, -1)'s
+  const d = noteArrowPath([0, 0], [0, -1]);
+  assert.match(d, /^M-?\d+(\.\d+)?,-?\d+(\.\d+)? (L-?\d+(\.\d+)?,-?\d+(\.\d+)? ){6}Z$/);
+  const tip = d.split(" ")[3].slice(1).split(",").map(Number), [tx, ty] = center([0, -1]);
+  assert.ok(Math.abs(Math.hypot(tx - tip[0], ty - tip[1]) - NOTE_ARROW_HEX.inset) < 0.002);
+  assert.doesNotMatch(noteArrowPath([0, 0], [0, 1]), /-0[,\s]/); // no -0
 });
 
 test("a stroke's hexes: each hex that it goes across, in order, each touching the one before", () => {

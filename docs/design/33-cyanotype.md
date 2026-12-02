@@ -892,9 +892,14 @@ shapes) on Blueprints' hexes.
    the board is outside the field or under the hands' panel, where the player cannot see the hex. An arrow released
    there is no note.
 4. **Only the drawing is Blueprints' own** (`Board.svelte`). A highlighted hex has a ring inside the hex, round a
-   cell's mark, and a faint fill under the cells. An arrow runs from a hex's centre to the other hex's centre. Its
-   head's tip stops short of that centre (`arrowPoints` in `hex.ts`). The ring and the arrow have a halo in the
-   board's colour, so they read on a cell of either player.
+   cell's mark, and a faint fill under the cells. The ring has a halo in the board's colour, so it reads on a cell
+   of either player. An arrow is Mistak's note arrow, which follows Lichess's shapes: one path with a thick shaft and
+   a large head, translucent, with no halo, in the brush's colour. It runs from a hex's centre to the other hex's
+   centre, and its head's tip stops short of that centre. The path comes from `arrowPath` in
+   `packages/review/src/arrow.ts`, which Mistak draws with too. Its measures are Mistak's, made for a square 100
+   across, scaled to the hex by √3/100: a hex is √3 across its sides, as two touching hexes' centres are apart. So
+   the shaft is 0.26 wide, the head 0.78 long and 1.04 wide, and the tip stops 0.1 short (`NOTE_ARROW_HEX` and
+   `noteArrowPath` in `hex.ts`).
 5. **The notes belong to the position on screen, for the visit.** The view keeps them by position, as Hedge School's
    view does. Practice keeps them by its positions. The browser does not keep them.
 6. **On the board only, not in the hands.** A note is at hexes of the board. The hands' cells are in each blueprint's
@@ -1895,8 +1900,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   (`tests/line-image.ts`).
   `src/lib/board/chips.ts`: the hands' rank chips. The player's notes ("The player's notes"): `notes.ts` and the
   notes' colours (`review.css`) in `packages/review`, which both sites use, and their keys (`NOTE_KEYS`) and drawing
-  in `src/lib/board/Board.svelte`, with the arrow's shape and a drag's hexes in `hex.ts` (`arrowPoints`,
-  `hexesAlong`).
+  in `src/lib/board/Board.svelte`, with the arrow's path from `packages/review/src/arrow.ts` and its measures and a
+  drag's hexes in `hex.ts` (`noteArrowPath`, `hexesAlong`).
   `packages/review/src/ReplaceAnalysis.svelte`: the board's question before a record replaces the analysis kept here,
   which both sites' boards use.
 - The Export menus and the links ("The review and the Analysis board", item 12): `src/lib/game/share.ts` (Blueprints'

@@ -404,11 +404,13 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   candidate's line shows, its rank stays under the pointer, so that the pointer can leave it and the line goes. A stack
   move of a line is an arrow from its square to its last square, in its player's colour: one path, the shaft and the
   head, with one outline round it in the piece's line colour, so that no line crosses the arrow between its head and its
-  shaft (`arrowPath`). A move shown faintly (a candidate pointed at, or the move that → plays at a fork) is drawn the
+  shaft (`arrowPath` in `packages/review/src/arrow.ts`, with the line's measures `LINE_ARROW` in
+  `lib/board/lines.ts`). A move shown faintly (a candidate pointed at, or the move that → plays at a fork) is drawn the
   same, in its mover's colour. Each move of a line has its number in a small disc at the square's top left corner, as
   large as a rank's badge. The player's notes are drawn as Lichess draws its shapes: an arrow from one square's centre
-  to another's, with a thick shaft and a large head, one path too, and a ring inside a square, both translucent
-  (`lib/board/lines.ts`).
+  to another's, with a thick shaft and a large head, one path too, and a ring inside a square, both translucent. The
+  arrow's path and its measures (`arrowPath` and `NOTE_ARROW`) are in `packages/review/src/arrow.ts`, because
+  Cyanotype draws its note arrows with them too, scaled to its hexes (design 33, "The player's notes").
 - **The moves' shapes in the move list:** in the variations and in the engine's line under the table, a placement is
   its piece and a stack move an arrow with a head 4 shafts wide (`MoveShape.svelte`, `SYMBOL_ARROW`). Each shape has
   one outline, outside its fill, so that no line cuts into the shape. The outline shows only where the fill alone is
@@ -1017,7 +1019,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     flats. `takView.ts` is the view's Tak part: the players' cards with the flat counts and the reserves, the flat
     count line on the chart, and the image and its GIF (`takImage.ts`).
   - `src/lib/board/lines.ts` and `ReviewBoard.svelte` draw the engine's line on Tak's board. The drawing is the
-    site's own: PTN Ninja and PlayTak were read for their method only.
+    site's own: PTN Ninja and PlayTak were read for their method only. An arrow's path, the notes' and the line's,
+    comes from `packages/review/src/arrow.ts`.
   - `src/routes/review` and the Review tab (`ReviewHome.svelte`) review a game, with the review file
     (`reviewFile.ts`), a shared review (`share.ts`) and the stored games (`store.ts`). A record with the result `*`
     is reviewed to its last move. The rules' check sends the komi in flats, as the engine takes it.

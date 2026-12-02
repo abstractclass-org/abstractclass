@@ -41,8 +41,8 @@
   import Hand, { blueprintBoxes, fitUnit, type HandInput, type HandMarks } from "./Hand.svelte";
   import { moveName } from "../game/notation.ts";
   import { clickBoard, clickHand, handHexOf, tapHex } from "./input.ts";
-  import { arrowPath, boxOf, center, fromMiddle, GRID_TILE, GRID_TILE_PATH, hexAt, hexesAlong, hexKey, hexPath, outlinePath,
-    sameHex } from "./hex.ts";
+  import { boxOf, center, fromMiddle, GRID_TILE, GRID_TILE_PATH, hexAt, hexesAlong, hexKey, hexPath, noteArrowPath,
+    outlinePath, sameHex } from "./hex.ts";
   import { cellsOf, footprintOf, PLAYER_NAMES, sameHandHex } from "./position.ts";
   import { untrack, type Snippet } from "svelte";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
@@ -797,13 +797,14 @@
         {/each}
 
         <!-- The player's notes, and the one being drawn, over the board: a marked hex's ring inside the hex, round a
-             cell's mark, and an arrow from a hex's centre to another's. Each has a halo in the board's colour, so that it
-             reads on a cell of either player. -->
+             cell's mark, with a halo in the board's colour, so that it reads on a cell of either player. And an arrow
+             from a hex's centre to another's, as Mistak's board and Lichess's draw theirs (hex.ts, noteArrowPath):
+             translucent, with no halo, so that the cells show through it. -->
         {#each shownNotes as n, i (i)}
-          <g class="note" class:drawing={i === drawing} data-brush={n.brush}
+          <g class="note" class:arrow={!!n.to} class:drawing={i === drawing} data-brush={n.brush}
              style:--note="var(--note-{n.brush})">
             {#if n.to}
-              <path d={arrowPath(n.at, n.to)} class="note-arrow" />
+              <path d={noteArrowPath(n.at, n.to)} class="note-arrow" />
             {:else}
               {@const d = hexPath(...center(n.at), 0.76)}
               <path {d} class="note-halo" /><path {d} class="note-ring" />
@@ -944,5 +945,8 @@
   .note-fill.drawing { fill-opacity: 0.18; }
   .note-halo { fill: none; stroke: var(--board-bg); stroke-width: 0.26; stroke-linejoin: round; }
   .note-ring { fill: none; stroke: var(--note); stroke-width: 0.14; stroke-linejoin: round; }
-  .note-arrow { fill: var(--note); stroke: var(--board-bg); stroke-width: 0.08; stroke-linejoin: round; paint-order: stroke; }
+  /* An arrow as translucent as Mistak's (its ReviewBoard.svelte), with no halo */
+  .note.arrow { opacity: 0.7; }
+  .note.arrow.drawing { opacity: 0.45; }
+  .note-arrow { fill: var(--note); }
 </style>

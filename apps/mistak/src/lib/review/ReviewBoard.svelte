@@ -5,13 +5,14 @@
   // the quality labels and the player's notes. Under the board: the pieces to choose for a placement, and the whole
   // stack of the square pointed at, as the board's lab shows them. A click on a square keeps its stack's line after the
   // mouse leaves, as a tap does. The board's keys (F, S or W, C, and 1 to 8) go to the input before the view's.
+  import { arrowPath, NOTE_ARROW } from "@abstractclass/review/arrow.ts";
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
   import { BRUSH_KEYS, brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
-  import { arrowPath, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, rankPlaces,
-           slotPlace, touched } from "../board/lines.ts";
+  import { centre, endOf, LINE_ARROW, lineDrawing, moveParts, NUMBER_DISC, rankPlaces, slotPlace, touched }
+    from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
   import { placeOf, squareName, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
@@ -111,7 +112,7 @@
       </g>{/if}
     {:else}
       <g class={["ghost-arrow", ghost.player ? "by-black" : "by-white"]}>
-        <path class="arrow" d={arrowPath(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW, true)} />
+        <path class="arrow" d={arrowPath(at(ghost.from), at(ghost.path.at(-1)!), LINE_ARROW, { roundTail: true })} />
       </g>
     {/if}
   {/if}
@@ -135,7 +136,7 @@
       </g>{/if}
     {:else}
       <g class={["line-arrow", l.player ? "by-black" : "by-white"]}>
-        <path class="arrow" d={arrowPath(at(l.from), at(l.path.at(-1)!), LINE_ARROW, true)} />
+        <path class="arrow" d={arrowPath(at(l.from), at(l.path.at(-1)!), LINE_ARROW, { roundTail: true })} />
       </g>
       {#if l.drops.length > 1}
         {#each l.path as s, k (s)}
@@ -175,7 +176,7 @@
   {/each}
 
   <!-- The player's notes, and the one being drawn, as Lichess and chess.com draw theirs: a thick arrow from one
-       square's centre to the other's with a large head (lines.ts, NOTE_ARROW), and a ring inside a square, in the
+       square's centre to the other's with a large head (@abstractclass/review/arrow.ts), and a ring inside a square, in the
        brush's colour, which lets the pieces show through. -->
   {#each shownNotes as n, i (i)}
     <g class={["note", { drawing: !!sketch && i === shownNotes.length - 1 }]} style:--note="var(--note-{n.brush})">
@@ -234,7 +235,7 @@
   /* A square whose stack the line moved away before it places a piece there: the stack hides under the board's colour */
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
-  /* Each arrow in its player's colour, the faint arrow too, as one path (lines.ts, arrowPath), with one outline in the
+  /* Each arrow in its player's colour, the faint arrow too, as one path (@abstractclass/review/arrow.ts, arrowPath), with one outline in the
      piece's line colour round it: the stroke under the fill, 2 outside it all round, so that White's pale arrow shows
      on the light board and no line crosses the arrow between its head and its shaft */
   .arrow { stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }

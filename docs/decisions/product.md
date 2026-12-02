@@ -13566,3 +13566,25 @@ gives the result.
     pixels in Segoe UI and at 360 to 420 in DejaVu Sans, at each height, and nowhere else. The case and
     draw-chance.spec.ts pass in both fonts. DejaVu Sans was drawn on Windows from WSL's font files as web fonts, and
     before the change the case failed there with CI's 8 and 69 pixels.
+
+### Cyanotype's note arrows in Mistak's style, from one package (2026-12-02)
+
+abscls-j29e. The owner's words, typed in tak-coord's pane wC:p2T (session 0b9774b0) at 16:36 CST on 2026-12-01 and
+recorded in the issue by tak-coord: "hedge school doesn't have arrows, I think. Cyanotype's arrow can use the same
+style as well." Design 33, "The player's notes", and design 34, "The marks on the board", give the result.
+
+- **One module draws the arrows.** `packages/review/src/arrow.ts` holds the path with a shaft and a head
+  (`arrowPath`), the notes' arrow in Lichess's proportions (`NOTE_ARROW`: the head 3 shafts long and 4 shafts wide)
+  and its scale (`scaleArrow`). It follows chessground's shapes for the method only: no code is copied. Mistak's
+  `lines.ts` keeps only its line's measures (`LINE_ARROW`), because only Mistak draws an engine's line as arrows.
+- **Mistak shows nothing new.** Its path is the same text to the tenth of a unit. Its notes (a ring and an arrow of
+  each brush, over a piece and over an empty square), light and dark, at 1400 and 360 pixels, and its line and faint
+  arrows, differed by 0 pixels from `dev`'s build.
+- **Cyanotype's arrows are Mistak's, scaled to the hex by √3/100.** Mistak's measures are for a square 100 across. A
+  hex of radius 1 is √3 across its sides, as two touching hexes' centres are apart. So the shaft is 0.26 wide, the
+  head 0.78 long and 1.04 wide, and the tip stops 0.1 short of the hex's centre. An arrow is translucent (0.7, and
+  0.45 while it is drawn), with no halo, in the brush's colour. Before, it had a thin shaft, a small head and a halo
+  in the board's colour. The rings, the marked hexes and Hedge School do not change.
+- **A crop of the board must come from a paint of the whole page.** Two crops of the same build, after the same right
+  drags, differed by up to 6 of 255 in up to 719 pixels on the first arrows drawn. A window made one pixel wider and
+  then as it was, before each crop, took that difference to 0 pixels.

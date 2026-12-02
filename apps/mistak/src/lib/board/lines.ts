@@ -6,6 +6,7 @@
 // number in a small disc at its square's top left corner, as the line's numbers on the two other sites' boards. The
 // site has no rules: a move's parts come from its name (input.ts, partsOf), and the stacks after a move of the line
 // come from the engine, once it has played the move (the line's step).
+import type { ArrowShape } from "@abstractclass/review/arrow.ts";
 import type { Stone, StoneKind } from "../game/tps.ts";
 import { partsOf, squareAlong, type Direction } from "./input.ts";
 import type { Player } from "./position.ts";
@@ -75,33 +76,10 @@ export function centre(size: number, square: number, turned: boolean): [number, 
   return [column * 100 + 50, row * 100 + 50];
 }
 
-/** An arrow's measures, in the board's (a square is 100 across): the shaft's width, the head's length and width, and
- *  how far its tip stops short of the end. */
-export interface ArrowShape { shaft: number; head: number; width: number; inset: number }
-
-/** The arrow of a player's note, in the proportions of Lichess's arrows (chessground's arrow head: 3 shafts long and 4
- *  shafts wide), from one square's centre to the other's: a thick shaft and a large head. */
-export const NOTE_ARROW: ArrowShape = { shaft: 15, head: 45, width: 60, inset: 6 };
-/** The arrow of a stack move in a line or a variation's preview: a shaft and a head that read on a phone's board, where a
- *  square is about 60 pixels. */
+/** The arrow of a stack move in a line or a variation's preview, in a square of 100 (the notes' arrow and the path's
+ *  drawing are @abstractclass/review/arrow.ts's): a shaft and a head that read on a phone's board, where a square is
+ *  about 60 pixels. */
 export const LINE_ARROW: ArrowShape = { shaft: 13, head: 38, width: 46, inset: 6 };
-
-/** An arrow from one point to another as one outline, in the board's measures, as an SVG path: from its tail along the
- *  shaft's sides to the head's base, round the head, whose tip is the shape's `inset` short of the end, and back. A
- *  stroke round it draws one outline, with no line between the head and the shaft. `round`: a round tail, as a line's
- *  arrow had with its shaft's round end; else a square one (a note's). */
-export function arrowPath(from: readonly [number, number], to: readonly [number, number], shape: ArrowShape,
-                          round = false): string {
-  const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy) || 1;
-  const nx = -dy / length, ny = dx / length; // the normal on the head's left side
-  const tip: [number, number] = [to[0] - dx / length * shape.inset, to[1] - dy / length * shape.inset];
-  const base: [number, number] = [tip[0] - dx / length * shape.head, tip[1] - dy / length * shape.head];
-  const s = shape.shaft / 2, w = shape.width / 2;
-  const r = (n: number) => Math.round(n * 10) / 10 + 0; // + 0: no "-0"
-  const p = ([x, y]: readonly [number, number], k: number) => `${r(x + nx * k)},${r(y + ny * k)}`;
-  const tail = round ? ` A${r(s)} ${r(s)} 0 0 0 ${p(from, s)}` : "";
-  return `M${p(from, s)} L${p(base, s)} L${p(base, w)} L${p(tip, 0)} L${p(base, -w)} L${p(base, -s)} L${p(from, -s)}${tail} Z`;
-}
 
 /** The candidates' ranks, each at the square where its move ends, side by side where several end on one square (`slot`,
  *  0 for the first). While a line shows, only the rank pointed at stays, in its place: the line hides the other ranks,

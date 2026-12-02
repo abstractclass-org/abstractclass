@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Stone } from "../game/tps.ts";
-import { arrowPath, centre, endOf, LINE_ARROW, lineDrawing, moveParts, NOTE_ARROW, NUMBER_DISC, placedStone, rankPlaces,
-         slotPlace, SYMBOL_ARROW, symbolArrow, touched } from "./lines.ts";
+import { centre, endOf, LINE_ARROW, lineDrawing, moveParts, NUMBER_DISC, placedStone, rankPlaces, slotPlace, SYMBOL_ARROW,
+         symbolArrow, touched } from "./lines.ts";
 
 const W = (kind: Stone["kind"] = "flat"): Stone => ({ player: 1, kind });
 const B = (kind: Stone["kind"] = "flat"): Stone => ({ player: 2, kind });
@@ -80,30 +80,12 @@ test("the squares' centres, from White's side and from Black's", () => {
   assert.deepEqual(centre(5, 24, false), [450, 50]);
 });
 
-test("an arrow as one outline: its tail, the shaft's sides to the head's base, the head and its tip, no line between", () => {
-  const shape = { shaft: 10, head: 26, width: 30, inset: 8 };
-  // The same points as the arrow's shaft and head, joined: a round tail (the line's arrows), or a square one
-  assert.equal(arrowPath([50, 50], [250, 50], shape, true),
-               "M50,55 L216,55 L216,65 L242,50 L216,35 L216,45 L50,45 A5 5 0 0 0 50,55 Z");
-  assert.equal(arrowPath([50, 50], [250, 50], shape), "M50,55 L216,55 L216,65 L242,50 L216,35 L216,45 L50,45 Z");
-  // Pointing down: the head's corners either side of the shaft
-  assert.equal(arrowPath([50, 50], [50, 250], shape), "M45,50 L45,216 L35,216 L50,242 L65,216 L55,216 L55,50 Z");
-});
-
 test("a line's numbers: a disc as wide as a rank's badge, side by side along the square's top edge", () => {
   // A rank's badge is 20 by 17 in a square of 100, with a number 13 high (ReviewBoard.svelte)
   assert.deepEqual(NUMBER_DISC, { radius: 10, text: 13 });
   assert.deepEqual([0, 1, 2, 3].map(slotPlace), [[13, 13], [37, 13], [61, 13], [13, 37]]);
   // The third disc ends before the first rank's badge at the top right corner, which starts at 75
   assert.ok(slotPlace(2)[0] + NUMBER_DISC.radius < 75);
-});
-
-test("a note's arrow has Lichess's proportions: a head 3 shafts long and 4 shafts wide", () => {
-  assert.equal(NOTE_ARROW.head, 3 * NOTE_ARROW.shaft);
-  assert.equal(NOTE_ARROW.width, 4 * NOTE_ARROW.shaft);
-  // Between two squares side by side, the shaft still shows between the head and the square where it starts
-  const base = Number(arrowPath([50, 50], [150, 50], NOTE_ARROW).match(/^M[\d.]+,[\d.]+ L([\d.]+),/)![1]);
-  assert.ok(base - 50 >= 30, `the shaft ends at ${base}`);
 });
 
 test("a line's arrow reads at a phone's width: its head at least 3 shafts wide", () => {

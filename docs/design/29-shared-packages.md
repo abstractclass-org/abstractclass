@@ -545,7 +545,9 @@ edit in the same commit), so their changes still apply.
   the Analysis board", item 13). `src/review.css`: the package's Tailwind source and
   the view's style (item 9), which a site's style imports after `site.css`. `src/oneColumn.ts`: the pages' one
   column (below 800 pixels) as a media query, for a script that must know it. `src/testing/display.ts`: the test that
-  each site runs on its display settings (its `src/lib/review/display.test.ts`).
+  each site runs on its display settings (its `src/lib/review/display.test.ts`). `src/arrow.ts`: an arrow as one
+  path with a shaft and a head, and the notes' arrow in Lichess's proportions (`NOTE_ARROW`), which Mistak draws on
+  its squares and Cyanotype scales to its hexes.
 - `apps/hedgeschool/src/lib/review/enclosureView.ts`: Enclosure's part of the view, which the review's and the
   Analysis board's pages give it. Its components: `EnclosureBoard.svelte` (Hedge School's board with the view's
   props, and the area map's margin), `EdgePill.svelte` (an edge's shape in the lists) and `EmptyBoard.svelte`.

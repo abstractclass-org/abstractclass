@@ -1,6 +1,7 @@
 // Blueprints' grid (docs/design/33-cyanotype.md, item 5): pointy-top hexes in axial coordinates (q, r), with r
 // down the screen, as strategyjam.org draws them. A hex has the radius 1 (from its centre to a corner), so its centre
 // is at x = √3 (q + r / 2), y = 1.5 r. Geometry only: the rules are the engine's.
+import { arrowPath, NOTE_ARROW, scaleArrow, type ArrowShape } from "@abstractclass/review/arrow.ts";
 
 /** A hex, in axial coordinates. */
 export type Hex = readonly [q: number, r: number];
@@ -61,26 +62,15 @@ export function outlinePath(hexes: readonly Hex[]): string {
   return d;
 }
 
-/** A note's arrow (design 33, "The player's notes"), for hexes of radius 1: the shaft's half-width, the head's half-width
- *  and length, and how far short of the end hex's centre the tip stops. Lichess's arrows are about a sixth of a square
- *  wide with a head about four times that: here two touching hexes' centres are √3 apart, so the shaft is 0.26 wide.
- *  Between touching hexes the shaft still shows (0.87 long). */
-export const ARROW = { shaft: 0.13, head: 0.4, length: 0.66, short: 0.2 };
+/** A note's arrow (design 33, "The player's notes"), for hexes of radius 1: Mistak's note arrow, drawn in a square of 100
+ *  (@abstractclass/review/arrow.ts), scaled so that a square of 100 across is a hex √3 across its sides. Two touching
+ *  squares' centres are 100 apart and two touching hexes' √3, so the arrow between neighbours has the same proportions
+ *  on both boards: a shaft 0.26 wide, a head 0.78 long and 1.04 wide, its tip 0.1 short of the hex's centre. */
+export const NOTE_ARROW_HEX: ArrowShape = scaleArrow(NOTE_ARROW, SQRT3 / 100);
 
-/** A note's arrow from one hex's centre to another's, as one outline of seven corners: the shaft from the first hex's
- *  centre, the head, and its tip short of the second hex's centre. */
-export function arrowPoints(from: Hex, to: Hex): [number, number][] {
-  const [ax, ay] = center(from), [bx, by] = center(to);
-  const d = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / d, uy = (by - ay) / d;
-  const at = (along: number, across: number): [number, number] =>
-    [ax + along * ux - across * uy, ay + along * uy + across * ux];
-  const tip = d - ARROW.short, base = tip - ARROW.length;
-  return [at(0, ARROW.shaft), at(base, ARROW.shaft), at(base, ARROW.head), at(tip, 0),
-          at(base, -ARROW.head), at(base, -ARROW.shaft), at(0, -ARROW.shaft)];
-}
-/** A note's arrow from one hex to another, as an SVG path (`arrowPoints`). */
-export const arrowPath = (from: Hex, to: Hex): string =>
-  `M${arrowPoints(from, to).map(([x, y]) => `${round(x)},${round(y)}`).join("L")}Z`;
+/** A note's arrow from one hex's centre to another's, as an SVG path, rounded as the hexes' paths. */
+export const noteArrowPath = (from: Hex, to: Hex): string =>
+  arrowPath(center(from), center(to), NOTE_ARROW_HEX, { digits: 3 });
 
 /** The hexes that a straight stroke goes across, from one point of the plane to another, in order, each once: the hex
  *  under each point of the stroke, at most a tenth of a hex's radius apart. A drag of marks (design 33, "The player's
