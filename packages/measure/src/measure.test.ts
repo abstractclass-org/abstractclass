@@ -2,9 +2,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  browserOf, estimateSeconds, GPU_MEASURE, listText, poolName, poolSizes, resultsText, reviewMinutes, spreadOrder,
-  stepsSeconds, type MeasureResults, type Step,
+  browserOf, estimateSeconds, GPU_MEASURE, listText, poolName, poolSizes, positionsOf, resultsText, reviewMinutes,
+  spreadOrder, stepsSeconds, type MeasureResults, type Step,
 } from "./measure.ts";
+
+test("the positions: the moves before each move, from the site's start, or from the standard start without one", () => {
+  // Hedge School's and Cyanotype's pages give no start: each query has no position, as before the field
+  assert.deepEqual(positionsOf(undefined, ["a", "b", "c"]), [{ moves: [] }, { moves: ["a"] }, { moves: ["a", "b"] }]);
+  // Mistak gives its 5x5 game's start (Tak's engine starts 6x6 without one): every query carries it
+  const start = "x5/x5/x5/x5/x5 1 1";
+  assert.deepEqual(positionsOf(start, ["a1", "e5"]), [{ position: start, moves: [] }, { position: start, moves: ["a1"] }]);
+  assert.deepEqual(positionsOf(undefined, []), []);
+});
 
 test("the pool sizes: each from 1 to 4, then fewer up to the cores, with the cores and the default pool", () => {
   assert.deepEqual(poolSizes(4, 2), [1, 2, 3, 4]);
@@ -139,6 +148,17 @@ test("the block says which measures did not run, stopped or failed", () => {
                /\n- The GPU worker started in 61\.0 s, beside the default pool, 1 CPU worker\. The test did not end within 150 s\.\n/);
   assert.match(resultsText({ ...RESULTS, build: { ...RESULTS.build, engine: null } }),
                /\n- Site commit a2f5be8\. Engine module engine-d6786eba \(no engine worker started\)\.\n/);
+});
+
+test("the download names the GPU's files only where the build has a GPU module", () => {
+  const download = (text: string) => text.split("\n").find(l => l.startsWith("- Download, by the manifest:"));
+  assert.equal(download(resultsText(RESULTS)), "- Download, by the manifest: the CPU workers' files 7.9 MB, the GPU's " +
+    "16.5 MB more. Transferred for the page's own fetches of the engine's files: 7.9 MB (0 for a file that the browser " +
+    "had kept).");
+  const none = resultsText({ ...RESULTS, build: { ...RESULTS.build, gpuModule: null },
+                             download: { ...RESULTS.download, gpuMB: "?" } });
+  assert.equal(download(none), "- Download, by the manifest: the CPU workers' files 7.9 MB. Transferred for the page's " +
+    "own fetches of the engine's files: 7.9 MB (0 for a file that the browser had kept).");
 });
 
 test("a browser's name and version from its user agent", () => {

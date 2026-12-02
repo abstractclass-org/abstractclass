@@ -101,7 +101,17 @@
     <h2>The review's speed</h2>
     <p>The review's label stage, {m.review}, on positions of {m.site.game}. Each number of workers searches for
       {m.phaseSeconds} s.</p>
-    <table class="tabular-nums" data-testid="measure-pools">
+    <!-- The table's box scrolls sideways where the table has no room (a phone's width in a wide font, such as Linux's
+         DejaVu Sans), so that the page does not. The box holds nothing that takes the keyboard's focus, so it takes it
+         itself, with its name, and the keys scroll it (axe's rule scrollable-region-focusable, WCAG 2.1.1). Its focus
+         ring is drawn inside it, where the page area cannot clip it. The box reaches into the column's padding on both
+         sides, so that it clips neither the edge of the first letter nor the table's empty padding on the right where
+         the text fits. The table keeps the column's width (its maximum: the box less its padding on the left), so that
+         it lays out as without the box. The box keeps the table's margin below it. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="mb-3 -mx-4 pl-4 overflow-x-auto focus-visible:-outline-offset-2" tabindex="0" role="region"
+         aria-label="The review's speed by pool size" data-testid="measure-pools-box">
+    <table class="tabular-nums mb-0! max-w-[calc(100%-1rem)]" data-testid="measure-pools">
       <thead><tr><th>Workers</th><th>Visits a second</th><th>Each worker</th><th>Searches</th><th>A review of the game</th></tr></thead>
       <tbody>
         {#each poolSteps as step (step.name)}
@@ -119,6 +129,7 @@
         {/each}
       </tbody>
     </table>
+    </div>
 
     <h2>The GPU</h2>
     <p data-testid="measure-gpu">{gpuStep?.state === "done"

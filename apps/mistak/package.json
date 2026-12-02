@@ -17,6 +17,7 @@
 		"@abstractclass/analysis": "*",
 		"@abstractclass/engine": "*",
 		"@abstractclass/import": "*",
+		"@abstractclass/measure": "*",
 		"@abstractclass/record": "*",
 		"@abstractclass/review": "*",
 		"@abstractclass/site": "*",

@@ -6,8 +6,8 @@
 //
 //   node scripts/measure/engine-measure.mjs <site's address> [cores] [seconds]
 //
-// <site's address> is a running preview, Hedge School's or Cyanotype's. [seconds] sets each pool size's time (the
-// page's `seconds`, by default its own).
+// <site's address> is a running preview: Hedge School's, Cyanotype's or Mistak's. [seconds] sets each pool size's time
+// (the page's `seconds`, by default its own).
 import config from "../../playwright.config.ts";
 import { launch } from "./speed.mjs";
 

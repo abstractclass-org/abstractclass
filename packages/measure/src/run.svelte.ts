@@ -10,14 +10,14 @@ import {
 import { EnginePool } from "@abstractclass/engine/pool.ts";
 import { GpuEngines, gpuSupport } from "@abstractclass/engine/gpuClient.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { positionQuery, type AnalysisQuery, type PositionQuery, type VersionReply } from "@abstractclass/engine/protocol.ts";
+import type { AnalysisQuery, PositionQuery, VersionReply } from "@abstractclass/engine/protocol.ts";
 import { LABEL_VISITS, SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
 import { GPU_SEARCHES, TEST_SECONDS, gpuDownloadMB } from "@abstractclass/analysis/gpu.svelte.ts";
 import { maxWorkers, reviewDepthText, reviewVisits, type EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { deviceFacts } from "./device.ts";
 import {
-  estimateSeconds, GPU_LIMIT_SECONDS, GPU_MEASURE, PHASE_SECONDS, poolName, poolRate, poolSizes, resultsText,
-  spreadOrder, stepsSeconds, type DeviceFacts, type GpuResult, type MeasureResults, type PoolResult, type Step,
+  estimateSeconds, GPU_LIMIT_SECONDS, GPU_MEASURE, PHASE_SECONDS, poolName, poolRate, poolSizes, positionsOf,
+  resultsText, spreadOrder, stepsSeconds, type DeviceFacts, type GpuResult, type MeasureResults, type PoolResult, type Step,
   type Stop, type TabMemory,
 } from "./measure.ts";
 
@@ -26,6 +26,7 @@ export interface MeasureSite {
   commit: string; // the site's commit (its SITE_VERSION)
   game: string; // the game whose positions are searched, in words: "Enclosure, the sample game (120 positions)"
   moves: string[]; // the game's moves: each position is the moves before one of them
+  start?: string; // the game's start in the engine's form (Tak's TPS); none gives the engine's standard start
   komi?: number; // the game's komi, which every search then asks (Hedge School's design 24)
   settings: EngineSettings; // the site's defaults (defaultEngine): the network, the review's depth and the pool
   networkName: string; // the settings' network, by its name
@@ -115,7 +116,7 @@ export class EngineMeasure {
   private wakeLock: { release(): Promise<void> } | null = null;
 
   constructor(readonly name: string, readonly site: MeasureSite, readonly phaseSeconds = PHASE_SECONDS) {
-    this.positions = site.moves.map((_, k) => positionQuery(null, site.moves.slice(0, k)));
+    this.positions = positionsOf(site.start, site.moves);
     this.visits = reviewVisits(site.settings);
     this.review = reviewDepthText(this.visits);
   }
@@ -306,12 +307,14 @@ export class EngineMeasure {
 
   /** The GPU part (design 15's first-use test): the site's default pool and the GPU worker with GPU_SEARCHES searches,
    *  on the review's label stage of the game's positions, until each kind has searched for TEST_SECONDS
-   *  (EnginePool.measureGpu). Not run where the browser cannot run the GPU module, or where WebGPU gives no adapter. */
+   *  (EnginePool.measureGpu). Not run where the build has no GPU module (Mistak's, until its GPU path is measured), where
+   *  the browser cannot run the GPU module, or where WebGPU gives no adapter. The build is asked first: on any device, a
+   *  build without the module says so. */
   private async measureGpu(run: StepRun): Promise<GpuResult> {
+    if (!this.gpuModule) return { state: "none", reason: "this build has no GPU module" };
     const support = gpuSupport();
     if (!support.ok) return { state: "none", reason: `this browser has ${support.reason}` };
     if (typeof this.device?.webgpu !== "object") return { state: "none", reason: "WebGPU gives no adapter (no GPU)" };
-    if (!this.gpuModule) return { state: "none", reason: "this build has no GPU module" };
     const manifest = this.manifest!, network = this.site.settings.network, pool = new EnginePool(this.site.settings.workers);
     run.onStop(() => { pool.halt(); pool.terminate(); });
     let phase = "starting the CPU workers", startMs: number | null = null, engineBytes = 0;

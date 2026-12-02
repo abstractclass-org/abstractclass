@@ -292,6 +292,36 @@ for (const [name, path] of [["home page", "/"], ["About page", "/about"], ["Nota
   });
 }
 
+// The engine measure's page on each site (packages/measure, MeasurePage.svelte), before Start: its plan and its table of
+// pool sizes. The table's box scrolls sideways by design where the table has no room, as in Linux's font at a phone's
+// width, so that the page does not. Measured at each size: the box's content is its padding on the left and the table
+// at its least width (min-content). The box is narrower than that, and its content is no wider.
+const measureTableScrolls = (scrolled: string[]) => async (page: Page, problem: string) => {
+  const hides = /^div\.mb-3\.-mx-4\.pl-4\.overflow-x-auto hides \d+ pixels sideways \((\d+) in (\d+)\)$/.exec(problem);
+  if (!hides) return false;
+  const least = await page.getByTestId("measure-pools").evaluate(table => {
+    const t = table as HTMLElement, width = t.style.width;
+    t.style.width = "min-content";
+    const least = t.getBoundingClientRect().width;
+    t.style.width = width;
+    return least + parseFloat(getComputedStyle(t.parentElement!).paddingLeft);
+  });
+  const scrolls = Number(hides[2]) < least && Number(hides[1]) <= Math.ceil(least);
+  if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
+  return scrolls;
+};
+for (const [site, base] of [["Hedge School", null], ["Cyanotype", CYANOTYPE], ["Mistak", MISTAK]] as const) {
+  test(`layout of ${site}'s engine measure`, async ({ page }) => {
+    test.skip(base === undefined, NO_PREVIEW[site]);
+    await page.goto(base ? new URL("/lab/measure", base).href : "/lab/measure");
+    await expect(page.getByTestId("measure-estimate")).toContainText("approximately", { timeout: 60_000 });
+    await page.waitForLoadState("networkidle");
+    const scrolled: string[] = [];
+    expect(await sweep(page, `${site}'s /lab/measure`, undefined, HEIGHTS, measureTableScrolls(scrolled))).toBe("");
+    test.info().annotations.push({ type: "the table scrolls by design", description: scrolled.join(", ") || "nowhere" });
+  });
+}
+
 // Mistak's board on its lab page (its design 34, "The board"): the keys walk its squares as the screen shows them, also
 // on the turned board, and each square says its whole stack.
 test("Mistak's board walks with the keys", async ({ page }) => {

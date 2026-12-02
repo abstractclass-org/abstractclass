@@ -6,6 +6,7 @@
 // speed for each pool size). Their units are those of decisions/engine.md, "The GPU in the review": a CPU worker's
 // visits a second, the GPU worker's network evaluations a second, and MB (10^6 bytes).
 import { SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
+import { positionQuery, type PositionQuery } from "@abstractclass/engine/protocol.ts";
 
 /** How long each pool size searches: each worker starts a new search until this time has passed, and finishes it. */
 export const PHASE_SECONDS = 30;
@@ -30,6 +31,12 @@ export function poolSizes(cores: number, defaultWorkers: number): number[] {
   for (let n = 4; n * 1.5 <= top; n *= 2) sizes.add(n * 1.5).add(Math.min(top, n * 2));
   return [...sizes].sort((a, b) => a - b);
 }
+
+/** The game's positions: each the moves before one of `moves`, from `start` (the game's start in the engine's form), or
+ *  from the engine's standard start where the site gives none. Tak's engine starts a 6x6 board by default, so Mistak
+ *  gives the start of its 5x5 game. */
+export const positionsOf = (start: string | undefined, moves: string[]): PositionQuery[] =>
+  moves.map((_, k) => positionQuery(start ?? null, moves.slice(0, k)));
 
 /** The positions of a game of `n` positions in an order that spreads every first part of it over the whole game: the
  *  middle, then the quarters, then the eighths (van der Corput's sequence). A slow device that searches only the first
@@ -245,7 +252,9 @@ export function resultsText(r: MeasureResults): string {
         "(it needs a cross-origin isolated page)" : `${r.memory.pageMB.toFixed(0)} MB`}, the page's JavaScript heap ` +
         `${r.memory.heapMB === null ? "not given" : `${r.memory.heapMB.toFixed(0)} MB`}.`
       : "- Not measured.",
-    `- Download, by the manifest: the CPU workers' files ${r.download.cpuMB} MB, the GPU's ${r.download.gpuMB} MB more. ` +
+    // A build with no GPU module (Mistak's, until its GPU path is measured) has no GPU files to download.
+    `- Download, by the manifest: the CPU workers' files ${r.download.cpuMB} MB` +
+      `${r.build.gpuModule ? `, the GPU's ${r.download.gpuMB} MB more` : ""}. ` +
       `Transferred for the page's own fetches of the engine's files: ` +
       `${r.download.transferredMB === null ? "not given" : `${r.download.transferredMB.toFixed(1)} MB (0 for a file that ` +
         "the browser had kept)"}.`,

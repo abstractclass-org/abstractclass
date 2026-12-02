@@ -5,6 +5,8 @@
 @import "@abstractclass/review/review.css";
 /* The import page's choice for a tool's game (packages/import): Tailwind finds its classes there. */
 @import "@abstractclass/import/import.css";
+/* The engine measure's page (packages/measure): Tailwind finds its classes there. */
+@import "@abstractclass/measure/measure.css";
 /* The font-mono utility, with its setting of no ligatures (site.css). Mistak's pages hold code only in the prose's
    style for now (prose.ts: `[&_code]:font-mono`), so Tailwind finds no `font-mono` of its own to make. The parts that
    use it come with the board and the review, as on both sites, and the layout test reads the utility's settings as
