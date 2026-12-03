@@ -80,7 +80,7 @@ test("hexes from their middle: the nearest the middle of their centres first", (
 });
 
 test("a note's arrow runs from a hex's centre to the other's, Mistak's arrow scaled to the hex", () => {
-  // A square of 100 across is a hex √3 across: the shaft 0.26 wide, as Lichess's arrows a sixth of a square or so
+  // Mistak's arrow, made for a square 100 across, on a hex √3 across: each measure times √3/100 (a shaft 0.26 wide)
   const k = Math.sqrt(3) / 100;
   near([NOTE_ARROW_HEX.shaft, NOTE_ARROW_HEX.head, NOTE_ARROW_HEX.width, NOTE_ARROW_HEX.inset], [15 * k, 45 * k, 60 * k, 6 * k]);
   // Between touching hexes, up and to the left: from (0, 0)'s centre, the tip short of (0, -1)'s

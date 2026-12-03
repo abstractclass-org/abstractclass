@@ -176,8 +176,8 @@
   {/each}
 
   <!-- The player's notes, and the one being drawn, as Lichess and chess.com draw theirs: a thick arrow from one
-       square's centre to the other's with a large head (@abstractclass/review/arrow.ts), and a ring inside a square, in the
-       brush's colour, which lets the pieces show through. -->
+       square's centre to the other's with a large head (@abstractclass/review/arrow.ts), and a ring inside a
+       square, in the brush's colour, which lets the pieces show through. -->
   {#each shownNotes as n, i (i)}
     <g class={["note", { drawing: !!sketch && i === shownNotes.length - 1 }]} style:--note="var(--note-{n.brush})">
       {#if n.to}
@@ -235,9 +235,9 @@
   /* A square whose stack the line moved away before it places a piece there: the stack hides under the board's colour */
   .cover { fill: var(--board-bg); }
   .ghost-arrow { opacity: 0.4; }
-  /* Each arrow in its player's colour, the faint arrow too, as one path (@abstractclass/review/arrow.ts, arrowPath), with one outline in the
-     piece's line colour round it: the stroke under the fill, 2 outside it all round, so that White's pale arrow shows
-     on the light board and no line crosses the arrow between its head and its shaft */
+  /* Each arrow in its player's colour, the faint arrow too, as one path (@abstractclass/review/arrow.ts, arrowPath),
+     with one outline in the piece's line colour round it: the stroke under the fill, 2 outside it all round, so that
+     White's pale arrow shows on the light board and no line crosses the arrow between its head and its shaft */
   .arrow { stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
   .by-white .arrow { fill: var(--piece-white); stroke: var(--piece-white-line); }
   .by-black .arrow { fill: var(--piece-black); stroke: var(--piece-black-line); }

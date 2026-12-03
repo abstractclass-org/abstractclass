@@ -1,8 +1,9 @@
-// The arrow that a board draws for a player's note (design 33 and design 34, "The player's notes"): a thick shaft from
-// one cell's centre to the other's and a large head, as one outline, the shape that Lichess's board draws (its
-// chessground board's arrow shapes, whose head is 3 shafts long and 4 shafts wide). The method only: no code is copied
-// from chessground, which is GPL-3.0. Each site's board draws it in its own measures and colours: Mistak's in a square
-// of 100 (`NOTE_ARROW`), and Cyanotype's in a hex of radius 1 (`scaleArrow`). Geometry only: no browser.
+// The arrow that a board draws for a player's note (design 33, "The player's notes", and design 34, "The marks on the
+// board"): a thick shaft from the centre of one square or hex to another's and a large head, as one outline, the shape
+// that Lichess's board draws (its chessground board's arrow shapes, whose head is 3 shafts long and 4 shafts wide). The
+// method only: no code is copied from chessground, which is GPL-3.0. Each site's board draws it in its own measures and
+// colours: Mistak's in a square of 100 (`NOTE_ARROW`), and Cyanotype's in a hex of radius 1 (`scaleArrow`). Geometry
+// only: no browser.
 
 /** An arrow's measures, in the board's units: the shaft's width, the head's length and width, and how far its tip stops
  *  short of the end. */

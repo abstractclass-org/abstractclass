@@ -894,8 +894,9 @@ shapes) on Blueprints' hexes.
 4. **Only the drawing is Blueprints' own** (`Board.svelte`). A highlighted hex has a ring inside the hex, round a
    cell's mark, and a faint fill under the cells. The ring has a halo in the board's colour, so it reads on a cell
    of either player. An arrow is Mistak's note arrow, which follows Lichess's shapes: one path with a thick shaft and
-   a large head, translucent, with no halo, in the brush's colour. It runs from a hex's centre to the other hex's
-   centre, and its head's tip stops short of that centre. The path comes from `arrowPath` in
+   a large head, in the brush's colour, with no halo. It has Mistak's opacity, 0.7, and 0.45 while the player draws
+   it, so the cells show through it. It runs from a hex's centre to the other hex's centre, and its head's tip stops
+   short of that centre. The path comes from `arrowPath` in
    `packages/review/src/arrow.ts`, which Mistak draws with too. Its measures are Mistak's, made for a square 100
    across, scaled to the hex by √3/100: a hex is √3 across its sides, as two touching hexes' centres are apart. So
    the shaft is 0.26 wide, the head 0.78 long and 1.04 wide, and the tip stops 0.1 short (`NOTE_ARROW_HEX` and
