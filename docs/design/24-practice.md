@@ -268,6 +268,17 @@ How strong each setting plays against people is not measured yet.
       the Import) takes the kept board's place at once. The notice then does not say that a new board is here: "The
       Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052 points: 6000." Each Notation
       page's Komi row states the limit.
+    - **Past the network's trained range,** a notice: each game's network learns komi only out to ±3,000 points ("The
+      komi's range, ±3,000 points"), and the limit is past that range. A record's komi between the range and the
+      limit opens as before, because the komi is a fact of the game. The review and the Analysis board then show a
+      notice at the top of the side panel: "This game has a komi of 5,000 points. The engine learned komi only from
+      -3,000 to 3,000 points. At this komi, the engine's numbers can be very incorrect." A komi at the range's end
+      (3,000) has no notice, so no practice game has one: the card's range is the same. The notice's text and each
+      game's range are in `packages/analysis/src/trainedKomi.ts` (design 29, item 11). Each site's view gives its
+      game's range to the shared review (`trainedKomi`). Past the range, Blueprints' lead still follows the komi out
+      to 10,000 points, but its search spreads its visits over many moves, and at 30,000 the lead is 2.8 times the
+      komi (`docs/decisions/product.md`, "A komi past the network's trained range"). No measurement says where the
+      numbers start to mislead a player, so the notice uses the range that the networks learned.
     - **The limit is a copy:** each site's record copies its engine's cap. A release that moves the cap would make
       the site refuse a komi that the engine takes, or pass one that it refuses. So each engine update checks it.
       `npm run engine` sends each practice module GTP's `komi` at the site's limit either way, and at half a point

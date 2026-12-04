@@ -538,7 +538,11 @@ size of Enclosure's (design 24, "Why"). The review searches at a record's `Komi`
 game's id in this browser covers the komi, from a record and from a shared review. A record's komi beyond 90,980 points
 either way, Blueprints' engine's cap, is an error in the record (design 24, item 15), and so is a link's or an analysis
 file's. Past the cap, a practice module refuses the komi. The analysis module searches with no error, but its numbers
-mean nothing: at komi 100,000 every candidate gives Blue 0.0%, and the lead is about 2.4 times the komi. The Analysis
+mean nothing: at komi 100,000 every candidate gives Blue 0.0%, and the lead is about 2.4 times the komi. Past the
+network's trained range, ±3,000 points, a record's komi opens with a notice on the review and on the Analysis board, as
+on Hedge School (design 24, item 15: the text, and each game's range in `packages/analysis/src/trainedKomi.ts`).
+Blueprints' lead still follows the komi out to 10,000 points and stops between 10,000 and 30,000, and the search
+spreads its visits from 3,000 on (`docs/decisions/product.md`, "A komi past the network's trained range"). The Analysis
 board analyzes at a board's komi, as Hedge School's does: a record with a `Komi` tag, a link and an analysis file open
 the board at their komi, and its link, its file and its annotated record keep it. Its page builds the board's analysis
 after it chooses the board, with that board's komi, and the Import puts its record in the page's address, so a komi

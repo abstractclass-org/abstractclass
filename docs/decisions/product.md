@@ -13588,3 +13588,51 @@ style as well." Design 33, "The player's notes", and design 34, "The marks on th
 - **A crop of the board must come from a paint of the whole page.** Two crops of the same build, after the same right
   drags, differed by up to 6 of 255 in up to 719 pixels on the first arrows drawn. A window made one pixel wider and
   then as it was, before each crop, took that difference to 0 pixels.
+
+### A komi past the network's trained range (2026-12-04)
+
+abscls-8tl1.86. A record's komi opens up to the engine's cap (design 24, item 15): 5,052 points for Enclosure and
+90,980 for Blueprints. Both networks learn komi only out to ±3,000 points. Design 24, item 15, and design 33, "The
+komi", give the rule that follows.
+
+- **Measured:** Blueprints' analysis module, Cyanotype's lock engine-887be290 (protocol 0.8.0, search 91ab0b7d,
+  network b6c96-s47076224-d3087660). One job of `scripts/machine run` ran the CPU module in Node (`nodeEngine` of
+  `packages/engine`, one thread), with 200 visits a search, as the entry "The komi limit's words" measured it. It
+  searched the standard start and the position after the first 20 moves of the review's test game
+  (`apps/cyanotype/src/lib/review/fixtures/stampduty.txt`). The lead is Blue's, and the komi is Red's starting score.
+  "Of the komi" is the lead's change from komi 0, as a share of the komi: 1.00 is a lead that moves with the komi in
+  full. The visits are the first 5 candidates' in the engine's order. Each search took 13 to 23 seconds.
+
+  | Position | Komi | Blue wins | Lead | Of the komi | Candidates | Visits of the first 5 |
+  |---|---|---|---|---|---|---|
+  | The start | 0 | 50.4% | 10.2 | | 6 | 45, 45, 29, 28, 27 |
+  | The start | 1,000 | 1.8% | -785.6 | 0.80 | 9 | 31, 45, 38, 31, 27 |
+  | The start | 2,000 | 0.0% | -1,741.2 | 0.88 | 27 | 30, 34, 22, 10, 21 |
+  | The start | 3,000 | 0.0% | -2,860.9 | 0.96 | 39 | 21, 13, 14, 11, 10 |
+  | The start | 5,000 | 0.0% | -5,587.6 | 1.12 | 44 | 27, 21, 11, 6, 11 |
+  | The start | 10,000 | 0.0% | -11,520.0 | 1.15 | 50 | 9, 8, 8, 6, 5 |
+  | The start | 30,000 | 0.0% | -84,022.5 | 2.80 | 44 | 8, 8, 7, 6, 6 |
+  | The start | 90,980 | 0.0% | -220,504.4 | 2.42 | 61 | 7, 7, 6, 6, 5 |
+  | After 20 moves | 0 | 25.2% | -123.4 | | 4 | 190, 6, 2, 1 |
+  | After 20 moves | 1,000 | 0.2% | -1,004.2 | 0.88 | 10 | 31, 111, 21, 10, 8 |
+  | After 20 moves | 2,000 | 0.0% | -1,970.5 | 0.92 | 14 | 81, 20, 15, 12, 17 |
+  | After 20 moves | 3,000 | 0.0% | -2,834.5 | 0.90 | 9 | 102, 18, 25, 14, 14 |
+  | After 20 moves | 5,000 | 0.0% | -5,461.9 | 1.07 | 43 | 38, 18, 12, 5, 10 |
+  | After 20 moves | 10,000 | 0.0% | -11,273.7 | 1.12 | 59 | 25, 6, 8, 7, 7 |
+  | After 20 moves | 30,000 | 0.0% | -82,545.3 | 2.75 | 95 | 5, 5, 4, 3, 3 |
+  | After 20 moves | 90,980 | 0.0% | -219,832.8 | 2.42 | 80 | 7, 6, 4, 4, 4 |
+
+- **The reading:** the lead follows the komi out to 10,000 points, at 1.07 to 1.15 of it. That is near the 0.8 to
+  1.25 that the sweep of bpj2's network measured inside ±3,000 (design 24, "The same range and step for
+  Blueprints"). Between 10,000 and 30,000 the lead stops following the komi: at 30,000 it is 2.8 times the komi. The
+  search spreads its visits from 3,000 on. At 0 the first candidate had 45 or 190 of 200 visits. At 10,000 it had 9
+  or 25, and the search tried 50 or 59 candidates. The win chance is 0.0% from 2,000 on, both inside and past the
+  range, because Blue cannot win from that far behind. So past the range the lead still reads the komi for a while,
+  but the engine's choice among its moves gets weaker, and no measurement says where the numbers start to mislead a
+  player. The notice uses the range that the networks learned, ±3,000 points, for both games.
+- **The notice:** a record's komi past ±3,000 points opens as before, with a notice at the top of the side panel of
+  the review and of the Analysis board. Text that a player follows, in strict Simplified Technical English: "This
+  game has a komi of 5,000 points. The engine learned komi only from -3,000 to 3,000 points. At this komi, the
+  engine's numbers can be very incorrect." The text and each game's range are in
+  `packages/analysis/src/trainedKomi.ts`. Each site's view gives its game's range to the shared review
+  (`trainedKomi`). A komi of exactly 3,000 has no notice, so no practice game has one.
