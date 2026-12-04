@@ -989,9 +989,12 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `error-reports` in `apps/hedgeschool/tests` open Mistak too, for what its pages have. check:all also builds Mistak
   once without PostHog's key, and its step `mistak-no-posthog` checks that build. With ticket 10, `error-reports` has
   Mistak's engine that fails to load and its search worker that fails, `site-failure` its image that the browser does
-  not make and its export that the clipboard refuses, and `analytics` its import events. Not on Mistak yet, each with
-  its issue in the spec's comment: the engine's notices, the consent and the practice games, the home page's replay,
-  and `site-failure`'s removal of a practice game.
+  not make and its export that the clipboard refuses, and `analytics` its import events. `analytics` also checks that
+  Mistak asks for no consent: it shows no consent banner and no choices. With abscls-shfz.18.40, `engine-failure` has
+  the engine notices of Mistak's review and Analysis board, and `engine-line-image` the image of the engine's line in
+  Mistak's review, after move 4: after move 9, the other sites' position, the test game's first candidate has too few
+  visits for a line. Not on Mistak yet: the engine notices of Practice and the Board editor, and `site-failure`'s
+  removal of a practice game (Practice, ticket 21), and the home page's replay, which Mistak does not have yet.
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
   `/bookmarklet.js`, `/mistak.user.js` and `/mistak.meta.js`, and `src/routes/tools` is the tools page. The import
@@ -1009,10 +1012,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `src/lib/review/recordCheck.ts` checks a record by the rules: the start's position check for a `TPS` tag, the
   reserve tags against the engine's reserve, each move against the legal moves, and each `*` against what its move
   did. The marks `'` and `"` are read and not checked. When the rules end the game, their result counts, and the page
-  names the record's result beside it. `src/lib/import/checked.ts` runs the check before the import page or the review
-  page's form shows a game. The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of the test
-  positions entered by clicks and by the keys), `recordCheck.engine.test.ts` and `checked.test.ts`, with Mistak's case
-  in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
+  names the record's result beside it. The import page and the Review tab's form run the check (`checkRecord`) before
+  they keep a game (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts`
+  (each legal move of the test positions entered by clicks and by the keys) and `recordCheck.engine.test.ts`, with
+  Mistak's case in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
 - **The review and the Analysis board** (ticket 10, abscls-shfz.18.12): the shared review (`packages/review`) on
   Tak's board.
   - `src/lib/review/tak.ts` is Tak's game for the shared code: one move a turn, and the score as the flat margin, in
@@ -1027,7 +1030,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - `src/routes/analysis` is the Analysis board, from a record, a shared link or an analysis file
     (`src/lib/game/board.ts` and `analysisFile.ts`). Each board keeps its start in TPS, so its size names its moves
     and its results' keys. A link or a file with no start, or of a size that the network does not learn, is refused.
-    With nothing kept, the board is an empty 5x5 board. New holds only "Load an analysis file" until ticket 19.
+    With nothing kept, the board is an empty 5x5 board. New holds only "Load an analysis file" until ticket 19. An
+    analysis file loaded in the Review tab opens on the Analysis board, as on Hedge School.
   - The shared parts that Mistak needed: the players' names are optional (Blue and Red by default), a card's score
     is in the game's unit, the refusals of the shared board link, kept board and analysis file name the komi in the
     site's unit (flats on Mistak, points by default), and the move input replaces only the move that the player has
@@ -1044,6 +1048,16 @@ This document is the plan. The engine's plan is in the engine repository's `game
     Export menu, the review file, the link, a reload and the Analysis board at the last position worked. The review
     file had 160 MB.
   - The archive check: "The archive check of playtak's games", above.
+  - The browser tests (abscls-shfz.18.40) use the stored review of the test game
+    (`apps/hedgeschool/tests/fixtures/mistak-review.json`, with `tests/mistak-review.ts`), with the engine off.
+    `mistak-review-file.spec.ts` checks the review file written and loaded again, a variation played and kept, the
+    review snapshot, the link of the review and of the Analysis board, the analysis file, and that the stored review's
+    record is `src/lib/review/fixtures/test-game.ptn`. `mistak-line-image.spec.ts` checks the images of a line in
+    each theme, in the review and on the Analysis board.
+  - The removal of earlier results reads each stored game with its start (`src/lib/game/store.ts`, readGames), as
+    the results' keys name it. Before, it read no start, so no result matched a game's line: the removal took the
+    results that a review snapshot reads, and the snapshot showed the game's first and last moves with no label.
+    This bug was on main. The review snapshot's case in `mistak-review-file.spec.ts` checks it.
   - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
     19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record
     in PTN with the links to ptn.ninja (ticket 11).

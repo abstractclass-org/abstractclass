@@ -5,7 +5,6 @@
 // (shortLink.ts).
 import lz from "lz-string";
 import { pastedError, RecordError as SharedRecordError, withTags } from "@abstractclass/record/record.ts";
-import type { Outcome } from "../board/described.ts";
 import { takeRecord, type GameRecord } from "../game/record.ts";
 import { GAME_ID, PLAYTAK_PATH } from "./playtakProxy.ts";
 import { SHORT_ID, shortRecord } from "./shortLink.ts";
@@ -15,9 +14,8 @@ import { SHORT_ID, shortRecord } from "./shortLink.ts";
 export type Way = { way: "playtak"; id: string; linked: boolean } | { way: "short"; id: string }
   | { way: "link" | "pasted"; record: string };
 
-/** A game that the import took: its text and its record, and after the check by the rules (checked.ts), the end of the
- *  game by the rules (null while the game goes on by them). */
-export interface Brought { text: string; game: GameRecord; outcome?: Outcome | null }
+/** A game that the import took: its text and its record. */
+export interface Brought { text: string; game: GameRecord }
 
 const PLAYTAK = /^(?:https?:\/\/)?(?:www\.)?playtak\.com(?:[/?#]|$)/i;
 /** A link to a game on playtak: an address under its number (GAME_ID), such as the one of a viewer. Only the number
@@ -56,7 +54,7 @@ function readLoad(query: string): Way {
   } catch {
     throw new Error(UNREAD);
   }
-  if (!record.trim()) throw new Error("This playtak link holds no game.");
+  if (!record.trim()) throw new Error("This playtak.com link holds no game.");
   return { way: "link", record };
 }
 
@@ -80,7 +78,7 @@ function readLink(link: string): Way {
 /** A playtak game's number. Throws an Error for a text that is none. */
 function readNumber(text: string): string {
   if (GAME_ID.test(text)) return text;
-  throw new Error("The number of a playtak game has 1 to 10 digits, and does not start with 0.");
+  throw new Error("The number of a playtak.com game has 1 to 10 digits, and does not start with 0.");
 }
 
 /** What the player gave. Throws an Error for a link that is not read, or a number that is not a game's. */
@@ -92,7 +90,7 @@ export function readWay(given: string): Way {
   const query = PLAYTAK_LOAD.exec(text)?.[1];
   if (query?.startsWith("?load=")) return readLoad(query.slice("?load=".length));
   if (PLAYTAK.test(text))
-    throw new Error("The site cannot read this playtak link. The link of a game looks like this: https://playtak.com/games/(number)/playtakviewer.");
+    throw new Error("The site cannot read this playtak.com link. The link of a game looks like this: https://playtak.com/games/(number)/playtakviewer.");
   if (PTN_NINJA.test(text)) return readLink(text);
   if (/^https?:\/\/\S+$/i.test(text)) throw new Error("The site reads links to games on playtak.com and PTN Ninja links only.");
   return { way: "pasted", record: text };
@@ -116,7 +114,7 @@ export function bringRecord(text: string, pasted: boolean): Brought {
  *  playtak's PTN does not have: the link back to the game takes it from there. The Error of a game that playtak does
  *  not have names the number only to a player who gave it, and the link to one who gave that (`linked`). */
 export async function playtakRecord(id: string, request: typeof fetch, linked: boolean): Promise<string> {
-  const failed = "The site could not get the game from playtak. Paste the PTN of the game, or try again later.";
+  const failed = "The site could not get the game from playtak.com. Paste the PTN of the game, or try again later.";
   let response: Response, record: string;
   try {
     response = await request(PLAYTAK_PATH + id, { signal: AbortSignal.timeout(20000) });
@@ -128,7 +126,7 @@ export async function playtakRecord(id: string, request: typeof fetch, linked: b
   // the site's own 404 page, which Cloudflare can give where it does not run the Function.
   const type = response.headers.get("Content-Type") ?? "";
   if (response.status === 404 && !/^text\/html\b/i.test(type))
-    throw new Error(`Playtak has no finished game ${linked ? "at this link" : `with the number ${id}`}.`);
+    throw new Error(`playtak.com has no finished game ${linked ? "at this link" : `with the number ${id}`}.`);
   if (!response.ok || !/^text\/plain\b/i.test(type)) throw new Error(failed);
   return /^\s*\[\s*PlayTakID\s/im.test(record) ? record : withTags(record, { PlayTakID: id });
 }

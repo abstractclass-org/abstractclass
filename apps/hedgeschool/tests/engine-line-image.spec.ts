@@ -1,14 +1,14 @@
-// The image of the engine's line (design 07, item 17), on Hedge School and on Cyanotype (CYANOTYPE_BASE_URL), in a
-// review from its stored results with the engine off. A right-click on an edge of the engine's line under the
-// candidates table opens a menu with the image's items: "Copy static", "Save static" and "Save animated". Each image
-// is of the line from the position on screen up to that edge: its file's name gives the start and the number of
-// edges, and the static image's caption gives the numbers before the first edge and after the last. The same edges,
-// played in the tree, give the same static image from the move menu, byte for byte. On a candidate's
+// The image of the engine's line (design 07, item 17), on Hedge School, on Cyanotype (CYANOTYPE_BASE_URL) and on
+// Mistak (MISTAK_BASE_URL), in a review from its stored results with the engine off. A right-click on an edge of the
+// engine's line under the candidates table opens a menu with the image's items: "Copy static", "Save static" and "Save
+// animated". Each image is of the line from the position on screen up to that edge: its file's name gives the start
+// and the number of edges, and the static image's caption gives the numbers before the first edge and after the last.
+// The same edges, played in the tree, give the same static image from the move menu, byte for byte. On a candidate's
 // row the menu gives the candidate's whole line. The click plays nothing. On a touch screen (390 x 844) a long press
 // on an edge or on a candidate's row opens the same menu, and its release plays no line and pins no candidate.
-// A Cyanotype case skips, with a message, when its preview has none of the engine's files. With LINE_IMAGE_DIR set,
-// the spec saves there a crop of each menu and the saved images, for a look. Run:
-// npx playwright test tests/engine-line-image.spec.ts --project=chromium.
+// A Cyanotype case skips, with a message, when its preview has none of the engine's files, and a Mistak case when
+// MISTAK_BASE_URL gives no preview. With LINE_IMAGE_DIR set, the spec saves there a crop of each menu and the saved
+// images, for a look. Run: npx playwright test tests/engine-line-image.spec.ts --project=chromium.
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -16,6 +16,7 @@ import { noReview, reviewTestGame } from "./cyanotype-review.ts";
 import { toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { openReviewFile } from "./review-file.ts";
+import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
@@ -24,8 +25,10 @@ const AT = 9, EDGES = 3;
 /** How long a long press holds (the menu opens after 700 ms), and how long a case waits after its release. */
 const HOLD_MS = 900, SETTLE_MS = 600;
 
-/** What a case needs of a site: how to open its review, the start of its images' names, and its word for a move. */
-type Site = { name: string; file: string; move: string; open: (page: Page) => Promise<void>; skipped?: (page: Page) => Promise<string> };
+/** What a case needs of a site: how to open its review, the start of its images' names, and its word for a move.
+ *  `at`: the position on screen, where the site's game needs another than AT. */
+type Site = { name: string; file: string; move: string; open: (page: Page) => Promise<void>;
+              skipped?: (page: Page) => Promise<string>; at?: number };
 const HEDGE_SCHOOL: Site = {
   name: "Hedge School", file: "hedge-school", move: "edge",
   open: page => openReviewFile(page, "tests/fixtures/hedgefund-review.json", { engine: { on: false }, consent: { games: "denied" } }),
@@ -36,6 +39,12 @@ const CYANOTYPE: Site = {
     await declineGames(page.context()); // the consent banner would cover the page (cyanotype-consent.ts)
     await reviewTestGame(page, {}, { on: false });
   },
+};
+const MISTAK_SITE: Site = {
+  name: "Mistak", file: "mistak", move: "move", skipped: async () => (MISTAK ? "" : NO_MISTAK),
+  // After move 9 of Mistak's test game, the first candidate has too few visits for a line (packages/analysis's
+  // model.ts, trustedLine). After move 4, its line holds 9 edges.
+  open: page => openMistakReview(page), at: 4,
 };
 
 /** The edges of the engine's line under the table. */
@@ -104,19 +113,20 @@ function keep(name: string, from: string) {
   copyFileSync(from, join(LOOK_DIR, name));
 }
 
-for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the image of the engine's line`, () => {
+for (const site of [HEDGE_SCHOOL, CYANOTYPE, MISTAK_SITE]) test.describe(`${site.name}: the image of the engine's line`, () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(5 * 60_000);
     const why = await site.skipped?.(page);
     test.skip(!!why, why);
   });
-  const name = (animated: boolean) => `${site.file}-after-${site.move}-${AT}-line-${EDGES}${animated ? "-animated.gif" : ".png"}`;
+  const at = site.at ?? AT;
+  const name = (animated: boolean) => `${site.file}-after-${site.move}-${at}-line-${EDGES}${animated ? "-animated.gif" : ".png"}`;
 
   test("a right-click on an edge of the engine's line saves the line's image, static and animated", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width: 1280, height: 900 });
     await site.open(page);
-    await toMove(page, AT);
+    await toMove(page, at);
     const edge = lineEdges(page).nth(EDGES - 1);
     await expect(edge).toBeVisible({ timeout: 60_000 });
     const stays = await unplayed(page);
@@ -143,7 +153,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the i
     const whole = await lineEdges(page).count();
     await firstRow(page).click({ button: "right" });
     const row = await downloaded(page, () => page.getByRole("menuitem", { name: "Save static" }).click());
-    expect.soft(row.name, "the row's image's name").toBe(`${site.file}-after-${site.move}-${AT}-line-${whole}.png`);
+    expect.soft(row.name, "the row's image's name").toBe(`${site.file}-after-${site.move}-${at}-line-${whole}.png`);
     await stays();
     // The same edges in the tree: a click on the edge plays them, along the game's moves or as a variation. Back at
     // the same position on screen, the move menu's image of the last of them is the same file, byte for byte, since
@@ -154,7 +164,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the i
     await edge.click();
     await expect.poll(() => hereKey(page), "the click plays the line").not.toBe(start);
     const end = await hereKey(page);
-    await toMove(page, AT);
+    await toMove(page, at);
     await page.locator(`.movelist .mv[data-path="${end}"]`).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Generate image" }).click();
     const tree = await downloaded(page, () => page.getByRole("menuitem", { name: "Save static" }).click());
@@ -166,7 +176,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the i
     test.use(PHONE);
     test("a long press on an edge of the engine's line or on a row opens the menu, and its release plays nothing", async ({ page }) => {
       await site.open(page);
-      await toMove(page, AT);
+      await toMove(page, at);
       await page.getByRole("tab", { name: "Analysis", exact: true }).tap();
       await page.mouse.move(1, 1); // a phone has no mouse pointer (move-list-touch.spec.ts)
       const edge = lineEdges(page).nth(EDGES - 1);

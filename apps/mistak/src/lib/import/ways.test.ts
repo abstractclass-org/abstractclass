@@ -55,7 +55,7 @@ test("a link to a playtak game is its number: more behind it or not, with or wit
 });
 
 test("another playtak link is refused with what a game's link looks like", async () => {
-  const form = "The site cannot read this playtak link. The link of a game looks like this: "
+  const form = "The site cannot read this playtak.com link. The link of a game looks like this: "
     + "https://playtak.com/games/(number)/playtakviewer.";
   for (const link of ["https://playtak.com", "playtak.com/", "https://playtak.com/ratings", "https://playtak.com/games",
                       "https://playtak.com/games/", "https://playtak.com/games/abc/playtakviewer",
@@ -81,8 +81,8 @@ test("a playtak link that holds its game is read with no request, as playtak's p
 });
 
 test("the refusals of a playtak link that holds its game: no game, an escape that is none, a record that is not taken", async () => {
-  assert.equal(await problem("https://playtak.com/?load="), "This playtak link holds no game.");
-  assert.equal(await problem("https://playtak.com/?load=%20"), "This playtak link holds no game.");
+  assert.equal(await problem("https://playtak.com/?load="), "This playtak.com link holds no game.");
+  assert.equal(await problem("https://playtak.com/?load=%20"), "This playtak.com link holds no game.");
   assert.equal(await problem("https://playtak.com/?load=%E0%A4%A"), "The site cannot read the game in this link.");
   assert.equal(await problem(`https://playtak.com/?load=${encodeURIComponent(PTN.replace('[Size "6"]', '[Size "8"]'))}`),
                "The engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size: 8.");
@@ -94,22 +94,22 @@ test("a record that has the PlayTakID tag keeps it", async () => {
 });
 
 test("a game that playtak does not have is named as the player gave it: by the link, or by the number", async () => {
-  const no = request(404, "{}", "application/json").fake, link = "Playtak has no finished game at this link.";
+  const no = request(404, "{}", "application/json").fake, link = "playtak.com has no finished game at this link.";
   assert.equal(await problem("https://playtak.com/games/123", no), link);
   assert.equal(await problem("https://playtak.com/games/123/playtakviewer", no), link);
-  assert.equal(await problem("123", no), "Playtak has no finished game with the number 123.");
+  assert.equal(await problem("123", no), "playtak.com has no finished game with the number 123.");
   await assert.rejects(bringPlaytak("123", no), { message: link }); // the import page's link
 });
 
 test("the number's refusals: none on playtak, no answer, a page in its place, a number that is not one", async () => {
-  assert.equal(await problem("123", request(404, "{}", "application/json").fake), "Playtak has no finished game with the number 123.");
-  const failed = "The site could not get the game from playtak. Paste the PTN of the game, or try again later.";
+  assert.equal(await problem("123", request(404, "{}", "application/json").fake), "playtak.com has no finished game with the number 123.");
+  const failed = "The site could not get the game from playtak.com. Paste the PTN of the game, or try again later.";
   assert.equal(await problem("123", request(502, "").fake), failed);
   for (const status of [200, 404]) // the site's own 404 page, where the Function does not run, says nothing of the game
     assert.equal(await problem("123", request(status, "<!doctype html>", "text/html; charset=utf-8").fake), failed);
   assert.equal(await problem("123", (async () => { throw new TypeError("no connection"); }) as unknown as typeof fetch), failed);
   for (const bad of ["012", "12345678901"])
-    assert.equal(await problem(bad), "The number of a playtak game has 1 to 10 digits, and does not start with 0.");
+    assert.equal(await problem(bad), "The number of a playtak.com game has 1 to 10 digits, and does not start with 0.");
 });
 
 test("a fetched game is refused as pasted PTN is, without a line in a text that the player did not see", async () => {
@@ -200,6 +200,6 @@ test("the links back: the game's page on playtak by its tag, and the record in P
 test("an address's number is a number only, and its record is a record only", async () => {
   assert.equal((await bringPlaytak("123", request(200, PTN).fake)).game.tags.PlayTakID, "123");
   for (const bad of ["", "abc", "1/2", "../x", PTN])
-    await assert.rejects(bringPlaytak(bad, none), /The number of a playtak game/);
+    await assert.rejects(bringPlaytak(bad, none), /The number of a playtak\.com game/);
   assert.throws(() => bringRecord("123", true));
 });

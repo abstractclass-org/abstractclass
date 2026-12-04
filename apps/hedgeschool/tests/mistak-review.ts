@@ -1,0 +1,110 @@
+// Mistak's review (its design 34, "The review") for the browser tests, on its preview (MISTAK_BASE_URL): the stored
+// review of the 5x5 test game (apps/mistak/src/lib/review/fixtures/test-game.ptn, 15 plies), reviewed with the
+// engine's test network on the CPU and exported as a review file (tests/fixtures/mistak-review.json), with a variation
+// of two plies at Black's ply 14. The tests load it in the Review tab with the engine off, so nothing searches: the
+// review shows the file's results.
+import { readFileSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
+import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { keepBefore } from "./keep-before.ts";
+import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+
+export const MISTAK = process.env.MISTAK_BASE_URL;
+export const NO_MISTAK = "MISTAK_BASE_URL gives no Mistak preview";
+/** The stored review, and the test game's record as the site keeps it. */
+export const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
+export const TEST_GAME = "../mistak/src/lib/review/fixtures/test-game.ptn";
+
+/** An address on Mistak's preview. */
+export const atMistak = (path: string) => new URL(path, MISTAK).href;
+
+/** The stored review: its record, its variations, what the review ran with, and its results. */
+export interface StoredReview {
+  format: string;
+  record: string;
+  branches: unknown;
+  review: { module: string; model: string; network: string; visits: number; search: string };
+  analyses: [string, unknown][];
+}
+export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
+
+/** Whether checkStored has passed: the preview and the stored review do not change while the tests run. */
+let storedChecked = false;
+
+/** Fails when the preview's engine is not the one that made the stored review: its network's file and its search. */
+async function checkStored(page: Page) {
+  if (storedChecked) return;
+  const { review } = readMistakReview();
+  const manifest: Manifest = await page.request.get(atMistak("/engine/manifest.json")).then(r => r.json());
+  if (modelOf(manifest, review.network)?.sha256 !== review.model || moduleOf(manifest)?.search !== review.search)
+    throw new Error(`${MISTAK_REVIEW} holds the results of the search ${review.search} with the network ` +
+      `${review.network}, and Mistak's preview serves another engine: review the test game again and export it`);
+  storedChecked = true;
+}
+
+/** Opens a review file in Mistak's Review tab (MISTAK_BASE_URL's /review) and waits until the review is done: by
+ *  default the stored review, tests/fixtures/mistak-review.json (its test game, 15 moves, with its results). The
+ *  settings: the engine off and the GPU off (keepEngineOff), so the page shows the file's results and searches
+ *  nothing. It first checks that the preview serves the file's search and network (checkStored). Each page that opens
+ *  next in `page` counts what it asks of the engine's workers (expectNoSearch). Other specs use it too
+ *  (abscls-vgrk). */
+export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW) {
+  await checkStored(page);
+  await keepEngineOff(page);
+  await page.goto(atMistak("/review"));
+  await loadReviewFile(page, file);
+  await page.waitForURL(/#game=/, { timeout: 60_000 });
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
+}
+
+/** Keeps Mistak's engine off (the GPU off too) before each load of the page, and counts what each page asks of the
+ *  engine's workers (expectNoSearch). */
+export async function keepEngineOff(page: Page) {
+  await page.addInitScript(countEngineWork);
+  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+}
+
+/** The move list once it holds still: each move's text and title. */
+export async function moveList(page: Page): Promise<string[]> {
+  let list = "";
+  await expect.poll(async () => {
+    const now = JSON.stringify(await page.locator("button[data-path]").evaluateAll(buttons =>
+      buttons.map(b => `${b.textContent?.trim()} | ${b.getAttribute("title") ?? ""}`)));
+    const still = now === list && now !== "[]";
+    list = now;
+    return still;
+  }, { intervals: [1_000], timeout: 60_000 }).toBe(true);
+  return JSON.parse(list) as string[];
+}
+
+/** Chooses the entry `entry` of the page's first Export menu, and answers the file that it saves: its name and text. */
+export async function savedExport(page: Page, entry: RegExp): Promise<{ name: string; text: string }> {
+  await page.getByRole("button", { name: "Export" }).first().click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: entry }).click()]);
+  return { name: file.suggestedFilename(), text: readFileSync((await file.path())!, "utf8") };
+}
+
+/** What a page asks of the engine's workers since it opened: every message, and the searches among them. */
+type EngineWork = { messages: number; searches: number };
+/** Counts what the page asks of the engine's workers. A search is a message `search`, or a `call` whose request is an
+ *  analysis (packages/engine/src/client.ts, analyse). As cyanotype-review.ts counts it. */
+function countEngineWork() {
+  const work: EngineWork = { messages: 0, searches: 0 };
+  (window as unknown as { engineWork: EngineWork }).engineWork = work;
+  const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+    const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string } };
+    work.messages++;
+    if (type === "search" || (type === "call" && request?.id === "a")) work.searches++;
+    post.apply(this, args);
+  };
+}
+/** Fails when the page asked the engine for a search since it opened, or when the count saw no message to the
+ *  engine's workers (then the count does not work). */
+export async function expectNoSearch(page: Page) {
+  const work = await page.evaluate(() => (window as unknown as { engineWork?: EngineWork }).engineWork);
+  expect(work?.messages ?? 0, "the messages to the engine's workers that the count saw").toBeGreaterThan(0);
+  expect(work?.searches, "the searches that the page asked of the engine").toBe(0);
+}

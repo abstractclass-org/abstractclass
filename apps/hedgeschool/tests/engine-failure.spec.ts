@@ -1,7 +1,9 @@
-// The engine's failure on each page that runs it, on both sites: Practice, the Board editor, the review and the Analysis
-// board, and Hedge School's Openings. Each page shows the site's line (engineLine in packages/site, UNMADE_LINE in packages/practice): what failed,
-// then what the player can do. The error's message is the code's: it goes into the error report only, and the page
-// never shows it. The engine's worker fails one request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
+// The engine's failure on each page that runs it, on each site: Practice, the Board editor, the review and the Analysis
+// board, and Hedge School's Openings. Mistak (MISTAK_BASE_URL) has the review and the Analysis board only: its Practice
+// and its Board editor wait for abscls-shfz.18.22 and abscls-shfz.18.20. Each page shows the site's line (engineLine
+// in packages/site, UNMADE_LINE in packages/practice): what failed, then what the player can do. The error's message
+// is the code's: it goes into the error report only, and the page never shows it. The engine's worker fails one
+// request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -11,14 +13,17 @@ import { loadReviewFile } from "./review-file.ts";
 import { chooseReviewFile, keepSettings, LITE } from "./cyanotype-review.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
+const MISTAK = process.env.MISTAK_BASE_URL;
 
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, engine: "The engine", key: PRACTICE_GAME_KEY,
     engineKey: ENGINE_KEY },
   { site: "Cyanotype", base: () => CYANOTYPE!, engine: "StampDuty", key: "cyanotype:practice-game:1",
     engineKey: CYANOTYPE_ENGINE_KEY },
+  { site: "Mistak", base: () => MISTAK!, engine: "Takumi", key: "", engineKey: MISTAK_ENGINE_KEY },
 ];
 
 const UNSTARTED = (engine: string) => `${engine} did not start. Load the page again.`;
@@ -52,6 +57,7 @@ lookLikeAVisitor();
 for (const { site, base, engine, key, engineKey } of SITES) {
   test.describe(site, () => {
     test.skip(site === "Cyanotype" && CYANOTYPE === undefined, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+    test.skip(site === "Mistak" && MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
     let sent: Sent[];
     let page: Page;
     test.beforeEach(async ({ context }) => {
@@ -63,7 +69,8 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off" });
     });
 
-    test("Practice's rules engine that does not start: the line, one report, and a new load plays", async () => {
+    // Practice and the Board editor: not on Mistak yet.
+    if (site !== "Mistak") test("Practice's rules engine that does not start: the line, one report, and a new load plays", async () => {
       await failOnce(page, "init");
       await page.goto(new URL("/practice", base()).href);
       await shows(page, UNSTARTED(engine));
@@ -77,7 +84,7 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       expect(reports(await allEvents(page, base(), sent), "practice")).toEqual(["$exception", "engine_error"]);
     });
 
-    test("a kept game that the page cannot make: the settings card's line, one report, and a new game", async () => {
+    if (site !== "Mistak") test("a kept game that the page cannot make: the settings card's line, one report, and a new game", async () => {
       const manifest = await page.request.get(new URL("/engine/manifest.json", base()).href).then(r => r.json());
       const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
       // A game kept with a field that the site's code cannot read: the page resumes it at each load
@@ -96,7 +103,7 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       await expect(page.getByRole("button", { name: "Play as Blue" })).toHaveCount(0, { timeout: 60_000 });
     });
 
-    test("the Board editor's engine that does not start: the line and one report", async () => {
+    if (site !== "Mistak") test("the Board editor's engine that does not start: the line and one report", async () => {
       await failOnce(page, "init");
       await page.goto(new URL("/editor", base()).href);
       await shows(page, UNSTARTED(engine));
@@ -137,6 +144,9 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       if (site === "Hedge School") {
         await page.goto(new URL("/review", base()).href);
         await loadReviewFile(page, "tests/fixtures/hedgefund-review.json");
+      } else if (site === "Mistak") {
+        await page.goto(new URL("/review", base()).href);
+        await loadReviewFile(page, "tests/fixtures/mistak-review.json");
       } else {
         await keepSettings(page, { on: false, ...LITE }, {});
         await chooseReviewFile(page, "tests/fixtures/cyanotype-review.json");

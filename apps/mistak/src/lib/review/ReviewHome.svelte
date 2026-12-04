@@ -6,11 +6,13 @@
   // engine's rules check the game, then the tab keeps it and opens its review (game/import.ts). A game that the site
   // does not take shows why under the box, and the text stays, so that the player can correct it. The box's border is
   // then red and the reason is in the text's own colour. A review opens on a game the player brought: there is no
-  // sample game. Mistak has no Analysis board yet, so every file goes to the review file's reader. The tab counts its
+  // sample game. An analysis file dropped here goes to the Analysis board, as on Hedge School. The tab counts its
   // events as Hedge School's does (its design 17): the games kept, a delete and a delete stopped, an import and its
   // failure by its source, a review file loaded, a file that cannot load, and the exports. The heading and its line
   // invite: plain web writing. The form's texts are followed: strict Simplified Technical English.
   import { untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import GameList, { type GameRow } from "@abstractclass/review/GameList.svelte";
   import type { ExportKind } from "@abstractclass/review/exports.ts";
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
@@ -23,6 +25,7 @@
   import { deleteGame, lastReview, listGames, reviewAgainWhy, reviewCovers, reviewMark,
            type StoredGame } from "#lib/game/store.ts";
   import { loadReviewFile } from "#lib/game/reviewFile.ts";
+  import { fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
   import { loadEngine, settingsFor } from "#lib/analysis/engineSettings.ts";
   import { bringGame, readWay, type Brought, type Way } from "#lib/import/ways.ts";
   import { checkRecord } from "./recordCheck.ts";
@@ -117,11 +120,14 @@
     location.assign(`/review#game=${id}`); // the review loads it (hashchange)
   }
 
-  // A review file (Hedge School's design 13), chosen or dropped on the page: kept and reviewed.
+  // Files (Hedge School's designs 13 and 21), chosen or dropped on the page: a review file is kept and reviewed, and an
+  // analysis file goes to the Analysis board, its results kept here.
   let fileProblem = $state("");
   let loadingFile = $state(false);
   let dragging = $state(false);
   let fileInput = $state<HTMLInputElement>();
+  // An analysis file of several networks, or of a network that the site no longer ships: the player chooses one first.
+  const networkChoice = new NetworkChoice();
 
   /** A game's export, as on the review page. */
   async function exportGame(id: string, record: string, kind: ExportKind) {
@@ -132,11 +138,11 @@
     if (!file) return;
     fileProblem = "";
     loadingFile = true;
-    fileProblem = (await loadReviewTabFile(file, SITE_NAME, () => "review", {
-      open: async () => null, // no analysis file: the review file's reader says what is wrong with it
-      go: async () => {},
-      review: async content => {
-        const { id, file } = await loadReviewFile(content, await manifestLoad);
+    fileProblem = (await loadReviewTabFile(file, SITE_NAME, fileKind, {
+      open: async text => openAnalysisFile(text, await manifestLoad, networkChoice.ask),
+      go: goto,
+      review: async text => {
+        const { id, file } = await loadReviewFile(text, await manifestLoad);
         trackLoad("review_file", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
@@ -238,3 +244,5 @@
 
 <!-- With a script, the footer waits for the list of games, which comes above it. With no script, it shows. -->
 <div class={[!read && "invisible noscript:visible"]}><SiteFooter /></div>
+
+<ChooseNetwork choice={networkChoice} />
