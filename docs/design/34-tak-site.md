@@ -488,6 +488,10 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   yet, a game from a set-up position (the page keeps no TPS, only the word "load" in its move list: the player pastes
   the PTN or the link that loaded the game in the Review tab), and a game of playtak's history (`/games/<number>`,
   a page that the Review tab takes by its address).
+- **The bookmarklet's messages** show in the browser's own box, from a new frame's `alert`. playtak's page declares
+  its own global `alert(type, msg)`, which takes the place of the browser's and shows a banner of the page: a message
+  given to it is lost (design 11, "The bookmarklet's messages show in the browser's own box"). The userscript shows its
+  messages above its button, in its own shadow root.
 - **The button** is on a line of its own, at the middle, under the row of buttons under the move list, which step
   through the moves. That row fills the panel, so a button at its end goes to the next line at some widths: a line of
   its own puts the button in one place at every width. It shows only while the move list has a row. The tools page is
@@ -500,9 +504,11 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
 - **The tests** read saved pages that hold games written by hand, never a playtak game (item 14). The saved pages are
   written by hand in the client's state shape (`apps/hedgeschool/tests/fixtures/playtak-*.html`), not saved from the
   client: a saved copy of the client's page carries its code, and keeps none of its state (`gameData` lives only in
-  the running page). The browser test serves them at playtak.com's address through Playwright's routes, and the
-  browser resolves no address of playtak. A check that is not in the repository ran the tools on `playtak-ui`'s own
-  client, from a clone, with no request out of the browser. It loaded the same two games through the client's Load
+  the running page). Like the client's page, they declare a global `alert(kind, text)` of their own, which shows a
+  banner and loses a message given to it alone. The browser test serves them at playtak.com's address through
+  Playwright's routes, and the browser resolves no address of playtak. It checks each message of the bookmarklet
+  there. A check that is not in the repository ran the tools on `playtak-ui`'s own client, from a clone, with no
+  request out of the browser. It loaded the same two games through the client's Load
   box, on its 2D board (the 3D board needs WebGL). The client's move list, names and row of buttons were as the saved
   pages hold them, and it showed that the button does not fit at the end of the row.
 

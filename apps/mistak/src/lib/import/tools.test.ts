@@ -2,11 +2,12 @@
 // that the code they carry as text parses, and what the bookmarklet's code does on a playtak page that this test makes
 // from two games written by hand (a finished game, and one in progress), with made-up players: the import page's hash
 // that it sends, as the import page reads it (@abstractclass/import's importHash.ts), the record that Mistak takes from
-// it, and the messages for a page with no game. The browser test on saved pages is
-// apps/hedgeschool/tests/mistak-tools.spec.ts. Run: npm test.
+// it, and the messages for a page with no game, which reach the player although playtak's page replaces `alert` with
+// its own. The browser test on saved pages is apps/hedgeschool/tests/mistak-tools.spec.ts. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
+import { messageFrames } from "@abstractclass/import/messageFrames.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
 import { parseRecord, writeRecord } from "#lib/game/record.ts";
 import { SITE_COPYRIGHT } from "#lib/site.ts";
@@ -56,9 +57,10 @@ test("the code that the userscript and the bookmarklet carry parses, with the si
  *  the players' names. `null` for a part that the page lacks. */
 interface Page { data: object | null; rows: string[][] | null; names?: [string, string]; path?: string }
 
-/** Runs the bookmarklet's code on `page`: what it alerts, and the address that it opens. */
+/** Runs the bookmarklet's code on `page`: the messages that the player sees, and the address that it opens. */
 function click({ data, rows, names = ["alder_test", "birch_test"], path = "/" }: Page) {
   const done: { alerts: string[]; opened: string[] } = { alerts: [], opened: [] };
+  const frames = messageFrames(done.alerts);
   const element = (text: string) => ({ textContent: text });
   const list = rows && {
     querySelectorAll: (selector: string) => {
@@ -70,16 +72,22 @@ function click({ data, rows, names = ["alder_test", "birch_test"], path = "/" }:
     gameData: data ?? undefined,
     document: {
       currentScript: { src: `${ORIGIN}/bookmarklet.js?bookmark=1` },
+      createElement: frames.createElement, documentElement: frames.documentElement,
       querySelector: (selector: string) => (selector === "#moveslist" ? list
         : selector === ".player1-name" ? element(names[0]) : selector === ".player2-name" ? element(names[1]) : null),
     },
     location: { hostname: "playtak.com", origin: "https://playtak.com", pathname: path },
-    alert: (text: string) => done.alerts.push(text),
+    // The page's own `alert`, in the form that playtak's page gives it: a function of the page's script, which shows a
+    // banner of the page and takes a type and a text. A message given to it as its one argument is lost: the player
+    // sees the banner's old text. So the bookmarklet must not call it.
+    alert: (type: string, text?: string) =>
+      assert.fail(`the page's alert(${JSON.stringify(type)}, ${JSON.stringify(text)})`),
     window: { open: (url: string) => { done.opened.push(url); return {}; } },
   };
   Object.assign(globalThis, stubs);
   try {
     new Function(bookmarkletScript())();
+    assert.equal(frames.frames.size, 0); // the frame of a message goes once the player closes it
   } finally {
     for (const name of Object.keys(stubs)) delete (globalThis as Record<string, unknown>)[name];
   }

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import data from "../board/fixtures.json" with { type: "json" };
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
+import { messageFrames } from "@abstractclass/import/messageFrames.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
 import { LOGO, svgElement } from "#lib/brand/logo.ts";
 import { parseRecord } from "./record.ts";
@@ -49,18 +50,19 @@ test("the code that the userscript and the bookmarklet carry parses, with the si
 });
 
 /** Runs the bookmarklet's code on a strategyjam.org page whose stage holds `props`, with the replay slider at
- *  `slider`: what it alerts, and the address that it opens. */
+ *  `slider`: the messages that the player sees, and the address that it opens. */
 function click(props: object | null, slider?: string) {
   const done: { alerts: string[]; opened: string[] } = { alerts: [], opened: [] };
+  const frames = messageFrames(done.alerts);
   const fiber = props && { return: { return: null, alternate: null, memoizedProps: props }, alternate: null, memoizedProps: {} };
   Object.assign(globalThis, {
     document: {
       currentScript: { src: `${ORIGIN}/bookmarklet.js?bookmark=1` },
+      createElement: frames.createElement, documentElement: frames.documentElement,
       querySelector: (selector: string) => (selector === ".stage" ? fiber && { "__reactFiber$z": fiber }
         : selector === "input.replay-slider" && slider !== undefined ? { value: slider } : null),
     },
     location: { hostname: "strategyjam.org", origin: "https://strategyjam.org", pathname: "/blueprints/game/k3x9q" },
-    alert: (text: string) => done.alerts.push(text),
     window: { open: (url: string) => { done.opened.push(url); return {}; } },
   });
   new Function(bookmarkletScript())();

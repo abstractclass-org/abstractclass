@@ -4,7 +4,9 @@
 // address, and the browser resolves no address of playtak (playwright.config.ts), so nothing goes to playtak. The
 // bookmarklet from the tools page and the userscript from /mistak.user.js run on the page, with Tampermonkey's
 // functions as stubs, and Mistak's import page shows the game that each opens, with the choice of the review or the
-// Analysis board. The board opens at the position that the playtak page showed. Run, with MISTAK_BASE_URL:
+// Analysis board. The board opens at the position that the playtak page showed. Each message of the bookmarklet shows
+// in the browser's own box, although the saved page, as playtak's own, replaces `alert` with a function that loses
+// it. Run, with MISTAK_BASE_URL:
 // npm run test:layout -- tests/mistak-tools.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -113,19 +115,52 @@ for (const game of GAMES) {
   });
 }
 
-test("a playtak game with no move yet: the bookmarklet says why, and opens nothing", async ({ page }) => {
-  const content = await bookmarkletCode(page);
-  await openSaved(page, "finished");
-  await page.evaluate(() => { document.querySelector("#moveslist")!.replaceChildren(); });
-  const said = page.waitForEvent("dialog");
-  let opened = false;
-  page.on("popup", () => { opened = true; });
-  await page.addScriptTag({ content });
-  const dialog = await said;
-  expect(dialog.message()).toMatch(/^Mistak: this game has no moves yet\./);
-  await dialog.dismiss();
-  expect(opened).toBe(false);
-});
+// Each message of the bookmarklet, with what makes it: the saved page that the test changes, and the message's start.
+// The loader's message comes when the site's script cannot load. A reading's error is a fault in the record's writer,
+// which this test makes: the writer is the page code's one user of `replaceAll`.
+const MESSAGES: { name: string; change: (page: Page) => Promise<unknown>; message: RegExp }[] = [
+  { name: "a page with no game", message: /^Mistak: this page shows no game that Mistak can read\./,
+    change: page => page.evaluate(() => document.querySelector("#moveslist")!.remove()) },
+  { name: "a game with no move yet", message: /^Mistak: this game has no moves yet\./,
+    change: page => page.evaluate(() => document.querySelector("#moveslist")!.replaceChildren()) },
+  { name: "a game from a set-up position", message: /^Mistak: this game starts from a set-up position\./,
+    change: page => page.evaluate(() => (0, eval)("gameData.move_start = 3")) },
+  { name: "a game of playtak's history", message: /^Mistak: this page is a game from the history of playtak\.com\./,
+    change: page => page.evaluate(() => {
+      history.replaceState(null, "", "/games/123");
+      document.querySelector("#moveslist")!.remove();
+    }) },
+  { name: "a reading's error", message: /^Mistak: a fault that the test makes$/,
+    change: page => page.evaluate(() => {
+      String.prototype.replaceAll = () => { throw new Error("a fault that the test makes"); };
+    }) },
+  { name: "the loader's message",
+    message: /^Mistak: the bookmarklet could not load its code from http:\/\/[^ ]+\. Check/,
+    change: page => page.route(/\/bookmarklet\.js\?bookmark=/, route => route.abort()) },
+];
+
+for (const { name, change, message } of MESSAGES) {
+  test(`${name}: the bookmarklet's message shows in the browser's box, not by the page's alert, and opens nothing`,
+       async ({ page }) => {
+    const content = await bookmarkletCode(page);
+    await openSaved(page, "finished");
+    await change(page);
+    let opened = false;
+    page.on("popup", () => { opened = true; });
+    const said = page.waitForEvent("dialog", { timeout: 15_000 });
+    const added = page.addScriptTag({ content });
+    const dialog = await said;
+    expect(dialog.type()).toBe("alert");
+    expect(dialog.message()).toMatch(message);
+    await dialog.dismiss();
+    await added;
+    // The page's own alert took no call, so its banner did not show, and the message's frame went with the box.
+    expect(await page.evaluate(() => (0, eval)("alertCalls") as number)).toBe(0);
+    await expect(page.locator("#page-banner")).toBeHidden();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    expect(opened).toBe(false);
+  });
+}
 
 test("the tools page: the bookmark, the userscript, and the way to it from the header", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

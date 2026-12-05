@@ -213,6 +213,23 @@ playtak's pages").
   - **The request** carries no game. By default the browser names only the game site's origin as the page that made
     it. The privacy page does not describe this request. It names the IP address and the browser that Cloudflare
     receives with each request, but not the page that made a request.
+- **The bookmarklet's messages show in the browser's own box,** from the `alert` of a new, hidden frame's window
+  (`say` in `bookmarklet.ts`), not from the page's `alert`. This applies to the loader's message, each message of the
+  page code and a reading's error.
+  - **Why not the page's `alert`:** a game site's page can replace it with a function of its own, and then the message
+    is lost. playtak.com's page declares `alert(type, msg)`, which shows a banner of the page. Given the message alone,
+    it puts the message in the banner's class and shows the banner's old text. A new frame's window has its own
+    `alert`, which no script of the page changed. The frame has no address, so it has the page's origin, and the
+    browser lets it show the box. A frame from another origin cannot show one.
+  - **Why not a note in the page,** as the userscript's (`userscript.ts`, in its own shadow root): the box stays until
+    the player closes it, and the page reloads only after that (meaf.us). A note would go with the page. A note in the
+    loader would also make the bookmark much longer. The box has the same form on the three sites.
+  - **The loader changed, and `BOOKMARK_VERSION` did not.** meaf.us and strategyjam.org keep the browser's `alert`, so
+    an older Hedge School or Cyanotype bookmark loses no message. Mistak's bookmark was not public before the change.
+    A new version would ask each player to drag the bookmarklet to the bar again, for no gain.
+  - **The tests:** the unit tests' pages replace `alert` with a function that fails when it is called. The frames of
+    their pages keep the messages (`packages/import/src/messageFrames.ts`). Mistak's browser test runs each message on
+    a saved playtak page that declares its own `alert(kind, text)` (design 34, "The tools for playtak's pages").
 - **Each tool says what it is,** with each game (`packages/import/src/importHash.ts`):
   `#tool=…&v=…&site=…&at=…&record=…` after the import page's address. The bookmarklet sends its loader's version
   (`BOOKMARK_VERSION`), and the userscript a hash of the files that make its code (the build's `__USERSCRIPT_CODE__`,

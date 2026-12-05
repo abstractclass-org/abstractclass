@@ -15,9 +15,11 @@
   .optlist { text-align: center; }
   .curmove { background: #666; }
   .navitem { width: 26px; height: 36px; margin: 0 5px; padding: 0; vertical-align: middle; }
+  #page-banner { position: fixed; top: 0; left: 0; right: 0; padding: 8px; background: #a33; }
 </style>
 </head>
 <body>
+<div id="page-banner" class="banner" hidden><span id="page-banner-text">An earlier message of the page.</span></div>
 <div id="board"></div>
 <div id="rmenu">
   <p><span class="player1-name">alder_test</span> against <span class="player2-name">birch_test</span></p>
@@ -38,6 +40,18 @@
   </div>
 </div>
 <script>
+  // The page's own message, under the name alert, as playtak's web client declares one in its main script: a classic
+  // script's function declaration takes the place of window.alert. It takes a kind and a text, and shows its banner.
+  // Called with one argument, as alert(text), it shows the banner's earlier text, and the kind (the text) goes into
+  // the banner's class: the text is lost. alertCalls counts its calls.
+  var alertCalls = 0;
+  function alert(kind, text) {
+    alertCalls++;
+    const banner = document.getElementById("page-banner");
+    banner.className = "banner banner-" + kind;
+    if (text !== undefined) document.getElementById("page-banner-text").textContent = text;
+    banner.hidden = false;
+  }
   let gameData = { id: 999999902, size: 6, komi: 5, pieces: 30, capstones: 1, opening: "swap", result: "",
                    observing: false, is_scratch: false, is_game_end: false, move_count: 9, move_start: 0, move_shown: 6 };
 </script>
