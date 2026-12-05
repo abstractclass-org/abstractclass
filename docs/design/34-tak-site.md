@@ -990,11 +990,12 @@ This document is the plan. The engine's plan is in the engine repository's `game
   once without PostHog's key, and its step `mistak-no-posthog` checks that build. With ticket 10, `error-reports` has
   Mistak's engine that fails to load and its search worker that fails, `site-failure` its image that the browser does
   not make and its export that the clipboard refuses, and `analytics` its import events. `analytics` also checks that
-  Mistak asks for no consent: it shows no consent banner and no choices. With abscls-shfz.18.40, `engine-failure` has
-  the engine notices of Mistak's review and Analysis board, and `engine-line-image` the image of the engine's line in
-  Mistak's review, after move 4: after move 9, the other sites' position, the test game's first candidate has too few
-  visits for a line. Not on Mistak yet: the engine notices of Practice and the Board editor, and `site-failure`'s
-  removal of a practice game (Practice, ticket 21), and the home page's replay, which Mistak does not have yet.
+  Mistak asks for no consent, since it stores no practice games: it shows no consent banner and no choices, and sets
+  no cookie. With abscls-shfz.18.40, `engine-failure` has the engine notices of Mistak's review and Analysis board, and
+  `engine-line-image` the image of the engine's line in Mistak's review, after move 4: after move 9, the other sites'
+  position, the test game's first candidate has too few visits for a line. Not on Mistak yet, each with the ticket
+  that it waits for: the engine notices of Practice (ticket 21) and of the board editor (ticket 19), `site-failure`'s
+  removal of a practice game (ticket 21), and the home page's replay (ticket 17, the trained network).
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
   `/bookmarklet.js`, `/mistak.user.js` and `/mistak.meta.js`, and `src/routes/tools` is the tools page. The import
@@ -1056,8 +1057,11 @@ This document is the plan. The engine's plan is in the engine repository's `game
     each theme, in the review and on the Analysis board.
   - The removal of earlier results reads each stored game with its start (`src/lib/game/store.ts`, readGames), as
     the results' keys name it. Before, it read no start, so no result matched a game's line: the removal took the
-    results that a review snapshot reads, and the snapshot showed the game's first and last moves with no label.
-    This bug was on main. The review snapshot's case in `mistak-review-file.spec.ts` checks it.
+    results that a review snapshot reads. The site's start runs the removal when the page is idle, so the bug showed
+    in two forms. When the removal ran as the snapshot opened, the game's first and last moves showed "Not analyzed
+    yet". When it ran before a new load, the snapshot did not open: the review started again. This bug was on main.
+    The review snapshot's case in `mistak-review-file.spec.ts` checks both forms: it compares the move list as the
+    file opens it, then it runs the removal and loads the snapshot again.
   - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
     19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record
     in PTN with the links to ptn.ninja (ticket 11).

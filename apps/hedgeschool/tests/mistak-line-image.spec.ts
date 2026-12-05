@@ -8,7 +8,7 @@
 // MISTAK_BASE_URL.
 import { expectThemedImages, type ImageChecks } from "./line-image.ts";
 import { expect, test } from "./page-log.ts";
-import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
+import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
 
 /** Where the board's colour shows in Mistak's image: the middle of b5, which neither line here reaches. The board
  *  starts after the rows' numbers, so the default place, the image's top left corner, is outside it. */
@@ -32,8 +32,7 @@ test("a review's images follow the theme that the page shows", async ({ page }) 
 test("the Analysis board's images follow the theme that the page shows", async ({ page }) => {
   test.setTimeout(240_000);
   await keepEngineOff(page);
-  const record = '[Size "5"]\n\n1. a1 e5\n2. c3 *\n';
-  await page.goto(atMistak(`/analysis#${new URLSearchParams({ record, at: "0" })}`));
+  await page.goto(atMistak(`/analysis#${new URLSearchParams({ record: THREE_MOVES, at: "0" })}`));
   await expect(page.locator(".movelist .mv[data-path]")).toHaveCount(3, { timeout: 120_000 });
   // The line of the record's 3 moves
   await expectThemedImages(page, "mistak-analysis", 2, { boardAt: BOARD_AT, name: "mistak-start-line-3.png" });

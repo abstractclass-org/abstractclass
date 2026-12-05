@@ -1,8 +1,8 @@
 // Mistak's review (its design 34, "The review") for the browser tests, on its preview (MISTAK_BASE_URL): the stored
-// review of the 5x5 test game (apps/mistak/src/lib/review/fixtures/test-game.ptn, 15 plies), reviewed with the
+// review of the 5x5 test game (apps/mistak/src/lib/review/fixtures/test-game.ptn, 15 moves), reviewed with the
 // engine's test network on the CPU and exported as a review file (tests/fixtures/mistak-review.json), with a variation
-// of two plies at Black's ply 14. The tests load it in the Review tab with the engine off, so nothing searches: the
-// review shows the file's results.
+// of two moves at the game's 14th move, Black's. The tests load it in the Review tab with the engine off, so nothing
+// searches: the review shows the file's results.
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
@@ -19,12 +19,14 @@ export const TEST_GAME = "../mistak/src/lib/review/fixtures/test-game.ptn";
 /** An address on Mistak's preview. */
 export const atMistak = (path: string) => new URL(path, MISTAK).href;
 
+/** A record of three moves for the Analysis board, on the 5x5 board. */
+export const THREE_MOVES = '[Size "5"]\n\n1. a1 e5\n2. c3 *\n';
+
 /** The stored review: its record, its variations, what the review ran with, and its results. */
 export interface StoredReview {
-  format: string;
   record: string;
   branches: unknown;
-  review: { module: string; model: string; network: string; visits: number; search: string };
+  review: { model: string; network: string; visits: number; search: string };
   analyses: [string, unknown][];
 }
 export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
@@ -79,10 +81,15 @@ export async function moveList(page: Page): Promise<string[]> {
   return JSON.parse(list) as string[];
 }
 
+/** Chooses the entry `entry` of the page's first Export menu. */
+export async function choose(page: Page, entry: RegExp) {
+  await page.getByRole("button", { name: "Export" }).first().click();
+  await page.getByRole("menuitem", { name: entry }).click();
+}
+
 /** Chooses the entry `entry` of the page's first Export menu, and answers the file that it saves: its name and text. */
 export async function savedExport(page: Page, entry: RegExp): Promise<{ name: string; text: string }> {
-  await page.getByRole("button", { name: "Export" }).first().click();
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: entry }).click()]);
+  const [file] = await Promise.all([page.waitForEvent("download"), choose(page, entry)]);
   return { name: file.suggestedFilename(), text: readFileSync((await file.path())!, "utf8") };
 }
 

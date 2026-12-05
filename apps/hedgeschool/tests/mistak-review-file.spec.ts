@@ -6,8 +6,8 @@
 //   and goes into the review file that the review exports. That file opens the review in a new browser, with the
 //   variation, and with no search.
 // - The review snapshot: a review file of an earlier engine (review-file.ts, earlierReview) opens as it was, from the
-//   stored results alone, with the move list of the review. A file of an earlier engine, loaded after the site's review
-//   of the same game, opens the site's review, with no review snapshot.
+//   stored results alone, with the move list of the review, also after the removal of earlier results. A file of an
+//   earlier engine, loaded after the site's review of the same game, opens the site's review, with no review snapshot.
 // - The exports: on the Analysis board, the link copied and the analysis file saved, which the Review tab opens on the
 //   Analysis board, and a review file refused with the board's notice. In the review, the link copied, with the note on
 //   its length, which opens the shared review's intro. The annotated record waits for abscls-shfz.18.13.
@@ -15,27 +15,37 @@
 // npx playwright test tests/mistak-review-file.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
+import { EARLIER_MARK, engineFiles } from "../../../packages/analysis/src/cache.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, atMistak, expectNoSearch, keepEngineOff, moveList,
-         openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch, keepEngineOff,
+         moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
-/** A record of three moves for the Analysis board, on the 5x5 board. */
-const THREE_MOVES = '[Size "5"]\n\n1. a1 e5\n2. c3 *\n';
 /** The moves in the move list, the variations' too (a variation's move has no class `mv`). */
 const listed = (page: Page) => page.locator(".movelist [data-path]");
 /** The clipboard's text. Windows' clipboard gives each line end back as CR LF. */
 const clipboard = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
-/** Chooses the entry `entry` of the page's first Export menu. */
-async function choose(page: Page, entry: RegExp) {
-  await page.getByRole("button", { name: "Export" }).first().click();
-  await page.getByRole("menuitem", { name: entry }).click();
-}
 /** A pattern of the text `text`, as it is. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */
 const asFile = (name: string, text: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+/** Mistak's engine files, which the mark of the removal of earlier results names after a removal (cache.ts). */
+const ENGINE_FILES =
+  engineFiles(JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")));
+
+/** Runs the removal of earlier results (Hedge School's design 20) in another tab of the browser of `page`: the
+ *  removal's mark cleared, as a change of what the games need clears it, then a start of the site, until the mark
+ *  names the site's engine files again. A start runs the removal once the page is idle, so a test cannot tell when
+ *  the page's own start runs it: before a file's load or after it. */
+async function removeEarlierResults(page: Page) {
+  const other = await page.context().newPage();
+  await other.addInitScript(mark => localStorage.removeItem(mark), EARLIER_MARK);
+  await other.goto(atMistak("/about"));
+  await expect.poll(() => other.evaluate(mark => localStorage.getItem(mark), EARLIER_MARK), { timeout: 60_000 })
+    .toBe(ENGINE_FILES);
+  await other.close();
+}
 
 test("the stored review's record is the test game's PTN file", () => {
   const ptn = readFileSync(TEST_GAME, "utf8").replace(/\r\n/g, "\n");
@@ -51,9 +61,11 @@ test.describe("Mistak's review", () => {
   test("a variation played stays, goes into the review file, and the file opens elsewhere with no search", async ({ page, browser }) => {
     test.setTimeout(240_000);
     await openMistakReview(page);
-    // The file's variation: Black's ply 14 as Cb1, then c4, by the names that the move list gives them, each with its
-    // move number. The game's own moves hold neither.
-    const variation = (name: RegExp) => page.locator(".movelist").getByRole("button", { name });
+    // The file's variation: the game's 14th move, Black's, as Cb1, then c4, by the names that the move list gives them,
+    // each with its move number. The game's own moves hold neither.
+    const variation = (name: RegExp, on = page) => on.locator(".movelist").getByRole("button", { name });
+    /** The player's variation below: a flat on e1 as the game's first move, which the game's own moves do not hold. */
+    const played = /^1\. e1( |$)/;
     await expect(variation(/^7\.\.\. Cb1$/)).toHaveCount(1);
     await expect(variation(/^8\. c4( |$)/)).toHaveCount(1);
     const fromFile = await listed(page).count();
@@ -62,6 +74,7 @@ test.describe("Mistak's review", () => {
     await page.keyboard.press("Home");
     await page.getByRole("gridcell", { name: "e1: empty" }).click();
     await expect(listed(page)).toHaveCount(fromFile + 1);
+    await expect(variation(played)).toHaveCount(1);
     await page.reload();
     await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
     await expect(listed(page), "the variation stays after a new load").toHaveCount(fromFile + 1);
@@ -73,13 +86,15 @@ test.describe("Mistak's review", () => {
     const file = JSON.parse(exported.text);
     expect(file.format).toBe("mistak-review");
     expect(file.record).toBe(stored.record);
-    expect(file.review).toMatchObject({ search: stored.review.search, network: stored.review.network, visits: 512 });
+    expect(file.review).toMatchObject({ search: stored.review.search, network: stored.review.network,
+                                         visits: stored.review.visits });
     expect(file.analyses.length).toBe(stored.analyses.length);
     expect(JSON.stringify(file.branches)).not.toBe(JSON.stringify(stored.branches));
     // In a new browser, the file opens its review at once, with the two variations
     const other = await browser.newPage();
     await openMistakReview(other, asFile("review.json", exported.text));
     await expect(listed(other)).toHaveCount(fromFile + 1);
+    await expect(variation(played, other), "the player's variation, from the file").toHaveCount(1);
     await expectNoSearch(other);
     await other.close();
   });
@@ -92,8 +107,14 @@ test.describe("Mistak's review", () => {
     await reviewed.close();
     await openMistakReview(page, earlierReview(MISTAK_REVIEW));
     await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible();
-    expect(await moveList(page)).toEqual(expected);
+    expect.soft(await moveList(page), "the snapshot as the file opens it").toEqual(expected);
     await expect(page.getByRole("button", { name: "Review again" })).toBeVisible();
+    await expectNoSearch(page);
+    // The removal of earlier results keeps the results that the snapshot reads: a new load opens the same snapshot
+    await removeEarlierResults(page);
+    await page.reload();
+    await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 120_000 });
+    expect(await moveList(page), "the snapshot after the removal of earlier results").toEqual(expected);
     await expectNoSearch(page);
   });
 
