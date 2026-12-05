@@ -462,6 +462,10 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   /** The site's name for its engine, in the engine panel's line for a failure (engineLine): Cyanotype's "StampDuty".
    *  None: "The engine". */
   engineName?: string;
+  /** The komi, either way, out to which the game's network learned it (TRAINED_KOMI, @abstractclass/analysis's
+   *  trainedKomi.ts): past it, the panel's top gives the notice that the engine's numbers can be far off (Hedge School's
+   *  design 24, item 15). None: no notice. */
+  trainedKomi?: number;
   // Each move on a line of its own in the move list, the turn's number at its first: moves too long for two to a row
   // (Blueprints', as on Cyanotype's Practice). None: two to a row, as Lichess's
   oneMoveALine?: boolean;

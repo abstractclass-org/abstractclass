@@ -4,6 +4,7 @@
 // tools: the area map's points, the image of a line and the opening book. The pages give it to the view
 // (@abstractclass/review/ReviewView.svelte) with Enclosure's game (enclosure.ts, `enclosure`), which it extends.
 import type { ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
+import { TRAINED_KOMI } from "@abstractclass/analysis/trainedKomi.ts";
 import { EdgeInput } from "#lib/board/edgeInput.svelte.ts";
 import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 import { imageParts, squareSvg } from "@abstractclass/review/boardImage.ts";
@@ -64,6 +65,7 @@ export const enclosureView: ViewGame<Enclosure> = {
   // column is narrower than the longest name (7 characters, about 4.4em), the text gets smaller instead of being cut,
   // down to 70% of its size.
   moveText: MOVE_TEXT,
+  trainedKomi: TRAINED_KOMI.enclosure, // past it, the notice of a komi that the network did not learn (design 24)
   nameText: "w-[4.1em] truncate text-[clamp(0.7em,22cqi,1em)]",
 
   movesLeft: p => p.movesLeft,

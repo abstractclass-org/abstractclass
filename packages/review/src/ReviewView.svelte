@@ -18,6 +18,7 @@
   import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardText, type PlayerNames,
            type ViewTypes } from "./game.ts";
   import { resultAt, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
+  import { trainedKomiNotice } from "@abstractclass/analysis/trainedKomi.ts";
 
   /** The review in progress: what the engine does now, and the stages as parts of one bar, each with its share of the
    *  work (by visits) and how much of it is done (0 to 1). `waiting`: no work runs (the engine is off). `maps`: the
@@ -1895,8 +1896,11 @@
   <span class={cls} role={word ? "img" : undefined} aria-label={word}>{#if label && bookAfter !== undefined}{@render bookMark(label, tip, bookAfter)}{:else if listed(label)}{@render mark(label)}{/if}</span>
 {/snippet}
 
-<!-- The top of the side panel: the review's progress or an engine error. -->
+<!-- The top of the side panel: a komi past the range that the network learned (the view's trainedKomi, Hedge School's
+     design 24, item 15), on the review and on the Analysis board, then the review's progress or an engine error. -->
 {#snippet panelHead()}
+  {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi)}
+  {#if komiNotice}<p class="mb-2.5 px-3 py-2 rounded-md bg-panel-2 text-xs" role="status" data-komi-notice>{komiNotice}</p>{/if}
   {#if game?.engineError}
     <p class="mb-2.5 text-sm text-blunder select-text" role="alert">{engineLine("error", view.engineName)}</p>
   {:else if progress}

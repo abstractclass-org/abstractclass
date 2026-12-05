@@ -11,6 +11,7 @@
 // The board's box fills the room that the side columns leave, with the hands in a panel over it, and under it in one
 // column, as on Practice.
 import type { ViewGame } from "@abstractclass/review/game.ts";
+import { TRAINED_KOMI } from "@abstractclass/analysis/trainedKomi.ts";
 import { imageParts } from "@abstractclass/review/boardImage.ts";
 import { DIFFERENCE_HELP, held } from "@abstractclass/review/ownership.ts";
 import { BlueprintInput } from "../board/blueprintInput.svelte.ts";
@@ -81,6 +82,7 @@ export const blueprintsView: ViewGame<Blueprints> = {
   // not fit a row of the side column: each move has a row of its own.
   moveText: "",
   engineName: ENGINE_NAME,
+  trainedKomi: TRAINED_KOMI.blueprints, // past it, the notice of a komi that the network did not learn (design 33)
   oneMoveALine: true,
   // The table's name takes its cell's width, in the move list's monospaced font. Each name is as large as its cell
   // allows (`fitName`): the longest names are edits (1:-12,-10>3:-11,-12, 19 characters), which get smaller where the

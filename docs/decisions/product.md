@@ -13628,11 +13628,12 @@ komi", give the rule that follows.
   search spreads its visits from 3,000 on. At 0 the first candidate had 45 or 190 of 200 visits. At 10,000 it had 9
   or 25, and the search tried 50 or 59 candidates. The win chance is 0.0% from 2,000 on, both inside and past the
   range, because Blue cannot win from that far behind. So past the range the lead still reads the komi for a while,
-  but the engine's choice among its moves gets weaker, and no measurement says where the numbers start to mislead a
-  player. The notice uses the range that the networks learned, ±3,000 points, for both games.
-- **The notice:** a record's komi past ±3,000 points opens as before, with a notice at the top of the side panel of
-  the review and of the Analysis board. Text that a player follows, in strict Simplified Technical English: "This
-  game has a komi of 5,000 points. The engine learned komi only from -3,000 to 3,000 points. At this komi, the
-  engine's numbers can be very incorrect." The text and each game's range are in
-  `packages/analysis/src/trainedKomi.ts`. Each site's view gives its game's range to the shared review
-  (`trainedKomi`). A komi of exactly 3,000 has no notice, so no practice game has one.
+  but the search spreads its visits over more moves. No measurement says how good its choice of move is there, or
+  where the numbers start to mislead a player. The notice uses the range that the networks learned, ±3,000 points,
+  for both games.
+- **The notice:** a record's komi past ±3,000 points opens as before, with a notice at the top of the side panel of the
+  review (in its three columns, the summary column) and of the Analysis board. Text that a player follows, in strict
+  Simplified Technical English: "This game has a komi of 5,000 points. The engine learned komi only from -3,000 to 3,000
+  points. At this komi, the engine's numbers can be very incorrect." The text and each game's range are in
+  `packages/analysis/src/trainedKomi.ts`. Each site's view gives its game's range to the shared review (`trainedKomi`).
+  A komi of exactly 3,000 has no notice, so no practice game has one.
