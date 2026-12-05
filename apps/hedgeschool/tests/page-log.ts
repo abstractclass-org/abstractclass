@@ -9,32 +9,30 @@
 // The worker's reader (pageLogReader) reads each context of the browser from the worker's start: the case's own, a
 // context that the case makes (browser.newContext, browser.newPage) and a context that a beforeAll made. It gives each
 // event to the case that runs when the event comes (test.info()). The beforeAll of a file runs in the first case's
-// Before Hooks, so the first case's log also has what the beforeAll's pages did, at times before 0 s. An event after
-// the case's end (its context's close, an afterAll) goes in no log. When a case fails before its page log starts (a
-// beforeAll that fails), the reader writes the case's lines when the worker ends: page-log.txt is then in the case's
-// folder, with no attachment. Playwright's trace keeps the same events, but it also writes each response's body, the
-// engine's files too, for every case.
+// Before Hooks, before the case's page log starts, so the first case's log also has what the beforeAll's pages did, at
+// times before 0 s. A beforeEach and an afterEach run while the log is open. The case's own context closes before its
+// log ends: Playwright tears an auto fixture down last. In a test, that close gave no event, with a request in flight.
+// An event after the case's end (an afterAll, the time between two cases) goes in no log. When a case fails before its
+// page log starts (a beforeAll that fails), Playwright stops the worker in that case's cleanup, and the reader then
+// writes and attaches the case's page-log.txt. Playwright's trace keeps the same events, but it also writes each
+// response's body, the engine's files too, for every case.
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
   type TestInfo, type WebError } from "@playwright/test";
+import { PAGE_LOG } from "./page-log-reporter.ts";
 
 export { expect } from "@playwright/test";
 export type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
-/** The annotation that the page log gives each case that it reads: the reporter's check. */
-export const PAGE_LOG = "page-log";
-
 /** One event of a page, at its time (Date.now()). */
 interface Line { time: number; text: string }
 
-/** The lines of the cases that the worker runs: each case takes its own at its end. */
-interface Reader { take(info: TestInfo): Line[] }
-
 /** The log's text: each line with its time since `start`, in seconds. */
-const logText = (lines: Line[], start: number, head = "") => head + (lines.length === 0 ? "(nothing)" :
+const logText = (lines: Line[], start: number, head: string) => head + (lines.length === 0 ? "(nothing)" :
   lines.map(({ time, text }) => `${((time - start) / 1000).toFixed(1)} s  ${text}`).join("\n"));
 
-export const test = base.extend<{ pageLog: void }, { pageLogReader: Reader }>({
+// The worker's reader gives each case its lines at the case's end.
+export const test = base.extend<{ pageLog: void }, { pageLogReader: (info: TestInfo) => Line[] }>({
   pageLogReader: [async ({ browser }, use) => {
     // The lines of each case whose log is not written yet, and the cases whose page log has ended
     const open = new Map<TestInfo, Line[]>(), ended = new WeakSet<TestInfo>();
@@ -64,20 +62,21 @@ export const test = base.extend<{ pageLog: void }, { pageLogReader: Reader }>({
     };
     browser.contexts().forEach(readContext);
     browser.on("context", readContext);
-    await use({
-      take(info) {
-        ended.add(info);
-        const lines = open.get(info) ?? [];
-        open.delete(info);
-        return lines;
-      },
+    await use(info => {
+      ended.add(info);
+      const lines = open.get(info) ?? [];
+      open.delete(info);
+      return lines;
     });
     browser.off("context", readContext);
-    // A case that failed before its page log started: a beforeAll's failure. Its lines are the beforeAll's.
+    // A case that failed before its page log started: a beforeAll's failure. Its lines are the beforeAll's. The
+    // attachment lets scripts/site-suite read a machine fault there too.
     for (const [info, lines] of open) {
       if (info.status === info.expectedStatus || lines.length === 0) continue;
-      await writeFile(info.outputPath("page-log.txt"), logText(lines, lines[0].time,
+      const path = info.outputPath("page-log.txt");
+      await writeFile(path, logText(lines, lines[0].time,
         "The case failed before its page log started, in its file's beforeAll. Times from the first line.\n"));
+      await info.attach("page-log", { path, contentType: "text/plain" });
     }
   }, { scope: "worker", auto: true }],
 
@@ -85,12 +84,12 @@ export const test = base.extend<{ pageLog: void }, { pageLogReader: Reader }>({
     testInfo.annotations.push({ type: PAGE_LOG });
     const start = Date.now();
     await use();
-    const lines = pageLogReader.take(testInfo);
+    const lines = pageLogReader(testInfo);
     if (testInfo.status !== testInfo.expectedStatus) {
       // A file, not an attachment's body: Playwright writes no body to test-results, and its list cuts it short.
       const path = testInfo.outputPath("page-log.txt");
       const before = lines.some(line => line.time < start)
-        ? "Times before 0 s: before the case started, in its file's beforeAll or a beforeEach.\n" : "";
+        ? "Times before 0 s: before the case started, in its file's beforeAll.\n" : "";
       await writeFile(path, logText(lines, start, before));
       await testInfo.attach("page-log", { path, contentType: "text/plain" });
     }

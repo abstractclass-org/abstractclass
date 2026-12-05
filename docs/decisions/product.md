@@ -13662,10 +13662,12 @@ not").
 - **A beforeAll's pages are in the first case's log.** A fixture of the worker (`pageLogReader`) now reads each context
   of the browser from the worker's start, before any `beforeAll`. It gives each event to the case that runs when the
   event comes (`test.info()`). Playwright runs a file's `beforeAll` in the Before Hooks of its first case, so that
-  case's log also has the `beforeAll`'s events, at times before 0 s. An event after a case's end (its context's close,
-  an `afterAll`) goes in no log, as before. A case whose `beforeAll` failed never starts its page log: the reader writes
-  its `page-log.txt` when the worker ends, with no attachment. In `cyanotype-review.spec.ts`, its first case made to
-  fail on purpose and two scratch events added to the `beforeAll`'s page after the review, the log read:
+  case's log also has the `beforeAll`'s events, at times before 0 s. A `beforeEach` and an `afterEach` run while the
+  case's log is open, as before. An event after a case's end (an `afterAll`, the time between two cases) goes in no
+  log. A case whose `beforeAll` failed never starts its page log. Playwright then stops the worker in that case's
+  cleanup, and the reader writes and attaches its `page-log.txt` there. So `scripts/site-suite` also reads a machine
+  fault in a `beforeAll`. In `cyanotype-review.spec.ts`, its first case made to fail on purpose and two scratch events
+  added to the `beforeAll`'s page after the review, the log read:
 
   ```
   Times before 0 s: before the case started, in its file's beforeAll or a beforeEach.
@@ -13677,5 +13679,14 @@ not").
   With `dev`'s page log, the same run wrote "(nothing)". Without the scratch events, the `beforeAll`'s real review
   gave no event, and the log also said "(nothing)". The case's fixture no longer takes the `context` fixture: the
   reader sees the case's context as it opens.
+- **The order of the hooks, and where the reporter runs.** A scratch spec showed that a `beforeEach` runs after the
+  case's page log starts: its event came at 0.0 s. So the header of the log above now names the `beforeAll` only. An
+  `afterEach`'s event was in the case's log, and an `afterAll`'s was in none. Playwright tears an auto fixture down
+  last, so the case's own context now closes before the case's log ends. A failed case whose page had a request in
+  flight to a server that never answered got no event from the close. A scratch spec whose `beforeAll` failed got its
+  `page-log.txt`, and the JSON report gave the case the attachment `page-log`. The reporter does not run when a
+  command line gives `--reporter`, because that list replaces the config's. `scripts/site-suite` gave
+  `--reporter=list,json`, so the check did not run in its run below. `--reporter=list,json,./tests/page-log-reporter.ts`
+  runs it.
 - **The cost:** the whole site-suite passed on the change, 520 of 520 cases with no skip, and the layout test took
   55.6 min. Two earlier runs on `dev` took 56.3 min and 58.2 min.

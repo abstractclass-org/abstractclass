@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { check, importsPlaywrightTest, refusal } from "./spec-page-log.mjs";
 
 const script = join(import.meta.dirname, "spec-page-log.mjs");
@@ -53,17 +53,19 @@ test("page-log.ts itself is not read, and a helper module may take expect and ty
   assert.match(result.lines[0], /^Test files read: 1, helper modules: 3\./);
 });
 
-test("a helper module that takes test from Playwright is refused with its name", t => {
+test("a helper module that takes test from Playwright is refused by name, a subfolder's page-log.ts too", t => {
   const dir = testFolder(t, {
     "a.spec.ts": FROM_PAGE_LOG,
     "posthog.ts": 'import { test, type Page } from "@playwright/test";\n',
     "sub/renamed.mjs": 'export { test as pw } from "playwright/test";\n',
+    "sub/page-log.ts": 'export { test } from "@playwright/test";\n',
   });
   const result = check([dir]);
   assert.equal(result.ok, false);
-  assert.deepEqual(result.lines.map(l => l.match(/([^/]+\.m?[jt]s) ([^.]+)\./).slice(1)).sort(), [
-    ["posthog.ts", "imports test from @playwright/test"],
-    ["renamed.mjs", "imports test from playwright/test"],
+  assert.deepEqual(result.lines.map(l => l.match(/([^/]+\/[^/]+\.m?[jt]s) ([^.]+)\./).slice(1)).sort(), [
+    [`${basename(dir)}/posthog.ts`, "imports test from @playwright/test"],
+    ["sub/page-log.ts", "imports test from @playwright/test"],
+    ["sub/renamed.mjs", "imports test from playwright/test"],
   ]);
 });
 

@@ -134,10 +134,11 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   console errors, failed requests, HTTP errors and crashes: `page-log.txt`, beside the screenshot in the case's folder
   of `test-results`. It reads each browser context of the worker: the case's own, a `beforeAll`'s, and one that the
   case opens itself. The first case of a file also has what its `beforeAll`'s pages did, at times before 0 s. A case
-  whose `beforeAll` failed gets the file too, with no attachment. A script of the site that does not load leaves a
+  whose `beforeAll` failed gets the file and its attachment too. A script of the site that does not load leaves a
   page with only the header: the log then names the request. A case that ran without the page log (a spec that took
   Playwright's own `test` by `import()`, or from a helper) fails the run at its end, with its name and the import to
-  use (`tests/page-log-reporter.ts`).
+  use (`tests/page-log-reporter.ts`). A command line's `--reporter` replaces the config's reporters: name the page
+  log's too, as in `--reporter=list,json,./tests/page-log-reporter.ts`, or the check does not run.
 - **The local server and a build:** stop the server before `npm run build`, then start it again. A build under a
   running server can stop it (a page asks for `_app/version.json` while the build replaces it).
 - **The local server:** `node ../../node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort`

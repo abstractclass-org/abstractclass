@@ -14,27 +14,28 @@
 import { relative } from "node:path";
 import type { FullResult, Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter";
 
-/** The annotation of tests/page-log.ts. The reporter does not import page-log.ts, which imports Playwright's test. */
-const PAGE_LOG = "page-log";
+/** The annotation that tests/page-log.ts gives each case that it reads. page-log.ts takes it from here. */
+export const PAGE_LOG = "page-log";
 
 const failedBeforeFixtures = (steps: TestStep[]) =>
   steps.some(step => step.category === "hook" && step.title === "Before Hooks" && step.error);
 
 export default class PageLogReporter implements Reporter {
-  private readonly without: string[] = [];
+  private readonly withoutPageLog: string[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
     if (result.status === "skipped" || result.annotations.some(a => a.type === PAGE_LOG)) return;
     if (failedBeforeFixtures(result.steps)) return;
     const file = relative(process.cwd(), test.location.file).replaceAll("\\", "/");
-    this.without.push(`${file}:${test.location.line} "${test.titlePath().slice(3).join(" > ")}"`);
+    // titlePath(): the root, the project and the file, then the describes and the case's own title
+    this.withoutPageLog.push(`${file}:${test.location.line} "${test.titlePath().slice(3).join(" > ")}"`);
   }
 
   async onEnd(result: FullResult): Promise<{ status?: FullResult["status"] } | undefined> {
-    if (this.without.length === 0) return;
+    if (this.withoutPageLog.length === 0) return;
     console.error([
-      `\nThe page log: ${this.without.length} case(s) ran without it, so a failure there keeps no page-log.txt:`,
-      ...this.without.map(c => `  ${c}`),
+      `\nThe page log: ${this.withoutPageLog.length} case(s) ran without it, so a failure there keeps no page-log.txt:`,
+      ...this.withoutPageLog.map(c => `  ${c}`),
       'Each spec file must take test from the page log: import { expect, test } from "./page-log.ts".',
       "A helper must not give it Playwright's own test,",
       "and a spec must not import Playwright by import() or require().",

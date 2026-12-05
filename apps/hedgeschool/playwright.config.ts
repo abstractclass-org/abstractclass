@@ -36,7 +36,8 @@ export default defineConfig({
   timeout: 10 * 60_000,
   fullyParallel: false,
   workers: 1,
-  // tests/page-log-reporter.ts fails the run when a case ran without the page log (tests/page-log.ts).
+  // tests/page-log-reporter.ts fails the run when a case ran without the page log (tests/page-log.ts). A command line's
+  // --reporter replaces this list: it must name ./tests/page-log-reporter.ts too, or the check does not run.
   reporter: [["list"], ["./tests/page-log-reporter.ts"]],
   use: { baseURL: process.env.BASE_URL ?? "http://127.0.0.1:4173", screenshot: "only-on-failure" },
   projects: [

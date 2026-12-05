@@ -5,19 +5,19 @@
 //   node scripts/spec-page-log.mjs [DIR...]
 //
 // It reads each source file under each DIR (default: apps/hedgeschool/tests, from the repository's root, which holds
-// the specs of both sites), but page-log.ts itself. A test file is a file that Playwright runs: playwright.config.ts
-// gives no testMatch, so Playwright's default applies, `*.spec.*` and `*.test.*`. Every other source file is a
-// helper module. The check refuses a file of either kind that takes `test` as a value from Playwright ("@playwright/test" or
-// "playwright/test"), as `import { test }`, `import { test as t }`, `import { default as t }`, `import * as pw`,
-// `import pw` or `export { test } from`. It also refuses a test file that does not import `test` from the page log. A
-// helper module need not: most take no test. A type import does not count, and neither does `expect`, which
-// page-log.ts re-exports as it is. A comment does not count. What it does not see (a dynamic import() or require()),
-// the reporter tests/page-log-reporter.ts finds at run time (abscls-sejk).
+// the specs of both sites), but the page log itself: page-log.ts at the top of DIR. A test file is a file that
+// Playwright runs: playwright.config.ts gives no testMatch, so Playwright's default applies, `*.spec.*` and
+// `*.test.*`. Every other source file is a helper module. The check refuses a file of either kind that takes `test`
+// as a value from Playwright ("@playwright/test" or "playwright/test"), as `import { test }`, `import { test as t }`,
+// `import { default as t }`, `import * as pw`, `import pw` or `export { test } from`. It also refuses a test file that
+// does not import `test` from the page log. A helper module need not: most take no test. A type import does not
+// count, and neither does `expect`, which page-log.ts re-exports as it is. A comment does not count. What it does not
+// see (a dynamic import() or require()), the reporter tests/page-log-reporter.ts finds at run time (abscls-sejk).
 //
 // It prints each file that it refuses, and exits 1 when there is one, or when a DIR holds no test file. Else it prints
 // how many test files and helper modules it read, and exits 0. Tests: node --test "scripts/*.test.mjs"
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const SOURCE = /\.[cm]?[jt]sx?$/;
@@ -56,12 +56,16 @@ export function refusal(text, helper = false) {
   return helper || modules.some(module => PAGE_LOG.test(module)) ? null : "does not import test from the page log";
 }
 
+/** Whether the file `f` of the folder `dir` is the page log itself: page-log.ts at the top of `dir`, not a file of
+ *  that name in a subfolder, which could give Playwright's test unread. */
+const isPageLog = (dir, f) => resolve(f.parentPath) === resolve(dir) && PAGE_LOG.test(f.name.replace(SOURCE, ""));
+
 /** The lines that the check prints for the source files under `dirs`, and whether it passes. */
 export function check(dirs) {
   const files = dirs
     .filter(dir => existsSync(dir))
     .flatMap(dir => readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter(f => f.isFile() && SOURCE.test(f.name) && !PAGE_LOG.test(f.name.replace(SOURCE, "")))
+      .filter(f => f.isFile() && SOURCE.test(f.name) && !isPageLog(dir, f))
       .map(f => ({ path: join(f.parentPath, f.name), helper: !TEST_FILE.test(f.name) })));
   const tests = files.filter(f => !f.helper).length;
   if (tests === 0) return { ok: false, lines: [`${dirs.join(", ")}: no test files.`] };
