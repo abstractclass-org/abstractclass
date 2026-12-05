@@ -13637,3 +13637,45 @@ komi", give the rule that follows.
   points. At this komi, the engine's numbers can be very incorrect." The text and each game's range are in
   `packages/analysis/src/trainedKomi.ts`. Each site's view gives its game's range to the shared review (`trainedKomi`).
   A komi of exactly 3,000 has no notice, so no practice game has one.
+
+### The page log: a check at run time, helpers in the static check, and a beforeAll's pages (2026-12-05)
+
+Beads abscls-sejk, the later steps of abscls-tblx ("Every spec keeps a page log, and check:all refuses one that does
+not").
+
+- **The check at run time is a reporter.** `tests/page-log-reporter.ts`, a reporter of `playwright.config.ts` after
+  the list, fails the run when a case ran without the page log. It names each such case with its spec file and line,
+  and gives the import to use. The page log's fixture gives each case that it reads the annotation `page-log`, and the
+  reporter looks for it. A check in the fixture cannot do this: the fixture runs only in the cases that take it, and
+  Playwright puts a case on its own `test` in another worker, because its fixtures differ. A reporter sees every case.
+  A reporter cannot change a case's own status, so the case keeps its line in the list, and the run fails at its end.
+  A skipped case does not count. Neither does a case that failed in its Before Hooks before its fixtures started (a
+  `beforeAll` that failed): it fails the run already. A scratch spec that took Playwright's `test` by
+  `await import("@playwright/test")` passed its case and failed the run with the message, exit code 1. The same spec
+  on the page log's `test` passed, exit code 0. A scratch helper that gave Playwright's `test` as `plain`, to a spec
+  that also took the page log's, failed the run in the same way, for the helper's case only.
+- **The static check reads the helper modules too.** `tests/posthog.ts` now takes `test` from the page log for its
+  `test.use` and `test.beforeEach`. So no file in `apps/hedgeschool/tests` but `page-log.ts` takes Playwright's own
+  `test`. `scripts/spec-page-log.mjs` now reads every source file there but `page-log.ts`, and refuses a helper module
+  that takes `test` from Playwright. A helper may still take `expect` and types from it, and it need not import the
+  page log: most take no `test`. The check read 56 test files and 14 helper modules, and refused none.
+- **A beforeAll's pages are in the first case's log.** A fixture of the worker (`pageLogReader`) now reads each context
+  of the browser from the worker's start, before any `beforeAll`. It gives each event to the case that runs when the
+  event comes (`test.info()`). Playwright runs a file's `beforeAll` in the Before Hooks of its first case, so that
+  case's log also has the `beforeAll`'s events, at times before 0 s. An event after a case's end (its context's close,
+  an `afterAll`) goes in no log, as before. A case whose `beforeAll` failed never starts its page log: the reader writes
+  its `page-log.txt` when the worker ends, with no attachment. In `cyanotype-review.spec.ts`, its first case made to
+  fail on purpose and two scratch events added to the `beforeAll`'s page after the review, the log read:
+
+  ```
+  Times before 0 s: before the case started, in its file's beforeAll or a beforeEach.
+  -0.6 s  console error: abscls-sejk proof: an error of the beforeAll's page ()
+  -0.0 s  HTTP 404: GET http://127.0.0.1:4186/no-such-file
+  -0.0 s  console error: Failed to load resource: the server responded with a status of 404 (Not Found) (...)
+  ```
+
+  With `dev`'s page log, the same run wrote "(nothing)". Without the scratch events, the `beforeAll`'s real review
+  gave no event, and the log also said "(nothing)". The case's fixture no longer takes the `context` fixture: the
+  reader sees the case's context as it opens.
+- **The cost:** the whole site-suite passed on the change, 520 of 520 cases with no skip, and the layout test took
+  55.6 min. Two earlier runs on `dev` took 56.3 min and 58.2 min.

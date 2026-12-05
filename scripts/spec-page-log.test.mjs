@@ -39,15 +39,32 @@ test("a test file that imports test from Playwright, or not from the page log, i
   ]);
 });
 
-test("page-log.ts itself and a helper module that is not a test file are not read", t => {
+test("page-log.ts itself is not read, and a helper module may take expect and types from Playwright", t => {
   const dir = testFolder(t, {
     "a.spec.ts": FROM_PAGE_LOG,
     "page-log.ts": 'import { test as base } from "@playwright/test";\nexport const test = base.extend({});\n',
-    "posthog.ts": 'import { test, type Page } from "@playwright/test";\n',
+    "posthog.ts": 'import { test, type Page } from "./page-log.ts";\n',
+    "move-header.ts": 'import { expect, type Locator } from "@playwright/test";\n',
+    "sub/records.mjs": "export const RECORDS = [];\n",
+    "fixtures/game.json": '{ "test": "@playwright/test" }\n',
   });
   const result = check([dir]);
-  assert.equal(result.ok, true);
-  assert.match(result.lines[0], /^Test files read: 1\./);
+  assert.equal(result.ok, true, result.lines.join("\n"));
+  assert.match(result.lines[0], /^Test files read: 1, helper modules: 3\./);
+});
+
+test("a helper module that takes test from Playwright is refused with its name", t => {
+  const dir = testFolder(t, {
+    "a.spec.ts": FROM_PAGE_LOG,
+    "posthog.ts": 'import { test, type Page } from "@playwright/test";\n',
+    "sub/renamed.mjs": 'export { test as pw } from "playwright/test";\n',
+  });
+  const result = check([dir]);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.lines.map(l => l.match(/([^/]+\.m?[jt]s) ([^.]+)\./).slice(1)).sort(), [
+    ["posthog.ts", "imports test from @playwright/test"],
+    ["renamed.mjs", "imports test from playwright/test"],
+  ]);
 });
 
 test("the forms that take test itself from Playwright are found, and the ones that do not are not", () => {
@@ -107,7 +124,7 @@ test("the command fails on a spec with Playwright's test, and passes without it"
   writeFileSync(join(dir, "b.spec.ts"), FROM_PAGE_LOG);
   const none = spawnSync(process.execPath, [script, dir], { encoding: "utf8" });
   assert.equal(none.status, 0);
-  assert.match(none.stdout, /Test files read: 2\./);
+  assert.match(none.stdout, /Test files read: 2, helper modules: 0\./);
 });
 
 test("the sites' own test files all take the page log, from any folder", () => {

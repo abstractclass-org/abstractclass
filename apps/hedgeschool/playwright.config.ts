@@ -36,7 +36,8 @@ export default defineConfig({
   timeout: 10 * 60_000,
   fullyParallel: false,
   workers: 1,
-  reporter: [["list"]],
+  // tests/page-log-reporter.ts fails the run when a case ran without the page log (tests/page-log.ts).
+  reporter: [["list"], ["./tests/page-log-reporter.ts"]],
   use: { baseURL: process.env.BASE_URL ?? "http://127.0.0.1:4173", screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { browserName: "chromium", launchOptions: { ...showScrollBars, args: [...OFF_THE_GPU, ...NO_OUTSIDE] } } },

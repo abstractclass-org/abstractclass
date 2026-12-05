@@ -8,7 +8,7 @@
 // Playwright's route nor its events see (Chromium's CDP does not report it either). keepBeacons keeps those in the
 // page, and withBeacons adds them.
 import { gunzipSync } from "node:zlib";
-import { test, type BrowserContext, type Page } from "@playwright/test";
+import { test, type BrowserContext, type Page } from "./page-log.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 /** PostHog's hosts, which a page must not send to: the route answers them too, so that a test sees such a request
