@@ -13690,3 +13690,40 @@ not").
   runs it.
 - **The cost:** the whole site-suite passed on the change, 520 of 520 cases with no skip, and the layout test took
   55.6 min. Two earlier runs on `dev` took 56.3 min and 58.2 min.
+
+### The candidates table's columns hold their widest texts, in every font (2026-12-04)
+
+abscls-vgrk, and the two items of abscls-8tl1.78. Design 06, item 12, gives the rule. The measurements are of the
+three sites' test reviews, at 320 x 700, 360 x 780, 390 x 844, 1366 x 768, 1376 x 768 and 1920 x 1080, in Windows'
+Segoe UI and in Linux's DejaVu Sans (CI's font: WSL's TTFs as web fonts over the page), with and without the Draw
+column. The script read each column's widest text at every position, and each name at its full size.
+
+- **Before, the columns had fixed widths in rem, and DejaVu Sans cut their texts.** DejaVu Sans is up to 20% wider
+  than Segoe UI: "Blue wins" needs 74.9 pixels of a 72-pixel column, a lead such as "Red +430" 88.8 of 76, and
+  ">99.9%" in the Draw column 68.3. At 320 pixels the Move column had 0 pixels on all three sites, and its header
+  was cut where it had 32 pixels or less. Hedge School's names were cut at full size in Segoe UI too: five names of
+  the layout test's game at every width (M10-M11 needs 60.9 pixels in a slot of 57), and nine in DejaVu Sans.
+- **Now the view measures each column's widest text in the page's font** (`measureColumns`): the badge, the win
+  column's headers for both sides, ">99.9%" and "100.0%", the widest lead of the review's results with either side,
+  and its most visits, each digit as an 8. A column keeps its own width where the box has room (Lead 4.75rem, and
+  5.5rem in a box of 24rem or more), or its widest text where that is wider. The Move column is never narrower than
+  its header with its mark. In a narrower box the other columns give their spare room, down to their widest texts,
+  and then the box scrolls sideways. The pixels that the columns' whole widths leave go to them too, so that the
+  Move column keeps its least width until each other column has its own: beside the Draw column, a phone's moves
+  keep the 49 pixels that they have without it.
+- **The Lead column of abscls-8tl1.78 keeps its widths in Segoe UI:** 76 pixels at 390 x 844 and 1366 x 768 (a box
+  of 294 and 382 pixels), and 88 at 1376 x 768 and 1920 x 1080 (387 and 411), on Hedge School and Cyanotype. In
+  DejaVu Sans, Lead is 89 pixels at every width, the width of "Blue +888".
+- **Hedge School's name slot is as wide as the widest name that the table has measured,** in em of the name's own
+  size: 4.35 em in Segoe UI (M10-M11), 4.93 in DejaVu Sans (M10-P12). The slot was 4.1 em. A name no longer passes
+  its cell.
+- **What changes on screen.** In Segoe UI at 390 pixels and wider, the tables look as before, apart from Hedge
+  School's names in full at every width (its Edge header has no mark there now) and Mistak's table with the Draw
+  column, which at 390 pixels no longer scrolls. At 360 pixels the columns give 1 to 4 pixels of their spare room,
+  and Mistak's table with the Draw column scrolls by 10 pixels (57 before). At 320 pixels the box scrolls sideways by
+  35 to 92 pixels, and the Move column has its header's width: before, it had 0 pixels in the tables without the
+  Draw column. In DejaVu Sans the box scrolls at 360 pixels too (Hedge School by 29 pixels, Cyanotype by 31), and
+  Cyanotype's at 390 pixels by 1.
+- **The test** `tests/table-columns.spec.ts` checks each column's widest text, the names, the Move header, the scroll
+  and the Lead column's widths at every position and window above. It ran with no failure in Segoe UI and, with
+  `HS_TEST_FONTS` (`tests/page-log.ts`), in DejaVu Sans.

@@ -16,6 +16,7 @@
 // page log starts (a beforeAll that fails), Playwright stops the worker in that case's cleanup, and the reader then
 // writes and attaches the case's page-log.txt. Playwright's trace keeps the same events, but it also writes each
 // response's body, the engine's files too, for every case.
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
   type TestInfo, type WebError } from "@playwright/test";
@@ -31,8 +32,31 @@ interface Line { time: number; text: string }
 const logText = (lines: Line[], start: number, head: string) => head + (lines.length === 0 ? "(nothing)" :
   lines.map(({ time, text }) => `${((time - start) / 1000).toFixed(1)} s  ${text}`).join("\n"));
 
+/** HS_TEST_FONTS: a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf, to draw the pages in CI's Linux font on another
+ *  system, whose own font can be much narrower (Windows' Segoe UI). Each page of the case's context loads them as web
+ *  fonts in place of the body's font, with the weights as Linux's fontconfig maps them: the regular up to 549, the
+ *  bold from 550. A font that an element sets for itself (Fira Code) stays. A context that a spec makes itself
+ *  (browser.newContext) keeps the system's font. The fixture is the case's context, so that it makes no context for a
+ *  case that takes none. Unset, nothing changes. */
+const TEST_FONTS = process.env.HS_TEST_FONTS;
+const testFonts = TEST_FONTS ? ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"]
+  .map(file => readFileSync(`${TEST_FONTS}/${file}`).toString("base64")) : null;
+
 // The worker's reader gives each case its lines at the case's end.
 export const test = base.extend<{ pageLog: void }, { pageLogReader: (info: TestInfo) => Line[] }>({
+  context: async ({ context }, use) => {
+    if (testFonts) await context.addInitScript(([regular, bold]) => {
+      const add = () => {
+        const style = document.createElement("style");
+        style.textContent = `@font-face{font-family:"HS test font";src:url(data:font/ttf;base64,${regular});font-weight:100 549}
+@font-face{font-family:"HS test font";src:url(data:font/ttf;base64,${bold});font-weight:550 900}
+body{font-family:"HS test font" !important}`;
+        document.head.append(style);
+      };
+      if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
+    }, testFonts);
+    await use(context);
+  },
   pageLogReader: [async ({ browser }, use) => {
     // The lines of each case whose log is not written yet, and the cases whose page log has ended
     const open = new Map<TestInfo, Line[]>(), ended = new WeakSet<TestInfo>();

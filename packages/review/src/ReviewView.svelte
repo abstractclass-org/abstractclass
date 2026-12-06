@@ -1061,26 +1061,82 @@
   let nameFit = $state({ short: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
-  /** The Draw column's text width in px: its widest text (">99.9%"), measured in the table's own font at the first row's
-   *  weight, so that the column fits it in every font. A width in `ch` follows the font's digit, not the text: in CI's
-   *  DejaVu Sans, the table was 8 px wider than the side column's box. Until it is measured, 6.9ch. */
-  let drawText = $state(0);
-  function measureDraw() {
-    if (!tableBox || !drawColumn) return;
-    const probe = document.createElement("span");
-    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre; font-weight: 600";
+  /** The fixed columns' widths in px (#, the win column, Draw, Lead and Visits) and the table's least width, from
+   *  measureColumns. The Move column takes the rest. Until they are measured, the columns' classes give their widths. */
+  const px = (w: number | undefined) => (w === undefined ? undefined : `${w}px`);
+  let colWidths = $state<{ rank: number; win: number; draw: number; lead: number; visits: number; least: number } | null>(null);
+  // The widest lead and the most visits of the review's results and of the position's, in the forms that the table
+  // shows, each digit as an 8: the texts that the Lead and Visits columns must hold. As forms, they change only when a
+  // number gets another digit, so the table keeps its layout from position to position.
+  const most = $derived.by(() => {
+    let lead = 0, visits = 0;
+    for (const a of [analysis, ...R.data.analysis, ...(R.data.searched ?? [])])
+      for (const c of a?.candidates ?? []) { lead = Math.max(lead, Math.abs(c.lead ?? 0)); visits = Math.max(visits, c.visits); }
+    return { lead, visits };
+  });
+  const eights = (text: string) => text.replace(/\d/g, "8");
+  const leadForms = $derived(
+    [...new Set([most.lead, -most.lead, ...(most.lead >= 999.5 ? [999, -999] : [])].map(lead => eights(sideShort(lead))))].join("\n"));
+  const visitsForm = $derived(eights(String(Math.round(most.visits))));
+  /** Measures the fixed columns' texts in the page's font, and sets the columns' widths (`colWidths`) for the box's
+   *  width. A width in `ch` or in rem follows the font's digit or the root's size, not the text: in CI's DejaVu Sans,
+   *  the texts are up to 20% wider than in Segoe UI. Each column needs its widest text and its padding: # the rank's
+   *  badge ("99"), the win column its headers for both sides and ">99.9%" or "100.0%", Draw the same chances and its
+   *  header, Lead its header and the widest lead (`leadForms`), Visits its header and the most visits. The texts of the
+   *  rows are measured in the first row's semibold, the headers in their medium. The Move column needs its header and
+   *  its mark ("Move ›"), which it shows when a name is cut. Each column keeps its own width where the box has room
+   *  (# 1.75rem, Wins 4.5rem, Lead 4.75rem and 5.5rem from a 24rem box, Visits 3rem), or its need where that is
+   *  wider. In a narrower box the columns give their spare room, each down to its need, so that the Move column keeps
+   *  its least width. In a box narrower still, the table keeps its least width, and the box scrolls sideways. */
+  function measureColumns() {
+    if (!tableBox || !table) return;
+    const box = tableBox.clientWidth, th = table.querySelector("th");
+    if (!box || !th) return; // a hidden tab's box measures nothing
+    const probe = document.createElement("span"), hidden = "position: absolute; visibility: hidden; white-space: pre";
+    probe.style.cssText = hidden;
     tableBox.append(probe);
-    const widths = [">99.9%", "100.0%", "Draw"].map(text => {
+    const widest = (weight: number, ...texts: string[]) => Math.max(...texts.map(text => {
       probe.textContent = text;
+      probe.style.fontWeight = String(weight);
       return probe.getBoundingClientRect().width;
-    });
+    }));
+    const { paddingLeft, paddingRight } = getComputedStyle(th), pad = parseFloat(paddingLeft) + parseFloat(paddingRight);
+    const chances = [">99.9%", "100.0%"];
+    const head = { rank: widest(500, "#"), win: widest(500, ...(view.words.Wins ? [view.words.Wins] : sideName.map(s => `${s} wins`))),
+                   draw: widest(500, "Draw"), lead: widest(500, "Lead"), visits: widest(500, "Visits") };
+    const rows = { rank: widest(600, "99"), win: widest(600, ...chances), lead: widest(600, "–", ...leadForms.split("\n")),
+                   visits: widest(600, "–", visitsForm) };
+    // The badge: rankBadge's text size, weight and padding
+    probe.style.cssText = `${hidden}; font-size: 0.8em; padding: 0 0.2em`;
+    const badge = widest(700, "99");
+    // The Move header with its mark, as its button lays them out
+    probe.style.cssText = `${hidden}; display: inline-flex; gap: 0.3em; font-weight: 500`;
+    probe.replaceChildren(view.words.Move, Object.assign(document.createElement("span"), { textContent: "›" }));
+    const move = probe.getBoundingClientRect().width + pad;
     probe.remove();
-    if (widths[0]) drawText = Math.ceil(Math.max(...widths)); // a hidden tab's box measures nothing
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const need = [Math.max(head.rank, rows.rank, badge), Math.max(head.win, rows.win), drawColumn ? Math.max(head.draw, rows.win) : -pad,
+                  Math.max(head.lead, rows.lead), Math.max(head.visits, rows.visits)].map(w => Math.ceil(w + pad));
+    const own = [1.75, 4.5, 0, box >= 24 * rem ? 5.5 : 4.75, 3].map((r, i) => Math.max(r * rem, need[i]));
+    const spare = own.map((w, i) => w - need[i]), spared = spare.reduce((a, b) => a + b, 0);
+    const least = need.reduce((a, b) => a + b, 0) + Math.ceil(move);
+    // The share of its spare room that each column keeps: all of it where the Move column has its least width beside
+    // them, none where the box is no wider than the table's least width
+    const share = spared ? Math.min(1, Math.max(0, box - least) / spared) : 1;
+    const widths = need.map((w, i) => w + Math.floor(spare[i] * share));
+    // The pixels that the floors leave go to the columns too, one each, so that the Move column keeps its least width
+    // until every other column has its own
+    let left = share < 1 ? Math.max(0, box - least) - widths.reduce((a, w, i) => a + w - need[i], 0) : 0;
+    for (let i = 0; i < widths.length && left >= 1; i++) if (widths[i] + 1 <= own[i]) { widths[i]++; left--; }
+    const [rank, win, draw, lead, visits] = widths, next = { rank, win, draw, lead, visits, least }, old = colWidths;
+    if (!old || (Object.keys(next) as (keyof typeof next)[]).some(k => old[k] !== next[k])) colWidths = next;
   }
   /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
    *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
    *  it is wider than the cell, down to the game's least size, where it is cut. Else its class (`nameText`) gives its
    *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
+  let nameEm = $state(0);
+  let nameEmOf: unknown = null; // the names' form (`glyphs`) that nameEm measured
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
@@ -1090,6 +1146,12 @@
     // name at its full size, then each at its own size.
     for (const el of names) { el.style.fontSize = "1em"; el.style.width = ""; }
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
+    // The widest name so far, in em of the table's font: a game's name slot can be as wide (`--name-em`), so that its
+    // names show in full in every font (Hedge School's, enclosureView.ts). It only grows, so that the slot keeps its
+    // width from position to position. It starts again when the names change their form (text or glyphs).
+    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
+    const em = Math.ceil(100 * widest / parseFloat(getComputedStyle(table).fontSize)) / 100;
+    if (em > nameEm) nameEm = em;
     names.forEach((el, i) => {
       if (movesOpen) el.style.width = `${widest}px`;
       else {
@@ -1112,31 +1174,35 @@
     names.forEach((el, i) => el.toggleAttribute("data-cut", cuts[i]));
     if (nameFit.short !== short || nameFit.open !== open) nameFit = { short, open };
   }
-  // The names are measured once the table shows a position's rows, in their form, open or closed; again when the Draw
-  // column comes or goes or is measured, or the box's width changes (a hidden tab's box has none); and when the fonts
-  // load. The Draw column is measured when it comes, when the box gets a width, and when the fonts load.
+  // The names are measured once the table shows a position's rows, in their form, open or closed; again when the
+  // columns' widths change, or the box's width changes (a hidden tab's box has none); and when the fonts load. The
+  // columns are measured when the table comes, when the Draw column comes or goes, when a column's texts change, when
+  // the box's width changes, and when the fonts load: when the fonts of the page's start are ready, and when a font
+  // loads later (a face that the page asks for only when its text shows, such as a bold).
   $effect(() => {
-    void drawColumn; void tableBox;
-    untrack(measureDraw);
+    void drawColumn; void table; void leadForms; void visitsForm; void sideName; void view.words;
+    untrack(measureColumns);
   });
   $effect(() => {
-    void here; void tableNames; void glyphs; void movesOpen; void table; void drawColumn; void drawText;
+    void here; void tableNames; void glyphs; void movesOpen; void table; void colWidths; void nameEm;
     untrack(fitNames);
   });
   $effect(() => {
     if (!tableBox) return;
     let width = -1;
     const sized = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; measureDraw(); fitNames(); }
+      if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; measureColumns(); fitNames(); }
     });
     sized.observe(tableBox);
-    void document.fonts?.ready.then(() => { measureDraw(); fitNames(); });
-    return () => sized.disconnect();
+    const fontsLoaded = () => { measureColumns(); fitNames(); };
+    void document.fonts?.ready.then(fontsLoaded);
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
+    return () => { sized.disconnect(); document.fonts?.removeEventListener("loadingdone", fontsLoaded); };
   });
-  // The scroll bar of the open table, under its rows, and of a table with the Draw column, which can be wider than its
-  // box while it is closed too
+  // The scroll bar of the open table, under its rows, and of a table that is wider than its box while it is closed too
+  // (its least width, measureColumns)
   $effect(() => {
-    void nameFit; void movesOpen; void (drawColumn && boxWidth);
+    void nameFit; void movesOpen; void colWidths; void boxWidth;
     if (tableBox) scrollBar = tableBox.offsetHeight - tableBox.clientHeight;
   });
   // A new position starts the table at its top.
@@ -2059,32 +2125,30 @@
 <!-- The engine's candidates: their table, and the line listed under it. -->
 {#snippet engineTable()}
   <!-- One row for each distinct move: a symmetric twin, the same move with the same numbers, is named in its row's
-       mirror mark. The row is the searched edge: pointing at it lights that edge and draws its line. The name has a
-       slot as wide as the widest edge (M13-O16: 4 em in the first row's semibold), so the marks line up in a column.
-       In em, not ch: a ch of the semibold first row is wider than the other rows'. -->
+       mirror mark. The row is the searched edge: pointing at it lights that edge and draws its line. A game's name can
+       have a slot as wide as the widest name measured (`--name-em`, fitNames), so the marks line up in a column. -->
   <!-- The table's box: a fixed height (from TABLE_ROWS), a scroll bar when there are more rows, and room for the
        scroll bar kept at all times, so that the columns do not move when it appears. Fixed columns: the table
-       keeps its layout from position to position. Each fits its widest content (a two-digit rank, the header
-       "Blue wins", a lead with its side, "Blue +999" or "Blue +1.2k", five-digit visits), and the space left goes to
-       the edge column. When that column is narrower than the longest edge name (7 characters, about 4.4em), the
-       name's text gets smaller instead of being cut: its cell is a size container, and the text is at most 22% of its
-       width. Below 70% of its size the text would be hard to read, so the name is cut there. Where the game's names
-       differ much in width (`fitName`), each name is measured instead, and is as large as its cell allows. A cut name
-       fades at its end. While a name is smaller or cut, the Move header is a button that opens the column: each name
-       at its full size, the column as wide as the widest name, and the table wider than its box, which then scrolls
-       to the other columns. The # and Move columns come first, so they show at the scroll's start. A name's glyphs
-       (`glyphs`) sit on the middle of its line: their Label sets that (game.ts, `Label`).
-       The Draw column, in a game whose results have a draw chance, takes its room from the edge column. Its width goes
-       by the page's font, in ch, for its widest text (">99.9%" in the first row's semibold): 56 pixels with the cell's
-       padding in Segoe UI, 68 in Linux's DejaVu Sans. With it the table is never narrower than the columns and the
-       2.5rem that a 360-pixel phone leaves the edge column without the Draw column. In a narrower box the table
-       scrolls, so that the names keep their room.
+       keeps its layout from position to position. Each fits its widest text in the page's font, measured
+       (measureColumns): a rank's badge, the header "Blue wins", the win and draw chances, the widest lead of the
+       review with its side ("Blue +999" or "Blue +1.2k"), the most visits. The space left goes to the edge column.
+       That column is never narrower than its header with its mark ("Move ›"): in a narrower box the other columns
+       give their spare room first, and then the table keeps its least width and the box scrolls sideways.
+       When the edge column is narrower than a name, the name's text gets smaller instead of being cut: Hedge School's
+       names together, by their cell's width (enclosureView.ts), and where the game's names differ much in width
+       (`fitName`), each name by its own width, as large as its cell allows. Below the game's least size the text would
+       be hard to read, so the name is cut there. A name never passes its cell, so that a name that the cell clips
+       counts as cut. A cut name fades at its end. While a name is smaller or cut, the Move header is a button that
+       opens the column: each name at its full size, the column as wide as the widest name, and the table wider than
+       its box, which then scrolls to the other columns. The # and Move columns come first, so they show at the
+       scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their Label sets that (game.ts,
+       `Label`). The Draw column, in a game whose results have a draw chance, sits beside the win column.
        The box is a named container (`candidates`), as wide as the closed table: its content width leaves out the
        scroll bar's room. Where it is 24rem wide or more, the Lead column takes 5.5rem in place of 4.75rem, so that a
        lead has room to spare beside the visits. 24rem is the four other columns and the widest name of Cyanotype's
        test game at its full size, in Glyphs: from there that game's names keep their full size. The rule goes by the
        box, not the window, since the window's height sets the side column's width too (docs/decisions/product.md,
-       "The Lead column in a wide window, measured on Cyanotype"). -->
+       "The Lead column in a wide window, measured on Cyanotype"). Design 06, item 12, gives the rule. -->
   <!-- The menu of the engine's lines (lineMenuImage): on an edge of the line under the table, or on a candidate's row.
        Its box adds no box to the layout (`contents`). A long press's release clicks nothing (lineGuard). The line comes
        from the press (a long press opens the menu from it) and again from the contextmenu event, which a menu that the
@@ -2096,14 +2160,14 @@
        oncontextmenucapture={e => (lineMenuImage = engineLineAt(e.target as Element))} onclickcapture={lineGuard.click}>
   <div class="@container/candidates flex-none mb-3 overflow-y-auto [scrollbar-gutter:stable] text-sm bg-(--table-bg) [--muted:var(--table-muted)]" bind:this={tableBox}
        style="height: calc({(TABLE_ROWS + 1) * ROW_EM}em + {scrollBar}px); --row: {ROW_EM}em">
-  <!-- With the Draw column, in one column (a phone), the table is at least as wide as the other columns and 2.5rem for
-       the moves, the room that they have there without it (16.5rem with the win column), and its box scrolls sideways
-       where it is narrower (design 34, "Draws"). In two columns, the side column's box holds the table, and the moves
-       take what the others leave. -->
-  <table class={["w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate", drawColumn && "one-column-layout:min-w-[calc(16.5rem+var(--draw-col))]"]}
+  <!-- The columns' widths and the table's least width come from their texts, measured (measureColumns). Until then,
+       the classes give the columns' own widths. -->
+  <table class="w-full table-fixed [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:truncate"
          bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}
-         style:--draw-col={drawColumn ? (drawText ? `calc(${drawText}px + 0.5rem)` : "calc(6.9ch + 0.5rem)") : undefined}>
-    <colgroup><col class="w-7" /><col /><col class="w-18" />{#if drawColumn}<col class="w-(--draw-col)" />{/if}<col class="w-19 @min-[24rem]/candidates:w-22" /><col class="w-12" /></colgroup>
+         style:min-width={colWidths ? `${colWidths.least}px` : undefined} style:--name-em={nameEm || undefined}>
+    <colgroup><col class="w-7" style:width={px(colWidths?.rank)} /><col /><col class="w-18" style:width={px(colWidths?.win)} />{#if drawColumn}<col
+      class="w-[calc(6.9ch+0.5rem)]" style:width={px(colWidths?.draw)} />{/if}<col class="w-19 @min-[24rem]/candidates:w-22"
+      style:width={px(colWidths?.lead)} /><col class="w-12" style:width={px(colWidths?.visits)} /></colgroup>
     <thead>
       <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-(--table-bg) [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not
@@ -2133,8 +2197,8 @@
             title={analysis && !trusted(c) ? "Too few visits to show the engine's line" : undefined}>
           <!-- A candidate on the board has its number in a badge, as the board draws it. The others have a plain number. -->
           <td>{@render rankBadge(rank, onBoard.has(rank) ? "On the board" : undefined)}</td>
-          <!-- A name that fits its cell (`fitName`) leaves room for the twins' mark -->
-          <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : ''} [--on-text:var(--panel)]
+          <!-- A name never passes its cell. A name that fits its cell (`fitName`) leaves room for the twins' mark. -->
+          <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none overflow-hidden whitespace-nowrap {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : 'max-w-full'} [--on-text:var(--panel)]
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
                 class="flex-none leading-none font-normal text-muted" title="{view.twinWords ?? "Mirror"}: {twins.map(t => view.moveName(t.edge)).join(', ')}">⇅</span>{/if}</div></td>
           <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
