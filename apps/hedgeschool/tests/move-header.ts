@@ -8,7 +8,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const tableBox = (page: Page) => page.locator('div:has(> table:has(th:text-is("Visits")))').filter({ visible: true }).first();
 
 /** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), the Move header's
- *  button, and whether the box scrolls sideways. */
+ *  button, whether the box scrolls sideways, and whether the box is narrower than the table's least width (each
+ *  column's widest text, design 06, item 12), where it scrolls sideways with the column closed too. */
 export const readTable = (box: Locator) => box.evaluate(b => {
   const names = [...b.querySelectorAll<HTMLElement>("[data-name]")].map(s => {
     const range = document.createRange();
@@ -17,7 +18,9 @@ export const readTable = (box: Locator) => box.evaluate(b => {
              cut: range.getBoundingClientRect().width > s.clientWidth + 0.5 };
   });
   const button = b.querySelector("[data-move-head] button");
-  return { names, short: names.some(n => n.size < 0.999 || n.cut), button: !!button, sideways: b.scrollWidth > b.clientWidth + 1 };
+  const least = parseFloat(getComputedStyle(b.querySelector("table")!).minWidth) || 0;
+  return { names, short: names.some(n => n.size < 0.999 || n.cut), button: !!button, sideways: b.scrollWidth > b.clientWidth,
+           noRoom: least > b.clientWidth + 0.5 };
 });
 
 /** The position after move `k`: the start, then `k` steps by the keys, which the page takes while no control has the
@@ -47,7 +50,7 @@ export async function checkMoveHeader(page: Page, word: string) {
   expect(t.button, "the header shows that it can open").toBe(true);
   await expect(head).toHaveAttribute("aria-expanded", "false");
   await expect(head).toHaveText(`${word}›`);
-  expect(t.sideways).toBe(false);
+  expect(t.sideways, "the box scrolls sideways only where it has no room for the table").toBe(t.noRoom);
   await pinRow(box);
 
   await head.click();
@@ -64,6 +67,6 @@ export async function checkMoveHeader(page: Page, word: string) {
   await head.click();
   await expect(head).toHaveAttribute("aria-expanded", "false");
   t = await readTable(box);
-  expect(t.sideways).toBe(false);
+  expect(t.sideways, "the box scrolls sideways only where it has no room for the table").toBe(t.noRoom);
   expect(t.button).toBe(t.short);
 }
