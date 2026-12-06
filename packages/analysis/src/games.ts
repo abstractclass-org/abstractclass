@@ -107,6 +107,10 @@ export interface GameSite<R extends { moves: string[] }> {
 const asStored = (key: string, value: StoredGame): StoredGame =>
   ({ ...value, version: value.version ?? 1, id: value.id ?? key });
 
+/** A stored game as gameStore's readGames gives it: the game with its key in the store (asStored), its record read,
+ *  and its start (GameSite, start: null for the standard start). */
+export interface ReadGame<R> { game: StoredGame; record: R; start: string | null }
+
 /** A site's store of games. */
 export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   /** The id of the last game reviewed in this browser, or null. Storage can be blocked, so a read or a write may fail,
@@ -114,10 +118,10 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   const lastReview = (): string | null => readLocal(site.lastReviewKey);
   /** Keeps the id of the game a review opened, or forgets it (null). */
   const rememberReview = (id: string | null) => writeLocal(site.lastReviewKey, id);
-  /** Stored games, each with its key in the store (asStored), with their records read and their starts (GameSite,
-   *  start: null for the standard start). A game whose record or start does not read is left out: it cannot open. The
-   *  list and the removal of earlier results (earlierResults.ts, ReadGames) read them so. */
-  const readGames = (entries: [string, unknown][]): { game: StoredGame; record: R; start: string | null }[] =>
+  /** Stored games, each with its record read and its start (ReadGame). A game whose record or start does not read is
+   *  left out: it cannot open. The list and the removal of earlier results (earlierResults.ts, ReadGames) read them
+   *  so. */
+  const readGames = (entries: [string, unknown][]): ReadGame<R>[] =>
     entries.flatMap(([key, value]) => {
       const game = asStored(key, value as StoredGame);
       try {
@@ -146,7 +150,7 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     },
 
     /** The stored games, newest first, as readGames reads them. */
-    async listGames(): Promise<{ game: StoredGame; record: R; start: string | null }[]> {
+    async listGames(): Promise<ReadGame<R>[]> {
       return readGames(await dbEntries<StoredGame>(STORES.games))
         .sort((a, b) => b.game.added.localeCompare(a.game.added));
     },

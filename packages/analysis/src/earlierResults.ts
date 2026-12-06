@@ -14,15 +14,14 @@ import { STORES, dbReadThenDelete } from "@abstractclass/storage/db.ts";
 import { moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { positionKeys, type KeptBranches } from "./kept.ts";
 import { shippedModels } from "./files.ts";
-import { reviewAgainWhy, reviewMark, type ReviewMark, type StoredGame } from "./games.ts";
+import { reviewAgainWhy, reviewMark, type ReadGame, type ReviewMark } from "./games.ts";
 
 /** A site's reader of its stored games (gameStore's readGames): each entry of the store with its record read (the
  *  moves and the komi among them), its start, which its results' keys name (games.ts, GameSite: a set-up start, or a
  *  game of several board sizes' empty board, game.ts, BoardSize; null for the standard start), and its id, which a
  *  game that a site kept before it had a list of games takes from its key. It leaves out a game whose record does not
  *  read: such a game cannot open, so it needs no result. */
-export type ReadGames = (entries: [string, unknown][]) =>
-  { game: StoredGame; record: { moves: string[]; komi?: number }; start: string | null }[];
+export type ReadGames = (entries: [string, unknown][]) => ReadGame<{ moves: string[]; komi?: number }>[];
 
 /** Removes the stored results that no game needs (unneededResults), in one transaction with the read of the games, their
  *  variations and the results' keys. `files` are the site's engine files (cache.ts, engineFiles), which the browser's

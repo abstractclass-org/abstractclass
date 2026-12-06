@@ -21,12 +21,15 @@ export function gameId(moves: string[], komi: number, start: string): string {
   return `review-${moves.length}-${h.toString(16).padStart(8, "0")}`;
 }
 
+/** A game's start: its record's TPS, or its size's empty board (record.ts, startOf). Its id (gameId) and its results'
+ *  keys name it so: the board's start is the same (board.ts, boardOfRecord). */
+const start = (record: GameRecord) => startOf(record.tags);
+
 /** The store's calls (games.ts), as Cyanotype's: `saveGame` keeps a game and answers its id and whether the browser
  *  kept it, `loadGame` reads one, `listGames` reads them all, newest first, `deleteGame` deletes a game, its variations
  *  and the Review link's pointer to it, for good. `lastReview` and `rememberReview` read and keep the id of the last
- *  game reviewed in this browser. `readGames` reads the records of stored games, each with its start (startOf), for the
- *  removal of earlier results (earlierResults.ts). A game's start is the one that its id and its results' keys name. */
+ *  game reviewed in this browser. `readGames` reads the records of stored games, each with its start, for the removal
+ *  of earlier results (earlierResults.ts). */
 export const { saveGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } = gameStore<GameRecord>({
-  parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, startOf(record.tags)),
-  start: record => startOf(record.tags),
+  parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
 });
