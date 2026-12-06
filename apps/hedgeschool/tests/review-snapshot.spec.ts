@@ -9,6 +9,8 @@
 //   the book holds, as a review with the book searched none of them (design 32, "A book position's values"): the
 //   review snapshot must take the book's values before it chooses the search.
 // - An older mark, which names no search. Its review is older than the book and searched every position.
+// A mark of the site's engine stays over an earlier engine's (designs 13 and 20, item 6): the file of an earlier engine,
+// loaded after the site's review of the same game, opens the site's review, with no review snapshot.
 // The engine is off, so that nothing searches. Run: npm run test:layout (the site running first).
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
@@ -88,3 +90,16 @@ for (const judge of ["edge", "turn"]) {
     });
   }
 }
+
+test("a review file of an earlier engine, loaded after the site's review of the game, keeps the site's review", async ({ page }) => {
+  test.setTimeout(240_000);
+  await openTab(page, "edge");
+  await loadReviewFile(page, FIXTURE);
+  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+  await page.goto("/review");
+  await loadReviewFile(page, earlierFile(true, false));
+  await page.waitForURL(/#game=/, { timeout: 60_000 });
+  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(EARLIER_REVIEWED)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review again" })).toHaveCount(0);
+});

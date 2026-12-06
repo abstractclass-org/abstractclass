@@ -1,6 +1,7 @@
 // The review file (reviewFile.ts): which results belong to a game, the file read back, variations merged, the mark
-// that a load keeps, and a file's game kept as a pasted record is (import.ts): checked, given its cut marks, and
-// refused with the paste's message. The engine's check is the test's own. Run: npm test.
+// that a load keeps (a mark of the site's engine over an earlier engine's, in either order), and a file's game kept
+// as a pasted record is (import.ts): checked, given its cut marks, and refused with the paste's message. The engine's
+// check is the test's own. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SHAPE, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
@@ -171,6 +172,24 @@ test("a review file's mark names its search, and the load keeps it: a file writt
   const wrong = await load("1. D10-G10 2. N11-Q11 *", { ...done, search: 5 } as unknown as ReviewMark);
   assert.equal(wrong?.model, "ab12");
   assert.equal(wrong?.search, undefined); // not a search's name
+});
+
+test("a mark of the site's engine stays over an earlier engine's, whichever file of the game loads first", async () => {
+  // Designs 13 and 20, item 6: the game then opens with the site's review, not a review snapshot
+  const done: ReviewMark = { module: "m1", model: "ab12", network: "lite", visits: 512, search: "s1", at: "2026-11-08T00:00:00Z" };
+  const earlier: ReviewMark = { ...done, module: "m0", search: "s0" };
+  const load = async (review: ReviewMark) => {
+    const text = JSON.stringify(buildReviewFile(RECORD, null, [], "abc1234", null, review));
+    return (await loadGame((await importReview(readReviewFile(text), null, ["m1"])).id))?.game.reviewed;
+  };
+  store.rows(STORES.games).clear();
+  await load(done);
+  const kept = await load(earlier);
+  assert.equal(kept?.module, "m1");
+  assert.equal(kept?.search, "s1");
+  store.rows(STORES.games).clear();
+  assert.equal((await load(earlier))?.module, "m0");
+  assert.equal((await load(done))?.module, "m1"); // the site's review replaces the earlier one
 });
 
 test("a file's game is checked by the engine's rules, as a pasted record is: a refused game keeps nothing", async () => {

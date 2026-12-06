@@ -8,6 +8,8 @@
 //   quality labels by move and by turn, as Hedge School's test checks (review-snapshot.spec.ts). A mark of the site's
 //   engine stays over an earlier engine's (Hedge School's designs 13 and 20, item 6): a file of an earlier engine,
 //   loaded after the site's review of the same game, opens the site's review, with no review snapshot.
+// - The game's settings: a review file's game keeps the file's network and depth, and stores each change of its depth,
+//   as Hedge School's own-settings.spec.ts checks. The browser's own settings stay, for every other game.
 // - The exports: the annotated record from the review page and from the store (the Review tab's Export) are one text,
 //   and the review file that the review page exports opens the review in a new browser with no search.
 // The tests skip, with a message, when the preview has no engine files, and fail in CI.
@@ -15,9 +17,10 @@ import { test, expect, type Page } from "./page-log.ts";
 import { belongs } from "../../../packages/analysis/src/files.ts";
 import { positionKeys } from "../../../packages/analysis/src/kept.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
+import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { EARLIER_REVIEWED, earlierReview } from "./review-file.ts";
-import { STORED, chooseReviewFile, expectNoSearch, exportedFile, loadStoredFile, noReview, openReviewTab, readStored,
-         reviewStoredFile } from "./cyanotype-review.ts";
+import { STORED, chooseReviewFile, expectNoSearch, exportedFile, keptGame, loadStoredFile, noReview, openReviewTab,
+         readStored, reviewStoredFile } from "./cyanotype-review.ts";
 
 /** The move list once it holds still: each button's text and title (by turn, a turn's quality label is on its own
  *  button). */
@@ -63,6 +66,31 @@ test("a review file of an earlier engine, loaded after the site's review of the 
   await expect(page.getByText(EARLIER_REVIEWED)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review again" })).toHaveCount(0);
   await expectNoSearch(page);
+});
+
+test("a game from a review file keeps the file's network and depth, and stores each change", async ({ page }) => {
+  test.setTimeout(240_000);
+  await reviewStoredFile(page);
+  const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
+  const { network } = readStored();
+  expect((await keptGame(page, id)).settings).toEqual({ network, visits: 512 });
+  await page.getByRole("button", { name: "Engine settings" }).click();
+  const panel = page.getByRole("region", { name: "Engine settings" });
+  await expect(panel).toContainText("This game came with a network and depth per move, from a review file or a shared link.");
+  const depth = panel.getByRole("radiogroup", { name: "Depth per move" });
+  const box = panel.getByRole("spinbutton", { name: "Custom", exact: true });
+  await expect(depth.getByRole("radio", { name: "Lite" })).toHaveAttribute("aria-checked", "true");
+  await depth.getByRole("radio", { name: "Custom" }).click();
+  for (const visits of [1024, 768]) {
+    await box.fill(String(visits));
+    await box.press("Tab");
+    await expect(depth.getByRole("radio", { name: "Custom" }), String(visits)).toHaveAttribute("aria-checked", "true");
+    await expect(box, String(visits)).toHaveValue(String(visits));
+    await expect.poll(async () => (await keptGame(page, id)).settings, String(visits)).toEqual({ network, visits });
+  }
+  // The browser's own settings stay Lite's, for every other game
+  const own = await page.evaluate(k => localStorage.getItem(k), ENGINE_KEY);
+  expect(JSON.parse(own!)).toMatchObject({ review: "lite", visits: 512 });
 });
 
 test("the annotated record from the review and from the store is one text, and the review file opens elsewhere", async ({ page, browser }) => {
