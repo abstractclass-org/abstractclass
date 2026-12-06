@@ -28,6 +28,10 @@ export async function gameId(moves: string[], start?: string, komi = 0): Promise
   return (await sha256Hex(new TextEncoder().encode(before + moves.join(" ")))).slice(0, 12);
 }
 
+/** A game's start: its record's `Position` tag, a set-up start (design 21), or none from the standard start. Its id
+ *  (gameId) and its results' keys name it so: the board's start is the same tag's (board.ts, boardOfRecord). */
+const start = (record: GameRecord) => setUpStart(record.tags.Position);
+
 // The game the Review link opens: the last one reviewed in this browser. Storage can be blocked, so a read or a write
 // may fail, and the link then asks for a game. The review page's head reads it too (review/pageMarks.ts).
 export const LAST_REVIEW = "learn-enclosure:last-review:1";
@@ -40,5 +44,5 @@ export const LAST_REVIEW = "learn-enclosure:last-review:1";
 export const { saveGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
     parse: parseRecord, lastReviewKey: LAST_REVIEW,
-    id: record => gameId(record.moves, setUpStart(record.tags.Position), record.komi),
+    id: record => gameId(record.moves, start(record), record.komi), start,
   });

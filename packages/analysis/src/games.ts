@@ -91,10 +91,14 @@ export async function markReviewed(id: string, { modules, ...mark }: WantedRevie
 }
 
 /** What a site gives its store of games: its record's reader, which throws on a record that it cannot read, a game's
- *  id from its record, and the local storage key that names the last game reviewed in this browser. */
+ *  id from its record, the game's start from its record, and the local storage key that names the last game reviewed
+ *  in this browser. The start is the one that the game's id and its results' keys name (cache.ts, keyMoves): a set-up
+ *  start, or a game of several board sizes' empty board (game.ts, BoardSize). None (null or undefined): the standard
+ *  start. */
 export interface GameSite<R extends { moves: string[] }> {
   parse(text: string): R;
   id(record: R): string | Promise<string>;
+  start(record: R): string | null | undefined;
   lastReviewKey: string;
 }
 
@@ -110,12 +114,16 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   const lastReview = (): string | null => readLocal(site.lastReviewKey);
   /** Keeps the id of the game a review opened, or forgets it (null). */
   const rememberReview = (id: string | null) => writeLocal(site.lastReviewKey, id);
-  /** Stored games, each with its key in the store (asStored), with their records read. A game whose record does not
-   *  read is left out: it cannot open. The list and the removal of earlier results (earlierResults.ts) read them so. */
-  const readGames = (entries: [string, unknown][]): { game: StoredGame; record: R }[] =>
+  /** Stored games, each with its key in the store (asStored), with their records read and their starts (GameSite,
+   *  start: null for the standard start). A game whose record or start does not read is left out: it cannot open. The
+   *  list and the removal of earlier results (earlierResults.ts, ReadGames) read them so. */
+  const readGames = (entries: [string, unknown][]): { game: StoredGame; record: R; start: string | null }[] =>
     entries.flatMap(([key, value]) => {
       const game = asStored(key, value as StoredGame);
-      try { return [{ game, record: site.parse(game.record) }]; } catch { return []; }
+      try {
+        const record = site.parse(game.record);
+        return [{ game, record, start: site.start(record) ?? null }];
+      } catch { return []; }
     });
   return {
     lastReview, rememberReview, readGames,
@@ -137,8 +145,8 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
       return game && { game, record: site.parse(game.record) };
     },
 
-    /** The stored games, newest first. */
-    async listGames(): Promise<{ game: StoredGame; record: R }[]> {
+    /** The stored games, newest first, as readGames reads them. */
+    async listGames(): Promise<{ game: StoredGame; record: R; start: string | null }[]> {
       return readGames(await dbEntries<StoredGame>(STORES.games))
         .sort((a, b) => b.game.added.localeCompare(a.game.added));
     },

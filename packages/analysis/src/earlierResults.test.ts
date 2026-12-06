@@ -20,7 +20,7 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
 
 const { readGames } = gameStore<{ moves: string[] }>({
   parse: text => { if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
-  id: record => `w-${record.moves.join("")}`, lastReviewKey: "words:last-review:1",
+  id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: "words:last-review:1",
 });
 
 // The site's engine: its CPU module "m2" searches as "s2", and it ships the network "net" as the file "b2"
@@ -66,7 +66,8 @@ test("a game of several board sizes: the removal keeps what its review snapshot 
   // the board "six" (Mistak's design 34, "What the sites share", item 1).
   const sized = gameStore<{ moves: string[]; start: string }>({
     parse: text => ({ start: text.slice(0, text.indexOf(":")), moves: text.slice(text.indexOf(":") + 2).split(" ") }),
-    id: record => `w-${record.start}-${record.moves.join("")}`, lastReviewKey: "words:last-review:1",
+    id: record => `w-${record.start}-${record.moves.join("")}`, start: record => record.start,
+    lastReviewKey: "words:last-review:1",
   });
   for (const s of [STORES.games, STORES.branches, STORES.analysis]) db.rows(s).clear();
   const mark = { module: "m1", model: "b2", network: "net", visits: 512, at: "2026-11-01T00:00:00Z", search: "s1" };

@@ -21,6 +21,7 @@ import { moduleOf, modelOf, searchModules, type Manifest } from "@abstractclass/
 import lock from "../../../engine.lock.json" with { type: "json" };
 import { readStored, testRecord } from "../../../../hedgeschool/tests/cyanotype-fixture.ts";
 import { parseRecord } from "./record.ts";
+import { boardOfRecord } from "./board.ts";
 import { gameId, readGames, reviewAgainWhy, reviewCovers, reviewMark, type ReviewMark } from "./store.ts";
 import { removeEarlierResults, unneededResults } from "./earlierResults.ts";
 import { ANALYSIS_FORMAT, openAnalysisFile } from "./analysisFile.ts";
@@ -179,4 +180,28 @@ test("an analysis file of a network that the lock dropped asks first: a cancel k
   await removeEarlierResults(engineFiles(SITE));
   assert.deepEqual([...db.rows(STORES.analysis).keys()].sort(), [...KEYS].sort());
   assert.deepEqual(db.rows(STORES.branches).get(BOARD_ID), board);
+});
+
+test("the removal in the browser's store keeps what each game's review snapshot reads, from the standard start and a set-up start", async () => {
+  emptyStore();
+  // The test game and a game from a set-up start (design 33, "The player's games"), each reviewed by an earlier engine
+  // whose search was "e1". Their results' keys name the board's start (board.ts, boardOfRecord): none from the standard
+  // start, the Position tag's in its one spelling from a set-up start. The store's reader gives the removal the same
+  // start (store.ts), so both games keep theirs.
+  const texts = [RECORD, '[Position "1,0;0,0s;-1,1w - 1,0;0,0|-|0,1;0,0 -|-|- b1 0/0 0"]\n\n1. 2@-6,-2 2@5,-2 *'];
+  const keys = (search: string) => texts.flatMap(text => {
+    const record = parseRecord(text), start = boardOfRecord(record).start ?? null;
+    return lineKeyMoves(record.moves, record.komi, start).map(m => analysisKey(search, STORED.model, m, STORED.visits));
+  });
+  for (const text of texts) {
+    const record = parseRecord(text), id = gameId(record.moves, record.komi, boardOfRecord(record).start);
+    db.rows(STORES.games).set(id, { version: 1, id, record: text, added: "2026-11-01T00:00:00Z",
+                                    reviewed: mark("an earlier build", STORED.model, "e1") });
+  }
+  const read = keys("e1"), unread = keys("e0");
+  // The start in its one spelling (position.ts, setUpStart), not as the tag gives it
+  assert.equal(read.filter(k => k.includes("|@0,0s;1,0;-1,1w_-_0,0;1,0|-|0,0;0,1_-|-|-_b1_0/0_0")).length, 3);
+  for (const key of [...read, ...unread]) db.rows(STORES.analysis).set(key, {});
+  await removeEarlierResults("the site's engine files");
+  assert.deepEqual([...db.rows(STORES.analysis).keys()].sort(), [...read].sort());
 });

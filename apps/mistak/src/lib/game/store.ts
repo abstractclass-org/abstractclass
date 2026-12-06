@@ -3,7 +3,6 @@
 // the last game reviewed. A game's variations are in the `branches` store under the same id
 // (@abstractclass/analysis/kept.ts).
 import { gameStore } from "@abstractclass/analysis/games.ts";
-import type { ReadGames } from "@abstractclass/analysis/earlierResults.ts";
 import { komiPrefix } from "@abstractclass/record/record.ts";
 import { parseRecord, startOf, type GameRecord } from "./record.ts";
 import { LAST_REVIEW_KEY } from "../site.ts";
@@ -25,14 +24,9 @@ export function gameId(moves: string[], komi: number, start: string): string {
 /** The store's calls (games.ts), as Cyanotype's: `saveGame` keeps a game and answers its id and whether the browser
  *  kept it, `loadGame` reads one, `listGames` reads them all, newest first, `deleteGame` deletes a game, its variations
  *  and the Review link's pointer to it, for good. `lastReview` and `rememberReview` read and keep the id of the last
- *  game reviewed in this browser. */
-const store = gameStore<GameRecord>({
+ *  game reviewed in this browser. `readGames` reads the records of stored games, each with its start (startOf), for the
+ *  removal of earlier results (earlierResults.ts). A game's start is the one that its id and its results' keys name. */
+export const { saveGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } = gameStore<GameRecord>({
   parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, startOf(record.tags)),
+  start: record => startOf(record.tags),
 });
-export const { saveGame, loadGame, listGames, deleteGame, lastReview, rememberReview } = store;
-
-/** The records of stored games, for the removal of earlier results (earlierResults.ts), each with its start
- *  (startOf), which its results' keys name. Without it, no key of a game matched its line, and the removal took the
- *  results that a review snapshot reads (abscls-shfz.18.40). */
-export const readGames: ReadGames = entries =>
-  store.readGames(entries).map(({ game, record }) => ({ game, record: { ...record, start: startOf(record.tags) } }));

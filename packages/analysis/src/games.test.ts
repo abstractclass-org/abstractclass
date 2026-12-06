@@ -21,7 +21,7 @@ type Words = { moves: string[] };
 const LAST = "words:last-review:1";
 const store = gameStore<Words>({
   parse: text => { if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
-  id: record => `w-${record.moves.join("")}`, lastReviewKey: LAST,
+  id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: LAST,
 });
 
 test("a game kept once is one game, kept with its record and when it came, and asks the browser to keep the site's data", async () => {
@@ -49,7 +49,7 @@ test("the list: newest first, without a game whose record does not read, and wit
   const listed = await store.listGames();
   assert.deepEqual(listed.map(g => g.game.id), ["w-cd", "w-old", "w-ab"]);
   assert.deepEqual(listed[1], { game: { version: 1, id: "w-old", record: "e f", added: "2026-11-02T10:00:00.000Z" },
-                                record: { moves: ["e", "f"] } });
+                                record: { moves: ["e", "f"] }, start: null });
   assert.equal((await store.loadGame("w-old"))?.game.id, "w-old");
   // A mark or settings on such a game keep its record
   await setGameSettings("w-old", { network: "n1", visits: 1024 });

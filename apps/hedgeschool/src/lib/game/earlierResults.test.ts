@@ -1,13 +1,21 @@
 // Checks which stored results the removal of earlier results takes (earlierResults.ts, design 20): an earlier engine's
-// and an earlier network file's, unless a stored game's review snapshot reads them. Run: npm test.
+// and an earlier network file's, unless a stored game's review snapshot reads them. The last test runs the removal on
+// the browser's store, with the store in memory in place of IndexedDB. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { READ_SHAPES, SHAPE, analysisKey, mapKey, searchHolding, snapshotPositions } from "@abstractclass/analysis/cache.ts";
+import { READ_SHAPES, SHAPE, analysisKey, lineKeyMoves, mapKey, searchHolding, snapshotPositions }
+  from "@abstractclass/analysis/cache.ts";
 import { moduleOf, sameSearch, type Manifest } from "@abstractclass/engine/client.ts";
+import { STORES } from "@abstractclass/storage/db.ts";
+import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import lock from "../../../engine.lock.json" with { type: "json" };
-import { unneededResults } from "./earlierResults.ts";
+import { removeEarlierResults, unneededResults } from "./earlierResults.ts";
+import { boardOfRecord } from "./board.ts";
+import { parseRecord } from "./record.ts";
 import { shippedModels, shippedModules } from "./reviewFile.ts";
-import { reviewAgainWhy, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
+import { gameId, reviewAgainWhy, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
+
+const db = memoryDb(); // the browser's store, before the first read or write: db.ts opens the store once
 
 // The site's engine: its CPU module "m2" searches as "s2" (as the earlier build "m1" did), and it ships the network
 // "lite" as the file "b2".
@@ -204,4 +212,27 @@ test("the results of an older shape that the readers read are kept or removed as
   // The maps added to the site's own results stay with them, and an earlier engine's go with its results (design 30)
   const maps = line(MOVES).map(m => mapKey("s2", "b2", m)), earlierMaps = line(MOVES).map(m => mapKey("s1", "b2", m));
   assert.deepEqual(unneededResults([...own, ...maps, ...earlierMaps], [], ENGINE), earlierMaps);
+});
+
+test("the removal in the browser's store keeps what each game's review snapshot reads, from the standard start and a set-up start", async () => {
+  // Two games, each reviewed by an earlier engine whose search was "e1", with the lock's network. Their results' keys
+  // name the board's start (board.ts, boardOfRecord): none from the standard start, the Position tag's from a set-up
+  // start (design 21). The store's reader gives the removal the same start (store.ts), so both games keep theirs.
+  const site = lock as unknown as Manifest, network = site.artifacts.find(a => a.kind === "model")!;
+  const texts = ["1. D10-G10 2. N11-Q10 L10-N11 *", '[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n3. D10-G10 G10-K9 4. N9-Q10 *'];
+  const reviewed: ReviewMark = { module: "an earlier build", model: network.sha256, network: network.id, visits: 512,
+                                 at: "2026-11-01T00:00:00Z", search: "e1" };
+  const keys = (search: string) => texts.flatMap(text => {
+    const record = parseRecord(text), start = boardOfRecord(record).start ?? null;
+    return lineKeyMoves(record.moves, record.komi, start).map(m => analysisKey(search, network.sha256, m, 512));
+  });
+  for (const text of texts) {
+    const record = parseRecord(text), id = await gameId(record.moves, boardOfRecord(record).start, record.komi);
+    db.rows(STORES.games).set(id, { version: 1, id, record: text, added: "2026-11-01T00:00:00Z", reviewed });
+  }
+  const read = keys("e1"), unread = keys("e0");
+  assert.equal(read.filter(k => k.includes("|@A10-D10_Q10-T10_b2_0/0_3")).length, 4, "the set-up start's keys name it");
+  for (const key of [...read, ...unread]) db.rows(STORES.analysis).set(key, {});
+  await removeEarlierResults("the site's engine files");
+  assert.deepEqual([...db.rows(STORES.analysis).keys()].sort(), [...read].sort());
 });
