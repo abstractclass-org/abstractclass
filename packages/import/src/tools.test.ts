@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BOOKMARK_VERSION, bookmarkletHref, bookmarkletScript } from "./bookmarklet.ts";
 import type { Tool } from "./importHash.ts";
-import { messageFrames } from "./messageFrames.ts";
+import { messageFrames, pageAlert } from "./messageFrames.ts";
 import { pageCodeText, type Found } from "./pageCode.ts";
 import { hostTag, userscriptHeader, userscriptSource, type UserscriptSite } from "./userscript.ts";
 
@@ -40,11 +40,6 @@ const SITE: UserscriptSite<typeof CODE> = {
   matches: ["https://play.example/g/*", "https://other.example/g/*"], page: CODE,
 };
 
-/** The page's own `alert`, as a game site's script can declare it: playtak.com's takes a type and a text, and shows a
- *  banner of its own. A message given to it as its one argument is lost, so the tools must not call it. */
-const pageAlert = (type: string, text?: string) =>
-  assert.fail(`the page's alert(${JSON.stringify(type)}, ${JSON.stringify(text)})`);
-
 /** Runs the bookmarklet's code on a page with `game`: the messages that the player sees, the tab that it opens, and
  *  the address that it loads in its own tab. `opens` says whether the browser lets the click open a tab. */
 function click(game: WordGame | null, opens = true) {
@@ -68,14 +63,15 @@ function click(game: WordGame | null, opens = true) {
 /** Runs the bookmark's loader on a page from which the site's script cannot load: the messages that the player sees. */
 function loadFails() {
   const said: string[] = [], scripts: { src?: string; onerror?: () => void; remove(): void }[] = [];
-  const frames = messageFrames(said, tag => {
-    assert.equal(tag, "script");
+  const frames = messageFrames(said);
+  const createElement = (tag: string) => {
+    if (tag !== "script") return frames.createElement(tag);
     const script = { remove() {} };
     scripts.push(script);
     return script;
-  });
+  };
   const loader = decodeURIComponent(bookmarkletHref(ORIGIN, "Words").slice("javascript:".length));
-  new Function("document", "alert", loader)({ ...frames, head: { append() {} } }, pageAlert);
+  new Function("document", "alert", loader)({ ...frames, createElement, head: { append() {} } }, pageAlert);
   assert.equal(scripts.length, 1);
   assert.equal(scripts[0].src, `${ORIGIN}/bookmarklet.js?bookmark=${BOOKMARK_VERSION}`);
   scripts[0].onerror!();
@@ -133,6 +129,29 @@ test("the bookmark is a loader of the site's script, with its version and the si
   const loader = decodeURIComponent(bookmarkletHref(ORIGIN, "Words").slice("javascript:".length));
   assert.doesNotThrow(() => new Function(loader));
   assert.ok(loader.includes(`${JSON.stringify(ORIGIN)}, ${BOOKMARK_VERSION}, "Words"`));
+});
+
+test("on a page in a sandbox, whose script cannot reach the frame's window, the message goes to the page's alert", () => {
+  const said: string[] = [];
+  let inPage = 0;
+  const frame = {
+    style: {},
+    get contentWindow(): never { throw new Error("Blocked a frame with origin \"null\" from accessing a cross-origin frame."); },
+    remove: () => void inPage--,
+  };
+  Object.assign(globalThis, {
+    document: {
+      currentScript: { src: `${ORIGIN}/bookmarklet.js?bookmark=${BOOKMARK_VERSION}` },
+      createElement: (tag: string) => (assert.equal(tag, "iframe"), frame),
+      documentElement: { append: () => void inPage++ },
+      querySelector: () => null,
+    },
+    location: { hostname: "play.example", href: "https://play.example/g/7", assign: () => assert.fail("a load") },
+    alert: (text: string) => said.push(text),
+    window: { open: () => assert.fail("a tab") },
+  });
+  new Function(bookmarkletScript({ name: "Words", toolName: "Words", page: CODE }))();
+  assert.deepEqual([said, inPage], [[`Words: no game here. Click the Words bookmark on a game. The tools are on ${ORIGIN}/tools.`], 0]);
 });
 
 test("the loader says when the site's script cannot load, on a page that replaces alert", () => {

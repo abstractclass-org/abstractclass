@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
-import { messageFrames } from "@abstractclass/import/messageFrames.ts";
+import { messageFrames, pageAlert } from "@abstractclass/import/messageFrames.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
 import { parseRecord, writeRecord } from "#lib/game/record.ts";
 import { SITE_COPYRIGHT } from "#lib/site.ts";
@@ -77,11 +77,7 @@ function click({ data, rows, names = ["alder_test", "birch_test"], path = "/" }:
         : selector === ".player1-name" ? element(names[0]) : selector === ".player2-name" ? element(names[1]) : null),
     },
     location: { hostname: "playtak.com", origin: "https://playtak.com", pathname: path },
-    // The page's own `alert`, in the form that playtak's page gives it: a function of the page's script, which shows a
-    // banner of the page and takes a type and a text. A message given to it as its one argument is lost: the player
-    // sees the banner's old text. So the bookmarklet must not call it.
-    alert: (type: string, text?: string) =>
-      assert.fail(`the page's alert(${JSON.stringify(type)}, ${JSON.stringify(text)})`),
+    alert: pageAlert, // playtak's page declares its own alert(type, msg), which loses a message given to it alone
     window: { open: (url: string) => { done.opened.push(url); return {}; } },
   };
   Object.assign(globalThis, stubs);

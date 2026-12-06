@@ -42,8 +42,8 @@
 <script>
   // The page's own message, under the name alert, as playtak's web client declares one in its main script: a classic
   // script's function declaration takes the place of window.alert. It takes a kind and a text, and shows its banner.
-  // Called with one argument, as alert(text), it shows the banner's earlier text, and the kind (the text) goes into
-  // the banner's class: the text is lost. alertCalls counts its calls.
+  // Given a message as its one argument, it puts the message in the banner's class and shows the banner's earlier
+  // text: the message is lost. alertCalls counts its calls.
   var alertCalls = 0;
   function alert(kind, text) {
     alertCalls++;

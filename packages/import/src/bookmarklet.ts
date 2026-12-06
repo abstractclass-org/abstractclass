@@ -31,13 +31,15 @@ export interface BookmarkletSite<P extends PageCode<P>> { name: string; toolName
  *  which shows a banner of the page: the message becomes the banner's class, and the banner shows its old text. The
  *  message comes from the `alert` of a new frame's window, which no script of the page has touched. The frame has no
  *  address, so it has the page's origin, and the browser lets it show the box (a frame from another origin may not).
- *  The frame is hidden, and goes when the player closes the box. Self-contained: the loader and the script carry its
- *  source. */
+ *  A page in a sandbox (the `sandbox` of its Content Security Policy, with no `allow-same-origin`) gives the frame an
+ *  origin of its own. The page's script cannot then reach the frame's window, so the message goes to the page's
+ *  `alert`, as before this frame. The frame is hidden, and goes when the player closes the box. Self-contained: the
+ *  loader and the script carry its source. */
 function say(text: string) {
   const frame = document.createElement("iframe");
   frame.style.display = "none";
   document.documentElement.append(frame);
-  try { frame.contentWindow!.alert(text); } finally { frame.remove(); }
+  try { frame.contentWindow!.alert(text); } catch { alert(text); } finally { frame.remove(); }
 }
 
 /** The bookmark's code: it loads the bookmarklet's script from the site, and says so if it cannot. */

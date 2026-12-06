@@ -221,11 +221,19 @@ playtak's pages").
     it puts the message in the banner's class and shows the banner's old text. A new frame's window has its own
     `alert`, which no script of the page changed. The frame has no address, so it has the page's origin, and the
     browser lets it show the box. A frame from another origin cannot show one.
+  - **A page in a sandbox** (the `sandbox` of its Content Security Policy, with no `allow-same-origin`) gives the frame
+    an origin of its own, and the page's script cannot reach the frame's window. The message then goes to the page's
+    `alert`, as before the frame. Measured in headless Chromium: with `sandbox allow-scripts allow-modals`, the frame's
+    window refuses the page's script, and the page's `alert` shows the box. With `sandbox allow-scripts`, the browser
+    shows no box from the page or from a frame. `frame-src 'none'` does not stop the frame, as the frame loads no
+    address.
   - **Why not a note in the page,** as the userscript's (`userscript.ts`, in its own shadow root): the box stays until
     the player closes it, and the page reloads only after that (meaf.us). A note would go with the page. A note in the
     loader would also make the bookmark much longer. The box has the same form on the three sites.
-  - **The loader changed, and `BOOKMARK_VERSION` did not.** meaf.us and strategyjam.org keep the browser's `alert`, so
-    an older Hedge School or Cyanotype bookmark loses no message. Mistak's bookmark was not public before the change.
+  - **The loader changed, and `BOOKMARK_VERSION` did not.** An older bookmark loads the same script, which carries
+    `say`. Only the older loader's own message comes from the page's `alert`. meaf.us and strategyjam.org keep the
+    browser's `alert`, so an older Hedge School or Cyanotype bookmark loses no message. Mistak's bookmark was not public
+    before the change.
     A new version would ask each player to drag the bookmarklet to the bar again, for no gain.
   - **The tests:** the unit tests' pages replace `alert` with a function that fails when it is called. The frames of
     their pages keep the messages (`packages/import/src/messageFrames.ts`). Mistak's browser test runs each message on

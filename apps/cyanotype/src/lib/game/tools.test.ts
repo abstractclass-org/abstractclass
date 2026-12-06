@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import data from "../board/fixtures.json" with { type: "json" };
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
-import { messageFrames } from "@abstractclass/import/messageFrames.ts";
+import { messageFrames, pageAlert } from "@abstractclass/import/messageFrames.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
 import { LOGO, svgElement } from "#lib/brand/logo.ts";
 import { parseRecord } from "./record.ts";
@@ -63,9 +63,11 @@ function click(props: object | null, slider?: string) {
         : selector === "input.replay-slider" && slider !== undefined ? { value: slider } : null),
     },
     location: { hostname: "strategyjam.org", origin: "https://strategyjam.org", pathname: "/blueprints/game/k3x9q" },
+    alert: pageAlert, // the messages come from a frame's own alert, as on every site (bookmarklet.ts, `say`)
     window: { open: (url: string) => { done.opened.push(url); return {}; } },
   });
   new Function(bookmarkletScript())();
+  assert.equal(frames.frames.size, 0); // the frame of a message goes once the player closes it
   return done;
 }
 const rules = { id: "blueprints", version: 3, play: (s: { ply: number }) => ({ ply: s.ply + 1 }),

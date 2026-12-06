@@ -508,9 +508,9 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   banner and loses a message given to it alone. The browser test serves them at playtak.com's address through
   Playwright's routes, and the browser resolves no address of playtak. It checks each message of the bookmarklet
   there. A check that is not in the repository ran the tools on `playtak-ui`'s own client, from a clone, with no
-  request out of the browser. It loaded the same two games through the client's Load
-  box, on its 2D board (the 3D board needs WebGL). The client's move list, names and row of buttons were as the saved
-  pages hold them, and it showed that the button does not fit at the end of the row.
+  request out of the browser. It loaded the same two games through the client's Load box, on its 2D board (the 3D
+  board needs WebGL). The client's move list, names and row of buttons were as the saved pages hold them, and it
+  showed that the button does not fit at the end of the row.
 
 ## Draws
 
