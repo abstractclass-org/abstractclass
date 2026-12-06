@@ -1,8 +1,9 @@
-// Checks the error texts (errors.ts): an error's message alone, as the end of a sentence, and why a request failed.
+// Checks the error texts (errors.ts): an error's message alone, as the end of a sentence, a review's refusal of a game,
+// and why a request failed.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { errorSentence, errorText, fetchReason } from "./errors.ts";
+import { cannotReview, errorSentence, errorText, fetchReason } from "./errors.ts";
 
 test("an error's text has no \"Error: \" before it", () => {
   assert.equal(errorText(new Error("the file is empty")), "the file is empty");
@@ -13,6 +14,12 @@ test("an error as a sentence's end has one period", () => {
   assert.equal(errorSentence(new Error("the file is empty")), "the file is empty.");
   assert.equal(errorSentence("the file is empty."), "the file is empty.");
   assert.equal(errorSentence("move 3 is not legal"), "move 3 is not legal.");
+});
+
+test("a review's refusal names the site, then the problem as a sentence's end", () => {
+  assert.equal(cannotReview("Cyanotype", "illegal move 1@0,0"), "Cyanotype cannot review this game: illegal move 1@0,0.");
+  assert.equal(cannotReview("Cyanotype", "Move 2 (1@0,0) has the mark x, but the move captures no opponent cells."),
+               "Cyanotype cannot review this game: Move 2 (1@0,0) has the mark x, but the move captures no opponent cells.");
 });
 
 test("a failed request's reason is its cause's message, else the cause's code, else its own message", () => {

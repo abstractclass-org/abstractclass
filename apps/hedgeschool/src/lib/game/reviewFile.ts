@@ -33,7 +33,8 @@ export { belongs, shippedModels } from "@abstractclass/analysis/files.ts";
  *  the list keeps no game that the review refuses. */
 export const hedgeSchoolFiles = (check?: MoveCheck) => reviewFiles({
   name: "Hedge School", format: REVIEW_FORMAT, prefix: "hedge-school", parse: parseRecord,
-  players: r => playerNames(r.tags), networkName, loadGame, keep: (text, record) => importRecord(text, record, check),
+  players: r => playerNames(r.tags), networkName, loadGame,
+  keep: (text, record, manifest) => importRecord(text, record, check, manifest),
 });
 const files = hedgeSchoolFiles();
 

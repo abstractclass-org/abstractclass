@@ -1,14 +1,17 @@
 // Checks Cyanotype's review file (reviewFile.ts, on the shared @abstractclass/analysis/reviewFile.ts): it reads back,
 // a wrong file says why, a load keeps no game that the review refuses, and keeps the others with their capture marks,
 // their variations, their review's mark and settings, and their results, and a game's export from the store holds its
-// own results. The engine's check is the test's own, as in import.test.ts. Run: npm test.
+// own results. A load gives the check of its game the manifest that it has. The engine's check is the test's own, as
+// in import.test.ts. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { analysisKey } from "@abstractclass/analysis/cache.ts";
 import type { KeptBranches } from "@abstractclass/analysis/kept.ts";
+import type { Manifest } from "@abstractclass/engine/client.ts";
 import type { Checked } from "./check.ts";
+import type { RecordCheck } from "./import.ts";
 import { REVIEW_FORMAT, buildReviewFile, cyanotypeFiles, exportReview, readReviewFile, reviewFileName } from "./reviewFile.ts";
 import { gameId, loadGame, listGames, type ReviewMark } from "./store.ts";
 
@@ -78,6 +81,21 @@ test("a review file whose game the review refuses keeps nothing, and says why", 
                        { message: "Cyanotype cannot review this game: illegal move 1@0,0." });
   assert.equal((await listGames()).length, 0);
   assert.equal(await dbGet(STORES.analysis, key([])), undefined);
+});
+
+test("a review file's load gives its manifest to the check of its game, which then does not fetch it again", async () => {
+  db.rows(STORES.games).clear();
+  const manifest = { artifacts: [{ kind: "module", sha256: "m1" }, { kind: "model", sha256: MODEL }] } as unknown as Manifest;
+  const given: (Manifest | undefined)[] = [];
+  const check: RecordCheck = async (record, m) => { given.push(m); return accepts(record); };
+  const text = JSON.stringify(buildReviewFile(RECORD, null, [], "abc1234", null, DONE));
+  const { id } = await cyanotypeFiles(check).load(text, manifest);
+  assert.equal(given.length, 1);
+  assert.equal(given[0], manifest);
+  assert.equal((await loadGame(id))?.game.reviewed?.module, "m1"); // the manifest's module: done with this site's engine
+  // A load with no manifest: the check fetches it itself
+  await cyanotypeFiles(check).load(text, null);
+  assert.deepEqual(given.slice(1), [undefined]);
 });
 
 test("a review file of an earlier engine keeps its mark as that engine's: its review opens as a review snapshot", async () => {

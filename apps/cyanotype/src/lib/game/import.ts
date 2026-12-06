@@ -4,7 +4,8 @@
 // (store.ts). So the list keeps no game that the review refuses. The Review tab's paste and a shared review's page
 // (review/SharedArrival.svelte) come here (importRecord), and so does the import page's review, with the check that
 // the page ran already (keepChecked). Each shows the outcome.
-import { errorSentence } from "@abstractclass/engine/errors.ts";
+import type { Manifest } from "@abstractclass/engine/client.ts";
+import { cannotReview } from "@abstractclass/engine/errors.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { mergeBranches, type KeptBranches } from "@abstractclass/analysis/kept.ts";
 import type { Checked } from "./check.ts";
@@ -15,8 +16,8 @@ import { checkRecordMarks } from "../review/recordCheck.ts";
 import { SITE_NAME } from "../site.ts";
 
 /** A record's check by the engine's rules, with each move's capture mark: recordCheck.ts's, in a worker of its own. A
- *  test gives its own. */
-export type RecordCheck = (record: GameRecord) => Promise<Checked>;
+ *  test gives its own. `manifest`: the engine's files, when the caller has them already (a review file's load). */
+export type RecordCheck = (record: GameRecord, manifest?: Manifest) => Promise<Checked>;
 
 /** Throws the review's refusal of a game from a set-up start: before the engine's check, which it makes needless. */
 function refuseSetUp(record: GameRecord) {
@@ -25,18 +26,18 @@ function refuseSetUp(record: GameRecord) {
 }
 
 /** Imports a read record: the engine's rules check it, then keepChecked keeps it. Returns the game's id, or throws an
- *  Error whose message tells the player what is wrong. */
+ *  Error whose message tells the player what is wrong. `manifest` goes to the check (RecordCheck). */
 export async function importRecord(text: string, record: GameRecord,
-                                   check: RecordCheck = checkRecordMarks): Promise<string> {
+                                   check: RecordCheck = checkRecordMarks, manifest?: Manifest): Promise<string> {
   refuseSetUp(record);
-  return keepChecked(text, record, await check(record));
+  return keepChecked(text, record, await check(record, manifest));
 }
 
 /** Keeps a read record with the answer of its check by the engine's rules, `checked`: the import page's, which checked
  *  its game before the choice, so that the rules check it once. Returns the game's id, or throws as importRecord. */
 export async function keepChecked(text: string, record: GameRecord, { problem, captures }: Checked): Promise<string> {
   refuseSetUp(record);
-  if (problem) throw new Error(`${SITE_NAME} cannot review this game: ${errorSentence(problem)}`);
+  if (problem) throw new Error(cannotReview(SITE_NAME, problem));
   // The record is kept with a capture mark on every move that captures, as the notation writes it.
   const { id, kept } = await saveGame(markCaptures(text, record, captures), record);
   if (!kept) throw new Error("This browser does not let the site keep games (a private window, or blocked site data).");

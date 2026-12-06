@@ -17,7 +17,7 @@ export type { ReviewFile } from "@abstractclass/analysis/reviewFile.ts";
 /** Cyanotype's review files, whose games the engine's rules check with `check` (a test gives its own). */
 export const cyanotypeFiles = (check: RecordCheck = checkRecordMarks) => reviewFiles({
   name: SITE_NAME, format: REVIEW_FORMAT, prefix: "cyanotype", parse: parseRecord, players: r => playerNames(r.tags),
-  networkName, loadGame, keep: (text, record) => importRecord(text, record, check),
+  networkName, loadGame, keep: (text, record, manifest) => importRecord(text, record, check, manifest),
 });
 const files = cyanotypeFiles();
 

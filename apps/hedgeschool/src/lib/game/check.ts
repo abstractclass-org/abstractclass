@@ -1,7 +1,7 @@
 // Checks a game's moves with the engine's rules before the game is kept: the CPU module in a worker, without a
 // network (describe works before one loads). Finds which moves cut an enemy edge, so that the record carries the
 // cut mark (record.ts), and refuses a mark on a move that cuts nothing. Problems count edges from 1 as the record does.
-import { EngineError, EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+import { EngineError, EngineWorker, loadManifest, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { checkProblem, positionQuery } from "@abstractclass/engine/protocol.ts";
@@ -13,10 +13,12 @@ export interface Checked {
   cuts: boolean[] | null; // by move: it cuts an enemy edge (null when the site has no engine)
 }
 
-export async function checkMoves(record: GameRecord): Promise<Checked> {
+/** Checks `record`'s moves. `given`: the engine's files, when the caller has them already: else the check fetches
+ *  them. */
+export async function checkMoves(record: GameRecord, given?: Manifest): Promise<Checked> {
   const { moves, marked } = record;
   const start = setUpStart(record.tags.Position) ?? null; // a set-up start, on the Analysis board only (import.ts)
-  const manifest = await loadManifest();
+  const manifest = given ?? await loadManifest();
   const module = manifest && moduleOf(manifest);
   if (!module) return { problem: null, cuts: null }; // no engine on this site: the review will check
   const engine = new EngineWorker();

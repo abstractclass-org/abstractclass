@@ -8,6 +8,7 @@
 // none.
 import type { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
 import * as shared from "@abstractclass/analysis/storedReview.ts";
+import { cannotReview } from "@abstractclass/engine/errors.ts";
 import { checkCaptures } from "../game/check.ts";
 import type { GameRecord } from "../game/record.ts";
 import { SITE_NAME } from "../site.ts";
@@ -18,7 +19,7 @@ import type { Blueprints } from "./blueprints.ts";
 export const captureMarksStep = (record: GameRecord): shared.StoredStep<Blueprints> => async g => {
   const effects = g.played.map(m => ({ captured: Object.keys(m.did.captured).length, points: m.did.points }));
   const problem = checkCaptures(record, effects).problem;
-  return problem && `${SITE_NAME} cannot review this game: ${problem}`;
+  return problem && cannotReview(SITE_NAME, problem);
 };
 
 /** Starts the review of `g`'s game, whose record is `record`, at the review depth `visits`: the engine's rules

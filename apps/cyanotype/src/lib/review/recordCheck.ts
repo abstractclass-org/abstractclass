@@ -4,7 +4,7 @@
 // (describe_game) from its start, in the engine's form, and each capture mark must be what its move did
 // (checkCaptures). The review checks its game so too, from its analysis's moves. The board editor and a start alone
 // (a link, a file, the Import) take the start's check (startChecked).
-import { EngineError, EngineWorker, loadManifest } from "@abstractclass/engine/client.ts";
+import { EngineError, EngineWorker, loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { checkProblem, positionQuery, type PositionCheck } from "@abstractclass/engine/protocol.ts";
 import type { DescribeReply, GamePosition, HexReason } from "#lib/board/described.ts";
@@ -92,11 +92,13 @@ export async function startProblem(rules: Rules, start: string, what: Unreached 
 /** A check in a rules worker of its own, which ends after it, for a page with no engine pool (the import page, the
  *  Analysis board's Import, the import of a game into the player's games), as Hedge School's checkMoves starts one.
  *  `failed` gives the check's answer for what is wrong when the check cannot run. A site with no engine files cannot
- *  check, so it refuses, where Hedge School's checkMoves lets its review check the game later. */
-async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (problem: string) => T): Promise<T> {
+ *  check, so it refuses, where Hedge School's checkMoves lets its review check the game later. `given`: the engine's
+ *  files, when the caller has them already: else the check fetches them. */
+async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (problem: string) => T,
+                              given?: Manifest): Promise<T> {
   let rules: EngineWorker | null = null;
   try {
-    const manifest = await loadManifest();
+    const manifest = given ?? await loadManifest();
     if (!manifest) return failed("this site has no engine files");
     rules = new EngineWorker();
     await rules.init(manifest);
@@ -112,9 +114,9 @@ async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (prob
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<string | null> =>
   inOwnWorker(r => recordProblem(r, record, what), problem => problem);
 /** A record's check with each move's capture mark (recordChecked), in a rules worker of its own: the player's games
- *  keep the record with its marks (game/import.ts). */
-export const checkRecordMarks = (record: GameRecord): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(r, record), problem => ({ problem, captures: [] }));
+ *  keep the record with its marks (game/import.ts). `manifest`: the engine's files, when the caller has them. */
+export const checkRecordMarks = (record: GameRecord, manifest?: Manifest): Promise<Checked> =>
+  inOwnWorker(r => recordChecked(r, record), problem => ({ problem, captures: [] }), manifest);
 /** A set-up start's check (startProblem) in a rules worker of its own. */
 export const checkStart = (start: string): Promise<string | null> =>
   inOwnWorker(r => startProblem(r, start), problem => problem);

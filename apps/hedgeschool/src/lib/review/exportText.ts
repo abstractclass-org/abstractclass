@@ -2,6 +2,7 @@
 // alone where no review runs (the Review tab): the engine's rules give the positions, the stored results give the
 // values, and nothing is searched (@abstractclass/analysis/storedReview.ts). Both write the same record.
 import { annotatedFromStore as fromStore } from "@abstractclass/analysis/storedReview.ts";
+import { reviewNote } from "@abstractclass/analysis/annotate.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { loadEngine, networkName, settingsFor } from "#lib/analysis/engineSettings.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
@@ -14,14 +15,12 @@ import { loadDisplay } from "./display.ts";
 import { openStored } from "./storedReview.ts";
 import { enclosure, review, type BranchNode, type Review, type Unit } from "./enclosure.ts";
 
-/** The annotated record of a review. Its note names the network and the least visits of the game's searches: the
- *  results' own, not the review depth set now, which may differ from the depth the results were searched to. */
+/** The annotated record of a review. Its note names the network and the least visits of the game's searches
+ *  (@abstractclass/analysis/annotate.ts, reviewNote). */
 export function annotatedText(R: Review, unit: Unit, record: GameRecord, branches: Record<string, BranchNode>, network: string) {
-  const visits = R.data.analysis.slice(0, R.data.moves.length).flatMap(a => (a ? [a.visits] : []));
-  const depth = visits.length ? `, at least ${Math.min(...visits)} visits a position` : "";
   return annotatedRecord({
     R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
-    note: `Reviewed by ${SITE_NAME} with ${networkName(network)} (the network ${network})${depth}.`, annotator: SITE_NAME,
+    note: reviewNote(R, SITE_NAME, networkName(network), network), annotator: SITE_NAME,
   });
 }
 

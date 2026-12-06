@@ -5,6 +5,11 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : Strin
  *  one period. */
 export const errorSentence = (e: unknown) => errorText(e).replace(/\.?$/, ".");
 
+/** Why a site's review refuses a game, as the page says it: the site's name `site`, then the problem as a whole
+ *  sentence (errorSentence). */
+export const cannotReview = (site: string, problem: unknown) =>
+  `${site} cannot review this game: ${errorSentence(problem)}`;
+
 /** Why a request failed, for a script's line in Node. Node's fetch throws "fetch failed" and gives the reason as the
  *  error's cause. The cause's message comes first, because it says more than its code ("getaddrinfo ENOTFOUND
  *  example.org", not "ENOTFOUND"). Then the code, for a cause with an empty message, then the error's own text.

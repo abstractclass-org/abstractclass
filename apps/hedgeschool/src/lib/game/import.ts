@@ -5,6 +5,7 @@
 // review, the Analysis board and Practice each refuse in their own words.
 import { setUpRefusal } from "@abstractclass/record/record.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
+import type { Manifest } from "@abstractclass/engine/client.ts";
 import { checkMoves, type Checked } from "./check.ts";
 import { markCuts, type GameRecord } from "./record.ts";
 import { saveGame } from "./store.ts";
@@ -41,15 +42,16 @@ export function wayRefusals(record: GameRecord): { review: string | null; analyz
 }
 
 /** A record's check by the engine's rules, with the moves that cut: check.ts's, in a worker of its own. A test gives
- *  its own. */
-export type MoveCheck = (record: GameRecord) => Promise<Checked>;
+ *  its own. `manifest`: the engine's files, when the caller has them already (a review file's load). */
+export type MoveCheck = (record: GameRecord, manifest?: Manifest) => Promise<Checked>;
 
 /** Imports a read record: the paste's, a shared review's and a review file's. Returns the game's id, or throws an Error
- *  whose message tells the player what is wrong. */
-export async function importRecord(text: string, record: GameRecord, check: MoveCheck = checkMoves): Promise<string> {
+ *  whose message tells the player what is wrong. `manifest` goes to the check (MoveCheck). */
+export async function importRecord(text: string, record: GameRecord, check: MoveCheck = checkMoves,
+                                   manifest?: Manifest): Promise<string> {
   const variant = variantProblem(record, "review");
   if (variant) throw new Error(variant);
-  const { problem, cuts } = await check(record);
+  const { problem, cuts } = await check(record, manifest);
   if (problem) throw new Error(problem);
   // The record is kept with a cut mark on every move that cuts, as the notation asks.
   const { id, kept } = await saveGame(cuts ? markCuts(text, record, cuts) : text, record);

@@ -54,8 +54,9 @@ export interface ReviewFileSite<R extends FileRecord> {
   networkName(id: string): string; // a network's name, by its id
   loadGame(id: string): Promise<{ game: StoredGame; record: R } | undefined>; // the site's store of games (games.ts)
   /** Keeps a file's game in the site's store of games, and answers its id. Throws an Error that tells the player why
-   *  the site does not take the game. */
-  keep(text: string, record: R): Promise<string>;
+   *  the site does not take the game. `manifest`: the engine's files, when the load has them already, so that the
+   *  site's check of the game does not fetch them again. */
+  keep(text: string, record: R, manifest?: Manifest): Promise<string>;
 }
 
 /** A site's review files. */
@@ -97,9 +98,10 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
    *  which opens as it was (Hedge School's design 20). A mark of this site's search stays over an earlier engine's.
    *  The mark keeps the search that the file's review names: an older file's review names none. The mark comes before
    *  the results: a removal of earlier results in another tab (Hedge School's earlierResults.ts) that runs between
-   *  them then finds none of them, rather than results that no mark needs yet. */
-  async function importReview(file: ReviewFile, models: Set<string> | null, modules: string[] | null = null) {
-    const id = await site.keep(file.record, site.parse(file.record));
+   *  them then finds none of them, rather than results that no mark needs yet. `manifest` goes to the site's keep. */
+  async function importReview(file: ReviewFile, models: Set<string> | null, modules: string[] | null = null,
+                              manifest?: Manifest) {
+    const id = await site.keep(file.record, site.parse(file.record), manifest);
     if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
     const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
     const ours = (module?: string) => !!module && !!modules?.includes(module);
@@ -121,10 +123,10 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
 
     /** Reads a review file and keeps it in this browser (importReview), with the networks and the CPU modules that
      *  the manifest ships. Answers the game's id, and the file for the load's count. Throws an Error that tells the
-     *  player what is wrong. */
+     *  player what is wrong. The site's check of the game takes the manifest too: with none, it fetches it itself. */
     async load(text: string, manifest: Manifest | null): Promise<{ id: string; file: ReviewFile }> {
       const file = read(text);
-      const { id } = await importReview(file, shippedModels(manifest), shippedModules(manifest));
+      const { id } = await importReview(file, shippedModels(manifest), shippedModules(manifest), manifest ?? undefined);
       return { id, file };
     },
 

@@ -1,8 +1,10 @@
 // Checks the annotated record with Blueprints' moves (annotate.ts): a move played keeps its capture mark, a bad turn
 // names the engine's turn by its moves, a variation follows the turn it changes, and the record reads back as the same
-// game. Run: npm test.
+// game. The note before the first turn names the site, the network and the least visits of the game's searches.
+// Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { reviewNote } from "@abstractclass/analysis/annotate.ts";
 import { review, type Analysis, type Candidate } from "@abstractclass/analysis/model.ts";
 import { parseMove, type Move } from "../game/notation.ts";
 import { parseRecord } from "../game/record.ts";
@@ -37,6 +39,21 @@ test("each move keeps its capture mark, and a bad turn says which turn was best"
   assert.ok(text.includes(`${C}?? { Blunder. ${X} ${Y} was best. [%eval 0.800 +40.0 100.0] }`), text);
   assert.ok(text.includes(`3. ${D}x+24 {`), text);
   assert.deepEqual(parseRecord(text).moves, [A, B, C, D, F]);
+});
+
+test("the note names the site, the network and the least visits of the game's searches, which the results give", () => {
+  const network = "b6c96-s47076224-d3087660";
+  assert.equal(reviewNote(R, "Cyanotype", "StampDuty 0.2", network),
+               `Reviewed by Cyanotype with StampDuty 0.2 (the network ${network}), at least 512 visits a position.`);
+  // A position of the game at fewer visits; the position after the last move is not one the moves searched from
+  const fewer = { ...data, analysis: [at(0.5, 0), { ...at(0.5, 0), visits: 256 }, at(0.7, 30), at(0.8, 40), at(0.85, 45),
+                                      { ...at(0.9, 50), visits: 32 }] };
+  assert.match(reviewNote(review(blueprints, fewer), "Cyanotype", "StampDuty 0.2", network),
+               /, at least 256 visits a position\.$/);
+  // No result: no depth
+  const none = { ...data, analysis: data.analysis.map(() => null) } as unknown as ReviewData;
+  assert.equal(reviewNote(review(blueprints, none), "Cyanotype", "StampDuty 0.2", network),
+               `Reviewed by Cyanotype with StampDuty 0.2 (the network ${network}).`);
 });
 
 test("a variation follows the turn it changes", () => {

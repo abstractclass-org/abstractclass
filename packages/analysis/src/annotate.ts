@@ -30,6 +30,15 @@ export interface AnnotateInput<G extends GameTypes> {
   annotator?: string; // the `Annotator` tag (PGN's): who annotated the game
 }
 
+/** The note before the first turn of a review's annotated record: the site `site` reviewed it with the network named
+ *  `name` (its id `network`), at least at the least visits of the game's searches. Those are the results' own, not the
+ *  review depth set now, which may differ from the depth that the results were searched to. */
+export function reviewNote<G extends GameTypes>(R: Review<G>, site: string, name: string, network: string): string {
+  const visits = R.data.analysis.slice(0, R.data.moves.length).flatMap(a => (a ? [a.visits] : []));
+  const depth = visits.length ? `, at least ${Math.min(...visits)} visits a position` : "";
+  return `Reviewed by ${site} with ${name} (the network ${network})${depth}.`;
+}
+
 /** The labels that a comment names: Great, and the bad ones. Best, Excellent and Good stay unsaid. */
 const COMMENTED = new Set<Label>(["great", ...BAD_LABELS]);
 /** A turn's quality mark (the notation's, PGN's suffixes): Great `!`, Inaccuracy `?!`, Mistake `?`, Blunder `??`. */
