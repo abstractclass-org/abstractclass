@@ -64,9 +64,13 @@ export async function openMistakReview(page: Page, file: ReviewFileInput = MISTA
 /** Keeps Mistak's engine off (the GPU off too) before each load of the page, and counts what each page asks of the
  *  engine's workers (expectNoSearch). */
 export async function keepEngineOff(page: Page) {
-  await page.addInitScript(countEngineWork);
+  await countEngineWork(page);
   await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
 }
+
+/** Counts what each page that opens next in `page` asks of the engine's workers (expectNoSearch), for a case that
+ *  keeps the engine's settings in its own way. */
+export const countEngineWork = (page: Page) => page.addInitScript(countWork);
 
 /** The move list once it holds still: each move's text and title. */
 export async function moveList(page: Page): Promise<string[]> {
@@ -97,7 +101,7 @@ export async function savedExport(page: Page, entry: RegExp): Promise<{ name: st
 type EngineWork = { messages: number; searches: number };
 /** Counts what the page asks of the engine's workers. A search is a message `search`, or a `call` whose request is an
  *  analysis (packages/engine/src/client.ts, analyse). As cyanotype-review.ts counts it. */
-function countEngineWork() {
+function countWork() {
   const work: EngineWork = { messages: 0, searches: 0 };
   (window as unknown as { engineWork: EngineWork }).engineWork = work;
   const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;

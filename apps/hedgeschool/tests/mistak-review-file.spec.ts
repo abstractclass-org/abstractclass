@@ -8,16 +8,28 @@
 // - The review snapshot: a review file of an earlier engine (review-file.ts, earlierReview) opens as it was, from the
 //   stored results alone, with the move list of the review, also after the removal of earlier results. A file of an
 //   earlier engine, loaded after the site's review of the same game, opens the site's review, with no review snapshot.
+// - The review snapshot, with each mark of an earlier engine: one that names its search, and an older one, which names
+//   none (review-snapshot.spec.ts). The loop by edge or by turn there is Enclosure's.
+// - A file's game comes in as a pasted record does (review-file.spec.ts): a file with an illegal move gets the rules'
+//   reason and keeps nothing, and a browser that cannot keep games says so in the paste's words.
 // - The exports: on the Analysis board, the link copied and the analysis file saved, which the Review tab opens on the
 //   Analysis board, and a review file refused with the board's notice. In the review, the link copied, with the note on
 //   its length, which opens the shared review's intro. The annotated record waits for abscls-shfz.18.13.
+// - A shared review's intro (packages/review/src/SharedIntro.svelte, as exports.spec.ts checks it on the other sites):
+//   a sender's network and engine that Mistak does not have, for a game of one move and of three, and Mistak's own
+//   engine and network, which the game keeps, with one variation of the sender's.
 // The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-review-file.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { EARLIER_MARK, engineFiles } from "../../../packages/analysis/src/cache.ts";
+import { keptNode } from "../../../packages/analysis/src/kept.ts";
+import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
-import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
+import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { parseRecord } from "../../mistak/src/lib/game/record.ts";
+import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
+import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch, keepEngineOff,
          moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
@@ -30,6 +42,55 @@ const clipboard = async (page: Page) =>
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */
 const asFile = (name: string, text: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+/** The stored review with the record `record`, as a file. */
+/** The stored review as a review by an earlier engine with an older mark, which names no search. earlierReview leaves
+ *  a file's own search when it names none, and the stored review names Mistak's: so it goes here. */
+function olderReview() {
+  const file = earlierReview(MISTAK_REVIEW, { named: false }) as Exclude<ReviewFileInput, string>;
+  const review = JSON.parse(file.buffer.toString("utf8"));
+  delete review.review.search;
+  return { ...file, buffer: Buffer.from(JSON.stringify(review)) };
+}
+const withRecord = (record: string) => asFile("changed-review.json", JSON.stringify({ ...readMistakReview(), record }));
+/** The page's notice for withRecord's illegal move: the rules' reason, as for a pasted record. */
+const ILLEGAL = "Mistak could not load this file: Mistak cannot review this game: the rules refuse move 2. a1: a1 is "
+  + "not empty.";
+/** The browser's store (@abstractclass/storage/db.ts): one store's keys. */
+const stored = (page: Page, store: string) => page.evaluate(([name, store]) => new Promise(resolve => {
+  const open = indexedDB.open(name);
+  open.onsuccess = () => {
+    if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve([]); return; }
+    const get = open.result.transaction(store).objectStore(store).getAllKeys();
+    get.onsuccess = () => { open.result.close(); resolve(get.result); };
+  };
+}), [NAME, store] as const);
+
+/** Records of the test game's first move and first three moves, with the players Ann and Bo, for a shared review. */
+const TAGS = '[Player1 "Ann"]\n[Player2 "Bo"]\n[Size "5"]\n[Komi "2"]\n\n';
+const ONE_MOVE = `${TAGS}1. a1 *\n`, THREE = `${TAGS}1. a1 e5\n2. c3 *\n`;
+/** A shared review's link (its path) of the game `record` as its sender ran it (`run`). With `variation`, one variation
+ *  of the sender's: the game's second move in place of its first. The link does not check it, and the intro counts it. */
+const shareLink = (record: string, run: ReviewRun, variation = false) => {
+  const game = parseRecord(record);
+  return reviewLink("", game, variation ? [keptNode(game.moves[1], 0)] : [], run);
+};
+/** A review that ran with a CPU module and a network that Mistak does not have. */
+const UNKNOWN_RUN: ReviewRun = { module: "0".repeat(64), model: "0".repeat(64), visits: 1024 };
+/** A shared review's intro: the paragraph on how the review works, the same on every site. */
+const HOW_IT_WORKS = "The link carries the game, not the engine's work. Your browser reviews the game again, as it "
+  + "does a game that you import. The review shows each result when the engine finds it. With the sender's engine, "
+  + "network and depth, your review is the same as the sender's: the same quality labels, lines and accuracy. A GPU "
+  + "computes the network a little differently, so on a GPU a close call can rarely give another result.";
+/** A shared review's intro for the site's own engine and one of its networks: the game keeps them. Each break in the
+ *  template's lines gives white space, which a pattern does not collapse. */
+const KEPT = new RegExp("^The sender's review: .+, at\\s+Standard \\(1,024 visits a position\\)\\.\\s+The game keeps "
+  + "them for its review\\. Other games review as before\\.\\s*$");
+/** The paragraphs of a shared review's intro, once its heading shows. */
+async function intro(page: Page) {
+  const heading = page.getByRole("heading", { name: "A shared review" });
+  await expect(heading).toBeVisible({ timeout: 60_000 });
+  return heading.locator("xpath=..").locator("p");
+}
 /** Mistak's engine files, which the mark of the removal of earlier results names after a removal (cache.ts). */
 const ENGINE_FILES =
   engineFiles(JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")));
@@ -99,24 +160,29 @@ test.describe("Mistak's review", () => {
     await other.close();
   });
 
-  test("a review by an earlier engine opens as it was, with the move list of its review", async ({ page, browser }) => {
-    test.setTimeout(240_000);
-    const reviewed = await browser.newPage();
-    await openMistakReview(reviewed);
-    const expected = await moveList(reviewed);
-    await reviewed.close();
-    await openMistakReview(page, earlierReview(MISTAK_REVIEW));
-    await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible();
-    expect.soft(await moveList(page), "the snapshot as the file opens it").toEqual(expected);
-    await expect(page.getByRole("button", { name: "Review again" })).toBeVisible();
-    await expectNoSearch(page);
-    // The removal of earlier results keeps the results that the snapshot reads: a new load opens the same snapshot
-    await removeEarlierResults(page);
-    await page.reload();
-    await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 120_000 });
-    expect(await moveList(page), "the snapshot after the removal of earlier results").toEqual(expected);
-    await expectNoSearch(page);
-  });
+  // The mark that names its search also runs the removal of earlier results. An older mark names no search: its review
+  // is older than the marks' search field.
+  for (const named of [true, false]) {
+    test(`a review by an earlier engine, with ${named ? "a mark that names its search" : "an older mark"}, opens as it was, with the move list of its review`, async ({ page, browser }) => {
+      test.setTimeout(240_000);
+      const reviewed = await browser.newPage();
+      await openMistakReview(reviewed);
+      const expected = await moveList(reviewed);
+      await reviewed.close();
+      await openMistakReview(page, named ? earlierReview(MISTAK_REVIEW) : olderReview());
+      await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible();
+      expect.soft(await moveList(page), "the snapshot as the file opens it").toEqual(expected);
+      await expect(page.getByRole("button", { name: "Review again" })).toBeVisible();
+      await expectNoSearch(page);
+      if (!named) return;
+      // The removal of earlier results keeps the results that the snapshot reads: a new load opens the same snapshot
+      await removeEarlierResults(page);
+      await page.reload();
+      await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 120_000 });
+      expect(await moveList(page), "the snapshot after the removal of earlier results").toEqual(expected);
+      await expectNoSearch(page);
+    });
+  }
 
   test("a review file of an earlier engine, loaded after the site's review of the game, keeps the site's review", async ({ page }) => {
     test.setTimeout(240_000);
@@ -146,6 +212,69 @@ test.describe("Mistak's review", () => {
       .toHaveText("Alice against Bob, 15 moves, with 2 moves in the sender's variations.");
     await expect(other.getByRole("button", { name: "Review it" })).toBeVisible();
     await other.close();
+  });
+
+  // The intro's other branches, as exports.spec.ts checks them on the other sites: the game's length in Tak's word for a
+  // move, the singular for one, and the rest word for word. The sender's network and engine are ones that Mistak does
+  // not have, so the intro says that the labels can differ.
+  for (const [record, length] of [[ONE_MOVE, "1 move"], [THREE, "3 moves"]] as const) {
+    test(`a shared review's intro says what the link holds, in Mistak's words: ${length}`, async ({ page }) => {
+      await keepEngineOff(page);
+      await page.goto(atMistak(shareLink(record, UNKNOWN_RUN)));
+      await expect(await intro(page)).toHaveText([
+        `Ann against Bo, ${length}.`,
+        HOW_IT_WORKS,
+        "The sender's review: a network that this site no longer has, at Standard (1,024 visits a position). The "
+          + "review uses your network, so its quality labels can differ. This site's engine changed after the sender "
+          + "made the link, so some quality labels can differ.",
+      ]);
+      await expect(page.getByRole("button", { name: "Review it" })).toBeVisible();
+    });
+  }
+
+  test("a shared review's intro with Mistak's engine and network, and one variation", async ({ page }) => {
+    await keepEngineOff(page);
+    const manifest: Manifest = await page.request.get(atMistak("/engine/manifest.json")).then(r => r.json());
+    const model = manifest.artifacts.find(a => a.kind === "model")!;
+    const run = { module: moduleOf(manifest)!.sha256, model: model.sha256, visits: 1024 };
+    await page.goto(atMistak(shareLink(THREE, run, true)));
+    await expect(await intro(page)).toHaveText([
+      "Ann against Bo, 3 moves, with 1 move in the sender's variations.",
+      HOW_IT_WORKS,
+      KEPT,
+    ]);
+  });
+});
+
+// A file's game comes in as a pasted record does (Mistak's game/import.ts), as review-file.spec.ts checks on Hedge
+// School: the engine's rules check its moves, and a browser that cannot keep games says so in the paste's words.
+test.describe("Mistak's review file, as a pasted record", () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(!MISTAK, NO_MISTAK);
+    await keepEngineOff(page);
+  });
+
+  test("a review file with an illegal move: the page says why, as for a pasted record, and keeps nothing", async ({ page }) => {
+    await page.goto(atMistak("/review"));
+    // The third move places a flat on a1, where the first placed one
+    await loadReviewFile(page, withRecord('[Player1 "Alice"]\n[Player2 "Bob"]\n[Size "5"]\n[Komi "2"]\n\n1. a1 e5\n2. a1 *\n'));
+    await expect(page.getByRole("alert")).toHaveText(ILLEGAL, { timeout: 60_000 });
+    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+    // No game, no variations and no results
+    for (const store of Object.values(STORES)) expect(await stored(page, store), store).toEqual([]);
+  });
+
+  test("a review file in a browser that cannot keep games: the page says so, in the paste's words", async ({ page }) => {
+    // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
+    });
+    await page.goto(atMistak("/review"));
+    await loadReviewFile(page, MISTAK_REVIEW);
+    await expect(page.getByRole("alert")).toHaveText("Mistak could not load this file: This browser does not let the "
+                                                     + "site keep games (a private window, or blocked site data).",
+                                                     { timeout: 60_000 });
+    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   });
 });
 
