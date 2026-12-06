@@ -13,6 +13,7 @@ import type { ReviewFileInput } from "./review-file.ts";
 import { changed, FIXTURE, openReview } from "./win-review.ts";
 import { CYANOTYPE, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview, readMistakReview } from "./mistak-review.ts";
+import { tableBox } from "./move-header.ts";
 
 const WINDOWS = [[320, 700], [360, 780], [390, 844], [1366, 768], [1376, 768], [1920, 1080]] as const;
 
@@ -31,12 +32,10 @@ function mistakNoDraws(): ReviewFileInput {
   return { name: "no-draws-review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
 }
 
-const tableBox = (page: Page) => page.locator("div[class*='@container/candidates']").filter({ visible: true }).first();
-
 /** In the page, after two frames: the table's problems at this position, its columns' widths, the Move column's least
  *  width (its word and its mark, as the button lays them out, with the cell's padding) and the Lead column's texts.
  *  A text's width is its content's, in fractions of a pixel (win-review.ts, fits). */
-async function readTable(box: Element) {
+async function readColumns(box: Element) {
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const table = box.querySelector("table")!;
   const range = document.createRange();
@@ -125,10 +124,10 @@ async function checkColumns(page: Page, sides: string[]) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Home");
     const seen = new Set<string>(), leads = new Set<string>();
-    let last: Awaited<ReturnType<typeof readTable>> | null = null, cut = 0;
+    let last: Awaited<ReturnType<typeof readColumns>> | null = null, cut = 0;
     for (let k = 0; k < n; k++) {
       if (k) await page.keyboard.press("ArrowRight");
-      const t = await tableBox(page).evaluate(readTable);
+      const t = await tableBox(page).evaluate(readColumns);
       for (const p of t.problems) if (!seen.has(p)) { seen.add(p); found.push(`${at}, position ${k}: ${p}`); }
       if (last && t.cols.some((w, i) => Math.abs(w - last!.cols[i]) > 0.5))
         found.push(`${at}, position ${k}: the columns ${t.cols.map(w => w.toFixed(1))} `

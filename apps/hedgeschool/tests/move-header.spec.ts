@@ -1,8 +1,8 @@
 // The analysis table's Move header ("Edge") on Hedge School (move-header.ts): the layout test's game
 // (tests/fixtures/hedgefund-review.json), with the engine off, so that the table holds the review's stored candidates,
 // at the position after move 20, on a phone 360 pixels wide. There the names are smaller (in Linux's DejaVu Sans,
-// M12-O13 is cut), and the open column is wider than the table's box. At 1,920 pixels the names have room in their slot, which is as wide
-// as the widest name: the header shows its mark only while a name is smaller or cut.
+// M12-O13 is cut), and the open column is wider than the table's box. At 1,920 pixels the names have room in their
+// slot, which is as wide as the widest name: the header shows its mark only while a name is smaller or cut.
 import { expect, test } from "./page-log.ts";
 import { checkMoveHeader, readTable, tableBox, toMove } from "./move-header.ts";
 import { openReviewFile } from "./review-file.ts";

@@ -77,11 +77,12 @@ test("results with a draw chance: the gauge's name and tooltip give the three ch
 });
 
 // The box of a phone's table is narrower than the columns with the Draw column (264 px at 360 px, where the moves have
-// 49 px of it without that column in Segoe UI). At 430 px it has room in Segoe UI (334 px for 313). In Linux's font
-// (CI's), the columns' widest texts need 359 px, so the box scrolls there too: it scrolls where it is narrower than the
-// table's least width, which the view measures (design 06, item 12). The table keeps its place in the page from 430 to
-// 360 px, so a window made narrow there measures the scroll bar again (ReviewView.svelte, boxWidth). In Linux's font, a
-// phone's two widest names are cut without the Draw column too, so the names are compared with those.
+// 49 px of it without that column in Segoe UI). At 430 px the box has 334 px, and in Segoe UI the table needs 313. In
+// Linux's font (CI's), the columns' widest texts need 359 px, so the box scrolls at 430 px too: it scrolls where it is
+// narrower than the table's least width, which the view measures (design 06, item 12). The table keeps its place in
+// the page from 430 to 360 px, so a window made narrow there measures the scroll bar again (ReviewView.svelte,
+// boxWidth). In Linux's font, a phone's two widest names are cut without the Draw column too, so the names are
+// compared with those.
 for (const from of [360, 430])
   test(`on a phone, the moves keep their column beside the Draw column, and the table scrolls sideways: opened at ${from} px`, async ({ page }) => {
     const analysis = page.getByRole("tab", { name: "Analysis" });
@@ -90,10 +91,9 @@ for (const from of [360, 430])
     const without = { move: await moveColumn(page), rows: await rowsRoom(page), names: (await readTable(tableBox(page))).names };
     await open(page, withDraws(), "bar", [from, 780]);
     await analysis.click();
-    const noRoom = () => tableBox(page).evaluate(el => parseFloat(getComputedStyle(el.querySelector("table")!).minWidth) > el.clientWidth + 0.5);
-    await expect.poll(() => readTable(tableBox(page)).then(async t => t.sideways === await noRoom()), { message: "scrolls where it has no room" })
+    await expect.poll(() => readTable(tableBox(page)).then(t => t.sideways === t.noRoom), { message: "scrolls where it has no room" })
       .toBe(true);
-    if (from === 360) expect(await noRoom(), "no room at 360 px").toBe(true);
+    if (from === 360) expect((await readTable(tableBox(page))).noRoom, "no room at 360 px").toBe(true);
     await page.setViewportSize({ width: 360, height: 780 });
     await expect.poll(() => readTable(tableBox(page)).then(t => t.sideways)).toBe(true);
     await expect.poll(() => rowsRoom(page), { message: "the box takes in the scroll bar's height" }).toBe(without.rows);

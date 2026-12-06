@@ -1068,18 +1068,16 @@
   // The widest lead and the most visits of the review's results and of the position's, in the forms that the table
   // shows, each digit as an 8: the texts that the Lead and Visits columns must hold. As forms, they change only when a
   // number gets another digit, so the table keeps its layout from position to position.
-  const mostOf = (of: (c: { lead?: number; visits: number }) => number) => {
-    let most = 0;
+  const most = $derived.by(() => {
+    let lead = 0, visits = 0;
     for (const a of [analysis, ...R.data.analysis, ...(R.data.searched ?? [])])
-      for (const c of a?.candidates ?? []) most = Math.max(most, of(c));
-    return most;
-  };
-  const leadForms = $derived.by(() => {
-    const most = mostOf(c => Math.abs(c.lead ?? 0));
-    const forms = [most, -most, ...(most >= 999.5 ? [999, -999] : [])].map(lead => sideShort(lead).replace(/\d/g, "8"));
-    return [...new Set(forms)].join("\n");
+      for (const c of a?.candidates ?? []) { lead = Math.max(lead, Math.abs(c.lead ?? 0)); visits = Math.max(visits, c.visits); }
+    return { lead, visits };
   });
-  const visitsForm = $derived(String(Math.round(mostOf(c => c.visits))).replace(/\d/g, "8"));
+  const eights = (text: string) => text.replace(/\d/g, "8");
+  const leadForms = $derived(
+    [...new Set([most.lead, -most.lead, ...(most.lead >= 999.5 ? [999, -999] : [])].map(lead => eights(sideShort(lead))))].join("\n"));
+  const visitsForm = $derived(eights(String(Math.round(most.visits))));
   /** Measures the fixed columns' texts in the page's font, and sets the columns' widths (`colWidths`) for the box's
    *  width. A width in `ch` or in rem follows the font's digit or the root's size, not the text: in CI's DejaVu Sans,
    *  the texts are up to 20% wider than in Segoe UI. Each column needs its widest text and its padding: # the rank's
@@ -1094,8 +1092,8 @@
     if (!tableBox || !table) return;
     const box = tableBox.clientWidth, th = table.querySelector("th");
     if (!box || !th) return; // a hidden tab's box measures nothing
-    const probe = document.createElement("span");
-    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+    const probe = document.createElement("span"), hidden = "position: absolute; visibility: hidden; white-space: pre";
+    probe.style.cssText = hidden;
     tableBox.append(probe);
     const widest = (weight: number, ...texts: string[]) => Math.max(...texts.map(text => {
       probe.textContent = text;
@@ -1109,10 +1107,10 @@
     const rows = { rank: widest(600, "99"), win: widest(600, ...chances), lead: widest(600, "–", ...leadForms.split("\n")),
                    visits: widest(600, "–", visitsForm) };
     // The badge: rankBadge's text size, weight and padding
-    probe.style.cssText += "; font-size: 0.8em; padding: 0 0.2em";
+    probe.style.cssText = `${hidden}; font-size: 0.8em; padding: 0 0.2em`;
     const badge = widest(700, "99");
     // The Move header with its mark, as its button lays them out
-    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre; display: inline-flex; gap: 0.3em; font-weight: 500";
+    probe.style.cssText = `${hidden}; display: inline-flex; gap: 0.3em; font-weight: 500`;
     probe.replaceChildren(view.words.Move, Object.assign(document.createElement("span"), { textContent: "›" }));
     const move = probe.getBoundingClientRect().width + pad;
     probe.remove();
@@ -1130,15 +1128,15 @@
     // until every other column has its own
     let left = share < 1 ? Math.max(0, box - least) - widths.reduce((a, w, i) => a + w - need[i], 0) : 0;
     for (let i = 0; i < widths.length && left >= 1; i++) if (widths[i] + 1 <= own[i]) { widths[i]++; left--; }
-    const [rank, win, draw, lead, visits] = widths;
-    if (!colWidths || colWidths.rank !== rank || colWidths.win !== win || colWidths.draw !== draw || colWidths.lead !== lead
-        || colWidths.visits !== visits || colWidths.least !== least) colWidths = { rank, win, draw, lead, visits, least };
+    const [rank, win, draw, lead, visits] = widths, next = { rank, win, draw, lead, visits, least }, old = colWidths;
+    if (!old || (Object.keys(next) as (keyof typeof next)[]).some(k => old[k] !== next[k])) colWidths = next;
   }
   /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
    *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
    *  it is wider than the cell, down to the game's least size, where it is cut. Else its class (`nameText`) gives its
    *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
   let nameEm = $state(0);
+  let nameEmOf: unknown = null; // the names' form (`glyphs`) that nameEm measured
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
@@ -1150,7 +1148,8 @@
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
     // The widest name so far, in em of the table's font: a game's name slot can be as wide (`--name-em`), so that its
     // names show in full in every font (Hedge School's, enclosureView.ts). It only grows, so that the slot keeps its
-    // width from position to position.
+    // width from position to position. It starts again when the names change their form (text or glyphs).
+    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
     const em = Math.ceil(100 * widest / parseFloat(getComputedStyle(table).fontSize)) / 100;
     if (em > nameEm) nameEm = em;
     names.forEach((el, i) => {
@@ -1178,7 +1177,8 @@
   // The names are measured once the table shows a position's rows, in their form, open or closed; again when the
   // columns' widths change, or the box's width changes (a hidden tab's box has none); and when the fonts load. The
   // columns are measured when the table comes, when the Draw column comes or goes, when a column's texts change, when
-  // the box's width changes, and when the fonts load.
+  // the box's width changes, and when the fonts load: when the fonts of the page's start are ready, and when a font
+  // loads later (a face that the page asks for only when its text shows, such as a bold).
   $effect(() => {
     void drawColumn; void table; void leadForms; void visitsForm; void sideName; void view.words;
     untrack(measureColumns);
@@ -1194,8 +1194,10 @@
       if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; measureColumns(); fitNames(); }
     });
     sized.observe(tableBox);
-    void document.fonts?.ready.then(() => { measureColumns(); fitNames(); });
-    return () => sized.disconnect();
+    const fontsLoaded = () => { measureColumns(); fitNames(); };
+    void document.fonts?.ready.then(fontsLoaded);
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
+    return () => { sized.disconnect(); document.fonts?.removeEventListener("loadingdone", fontsLoaded); };
   });
   // The scroll bar of the open table, under its rows, and of a table that is wider than its box while it is closed too
   // (its least width, measureColumns)
