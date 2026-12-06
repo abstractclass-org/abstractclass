@@ -77,12 +77,9 @@ test("results with a draw chance: the gauge's name and tooltip give the three ch
 });
 
 // The box of a phone's table is narrower than the columns with the Draw column (264 px at 360 px, where the moves have
-// 49 px of it without that column in Segoe UI). At 430 px the box has 334 px, and in Segoe UI the table needs 313. In
-// Linux's font (CI's), the columns' widest texts need 359 px, so the box scrolls at 430 px too: it scrolls where it is
-// narrower than the table's least width, which the view measures (design 06, item 12). The table keeps its place in
-// the page from 430 to 360 px, so a window made narrow there measures the scroll bar again (ReviewView.svelte,
-// boxWidth). In Linux's font, a phone's two widest names are cut without the Draw column too, so the names are
-// compared with those.
+// 40 px of it without that column). At 430 px it has room (334 px). The table keeps its place in the page from 430 to
+// 360 px, so a window made narrow there measures the scroll bar again (ReviewView.svelte, boxWidth). In Linux's font
+// (CI's), a phone's two widest names are cut without the Draw column too, so the names are compared with those.
 for (const from of [360, 430])
   test(`on a phone, the moves keep their column beside the Draw column, and the table scrolls sideways: opened at ${from} px`, async ({ page }) => {
     const analysis = page.getByRole("tab", { name: "Analysis" });
@@ -91,9 +88,7 @@ for (const from of [360, 430])
     const without = { move: await moveColumn(page), rows: await rowsRoom(page), names: (await readTable(tableBox(page))).names };
     await open(page, withDraws(), "bar", [from, 780]);
     await analysis.click();
-    await expect.poll(() => readTable(tableBox(page)).then(t => t.sideways === t.noRoom), { message: "scrolls where it has no room" })
-      .toBe(true);
-    if (from === 360) expect((await readTable(tableBox(page))).noRoom, "no room at 360 px").toBe(true);
+    await expect.poll(() => readTable(tableBox(page)).then(t => t.sideways), { message: "scrolls where it has no room" }).toBe(from === 360);
     await page.setViewportSize({ width: 360, height: 780 });
     await expect.poll(() => readTable(tableBox(page)).then(t => t.sideways)).toBe(true);
     await expect.poll(() => rowsRoom(page), { message: "the box takes in the scroll bar's height" }).toBe(without.rows);
@@ -101,7 +96,7 @@ for (const from of [360, 430])
     expect((await readTable(tableBox(page))).names, "the names' sizes and cuts").toEqual(without.names);
     await drawColumnFits(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "the page's own overflow").toBe(0);
-    // The column that the box cuts is in view at the scroll's end
+    // The column that the box cuts is in view at the scroll's end, but for less than a pixel: a width in ch is not whole
     await tableBox(page).evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await expect(tableBox(page).locator("th").last()).toBeInViewport({ ratio: 0.95 });
   });

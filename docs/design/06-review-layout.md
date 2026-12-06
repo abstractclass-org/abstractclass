@@ -318,33 +318,19 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     k3x9q showed as k3×9q, and "??" as one glyph. The layout test checks the setting (`tests/layout.spec.ts`, "the
     monospaced font draws no ligatures").
 12. **The candidates table's Move header opens its column.** The table's columns are fixed, so that it keeps its layout
-    from position to position, and the Move column takes the room that the others leave. Each column holds its widest
-    text in the page's font, which the view measures (`measureColumns`): a width in rem or `ch` follows the root's size
-    or the font's digit, not the text, and Linux's DejaVu Sans is up to 20% wider than Windows' Segoe UI. The texts:
-    the rank's badge ("99"); the win column's headers for both sides ("Blue wins") and ">99.9%" or "100.0%"; the Draw
-    column's header and the same chances; Lead's header and the widest lead of the review's results with either side
-    ("Blue +161", each digit measured as an 8); Visits' header and the most visits of the results. Each column has its
-    own width where the box has room: # 1.75rem, the win column 4.5rem, Lead 4.75rem, and 5.5rem where the box is
-    24rem wide or more, so that a lead has room to spare beside the visits, and Visits 3rem. Where a column's widest
-    text and its padding need more, it takes that. The Move column is never narrower than its header with its mark
-    ("Move ›"). In a narrower box, the other columns give their spare room first, each down to its widest text. In a
-    box narrower still, the table keeps that least width, and the box scrolls sideways (a 320-pixel phone, and a
-    360-pixel phone with the Draw column). The test `tests/table-columns.spec.ts` checks every column's widest text,
-    the Lead column's widths and the scroll, on the three sites, at 320 to 1920 pixels.
-    A move's name gets smaller where its cell is narrow, down to its least size: Hedge School's names together, by their
-    cell's width (70% at the least), and Cyanotype's each by its own width (65%, its design 33). Hedge School's name has
-    a slot as wide as the widest name that the table has measured, so that its names show in full where the cell has
-    room, in every font, and the marks after them line up. A name never passes its cell. Below its least size the name
-    is cut, and its last 1.25 em fades out, so that the player sees that it is cut. While a name in the table is smaller
-    than its full size or cut, the Move header is a button with a mark: "Move ›" (Hedge School's "Edge ›"). A click
-    opens the column: every name at its full size, in a column as wide as the widest name, and the table as wide as it
-    then needs, so that its box scrolls sideways. The # and Move columns come first, so they show at the scroll's start,
-    and the others scroll in from the right. A second click ("Move ‹") closes it. The column stays open from position to
-    position until that click, and the page does not keep it. While the box scrolls sideways, it grows by its scroll
-    bar's height, so that its rows stay in view. With nothing to open, the header is the plain word, and a click does
-    nothing. The button's name is the column's word, because a screen reader reads the header's name with each cell of
-    the column. Its title ("Show the moves in full") is its description, and `aria-expanded` gives its state. A click
-    does not take the focus, so that the page's keys stay on the game.
+    from position to position, and the Move column takes the room that the others leave. A move's name gets smaller
+    where its cell is narrow, down to its least size: Hedge School's names by their cell's width (70% at the least),
+    and Cyanotype's each by its own width (65%, its design 33). Below it the name is cut, and its last 1.25 em
+    fades out, so that the player sees that it is cut. While a name in the table is smaller than its full size or
+    cut, the Move header is a button with a mark: "Move ›" (Hedge School's "Edge ›"). A click opens the column: every
+    name at its full size, in a column as wide as the widest name, and the table as wide as it then needs, so that
+    its box scrolls sideways. The # and Move columns come first, so they show at the scroll's start, and the others
+    scroll in from the right. A second click ("Move ‹") closes it. The column stays open from position to position
+    until that click, and the page does not keep it. While the box scrolls sideways, it grows by its scroll bar's
+    height, so that its rows stay in view. With nothing to open, the header is the plain word, and a click does
+    nothing. The button's name is the column's word, because a screen reader reads the header's name with each cell
+    of the column. Its title ("Show the moves in full") is its description, and `aria-expanded` gives its state. A
+    click does not take the focus, so that the page's keys stay on the game.
 
 ## Why
 
@@ -397,8 +383,7 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
 
 - `packages/review/src/ReviewView.svelte`: the columns, the board's size, the engine header, the controls' bar, the
   display settings' panel (`settingsPanel`), and the candidates table with its Move header (`fitNames`,
-  `packages/review/src/nameSize.ts`, and its browser test `tests/move-header.spec.ts`) and its columns' widths
-  (`measureColumns`, and its browser test `tests/table-columns.spec.ts`). Hedge School's part of the view,
+  `packages/review/src/nameSize.ts`, and its browser test `tests/move-header.spec.ts`). Hedge School's part of the view,
   Enclosure's: `src/lib/review/enclosureView.ts` (design 29, item 9).
 - The parts that Practice shares (design 24): the row above the board (`packages/review/src/PlayerRow.svelte`,
   `PlayerCard.svelte`), the win bar and gauge (`packages/review/src/ShareBar.svelte`), the move list's look

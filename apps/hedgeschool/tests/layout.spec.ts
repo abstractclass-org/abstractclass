@@ -163,8 +163,7 @@ async function allProblems(page: Page, own?: OwnRules): Promise<Problem[]> {
 
 /** Sweeps the page at every size: the report of what broke the rules, empty when nothing did. `ownRules`: the page's
  *  own rules, checked at each size too. `heights`: the heights of the sweep, HEIGHTS by default. `byDesign`: whether a
- *  problem is the page's by design at the size where it shows, measured there: the report leaves it out. The
- *  candidates' box of the review's table scrolls sideways by design on every page (candidatesScroll). */
+ *  problem is the page's by design at the size where it shows, measured there: the report leaves it out. */
 async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = HEIGHTS,
                      byDesign?: (page: Page, problem: string) => Promise<boolean>): Promise<string> {
   // The browser must show scroll bars: without them, the sweep misses the room that they take.
@@ -182,7 +181,7 @@ async function sweep(page: Page, label: string, ownRules?: OwnRules, heights = H
     await page.setViewportSize({ width, height });
     await settle(page);
     for (const p of await allProblems(page, ownRules))
-      if (!await byDesign?.(page, p.problem) && !await candidatesScroll(page, p.problem)) found.push({ width, height, ...p });
+      if (!await byDesign?.(page, p.problem)) found.push({ width, height, ...p });
   }
   return found.length ? report(label, found) : "";
 }
@@ -199,14 +198,6 @@ const scrollsByDesign = (box: RegExp, leastOf: (page: Page) => Promise<number>, 
     if (scrolls) scrolled.push(`${page.viewportSize()!.width}x${page.viewportSize()!.height}`);
     return scrolls;
   };
-
-/** The candidates' box (ReviewView.svelte) and its table's least width, which the view measures: the Move column's
- *  header with its mark beside the other columns' widest texts (measureColumns, design 06, item 12). Where the box is
- *  narrower, the table keeps that width and the box scrolls sideways, on every site. */
-const CANDIDATES_BOX = /div\.@container\/candidates\S*/;
-const candidatesLeast = (page: Page) => page.locator("div[class*='@container/candidates'] table").filter({ visible: true }).first()
-  .evaluate(table => parseFloat(getComputedStyle(table).minWidth) || 0);
-const candidatesScroll = scrollsByDesign(CANDIDATES_BOX, candidatesLeast, []);
 
 /** The engine header's state at each size, as a page's own rule: its line (`line`, from headerLine) has the words
  *  while the network loads (`loads`), and only then. A line that the page hides or removes is a problem at that size:
@@ -442,12 +433,14 @@ test("layout of Mistak's review", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("tab", { name: "Analysis", exact: true }).click();
   await expect(page.locator("table").filter({ hasText: "Visits" }).first()).toBeVisible();
-  // The candidates' box scrolls sideways by design where it is narrower than the table's least width (design 06,
-  // item 12), so that the moves keep their room beside the Draw column. Measured at each size: the box's inside is
-  // narrower than the table's least width, and the table is no wider than that. draw-chance.spec.ts and
-  // table-columns.spec.ts check that scroll. The annotation lists the sizes where it scrolls.
+  // The candidates' box scrolls sideways by design in one column, where it is narrower than the table's least width
+  // with the Draw column (design 34, "Draws"), so that the moves keep their room. Measured at each size: the page is in
+  // one column, the box's inside is narrower than the table's least width, and the table is no wider than that.
+  // draw-chance.spec.ts checks that scroll.
   const scrolled: string[] = [];
-  const tableScrolls = scrollsByDesign(CANDIDATES_BOX, candidatesLeast, scrolled);
+  const tableScrolls = scrollsByDesign(/div\.@container\/candidates\S*/, page =>
+    page.locator("div[class*='@container/candidates'] table").evaluate(table =>
+      matchMedia("(max-width: 799px)").matches ? parseFloat(getComputedStyle(table).minWidth) : NaN), scrolled);
   reports.push(await sweep(page, "Mistak's review, the Analysis tab", undefined, HEIGHTS, tableScrolls));
   test.info().annotations.push({ type: "the table scrolls by design", description: scrolled.join(", ") || "nowhere" });
   // The win bar's line of numbers (ShareBar.svelte, three parts) keeps its height at every move, shown or not: a step
@@ -685,15 +678,13 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
 // (under 800 pixels) the field is at least as high as it is wide.
 const CYANOTYPE_PRACTICE_SIZES = [[1376, 952], [1920, 1080], [2560, 1440], [390, 844]];
 /** The problems at each of those sizes, with the page's own rules, one entry each with its size. A detail comes on
- *  lines of its own, under its problem's line. The candidates' box scrolls sideways by design, as in the sweep
- *  (candidatesScroll). */
+ *  lines of its own, under its problem's line. */
 async function problemsAtSizes(page: Page, own?: OwnRules): Promise<string[]> {
   const found: string[] = [];
   for (const [width, height] of CYANOTYPE_PRACTICE_SIZES) {
     await page.setViewportSize({ width, height });
     await settle(page);
-    for (const p of await allProblems(page, own))
-      if (!await candidatesScroll(page, p.problem)) found.push(`${width} x ${height}: ${p.problem}${p.detail ? `\n${p.detail}` : ""}`);
+    for (const p of await allProblems(page, own)) found.push(`${width} x ${height}: ${p.problem}${p.detail ? `\n${p.detail}` : ""}`);
   }
   return found;
 }

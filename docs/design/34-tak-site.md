@@ -531,8 +531,9 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   row adds up with the meter. The win column's heading is "Wins", and its title names the side ("White wins"), so that
   the heading fits its column. The Draw column is as wide as its widest text, ">99.9%" in the first row's weight,
   measured in the table's own font: a width in `ch` follows the font's digit, and Linux's DejaVu Sans made it wider than
-  the text needs. The Move column keeps its header's width beside it, as beside every column (design 06, item 12):
-  where the box is narrower than that, the table scrolls sideways, as it does with the Move column open.
+  the text needs. In one column (a phone), the table keeps the room that the moves have there without the Draw column,
+  2.5rem. Where its box is narrower, the table scrolls sideways, as it does with the Move column open. In two columns,
+  the side column's box holds the table, and the moves take the room that the other columns leave.
 - **A reply with no draw field** leaves the results, the bar, the gauge and the table as they were: two parts, and no
   Draw column. The field's name is the engine's choice. Until its build gives one, the shared code reads `drawChance`
   (`packages/engine/src/protocol.ts`), in `reply.ts` alone.
