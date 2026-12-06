@@ -8,8 +8,9 @@
 //   quality labels by move and by turn, as Hedge School's test checks (review-snapshot.spec.ts). A mark of the site's
 //   engine stays over an earlier engine's (Hedge School's designs 13 and 20, item 6): a file of an earlier engine,
 //   loaded after the site's review of the same game, opens the site's review, with no review snapshot.
-// - The game's settings: a review file's game keeps the file's network and depth, and stores each change of its depth,
-//   as Hedge School's own-settings.spec.ts checks. The browser's own settings stay, for every other game.
+// - The game's settings: a review file's game keeps the file's network and depth, Custom at a preset's visits keeps its
+//   row, and the game stores each change of its depth, as Hedge School's own-settings.spec.ts checks. The browser's own
+//   settings stay, for every other game.
 // - The exports: the annotated record from the review page and from the store (the Review tab's Export) are one text,
 //   and the review file that the review page exports opens the review in a new browser with no search.
 // The tests skip, with a message, when the preview has no engine files, and fail in CI.
@@ -68,7 +69,7 @@ test("a review file of an earlier engine, loaded after the site's review of the 
   await expectNoSearch(page);
 });
 
-test("a game from a review file keeps the file's network and depth, and stores each change", async ({ page }) => {
+test("a review file's game keeps its network and depth, Custom at Lite's visits keeps its row, and each change is stored", async ({ page }) => {
   test.setTimeout(240_000);
   await reviewStoredFile(page);
   const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
@@ -81,9 +82,8 @@ test("a game from a review file keeps the file's network and depth, and stores e
   const box = panel.getByRole("spinbutton", { name: "Custom", exact: true });
   await expect(depth.getByRole("radio", { name: "Lite" })).toHaveAttribute("aria-checked", "true");
   await depth.getByRole("radio", { name: "Custom" }).click();
-  for (const visits of [1024, 768]) {
-    await box.fill(String(visits));
-    await box.press("Tab");
+  for (const visits of [512, 1024, 768]) { // Custom at Lite's visits first: Custom stays checked
+    if (visits !== 512) { await box.fill(String(visits)); await box.press("Tab"); }
     await expect(depth.getByRole("radio", { name: "Custom" }), String(visits)).toHaveAttribute("aria-checked", "true");
     await expect(box, String(visits)).toHaveValue(String(visits));
     await expect.poll(async () => (await keptGame(page, id)).settings, String(visits)).toEqual({ network, visits });

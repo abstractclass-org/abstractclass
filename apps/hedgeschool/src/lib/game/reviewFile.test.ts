@@ -1,7 +1,7 @@
 // The review file (reviewFile.ts): which results belong to a game, the file read back, variations merged, the mark
 // that a load keeps (a mark of the site's engine over an earlier engine's, in either order), and a file's game kept
-// as a pasted record is (import.ts): checked, given its cut marks, and refused with the paste's message. The engine's
-// check is the test's own. Run: npm test.
+// as a pasted record is (import.ts): checked, given its cut marks, and refused with the paste's message. A load gives
+// the check of its game the manifest that it has. The engine's check is the test's own. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SHAPE, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
@@ -9,6 +9,7 @@ import { buildReviewFile, gameAnalyses, hedgeSchoolFiles, mergeBranches, positio
 import { loadGame, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
 import type { Checked } from "./check.ts";
 import type { MoveCheck } from "./import.ts";
+import type { Manifest } from "@abstractclass/engine/client.ts";
 import { STORES } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -204,6 +205,18 @@ test("a file's game is kept with a cut mark on every move that cuts: a move mark
   const record = '[Blue "Cut"]\n\n1. D10-G10 2. N11-Q11x L10-N11 *';
   const { id } = await importWith(answers({ problem: null, cuts: [false, true, true] }), fileOf(record));
   assert.equal((await loadGame(id))?.game.record, '[Blue "Cut"]\n\n1. D10-G10 2. N11-Q11x L10-N11x *');
+});
+
+test("a review file's load gives its manifest to the check of its game, which then does not fetch it again", async () => {
+  const manifest = { artifacts: [] } as unknown as Manifest;
+  const given: (Manifest | undefined)[] = [];
+  const check: MoveCheck = async (_, m) => { given.push(m); return { problem: null, cuts: null }; };
+  const text = JSON.stringify(buildReviewFile(RECORD, null, [], "abc1234"));
+  await hedgeSchoolFiles(check).load(text, manifest);
+  await hedgeSchoolFiles(check).load(text, null); // no manifest: the check fetches it itself
+  assert.equal(given.length, 2);
+  assert.equal(given[0], manifest);
+  assert.equal(given[1], undefined);
 });
 
 test("a file's game of other rules or from a set-up start is refused in the review's words, before the engine's check", async () => {

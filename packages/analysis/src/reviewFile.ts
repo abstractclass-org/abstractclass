@@ -53,9 +53,10 @@ export interface ReviewFileSite<R extends FileRecord> {
   players(record: R): { blue: string; red: string };
   networkName(id: string): string; // a network's name, by its id
   loadGame(id: string): Promise<{ game: StoredGame; record: R } | undefined>; // the site's store of games (games.ts)
-  /** Keeps a file's game in the site's store of games, and answers its id. Throws an Error that tells the player why
-   *  the site does not take the game. `manifest`: the engine's files, when the load has them already, so that the
-   *  site's check of the game does not fetch them again. */
+  /** The site's import of a pasted record: a load keeps the file's game as the site keeps a pasted record (Hedge
+   *  School's design 13, item 5). It keeps the game in the site's store of games, and answers its id. Throws an Error
+   *  that tells the player why the site does not take the game. `manifest`: the engine's files, when the load has them
+   *  already, so that the site's check of the game does not fetch them again. */
   keep(text: string, record: R, manifest?: Manifest): Promise<string>;
 }
 

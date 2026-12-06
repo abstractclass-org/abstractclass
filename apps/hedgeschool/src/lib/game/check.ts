@@ -13,8 +13,8 @@ export interface Checked {
   cuts: boolean[] | null; // by move: it cuts an enemy edge (null when the site has no engine)
 }
 
-/** Checks `record`'s moves. `given`: the engine's files, when the caller has them already: else the check fetches
- *  them. */
+/** Checks `record`'s moves. `given`: the engine's files, when the caller has them already. Without them, the check
+ *  fetches them. */
 export async function checkMoves(record: GameRecord, given?: Manifest): Promise<Checked> {
   const { moves, marked } = record;
   const start = setUpStart(record.tags.Position) ?? null; // a set-up start, on the Analysis board only (import.ts)

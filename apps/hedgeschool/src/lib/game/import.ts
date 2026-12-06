@@ -3,9 +3,9 @@
 // record or a review file's game (reviewFile.ts), and the review's ways in (Arrival.svelte).
 // It also gives the reason why a page refuses a game of other rules or from a set-up start (variantProblem): the
 // review, the Analysis board and Practice each refuse in their own words.
+import type { Manifest } from "@abstractclass/engine/client.ts";
 import { setUpRefusal } from "@abstractclass/record/record.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
-import type { Manifest } from "@abstractclass/engine/client.ts";
 import { checkMoves, type Checked } from "./check.ts";
 import { markCuts, type GameRecord } from "./record.ts";
 import { saveGame } from "./store.ts";

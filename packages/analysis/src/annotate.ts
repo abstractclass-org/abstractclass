@@ -31,8 +31,8 @@ export interface AnnotateInput<G extends GameTypes> {
 }
 
 /** The note before the first turn of a review's annotated record: the site `site` reviewed it with the network named
- *  `name` (its id `network`), at least at the least visits of the game's searches. Those are the results' own, not the
- *  review depth set now, which may differ from the depth that the results were searched to. */
+ *  `name` (its id `network`), and the fewest visits of the game's searches. Those are the results' own, not the review
+ *  depth set now, which may differ from the depth that the results were searched to. */
 export function reviewNote<G extends GameTypes>(R: Review<G>, site: string, name: string, network: string): string {
   const visits = R.data.analysis.slice(0, R.data.moves.length).flatMap(a => (a ? [a.visits] : []));
   const depth = visits.length ? `, at least ${Math.min(...visits)} visits a position` : "";

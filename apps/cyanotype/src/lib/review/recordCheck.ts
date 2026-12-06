@@ -93,7 +93,7 @@ export async function startProblem(rules: Rules, start: string, what: Unreached 
  *  Analysis board's Import, the import of a game into the player's games), as Hedge School's checkMoves starts one.
  *  `failed` gives the check's answer for what is wrong when the check cannot run. A site with no engine files cannot
  *  check, so it refuses, where Hedge School's checkMoves lets its review check the game later. `given`: the engine's
- *  files, when the caller has them already: else the check fetches them. */
+ *  files, when the caller has them already. Without them, the check fetches them. */
 async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (problem: string) => T,
                               given?: Manifest): Promise<T> {
   let rules: EngineWorker | null = null;

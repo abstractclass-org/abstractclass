@@ -45,7 +45,7 @@ test("the note names the site, the network and the least visits of the game's se
   const network = "b6c96-s47076224-d3087660";
   assert.equal(reviewNote(R, "Cyanotype", "StampDuty 0.2", network),
                `Reviewed by Cyanotype with StampDuty 0.2 (the network ${network}), at least 512 visits a position.`);
-  // A position of the game at fewer visits; the position after the last move is not one the moves searched from
+  // A position of the game at fewer visits. The position after the last move does not count: no move searched from it
   const fewer = { ...data, analysis: [at(0.5, 0), { ...at(0.5, 0), visits: 256 }, at(0.7, 30), at(0.8, 40), at(0.85, 45),
                                       { ...at(0.9, 50), visits: 32 }] };
   assert.match(reviewNote(review(blueprints, fewer), "Cyanotype", "StampDuty 0.2", network),
