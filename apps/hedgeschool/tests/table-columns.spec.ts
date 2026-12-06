@@ -8,16 +8,12 @@
 // is wider (abscls-8tl1.78). The engine is off, so that the pages show the stored results.
 // Run: npx playwright test tests/table-columns.spec.ts --project=chromium. In CI's Linux font on another system:
 // HS_TEST_FONTS=<a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf> (page-log.ts).
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { keepBefore } from "./keep-before.ts";
-import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import type { ReviewFileInput } from "./review-file.ts";
 import { changed, FIXTURE, openReview } from "./win-review.ts";
 import { CYANOTYPE, noReview, reviewStoredFile } from "./cyanotype-review.ts";
-import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview, readMistakReview } from "./mistak-review.ts";
 
-const MISTAK = process.env.MISTAK_BASE_URL;
-const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
 const WINDOWS = [[320, 700], [360, 780], [390, 844], [1366, 768], [1376, 768], [1920, 1080]] as const;
 
 /** The fixture with a draw chance in each result (draw-chance.spec.ts's): the first candidate's 99.96%. */
@@ -26,22 +22,13 @@ const withDraws = () => changed("draws-review.json", (value, place) => {
 });
 /** Mistak's review with no draw chance in its results. */
 function mistakNoDraws(): ReviewFileInput {
-  const file: { analyses: [string, { draw?: number; candidates?: { draw?: number }[] }][] } =
-    JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
-  for (const [, value] of file.analyses) {
+  const file = readMistakReview();
+  for (const [, value] of file.analyses as [string, { draw?: number; candidates?: { draw?: number }[] }][]) {
     if (!value?.candidates) continue;
     delete value.draw;
     for (const c of value.candidates) delete c.draw;
   }
   return { name: "no-draws-review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
-}
-
-async function openMistak(page: Page, file: ReviewFileInput) {
-  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
-  await page.goto(new URL("/review", MISTAK).href);
-  await loadReviewFile(page, file);
-  await page.waitForURL(/#game=/, { timeout: 60_000 });
-  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
 }
 
 const tableBox = (page: Page) => page.locator("div[class*='@container/candidates']").filter({ visible: true }).first();
@@ -186,7 +173,7 @@ test("Cyanotype's table: each column holds its widest text", async ({ page }) =>
 for (const draws of [true, false])
   test(`Mistak's table, ${draws ? "with" : "without"} the Draw column: each column holds its widest text`,
     async ({ page }) => {
-      test.skip(!MISTAK, "MISTAK_BASE_URL gives no Mistak preview");
-      await openMistak(page, draws ? MISTAK_REVIEW : mistakNoDraws());
+      test.skip(!MISTAK, NO_MISTAK);
+      await openMistakReview(page, draws ? MISTAK_REVIEW : mistakNoDraws());
       expect(await checkColumns(page, ["White", "Black"])).toEqual([]);
     });
