@@ -260,6 +260,8 @@
   const sideName = $derived(view.players ?? PLAYER_NAME);
   // The unit after the lead and the margin, where the game names its score (Tak's " flats"), else none.
   const scoreUnit = $derived(view.score ? ` ${view.score.word}` : "");
+  // The threat's words for the side to move that does nothing: the game's where it has no pass (Tak's), else a pass's.
+  const passWords = $derived(view.words.pass ?? { you: "pass", side: "passes", noun: "pass" });
   // The Advantage chart's lines beside the win chance: the score's, and the second number's where the game has one.
   const chartLines = $derived(advantageLines(view, sideName[0]));
   // Whose moves the review explains ("Review for"): both, or one player. The other's moves show without labels, numbers,
@@ -618,6 +620,11 @@
   // For the visit only, as on Lichess. Its numbers are in warning triangles, so that it reads as a threat (Lichess draws
   // its threat as the one red arrow, and red is a player's colour here).
   let threatOn = $state(false);
+  // Why the position has no threat, where the game's engine refuses the position after a pass (Game.noPass: Tak's
+  // first two plies and the end of a game): the switch's title and the note say it. Text that a player follows.
+  const noThreat = $derived(view.noPass?.(position));
+  // The threat's line is the other player's turn: a move, where each turn is one (Tak's)
+  const threatTurnWord = $derived(view.oneMoveATurn ? view.words.move : "turn");
   function toggleThreat() {
     threatOn = !threatOn;
     if (threatOn) used("threat shown");
@@ -923,12 +930,12 @@
   function stepName(l: MapLine, j: number): string {
     if (l.kind === "move") return `After ${moveText(l.start.length - 1)}`;
     if (l.kind === "here") return "";
-    if (l.kind === "threat") return j ? `After ${view.words.move} ${j} of the threat` : "After the pass";
+    if (l.kind === "threat") return j ? `After ${view.words.move} ${j} of the threat` : `After the ${passWords.noun}`;
     return j ? `After ${view.words.move} ${j} of the ${l.kind}` : `Before the ${l.kind}`;
   }
   /** The difference style's name of its two positions: the move or the turn, or the line's step against its start. */
   function diffName(l: MapLine, j: number, d: DiffBase): string {
-    if (l.kind === "threat") return `${stepName(l, j)} vs before the pass`;
+    if (l.kind === "threat") return `${stepName(l, j)} vs before the ${passWords.noun}`;
     if (!d.played) return j ? `${stepName(l, j)} vs before the ${l.kind}` : stepName(l, j);
     const p = l.start, from = numberFrom(p.slice(0, -1));
     return unit === "turn" ? `After turn ${from.turn} vs before it` : `After ${turnText(from)} ${p.at(-1)} vs before it`;
@@ -1720,7 +1727,7 @@
     [["Home / End"], "The start, and the line's end"],
     [["Space"], "Play the pinned candidate, or rank 1"],
     [["e", "l"], "Turn the engine on or off"],
-    [["x"], "Show or hide the threat: the other player's best turn if you pass"],
+    [["x"], `Show or hide the threat: the other player's best ${threatTurnWord} if you ${passWords.you}`],
     ...(view.map ? MAP_KEYS : []),
     ...(view.walls ? [[["w"], `Show or hide the ${view.walls.name.toLowerCase()}`] as [string[], string]] : []),
     ...(book?.ready ? BOOK_KEYS : []),
@@ -1897,11 +1904,13 @@
   const threatNote = $derived.by((): { text: string; busy: boolean; title?: string } | null => {
     if (!threatState) return null;
     const name = sideName[mover];
-    if (threatState === "none") return { text: over ? "No threat: the game is over" : "No threat: a pass ends the game", busy: false };
+    if (threatState === "none") {
+      return { text: `No threat: ${noThreat ?? (over ? "the game is over" : `a ${passWords.noun} ends the game`)}`, busy: false };
+    }
     if (threatState === "unavailable") return { text: "No threat saved: review snapshots do no searches", busy: false };
     if (threatCost) return {
-      text: `Threat to ${name}: ${costText(threatCost.win, threatCost.points)}`, busy: false,
-      title: `What ${name} loses with a pass: the value now less the value after the pass.`
+      text: `Threat to ${name}: ${costText(threatCost.win, view.threatWinOnly ? undefined : threatCost.points)}`, busy: false,
+      title: `What ${name} loses with a ${passWords.noun}: the value now less the value after the ${passWords.noun}.`
         + (threatEdges ? ` ${sideName[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
     };
     if (threatState === "searching") return { text: "Threat: searching", busy: true };
@@ -3150,8 +3159,9 @@
              threat only where the store has it: the switch's note says why. -->
         {#if game}
           <button class="flex-none px-1.5 py-0 aria-pressed:border-accent aria-pressed:text-accent" aria-pressed={threatOn}
-                  aria-label="Show threat" title={snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
-                    : "Show threat: the other player's best turn if you pass"}
+                  aria-label="Show threat" title={noThreat ? `Show threat: none here. ${noThreat[0].toUpperCase()}${noThreat.slice(1)}.`
+                    : snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
+                    : `Show threat: the other player's best ${threatTurnWord} if you ${passWords.you}`}
                   onclick={toggleThreat}>
             <svg class="inline-block size-[1em] align-[-0.125em]" viewBox="0 0 1 1" aria-hidden="true" fill="none" stroke="currentColor"
                  stroke-width="0.09" stroke-linecap="round">
@@ -3169,10 +3179,10 @@
         {#if threatOn}
           <!-- The threat's values: the position after the pass, as Lichess's engine box shows its threat's evaluation. -->
           {#if threat?.lead !== undefined}
-            If {sideName[mover]} passes: margin
+            If {sideName[mover]} {passWords.side}: margin
             <strong class="text-ink">{sideText(threat.margin!, 0, "0")} ± {Math.round(threat.spread!)}</strong>{scoreUnit}
             · lead {sideText(threat.lead, 0, "0")}{scoreUnit}
-          {:else}If {sideName[mover]} passes: not analyzed yet{/if}
+          {:else}If {sideName[mover]} {passWords.side}: not analyzed yet{/if}
         {:else if analysis?.lead !== undefined}
           <!-- Who is ahead, with the side named, as everywhere on the page. -->
           Expected final margin

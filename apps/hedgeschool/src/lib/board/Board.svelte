@@ -30,6 +30,7 @@
   import { signInk, type AreaMark, type SignKind } from "@abstractclass/review/ownership.ts";
   import { brushFor, drawnNote, samePoint, toggleNote, type BoardNote, type NoteBrush } from "@abstractclass/review/notes.ts";
   import { byMouse } from "@abstractclass/review/byMouse.ts";
+  import { warningTriangle } from "@abstractclass/review/warningTriangle.ts";
   import { wallInk, type WallMark } from "#lib/review/weakWalls.ts";
 
   interface Props {
@@ -147,9 +148,7 @@
   // its width all round, so the triangle drawn has an inscribed circle of 0.27, near a line's circle of 0.3: its number,
   // of the same size as a circle's, reads as well.
   const TRIANGLE_R = 0.23;
-  const triangle = (x: number, y: number) =>
-    [[x, y - 2 * TRIANGLE_R], [x + Math.sqrt(3) * TRIANGLE_R, y + TRIANGLE_R], [x - Math.sqrt(3) * TRIANGLE_R, y + TRIANGLE_R]]
-      .map(([a, b]) => `${a},${b}`).join(" ");
+  const triangle = (x: number, y: number) => warningTriangle(x, y, TRIANGLE_R);
   const lineCuts = $derived(drawnLine.flatMap(l => (l.cut ? [l.cut] : [])));
   const shownEdges = $derived(([0, 1] as const).map(p => position.edges[p].filter(e => !lineCuts.some(c => sameEdge(c, e)))));
   const shownRegions = $derived(drawnLine.at(-1)?.regions ?? position.regions);

@@ -71,6 +71,8 @@ export const takView: ViewGame<Tak> = {
   nameText: "w-[9ch] font-mono",
   twinWords: "Same position",
   oneMoveATurn: true,
+  // The network's lead is not trained (design 34, "The lead"): the threat's size is in win chance alone
+  threatWinOnly: true,
 
   movesLeft: () => 1,
   lineMovers,

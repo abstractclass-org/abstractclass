@@ -39,6 +39,9 @@ a turn's start the pass places nothing, so nothing of the passer's is invincible
      and an earlier engine's while a review snapshot reads the position before the pass. A review file takes it with the
      results one move from the game's positions (design 13).
    - Where the pass ends the game (the game's last edges), there is no threat. The rules say so before any search.
+   - A game with no pass gives the positions where its engine refuses the position after one (`Game.noPass`): there is
+     no threat, and the site asks neither the rules nor a search. The switch's title and the header's note say why.
+     Tak's are the first two plies and the end of a game (design 34, "Where it is").
    - The engine off stops the search, and its result so far stays. The engine on searches it again. The same position,
      asked for again, keeps the searches that run.
    - **A review snapshot** (design 20) searches nothing. It reads the threat from the store, with the search and the
@@ -183,7 +186,10 @@ a turn's start the pass places nothing, so nothing of the passer's is invincible
   engine header. `packages/analysis/src/model.ts`: `threatTurn`, the enemy's turn of the first choice's line, with
   the turn's moves left that the game gives (`movesLeft`). `src/lib/review/enclosure.ts` gives it with an Enclosure
   position.
-  `src/lib/board/Board.svelte`: the warning triangles (`lineShape`, `triangle`, `TRIANGLE_R`).
+  `src/lib/board/Board.svelte`: the warning triangles (`lineShape`, `triangle`, `TRIANGLE_R`), with the triangle's
+  shape from `packages/review/src/warningTriangle.ts`, which Mistak's board uses too. A game's own words for the pass
+  (`GameWords.pass`), the size in win chance alone (`ViewGame.threatWinOnly`) and the positions with no pass
+  (`Game.noPass`) are optional: Hedge School and Cyanotype give none, and keep the texts above.
 - `scripts/measure/threat-check.mjs`: the check on real games.
 
 ## Log entries

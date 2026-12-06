@@ -11,15 +11,16 @@
   import { BRUSH_KEYS, brushFor, drawnNote, sameEndpoints, toggleNote, type BoardNote } from "@abstractclass/review/notes.ts";
   import Board from "../board/Board.svelte";
   import { PIECES, placeable } from "../board/input.ts";
-  import { centre, endOf, LINE_ARROW, lineDrawing, moveParts, NUMBER_DISC, rankPlaces, slotPlace, touched }
-    from "../board/lines.ts";
+  import { warningTriangle } from "@abstractclass/review/warningTriangle.ts";
+  import { centre, endOf, LINE_ARROW, lineDrawing, moveParts, NUMBER_DISC, NUMBER_TRIANGLE, rankPlaces, slotPlace,
+           touched, trianglePlace } from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
   import { placeOf, squareName, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
   import type { Tak } from "./tak.ts";
 
   // `image`: the board alone, as wide as its box, for the image of a line (takImage.ts)
-  let { position, last, candidates, pointed, line, preview, previewPlayer, marks, layers, input, inputOn, notes,
+  let { position, last, candidates, pointed, line, lineShape, preview, previewPlayer, marks, layers, input, inputOn, notes,
         onnotes, oncandidate, oncandidateclick, oncandidatedblclick, image = false }:
     BoardProps<Tak> & { image?: boolean } = $props();
 
@@ -120,7 +121,8 @@
   <!-- The line: first the cover of each square whose stack an earlier move of the line moved away, under all of the
        line's marks, so that it hides no earlier move's arrow. Then each placement's piece on top of its stack, each
        stack move's arrow with the pieces that it drops on each square, and each move's number in its player's colour
-       at its square's corner. -->
+       at its square's corner: in a disc, or in a warning triangle where the line is the threat (Hedge School's design
+       31), its outline first and its rounded fill over it. -->
   {#each drawnLine as l (l.n)}
     {#if l.kind === "place" && l.covers}
       {@const [x, y] = corner(l.at)}
@@ -146,9 +148,16 @@
       {/if}
     {/if}
     {@const [x, y] = corner(l.kind === "place" ? l.at : l.from)}
-    {@const [dx, dy] = slotPlace(l.slot)}
+    {@const [dx, dy] = lineShape === "triangle" ? trianglePlace(l.slot) : slotPlace(l.slot)}
     <g class={["number", l.player ? "by-black" : "by-white"]} style:font-size="{NUMBER_DISC.text}px">
-      <circle cx={x + dx} cy={y + dy} r={NUMBER_DISC.radius} /><text x={x + dx} y={y + dy + 4.5}>{l.n}</text>
+      {#if lineShape === "triangle"}
+        {@const points = warningTriangle(x + dx, y + dy, NUMBER_TRIANGLE.r)}
+        <polygon class="triangle-outline" {points} stroke-width={NUMBER_TRIANGLE.round + 2 * NUMBER_TRIANGLE.outline} />
+        <polygon class="triangle" {points} stroke-width={NUMBER_TRIANGLE.round} />
+      {:else}
+        <circle cx={x + dx} cy={y + dy} r={NUMBER_DISC.radius} />
+      {/if}
+      <text x={x + dx} y={y + dy + 4.5}>{l.n}</text>
     </g>
   {/each}
 
@@ -251,6 +260,12 @@
   .number.by-white text { fill: var(--piece-black); }
   .number.by-black circle { fill: var(--piece-black); stroke: var(--piece-black-line); }
   .number.by-black text { fill: var(--piece-white); }
+  /* The threat's triangle (lines.ts, NUMBER_TRIANGLE): its corners rounded, and an outline as the disc's */
+  .number polygon { stroke-linejoin: round; }
+  .number.by-white .triangle-outline { fill: var(--piece-white-line); stroke: var(--piece-white-line); }
+  .number.by-white .triangle { fill: var(--piece-white); stroke: var(--piece-white); }
+  .number.by-black .triangle-outline { fill: var(--piece-black-line); stroke: var(--piece-black-line); }
+  .number.by-black .triangle { fill: var(--piece-black); stroke: var(--piece-black); }
   .rank { pointer-events: auto; cursor: pointer; outline: none; }
   .rank rect.hit { fill: transparent; stroke: none; }
   .rank rect:not(.hit) { fill: color-mix(in srgb, var(--panel) 85%, transparent); stroke: var(--border); stroke-width: 1.5; }

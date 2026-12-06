@@ -24,9 +24,11 @@ import type { Display } from "./display.ts";
 
 /** Tak's word for a move: the shared glossary's (a ply is a move). The status line counts the positions in plies and
  *  names the notation's row a move, as PTN does ("Ply 15 of 15 · Move 8 · White to play"). The candidates' table heads
- *  the mover's win with "Wins", and its title names the side ("White wins"), so that the heading fits its column. */
+ *  the mover's win with "Wins", and its title names the side ("White wins"), so that the heading fits its column. Tak
+ *  has no pass: the threat is the other player's best move if the player skips a move (design 34, "The threat"). */
 export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", ply: "ply", Ply: "Ply", Turn: "Move",
-                                  Wins: "Wins" };
+                                  Wins: "Wins",
+                                  pass: { you: "skip your move", side: "skips a move", noun: "skipped move" } };
 
 /** The board sizes that the network learns (game/komi.ts, TRAINED_SIZES): each with its empty board as its start. */
 export const SIZES = [5, 6].map(size => ({ name: `${size}x${size}`, start: emptyBoard(size) }));
@@ -112,6 +114,16 @@ export function parseMove(name: string): string {
  *  "12. e4 e5" gives White's and Black's move one number. */
 export const numberOf = (count: number): MoveNumber => ({ turn: Math.floor(count / 2) + 1, first: count % 2 === 0 });
 
+/** Why a position has no threat (design 34, "The threat"): Takumi searches the position with the other player to move
+ *  as the move `pass`, and refuses it at the end of a game and in the first two plies, where each player places one of
+ *  the opponent's flats (the engine repository's games/tak/docs/design/12-browser-module.md, "Decision: the other
+ *  player to move"). Text that a player follows. */
+export function noPass(p: Pick<Position, "over" | "count">): string | undefined {
+  if (p.over) return "the game is over";
+  if (p.count < 2) return "each of the first two plies places the opponent's flat";
+  return undefined;
+}
+
 /** Tak's game. The engine's score is the flat margin, in flats (the engine repository's games/tak/docs/design/08-levers.md,
  *  SCORE_SCALE 0.15625: 5/32 of a flat to one of Go's points). */
 export const tak: Game<Tak> = {
@@ -127,6 +139,7 @@ export const tak: Game<Tak> = {
   turn: count => ({ turn: count + 1, first: true }),
   numbers: numberOf,
   scoreScale: 0.15625,
+  noPass,
 };
 
 /** Each player's move from a position: one each, in turn. */

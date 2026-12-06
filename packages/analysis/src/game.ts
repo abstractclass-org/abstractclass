@@ -114,4 +114,10 @@ export interface Game<G extends GameTypes> extends Moves<G["move"]> {
    *  Blueprints' notation writes a position in the site's coordinates, and the engine takes its own one-line position
    *  (Cyanotype's design 33, "Decision", item 10). None: the notation's position is the engine's (Enclosure's). */
   enginePosition?(start: string): string;
+  /** Why the position has no threat, where the game has no pass and its engine refuses the position after one here:
+   *  the words after "No threat:", in strict Simplified Technical English. Tak's engine searches the position with the
+   *  other player to move as the move `pass`, and refuses it at the end of a game and in the first two plies (Mistak's
+   *  design 34, "The threat"). The analysis then asks no search, and the switch and the note give the words. None: a
+   *  pass is legal wherever the game goes on, and a pass that ends the game ends it (Enclosure's, Blueprints'). */
+  noPass?(position: G["position"]): string | undefined;
 }

@@ -262,7 +262,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | A review by an earlier engine opens as a snapshot | 20 | As it is | `packages/analysis/src/storedReview.ts`. The word "snapshot" is the glossary's: Takana's "game snapshots" are a game's highlights, another thing. |
 | The area map | 30 | Blocked by the engine's maps (heads C0 and C4) | Tak's network has a map of a flat ending (head C0) and a map of road threats (head C4), "Analysis later" in the engine's design 06. The area map's styles fit the flat map. |
 | The weak walls | 30 | Left out | Enclosure's edges alone. Tak's walls are another thing. |
-| The threat | 31 | Blocked by the engine's search with the other player to move | Tak has no pass. The threat needs the engine to search the position with the other player to move. In Tak that is the road threat, and it is worth the work. |
+| The threat | 31 | With a change | Tak has no pass. The engine searches the position with the other player to move (its move `pass`). In Tak that is the road threat. The site calls the pass a skipped move. The threat's size is in win chance alone, because the network has no lead. In the first two plies and at the end of a game there is no threat, and the switch says why ("Where it is"). |
 | The opening book in the review | 32 | Blocked by the engine's opening book for Tak | With the Openings page. |
 | The move sounds | 08 | With a change | "The sounds". |
 | The player's notes | 33 | With a change | `packages/review/src/notes.ts`, with Tak's move names. The right button on every board, and Lichess's shapes ("The board"). |
@@ -407,10 +407,11 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
   shaft (`arrowPath` in `packages/review/src/arrow.ts`, with the line's measures `LINE_ARROW` in
   `lib/board/lines.ts`). A move shown faintly (a candidate pointed at, or the move that → plays at a fork) is drawn the
   same, in its mover's colour. Each move of a line has its number in a small disc at the square's top left corner, as
-  large as a rank's badge. The player's notes are drawn as Lichess draws its shapes: an arrow from one square's centre
-  to another's, with a thick shaft and a large head, one path too, and a ring inside a square, both translucent. The
-  arrow's path and its measures (`arrowPath` and `NOTE_ARROW`) are in `packages/review/src/arrow.ts`, because
-  Cyanotype draws its note arrows with them too, scaled to its hexes (design 33, "The player's notes").
+  large as a rank's badge. The threat's line has its numbers in warning triangles in the discs' places (design 31).
+  The player's notes are drawn as Lichess draws its shapes: an arrow from one square's centre to another's, with a
+  thick shaft and a large head, one path too, and a ring inside a square, both translucent. The arrow's path and its
+  measures (`arrowPath` and `NOTE_ARROW`) are in `packages/review/src/arrow.ts`, because Cyanotype draws its note
+  arrows with them too, scaled to its hexes (design 33, "The player's notes").
 - **The moves' shapes in the move list:** in the variations and in the engine's line under the table, a placement is
   its piece and a stack move an arrow with a head 4 shafts wide (`MoveShape.svelte`, `SYMBOL_ARROW`). Each shape has
   one outline, outside its fill, so that no line cuts into the shape. The outline shows only where the fill alone is
@@ -1084,9 +1085,31 @@ This document is the plan. The engine's plan is in the engine repository's `game
     yet". When it ran before a new load, the snapshot did not open: the review started again. This bug was on main.
     The review snapshot's case in `mistak-review-file.spec.ts` checks both forms: it compares the move list as the
     file opens it, then it runs the removal and loads the snapshot again.
-  - Not built here, each with its ticket: the threat (abscls-shfz.18.30), the board's starts and the editor (ticket
+  - Not built here, each with its ticket: the board's starts and the editor (ticket
     19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record
     in PTN with the links to ptn.ninja (ticket 11).
+- **The threat** (abscls-shfz.18.30, design 31, after the engine's `pass`, abscls-shfz.30): the switch in the
+  engine header and the key x, in the review and on the Analysis board, as on the two other sites. The engine
+  searches the position after the move `pass`: the other player to move, with the draw clock kept. The site's words
+  for the pass are a skipped move (`WORDS.pass` in `apps/mistak/src/lib/review/tak.ts`): "Show threat: the other
+  player's best move if you skip your move", and the second row "If Black skips a move:".
+  - **The line on the board:** each number of the threat's line is in a warning triangle in its disc's place
+    (`trianglePlace` and `NUMBER_TRIANGLE` in `lib/board/lines.ts`). Its corners are rounded, with an outline in the
+    piece's line colour, as the disc's. The triangle's shape is `packages/review/src/warningTriangle.ts`, which Hedge
+    School's board uses too.
+  - **The size** is in win chance alone, with a draw as half a win (`threatWinOnly` in `takView.ts`): "Threat to
+    Black: −45.2%". The network's lead is not trained ("The lead").
+  - **Where there is no threat:** the engine refuses the position after a pass in the first two plies, because each
+    of them places the opponent's flat, and at the end of a game. The site does not ask then (`noPass` in `tak.ts`,
+    the shared `Game.noPass`). The switch's title says "Show threat: none here." and the reason, and with the switch
+    on the third row says "No threat: each of the first two plies places the opponent's flat" or "No threat: the game
+    is over".
+  - **The checks:** `src/lib/review/threat.engine.test.ts` searches a position made by hand where White's road is one
+    move away, and checks the engine's refusals against `noPass`. `mistak-threat.spec.ts` checks the switch, the key
+    x, the triangles and the size on the Analysis board with the engine on the CPU, the refused positions, and a
+    review snapshot's stored threat. The layout test sweeps the threat on a review snapshot and on the Analysis board.
+    The test network's policy is near flat: its search after the pass finds the road at 2048 visits, and not at 256,
+    where it visits 22 of the 69 moves. So the two searches of the road check search 2048 visits.
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

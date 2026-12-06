@@ -401,6 +401,10 @@ export interface GameWords {
   /** The heading of the candidates' table's column of the mover's win chance ("Wins", Tak's), where the side's name and
    *  "wins" do not fit the column: its title then gives them ("White wins"). None: the side's name and "wins". */
   Wins?: string;
+  /** The threat's words for the side to move that does nothing, where the game has no pass (Tak's: the other player
+   *  moves again): after "if you" ("skip your move"), after the side's name ("skips a move"), and as a noun after "a"
+   *  or "the" ("skipped move"). None: "pass", "passes" and "pass". */
+  pass?: { you: string; side: string; noun: string };
 }
 
 /** What a site gives the view about its game. */
@@ -480,6 +484,10 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   /** The words before a candidate's twins in the title of the table's mark ⇅: what the twins are to it (model.ts,
    *  Candidate `twinOf`). None: "Mirror", Enclosure's symmetric twins. */
   twinWords?: string;
+  /** The threat's size (Hedge School's design 31) in win chance alone, with a draw as half a win, where the network's
+   *  lead is not trained (Tak's: Mistak's design 34, "The threat"). None: in win chance and in the lead, as a move's
+   *  loss. */
+  threatWinOnly?: boolean;
 
   // --- Who plays each move
   /** The moves left in the turn from a position, for its mover. */

@@ -16,7 +16,8 @@
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
-// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, and one its Analysis board. Three check the site's menu open on a narrow window, on each site. Three check the Support Us dialog,
+// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, and one its Analysis board. One
+// sweeps Mistak's threat, on a review snapshot and on the Analysis board. Three check the site's menu open on a narrow window, on each site. Three check the Support Us dialog,
 // on each site, in a wide window and on a phone. Six check the header's "Early Access" link, on each site in each
 // theme. Two check Cyanotype's Practice (CYANOTYPE_BASE_URL): its page, and a game in progress when the site has its
 // practice bot. Four check that a practice game's and a review's one column agree with themselves between 799 and
@@ -35,6 +36,9 @@ import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { withStoredThreat } from "./mistak-review.ts";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { REFUSED, SPREAD_BOARD, expectNoSearch, noReview, reviewStoredFile, storeReview, toolLink }
   from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
@@ -483,6 +487,32 @@ test("layout of Mistak's Analysis board", async ({ page }) => {
   await page.goto(new URL("/analysis", MISTAK).href);
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   expect(await sweep(page, "Mistak's Analysis board")).toBe("");
+});
+// Mistak's threat (its design 34, "The threat"), the engine off. A review snapshot of the test game with the threat that
+// its file stores after the game's first 4 plies, the threat on: the header's switch, the second row ("If White skips
+// a move"), the note with the threat's size, and the line's numbers in warning triangles on the board. Then the
+// Analysis board at its first ply, the threat on: the note says why the opening has no threat.
+test("layout of Mistak's threat", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  test.setTimeout(600_000);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await page.goto(new URL("/review", MISTAK).href);
+  await loadReviewFile(page, earlierReview(await withStoredThreat(4, join(tmpdir(), `layout-threat-${test.info().workerIndex}.json`))));
+  await page.waitForURL(/#game=/, { timeout: 60_000 });
+  await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 120_000 });
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Home");
+  for (let n = 0; n < 4; n++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("x");
+  await expect(page.locator('p[role="status"]').filter({ hasText: /threat/i })).toHaveText(/^Threat to White: /, { timeout: 60_000 });
+  await expect(page.locator("svg polygon.triangle").first()).toBeVisible();
+  const reports = [await sweep(page, "Mistak's threat on a review snapshot")];
+  await page.goto(new URL(`/analysis#${new URLSearchParams({ record: '[Size "5"]\n\n1. a1 e5 *\n', at: "0" })}`, MISTAK).href);
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  await page.keyboard.press("x");
+  await expect(page.locator('p[role="status"]').filter({ hasText: /threat/i })).toHaveText(/^No threat: /);
+  reports.push(await sweep(page, "Mistak's threat in the opening, on the Analysis board"));
+  expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 
 // The buttons for partner sites on both sites' pages for developers (Hedge School's design 18, item 11, and

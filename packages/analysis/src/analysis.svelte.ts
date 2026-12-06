@@ -1431,7 +1431,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  It is a position one move from the tree, kept and read as the others are: a stored result as deep is read and not
    *  searched again (search), and the store keeps it while it keeps the position before it (Hedge School's design 20,
    *  item 8). The rules give the position after the pass first: where the pass ends the game, there is no threat and
-   *  no search. A review snapshot reads the threat from the store alone (readThreat). The same position asked again keeps the
+   *  no search. Where the game's engine refuses the pass (Game.noPass), it asks neither. A review snapshot reads the
+   *  threat from the store alone (readThreat). The same position asked again keeps the
    *  searches that run. The engine on again or ready asks for it again (askAgain), and so does a change of the focus
    *  settings (setDepth). The searches of its size come with it (askSizeResult). */
   askThreat(path: string[] | null) {
@@ -1439,7 +1440,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (keys?.position !== this.threatKeys?.position) this.dropThreat(); // another position's threat: the earlier is stale
     this.threatAsked = path;
     this.threatKeys = keys;
-    if (!path || !keys || (this.known(path) && !this.searchable(path))) return;
+    if (!path || !keys || (this.known(path) && !this.searchable(path)) || this.refusesPass(path)) return;
     const at = this.passPath(path), key = keys.threat;
     if (this.frozen) { this.readThreat(path, this.frozen); return; }
     if (this.idle) return;
@@ -1464,6 +1465,12 @@ export class GameAnalysis<G extends GameTypes> {
       // search of the position then never runs. It holds as a search's does (markFailed).
       .catch(e => { if (!notRun(e) && wanted()) this.markFailed(key, errorText(e)); })
       .finally(() => { if (searches) this.afterBatch(() => { if (wanted()) { this.threatWork = null; this.stopThreat = null; } }); });
+  }
+  /** Whether the game's engine refuses the position after a pass at `path` (Game.noPass: Tak's first two plies): no
+   *  rules and no search are asked for it. */
+  private refusesPass(path: string[]): boolean {
+    const p = this.positionAt(path);
+    return !!p && !!this.game.noPass?.(p);
   }
   /** The position after the pass whose path is `at`, from the rules (no network), kept for passedAt. */
   private async describePass(at: string[]): Promise<G["position"]> {
@@ -1580,12 +1587,13 @@ export class GameAnalysis<G extends GameTypes> {
   }
   /** The state of the threat at `path`, for the engine header: its search runs (`searching`) or waits for the engine
    *  (`waiting`: behind other searches, or until the network has loaded), its result is there (`ready`), the engine is
-   *  off with no result (`off`), none can come (`none`: the game ends there or with the pass, `unavailable`: a
+   *  off with no result (`off`), none can come (`none`: the game ends there or with the pass, or its engine refuses the
+   *  pass there (Game.noPass), `unavailable`: a
    *  review snapshot's threat that the store lacks), or nothing asks for it (`unasked`). */
   threatState(path: string[]): ThreatState {
     const at = this.passPath(path), key = pathKey(at);
     if (this.threatWork?.key === key) return this.threatWork.state;
-    if ((this.known(path) && !this.searchable(path)) || this.passed[key]?.over) return "none";
+    if ((this.known(path) && !this.searchable(path)) || this.passed[key]?.over || this.refusesPass(path)) return "none";
     if (this.analysisOf(at)) return "ready";
     if (this.frozen) return this.unstoredThreats.has(key) ? "unavailable" : "unasked";
     if (this.paused) return "off";

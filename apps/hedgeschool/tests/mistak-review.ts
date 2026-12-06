@@ -3,8 +3,11 @@
 // engine's test network on the CPU and exported as a review file (tests/fixtures/mistak-review.json), with a variation
 // of two moves at the game's 14th move, Black's. The tests load it in the Review tab with the engine off, so nothing
 // searches: the review shows the file's results.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { toAnalysis } from "../../../packages/analysis/src/reply.ts";
 import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -34,6 +37,35 @@ export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MIST
  *  one network. */
 export const MISTAK_LOCK = JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")) as
   { artifacts: { id: string; kind: string; sha256: string; displayName?: string }[] };
+
+/** The stored review with the threat at the position after the game's first `ply` moves (Mistak's design 34, "The
+ *  threat"), written to `path`, so that earlierReview opens it as a review snapshot. The threat is the engine's search
+ *  of the position after the move `pass` there, to the review's visits, as the review searches it: on Takumi's CPU
+ *  module in Node from Mistak's static/engine (npm run engine), with the review's network. Its result is stored as
+ *  the review's other results are, under its key. */
+export async function withStoredThreat(ply: number, path: string): Promise<string> {
+  const file = readMistakReview();
+  const { review } = file;
+  const own = file.analyses.map(([key]) => readAnalysisKey(key)).find(k => !k.map && k.visits === review.visits
+    && k.moves.split(" ").length === ply + 2);
+  const parts = own?.moves.match(/^@(\S+) komi=(\S+)((?: \S+)*)$/);
+  if (!own || !parts) throw new Error(`${MISTAK_REVIEW} has no result at ${review.visits} visits after ${ply} moves`);
+  const moves = parts[3].trim().split(" ").filter(Boolean);
+  const { nodeEngine } = await import("../../../packages/engine/src/node-engine.mjs");
+  const { call } = await nodeEngine(fileURLToPath(new URL("../../mistak", import.meta.url)), { network: review.network });
+  let reply = call({ id: "a", position: parts[1].replace(/_/g, " "), komi: Number(parts[2]), moves: [...moves, "pass"],
+                     maxVisits: review.visits, includePVVisits: true, includeOwnership: true });
+  for (let n = 0; reply.isDuringSearch && n < 1000; n++) reply = call({ id: "a", action: "continue" });
+  if (reply.error || reply.isDuringSearch) throw new Error(`the threat's search after ${ply} moves: ${reply.error}`);
+  // A search to the review's visits, as a stored result is: the visits that the review reads it at
+  const names = { equal: (a: string, b: string) => a === b, moveName: (m: string | null) => m ?? "pass",
+                  parseMove: (n: string) => n };
+  const threat = { ...toAnalysis(names, reply), visits: review.visits };
+  file.analyses.push([analysisKey(own.search, own.model, [...own.moves.split(" "), "pass"], review.visits, own.shape),
+                      threat]);
+  writeFileSync(path, JSON.stringify(file));
+  return path;
+}
 
 /** Whether checkStored has passed: the preview and the stored review do not change while the tests run. */
 let storedChecked = false;

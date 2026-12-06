@@ -15,7 +15,7 @@ import { Cancelled, type EnginePool, type Work } from "@abstractclass/engine/poo
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { BOARD_ID, type KeptBoard } from "./kept.ts";
 import { reply, wordFields, wordRules, words } from "./testing/game.ts";
-import type { Player } from "./game.ts";
+import type { Player, PositionInfo } from "./game.ts";
 import { LABEL_VISITS, MAP_VISITS, SWEEP_VISITS, analysisKey, cachePut, keyMoves, parentKeyMoves, mapGet, mapPut,
          readAnalysisKey } from "./cache.ts";
 import { judgeBranchMove, judgeTurn, review, valuesAfter, type Analysis } from "./model.ts";
@@ -1226,6 +1226,28 @@ test("where the pass ends the game there is no threat, and no search", async () 
   await turns();
   mock.timers.tick(BATCH_MS);
   assert.deepEqual([searches.length, game.threatState(["a"])], [0, "none"]);
+});
+
+test("where the game's engine refuses the pass (Game.noPass) there is no threat, and no rules or search are asked", async () => {
+  const { pool, searches } = fakePool();
+  const asked: string[] = [];
+  const describeGame = async (q: PositionQuery) => { asked.push(q.moves.join(" ")); return wordRules.describeGame(q); };
+  Object.assign(pool, { rules: { describeGame } });
+  // The pass of a game whose first two moves have none, as Tak's first two plies
+  const noPass = (p: PositionInfo) => (p.count! < 2 ? "the first two moves have no pass" : undefined);
+  const game = new GameAnalysis({ ...words, noPass }, pool, MOVES, BOARD_ID);
+  await game.start();
+  await game.sweep();
+  game.setDepth(4096, 2);
+  for (const path of [[], ["a"], ["a", "b"]]) {
+    game.askThreat(path);
+    await turns();
+  }
+  mock.timers.tick(BATCH_MS);
+  const passes = (moves: string[]) => moves.filter(m => m.endsWith("pass"));
+  assert.deepEqual([passes(asked), passes(searches.map(s => s.moves.join(" ")))], [["a b pass"], ["a b pass"]]);
+  assert.deepEqual([game.threatState([]), game.threatState(["a"]), game.threatState(["a", "b"])],
+                   ["none", "none", "searching"]);
 });
 
 test("the engine off stops the threat's search, and the engine on searches it again", async () => {

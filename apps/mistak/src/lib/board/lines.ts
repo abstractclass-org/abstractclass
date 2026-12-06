@@ -117,3 +117,24 @@ export const slotPlace = (slot: number): [number, number] => {
   const first = 3 + NUMBER_DISC.radius, step = 2 * NUMBER_DISC.radius + 4;
   return [first + (slot % 3) * step, first + Math.floor(slot / 3) * step];
 };
+
+/** The threat's number in a warning triangle in the place of its disc (Hedge School's design 31), in the board's
+ *  measures: the triangle's inscribed circle (`r`, @abstractclass/review's warningTriangle), the stroke of its own colour
+ *  that rounds its corners (`round`), and the outline round it, as wide as the disc's (`outline`). Its number, of the
+ *  disc's size, stands in a circle of 8.4 (r and half of `round`), near the disc's 10, as Hedge School's triangle keeps
+ *  0.9 of its circle. */
+export const NUMBER_TRIANGLE = { r: 7.2, round: 2.4, outline: 1.5 } as const;
+
+/** How far the triangle drawn reaches from its centre: to each side at its base, up to its top, and down to its base. */
+export function triangleReach(t: { r: number; round: number; outline: number } = NUMBER_TRIANGLE) {
+  const out = t.round / 2 + t.outline;
+  return { side: Math.sqrt(3) * t.r + out, up: 2 * t.r + out, down: t.r + out };
+}
+
+/** The place of a number's triangle in a square, from the square's top left, by its slot, as the discs' (slotPlace):
+ *  3 from the square's edges, along the top edge with 0.5 between two triangles, then along the next row down. The
+ *  three of a row stay in the square. */
+export const trianglePlace = (slot: number): [number, number] => {
+  const { side, up, down } = triangleReach();
+  return [3 + side + (slot % 3) * (2 * side + 0.5), 3 + up + Math.floor(slot / 3) * (up + down + 0.5)];
+};
