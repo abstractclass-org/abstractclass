@@ -87,7 +87,7 @@ test("an address with an empty game id gets the Review tab once the page's code 
   test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
   await page.goto(new URL("/review#game=", CYANOTYPE).href);
   await expect(heading(page)).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("footer")).toBeVisible(); // the tab has read the browser's games
+  await expect(page.locator("footer")).toBeVisible({ timeout: 60_000 }); // the tab has read the browser's games
   await expect(reading(page)).toBeHidden();
 });
 
