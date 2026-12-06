@@ -30,8 +30,8 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch, keepEngineOff,
-         moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
+import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
+         keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
 /** The moves in the move list, the variations' too (a variation's move has no class `mv`). */
 const listed = (page: Page) => page.locator(".movelist [data-path]");
@@ -42,7 +42,6 @@ const clipboard = async (page: Page) =>
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */
 const asFile = (name: string, text: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
-/** The stored review with the record `record`, as a file. */
 /** The stored review as a review by an earlier engine with an older mark, which names no search. earlierReview leaves
  *  a file's own search when it names none, and the stored review names Mistak's: so it goes here. */
 function olderReview() {
@@ -51,6 +50,7 @@ function olderReview() {
   delete review.review.search;
   return { ...file, buffer: Buffer.from(JSON.stringify(review)) };
 }
+/** The stored review with the record `record`, as a file. */
 const withRecord = (record: string) => asFile("changed-review.json", JSON.stringify({ ...readMistakReview(), record }));
 /** The page's notice for withRecord's illegal move: the rules' reason, as for a pasted record. */
 const ILLEGAL = "Mistak could not load this file: Mistak cannot review this game: the rules refuse move 2. a1: a1 is "
@@ -92,8 +92,7 @@ async function intro(page: Page) {
   return heading.locator("xpath=..").locator("p");
 }
 /** Mistak's engine files, which the mark of the removal of earlier results names after a removal (cache.ts). */
-const ENGINE_FILES =
-  engineFiles(JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")));
+const ENGINE_FILES = engineFiles(MISTAK_LOCK);
 
 /** Runs the removal of earlier results (Hedge School's design 20) in another tab of the browser of `page`: the
  *  removal's mark cleared, as a change of what the games need clears it, then a start of the site, until the mark
@@ -257,7 +256,7 @@ test.describe("Mistak's review file, as a pasted record", () => {
   test("a review file with an illegal move: the page says why, as for a pasted record, and keeps nothing", async ({ page }) => {
     await page.goto(atMistak("/review"));
     // The third move places a flat on a1, where the first placed one
-    await loadReviewFile(page, withRecord('[Player1 "Alice"]\n[Player2 "Bob"]\n[Size "5"]\n[Komi "2"]\n\n1. a1 e5\n2. a1 *\n'));
+    await loadReviewFile(page, withRecord(`${TAGS}1. a1 e5\n2. a1 *\n`));
     await expect(page.getByRole("alert")).toHaveText(ILLEGAL, { timeout: 60_000 });
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
     // No game, no variations and no results

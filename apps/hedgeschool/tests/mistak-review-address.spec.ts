@@ -9,10 +9,9 @@
 // gives no preview. Run: npx playwright test tests/mistak-review-address.spec.ts --project=chromium, with
 // MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { fileInput } from "./review-file.ts";
 import { encodeShare } from "../../mistak/src/lib/game/share.ts";
 import { parseRecord, playerNames } from "../../mistak/src/lib/game/record.ts";
-import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, readMistakReview } from "./mistak-review.ts";
+import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 
 const { record: text } = readMistakReview();
 const record = parseRecord(text);
@@ -25,12 +24,6 @@ test.beforeEach(async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await keepEngineOff(page);
 });
-
-/** The Review tab, once the page has chosen it (ReviewHome.svelte, `data-ready`): its code listens to the address. */
-async function reviewTab(page: Page) {
-  await page.goto(atMistak("/review"));
-  await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
-}
 
 /** Puts `hash` after the address's `#`, as a link pasted in the address bar over the page does: no page loads. */
 const paste = (page: Page, hash: string) => page.evaluate(h => { location.hash = h; }, hash);

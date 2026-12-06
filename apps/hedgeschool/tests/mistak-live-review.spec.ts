@@ -11,9 +11,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { SWEEP_VISITS, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
-import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
-import { keptResults } from "./cyanotype-review.ts";
-import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, countEngineWork, readMistakReview } from "./mistak-review.ts";
+import { engineWork, keptResults } from "./cyanotype-review.ts";
+import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, keepEngineAt, readMistakReview } from "./mistak-review.ts";
 
 /** The review's depths: the sweep's (@abstractclass/analysis/cache.ts, SWEEP_VISITS) and Lite's, which the stored
  *  review's results of every position have. */
@@ -32,20 +31,17 @@ test("the engine reviews the test game in the browser, as it made the stored rev
   const stored = readMistakReview();
   const failed: string[] = [];
   page.on("pageerror", e => failed.push(String(e)));
-  // The engine on at the stored review's depth, with its network, on the CPU with 2 workers: kept once, so that the
-  // test's browser context starts with an empty store
-  await countEngineWork(page);
-  await page.goto(atMistak("/about"));
-  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [ENGINE_KEY, JSON.stringify({
-    on: true, review: "lite", visits: 512, workers: 2, gpu: "off", network: stored.review.network })] as const);
+  // The engine on at the stored review's depth, with its network, on the CPU with 2 workers. The test's browser
+  // context is new, so the store starts empty.
+  await keepEngineAt(page, { on: true, review: "lite", visits: 512, workers: 2, gpu: "off",
+                             network: stored.review.network });
   await page.goto(atMistak("/review"));
   await page.getByLabel("A link to a game, or a game record").fill(readFileSync(TEST_GAME, "utf8"), { timeout: 60_000 });
   const t0 = Date.now();
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: LIVE_WAIT });
   console.log(`the live review of the test game: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  const work = await page.evaluate(() => (window as unknown as { engineWork?: { searches: number } }).engineWork);
-  expect(work?.searches, "the searches that the page asked of the engine").toBeGreaterThan(0);
+  expect((await engineWork(page))?.searches, "the searches that the page asked of the engine").toBeGreaterThan(0);
   const kept = byKey(await keptResults(page, true));
   const expected = byKey(stored.analyses.filter(([key]) => REVIEW_VISITS.has(readAnalysisKey(key).visits)));
   expect(kept.map(([key]) => key), "the keys of the results in the store").toEqual(expected.map(([key]) => key));

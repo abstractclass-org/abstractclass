@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { keepBefore } from "./keep-before.ts";
-import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 
 export const MISTAK = process.env.MISTAK_BASE_URL;
 export const NO_MISTAK = "MISTAK_BASE_URL gives no Mistak preview";
@@ -30,6 +30,10 @@ export interface StoredReview {
   analyses: [string, unknown][];
 }
 export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
+/** Mistak's engine lock: its engine files, which the mark of the removal of earlier results names (cache.ts), and its
+ *  one network. */
+export const MISTAK_LOCK = JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")) as
+  { artifacts: { id: string; kind: string; sha256: string; displayName?: string }[] };
 
 /** Whether checkStored has passed: the preview and the stored review do not change while the tests run. */
 let storedChecked = false;
@@ -63,14 +67,21 @@ export async function openMistakReview(page: Page, file: ReviewFileInput = MISTA
 
 /** Keeps Mistak's engine off (the GPU off too) before each load of the page, and counts what each page asks of the
  *  engine's workers (expectNoSearch). */
-export async function keepEngineOff(page: Page) {
-  await countEngineWork(page);
-  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+export const keepEngineOff = (page: Page) => keepEngineAt(page, { on: false, gpu: "off" });
+
+/** Keeps Mistak's engine settings `settings` before each load of the page, and counts what each page asks of the
+ *  engine's workers (expectNoSearch). */
+export async function keepEngineAt(page: Page, settings: object) {
+  await page.addInitScript(countEngineWork);
+  await keepBefore(page, ENGINE_KEY, settings);
 }
 
-/** Counts what each page that opens next in `page` asks of the engine's workers (expectNoSearch), for a case that
- *  keeps the engine's settings in its own way. */
-export const countEngineWork = (page: Page) => page.addInitScript(countWork);
+/** Opens the Review tab and waits until the page has chosen it (ReviewHome.svelte, `data-ready`): its code then
+ *  reads a chosen file and listens to the address. */
+export async function reviewTab(page: Page) {
+  await page.goto(atMistak("/review"));
+  await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+}
 
 /** The move list once it holds still: each move's text and title. */
 export async function moveList(page: Page): Promise<string[]> {
@@ -101,7 +112,7 @@ export async function savedExport(page: Page, entry: RegExp): Promise<{ name: st
 type EngineWork = { messages: number; searches: number };
 /** Counts what the page asks of the engine's workers. A search is a message `search`, or a `call` whose request is an
  *  analysis (packages/engine/src/client.ts, analyse). As cyanotype-review.ts counts it. */
-function countWork() {
+function countEngineWork() {
   const work: EngineWork = { messages: 0, searches: 0 };
   (window as unknown as { engineWork: EngineWork }).engineWork = work;
   const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;

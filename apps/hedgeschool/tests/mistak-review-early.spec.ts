@@ -84,7 +84,8 @@ test("before the page's code runs, a last review kept in this browser keeps the 
 test("an address with an empty game id gets the Review tab once the page's code runs", async ({ page }) => {
   await page.goto(atMistak("/review#game="));
   await expect(heading(page)).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("footer")).toBeVisible(); // the tab has read the browser's games
+  // The tab has read the browser's games: the page's code has run, so this waits as long as the other cases' waits for it
+  await expect(page.locator("footer")).toBeVisible({ timeout: 60_000 });
   await expect(reading(page)).toBeHidden();
 });
 
@@ -97,4 +98,6 @@ test("a review file chosen before the page's code runs loads once the tab opens"
   await expect(input).not.toHaveAttribute("data-ready"); // the tab has not opened: its code waits
   hold.release();
   await page.waitForURL(/#game=/, { timeout: 60_000 });
+  // The file's review opens, from its results
+  await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
 });

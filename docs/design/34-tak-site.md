@@ -1062,20 +1062,21 @@ This document is the plan. The engine's plan is in the engine repository's `game
     each theme, in the review and on the Analysis board.
   - The cases of the other sites' review specs on Mistak (abscls-shfz.18.42), in Mistak's own spec files:
     - `mistak-analysis-file.spec.ts`: an analysis file of Mistak's network, from the Review tab, shows its results on
-      the Analysis board with no search. A file of a network that Mistak does not have asks first, from the Review
-      tab and on the Analysis board, and Cancel keeps the tab or the board. A removal of earlier results in another
-      tab takes nothing of the board's or of the file's. Mistak ships one network, so a file of two networks, which
-      asks for a choice, cannot be made on Mistak, as on Cyanotype.
+      the Analysis board with no search, on a wide screen and on a phone. A file of a network that Mistak does not
+      have asks first, from the Review tab and on the Analysis board, and Cancel keeps the tab or the board. A removal
+      of earlier results in another tab takes nothing of the board's or of the file's. Mistak ships one network, so a
+      file of two networks, which asks for a choice, cannot be made on Mistak, as on Cyanotype.
     - `mistak-review-file.spec.ts` also checks a file with an illegal move and a browser that cannot keep games
       (the paste's words), the review snapshot with an older mark, which names no search, and the shared review's
       intro: a game of one move and of three with a sender's engine that Mistak does not have, and Mistak's own
       engine and network with one variation.
     - `mistak-review-early.spec.ts`: the review page before its code runs, with the marks of a game's address and
-      the room of the last review, and a review file chosen before the code runs.
+      the room of the last review, and a review file chosen before the code runs. An address with an empty game id
+      (`#game=`) gets the Review tab.
     - `mistak-review-address.spec.ts`: a shared review, a kept game and a record pasted over the open page. Mistak
       takes no older tool's address.
     - `mistak-live-review.spec.ts`: the engine reviews the test game on the CPU with 2 workers, and the store keeps
-      the stored review's results byte for byte.
+      the stored review's results at the review's two depths (32 and 512 visits), byte for byte.
   - The removal of earlier results reads each stored game with its start (`src/lib/game/store.ts`, readGames), as
     the results' keys name it. Before, it read no start, so no result matched a game's line: the removal took the
     results that a review snapshot reads. The site's start runs the removal when the page is idle, so the bug showed
