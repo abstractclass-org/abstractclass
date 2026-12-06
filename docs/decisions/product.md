@@ -13727,3 +13727,22 @@ column. The script read each column's widest text at every position, and each na
 - **The test** `tests/table-columns.spec.ts` checks each column's widest text, the names, the Move header, the scroll
   and the Lead column's widths at every position and window above. It ran with no failure in Segoe UI and, with
   `HS_TEST_FONTS` (`tests/page-log.ts`), in DejaVu Sans.
+- **CI's Linux cut Cyanotype's names at 1366 x 768, and the view now measures a smaller name again.** After the
+  merge, the Tests workflow failed on Linux: "1366x768: 48 names are cut". The cause is the renderer, not a font.
+  Linux's Chromium draws Fira Code (the names' `font-mono`, the same web font on every system) at whole-pixel
+  advances: 15 characters are 120 pixels at 14 pixels, and still 120 at 0.95 and 0.9 of that size, 105 at 0.85 and
+  0.8, and 90 at 0.75 and 0.7. Windows draws them at 126 pixels, in proportion to the size within 0.01 pixel. DejaVu
+  Sans on the same Linux page is in proportion within 0.05 pixel. `fitNames` set a name's size to its room over its
+  full width and did not measure again, so on Linux a smaller name was still up to 12 pixels wider than its cell,
+  and the cell clipped it. With the wider Wins and Lead columns, the Move column at 1366 x 768 is 141 pixels on
+  Linux (158 before the change), so the review's widest names got smaller there for the first time. No setting of
+  Windows' Chromium gives whole-pixel advances, so `HS_TEST_FONTS` cannot show it. Now `fitSizes` (`nameSize.ts`)
+  measures each smaller name again at its size, and makes it smaller again while it is still wider than its cell,
+  down to the least size, in at most five passes of all the names together. On Windows the first pass fits.
+  `text-rendering: geometricPrecision` also gives Fira Code proportional advances on Linux, but it changes how Linux
+  draws the names, and the measure holds in any font and renderer.
+- **The check in Linux's Chromium:** `table-columns.spec.ts`'s Cyanotype case, in Playwright's Linux shell in WSL
+  (`docs/working-notes.md`, "A spec in Linux's Chromium"). The change's build failed as CI did: 48 names cut at
+  1366 x 768. The fix's build passed, with no name cut at 1366 pixels and wider. The names cut at 320 to 390 pixels
+  (each at its least size) fell from 666, 639 and 639 to 413, 286 and 286 over the review's positions. A build of
+  `dev` before the change cut no name at 1366 pixels: its Move column there had room for the names at full size.

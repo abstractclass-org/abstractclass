@@ -332,11 +332,14 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     360-pixel phone with the Draw column). The test `tests/table-columns.spec.ts` checks every column's widest text,
     the Lead column's widths and the scroll, on the three sites, at 320 to 1920 pixels.
     A move's name gets smaller where its cell is narrow, down to its least size: Hedge School's names together, by their
-    cell's width (70% at the least), and Cyanotype's each by its own width (65%, its design 33). Hedge School's name has
-    a slot as wide as the widest name that the table has measured, so that its names show in full where the cell has
-    room, in every font, and the marks after them line up. A name never passes its cell. Below its least size the name
-    is cut, and its last 1.25 em fades out, so that the player sees that it is cut. While a name in the table is smaller
-    than its full size or cut, the Move header is a button with a mark: "Move ›" (Hedge School's "Edge ›"). A click
+    cell's width (70% at the least), and Cyanotype's each by its own width (65%, its design 33). The view measures such
+    a name again at its new size, and makes it smaller again while it is still wider than its cell: Linux's Chromium
+    draws Fira Code at whole-pixel advances, so a name's width is not proportional to its size there. Hedge School's
+    name has a slot as wide as the widest name that the table has measured, so that its names show in full where the
+    cell has room, in every font, and the marks after them line up. A name never passes its cell.
+    Below its least size the name is cut, and its last 1.25 em fades out, so that the player sees that it is cut.
+    While a name in the table is smaller than its full size or cut, the Move header is a button with a mark:
+    "Move ›" (Hedge School's "Edge ›"). A click
     opens the column: every name at its full size, in a column as wide as the widest name, and the table as wide as it
     then needs, so that its box scrolls sideways. The # and Move columns come first, so they show at the scroll's start,
     and the others scroll in from the right. A second click ("Move ‹") closes it. The column stays open from position to

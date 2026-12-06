@@ -121,6 +121,30 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 
   This changes only the measurement. Nothing of it is in the layout test, so `npm run test:layout` and
   `scripts/site-suite` still use this machine's fonts.
+- **A spec in Linux's Chromium:** a font swap does not give all of Linux's text. Linux's Chromium draws some fonts
+  at whole-pixel advances: Fira Code (the sites' `font-mono`, the same web font on every system) is 8 pixels a
+  character at 14 pixels, and still 8 at 0.9 of that size, where Windows draws 8.4 and 7.56. So a text's width on
+  Linux is not proportional to its size (abscls-vgrk: Cyanotype's table names, which `fitNames` makes smaller, were
+  cut in CI). No setting of Windows' Chromium gives whole-pixel advances: `text-rendering` and the switches
+  `--disable-font-subpixel-positioning` and `--font-render-hinting=full` change nothing. To run a spec in the real
+  Linux Chromium, in WSL's Ubuntu, with no `sudo`:
+  1. Put a Linux Node in WSL: the `linux-x64` archive from `https://nodejs.org/dist/`, unpacked in a folder of the
+     WSL home (for example `~/vgrk/node`).
+  2. Install Playwright's Linux shell with the repository's own Playwright, from WSL:
+     `~/vgrk/node/bin/node node_modules/playwright-core/cli.js install chromium-headless-shell` at the repository's
+     root. It goes to `~/.cache/ms-playwright`.
+  3. The shell needs three libraries that WSL's Ubuntu does not have. Download them without installing them, and
+     unpack them: `apt-get download libnss3 libnspr4 libasound2t64`, then `dpkg -x <file>.deb libs` for each. Set
+     `LD_LIBRARY_PATH` to `libs/usr/lib/x86_64-linux-gnu` for each run. `ldd` on the shell's `chrome-headless-shell`
+     then finds every library.
+  4. Serve the site's build from WSL: the Windows `node_modules` has no Linux `vite`, so `vite preview` does not
+     start there. A static server of a few lines in Node does: the file, else the path with `.html`, else the path's
+     `index.html`, else `404.html` (the sites' `adapter-static` fallback), on the worker's own port. WSL's network is
+     apart from Windows' unless `.wslconfig` mirrors it, so the server and the browser both run in WSL.
+  5. Run the spec with the Linux Node from WSL, in `apps/hedgeschool`:
+     `node ../../node_modules/@playwright/test/cli.js test <spec> --project=chromium` with `BASE_URL` (or
+     `CYANOTYPE_BASE_URL`) at the WSL server. The run takes the `chromium` project's launch options as on Windows.
+     Start it through `scripts/machine run --wsl`.
 - **A page's code runs after `page.goto` returns.** `page.goto` returns at the load event, and the sites' prerendered
   pages start their code after it. So when a test writes the browser's storage after `page.goto`, then reloads, the
   first load's code can still read that storage before the reload replaces the page. A slow answer to the reload, as

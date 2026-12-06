@@ -164,7 +164,7 @@
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import Glyph from "./Glyph.svelte";
   import LabelBadge from "./LabelBadge.svelte";
-  import { nameSize } from "./nameSize.ts";
+  import { fitSizes } from "./nameSize.ts";
   import { NOT_ANALYZED, noSearchReason, unlabeledText } from "./searchWait.ts";
   import { searchFill, visitsText } from "./searchLine.ts";
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";
@@ -1133,7 +1133,9 @@
   }
   /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
    *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
-   *  it is wider than the cell, down to the game's least size, where it is cut. Else its class (`nameText`) gives its
+   *  it is wider than the cell, down to the game's least size, where it is cut. It is measured again at that size, and
+   *  made smaller again where it is still wider (fitSizes: a renderer can draw a font at whole-pixel advances, as
+   *  Linux's Chromium draws Fira Code). Else its class (`nameText`) gives its
    *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
   let nameEm = $state(0);
   let nameEmOf: unknown = null; // the names' form (`glyphs`) that nameEm measured
@@ -1142,8 +1144,8 @@
     const range = document.createRange();
     const width = (el: HTMLElement) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
     const names = [...table.querySelectorAll<HTMLElement>("[data-name]")];
-    // The writes and the reads in turn, not a name at a time, so that the page lays out the table twice in all: each
-    // name at its full size, then each at its own size.
+    // The writes and the reads in turn, not a name at a time, so that the page lays out the table twice where a name's
+    // width is proportional to its size: each name at its full size, then each at its own size.
     for (const el of names) { el.style.fontSize = "1em"; el.style.width = ""; }
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
     // The widest name so far, in em of the table's font: a game's name slot can be as wide (`--name-em`), so that its
@@ -1152,12 +1154,11 @@
     if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
     const em = Math.ceil(100 * widest / parseFloat(getComputedStyle(table).fontSize)) / 100;
     if (em > nameEm) nameEm = em;
-    names.forEach((el, i) => {
-      if (movesOpen) el.style.width = `${widest}px`;
-      else {
-        const size = view.fitName ? nameSize(room[i], full[i], view.fitName) : 1;
-        el.style.fontSize = size < 1 ? `${size}em` : "";
-      }
+    if (movesOpen) for (const el of names) el.style.width = `${widest}px`;
+    else if (!view.fitName) for (const el of names) el.style.fontSize = "";
+    else fitSizes(room, full, view.fitName, sizes => {
+      names.forEach((el, i) => { el.style.fontSize = sizes[i] < 1 ? `${sizes[i]}em` : ""; });
+      return names.map(el => [width(el), el.clientWidth]);
     });
     let short = false, after = 0;
     const cuts = names.map(el => {
