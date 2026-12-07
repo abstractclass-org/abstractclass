@@ -15,21 +15,6 @@ import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
 
 export const REVIEW_FILE_VERSION = 1;
 
-/** The look of abscls-8tl1.121, on its branch only (the switch goes once the owner chooses): the settings that a game
- *  takes when the browser keeps its own review and the review file's is an earlier engine's. The look's script
- *  (apps/hedgeschool/scripts/import-settings-look.mjs) sets IMPORT_SETTINGS_LOOK in the page's local storage:
- *  - "A", as dev, and with no key: the file's network and depth. A new review runs at them.
- *  - "B": the settings that the game had before the import.
- *  - "B'": the kept review's network and depth. */
-export const IMPORT_SETTINGS_LOOK = "abscls-8tl1.121:import-settings";
-export type ImportSettingsOption = "A" | "B" | "B'";
-function importSettingsLook(): ImportSettingsOption {
-  try {
-    const v = globalThis.localStorage?.getItem(IMPORT_SETTINGS_LOOK);
-    return v === "B" || v === "B'" ? v : "A";
-  } catch { return "A"; } // storage blocked
-}
-
 export interface ReviewFile {
   format: string; // the site's: `hedge-school-review`, `cyanotype-review`
   version: number;
@@ -121,20 +106,13 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
     if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
     const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
     const ours = (module?: string) => !!module && !!modules?.includes(module);
-    const shipped = r && (!models || models.has(r.model)) ? r : null; // the file's review, of a network kept
-    const taken = !!shipped && (ours(shipped.module) || !ours(before?.module));
-    if (shipped && taken)
-      await markReviewed(id, { module: shipped.module, model: shipped.model, network: shipped.network,
-                               visits: shipped.visits, ...(shipped.search ? { search: shipped.search } : {}),
-                               modules: ours(shipped.module) ? modules! : [shipped.module] });
+    if (r && (!models || models.has(r.model)) && (ours(r.module) || !ours(before?.module)))
+      await markReviewed(id, { module: r.module, model: r.model, network: r.network, visits: r.visits,
+                               ...(r.search ? { search: r.search } : {}),
+                               modules: ours(r.module) ? modules! : [r.module] });
     // The game keeps the file's network and depth, when the site ships that network, so that its review opens as it
-    // was made. The browser's settings stay for the other games. When the browser keeps its own review (the file's
-    // mark is not taken), the look's option chooses (importSettingsLook).
-    const option = importSettingsLook();
-    if (shipped && (taken || option === "A"))
-      await setGameSettings(id, { network: shipped.network, visits: shipped.visits });
-    else if (shipped && option === "B'" && before)
-      await setGameSettings(id, { network: before.network, visits: before.visits });
+    // was made. The browser's settings stay for the other games.
+    if (r && (!models || models.has(r.model))) await setGameSettings(id, { network: r.network, visits: r.visits });
     const wanted = ofModels(file.analyses, models);
     const kept = await dbPutMany(STORES.analysis, wanted), other = file.analyses.length - wanted.length;
     makeEarlierRemovalDue(); // results of an earlier engine that the game's mark may not need: a mark of this site's stays
