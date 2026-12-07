@@ -476,7 +476,9 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   // Each turn is one move (Tak's): the status line gives the turn and who plays, with no "move 1 of 1". None: a turn
   // can hold more moves, and the status line counts them
   oneMoveATurn?: boolean;
-  nameText: string; // the class of a candidate's name in the table: as wide as the widest move's name
+  /** The class of a candidate's name in the table: as wide as the widest move's name. The view gives the name the
+   *  property `--name-em`: the review's widest name, in em of the table's font (ReviewView.svelte, measureNames). */
+  nameText: string;
   /** Each candidate's name in the table as large as its cell allows, measured: its full size, or smaller where it is
    *  wider than the cell, down to this share of its size, where it is cut. For names whose widths differ much
    *  (Blueprints' edits and placements, and their glyphs). None: `nameText` gives the size. */

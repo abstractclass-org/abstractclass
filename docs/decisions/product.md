@@ -13775,3 +13775,36 @@ rule.
   it, and a setting that the player chose stays. When the site takes the file's review, the game takes the file's
   network and depth, so that the review opens as it was made. The rule is in the shared `importReview`
   (`packages/analysis/src/reviewFile.ts`), so Hedge School, Cyanotype and Mistak follow it.
+
+### Hedge School's names keep one size through a review (2026-12-07)
+
+abscls-os8k. Design 06, item 12, gives the rule. Hedge School's name slot (`--name-em`) was the widest name that the
+table had shown so far. So where the cell is narrower than the slot, the names got smaller at the first position with
+a wider name. Now the view measures every candidate's name of the review when the review opens: each position's
+results, the searched results and the Analysis board's position. A search on the Analysis board that reports a wider
+name can still widen the slot, and the slot never gets narrower in a review. The measurements are of the layout
+test's review (`tests/fixtures/hedgefund-review.json`, 120 positions), in headless Chromium, at 320 x 780, 360 x 780
+and 390 x 780, in Segoe UI and in DejaVu Sans (`HS_TEST_FONTS`).
+
+- **Before, at 390 pixels in Segoe UI, the names got 6% smaller during the review.** At the review's open, the slot
+  was 4.1 em (the least) and the names were 13.64 pixels of the table's 14. At position 82, M10-M11 widened the slot
+  to 4.36 em, and the names were 12.83 pixels from there on, also at position 0 again. At 320 and 360 pixels, the
+  names were at their least size (70%, 9.8 pixels) at every position in both fonts, so their size did not change.
+  In DejaVu Sans the slot grew from 4.5 em at the open to 4.93 em, also at the least size from 320 to 390 pixels.
+- **Now the slot has the review's widest name from the open:** 4.36 em in Segoe UI and 5.19 em in DejaVu Sans. At
+  390 pixels in Segoe UI the names are 12.83 pixels at every position. In DejaVu Sans the slot is wider than before
+  (5.19 em, not 4.93), because each name is measured in both weights of the rows (below).
+- **The names are measured in both weights of the rows.** The first row is semibold and the others regular. In Segoe
+  UI the semibold is the narrower: M10-M11 is 4.353 em in regular and 4.013 em in semibold, at 14, 12.83 and 9.8
+  pixels alike. In DejaVu Sans the bold is the wider. A first measure in semibold only gave a slot of 4.04 em in
+  Segoe UI, and five names of position 13 were cut at 390 pixels. Any name can be in either row (the Analysis
+  board's first candidate changes as its search goes on), so the slot holds each name in the wider of the two.
+- **A name that its cell cuts stays cut.** At 320 and 360 pixels in Segoe UI, the Move column's names have 41
+  pixels, and M10-M11 needs 42.7 at its least size. In DejaVu Sans at 360 pixels they have 46 pixels, and the widest
+  names need up to 47.9. These names were cut before the change too. The slot cuts no name.
+- **In glyphs, the slot follows the names that the table has shown,** as before. A name in glyphs is a drawing that
+  the view cannot measure from its text. No site in glyphs reads the slot: Cyanotype fits each name (`fitName`).
+- **The test:** `tests/table-columns.spec.ts` steps through every position at 360 and 390 pixels. The names keep one
+  size, and no name is cut where its cell has room for it. The first position's widest name is narrower than the
+  review's widest. This form of the case did not run on the build before the change. The measurements above show
+  the size change that it refuses there (390 pixels, Segoe UI).

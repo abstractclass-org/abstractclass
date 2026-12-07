@@ -61,11 +61,12 @@ export const enclosureView: ViewGame<Enclosure> = {
     name: "Pills",
     help: "Each edge as a pill along its direction, a dot, or its notation. In the engine's line, the pills and dots carry the board's numbers.",
   },
-  // The table's name has a slot as wide as the widest name that the table has measured (`--name-em`, in the first
-  // row's semibold), and 4.1em at the least: the test game's widest names take 4.35em in Segoe UI (M10-M11) and
-  // 4.93em in DejaVu Sans (M10-P12). The slot takes 90.2% of its cell at most (22% of the cell for each em at 4.1em),
-  // and where the cell is narrower, the text gets smaller instead of being cut, down to 70% of its size. The size is
-  // a property of its own (`--name-fit`): a calc() inside the clamp() can stop the build (Lightning CSS).
+  // The table's name has a slot as wide as the review's widest name, which the view measures when the review opens
+  // (`--name-em`, in the rows' weights), and 4.1em at the least: the test game's widest name takes 4.36em in Segoe UI
+  // (M10-M11 in its regular) and 5.19em in DejaVu Sans (in its bold). The slot takes 90.2% of its cell at most (22% of
+  // the cell for each em at 4.1em), and where the cell is narrower, the text gets smaller instead of being cut, down to
+  // 70% of its size. The size is a property of its own (`--name-fit`): a calc() inside the clamp() can stop the build
+  // (Lightning CSS).
   moveText: MOVE_TEXT,
   trainedKomi: TRAINED_KOMI.enclosure, // past it, the notice of a komi that the network did not learn (design 24)
   nameText: "[--name-x:max(4.1,var(--name-em,0))] [--name-fit:calc(90.2cqi/var(--name-x))] w-[calc(var(--name-x)*1em)] truncate text-[length:clamp(0.7em,var(--name-fit),1em)]",

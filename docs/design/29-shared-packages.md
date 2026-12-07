@@ -261,7 +261,8 @@ edit in the same commit), so their changes still apply.
    - **A move in the lists:** its notation with the game's marks (`notation`: Enclosure's cut mark), a line's move with
      its mark once the rules have played it (`lineNotation`), its shape (`Shape`: Enclosure's pill along the edge), and
      the widths of its text (`moveText`, `nameText`). The turn numbers come from the game interface's `turn`,
-     or from its `numbers` where it has them.
+     or from its `numbers` where it has them. The view gives the table's name the property `--name-em`: the widest
+     name of the review, in em of the table's font (design 06, item 12). Hedge School's `nameText` reads it.
    - **Who plays each move** (`lineMovers`, `movesLeft`), from the turn structure, and what the board draws after a
      move of the game's tree (`treeStep`).
    - **The players:** the names and the colours are every game's (the glossary: Blue moves first). They are the

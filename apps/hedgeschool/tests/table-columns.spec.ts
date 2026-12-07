@@ -5,7 +5,8 @@
 // Move header a button; the box scrolls sideways only where it is narrower than the table's least width. At each
 // window: the columns keep their widths from position to position, no name is cut at 1366 px and wider, and the Lead
 // column keeps its own width (4.75rem, 5.5rem from a 24rem box) where the box has room, or its widest text where that
-// is wider (abscls-8tl1.78). The engine is off, so that the pages show the stored results.
+// is wider (abscls-8tl1.78). Hedge School's names keep one size at every position, at 360 and 390 px (abscls-os8k).
+// The engine is off, so that the pages show the stored results.
 // Run: npx playwright test tests/table-columns.spec.ts --project=chromium. In CI's Linux font on another system:
 // HS_TEST_FONTS=<a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf> (page-log.ts).
 import { expect, test, type Page } from "./page-log.ts";
@@ -158,6 +159,62 @@ for (const draws of [false, true])
       await openReview(page, draws ? withDraws() : FIXTURE, 1920);
       expect(await checkColumns(page, ["Blue", "Red"])).toEqual([]);
     });
+
+/** In the page: the names' font sizes in px, the names that are cut while their cell has room for them (the slot cuts
+ *  them), and the widest name's width at its cell's size, in em, in the rows' weights (the view's measure). */
+function readNames(box: Element) {
+  const names = [...box.querySelectorAll<HTMLElement>("[data-name]")], range = document.createRange();
+  const textWidth = (el: Element) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
+  const room = (el: Element) => {
+    const td = el.closest("td")!, s = getComputedStyle(td);
+    return td.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  };
+  const probe = document.createElement("span");
+  probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+  box.append(probe);
+  const em = Math.max(...names.flatMap(el => [400, 600].map(weight => {
+    probe.textContent = el.textContent;
+    probe.style.fontWeight = String(weight);
+    return probe.getBoundingClientRect().width / parseFloat(getComputedStyle(el.closest("td")!).fontSize);
+  })));
+  probe.remove();
+  return { sizes: names.map(el => parseFloat(getComputedStyle(el).fontSize)), em,
+           cut: names.filter(el => textWidth(el) > el.clientWidth + 0.5 && textWidth(el) <= room(el) + 0.5)
+             .map(el => el.textContent) };
+}
+
+// Hedge School's names keep one size through a review (design 06, item 12): their slot is as wide as the review's
+// widest name, measured when the review opens, so the names do not get smaller at the first position that has a wider
+// name (abscls-os8k). The fixture's widest name is not at its first position. At 390 px the names are smaller than
+// their full size, and the slot sets their size. At 360 px they are at their least size (70%), and the Move column is
+// narrower than the review's widest names at that size: those are cut by their cell, and the slot cuts none.
+for (const width of [360, 390])
+  test(`Hedge School's table at ${width} px: the names keep one size at every position`, async ({ page }) => {
+    await openReview(page, FIXTURE, width);
+    await page.setViewportSize({ width, height: 780 });
+    const tab = page.getByRole("tab", { name: "Analysis", exact: true });
+    if (await tab.isVisible()) await tab.click();
+    await expect(tableBox(page)).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Home");
+    const n = await positions(page), found: string[] = [];
+    expect(n, "the review's positions").toBeGreaterThan(1);
+    let size = 0, first = 0, widest = 0;
+    for (let k = 0; k < n; k++) {
+      if (k) await page.keyboard.press("ArrowRight");
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const t = await tableBox(page).evaluate(readNames);
+      if (!t.sizes.length) continue;
+      if (!size) { size = t.sizes[0]; first = t.em; }
+      widest = Math.max(widest, t.em);
+      for (const s of new Set(t.sizes))
+        if (Math.abs(s - size) > 0.01)
+          found.push(`position ${k}: a name at ${s.toFixed(2)} px, not ${size.toFixed(2)}`);
+      for (const name of t.cut) found.push(`position ${k}: the name ${name} is cut, and its cell has room for it`);
+    }
+    expect(first, "the first position's widest name, narrower than the review's").toBeLessThan(widest - 0.01);
+    expect(found).toEqual([]);
+  });
 
 test("Cyanotype's table: each column holds its widest text", async ({ page }) => {
   const why = await noReview(page);

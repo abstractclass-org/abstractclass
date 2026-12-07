@@ -1150,6 +1150,43 @@
    *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
   let nameEm = $state(0);
   let nameEmOf: unknown = null; // the names' form (`glyphs`) that nameEm measured
+  /** Makes `nameEm` (`--name-em`) as wide as `width` px at least, in em of the table's font, rounded up to 0.01 em. It
+   *  only grows, so that the slot keeps its width in the review, and starts again when the names change their form. */
+  function growNameEm(width: number) {
+    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
+    const em = Math.ceil(100 * width / parseFloat(getComputedStyle(table!).fontSize)) / 100;
+    if (em > nameEm) nameEm = em;
+  }
+  // The names of the review's results, each once: the candidates of each position's results and of the searched
+  // results (the table's names come from these and from the position's results, `analysis`)
+  const resultNames = $derived.by(() => {
+    const names = new Set<string>();
+    for (const a of [...R.data.analysis, ...(R.data.searched ?? [])])
+      for (const c of a?.candidates ?? []) if (!c.twinOf) names.add(view.moveName(c.edge));
+    return names;
+  });
+  const reviewNames = $derived([...new Set([...resultNames, ...(analysis ? distinctCandidates(analysis) : [])
+    .map(c => view.moveName(c.edge))])].join("\n"));
+  /** Measures the review's widest name (`reviewNames`) for the name slot (`--name-em`, Hedge School's `nameText`,
+   *  enclosureView.ts), so that the table's names keep one size from position to position: each name in the rows'
+   *  weights, the first row's semibold and the others' regular (Segoe UI's semibold is the narrower, DejaVu Sans' the
+   *  wider), with a hidden probe in the table's box, as measureColumns measures its texts. In glyphs, a name
+   *  is a drawing (`glyphs.Label`) that the probe cannot make from its text: fitNames measures the names that the
+   *  table shows instead. */
+  function measureNames() {
+    if (!tableBox || !table || glyphs || !tableBox.clientWidth) return; // a hidden tab's box measures nothing
+    const probe = document.createElement("div");
+    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+    const spans = reviewNames.split("\n").map(text => Object.assign(document.createElement("span"), { textContent: text }));
+    probe.append(...spans);
+    tableBox.append(probe);
+    const widest = Math.max(0, ...[400, 600].flatMap(weight => {
+      probe.style.fontWeight = String(weight);
+      return spans.map(span => span.getBoundingClientRect().width);
+    }));
+    probe.remove();
+    growNameEm(widest);
+  }
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
@@ -1159,12 +1196,8 @@
     // width is proportional to its size: each name at its full size, then each at its own size.
     for (const el of names) { el.style.fontSize = "1em"; el.style.width = ""; }
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
-    // The widest name so far, in em of the table's font: a game's name slot can be as wide (`--name-em`), so that its
-    // names show in full in every font (Hedge School's, enclosureView.ts). It only grows, so that the slot keeps its
-    // width from position to position. It starts again when the names change their form (text or glyphs).
-    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
-    const em = Math.ceil(100 * widest / parseFloat(getComputedStyle(table).fontSize)) / 100;
-    if (em > nameEm) nameEm = em;
+    // In glyphs, the widest name that the table has shown (measureNames measures the text's names)
+    if (glyphs) growNameEm(widest);
     if (movesOpen) for (const el of names) el.style.width = `${widest}px`;
     else if (!view.fitName) for (const el of names) el.style.fontSize = "";
     else fitSizes(room, full, view.fitName, sizes => {
@@ -1195,6 +1228,12 @@
     void drawColumn; void table; void leadForms; void visitsForm; void sideName; void view.words;
     untrack(measureColumns);
   });
+  // The review's names are measured when the table comes, when they change (a search on the Analysis board) or change
+  // their form, when the box's width changes (a hidden tab's box has none), and when the fonts load.
+  $effect(() => {
+    void reviewNames; void glyphs; void table;
+    untrack(measureNames);
+  });
   $effect(() => {
     void here; void tableNames; void glyphs; void movesOpen; void table; void colWidths; void nameEm;
     untrack(fitNames);
@@ -1203,10 +1242,12 @@
     if (!tableBox) return;
     let width = -1;
     const sized = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width !== width) { width = boxWidth = entry.contentRect.width; measureColumns(); fitNames(); }
+      if (entry.contentRect.width === width) return;
+      width = boxWidth = entry.contentRect.width;
+      measureColumns(); measureNames(); fitNames();
     });
     sized.observe(tableBox);
-    const fontsLoaded = () => { measureColumns(); fitNames(); };
+    const fontsLoaded = () => { measureColumns(); measureNames(); fitNames(); };
     void document.fonts?.ready.then(fontsLoaded);
     document.fonts?.addEventListener("loadingdone", fontsLoaded);
     return () => { sized.disconnect(); document.fonts?.removeEventListener("loadingdone", fontsLoaded); };
@@ -2140,7 +2181,7 @@
 {#snippet engineTable()}
   <!-- One row for each distinct move: a symmetric twin, the same move with the same numbers, is named in its row's
        mirror mark. The row is the searched edge: pointing at it lights that edge and draws its line. A game's name can
-       have a slot as wide as the widest name measured (`--name-em`, fitNames), so the marks line up in a column. -->
+       have a slot as wide as the review's widest name (`--name-em`, measureNames), so the marks line up in a column. -->
   <!-- The table's box: a fixed height (from TABLE_ROWS), a scroll bar when there are more rows, and room for the
        scroll bar kept at all times, so that the columns do not move when it appears. Fixed columns: the table
        keeps its layout from position to position. Each fits its widest text in the page's font, measured

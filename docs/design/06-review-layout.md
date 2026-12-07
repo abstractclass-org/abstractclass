@@ -335,8 +335,14 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     cell's width (70% at the least), and Cyanotype's each by its own width (65%, its design 33). The view measures such
     a name again at its new size, and makes it smaller again while it is still wider than its cell: Linux's Chromium
     draws Fira Code at whole-pixel advances, so a name's width is not proportional to its size there. Hedge School's
-    name has a slot as wide as the widest name that the table has measured, so that its names show in full where the
-    cell has room, in every font, and the marks after them line up. A name never passes its cell.
+    name has a slot as wide as the widest name of the review: each candidate's name in each position's results, in the
+    searched results and in the Analysis board's position, in the rows' weights: the first row's semibold and the
+    others' regular (in Segoe UI the semibold is the narrower). The view measures these names when the review opens and
+    its fonts are ready, and again when the names change their form (text or glyphs). So the names keep one size from
+    position to position, they show in full where the cell has room, in every font, and the marks after them line up. A
+    search on the Analysis board that reports a wider name widens the slot. The slot never gets narrower in a review. In
+    glyphs, a name is a drawing that the view cannot measure from its text: there the slot follows the widest name that
+    the table has shown. A name never passes its cell.
     Below its least size the name is cut, and its last 1.25 em fades out, so that the player sees that it is cut.
     While a name in the table is smaller than its full size or cut, the Move header is a button with a mark:
     "Move ›" (Hedge School's "Edge ›"). A click
