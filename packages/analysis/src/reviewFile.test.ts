@@ -33,11 +33,11 @@ const MODELS = new Set([LITE.model, OTHER.model]);
 const OURS = "c3".repeat(32), EARLIER = "d4".repeat(32);
 const RECORD = "a b c";
 
-/** A review file of the game RECORD, its review by `module` with `net` at `visits`, and its result of the start. */
-function file(module: string, net: typeof LITE, visits: number, search: string): ReviewFile {
+/** A review file of the game `record`, its review by `module` with `net` at `visits`, and its result of the start. */
+function file(module: string, net: typeof LITE, visits: number, search: string, record = RECORD): ReviewFile {
   const review: FileReview = { module, ...net, visits, search, at: "2026-12-01T00:00:00.000Z", networkName: net.network };
   return { format: "words-review", version: REVIEW_FILE_VERSION, exported: review.at, site: "test", review,
-           record: RECORD, branches: null, analyses: [[analysisKey(search, net.model, [], visits, 1), { visits }]] };
+           record, branches: null, analyses: [[analysisKey(search, net.model, [], visits, 1), { visits }]] };
 }
 const game = async (id: string) => (await dbGet<StoredGame>(STORES.games, id))!;
 
@@ -69,4 +69,12 @@ test("a review file of an earlier engine, with other settings, leaves the kept r
   assert.deepEqual(taken.settings, { network: OTHER.network, visits: 1024 });
   assert.equal(taken.reviewed?.network, OTHER.network);
   assert.equal(taken.reviewed?.visits, 1024);
+});
+
+test("a review file of an earlier engine, on a game with no review by the site's engine, gives the game its settings", async () => {
+  // A game that the browser does not keep yet: the file's review is taken as a review snapshot, with its settings
+  const { id } = await files.importReview(file(EARLIER, OTHER, 1024, "earlier", "d e f"), MODELS, [OURS]);
+  const taken = await game(id);
+  assert.equal(taken.reviewed?.module, EARLIER);
+  assert.deepEqual(taken.settings, { network: OTHER.network, visits: 1024 });
 });

@@ -106,11 +106,10 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
     if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
     const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
     const ours = (module?: string) => !!module && !!modules?.includes(module);
-    // The file's review is taken when it ran with a network kept, and the game has no review of this site's search
-    // or the file's is one. Then the game takes the file's network and depth too, so that its review opens as it was
-    // made, and the browser's settings stay for the other games. A review that is not taken leaves the game's settings
-    // as they were: a review of this site's search that they name opens at once, and a setting that the player chose
-    // for the game stays (Hedge School's design 13, item 5).
+    // The file's review is taken when it ran with a network kept, unless the game has a review of this site's search
+    // and the file's review is an earlier engine's. Only a taken review gives the game the file's network and depth:
+    // one that is not taken leaves the game's settings, so that the kept review opens at once (Hedge School's design
+    // 13, item 5).
     if (r && (!models || models.has(r.model)) && (ours(r.module) || !ours(before?.module))) {
       await markReviewed(id, { module: r.module, model: r.model, network: r.network, visits: r.visits,
                                ...(r.search ? { search: r.search } : {}),
