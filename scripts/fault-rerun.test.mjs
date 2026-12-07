@@ -12,15 +12,23 @@ const OTHER = "2.0 s  page error: TypeError: x is undefined";
 /** The page log of mistak-review-early.spec.ts:92 in a site-suite run (abscls-ch8v.1): no free ephemeral port. */
 const IN_USE = "0.8 s  request failed: GET http://127.0.0.1:4244/_app/immutable/chunks/iH3qAA2z.js: net::ERR_ADDRESS_IN_USE";
 
-/** A case of a Playwright JSON report, with its page log at `log` when it has one. */
-const spec = (title, line, status, log) => ({
+/** A case of a Playwright JSON report, with its page log at `log` when it has one. It ran with the page log (its
+ *  annotation "page-log") unless `pageLog` is false. */
+const spec = (title, line, status, log, pageLog = true) => ({
   title, line, file: "layout.spec.ts",
-  tests: [{ status, results: [{ attachments: log ? [{ name: "page-log", path: log, contentType: "text/plain" }] : [] }] }],
+  tests: [{ status, results: [{
+    status: status === "expected" ? "passed" : "failed",
+    annotations: pageLog ? [{ type: "page-log" }] : [],
+    attachments: log ? [{ name: "page-log", path: log, contentType: "text/plain" }] : [],
+  }] }],
 });
 /** A report of layout.spec.ts with these cases. */
 const report = (...specs) => ({ suites: [{ title: "layout.spec.ts", file: "layout.spec.ts", specs }], errors: [] });
 /** Page logs by path. */
-const logs = { "faulted.txt": FAULT, "other.txt": OTHER, "in-use.txt": IN_USE };
+const logs = {
+  "faulted.txt": FAULT, "other.txt": OTHER, "in-use.txt": IN_USE,
+  "changed.txt": "0.4 s  request failed: GET http://127.0.0.1:4173/_app/immutable/nodes/3.js: net::ERR_NETWORK_CHANGED",
+};
 const read = path => {
   if (!(path in logs)) throw new Error(`no file ${path}`);
   return logs[path];
@@ -34,11 +42,16 @@ test("a report whose one failure has a machine fault in its page log gets a reru
     fault: "net::ERR_NO_BUFFER_SPACE at GET http://127.0.0.1:4175/_app/immutable/chunks/BUuhafmE.js" }]);
 });
 
-test("a failure whose page log has ERR_ADDRESS_IN_USE has a machine fault, and gets a rerun", () => {
-  const p = plan(report(spec("a review file chosen before the page's code runs", 92, "unexpected", "in-use.txt")), read);
-  assert.equal(p.rerun, true);
-  assert.equal(p.failures[0].fault,
-    "net::ERR_ADDRESS_IN_USE at GET http://127.0.0.1:4244/_app/immutable/chunks/iH3qAA2z.js");
+test("each listed fault in a failure's page log gets a rerun", () => {
+  for (const [log, fault] of [
+    ["faulted.txt", "net::ERR_NO_BUFFER_SPACE at GET http://127.0.0.1:4175/_app/immutable/chunks/BUuhafmE.js"],
+    ["in-use.txt", "net::ERR_ADDRESS_IN_USE at GET http://127.0.0.1:4244/_app/immutable/chunks/iH3qAA2z.js"],
+    ["changed.txt", "net::ERR_NETWORK_CHANGED at GET http://127.0.0.1:4173/_app/immutable/nodes/3.js"],
+  ]) {
+    const p = plan(report(spec("a case", 92, "unexpected", log)), read);
+    assert.equal(p.rerun, true, log);
+    assert.equal(p.failures[0].fault, fault);
+  }
 });
 
 test("a report whose failure has no machine fault gets no rerun", () => {
@@ -54,6 +67,16 @@ test("a report with a faulted failure and a failure with no fault gets no rerun"
   assert.equal(p.rerun, false);
   assert.equal(p.why, "1 failed case had no machine fault");
   assert.deepEqual(p.failures.map(f => Boolean(f.fault)), [true, false]);
+});
+
+test("no rerun when a case that passed ran without the page log: its reporter's failure is in no report", () => {
+  const p = plan(report(spec("layout of /", 227, "expected", undefined, false),
+    spec("layout of a review", 848, "unexpected", "faulted.txt")), read);
+  assert.equal(p.rerun, false);
+  assert.equal(p.why, "1 case ran without the page log, which fails the run (tests/page-log-reporter.ts)");
+  const skipped = spec("layout of /", 227, "skipped", undefined, false);
+  assert.equal(plan(report(skipped, spec("layout of a review", 848, "unexpected", "faulted.txt")), read).rerun, true,
+    "a skipped case has no page log");
 });
 
 test("a failure with no page log, or one that cannot be read, has no fault", () => {
@@ -115,7 +138,8 @@ test("the script reruns a faulted failure, keeps the first run's files, and pass
   assert.equal(r.output, "rerun=passed\n");
   assert.equal(r.kept, FAULT);
   assert.match(r.summary, /layout\.spec\.ts:848 › layout of a review: net::ERR_NO_BUFFER_SPACE at GET http/);
-  assert.match(r.summary, /1 of 1 passed\.\nThe job passes on the rerun/);
+  assert.match(r.summary, /fault-rerun\.mjs\)\n\nFirst failures:\n- layout/);
+  assert.match(r.summary, /http\S+\n\nRerun of 1 case \([\d.]+ min, exit 0\): 1 of 1 passed\.\n\nThe job passes on the rerun/);
 });
 
 test("the script fails the job when the rerun fails again", t => {
@@ -123,7 +147,7 @@ test("the script fails the job when the rerun fails again", t => {
   const r = runScript(t, first, report(spec("layout of a review", 848, "unexpected")), 1);
   assert.equal(r.status, 1);
   assert.equal(r.output, "rerun=failed\n");
-  assert.match(r.summary, /- failed again: layout\.spec\.ts:848 › layout of a review\nThe job fails/);
+  assert.match(r.summary, /- failed again: layout\.spec\.ts:848 › layout of a review\n\nThe job fails/);
 });
 
 test("the script runs no rerun for a failure with no fault, and fails the job", t => {
@@ -132,5 +156,5 @@ test("the script runs no rerun for a failure with no fault, and fails the job", 
   assert.equal(r.status, 1);
   assert.equal(r.output, "rerun=none\n");
   assert.equal(r.kept, null);
-  assert.match(r.summary, /: no machine fault\nNo rerun: 1 failed case had no machine fault\. The job fails\./);
+  assert.match(r.summary, /: no machine fault\n\nNo rerun: 1 failed case had no machine fault\. The job fails\./);
 });

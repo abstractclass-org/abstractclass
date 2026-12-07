@@ -279,15 +279,12 @@ jobs:
       # sometimes fails with net::ERR_NO_BUFFER_SPACE (Windows' WSAENOBUFS, no socket buffer space). The page then shows
       # "Part of this page did not load", and the case fails. It failed this job in 2 of dev's 9 runs from b9b8d8c7 to
       # 78ee8aa3, each time one case, which passed on the job's rerun of about 33 minutes. When the sweep fails,
-      # scripts/fault-rerun.mjs reads its JSON report and each failed case's page log (tests/page-log.ts). When each
-      # failed case has the fault, it reruns the failed cases once (Playwright's --last-failed), in this step, on the
-      # same builds and previews. The job passes only when each of them passes on the rerun. A failure with no fault, a
-      # rerun that fails again, or more than 3 failed cases fail the job, with no rerun or after it. Not the whole
-      # spec file: the sweep is one file, which takes 30 of the job's 31 to 34 minutes. The longest case, "layout of a
-      # review", took 2.9 to 3.4 minutes, and a rerun of the 3 longest takes about 7, inside the limit of 45. The
-      # script's summary, in the job's summary, names each first failure with its fault, then the rerun's result. The
-      # Linux parts take no rerun: no run there showed the fault, which is a Windows socket error. A step there would
-      # be code that never runs, beside the part "other", which can come near its limit (the time comment above).
+      # scripts/fault-rerun.mjs reruns the failed cases once (Playwright's --last-failed), in this step, on the same
+      # builds and previews, when each of them has a machine fault in its page log. The script's header gives the
+      # rule, and its summary goes into the job's summary. It reruns the cases, not the spec file: the sweep is one
+      # file, which takes 30 of the job's 31 to 34 minutes (the script's MAX_RERUN gives a rerun's time). The Linux
+      # parts take no rerun: no run there showed the fault, which is a Windows socket error. A step there would be
+      # code that never runs, beside the part "other", which can come near its limit (the time comment above).
       - name: The layout sweep, in Chromium on Windows
         id: sweep
         shell: bash

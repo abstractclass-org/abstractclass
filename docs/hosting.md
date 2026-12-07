@@ -727,11 +727,11 @@ a push to `main` that the owner did not say to make. The owner's word to release
     fonts (`system-ui` is Segoe UI there) and Windows' drawing of text. Linux does not show these. They change where
     text wraps or overflows. On this runner, a page's request for a chunk of the site's code sometimes fails with
     `net::ERR_NO_BUFFER_SPACE` (Windows' socket buffers), and a case fails. When each failed case's page log shows
-    a fault of the machine's sockets (that one, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job reruns those
-    cases once, on the same builds and previews (`scripts/fault-rerun.mjs`). It passes only when each of them passes
-    on the rerun. A failure without such a fault, or more than 3 failed cases, gets no rerun. The job's summary names
-    each first failure with its fault, then the rerun's result. The artifact `layout-sweep-windows` then keeps the
-    first run's files in `test-results-first`.
+    a fault of the machine's sockets (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job
+    reruns those cases once, on the same builds and previews (`scripts/fault-rerun.mjs`). It passes only when each of
+    them passes on the rerun. A failure without such a fault, or more than 3 failed cases, gets no rerun. The job's
+    summary names each first failure with its fault, then the rerun's result. The artifact `layout-sweep-windows` then
+    keeps the first run's files in `test-results-first`.
   - **`test-webkit`, on Linux:** the load notice's cases (tests/load-notice.spec.ts) in WebKit, Safari's engine, on
     both sites. It runs only the engine and build steps of `check:all`. Its install of WebKit's system packages
     usually takes under a minute, but it took half an hour on a slow mirror. So it has a job and a time limit of its
