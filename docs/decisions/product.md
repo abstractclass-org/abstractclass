@@ -13746,3 +13746,32 @@ column. The script read each column's widest text at every position, and each na
   1366 x 768. The fix's build passed, with no name cut at 1366 pixels and wider. The names cut at 320 to 390 pixels
   (each at its least size) fell from 666, 639 and 639 to 413, 286 and 286 over the review's positions. A build of
   `dev` before the change cut no name at 1366 pixels: its Move column there had room for the names at full size.
+
+### A review file that the site does not take leaves the game's settings (2026-12-07)
+
+abscls-8tl1.121. The case: the browser keeps a review of a game by the site's engine, and the player loads a review
+file of the same game from an earlier engine, with other settings. The site keeps its own review (design 13, item 6).
+Before this change, the import still gave the game the file's network and depth. Design 13, item 5, now gives the
+rule.
+
+- **Measured:** a look on Hedge School and Cyanotype, in headless Chromium, with the engine on the CPU (GPU off, 2
+  workers). The script `apps/hedgeschool/scripts/import-settings-look.mjs` (commit 9966bace, reverted in f9caa262)
+  loaded the site's stored review file at Lite (512 visits) until "Review done". Then it loaded the same file as an
+  earlier engine's, at Standard (1,024 visits), and on Hedge School also with HedgeFund 0.2 Lite in place of
+  HedgeFund 0.1 Lite. It timed the import to "Review done" for three behaviours:
+
+  | Behaviour after the import | Hedge School | Cyanotype |
+  |---|---|---|
+  | The game takes the file's settings (before this change): a new review runs and replaces the kept one | 813.9 s (120 positions) | 1,403.3 s (40 positions) |
+  | The game keeps the settings that it had | 0.7 s | 0.5 s |
+  | The game takes the kept review's settings | 0.6 s | 0.5 s |
+
+  The last two differ only when the player changed the game's settings after the kept review. In a second run the
+  player set the depth per move to Standard and loaded the file 10 s later. When the game kept its settings, the
+  review at Standard went on. When the game took the kept review's settings, the depth went back to Lite, and the
+  player's change was lost.
+- **The rule:** when the site does not take the file's review, the game keeps the settings that it had. The kept
+  review opens at once when the game's settings are its own, the file's settings start no new review that replaces
+  it, and a setting that the player chose stays. When the site takes the file's review, the game takes the file's
+  network and depth, so that the review opens as it was made. The rule is in the shared `importReview`
+  (`packages/analysis/src/reviewFile.ts`), so Hedge School, Cyanotype and Mistak follow it.
