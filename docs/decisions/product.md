@@ -13787,8 +13787,9 @@ test's review (`tests/fixtures/hedgefund-review.json`, 120 positions), in headle
 and 390 x 780, in Segoe UI and in DejaVu Sans (`HS_TEST_FONTS`).
 
 - **Before, at 390 pixels in Segoe UI, the names got 6% smaller during the review.** At the review's open, the slot
-  was 4.1 em (the least) and the names were 13.64 pixels of the table's 14. At position 82, M10-M11 widened the slot
-  to 4.36 em, and the names were 12.83 pixels from there on, also at position 0 again. At 320 and 360 pixels, the
+  was 4.1 em (the least) and the names were 13.64 pixels of the table's 14. At position 2, a wider name widened the
+  slot, and the names were 13.25 pixels. At position 82, M10-M11 widened the slot to 4.36 em, and the names were
+  12.83 pixels from there on, also at position 0 again. At 320 and 360 pixels, the
   names were at their least size (70%, 9.8 pixels) at every position in both fonts, so their size did not change.
   In DejaVu Sans the slot grew from 4.5 em at the open to 4.93 em, also at the least size from 320 to 390 pixels.
 - **Now the slot has the review's widest name from the open:** 4.36 em in Segoe UI and 5.19 em in DejaVu Sans. At
@@ -13798,7 +13799,9 @@ and 390 x 780, in Segoe UI and in DejaVu Sans (`HS_TEST_FONTS`).
   UI the semibold is the narrower: M10-M11 is 4.353 em in regular and 4.013 em in semibold, at 14, 12.83 and 9.8
   pixels alike. In DejaVu Sans the bold is the wider. A first measure in semibold only gave a slot of 4.04 em in
   Segoe UI, and five names of position 13 were cut at 390 pixels. Any name can be in either row (the Analysis
-  board's first candidate changes as its search goes on), so the slot holds each name in the wider of the two.
+  board's first candidate changes as its search goes on), so the slot holds each name in the wider of the two. Each
+  name is measured as a box of its own, as in its cell: in one line of names, a name's last letter could be kerned
+  with the next name's first.
 - **A name that its cell cuts stays cut.** At 320 and 360 pixels in Segoe UI, the Move column's names have 41
   pixels, and M10-M11 needs 42.7 at its least size. In DejaVu Sans at 360 pixels they have 46 pixels, and the widest
   names need up to 47.9. These names were cut before the change too. The slot cuts no name.
@@ -13806,5 +13809,7 @@ and 390 x 780, in Segoe UI and in DejaVu Sans (`HS_TEST_FONTS`).
   the view cannot measure from its text. No site in glyphs reads the slot: Cyanotype fits each name (`fitName`).
 - **The test:** `tests/table-columns.spec.ts` steps through every position at 360 and 390 pixels. The names keep one
   size, and no name is cut where its cell has room for it. The first position's widest name is narrower than the
-  review's widest. This form of the case did not run on the build before the change. The measurements above show
-  the size change that it refuses there (390 pixels, Segoe UI).
+  review's widest. On the build before the change (dev 5347dec7), in Segoe UI, the case at 390 pixels fails: the
+  names are 13.64 pixels at position 0, 13.25 pixels from position 2 and 12.83 pixels from position 82, so 118
+  positions show another size. The case at 360 pixels passes there, because the names are at their least size at
+  every position.
