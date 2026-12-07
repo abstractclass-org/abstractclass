@@ -1086,6 +1086,8 @@
     return { lead, visits };
   });
   const eights = (text: string) => text.replace(/\d/g, "8");
+  // The style of a probe that measures texts in the table's box (measureColumns, measureNames)
+  const HIDDEN = "position: absolute; visibility: hidden; white-space: pre";
   const leadForms = $derived(
     [...new Set([most.lead, -most.lead, ...(most.lead >= 999.5 ? [999, -999] : [])].map(lead => eights(sideShort(lead))))].join("\n"));
   const visitsForm = $derived(eights(String(Math.round(most.visits))));
@@ -1103,8 +1105,8 @@
     if (!tableBox || !table) return;
     const box = tableBox.clientWidth, th = table.querySelector("th");
     if (!box || !th) return; // a hidden tab's box measures nothing
-    const probe = document.createElement("span"), hidden = "position: absolute; visibility: hidden; white-space: pre";
-    probe.style.cssText = hidden;
+    const probe = document.createElement("span");
+    probe.style.cssText = HIDDEN;
     tableBox.append(probe);
     const widest = (weight: number, ...texts: string[]) => Math.max(...texts.map(text => {
       probe.textContent = text;
@@ -1118,10 +1120,10 @@
     const rows = { rank: widest(600, "99"), win: widest(600, ...chances), lead: widest(600, "–", ...leadForms.split("\n")),
                    visits: widest(600, "–", visitsForm) };
     // The badge: rankBadge's text size, weight and padding
-    probe.style.cssText = `${hidden}; font-size: 0.8em; padding: 0 0.2em`;
+    probe.style.cssText = `${HIDDEN}; font-size: 0.8em; padding: 0 0.2em`;
     const badge = widest(700, "99");
     // The Move header with its mark, as its button lays them out
-    probe.style.cssText = `${hidden}; display: inline-flex; gap: 0.3em; font-weight: 500`;
+    probe.style.cssText = `${HIDDEN}; display: inline-flex; gap: 0.3em; font-weight: 500`;
     probe.replaceChildren(view.words.Move, Object.assign(document.createElement("span"), { textContent: "›" }));
     const move = probe.getBoundingClientRect().width + pad;
     probe.remove();
@@ -1142,12 +1144,7 @@
     const [rank, win, draw, lead, visits] = widths, next = { rank, win, draw, lead, visits, least }, old = colWidths;
     if (!old || (Object.keys(next) as (keyof typeof next)[]).some(k => old[k] !== next[k])) colWidths = next;
   }
-  /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
-   *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
-   *  it is wider than the cell, down to the game's least size, where it is cut. It is measured again at that size, and
-   *  made smaller again where it is still wider (fitSizes: a renderer can draw a font at whole-pixel advances, as
-   *  Linux's Chromium draws Fira Code). Else its class (`nameText`) gives its
-   *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
+  // The name slot (`--name-em`): the review's widest name, in em of the table's font (measureNames)
   let nameEm = $state(0);
   let nameEmOf: unknown = null; // the names' form (`glyphs`) that nameEm measured
   /** Makes `nameEm` (`--name-em`) as wide as `width` px at least, in em of the table's font, rounded up to 0.01 em. It
@@ -1162,11 +1159,14 @@
   const resultNames = $derived.by(() => {
     const names = new Set<string>();
     for (const a of [...R.data.analysis, ...(R.data.searched ?? [])])
-      for (const c of a?.candidates ?? []) if (!c.twinOf) names.add(view.moveName(c.edge));
+      if (a) for (const c of distinctCandidates(a)) names.add(view.moveName(c.edge));
     return names;
   });
-  const reviewNames = $derived([...new Set([...resultNames, ...(analysis ? distinctCandidates(analysis) : [])
-    .map(c => view.moveName(c.edge))])].join("\n"));
+  const reviewNames = $derived.by(() => {
+    const names = new Set(resultNames);
+    if (analysis) for (const c of distinctCandidates(analysis)) names.add(view.moveName(c.edge));
+    return [...names].join("\n");
+  });
   /** Measures the review's widest name (`reviewNames`) for the name slot (`--name-em`, Hedge School's `nameText`,
    *  enclosureView.ts), so that the table's names keep one size from position to position: each name in the rows'
    *  weights, the first row's semibold and the others' regular (Segoe UI's semibold is the narrower, DejaVu Sans' the
@@ -1175,8 +1175,10 @@
    *  table shows instead. */
   function measureNames() {
     if (!tableBox || !table || glyphs || !tableBox.clientWidth) return; // a hidden tab's box measures nothing
+    // Each name a box of its own, as in its cell: in one line, a name's last letter can be shaped with the next name's
+    // first (a kerning pair)
     const probe = document.createElement("div");
-    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre";
+    probe.style.cssText = `${HIDDEN}; display: flex; flex-direction: column; align-items: start`;
     const spans = reviewNames.split("\n").map(text => Object.assign(document.createElement("span"), { textContent: text }));
     probe.append(...spans);
     tableBox.append(probe);
@@ -1187,6 +1189,12 @@
     probe.remove();
     growNameEm(widest);
   }
+  /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
+   *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
+   *  it is wider than the cell, down to the game's least size, where it is cut. It is measured again at that size, and
+   *  made smaller again where it is still wider (fitSizes: a renderer can draw a font at whole-pixel advances, as
+   *  Linux's Chromium draws Fira Code). Else its class (`nameText`) gives its
+   *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
@@ -1219,9 +1227,9 @@
     names.forEach((el, i) => el.toggleAttribute("data-cut", cuts[i]));
     if (nameFit.short !== short || nameFit.open !== open) nameFit = { short, open };
   }
-  // The names are measured once the table shows a position's rows, in their form, open or closed; again when the
-  // columns' widths change, or the box's width changes (a hidden tab's box has none); and when the fonts load. The
-  // columns are measured when the table comes, when the Draw column comes or goes, when a column's texts change, when
+  // The table's names (fitNames) are measured once the table shows a position's rows, in their form, open or closed;
+  // again when the columns' widths change, or the box's width changes (a hidden tab's box has none); and when the fonts
+  // load. The columns are measured when the table comes, when the Draw column comes or goes, when a column's texts change, when
   // the box's width changes, and when the fonts load: when the fonts of the page's start are ready, and when a font
   // loads later (a face that the page asks for only when its text shows, such as a bold).
   $effect(() => {
@@ -1229,7 +1237,8 @@
     untrack(measureColumns);
   });
   // The review's names are measured when the table comes, when they change (a search on the Analysis board) or change
-  // their form, when the box's width changes (a hidden tab's box has none), and when the fonts load.
+  // their form, when the box gets a width (a hidden tab's box has none), and when the fonts load. A name's width in em
+  // does not change with the box's width.
   $effect(() => {
     void reviewNames; void glyphs; void table;
     untrack(measureNames);
@@ -1243,8 +1252,9 @@
     let width = -1;
     const sized = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width === width) return;
+      const hadNoWidth = width <= 0; // measureNames measures nothing in a box with no width
       width = boxWidth = entry.contentRect.width;
-      measureColumns(); measureNames(); fitNames();
+      measureColumns(); if (hadNoWidth) measureNames(); fitNames();
     });
     sized.observe(tableBox);
     const fontsLoaded = () => { measureColumns(); measureNames(); fitNames(); };

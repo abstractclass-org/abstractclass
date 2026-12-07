@@ -199,20 +199,20 @@ for (const width of [360, 390])
     await page.keyboard.press("Home");
     const n = await positions(page), found: string[] = [];
     expect(n, "the review's positions").toBeGreaterThan(1);
-    let size = 0, first = 0, widest = 0;
+    let size = 0, firstEm = 0, widestEm = 0; // size: the first names' font size in px (0 until a position has names)
     for (let k = 0; k < n; k++) {
       if (k) await page.keyboard.press("ArrowRight");
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       const t = await tableBox(page).evaluate(readNames);
       if (!t.sizes.length) continue;
-      if (!size) { size = t.sizes[0]; first = t.em; }
-      widest = Math.max(widest, t.em);
+      if (!size) { size = t.sizes[0]; firstEm = t.em; }
+      widestEm = Math.max(widestEm, t.em);
       for (const s of new Set(t.sizes))
         if (Math.abs(s - size) > 0.01)
           found.push(`position ${k}: a name at ${s.toFixed(2)} px, not ${size.toFixed(2)}`);
       for (const name of t.cut) found.push(`position ${k}: the name ${name} is cut, and its cell has room for it`);
     }
-    expect(first, "the first position's widest name, narrower than the review's").toBeLessThan(widest - 0.01);
+    expect(firstEm, "the first position's widest name, narrower than the review's").toBeLessThan(widestEm - 0.01);
     expect(found).toEqual([]);
   });
 
