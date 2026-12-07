@@ -1,6 +1,6 @@
 // The engine's failure on each page that runs it, on each site: Practice, the Board editor, the review and the Analysis
-// board, and Hedge School's Openings. Mistak (MISTAK_BASE_URL) has the review and the Analysis board only: its Practice
-// and its Board editor wait for abscls-shfz.18.22 and abscls-shfz.18.20. Each page shows the site's line (engineLine
+// board, and Hedge School's Openings. Mistak (MISTAK_BASE_URL) has the Board editor, the review and the Analysis board:
+// its Practice waits for abscls-shfz.18.22. Each page shows the site's line (engineLine
 // in packages/site, UNMADE_LINE in packages/practice): what failed, then what the player can do. The error's message
 // is the code's: it goes into the error report only, and the page never shows it. The engine's worker fails one
 // request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
@@ -69,7 +69,7 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off" });
     });
 
-    // Practice and the Board editor: not on Mistak yet.
+    // Practice: not on Mistak yet.
     if (site !== "Mistak") test("Practice's rules engine that does not start: the line, one report, and a new load plays", async () => {
       await failOnce(page, "init");
       await page.goto(new URL("/practice", base()).href);
@@ -103,7 +103,7 @@ for (const { site, base, engine, key, engineKey } of SITES) {
       await expect(page.getByRole("button", { name: "Play as Blue" })).toHaveCount(0, { timeout: 60_000 });
     });
 
-    if (site !== "Mistak") test("the Board editor's engine that does not start: the line and one report", async () => {
+    test("the Board editor's engine that does not start: the line and one report", async () => {
       await failOnce(page, "init");
       await page.goto(new URL("/editor", base()).href);
       await shows(page, UNSTARTED(engine));

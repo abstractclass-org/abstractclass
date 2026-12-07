@@ -24,3 +24,5 @@ export const DISPLAY_KEY = "mistak:review-display:1";
 export const ENGINE_KEY = "mistak:engine:1";
 export const LAST_REVIEW_KEY = "mistak:review-game:1";
 export const BOARD_AT_KEY = "mistak:board-at:1";
+/** The position being made in the board editor, in TPS. */
+export const EDITOR_KEY = "mistak:editor:1";

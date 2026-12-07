@@ -121,6 +121,11 @@ async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (prob
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
   inOwnWorker(r => recordChecked(r, record, what), refusal);
 
+/** What is wrong with a set-up start (startProblem) by the rules of a worker of its own: the Analysis board's Import
+ *  checks a position before the page loads again with it. */
+export const checkStart = (start: string): Promise<string | null> =>
+  inOwnWorker(r => startProblem(r, start, "it"), problem => problem);
+
 /** The end of a checked game as the page shows it: the rules' result when the rules end the game, else the record's.
  *  `differs` is the record's own result when the rules give another: the page names both. */
 export function endOf(record: Pick<GameRecord, "result">, outcome: Outcome | null):

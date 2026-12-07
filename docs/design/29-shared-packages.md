@@ -540,7 +540,8 @@ edit in the same commit), so their changes still apply.
   and `src/exports.ts`: the Export menu, with each page's entries (design 13), and the entries that both sites' pages
   share: the Analysis board's, the review's link, the review file and the annotated record, and the review's menu with
   "Save to …" for a partner's game (`reviewExports`, design 18). `src/NewMenu.svelte`: the
-  Analysis board's New menu, with the ways that a site has (design 21). `src/PositionCheckStatus.svelte`: what the
+  Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
+  with several (`starts`, Mistak's 5x5 and 6x6). `src/PositionCheckStatus.svelte`: what the
   board editor says of its position, the engine's refusal, or whether a game can reach it with the engine's reasons,
   and each site's word for the places that the board marks (design 21, item 10). `src/howReviews/`: the sections that
   the two sites' pages "How a review works" share (the searches, the quality labels with their bands, Best and Great,

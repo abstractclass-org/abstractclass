@@ -294,7 +294,8 @@ engine does by itself.
   the start's tag and the place of a problem from `packages/record/src/record.ts` (`withStartTag`, `pastedError`).
   `src/routes/editor/+page.svelte` and `src/lib/editor/position.ts`: the board editor.
   `packages/review/src/PositionCheckStatus.svelte`: its status, the engine's reading and its position check, which
-  Cyanotype's editor shares. Cyanotype has the board editor and the New menu too (its design 33, "The board editor").
+  Cyanotype's and Mistak's editors share. Cyanotype has the board editor and the New menu too (its design 33, "The
+  board editor"), and Mistak has them with a standard start for each trained size (its design 34, "The board editor").
   `packages/import/src/importEvents.ts`: the imports' events, with Hedge School's sources in `src/lib/game/sources.ts`.
 
 ## Log entries

@@ -452,11 +452,34 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
     boards, and on Lichess's and chess.com's. Every move stays possible without it: a click on the piece just placed,
     the piece buttons, a click on the stack again, the clicks that drop one piece at a time, and the keys enter each
     legal move (`lib/board/input.engine.test.ts`).
-- **The board editor** chooses the size, then builds each stack piece by piece: a click puts the chosen piece (a flat,
-  a wall or a capstone, of either colour) on top of the square's stack, and a second action takes the top
-  piece off. Only the top piece of a stack can be a wall or a capstone, as TPS writes it. The editor sets
-  the player to move and writes a TPS. The engine's position check refuses a position that no game reaches, with its
-  reasons, as on both sites.
+- **The board editor** (`/editor`) chooses the size, then builds each stack piece by piece: a click puts the chosen
+  piece (a flat, a wall or a capstone, of either colour) on top of the square's stack, and a second action takes the
+  top piece off. Only the top piece of a stack can be a wall or a capstone, as TPS writes it. The editor sets the
+  player to move and the number of the move, and writes a TPS. The engine's position check refuses a position that
+  no game reaches, with its reasons, as on both sites. As built:
+  - **The size:** one button for each trained size (5 × 5 and 6 × 6). A change of size clears the board. The editor
+    sets up no other size: a TPS of another size in its field gets the line that says which sizes the engine learned.
+  - **The pieces:** a player (White pieces or Black pieces) and a tool (Flat, Wall, Capstone, or Take off). A click
+    on a square puts the tool's piece on top of its stack, or with Take off removes the top piece. A right-click
+    removes the top piece, as a drawing program's second button does. A finger's long press does nothing: on a touch
+    screen, Take off removes. A piece put on a wall or a capstone is refused, with the line that says why. The keys:
+    X changes the player, F, S (or W) and C choose the flat, the wall and the capstone, and Delete or Backspace
+    removes the top piece of the square under the pointer. A line under the board names the stack of that square.
+  - **The position:** "To play" (White or Black) and the move number. The TPS field shows the position at each
+    change, takes a TPS pasted there, and copies it. The browser keeps the position (`mistak:editor:1`), so a reload
+    keeps it.
+  - **The check:** the engine reads the position at each change in a worker of its own, as the Analysis board
+    reads a start (`startChecked`). Its refusal (more pieces than the reserves) shows as its words. A position that
+    no game reaches lists the engine's reasons (`PositionCheckStatus`, its places "squares"), and the board marks
+    the squares that they name.
+  - **Analyze** opens the Analysis board from the position (`#position=…&via=editor`) when a game can reach it and
+    the game is not over there. "Standard start" gives the empty board of the size, and "Remove all pieces" empties
+    the board and keeps the player to move and the move number.
+  - **The komi:** a TPS holds none, so the editor sets none. A record's `Komi` tag gives the board its komi through
+    the Import, in the size's trained range (item 8), as Cyanotype's board takes a record's komi.
+  - **The way in:** `#position=`, from the Analysis board's New menu (the position on screen) and its Import. The
+    position leaves the address at once. The page counts its open and Analyze (`editor_open`, `editor_analyze`,
+    Hedge School's design 17).
 
 ## The sounds
 
@@ -997,10 +1020,11 @@ This document is the plan. The engine's plan is in the engine repository's `game
   Mistak's engine that fails to load and its search worker that fails, `site-failure` its image that the browser does
   not make and its export that the clipboard refuses, and `analytics` its import events. `analytics` also checks that
   Mistak asks for no consent, since it stores no practice games: it shows no consent banner and no choices, and sets
-  no cookie. With abscls-shfz.18.40, `engine-failure` has the engine notices of Mistak's review and Analysis board, and
+  no cookie. With abscls-shfz.18.40, `engine-failure` has the engine notices of Mistak's review and Analysis board
+  (with abscls-shfz.18.20, its board editor's too), and
   `engine-line-image` the image of the engine's line in Mistak's review, after move 4: after move 9, the other sites'
   position, the test game's first candidate has too few visits for a line. Not on Mistak yet, each with the ticket
-  that it waits for: the engine notices of Practice (ticket 21) and of the board editor (ticket 19), `site-failure`'s
+  that it waits for: the engine notices of Practice (ticket 21), `site-failure`'s
   removal of a practice game (ticket 21), and the home page's replay (ticket 17, the trained network).
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
@@ -1037,8 +1061,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - `src/routes/analysis` is the Analysis board, from a record, a shared link or an analysis file
     (`src/lib/game/board.ts` and `analysisFile.ts`). Each board keeps its start in TPS, so its size names its moves
     and its results' keys. A link or a file with no start, or of a size that the network does not learn, is refused.
-    With nothing kept, the board is an empty 5x5 board. New holds only "Load an analysis file" until ticket 19. An
-    analysis file loaded in the Review tab opens on the Analysis board, as on Hedge School.
+    With nothing kept, the board is an empty 5x5 board. New holds the standard start of each trained size, the board
+    editor (from the position on screen), the Import (a TPS, a list of moves, or a record with its tags) and "Load an
+    analysis file" (abscls-shfz.18.20). An analysis file loaded in the Review tab opens on the Analysis board, as on
+    Hedge School.
   - The shared parts that Mistak needed: the players' names are optional (Blue and Red by default), a card's score
     is in the game's unit, the refusals of the shared board link, kept board and analysis file name the komi in the
     site's unit (flats on Mistak, points by default), and the move input replaces only the move that the player has
@@ -1088,9 +1114,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     yet". When it ran before a new load, the snapshot did not open: the review started again. This bug was on main.
     The review snapshot's case in `mistak-review-file.spec.ts` checks both forms: it compares the move list as the
     file opens it, then it runs the removal and loads the snapshot again.
-  - Not built here, each with its ticket: the board's starts and the editor (ticket
-    19), the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket 12), and the annotated record
-    in PTN with the links to ptn.ninja (ticket 11).
+  - Not built here, each with its ticket: the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket
+    12), and the annotated record in PTN with the links to ptn.ninja (ticket 11).
 - **The threat** (abscls-shfz.18.30, design 31, after the engine's `pass`, abscls-shfz.30): the switch in the
   engine header and the key x, in the review and on the Analysis board, as on the two other sites. The engine
   searches the position after the move `pass`: the other player to move, with the draw clock kept. The site's words
@@ -1114,6 +1139,27 @@ This document is the plan. The engine's plan is in the engine repository's `game
     The test network's policy is near flat: its search after the pass finds the road at 2048 visits, and not at 256,
     where it visits 22 of the 69 moves. So the checks search the road's position, and the position after the pass,
     to 2048 visits.
+- **The board's starts and the board editor** (ticket 19, abscls-shfz.18.20): "The board editor" above gives what the
+  page does.
+  - `src/routes/editor` is the editor, and `src/lib/editor/position.ts` its changes to a position (a piece put on top,
+    the top piece taken off, the player and the move number), each without the page. The board takes a right-click
+    as a removal (`Board.svelte`'s `onremove`). The engine checks a start in a worker of its own (`checkStart` in
+    `lib/review/recordCheck.ts`, as `checkRecord` checks a record).
+  - The Analysis board's New menu gives each trained size's standard start (the shared `NewMenu`'s `starts`, which
+    Hedge School and Cyanotype do not pass) and the board editor, and the board takes a position alone from the
+    address (`#position=…`), as the two other sites do.
+  - The Import (the shared `ImportDialog`, unchanged) takes a TPS alone, a list of moves after a TPS, or moves and
+    tags alone. `src/lib/game/paste.ts` (`readPasted`) makes one record of them: a set-up start in a `TPS` tag, and
+    the board's size in a `Size` tag when the text names none. The record's reader then checks the tags as for a
+    file, with the komi in the size's trained range. The shared paste writes a `Position` tag, which Mistak's reader
+    refuses, so Mistak has its own.
+  - The shared `PositionCheckStatus` names Tak's places "squares".
+  - **The checks:** `src/lib/editor/position.test.ts` and `src/lib/game/paste.test.ts`. `mistak-editor.spec.ts`
+    opens each standard start and searches it on the CPU, builds stacks of each kind on both sizes with the reasons
+    of a position that no game reaches and their marked squares, imports a TPS, moves and a record with its komi,
+    refuses an unreached start and a komi beyond the range, and checks the editor at 320 pixels.
+    `layout.spec.ts` sweeps the editor with an unreached position and its reasons, and checks its field's font.
+    `engine-failure.spec.ts` checks the editor's engine that does not start.
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

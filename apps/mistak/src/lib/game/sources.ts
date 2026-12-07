@@ -15,6 +15,7 @@ export type { ImportFailure, ImportTo, LoadFailure, LoadSource } from "@abstract
 /** How a game came in from outside. */
 export const IMPORT_SOURCES = [
   "pasted_record", // a record (PTN) pasted in the Review tab's box
+  "pasted_position", // a position pasted in the Analysis board's Import, with or without moves
   "pasted_link", // a link that holds a record, pasted in the box: a PTN Ninja link, or playtak's `?load=`
   "pasted_playtak", // a playtak game's number or link, pasted in the box: the site fetches the game
   "site_link", // a link to the import page with a record or a playtak game's number (`#record=`, `#playtak=`)

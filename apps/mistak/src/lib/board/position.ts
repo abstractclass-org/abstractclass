@@ -2,7 +2,7 @@
 // fields (request 31, item 4): each square's stack, each player's flat count, the player to move and the ply. Until
 // the engine gives them, they come from a TPS. The fields that a TPS does not hold, and that need the rules, stay out
 // until then: the reserves, the end of the game and the legal moves. The board draws a position and does not judge it.
-import { readPosition, type Position, type Stone } from "../game/tps.ts";
+import { readPosition, writePosition, type Position, type Stone } from "../game/tps.ts";
 
 /** The players' names (the shared code's players 0 and 1): White moves first. */
 export const PLAYER_NAMES = ["White", "Black"] as const;
@@ -35,3 +35,7 @@ export function positionOf(tps: string): BoardPosition {
   if (typeof position === "string") throw new Error(`${tps}: ${position}`);
   return boardPosition(position);
 }
+
+/** A position as TPS writes it: the board editor starts from the position on the Analysis board's screen. */
+export const tpsOf = ({ size, squares, mover, ply }: BoardPosition): string =>
+  writePosition({ size, squares: squares.map(s => [...s]), player: mover === 0 ? 1 : 2, number: Math.floor(ply / 2) + 1 });

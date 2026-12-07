@@ -1,12 +1,12 @@
 <script lang="ts">
   // The Analysis board (Hedge School's design 21; docs/design/34-tak-site.md, "The Analysis board and its starts"): a
   // free board in the browser, from a line brought after the `#`: `#record=` (a record, whose moves become the main
-  // line, and `&at=`, the place on it), or the lines of a shared analysis or an analysis file loaded (`#packed=`,
-  // game/board.ts, with `&at=`). A file's lines come with its network (`&network=`), which the board keeps as its own.
-  // Each Tak board has its start in TPS: its size's empty board, or a set-up position that a link or a file carries
-  // (game/board.ts). With no board kept here and none brought, the board is the empty 5x5 board, the size of most of
-  // playtak's games. The board's starts (the standard start of each trained size, the board editor, the Import) come
-  // with design 34's ticket 19, and "Play the bot from here" with Practice.
+  // line, and `&at=`, the place on it), `#position=` (a start in TPS: the empty board of a trained size from the New
+  // menu, or a set-up position from the board editor or the Import), or the lines of a shared analysis or an analysis
+  // file loaded (`#packed=`, game/board.ts, with `&at=`). A file's lines come with its network (`&network=`), which the
+  // board keeps as its own. Each Tak board has its start in TPS: its size's empty board, or a set-up position (a
+  // record's `TPS` tag, a link's or a file's). With no board kept here and none brought, the board is the empty 5x5
+  // board, the size of most of playtak's games. "Play the bot from here" comes with Practice.
   // The engine checks a record brought as the review checks a game: it plays each move from the record's start, and
   // confirms each flattening mark (review/recordCheck.ts). It reads a set-up start, brought alone or as a record's, and
   // checks that a game can reach it, so it analyzes no position that no game reaches. A record or a start that fails
@@ -16,8 +16,9 @@
   // The engine searches the position on screen only, and the moves the player asks to evaluate: no pass runs over the
   // line (GameAnalysis's board form). The tree is the player's: its first line is the main line, which "Make main line"
   // changes. One board in each browser, kept as the player leaves it. The engine's settings are the review's, on the
-  // CPU (analysis/engineSettings.ts). The New menu loads an analysis file. The Export menu shares the board by link, or
-  // saves it as an analysis file. The annotated record waits for its own ticket (abscls-shfz.18.13).
+  // CPU (analysis/engineSettings.ts). The New menu starts the board again: from the standard start of each trained size,
+  // the board editor, a position or moves imported (the komi comes with a record's `Komi` tag), or an analysis file. The
+  // Export menu shares the board by link, or saves it as an analysis file. The annotated record waits for its own ticket (abscls-shfz.18.13).
   // The page counts its events as Hedge School's board does (its design 17): the board's open, a line brought (an
   // import, or a load of saved work) and its failure, the engine's errors, the settings changed, the features used and
   // the exports. The analytics start once a line brought has left the address.
@@ -36,10 +37,11 @@
   import { modelOf } from "@abstractclass/engine/client.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import NewMenu from "@abstractclass/review/NewMenu.svelte";
+  import ImportDialog from "@abstractclass/review/ImportDialog.svelte";
   import { BOARD_EXPORTS, deliverBoardExport, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
-  import { errorText } from "@abstractclass/engine/errors.ts";
+  import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -48,12 +50,15 @@
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { recordChecked, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
+  import { checkRecord, checkStart, recordChecked, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
-  import { emptyBoard, setUpStart } from "#lib/game/tps.ts";
-  import { boardLink, boardOfRecord, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
+  import { emptyBoard, readPosition, setUpStart } from "#lib/game/tps.ts";
+  import { TRAINED_SIZES } from "#lib/game/komi.ts";
+  import { readPasted } from "#lib/game/paste.ts";
+  import { tpsOf } from "#lib/board/position.ts";
+  import { boardLink, boardOfRecord, boardStart, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
   import { BOARD_AT_KEY, ENGINE_NAME, SITE_NAME, SITE_VERSION } from "#lib/site.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
@@ -115,11 +120,13 @@
 
   /** A board brought after the `#`: its tree, its place on the main line, what it is (for a notice), and the record
    *  whose moves the engine checks, else the start that the engine reads. */
-  interface Brought { board: KeptBoard; at: number; kind: "record" | "link" | "file"; record?: GameRecord }
+  interface Brought { board: KeptBoard; at: number; kind: "record" | "position" | "link" | "file"; record?: GameRecord }
   /** What a board brought counts as (Hedge School's design 17): an import by its source, or a load of saved work.
-   *  The address names the source (`via`): a tool's game or a pasted one from the import page. A record with none is
-   *  a link's. */
+   *  The address names the source (`via`): a tool's game or a pasted one from the import page, or the Import's paste.
+   *  A record or a position with none is a link's. The board editor's position and New's start are the site's own:
+   *  neither. */
   let imported: ImportSource | undefined, loaded: LoadSource | undefined;
+  const OWN: string[] = ["editor", "new"];
   /** Why the board kept here could not open, or null: openingNotice gives it. */
   let keptGone: string | null = null;
   /** Why a board brought could not open (refuse), or null: the board kept here opens in its place. */
@@ -135,18 +142,27 @@
     return null;
   }
   /** The board kept here (`kept`, from keptBoard), at its kept place, and a board brought after the `#`, which leaves
-   *  the address: a record's line, or a link's or a file's lines, once they are read. The engine checks it before it
+   *  the address: a record's line, a start alone (`position`), or a link's or a file's lines, once they are read. The engine checks it before it
    *  replaces the kept board (recordCheck.ts). A file's lines come with its network (`network`, which its address
    *  names: analysisFile.ts), and the board keeps it as its own. */
   async function chooseBoard(kept: KeptBoard | null, network: string | null): Promise<{ kept: KeptBoard | null; at: string[]; brought?: Brought }> {
     const at = readLocal(BOARD_AT_KEY), keptAt = at ? at.split(" ") : [];
     const p = new URLSearchParams(location.hash.slice(1)), text = p.get("record"), packed = p.get("packed");
-    if (text === null && packed === null) { startAnalytics(); return { kept, at: keptAt }; }
+    const position = p.get("position");
+    if (text === null && packed === null && position === null) { startAnalytics(); return { kept, at: keptAt }; }
     await replaceState("/analysis", {}); // async: the address changes only once it resolves
     startAnalytics();
-    const via = p.get("via");
-    imported = text === null ? undefined : isImportSource(via) ? via : "site_link";
-    loaded = text !== null ? undefined : via === "analysis_file" ? via : "analysis_share_link";
+    const via = p.get("via"), brings = text !== null || position !== null; // moves or a start, not saved work
+    imported = !brings || OWN.includes(via ?? "") ? undefined : isImportSource(via) ? via : "site_link";
+    loaded = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
+    if (text === null && position !== null) {
+      try {
+        return { kept, at: keptAt, brought: { board: boardOfLine([], boardStart(position, "the position")), at: 0, kind: "position" } };
+      } catch (e) {
+        refuse(errorText(e), "position");
+        return { kept, at: keptAt };
+      }
+    }
     if (text === null) {
       const kind = loaded === "analysis_file" ? "file" : "link";
       try {
@@ -170,13 +186,14 @@
    *  (`rules`). */
   function refuse(problem: string, kind: Brought["kind"], rules = false) {
     if (loaded) trackLoadFailed(loaded, rules ? "rejected" : kind === "file" ? "file" : "link");
-    if (imported) trackImportFailed("analysis", imported, rules ? "rejected" : kind === "record" ? "record" : "link");
-    refused = boardRefusal(kind === "record" ? "open" : "load", kind, problem);
+    if (imported) trackImportFailed("analysis", imported, rules ? "rejected" : kind === "link" ? "link" : "record");
+    refused = boardRefusal(kind === "record" || kind === "position" ? "open" : "load", kind, problem);
   }
   /** The opening's notice, once the board is chosen, in Hedge School's words and order: the notice of the board kept
    *  here that cannot open (keptGone), which names the new board in its place, then the refusal of a board brought
-   *  (refuse). A refusal alone says that the board kept here is on screen. A board brought (`replaced`: a link or an
-   *  analysis file) takes the place of a kept board that cannot open, and the notice then names no new board. */
+   *  (refuse). A refusal alone says that the board kept here is on screen. A board brought (`replaced`: a link, an
+   *  analysis file, New or the Import) takes the place of a kept board that cannot open, and the notice then names no
+   *  new board. */
   function openingNotice(replaced: boolean): string {
     const gone = keptGone ? keptBoardNotice(keptGone, replaced) : "";
     if (!refused) return gone;
@@ -211,9 +228,11 @@
           keptGone = keptProblem;
           kept = null;
         }
+        // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
+        // it", "this link: no game can reach its start".
         const broughtSetUp = setUpStart(b?.board.start);
         const problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
-          : broughtSetUp ? await startProblem(rules, broughtSetUp, "its start") : null;
+          : broughtSetUp ? await startProblem(rules, broughtSetUp, b.kind === "position" ? "it" : "its start") : null;
         if (b && problem) refuse(problem, b.kind, true);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);
@@ -246,6 +265,55 @@
     }
   });
   onDestroy(() => session.end());
+
+  /** The New menu's standard start of `size`: a board brought after the `#`, as on Hedge School. The page's opening asks
+   *  first where the board kept here has moves (Hedge School's design 21, item 5), and the board takes the place of a
+   *  kept board that cannot open, with the short notice (its design 24, item 15). */
+  function newBoard(size: number) {
+    importAddress(new URLSearchParams({ position: emptyBoard(size), via: "new" }));
+  }
+  /** The standard starts in the New menu, in the glossary's words for the sizes. */
+  const STARTS = TRAINED_SIZES.map(n => ({ size: `${n} × ${n}`, onselect: () => newBoard(n) }));
+
+  // The position on screen in TPS, which the board editor starts from (Lichess's editor starts from its board).
+  const onScreen = $derived.by(() => {
+    const p = game?.positionAt(current);
+    return p ? tpsOf(p) : null;
+  });
+  const editorHref = $derived(onScreen ? `/editor#${new URLSearchParams({ position: onScreen })}` : "/editor");
+  /** The size of the board on screen: a plain list of moves imported with no position and no size is of this size. */
+  const boardSize = $derived.by(() => {
+    const start = game?.startPosition, read = start ? readPosition(start) : null;
+    return read && typeof read !== "string" ? read.size : 5;
+  });
+
+  // The board's Import (Hedge School's design 21, item 5): a position in TPS, moves or both pasted, checked here by the
+  // engine's rules in a worker of their own, as an import is. Then they go after the `#`, and the page loads again, so
+  // that its opening checks them with the board's rules and asks before it replaces the analysis kept here. A record's
+  // `Komi` tag gives the board its komi, in the trained range of its size (game/komi.ts), which the reader checks.
+  let importing = $state(false);
+  async function importPasted(position: string, pasted: string) {
+    if (!pasted.trim()) {
+      let start: string;
+      try {
+        start = boardStart(position, "the position");
+      } catch (e) {
+        throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(e)}`);
+      }
+      const problem = setUpStart(start) ? await checkStart(start) : null;
+      if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
+      importAddress(new URLSearchParams({ position: start, via: "pasted_position" }));
+      return;
+    }
+    const read = readPasted(pasted, position || null, boardSize);
+    const { problem } = await checkRecord(read.record, "their start");
+    if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
+    importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
+  }
+  function importAddress(hash: URLSearchParams) {
+    history.replaceState(null, "", `/analysis#${hash}`);
+    location.reload();
+  }
 
   /** An analysis file loaded from the New menu: its results go to this browser's store, and its lines to the board's
    *  address, so that the page's opening reads them and asks before it replaces the board kept here. A review file
@@ -295,9 +363,10 @@
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
     {#snippet tools()}
-      <!-- New (Hedge School's design 21): an analysis file. The standard starts, the board editor and the Import come
-           with design 34's ticket 19. -->
-      <NewMenu site={SITE_NAME} onload={loadFile} />
+      <!-- New (Hedge School's design 21): the standard start of each trained size, the board editor from the position
+           on screen, a position or moves imported, or an analysis file. -->
+      <NewMenu site={SITE_NAME} editor={editorHref} starts={STARTS} onload={loadFile}
+               importer={{ open: () => (importing = true), hint: "A game record, finished or not, a list of moves, or a position in TPS." }} />
       <!-- Export: the link or the analysis file. -->
       <ExportMenu icon run={exportAs} items={EXPORTS} ontrack={trackExport} onfail={siteError} />
     {/snippet}
@@ -308,3 +377,8 @@
 
 <ReplaceAnalysis {question} />
 <ChooseNetwork choice={networkChoice} />
+
+<!-- The board's Import: a position in TPS, moves, or both pasted (Hedge School's design 21). An analysis file has its own
+     Load. The examples: the standard start of 6x6, and the first moves of a record made by hand. -->
+<ImportDialog bind:open={importing} editor={editorHref} positionExample="x6/x6/x6/x6/x6/x6 1 1"
+              movesExample={'[Size "6"]\n[Komi "2"]\n1. a1 f6\n2. c3 d4 …'} moveWord="moves" onimport={importPasted} />

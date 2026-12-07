@@ -1,0 +1,45 @@
+// Checks the moves pasted in the Analysis board's Import (paste.ts): a record or a plain list of moves, with a start
+// given apart in TPS or none. The records and positions are made by hand. Run: npm test.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readPasted } from "./paste.ts";
+import { startOf } from "./record.ts";
+
+const SET_UP = "x5/x5/x5/x5/1,2,x3 1 2"; // White's a1 and Black's b1, White to move at move 2
+
+test("a plain list of moves takes the size of the board on screen, or the size of the position given", () => {
+  const five = readPasted("a1 e5 c3", null, 5);
+  assert.deepEqual(five.record.moves, ["a1", "e5", "c3"]);
+  assert.equal(startOf(five.record.tags), "x5/x5/x5/x5/x5 1 1");
+  assert.equal(five.recordText, '[Size "5"]\na1 e5 c3');
+  const six = readPasted("a1 f6", "x6/x6/x6/x6/x6/x6 1 1", 5);
+  assert.equal(startOf(six.record.tags), "x6/x6/x6/x6/x6/x6 1 1");
+});
+
+test("moves from a set-up position given apart: the position goes in as the record's TPS tag", () => {
+  const read = readPasted("2. c3 d4", SET_UP, 6);
+  assert.equal(read.recordText, `[TPS "${SET_UP}"]\n2. c3 d4`);
+  assert.equal(startOf(read.record.tags), SET_UP);
+  assert.deepEqual(read.record.moves, ["c3", "d4"]);
+});
+
+test("a record keeps its own tags: its size, its start and its komi", () => {
+  const read = readPasted('[Size "6"]\n[Komi "2"]\n\n1. a1 f6 *', null, 5);
+  assert.equal(startOf(read.record.tags), "x6/x6/x6/x6/x6/x6 1 1");
+  assert.equal(read.record.komi, 2);
+  const tagged = readPasted(`[TPS "${SET_UP}"]\n\n2. c3 *`, SET_UP, 5);
+  assert.equal(startOf(tagged.record.tags), SET_UP);
+});
+
+test("a record whose start is not the position given is refused, and so is a size or a komi that the network does not learn", () => {
+  assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', SET_UP, 5), /the Size tag is not the size of the TPS tag's board \(5\)/);
+  assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', "x5/x5/x5/x5/x5 1 1", 5),
+                /the record's start is not the position that you gave/);
+  assert.throws(() => readPasted("a1 b2", "x4/x4/x4/x4 1 1", 5), /the board of the position is 4 × 4: the engine learned the sizes 5 × 5 and 6 × 6 only/);
+  assert.throws(() => readPasted('[Size "5"]\n[Komi "4"]\n\n1. a1 e5', null, 5), /komi/i);
+  assert.throws(() => readPasted("x5/x5", null, 5), /x5/);
+});
+
+test("a move that the notation does not read says where it is in the pasted text", () => {
+  assert.throws(() => readPasted("a1 e5\nc3 zz9", null, 5), /\(line 2, column 4\)\.$/);
+});

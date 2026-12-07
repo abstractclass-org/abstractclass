@@ -3,13 +3,15 @@
   // standard start, a position set up in the board editor, a position or moves imported, or an analysis file loaded
   // (Hedge School's design 22's words). Each replaces the analysis kept here, after the board asks. A site leaves out
   // the ways it does not have yet: `onstart`, the standard start, `editor`, the board editor's address, and
-  // `importer`, the Import's dialog and the line that says what it takes. `site` names the site whose files the board loads. Its button is an icon, as
-  // Export's beside it, so that the step bar's tools fit beside the steps on a phone (Hedge School's design 06, item 4).
+  // `importer`, the Import's dialog and the line that says what it takes. A game of several board sizes (Tak) gives
+  // `starts` in place of `onstart`: the standard start of each size, by its name. `site` names the site whose files the
+  // board loads. Its button is an icon, as Export's beside it, so that the step bar's tools fit beside the steps on a
+  // phone (Hedge School's design 06, item 4).
   import { DropdownMenu } from "bits-ui";
   import Icon from "@abstractclass/site/Icon.svelte";
-  let { site, editor, onstart, importer, onload }:
-    { site: string; editor?: string; onstart?: () => void; importer?: { open: () => void; hint: string };
-      onload: (file: File) => void } = $props();
+  let { site, editor, onstart, starts = [], importer, onload }:
+    { site: string; editor?: string; onstart?: () => void; starts?: { size: string; onselect: () => void }[];
+      importer?: { open: () => void; hint: string }; onload: (file: File) => void } = $props();
 
   let fileInput = $state<HTMLInputElement>();
 </script>
@@ -25,6 +27,11 @@
           Standard start<span class="block text-xs text-muted">A new analysis from the game's start.</span>
         </DropdownMenu.Item>
       {/if}
+      {#each starts as { size, onselect } (size)}
+        <DropdownMenu.Item class="menu-item" onSelect={onselect}>
+          Standard start, {size}<span class="block text-xs text-muted">A new analysis from the empty board of {size}.</span>
+        </DropdownMenu.Item>
+      {/each}
       {#if editor}
         <DropdownMenu.Item class="menu-item" onSelect={() => location.assign(editor)}>
           Board editor<span class="block text-xs text-muted">Set up a position, from the one on screen.</span>

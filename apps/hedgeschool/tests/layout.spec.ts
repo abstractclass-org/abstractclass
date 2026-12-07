@@ -16,8 +16,9 @@
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
-// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, and one its Analysis board. One
-// sweeps Mistak's threat, on a review snapshot and on the Analysis board. Three check the site's menu open on a narrow
+// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, one its Analysis board, and one
+// its board editor with a position that no game reaches. One sweeps Mistak's threat, on a review snapshot and on the
+// Analysis board. Three check the site's menu open on a narrow
 // window, on each site. Three check the Support Us dialog, on each site, in a wide window and on a phone. Six check the header's "Early Access" link, on each site in each
 // theme. Two check Cyanotype's Practice (CYANOTYPE_BASE_URL): its page, and a game in progress when the site has its
 // practice bot. Four check that a practice game's and a review's one column agree with themselves between 799 and
@@ -257,7 +258,7 @@ function monoSettings(page: Page) {
 // columns keep their width of 0.6 em a character. Fira Code's ligatures keep that width, so the settings show them,
 // not the width. The pages: each site's Notation page and editor, whose position field is in Fira Code.
 // Cyanotype's test runs when CYANOTYPE_BASE_URL gives its running preview, and Mistak's when MISTAK_BASE_URL gives its
-// (in CI, playwright.config.ts requires both). Mistak's page is its Notation page: it has no editor yet.
+// (in CI, playwright.config.ts requires both).
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
 /** Why a case of a site skips: no address of its preview. Hedge School's preview is always there (BASE_URL). */
@@ -267,7 +268,7 @@ const NO_PREVIEW: Record<string, string> = {
 for (const [site, urls] of Object.entries({
   "Hedge School": ["/notation", "/editor"],
   "Cyanotype": CYANOTYPE ? [new URL("/notation", CYANOTYPE).href, new URL("/editor", CYANOTYPE).href] : [],
-  "Mistak": MISTAK ? [new URL("/notation", MISTAK).href] : [],
+  "Mistak": MISTAK ? [new URL("/notation", MISTAK).href, new URL("/editor", MISTAK).href] : [],
 })) {
   test(`the monospaced font draws no ligatures on ${site}`, async ({ page }) => {
     test.skip(!urls.length, NO_PREVIEW[site]);
@@ -485,6 +486,17 @@ test("layout of Mistak's Analysis board", async ({ page }) => {
   await page.goto(new URL("/analysis", MISTAK).href);
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   expect(await sweep(page, "Mistak's Analysis board")).toBe("");
+});
+// Mistak's board editor (its design 34, "The board editor"), the engine's rules in its own worker: a 6x6 position made by
+// hand, with tall stacks, a wall and capstones, that no game reaches. The panel lists the engine's two long reasons,
+// and the board marks the six squares that they name. The board is beside the panel on a computer and above it on a
+// phone. The editor at 320 pixels is in mistak-editor.spec.ts.
+test("layout of Mistak's board editor", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  const position = "x6/x6/x2,2C,x3/x2,1C,x3/x,2S,x4/2,1,1212121,x3 1 5";
+  await page.goto(new URL(`/editor#${new URLSearchParams({ position })}`, MISTAK).href);
+  await expect(page.getByText("No game reaches this position:")).toBeVisible({ timeout: 120_000 });
+  expect(await sweep(page, "Mistak's /editor")).toBe("");
 });
 // Mistak's threat (its design 34, "The threat"), the engine off. A review snapshot of the test game with the threat that
 // its file stores after the game's first 4 plies, the threat on: the header's switch, the second row ("If White skips

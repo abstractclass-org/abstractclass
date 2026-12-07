@@ -2,7 +2,8 @@
   // Tak's board (docs/design/34-tak-site.md, "The board"), drawn from a position: the squares with their files and ranks,
   // and each square's stack (pieces.ts). It has no rules: with `onsquare`, it tells the page of each click on a square
   // (a pointer's, or Enter or Space on the square with the focus), and the page's input (takInput.svelte.ts) decides
-  // what it does. The right button is the player's notes' (the review's board). The page gives the position as the
+  // what it does. The right button is the player's notes' (the review's board), or with `onremove` the board editor's:
+  // it takes the top piece off the square. The page gives the position as the
   // move begun shows it (the pieces dropped so far on their squares), the carried pieces (`lifted`: the board draws
   // them over their square, as PTN Ninja does), the squares that the next click can go to (`targets`) and the square
   // of the move begun (`chosen`). The board is one stop of the Tab key, and the arrow keys, Home and
@@ -24,6 +25,9 @@
     onpoint?: (square: number | null) => void;
     /** A click on a square: `touch` when a finger made it. Without it, the board takes no click. */
     onsquare?: (square: number, touch: boolean) => void;
+    /** A click with the right button on a square (the board editor's): the browser's menu does not open. A finger's
+     *  long press opens no menu and removes nothing: the editor's Take off tool does that on a touch screen. */
+    onremove?: (square: number) => void;
     targets?: readonly number[];
     chosen?: number | null;
     /** The carried pieces: the square that they are over, and how many of its top pieces they are. */
@@ -34,7 +38,7 @@
      *  around the board. */
     balanced?: boolean;
   }
-  let { position, turned = false, onpoint, onsquare, targets = [], chosen = null, lifted = null, fill = false,
+  let { position, turned = false, onpoint, onsquare, onremove, targets = [], chosen = null, lifted = null, fill = false,
         overlay, balanced = false }: Props =
     $props();
   const marked = $derived(new Set(targets));
@@ -106,6 +110,7 @@
              transform="translate({column * 100} {row * 100})"
              onkeydown={ev => onkeydown(ev, square)}
              onclick={() => onsquare?.(square, pointer === "touch")}
+             oncontextmenu={ev => { if (onremove) { ev.preventDefault(); if (pointer !== "touch") onremove(square); } }}
              onpointerenter={ev => { if (ev.pointerType === "mouse") point({ hovered: square }); }}
              onpointerdown={ev => { pointer = ev.pointerType; point({ held: square }); }}
              onmousedown={ev => ev.preventDefault()}
