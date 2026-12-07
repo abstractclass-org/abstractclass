@@ -2,7 +2,9 @@
 # and the browser tests in Chromium on Linux (the spec files in tests/, such as the layout sweep and the practice games'
 # consent across tabs), in two parts. Beside them, the layout sweep in Chromium on Windows, and the load notice's cases
 # in WebKit on Linux. On a production build with the practice games' storage on, so that the consent banner shows on
-# every page, and the practice games' test runs.
+# every page, and the practice games' test runs. On Windows, a case that the runner's socket fault failed
+# (net::ERR_NO_BUFFER_SPACE) gets one rerun in the same job (scripts/fault-rerun.mjs, the comment of the job
+# test-windows).
 # Each job also serves Cyanotype's build (CYANOTYPE_BASE_URL), with its engine's release files, for the tests that open
 # a Cyanotype page, and Mistak's build (MISTAK_BASE_URL), for the tests that open a Mistak page. A run with either
 # address empty stops (apps/hedgeschool/playwright.config.ts). A release takes only
@@ -272,11 +274,27 @@ jobs:
       # Bash, not the default PowerShell, for the commands of the Linux job: the previews in the background, the waits.
       # Cyanotype's preview and CYANOTYPE_BASE_URL, and Mistak's preview and MISTAK_BASE_URL, as on Linux, so that the
       # layout sweep runs on both sites' pages too, with Windows' fonts and rendering.
+      #
+      # The rerun of a machine fault (abscls-ch8v.1). On this runner, a page's request for a chunk of the site's code
+      # sometimes fails with net::ERR_NO_BUFFER_SPACE (Windows' WSAENOBUFS, no socket buffer space). The page then shows
+      # "Part of this page did not load", and the case fails. It failed this job in 2 of dev's 9 runs from b9b8d8c7 to
+      # 78ee8aa3, each time one case, which passed on the job's rerun of about 33 minutes. When the sweep fails,
+      # scripts/fault-rerun.mjs reads its JSON report and each failed case's page log (tests/page-log.ts). When each
+      # failed case has the fault, it reruns the failed cases once (Playwright's --last-failed), in this step, on the
+      # same builds and previews. The job passes only when each of them passes on the rerun. A failure with no fault, a
+      # rerun that fails again, or more than 3 failed cases fail the job, with no rerun or after it. Not the whole
+      # spec file: the sweep is one file, which takes 30 of the job's 31 to 34 minutes. The longest case, "layout of a
+      # review", took 2.9 to 3.4 minutes, and a rerun of the 3 longest takes about 7, inside the limit of 45. The
+      # script's summary, in the job's summary, names each first failure with its fault, then the rerun's result. The
+      # Linux parts take no rerun: no run there showed the fault, which is a Windows socket error. A step there would
+      # be code that never runs, beside the part "other", which can come near its limit (the time comment above).
       - name: The layout sweep, in Chromium on Windows
+        id: sweep
         shell: bash
         env:
           CYANOTYPE_BASE_URL: http://127.0.0.1:4174
           MISTAK_BASE_URL: http://127.0.0.1:4175
+          PLAYWRIGHT_JSON_OUTPUT_FILE: layout-report.json
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
           npm run preview --workspace=cyanotype -- --host 127.0.0.1 --port 4174 --strictPort &
@@ -284,11 +302,18 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4174/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
-          npx playwright test tests/layout.spec.ts --project=chromium
+          # The config's reporters, and the JSON report for the rerun's script.
+          sweep="npx playwright test tests/layout.spec.ts --project=chromium --reporter=list,json,./tests/page-log-reporter.ts"
+          $sweep || node ../../scripts/fault-rerun.mjs layout-report.json -- $sweep
 
-      - if: failure()
+      # The failures' screenshots, page logs and JSON reports, for a week: after a failed job, and after a pass on the
+      # rerun, whose first failures are in test-results-first.
+      - if: failure() || steps.sweep.outputs.rerun == 'passed'
         uses: actions/upload-artifact@v7
         with:
           name: layout-sweep-windows
-          path: apps/hedgeschool/test-results/
+          path: |
+            apps/hedgeschool/test-results/
+            apps/hedgeschool/test-results-first/
+            apps/hedgeschool/layout-report*.json
           retention-days: 7
