@@ -9,6 +9,8 @@ import { MAX_RERUN, plan, rerunResult } from "./fault-rerun.mjs";
 const script = join(import.meta.dirname, "fault-rerun.mjs");
 const FAULT = "0.1 s  request failed: GET http://127.0.0.1:4175/_app/immutable/chunks/BUuhafmE.js: net::ERR_NO_BUFFER_SPACE";
 const OTHER = "2.0 s  page error: TypeError: x is undefined";
+/** The page log of mistak-review-early.spec.ts:92 in a site-suite run (abscls-ch8v.1): no free ephemeral port. */
+const IN_USE = "0.8 s  request failed: GET http://127.0.0.1:4244/_app/immutable/chunks/iH3qAA2z.js: net::ERR_ADDRESS_IN_USE";
 
 /** A case of a Playwright JSON report, with its page log at `log` when it has one. */
 const spec = (title, line, status, log) => ({
@@ -18,7 +20,7 @@ const spec = (title, line, status, log) => ({
 /** A report of layout.spec.ts with these cases. */
 const report = (...specs) => ({ suites: [{ title: "layout.spec.ts", file: "layout.spec.ts", specs }], errors: [] });
 /** Page logs by path. */
-const logs = { "faulted.txt": FAULT, "other.txt": OTHER };
+const logs = { "faulted.txt": FAULT, "other.txt": OTHER, "in-use.txt": IN_USE };
 const read = path => {
   if (!(path in logs)) throw new Error(`no file ${path}`);
   return logs[path];
@@ -30,6 +32,13 @@ test("a report whose one failure has a machine fault in its page log gets a reru
   assert.equal(p.rerun, true);
   assert.deepEqual(p.failures, [{ file: "layout.spec.ts", line: 848, title: "layout of a review",
     fault: "net::ERR_NO_BUFFER_SPACE at GET http://127.0.0.1:4175/_app/immutable/chunks/BUuhafmE.js" }]);
+});
+
+test("a failure whose page log has ERR_ADDRESS_IN_USE has a machine fault, and gets a rerun", () => {
+  const p = plan(report(spec("a review file chosen before the page's code runs", 92, "unexpected", "in-use.txt")), read);
+  assert.equal(p.rerun, true);
+  assert.equal(p.failures[0].fault,
+    "net::ERR_ADDRESS_IN_USE at GET http://127.0.0.1:4244/_app/immutable/chunks/iH3qAA2z.js");
 });
 
 test("a report whose failure has no machine fault gets no rerun", () => {

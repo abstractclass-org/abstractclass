@@ -20,9 +20,12 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 
-/** A machine fault in a page log: a request that failed on the machine's sockets, not on the site. The same as
- *  scripts/site_suite.py's MACHINE_FAULT in the planning repository. */
-export const MACHINE_FAULT = /request failed: (\S+ \S+): net::(ERR_NO_BUFFER_SPACE|ERR_NETWORK_CHANGED)\b/;
+/** A machine fault in a page log: a request that failed on the machine's sockets, not on the site. ERR_NO_BUFFER_SPACE
+ *  is Windows' WSAENOBUFS (no socket buffer space). ERR_ADDRESS_IN_USE on a loopback request is Windows'
+ *  WSAEADDRINUSE (no free ephemeral port): a site-suite run had it in a chunk's request (abscls-ch8v.1). The same as
+ *  scripts/site_suite.py's MACHINE_FAULT in the planning repository, which takes ERR_ADDRESS_IN_USE in abscls-ch8v.2. */
+export const MACHINE_FAULT =
+  /request failed: (\S+ \S+): net::(ERR_NO_BUFFER_SPACE|ERR_NETWORK_CHANGED|ERR_ADDRESS_IN_USE)\b/;
 
 /** The most failed cases that the rerun takes. On Windows the sweep's longest case ("layout of a review") took 2.9 to
  *  3.4 minutes, and the next ones about 1.3. So a rerun of three cases takes about 6 to 7 minutes, and the job (31 to
