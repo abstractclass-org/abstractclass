@@ -84,7 +84,9 @@ for (const judge of ["edge", "turn"] as const) {
     // colours: the site follows the system's theme while the player has chosen none
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      // The page's code changes the theme on the media query's event: under load it took more than the 5 s of
+      // expect's default (abscls-vsnc). The map is read only after the change.
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: 60_000 });
       const marks = legend(page).locator("span:has(svg)");
       await expect(marks).toHaveCount(2);
       for (const [i, kind] of (["fall", "rise"] as const).entries())
