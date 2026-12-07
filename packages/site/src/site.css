@@ -121,6 +121,11 @@
   @media print {
     html, body { height: auto; overflow: visible; }
   }
+  /* The room for the corner card (CornerCard.svelte, the consent banner), at the end of the page's area while the card
+     shows: as tall as the part of the window that the card covers (--corner-card). So the page's last line can scroll
+     above the card, in the area on a screen with a mouse and in the document on a touch screen. The page's own margin
+     below its last line stays as the gap. Without the card the room is 0. */
+  #page::after { content: ""; display: block; height: var(--corner-card, 0px); }
   body {
     background: var(--bg);
     color: var(--text);
