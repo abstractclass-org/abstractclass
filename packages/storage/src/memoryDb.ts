@@ -4,13 +4,14 @@
 // after their requests: in a timer, or in `later` (a microtask, for a test that mocks the timers). It counts the reads
 // of a store's keys, so that a test can tell a read of some keys from a read of every key, and it lists the keys
 // written. A test can hold the writes: their transactions complete, or fail and keep nothing, when it releases them.
+// It can make the store full: each write then fails as the browser's does when the site's quota is used up.
 // Call it before the first read or write: db.ts opens the store once. A cursor's steps answer in microtasks: a test of
 // dbEntriesWhere takes the default timer, so that its transaction completes after them.
 
 export function memoryDb(later: (step: () => void) => void = step => setTimeout(step)) {
   const stores = new Map<string, Map<IDBValidKey, unknown>>(), written = new Map<string, IDBValidKey[]>();
   const held: ((ok: boolean) => void)[] = [];
-  let scans = 0, holding = false;
+  let scans = 0, holding = false, isFull = false;
   /** A request that answers its `onsuccess` in a microtask, when the caller sets one. Every request but a cursor's
    *  answers so, in the order the requests were made, as IndexedDB's do (dbReadThenDelete reads in that order). */
   const answered = <R extends object>(req: R): R & { onsuccess?: () => void } => {
@@ -58,12 +59,14 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
         },
       };
     };
-    const tx: { objectStore: typeof objectStore; oncomplete?: () => void; onerror?: () => void } = { objectStore };
-    const end = (ok: boolean) => later(() => {
-      if (!ok) undo.reverse().forEach(u => u());
+    const tx: { objectStore: typeof objectStore; oncomplete?: () => void; onerror?: () => void; error: DOMException | null } =
+      { objectStore, error: null };
+    const end = (ok: boolean, error: DOMException | null = null) => later(() => {
+      if (!ok) { undo.reverse().forEach(u => u()); tx.error = error; }
       (ok ? tx.oncomplete : tx.onerror)?.();
     });
-    if (holding && mode === "readwrite") held.push(end); else end(true);
+    if (isFull && mode === "readwrite") end(false, new DOMException("The quota has been exceeded.", "QuotaExceededError"));
+    else if (holding && mode === "readwrite") held.push(end); else end(true);
     return tx;
   };
   globalThis.indexedDB = {
@@ -81,5 +84,8 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
     hold() { holding = true; },
     /** Completes the held writes, or fails them (`ok` false), and completes the later ones at once. */
     release(ok = true) { holding = false; for (const end of held.splice(0)) end(ok); },
+    /** Makes the store full from now on, or no longer full (`on` false): a write fails and keeps nothing, with the
+     *  browser's error for a full store (QuotaExceededError). */
+    full(on = true) { isFull = on; },
   };
 }

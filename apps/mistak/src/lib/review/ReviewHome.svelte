@@ -18,7 +18,8 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { loadReviewTabFile } from "@abstractclass/analysis/files.ts";
+  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
+  import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { keepChecked } from "#lib/game/import.ts";
@@ -42,6 +43,7 @@
 
   const EXAMPLE = '[Size "6"]\n[Komi "2"]\n1. a1 f6\n2. c3 d4 …';
   let text = $state(""), problem = $state(""), busy = $state(false);
+  let notKept = $state<StoreFailure | null>(null); // why the browser did not keep the pasted game, when its store failed
   let games = $state.raw<{ game: StoredGame; record: GameRecord }[]>([]); // raw: replaced, never changed in place
   let lastId = $state<string | null>(null);
   const last = $derived(games.find(g => g.game.id === lastId) ?? null); // the game reviewed last, when it is still kept
@@ -95,6 +97,7 @@
     event.preventDefault();
     if (busy) return;
     problem = "";
+    notKept = null;
     busy = true;
     const sent = way;
     let brought: Brought;
@@ -111,6 +114,7 @@
       id = await keepChecked(brought.text, brought.game, await checkRecord(brought.game));
     } catch (e) {
       problem = errorText(e);
+      notKept = keepFailure(e);
       trackImportFailed("review", pastedSource(sent), "rejected");
       return;
     } finally {
@@ -122,7 +126,7 @@
 
   // Files (Hedge School's designs 13 and 21), chosen or dropped on the page: a review file is kept and reviewed, and an
   // analysis file goes to the Analysis board, its results kept here.
-  let fileProblem = $state("");
+  let fileProblem = $state.raw<TabFileProblem | null>(null);
   let loadingFile = $state(false);
   let dragging = $state(false);
   let fileInput = $state<HTMLInputElement>();
@@ -136,7 +140,7 @@
 
   async function loadFile(file: File | undefined) {
     if (!file) return;
-    fileProblem = "";
+    fileProblem = null;
     loadingFile = true;
     fileProblem = (await loadReviewTabFile(file, SITE_NAME, fileKind, {
       open: async text => openAnalysisFile(text, await manifestLoad, networkChoice.ask),
@@ -147,7 +151,7 @@
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
       failed: source => trackLoadFailed(source, "file"),
-    })) ?? "";
+    }));
     loadingFile = false;
   }
 
@@ -213,7 +217,9 @@
                 aria-describedby="game-hint" aria-invalid={problem !== ""}
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--blunder) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={EXAMPLE}></textarea>
-      {#if problem}<p class="mt-1.5 text-sm font-medium [overflow-wrap:anywhere]" role="alert">{problem}</p>{/if}
+      {#if problem}<p class="mt-1.5 text-sm font-medium [overflow-wrap:anywhere]" role="alert">{problem}</p>
+        <!-- The line that helps after a game that the browser did not keep (KEEP_HELP): strict Simplified Technical English. -->
+        {#if notKept}<p class="mt-1 text-sm">{KEEP_HELP[notKept]}</p>{/if}{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!text.trim() || busy}>{busy ? (asks ? "Getting the game…" : "Checking…") : "Review"}</button>
         <span id="game-hint" class="flex-1 min-w-56 text-xs text-muted">Paste a link to a finished game on playtak.com, a
@@ -235,7 +241,8 @@
         from a different browser. You can also drop the file on this page. The review opens immediately, with the results
         of the engine in the file.</span>
     </div>
-    {#if fileProblem}<p class="mt-1.5 text-sm font-medium" role="alert">{fileProblem}</p>{/if}
+    {#if fileProblem}<p class="mt-1.5 text-sm font-medium" role="alert">{fileProblem.text}</p>
+      {#if fileProblem.notKept}<p class="mt-1 text-sm">{KEEP_HELP[fileProblem.notKept]}</p>{/if}{/if}
   </section>
 
   <GameList games={rows} {kept} site={SITE_NAME} ondelete={removeGame}

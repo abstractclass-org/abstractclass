@@ -5,6 +5,7 @@
 // here too (flatteningMarksStep), at the earlier review's depth.
 import type { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
 import * as shared from "@abstractclass/analysis/storedReview.ts";
+import { cannotReview } from "@abstractclass/engine/errors.ts";
 import { moveLabel, type GameRecord } from "../game/record.ts";
 import { SITE_NAME } from "../site.ts";
 import type { Tak } from "./tak.ts";
@@ -15,7 +16,7 @@ import type { Tak } from "./tak.ts";
 export const flatteningMarksStep = (record: GameRecord): shared.StoredStep<Tak> => async g => {
   const wrong = record.marked.findIndex((marked, i) => marked && !g.played[i]?.flattened);
   return wrong < 0 ? null
-    : `${SITE_NAME} cannot review this game: move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall.`;
+    : cannotReview(SITE_NAME, `move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
 };
 
 /** Starts the review of `g`'s game, whose record is `record`, at the review depth `visits`: the engine's rules

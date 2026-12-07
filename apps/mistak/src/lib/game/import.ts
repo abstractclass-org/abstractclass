@@ -5,13 +5,12 @@
 // that the review refuses. The Review tab's paste, a review file and a shared review's page (review/SharedArrival.svelte)
 // come here (importRecord), and so does the import page's review, with the check that the page ran already
 // (keepChecked). Each shows the outcome.
-import { errorSentence } from "@abstractclass/engine/errors.ts";
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { mergeBranches, type KeptBranches } from "@abstractclass/analysis/kept.ts";
+import { cannotReview } from "@abstractclass/engine/errors.ts";
+import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
 import { bringRecord } from "../import/ways.ts";
 import { markFlattenings, type GameRecord } from "./record.ts";
 import { sharedRecord, type SharedReview } from "./share.ts";
-import { saveGame, setGameSettings } from "./store.ts";
+import { keepGame } from "./store.ts";
 import { checkRecord, type Checked } from "../review/recordCheck.ts";
 import { SITE_NAME } from "../site.ts";
 
@@ -31,23 +30,14 @@ export async function importRecord(text: string, check: RecordCheck = checkRecor
  *  tab's, which checked their game before, so that the rules check it once. Returns the game's id, or throws as
  *  importRecord. */
 export async function keepChecked(text: string, record: GameRecord, { problem, flattens }: Checked): Promise<string> {
-  if (problem) throw new Error(`${SITE_NAME} cannot review this game: ${errorSentence(problem)}`);
-  // The record is kept with a mark on every move that flattens a wall, as the notation writes it.
-  const { id, kept } = await saveGame(markFlattenings(text, record, flattens), record);
-  if (!kept) throw new Error("This browser does not let the site keep games (a private window, or blocked site data).");
-  return id;
+  if (problem) throw new Error(cannotReview(SITE_NAME, problem));
+  // The record is kept with a mark on every move that flattens a wall, as the notation writes it. A browser that does
+  // not keep it throws why (keepGame, @abstractclass/analysis/games.ts).
+  return keepGame(markFlattenings(text, record, flattens), record);
 }
 
-/** Keeps a shared review's game and variations in this browser, beside the variations it may have already, and the
- *  sender's network and depth with the game (`network`: this site's id of the sender's network, null when it has no
- *  such network), as Hedge School's importShare does. Its review is not in the link: the review page searches again.
- *  Returns the game's id. */
-export async function importShare(shared: SharedReview, network: string | null,
-                                  check: RecordCheck = checkRecord): Promise<string> {
-  const id = await importRecord(sharedRecord(shared), check);
-  if (shared.branches.length)
-    await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
-                                                   { version: 2, nodes: shared.branches }));
-  if (network) await setGameSettings(id, { network, visits: shared.visits });
-  return id;
-}
+/** Keeps a shared review's game, imported as a record is, with the sender's variations, network and depth: the shared
+ *  steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network, null when
+ *  it has no such network. Returns the game's id. */
+export const importShare = (shared: SharedReview, network: string | null, check: RecordCheck = checkRecord) =>
+  keepShare(shared, network, () => importRecord(sharedRecord(shared), check));

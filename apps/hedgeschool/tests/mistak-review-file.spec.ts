@@ -263,7 +263,7 @@ test.describe("Mistak's review file, as a pasted record", () => {
     for (const store of Object.values(STORES)) expect(await stored(page, store), store).toEqual([]);
   });
 
-  test("a review file in a browser that cannot keep games: the page says so, in the paste's words", async ({ page }) => {
+  test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
     // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
     await page.addInitScript(() => {
       IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
@@ -273,6 +273,10 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await expect(page.getByRole("alert")).toHaveText("Mistak could not load this file: This browser does not let the "
                                                      + "site keep games (a private window, or blocked site data).",
                                                      { timeout: 60_000 });
+    // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, KEEP_HELP)
+    await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
+      "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
+      + "Then try again.");
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   });
 });

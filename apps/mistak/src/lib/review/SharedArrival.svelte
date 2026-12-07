@@ -10,6 +10,7 @@
   import { onMount } from "svelte";
   import { loadManifest, sameSearch } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
   import { openReview } from "@abstractclass/import/openReview.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
   import { playerNames } from "#lib/game/record.ts";
@@ -27,7 +28,7 @@
   // it), and whether the site's engine is the sender's. A failure says what went wrong, in a whole sentence.
   type Here = { network: string | null; sameEngine: boolean };
   let phase = $state.raw<{ at: "reading" } | { at: "share"; shared: SharedReview; here: Here } | { at: "keeping" }
-    | { at: "failed"; message: string }>({ at: "reading" });
+    | { at: "failed"; message: string; notKept?: StoreFailure | null }>({ at: "reading" });
 
   onMount(async () => {
     try {
@@ -50,7 +51,7 @@
       trackLoad("review_share_link", shared.moves.length, { with_branches: shared.branches.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", message: errorText(e) };
+      phase = { at: "failed", message: errorText(e), notKept: keepFailure(e) };
       trackLoadFailed("review_share_link", "rejected");
     }
   }
@@ -69,7 +70,10 @@
                  onreview={() => review(shared, here)} />
   {:else}
     <p class="text-blunder" role="alert">{phase.message}</p>
-    <p>You can paste a game in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from
-      playtak.com with the <a href="/tools">tools</a>.</p>
+    <!-- After a game that the browser did not keep, the line that helps (KEEP_HELP): the paste and the tools keep games in
+         the same store. Text that a player follows, in strict Simplified Technical English. -->
+    {#if phase.notKept}<p>{KEEP_HELP[phase.notKept]}</p>
+    {:else}<p>You can paste a game's PTN in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from
+      playtak.com with the <a href="/tools">tools</a>.</p>{/if}
   {/if}
 </main>

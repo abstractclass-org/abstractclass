@@ -3,12 +3,47 @@
 // server can import it as it is. Each site gives its record's reader, a game's id from its record and the local key of
 // its last review (gameStore): Hedge School's src/lib/game/store.ts and Cyanotype's. The id covers what makes the game
 // (its moves, a set-up start, a komi), so the same game imported twice is one game. A game keeps the mark of its
-// deepest review that ran to its end, and the review settings it came with (Hedge School's designs 09 and 13).
-import { STORES, dbDelete, dbEntries, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+// deepest review that ran to its end, and the review settings it came with (Hedge School's designs 09 and 13). Each
+// site's import keeps a game here (keepGame), and a game that the browser does not keep throws why (NotKept), in the
+// same words on each site, so that its page can show the line that helps (KEEP_HELP).
+import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, type StoreFailure } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { modelOf, moduleOf, searchModules, type Manifest } from "@abstractclass/engine/client.ts";
 import { makeEarlierRemovalDue } from "./cache.ts";
+import { mergeBranches, type KeptBranches } from "./kept.ts";
+import type { SharedReview } from "./share.ts";
+
+export type { StoreFailure } from "@abstractclass/storage/db.ts";
+
+/** Why the browser did not keep a game, as the import's pages say it after "… could not import the game:". Text that a
+ *  player follows: strict Simplified Technical English. */
+const NOT_KEPT_TEXT: Record<StoreFailure, string> = {
+  full: "This browser's storage for the site is full.",
+  blocked: "This browser does not let the site keep games (a private window, or blocked site data).",
+};
+
+/** The line that helps after a game that the browser did not keep: each import page shows it after the failure, in
+ *  place of its line that offers the paste, because the paste keeps the game in the same store. */
+export const KEEP_HELP: Record<StoreFailure, string> = {
+  full: "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.",
+  blocked: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep "
+    + "data. Then try again.",
+};
+
+/** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. */
+export class NotKept extends Error {
+  readonly storeFailure: StoreFailure;
+  constructor(storeFailure: StoreFailure) {
+    super(NOT_KEPT_TEXT[storeFailure]);
+    this.storeFailure = storeFailure;
+    this.name = "NotKept";
+  }
+}
+
+/** Why the browser did not keep a game, when `e` is a NotKept error, else null (the record was refused, or another
+ *  step failed): the page then shows KEEP_HELP's line for it. */
+export const keepFailure = (e: unknown): StoreFailure | null => (e instanceof NotKept ? e.storeFailure : null);
 
 export interface StoredGame {
   version: 1;
@@ -129,19 +164,32 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
         return [{ game, record, start: site.start(record) ?? null }];
       } catch { return []; }
     });
+  /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is. */
+  async function save(text: string, record: R): Promise<{ id: string; failure: StoreFailure | null }> {
+    const id = await site.id(record);
+    const existing = await dbGet<StoredGame>(STORES.games, id);
+    if (existing) return { id, failure: null };
+    const game: StoredGame = { version: 1, id, record: text, added: new Date().toISOString() };
+    const failure = await dbKeep(STORES.games, id, game);
+    if (!failure) void keepStorage(); // the player now has something to lose
+    return { id, failure };
+  }
   return {
     lastReview, rememberReview, readGames,
 
-    /** Saves a game. Returns its id, and whether the browser kept it (storage can be blocked). A game kept already
-     *  stays as it is. */
+    /** Saves a game. Returns its id, and whether the browser kept it (storage can be blocked or full). A game kept
+     *  already stays as it is. */
     async saveGame(text: string, record: R): Promise<{ id: string; kept: boolean }> {
-      const id = await site.id(record);
-      const existing = await dbGet<StoredGame>(STORES.games, id);
-      if (existing) return { id, kept: true };
-      const game: StoredGame = { version: 1, id, record: text, added: new Date().toISOString() };
-      const kept = await dbPut(STORES.games, id, game);
-      if (kept) void keepStorage(); // the player now has something to lose
-      return { id, kept };
+      const { id, failure } = await save(text, record);
+      return { id, kept: !failure };
+    },
+
+    /** Keeps an imported game, as saveGame does. Returns its id, or throws a NotKept error that says why the browser
+     *  did not keep it: each site's import (game/import.ts) keeps its games here. */
+    async keepGame(text: string, record: R): Promise<string> {
+      const { id, failure } = await save(text, record);
+      if (failure) throw new NotKept(failure);
+      return id;
     },
 
     async loadGame(id: string): Promise<{ game: StoredGame; record: R } | undefined> {
@@ -165,4 +213,17 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
       makeEarlierRemovalDue();
     },
   };
+}
+
+/** Keeps a shared review's game in this browser (`keep`: the site's import of the link's game, which returns its id),
+ *  with the sender's variations beside the variations that the game may have already (mergeBranches), and the sender's
+ *  network and depth with the game (`network`: this site's id of the sender's network, null when it has no such
+ *  network). The review is not in the link: the review page searches again. Returns the game's id. */
+export async function importShare(shared: SharedReview, network: string | null, keep: () => Promise<string>): Promise<string> {
+  const id = await keep();
+  if (shared.branches.length)
+    await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
+                                                   { version: 2, nodes: shared.branches }));
+  if (network) await setGameSettings(id, { network, visits: shared.visits });
+  return id;
 }

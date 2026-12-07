@@ -381,7 +381,7 @@
 {:else if failure}
   <div class={MESSAGE}>
     <p class="text-blunder [overflow-wrap:anywhere]" role="alert">{failure}</p>
-    {#if !kept}<p class="mt-2">You can paste a game in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
+    {#if !kept}<p class="mt-2">You can paste a game's PTN in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
   </div>
 {:else if !shown}
   {#if shown === undefined}<p class="{MESSAGE} text-muted hidden review-game:block">Reading the game with the engine's rules…</p>{/if}

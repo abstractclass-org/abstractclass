@@ -494,9 +494,12 @@ edit in the same commit), so their changes still apply.
   `src/lib/review/storedReview.ts` and `exportText.ts` give their parts.
 - `packages/analysis/src/games.ts`: the store of the player's games (Hedge School's designs 11 and 22), with each
   site's record's reader, a game's id and the key of its last review as parameters (`gameStore`), and the marks of a
-  finished review (design 13), and the partner site that a game came from (`setGamePartner`, design 18).
-  `reviewLock.ts`: one tab reviews a game at a time (design 11). `settings.ts`: the
-  engine settings' general part, and a game's own network and depth, with each site's networks as a parameter
+  finished review (design 13), and the partner site that a game came from (`setGamePartner`, design 18). Each site's
+  import keeps a game with `keepGame`, which throws why the browser did not keep it (`NotKept`: a full store, or
+  blocked storage), and each failure line takes the line that helps for it (`keepFailure`, `KEEP_HELP`). A shared
+  review comes in through `importShare`, with each site's keep as a parameter. `reviewLock.ts`: one tab reviews a game
+  at a time (design 11). `settings.ts`: the engine settings' general part, and a game's own network and depth, with
+  each site's networks as a parameter
   (`ownSettingsOf`, design 09). Hedge School's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` and
   Cyanotype's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` give their parts.
 - `packages/analysis/src/earlierResults.ts`: the removal of an earlier engine's results that no stored game needs

@@ -6,12 +6,11 @@
 // the page ran already (keepChecked). Each shows the outcome.
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { cannotReview } from "@abstractclass/engine/errors.ts";
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { mergeBranches, type KeptBranches } from "@abstractclass/analysis/kept.ts";
+import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
 import type { Checked } from "./check.ts";
 import { markCaptures, parseRecord, setUpProblem, type GameRecord } from "./record.ts";
 import { sharedRecord, type SharedReview } from "./share.ts";
-import { saveGame, setGameSettings } from "./store.ts";
+import { keepGame } from "./store.ts";
 import { checkRecordMarks } from "../review/recordCheck.ts";
 import { SITE_NAME } from "../site.ts";
 
@@ -38,23 +37,16 @@ export async function importRecord(text: string, record: GameRecord,
 export async function keepChecked(text: string, record: GameRecord, { problem, captures }: Checked): Promise<string> {
   refuseSetUp(record);
   if (problem) throw new Error(cannotReview(SITE_NAME, problem));
-  // The record is kept with a capture mark on every move that captures, as the notation writes it.
-  const { id, kept } = await saveGame(markCaptures(text, record, captures), record);
-  if (!kept) throw new Error("This browser does not let the site keep games (a private window, or blocked site data).");
-  return id;
+  // The record is kept with a capture mark on every move that captures, as the notation writes it. A browser that does
+  // not keep it throws why (keepGame, @abstractclass/analysis/games.ts).
+  return keepGame(markCaptures(text, record, captures), record);
 }
 
-/** Keeps a shared review's game and variations in this browser, beside the variations it may have already, and the
- *  sender's network and depth with the game (`network`: this site's id of the sender's network, null when it has no
- *  such network), as Hedge School's importShare does. Its review is not in the link: the review page searches again.
- *  Returns the game's id. */
-export async function importShare(shared: SharedReview, network: string | null,
-                                  check: RecordCheck = checkRecordMarks): Promise<string> {
-  const text = sharedRecord(shared);
-  const id = await importRecord(text, parseRecord(text), check);
-  if (shared.branches.length)
-    await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
-                                                   { version: 2, nodes: shared.branches }));
-  if (network) await setGameSettings(id, { network, visits: shared.visits });
-  return id;
-}
+/** Keeps a shared review's game, imported as a record is, with the sender's variations, network and depth: the shared
+ *  steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network, null when
+ *  it has no such network. Returns the game's id. */
+export const importShare = (shared: SharedReview, network: string | null, check: RecordCheck = checkRecordMarks) =>
+  keepShare(shared, network, () => {
+    const text = sharedRecord(shared);
+    return importRecord(text, parseRecord(text), check);
+  });

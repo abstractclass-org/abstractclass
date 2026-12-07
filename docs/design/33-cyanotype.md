@@ -704,9 +704,11 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    the game's id (`/review#game=…`, `openReview` in `@abstractclass/import`, which Hedge School's import page and both
    sites' shared reviews use too). The review takes the import page's place in the history, so Back leads to the page
    before it. While the page keeps the game, it says "Importing the game…", as Hedge School's does. A game that the
-   browser cannot keep (a private window, or blocked site data) stays on the import page, with why, in Hedge School's
-   words ("Cyanotype could not import the game: …"), and with no line about the tools page: newer tools do not help that
-   browser. A record that the page cannot read or that the rules refuse keeps that line, since an old tool can send one.
+   browser cannot keep (a private window, blocked site data, a full store) stays on the import page, with why, in
+   Hedge School's words ("Cyanotype could not import the game: …"). The next line says what to do for that failure
+   (`KEEP_HELP` in `packages/analysis/src/games.ts`), in place of the line about the tools page: newer tools do not
+   help that browser. A record that the page cannot read or that the rules refuse keeps that line, since an old tool
+   can send one.
    "Analyze on the board" opens the board by its own address with the record (`/analysis#record=…&at=`), which takes it
    out of the address again and checks it, as a link to the board does. The page counts the review's import once it
    keeps the game. The board's address names the tool's source (`via`), and the board counts the import by it

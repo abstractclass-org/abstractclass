@@ -17,6 +17,7 @@
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
@@ -47,7 +48,8 @@
     // A tool's game: the review or the board, and the tool when it is out of date.
     | { at: "choose"; sent: ImportHash; record: GameRecord; source: ImportSource; stale: Tool | "older" | null }
     // `load`: the way in was a load (design 22), a shared review or a review that a partner kept, not an import.
-    | { at: "failed"; load: boolean; problem: string };
+    // `notKept`: why the browser did not keep the game, when the store failed (keepFailure), else null.
+    | { at: "failed"; load: boolean; problem: string; notKept: StoreFailure | null };
   type SharedHere = { network: string | null; sameEngine: boolean };
   let phase = $state.raw<Phase>({ at: "importing" });
 
@@ -95,7 +97,7 @@
 
   /** An import that failed: the page says why, and the event names its source and why (design 17). */
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
-    phase = { at: "failed", load: false, problem: errorText(e) };
+    phase = { at: "failed", load: false, problem: errorText(e), notKept: keepFailure(e) };
     trackImportFailed("review", source, failure);
   }
 
@@ -120,7 +122,7 @@
       phase = { at: "share", shared: s, here };
       track("review_share_open", { network_found: !!network, same_engine: here.sameEngine });
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e) };
+      phase = { at: "failed", load: true, problem: errorText(e), notKept: null };
       trackLoadFailed("review_share_link", "link");
     }
   }
@@ -133,7 +135,7 @@
       trackLoad("review_share_link", shared.moves.length, { with_branches: shared.branches.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e) };
+      phase = { at: "failed", load: true, problem: errorText(e), notKept: keepFailure(e) };
       trackLoadFailed("review_share_link", "rejected");
     }
   }
@@ -150,7 +152,7 @@
       trackLoad("partner_review", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e) };
+      phase = { at: "failed", load: true, problem: errorText(e), notKept: keepFailure(e) };
       trackLoadFailed("partner_review", "rejected");
     }
   }
@@ -202,7 +204,10 @@
     {/snippet}
   {:else}
     <p class="text-blunder" role="alert">{phase.load ? "Hedge School could not load the review" : "Hedge School could not import the game"}: {phase.problem}</p>
-    <p>You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from other sites with the
-      <a href="/tools">tools</a>.</p>
+    <!-- The line that helps for the failure: the paste keeps the game in the same store, so a store that failed gets
+         its own line (KEEP_HELP). Text that a player follows, in strict Simplified Technical English. -->
+    {#if phase.notKept}<p>{KEEP_HELP[phase.notKept]}</p>
+    {:else}<p>You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from other sites
+      with the <a href="/tools">tools</a>.</p>{/if}
   {/if}
 </main>

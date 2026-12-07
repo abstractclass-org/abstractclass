@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { gameStore, markReviewed, setGameSettings, type StoredGame } from "./games.ts";
+import { NotKept, gameStore, keepFailure, markReviewed, setGameSettings, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -22,6 +22,22 @@ const LAST = "words:last-review:1";
 const store = gameStore<Words>({
   parse: text => { if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
   id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: LAST,
+});
+
+test("a game that a full store does not keep: keepGame throws why, in the import's words, and keeps nothing", async () => {
+  assert.equal(await store.keepGame("k e p t", { moves: ["k", "e", "p", "t"] }), "w-kept");
+  db.full();
+  try {
+    const failed = await store.keepGame("f u l l", { moves: ["f", "u", "l", "l"] }).catch((e: unknown) => e);
+    assert.ok(failed instanceof NotKept);
+    assert.equal(keepFailure(failed), "full");
+    assert.equal(failed.message, "This browser's storage for the site is full.");
+    assert.deepEqual(await store.saveGame("f u l l", { moves: ["f", "u", "l", "l"] }), { id: "w-full", kept: false });
+    // A game kept already needs no write
+    assert.equal(await store.keepGame("k e p t", { moves: ["k", "e", "p", "t"] }), "w-kept");
+  } finally { db.full(false); }
+  assert.equal(await dbGet(STORES.games, "w-full"), undefined);
+  assert.equal(keepFailure(new Error("Move 2 is illegal.")), null);
 });
 
 test("a game kept once is one game, kept with its record and when it came, and asks the browser to keep the site's data", async () => {

@@ -1,14 +1,16 @@
 // Checks a record's way into the player's games (import.ts): the list keeps no game that the review refuses (a set-up
 // start, a record that the engine's rules refuse), keeps the others with their capture marks, and keeps a shared
 // review's game at its komi, with the sender's variations and the sender's network and depth (Hedge School's designs
-// 09 and 13). The engine's check is the test's own: recordCheck.engine.test.ts checks the engine's. Run: npm test.
+// 09 and 13). The import page's keep takes the answer of a check that ran already (keepChecked), and a full store keeps
+// nothing and says so. The engine's check is the test's own: recordCheck.engine.test.ts checks the engine's. Run:
+// npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 import type { KeptBranches } from "@abstractclass/analysis/kept.ts";
 import type { Checked } from "./check.ts";
-import { importRecord, importShare } from "./import.ts";
+import { importRecord, importShare, keepChecked } from "./import.ts";
 import { parseRecord } from "./record.ts";
 import type { SharedReview } from "./share.ts";
 import { gameId, loadGame, listGames } from "./store.ts";
@@ -52,6 +54,31 @@ test("the list keeps no game that the review refuses, and says why", async () =>
   await assert.rejects(importRecord(setUp, parseRecord(setUp), counted(accepts)), /starts from another position.*Analysis board/);
   assert.equal(checked, 1);
   assert.equal((await listGames()).length, 0);
+});
+
+test("keepChecked keeps a record with the answer of the import page's check, and refuses as importRecord does", async () => {
+  db.rows(STORES.games).clear();
+  // The answer of a check that ran already: the second move captures and scores 12
+  const id = await keepChecked(RECORD, parseRecord(RECORD), await accepts({ moves: MOVES }));
+  assert.equal(id, gameId(MOVES));
+  assert.match((await loadGame(id))!.game.record, /2\. 1@0,0x\+12 pass/);
+  // A problem that the check found: refused in the review's words, and nothing kept
+  await assert.rejects(keepChecked(RECORD, parseRecord(RECORD), { problem: "illegal move 1@0,0", captures: [] }),
+                       { message: "Cyanotype cannot review this game: illegal move 1@0,0." });
+  // A game from a set-up start: refused before the store, also with a check that passed
+  const start = STANDARD_START.replace(/ b1 0\/0 0$/, " r1 0/0 22");
+  const setUp = `[Position "${start}"]\n\n12... 2@5,-2 *\n`;
+  await assert.rejects(keepChecked(setUp, parseRecord(setUp), { problem: null, captures: [null] }),
+                       /starts from another position.*Analysis board/);
+  assert.equal((await listGames()).length, 1);
+  // A full store: the browser keeps nothing, and the error says that its storage is full
+  const other = '[Blue "Ann"]\n[Red "Ben"]\n\n1. 2@-6,-2 2. pass pass *\n';
+  db.full();
+  try {
+    await assert.rejects(keepChecked(other, parseRecord(other), { problem: null, captures: [null, null, null] }),
+                         { message: "This browser's storage for the site is full." });
+  } finally { db.full(false); }
+  assert.equal((await listGames()).length, 1);
 });
 
 test("a shared review is kept at its komi, with the sender's variations, and with the sender's network and depth", async () => {

@@ -8,7 +8,7 @@ import { setUpRefusal } from "@abstractclass/record/record.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { checkMoves, type Checked } from "./check.ts";
 import { markCuts, type GameRecord } from "./record.ts";
-import { saveGame } from "./store.ts";
+import { keepGame } from "./store.ts";
 
 /** The pages that refuse a game of other rules, each in its own words (design 21, design 24). */
 type RulesPage = "review" | "analysis" | "practice";
@@ -53,8 +53,7 @@ export async function importRecord(text: string, record: GameRecord, check: Move
   if (variant) throw new Error(variant);
   const { problem, cuts } = await check(record, manifest);
   if (problem) throw new Error(problem);
-  // The record is kept with a cut mark on every move that cuts, as the notation asks.
-  const { id, kept } = await saveGame(cuts ? markCuts(text, record, cuts) : text, record);
-  if (!kept) throw new Error("This browser does not let the site keep games (a private window, or blocked site data).");
-  return id;
+  // The record is kept with a cut mark on every move that cuts, as the notation asks. A browser that does not keep it
+  // throws why (keepGame, @abstractclass/analysis/games.ts).
+  return keepGame(cuts ? markCuts(text, record, cuts) : text, record);
 }

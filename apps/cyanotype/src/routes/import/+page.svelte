@@ -28,6 +28,7 @@
   import { openReview } from "@abstractclass/import/openReview.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
+  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import type { Checked } from "#lib/game/check.ts";
   import { keepChecked } from "#lib/game/import.ts";
@@ -50,7 +51,7 @@
   type Phase = { at: "reading" } | { at: "partner"; from: string; save: string | null }
     | { at: "checking"; sent: ImportHash; record: GameRecord; source: ImportSource }
     | { at: "choose"; sent: ImportHash; record: GameRecord; source: ImportSource; checked: Checked } | { at: "keeping" }
-    | { at: "failed"; message: string; keeping: boolean };
+    | { at: "failed"; message: string; keeping: boolean; notKept?: StoreFailure | null };
   let phase = $state.raw<Phase>({ at: "reading" });
   let stale = $state<Tool | null>(null); // the tool, when it is out of date
 
@@ -107,7 +108,7 @@
       trackImport("review", source, record.moves.length);
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", keeping: true,
+      phase = { at: "failed", keeping: true, notKept: keepFailure(e),
                 message: `${SITE_NAME} could not import the game: ${errorSentence(e)}` };
       trackImportFailed("review", source, "rejected");
     }
@@ -155,7 +156,10 @@
     <PartnerArrival from={phase.from} save={phase.save} />
   {:else if phase.at === "failed"}
     <p class="text-blunder" role="alert">{phase.message}</p>
-    {#if !phase.keeping}<p>The newest bookmarklet and userscript are on the <a href="/tools">tools page</a>.</p>{/if}
+    <!-- `notKept`: why the browser did not keep the game, when its store failed. The line that helps then (KEEP_HELP) is
+         in strict Simplified Technical English, as text that a player follows. -->
+    {#if phase.notKept}<p>{KEEP_HELP[phase.notKept]}</p>
+    {:else if !phase.keeping}<p>The newest bookmarklet and userscript are on the <a href="/tools">tools page</a>.</p>{/if}
   {:else}
     {@const { sent, record, source } = phase}
     {@const names = playerNames(record.tags)}

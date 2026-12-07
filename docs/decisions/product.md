@@ -13813,3 +13813,24 @@ and 390 x 780, in Segoe UI and in DejaVu Sans (`HS_TEST_FONTS`).
   names are 13.64 pixels at position 0, 13.25 pixels from position 2 and 12.83 pixels from position 82, so 118
   positions show another size. The case at 360 pixels passes there, because the names are at their least size at
   every position.
+
+### A game that the browser does not keep: why, then what to do (2026-12-07)
+
+abscls-8tl1.79 and abscls-8tl1.123. Before this change, each site's import said only that the browser "does not let
+the site keep games", also when the store was full, and the next line offered the Review tab's paste, which keeps
+the game in the same store. Each site also had its own copy of the keep and of the keep of a shared review.
+
+- **One keep for the sites:** `keepGame` in `packages/analysis/src/games.ts` keeps an imported game. It throws
+  `NotKept` with why: the browser's storage for the site is full (a write ends with `QuotaExceededError`), or the
+  browser opens no store or refuses the write (blocked). `dbKeep` (`packages/storage/src/db.ts`) tells the two apart.
+  A record that the rules refuse throws before the store, in the review's words (`cannotReview`), on Mistak too.
+  `importShare` in the same file keeps a shared review with each site's keep as a parameter.
+- **The lines:** the failure line keeps its words. The next line helps for the failure (`KEEP_HELP`): for a full store,
+  "Make space on this device, or delete the data of other sites in the browser's settings. Then try again." For
+  blocked storage, "Open this site in a window that is not private. Make sure that the browser's settings let the site
+  keep data. Then try again." The words are the same on each site. For any other failure, the line about the paste and
+  the tools stays. On Mistak it names the record as PTN ("You can paste a game's PTN in the Review tab").
+- **Where:** the import page, the Review tab's paste and its review file, a shared review and a partner's kept
+  review, on Hedge School, Cyanotype and Mistak. The review page's own line about a game that the browser does not
+  have stays: it follows no keep.
+- **A plain link** (`/import#record=`) already went straight to the review on Cyanotype (abscls-8tl1.75) and on Mistak.

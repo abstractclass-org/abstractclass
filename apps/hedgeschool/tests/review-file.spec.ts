@@ -4,7 +4,8 @@
 //   Svelte attaches its handler. When the tab opens, it reads the input's file. The test holds every script of the page
 //   until it has set the file, on the preview and on the dev server.
 // - a file's game comes in as a pasted record does (design 13, src/lib/game/import.ts): the engine's rules check its
-//   moves, its record gets its cut marks, and a browser that cannot keep games says so in the paste's words.
+//   moves, its record gets its cut marks, and a browser that cannot keep games (blocked site data, a full store) says
+//   so in the paste's words, then what to do.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -73,7 +74,7 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
   for (const store of Object.values(STORES)) expect(await stored(page, store), store).toEqual([]);
 });
 
-test("a review file in a browser that cannot keep games: the page says so, in the paste's words", async ({ page }) => {
+test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
   // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
   await page.addInitScript(() => {
     IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
@@ -83,5 +84,23 @@ test("a review file in a browser that cannot keep games: the page says so, in th
   await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser does not let the "
                                                    + "site keep games (a private window, or blocked site data).",
                                                    { timeout: 60_000 });
+  // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, KEEP_HELP)
+  await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
+    "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
+    + "Then try again.");
+  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+});
+
+test("a review file in a browser whose storage for the site is full: the page says so, and what to do", async ({ page }) => {
+  // The quota is used up: each write fails as the browser's does then (QuotaExceededError)
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); };
+  });
+  await page.goto("/review");
+  await loadReviewFile(page, FIXTURE);
+  await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser's storage for the "
+                                                   + "site is full.", { timeout: 60_000 });
+  await expect(page.getByText("Make space on this device")).toHaveText(
+    "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.");
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
 });

@@ -1,8 +1,9 @@
 // The site's store in the browser (IndexedDB): analyses (@abstractclass/analysis/cache.ts), the player's games
 // (@abstractclass/analysis/games.ts), and the variations a player adds to a game's review
 // (@abstractclass/analysis/analysis.svelte.ts). A player's data lives here until a server exists
-// (docs/design/04-product-shape.md). Storage can fail (a private window, blocked site data): then every call answers as
-// if the store were empty, and the site still works.
+// (docs/design/04-product-shape.md). Storage can fail (a private window, blocked site data, a full store): then every
+// call answers as if the store were empty, and the site still works. A write that the player waits for (dbKeep) also
+// says why it failed.
 //
 // Versions: 1 had the analyses. 2 adds the games. 3 adds the variations (`branches`). An upgrade only adds stores, so data is never
 // lost.
@@ -31,26 +32,40 @@ function openDb(): Promise<IDBDatabase | null> {
   return db;
 }
 
+/** Why the store did not keep a value: the browser's storage for the site is full ("full"), or the browser opens no
+ *  store for the site, or the write failed in another way ("blocked"). */
+export type StoreFailure = "full" | "blocked";
+
+/** The browser's storage for the site is full: the error of a transaction that the quota ended. */
+const full = (error: unknown): boolean => error instanceof DOMException && error.name === "QuotaExceededError";
+
 /** Runs requests in one transaction, on `store` and the stores `also`: `body` sends them, and the getter it gives reads
- *  their results once the transaction completes. Answers `fallback` when storage fails. A value that the browser cannot
- *  copy (a Svelte state proxy: give $state.raw or $state.snapshot) also answers `fallback`, and the console shows the
- *  error: the fault is in the code, not in the storage. */
-async function run<T>(store: string, mode: IDBTransactionMode, body: (s: IDBObjectStore, tx: IDBTransaction) => () => T, fallback: T,
-                      also: string[] = []): Promise<T> {
+ *  their results once the transaction completes. Answers the results, or why storage failed (StoreFailure). A value
+ *  that the browser cannot copy (a Svelte state proxy: give $state.raw or $state.snapshot) fails as "blocked", and the
+ *  console shows the error: the fault is in the code, not in the storage. */
+async function attempt<T>(store: string, mode: IDBTransactionMode, body: (s: IDBObjectStore, tx: IDBTransaction) => () => T,
+                          also: string[] = []): Promise<{ value: T } | { failure: StoreFailure }> {
   const d = await openDb();
-  if (!d) return fallback;
+  if (!d) return { failure: "blocked" };
   return new Promise(resolve => {
     try {
       const tx = d.transaction([store, ...also], mode);
       const result = body(tx.objectStore(store), tx);
-      tx.oncomplete = () => resolve(result());
-      tx.onerror = tx.onabort = () => resolve(fallback);
+      tx.oncomplete = () => resolve({ value: result() });
+      tx.onerror = tx.onabort = () => resolve({ failure: full(tx.error) ? "full" : "blocked" });
     } catch (e) {
       if (e instanceof DOMException && e.name === "DataCloneError")
         console.error("storage: a value the browser cannot copy", e);
-      resolve(fallback);
+      resolve({ failure: full(e) ? "full" : "blocked" });
     }
   });
+}
+
+/** Runs requests as attempt does. Answers `fallback` when storage fails. */
+async function run<T>(store: string, mode: IDBTransactionMode, body: (s: IDBObjectStore, tx: IDBTransaction) => () => T, fallback: T,
+                      also: string[] = []): Promise<T> {
+  const outcome = await attempt(store, mode, body, also);
+  return "value" in outcome ? outcome.value : fallback;
 }
 /** A body of one request, whose result is the answer. */
 const one = <T>(request: (s: IDBObjectStore) => IDBRequest) => (s: IDBObjectStore) => {
@@ -94,6 +109,12 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
 /** Answers whether the browser kept the value. */
 export const dbPut = async (store: string, key: string, value: unknown) =>
   (await run<IDBValidKey | false>(store, "readwrite", one(s => s.put(value, key)), false)) !== false;
+/** Puts a value. Answers null when the browser kept it, else why not (StoreFailure): the player's games say why
+ *  (@abstractclass/analysis/games.ts, keepGame). */
+export const dbKeep = async (store: string, key: string, value: unknown): Promise<StoreFailure | null> => {
+  const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
+  return "value" in outcome ? null : outcome.failure;
+};
 /** Removes a key's value. Answers whether the browser removed it. */
 export const dbDelete = async (store: string, key: string) =>
   (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;

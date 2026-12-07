@@ -8,6 +8,7 @@ import { ANALYSIS_FILE_VERSION, addressNetwork, belongs, boardNetwork, boardRefu
          fileNetwork, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { keptKomiProblem, type KeptBoard } from "./kept.ts";
+import { NotKept } from "./games.ts";
 import { STORES, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -163,7 +164,7 @@ test("the Review tab opens an analysis file on the board and a review file in it
   const kind = (text: string) => fileKind(text, "test-review", "test-analysis");
   /** What each step did, in its order. */
   const done: string[] = [];
-  const load = (data: unknown, fail?: "open" | "go" | "review") =>
+  const load = (data: unknown, fail?: "open" | "go" | "review" | "full") =>
     loadReviewTabFile(new Blob([JSON.stringify(data)]), "Test", kind, {
       open: async text => {
         if (fail === "open") throw new Error("the file has no board");
@@ -175,6 +176,7 @@ test("the Review tab opens an analysis file on the board and a review file in it
       },
       review: async () => {
         if (fail === "review") throw new Error("This is not a Test review file.");
+        if (fail === "full") throw new NotKept("full");
         done.push("review");
       },
       failed: source => { done.push(`failed ${source}`); },
@@ -185,11 +187,16 @@ test("the Review tab opens an analysis file on the board and a review file in it
   assert.deepEqual(done, ["go /analysis#packed=AAAA", "review"]);
   done.length = 0;
   // The tab's notice keeps the error's own text: it adds no period
-  assert.equal(await load({ format: "test-analysis" }, "open"), "Test could not load this file: the file has no board");
-  assert.equal(await load({ format: "test-analysis" }, "go"), "Test could not load this file: the address is refused");
+  const problem = (text: string) => ({ text, notKept: null });
+  assert.deepEqual(await load({ format: "test-analysis" }, "open"), problem("Test could not load this file: the file has no board"));
+  assert.deepEqual(await load({ format: "test-analysis" }, "go"), problem("Test could not load this file: the address is refused"));
   // Any file that is not an analysis file goes to the review's reader, which says what is wrong with it
-  assert.equal(await load({ format: "other" }, "review"), "Test could not load this file: This is not a Test review file.");
-  assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file"]);
+  assert.deepEqual(await load({ format: "other" }, "review"),
+                   problem("Test could not load this file: This is not a Test review file."));
+  // A review file whose game the browser does not keep: the problem says why, and names the store's failure
+  assert.deepEqual(await load({ format: "test-review" }, "full"),
+                   { text: "Test could not load this file: This browser's storage for the site is full.", notKept: "full" });
+  assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file", "failed review_file"]);
 });
 
 test("the Analysis board's notice says what it cannot take, and why, as one sentence", () => {

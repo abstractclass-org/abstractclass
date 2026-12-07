@@ -3,16 +3,17 @@
 // record, the player's variations, and the engine's results for every position of the game and its variations, so
 // that another browser opens the review without searching again. The game's record alone, with evaluations and labels,
 // is the annotated record (review/annotate.ts).
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 import { parseRecord, playerNames } from "./record.ts";
-import { branchNodes, loadGame, setGameSettings, type KeptBranches } from "./store.ts";
+import { branchNodes, loadGame, type KeptBranches } from "./store.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { networkName } from "#lib/analysis/engineSettings.ts";
 import { ENCLOSURE_CODE, sharedRecord, type SharedReview } from "./share.ts";
 import { reviewLink } from "@abstractclass/analysis/share.ts";
 import { importRecord, type MoveCheck } from "./import.ts";
 import { saveToPartner, type GamePartner } from "./partners.ts";
-import { mergeBranches, positionKeys } from "@abstractclass/analysis/kept.ts";
+import { positionKeys } from "@abstractclass/analysis/kept.ts";
+import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
 import { shippedModels } from "@abstractclass/analysis/files.ts";
 import { reviewFiles } from "@abstractclass/analysis/reviewFile.ts";
 import { download } from "@abstractclass/site/download.ts";
@@ -77,19 +78,14 @@ async function shareLink(id: string, origin: string): Promise<string> {
   return reviewLink(origin, mark, stored.record, branches, ENCLOSURE_CODE);
 }
 
-/** Keeps a shared review's game and variations in this browser, beside the variations it may have already, and the sender's
- *  network and depth with the game (`network`: this site's id of the sender's network, null when it has no such
- *  network). Its review is not in the link: the review page searches again. Returns the game's id. */
-export async function importShare(shared: SharedReview, network: string | null): Promise<string> {
-  const text = sharedRecord(shared);
-  const id = await importRecord(text, parseRecord(text));
-  if (shared.branches.length) {
-    await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
-                                                   { version: 2, nodes: shared.branches }));
-  }
-  if (network) await setGameSettings(id, { network, visits: shared.visits });
-  return id;
-}
+/** Keeps a shared review's game, imported as a pasted record is, with the sender's variations, network and depth: the
+ *  shared steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network,
+ *  null when it has no such network. Returns the game's id. */
+export const importShare = (shared: SharedReview, network: string | null) =>
+  keepShare(shared, network, () => {
+    const text = sharedRecord(shared);
+    return importRecord(text, parseRecord(text));
+  });
 
 /** Delivers a game's export: the share link, copied; the review file as a download; or the annotated record, which
  *  `annotated` writes when it is asked for, copied or as a download. `site` is the site's version, which the review
