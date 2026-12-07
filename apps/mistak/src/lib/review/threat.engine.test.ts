@@ -18,12 +18,14 @@ const network = NEEDS_ENGINE ? undefined
   : (JSON.parse(readFileSync(join(APP, "static", "engine", "manifest.json"), "utf8")).artifacts as
       { kind: string; id: string }[]).find(a => a.kind === "model")?.id;
 const skip = NEEDS_ENGINE || (network ? false : "no network in static/engine's manifest");
+// One engine for both tests, loaded once
+const engine = skip ? null : nodeEngine(APP, { network });
 
 // Black to move at ply 7, on 5x5: White's flats a2 to d2 are one move from a road (e2), and Black's three flats make
-// none. If Black skips a move, White completes the road.
+// none. After a pass of Black, White completes the road.
 const ROAD_NEXT = "x4,2/2,x,2,x2/x5/1,1,1,1,x/x5 2 4";
 // The visits of the searches. The test network's policy is near flat: at 256 visits the search visits 22 of the 69
-// moves after the skipped move and not e2. At 2048 it finds the road (e2 and Ce2 win at once).
+// moves after the pass and not e2. At 2048 it finds the road (e2 and Ce2 win at once).
 const VISITS = 2048;
 
 /** The engine's search of `moves` after `position` to `visits`, in slices until it ends, as the review's worker runs
@@ -36,10 +38,10 @@ function search(call: (r: object) => any, position: string, moves: string[], vis
   return reply;
 }
 
-test("the threat with a road one move away: the other player's best move completes it, and the skipped move costs", {
+test("the threat with a road one move away: the other player's best move completes it, and the pass costs", {
   skip,
 }, async () => {
-  const { call } = await nodeEngine(APP, { network });
+  const { call } = (await engine)!;
   const before = call({ id: "d", action: "describe", position: ROAD_NEXT, moves: [] });
   const position = tak.position(before);
   assert.deepEqual([position.player, position.count, noPass(position)], [1, 7, undefined]);
@@ -47,17 +49,17 @@ test("the threat with a road one move away: the other player's best move complet
   const threat = toAnalysis(tak, search(call, ROAD_NEXT, ["pass"], VISITS));
   const best = tak.moveName(threat.candidates[0].edge);
   assert.ok(best === "e2" || best === "Ce2", `the threat's first move ${best}, not the road's e2`);
-  assert.ok(moverWin(threat.blueWin, 0) > 0.9, `White's win chance after the skipped move: ${threat.blueWin}`);
-  // The threat's size: Black's win chance now less after the skipped move, from two searches of the same settings
+  assert.ok(moverWin(threat.blueWin, 0) > 0.9, `White's win chance after the pass: ${threat.blueWin}`);
+  // The threat's size: Black's win chance now less after the pass, from two searches of the same settings
   const now = toAnalysis(tak, search(call, ROAD_NEXT, [], VISITS));
   const cost = moverWin(now.blueWin, 1) - moverWin(threat.blueWin, 1);
-  assert.ok(cost > 0.2, `the cost of the skipped move ${cost}: Black ${moverWin(now.blueWin, 1)} now`);
+  assert.ok(cost > 0.2, `the cost of the pass ${cost}: Black ${moverWin(now.blueWin, 1)} now`);
 });
 
 test("the engine refuses the position after a pass where noPass gives the reason, and searches it elsewhere", {
   skip,
 }, async () => {
-  const { call } = await nodeEngine(APP, { network });
+  const { call } = (await engine)!;
   const START = "x5/x5/x5/x5/x5 1 1";
   // The first two plies, a position after them, and the end of a game (White's road with e2)
   const cases: { moves: string[]; refused: RegExp | null }[] = [

@@ -625,6 +625,10 @@
   const noThreat = $derived(view.noPass?.(position));
   // The threat's line is the other player's turn: a move, where each turn is one (Tak's)
   const threatTurnWord = $derived(view.oneMoveATurn ? view.words.move : "turn");
+  // The switch's title: why there is no threat here, what a review snapshot shows, or what the threat is
+  const threatTitle = $derived(noThreat ? `Show threat: none here. ${noThreat[0].toUpperCase()}${noThreat.slice(1)}.`
+    : snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
+    : `Show threat: the other player's best ${threatTurnWord} if you ${passWords.you}`);
   function toggleThreat() {
     threatOn = !threatOn;
     if (threatOn) used("threat shown");
@@ -3159,9 +3163,7 @@
              threat only where the store has it: the switch's note says why. -->
         {#if game}
           <button class="flex-none px-1.5 py-0 aria-pressed:border-accent aria-pressed:text-accent" aria-pressed={threatOn}
-                  aria-label="Show threat" title={noThreat ? `Show threat: none here. ${noThreat[0].toUpperCase()}${noThreat.slice(1)}.`
-                    : snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
-                    : `Show threat: the other player's best ${threatTurnWord} if you ${passWords.you}`}
+                  aria-label="Show threat" title={threatTitle}
                   onclick={toggleThreat}>
             <svg class="inline-block size-[1em] align-[-0.125em]" viewBox="0 0 1 1" aria-hidden="true" fill="none" stroke="currentColor"
                  stroke-width="0.09" stroke-linecap="round">

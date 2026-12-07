@@ -2,16 +2,14 @@
 // switch in the engine header and the key x, the other player's best line in warning triangles on Tak's board, and the
 // threat's size in win chance alone. The Analysis board searches a position made by hand, where White's road is one move
 // away, with the engine on the CPU. In the first two plies and at the end of a game the engine refuses the position
-// after a skipped move: the switch and the note say why, and no search runs. A review snapshot shows the threat that
+// after a pass: the switch and the note say why, and no search runs. A review snapshot shows the threat that
 // its file stores, with no search. Run: npx playwright test tests/mistak-threat.spec.ts --project=chromium, with
 // MISTAK_BASE_URL.
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { keepBefore } from "./keep-before.ts";
 import { expect, test, type Page } from "./page-log.ts";
-import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, expectNoSearch, keepEngineOff, openMistakReview,
-         withStoredThreat } from "./mistak-review.ts";
+import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, expectNoSearch, keepEngineOff, openMistakReview, threatNote,
+         threatTriangles as triangles, withStoredThreat } from "./mistak-review.ts";
 import { EARLIER_REVIEWED, earlierReview } from "./review-file.ts";
 
 // Black to move at ply 7, on 5x5: White's flats a2 to d2 are one move from a road at e2 (the engine's test,
@@ -22,10 +20,10 @@ const ROAD_NEXT = '[Size "5"]\n[TPS "x4,2/2,x,2,x2/x5/1,1,1,x2/x5 1 4"]\n\n4. d2
 // White's road: the record of ROAD_NEXT with Black's move, then White's e2, which ends the game
 const ROAD_MADE = '[Size "5"]\n[TPS "x4,2/2,x,2,x2/x5/1,1,1,x2/x5 1 4"]\n\n4. d2 a3\n5. e2 *\n';
 const REFUSED_OPENING = "No threat: each of the first two plies places the opponent's flat";
+// The switch's title where the threat can be searched
+const SHOW_THREAT = "Show threat: the other player's best move if you skip your move";
 
 const threatSwitch = (page: Page) => page.getByRole("button", { name: "Show threat", exact: true });
-const threatNote = (page: Page) => page.locator('p[role="status"]').filter({ hasText: /threat/i });
-const triangles = (page: Page) => page.locator("svg polygon.triangle");
 
 /** Opens the Analysis board with `record`, after `at` moves (its default: past the end, which opens the record's end).
  *  A blank page comes first: a change of the address's hash alone does not load the page again. `replace`: the browser
@@ -47,14 +45,14 @@ test("a road one move away: the threat shows White's road in warning triangles, 
   test.setTimeout(240_000);
   await keepBefore(page, ENGINE_KEY, { on: true, visits: 2048, seconds: 120, gpu: "off", workers: 1 });
   await openAnalysis(page, ROAD_NEXT);
-  await expect(threatSwitch(page)).toHaveAttribute("title", "Show threat: the other player's best move if you skip your move");
+  await expect(threatSwitch(page)).toHaveAttribute("title", SHOW_THREAT);
   await page.locator("body").press("x");
   await expect(threatSwitch(page)).toHaveAttribute("aria-pressed", "true");
-  // The size: Black's win chance now less after the skipped move, in win chance alone (no "·" and no points)
+  // The size: Black's win chance now less after the pass, in win chance alone (no "·" and no points)
   await expect(threatNote(page)).toHaveText(/^Threat to Black: −\d+\.\d%$/, { timeout: 180_000 });
   // The size shows as its two searches come in slices: Black loses much once they have searched deep enough
   await expect.poll(async () => Number((await threatNote(page).textContent())?.match(/(\d+\.\d)%/)?.[1] ?? 0),
-                    { message: "Black loses much with a skipped move", timeout: 180_000 }).toBeGreaterThan(20);
+                    { message: "Black loses much with a pass", timeout: 180_000 }).toBeGreaterThan(20);
   await expect(threatNote(page)).toHaveAttribute("title",
     /^What Black loses with a skipped move: the value now less the value after the skipped move\. White then plays C?e2\b/);
   await expect(page.getByText(/^If Black skips a move:/)).toBeVisible();
@@ -84,7 +82,7 @@ test("the first two plies and the end of a game have no threat: the switch and t
   // After the two plies the threat is there to search (the engine is off here)
   await page.locator("body").press("ArrowRight");
   await page.locator("body").press("ArrowRight");
-  await expect(threatSwitch(page)).toHaveAttribute("title", "Show threat: the other player's best move if you skip your move");
+  await expect(threatSwitch(page)).toHaveAttribute("title", SHOW_THREAT);
   await expect(threatNote(page)).not.toHaveText(/^No threat/);
   // The end of a game: White's road
   await openAnalysis(page, ROAD_MADE, undefined, true);
@@ -98,8 +96,7 @@ test("the first two plies and the end of a game have no threat: the switch and t
 test("a review snapshot shows the threat that its file stores, in triangles, with no search", async ({ page }) => {
   test.setTimeout(240_000);
   // The stored review with a threat after the game's first 4 plies, as a review by an earlier engine
-  const file = await withStoredThreat(4, join(tmpdir(), `mistak-threat-${test.info().workerIndex}.json`));
-  await openMistakReview(page, earlierReview(file));
+  await openMistakReview(page, earlierReview(await withStoredThreat(4)));
   await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible();
   await page.locator("body").press("Home");
   for (let n = 0; n < 4; n++) await page.locator("body").press("ArrowRight");

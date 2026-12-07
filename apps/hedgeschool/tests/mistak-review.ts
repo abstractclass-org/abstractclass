@@ -4,6 +4,8 @@
 // of two moves at the game's 14th move, Black's. The tests load it in the Review tab with the engine off, so nothing
 // searches: the review shows the file's results.
 import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import { analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
@@ -38,12 +40,17 @@ export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MIST
 export const MISTAK_LOCK = JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")) as
   { artifacts: { id: string; kind: string; sha256: string; displayName?: string }[] };
 
+/** The threat's note in the engine header, and the warning triangles of its line on Mistak's board. */
+export const threatNote = (page: Page) => page.locator('p[role="status"]').filter({ hasText: /threat/i });
+export const threatTriangles = (page: Page) => page.locator("svg polygon.triangle");
+
 /** The stored review with the threat at the position after the game's first `ply` moves (Mistak's design 34, "The
- *  threat"), written to `path`, so that earlierReview opens it as a review snapshot. The threat is the engine's search
- *  of the position after the move `pass` there, to the review's visits, as the review searches it: on Takumi's CPU
- *  module in Node from Mistak's static/engine (npm run engine), with the review's network. Its result is stored as
- *  the review's other results are, under its key. */
-export async function withStoredThreat(ply: number, path: string): Promise<string> {
+ *  threat"), written to a file of this test process in the system's temporary folder, so that earlierReview opens it
+ *  as a review snapshot. The threat is the engine's search of the position after the move `pass` there, to the
+ *  review's visits, as the review searches it: on Takumi's CPU module in Node from Mistak's static/engine (npm run
+ *  engine), with the review's network. Its result is stored as the review's other results are, under its key. */
+export async function withStoredThreat(ply: number): Promise<string> {
+  const path = join(tmpdir(), `mistak-threat-${ply}-${process.pid}.json`);
   const file = readMistakReview();
   const { review } = file;
   const own = file.analyses.map(([key]) => readAnalysisKey(key)).find(k => !k.map && k.visits === review.visits

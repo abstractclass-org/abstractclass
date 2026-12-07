@@ -1098,7 +1098,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
     piece's line colour, as the disc's. The triangle's shape is `packages/review/src/warningTriangle.ts`, which Hedge
     School's board uses too.
   - **The size** is in win chance alone, with a draw as half a win (`threatWinOnly` in `takView.ts`): "Threat to
-    Black: −45.2%". The network's lead is not trained ("The lead").
+    Black: −50.7%". The network's lead is not trained ("The lead").
   - **Where there is no threat:** the engine refuses the position after a pass in the first two plies, because each
     of them places the opponent's flat, and at the end of a game. The site does not ask then (`noPass` in `tak.ts`,
     the shared `Game.noPass`). The switch's title says "Show threat: none here." and the reason, and with the switch
@@ -1109,7 +1109,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     x, the triangles and the size on the Analysis board with the engine on the CPU, the refused positions, and a
     review snapshot's stored threat. The layout test sweeps the threat on a review snapshot and on the Analysis board.
     The test network's policy is near flat: its search after the pass finds the road at 2048 visits, and not at 256,
-    where it visits 22 of the 69 moves. So the two searches of the road check search 2048 visits.
+    where it visits 22 of the 69 moves. So the checks search the road's position, and the position after the pass,
+    to 2048 visits.
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

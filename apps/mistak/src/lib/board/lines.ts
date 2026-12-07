@@ -126,15 +126,15 @@ export const slotPlace = (slot: number): [number, number] => {
 export const NUMBER_TRIANGLE = { r: 7.2, round: 2.4, outline: 1.5 } as const;
 
 /** How far the triangle drawn reaches from its centre: to each side at its base, up to its top, and down to its base. */
-export function triangleReach(t: { r: number; round: number; outline: number } = NUMBER_TRIANGLE) {
-  const out = t.round / 2 + t.outline;
-  return { side: Math.sqrt(3) * t.r + out, up: 2 * t.r + out, down: t.r + out };
-}
+const REACH = (({ r, round, outline }) => {
+  const out = round / 2 + outline;
+  return { side: Math.sqrt(3) * r + out, up: 2 * r + out, down: r + out };
+})(NUMBER_TRIANGLE);
 
 /** The place of a number's triangle in a square, from the square's top left, by its slot, as the discs' (slotPlace):
  *  3 from the square's edges, along the top edge with 0.5 between two triangles, then along the next row down. The
  *  three of a row stay in the square. */
 export const trianglePlace = (slot: number): [number, number] => {
-  const { side, up, down } = triangleReach();
+  const { side, up, down } = REACH;
   return [3 + side + (slot % 3) * (2 * side + 0.5), 3 + up + Math.floor(slot / 3) * (up + down + 0.5)];
 };
