@@ -187,15 +187,17 @@ test("the Review tab opens an analysis file on the board and a review file in it
   assert.deepEqual(done, ["go /analysis#packed=AAAA", "review"]);
   done.length = 0;
   // The tab's notice keeps the error's own text: it adds no period
-  const problem = (text: string) => ({ text, notKept: null });
+  const problem = (text: string) => ({ text, help: null });
   assert.deepEqual(await load({ format: "test-analysis" }, "open"), problem("Test could not load this file: the file has no board"));
   assert.deepEqual(await load({ format: "test-analysis" }, "go"), problem("Test could not load this file: the address is refused"));
   // Any file that is not an analysis file goes to the review's reader, which says what is wrong with it
   assert.deepEqual(await load({ format: "other" }, "review"),
                    problem("Test could not load this file: This is not a Test review file."));
-  // A review file whose game the browser does not keep: the problem says why, and names the store's failure
+  // A review file whose game the browser does not keep: the problem says why, then the line that helps
   assert.deepEqual(await load({ format: "test-review" }, "full"),
-                   { text: "Test could not load this file: This browser's storage for the site is full.", notKept: "full" });
+                   { text: "Test could not load this file: This browser's storage for the site is full.",
+                     help: "Make space on this device, or delete the data of other sites in the browser's settings. "
+                       + "Then try again." });
   assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file", "failed review_file"]);
 });
 

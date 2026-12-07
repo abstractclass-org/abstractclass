@@ -13,7 +13,7 @@ import { reviewLink } from "@abstractclass/analysis/share.ts";
 import { importRecord, type MoveCheck } from "./import.ts";
 import { saveToPartner, type GamePartner } from "./partners.ts";
 import { positionKeys } from "@abstractclass/analysis/kept.ts";
-import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
+import { keepShare } from "@abstractclass/analysis/games.ts";
 import { shippedModels } from "@abstractclass/analysis/files.ts";
 import { reviewFiles } from "@abstractclass/analysis/reviewFile.ts";
 import { download } from "@abstractclass/site/download.ts";
@@ -79,7 +79,7 @@ async function shareLink(id: string, origin: string): Promise<string> {
 }
 
 /** Keeps a shared review's game, imported as a pasted record is, with the sender's variations, network and depth: the
- *  shared steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network,
+ *  shared steps (@abstractclass/analysis/games.ts, keepShare). `network`: this site's id of the sender's network,
  *  null when it has no such network. Returns the game's id. */
 export const importShare = (shared: SharedReview, network: string | null) =>
   keepShare(shared, network, () => {

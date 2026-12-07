@@ -496,8 +496,8 @@ edit in the same commit), so their changes still apply.
   site's record's reader, a game's id and the key of its last review as parameters (`gameStore`), and the marks of a
   finished review (design 13), and the partner site that a game came from (`setGamePartner`, design 18). Each site's
   import keeps a game with `keepGame`, which throws why the browser did not keep it (`NotKept`: a full store, or
-  blocked storage), and each failure line takes the line that helps for it (`keepFailure`, `KEEP_HELP`). A shared
-  review comes in through `importShare`, with each site's keep as a parameter. `reviewLock.ts`: one tab reviews a game
+  blocked storage), and each failure line takes the line that helps for it (`keepHelp`). A shared review comes in
+  through `keepShare`, with each site's keep as a parameter. `reviewLock.ts`: one tab reviews a game
   at a time (design 11). `settings.ts`: the engine settings' general part, and a game's own network and depth, with
   each site's networks as a parameter
   (`ownSettingsOf`, design 09). Hedge School's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` and

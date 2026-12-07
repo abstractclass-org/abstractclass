@@ -4,7 +4,9 @@
 // after their requests: in a timer, or in `later` (a microtask, for a test that mocks the timers). It counts the reads
 // of a store's keys, so that a test can tell a read of some keys from a read of every key, and it lists the keys
 // written. A test can hold the writes: their transactions complete, or fail and keep nothing, when it releases them.
-// It can make the store full: each write then fails as the browser's does when the site's quota is used up.
+// It can make the store full: each write then fails as WebKit's does when the site's quota is used up. A failed write's
+// request error reaches the transaction first, while the transaction's error is still null, then the transaction
+// aborts with it (IndexedDB's "fire an error event").
 // Call it before the first read or write: db.ts opens the store once. A cursor's steps answer in microtasks: a test of
 // dbEntriesWhere takes the default timer, so that its transaction completes after them.
 
@@ -59,11 +61,14 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
         },
       };
     };
-    const tx: { objectStore: typeof objectStore; oncomplete?: () => void; onerror?: () => void; error: DOMException | null } =
-      { objectStore, error: null };
+    const tx: { objectStore: typeof objectStore; oncomplete?: () => void; onabort?: () => void; error: DOMException | null;
+                onerror?: (event: { target: { error: DOMException | null } }) => void } = { objectStore, error: null };
     const end = (ok: boolean, error: DOMException | null = null) => later(() => {
-      if (!ok) { undo.reverse().forEach(u => u()); tx.error = error; }
-      (ok ? tx.oncomplete : tx.onerror)?.();
+      if (ok) { tx.oncomplete?.(); return; }
+      undo.reverse().forEach(u => u());
+      tx.onerror?.({ target: { error } });
+      tx.error = error;
+      tx.onabort?.();
     });
     if (isFull && mode === "readwrite") end(false, new DOMException("The quota has been exceeded.", "QuotaExceededError"));
     else if (holding && mode === "readwrite") held.push(end); else end(true);

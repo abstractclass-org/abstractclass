@@ -26,10 +26,12 @@ export function gameId(moves: string[], komi: number, start: string): string {
 const start = (record: GameRecord) => startOf(record.tags);
 
 /** The store's calls (games.ts), as Cyanotype's: `saveGame` keeps a game and answers its id and whether the browser
- *  kept it, `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame` reads one, `listGames` reads them all, newest first, `deleteGame` deletes a game, its variations
- *  and the Review link's pointer to it, for good. `lastReview` and `rememberReview` read and keep the id of the last
- *  game reviewed in this browser. `readGames` reads the records of stored games, each with its start, for the removal
- *  of earlier results (earlierResults.ts). */
-export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } = gameStore<GameRecord>({
-  parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
-});
+ *  kept it, `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame` reads one,
+ *  `listGames` reads them all, newest first, `deleteGame` deletes a game, its variations and the Review link's pointer
+ *  to it, for good. `lastReview` and `rememberReview` read and keep the id of the last game reviewed in this browser.
+ *  `readGames` reads the records of stored games, each with its start, for the removal of earlier results
+ *  (earlierResults.ts). */
+export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
+  gameStore<GameRecord>({
+    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
+  });

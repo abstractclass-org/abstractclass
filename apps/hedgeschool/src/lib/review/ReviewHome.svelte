@@ -15,7 +15,7 @@
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { deliverExport, loadReviewFile, reviewExports, type ExportKind } from "#lib/game/reviewFile.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
@@ -33,7 +33,7 @@
 
   let text = $state("");
   let problem = $state("");
-  let notKept = $state<StoreFailure | null>(null); // why the browser did not keep the pasted game, when its store failed
+  let pasteHelp = $state<string | null>(null); // the line that helps after a pasted game that the browser did not keep
   let checking = $state(false);
   let games = $state.raw<{ game: StoredGame; record: GameRecord }[]>([]); // raw: replaced, never changed in place
   let lastId = $state<string | null>(null);
@@ -83,7 +83,7 @@
   async function importGame(event: SubmitEvent) {
     event.preventDefault();
     problem = "";
-    notKept = null;
+    pasteHelp = null;
     let pasted: ReturnType<typeof readPasted>;
     try {
       pasted = readPasted(text);
@@ -98,7 +98,7 @@
       id = await importRecord(pasted.recordText, pasted.record);
     } catch (e) {
       problem = errorText(e);
-      notKept = keepFailure(e);
+      pasteHelp = keepHelp(e);
       trackImportFailed("review", pasted.source, "rejected");
       return;
     } finally {
@@ -127,7 +127,7 @@
     if (!file) return;
     fileProblem = null;
     loadingFile = true;
-    fileProblem = (await loadReviewTabFile(file, SITE_NAME, fileKind, {
+    fileProblem = await loadReviewTabFile(file, SITE_NAME, fileKind, {
       open: async text => openAnalysisFile(text, await manifestLoad, networkChoice.ask),
       go: goto,
       review: async text => {
@@ -136,7 +136,7 @@
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
       failed: source => trackLoadFailed(source, "file"),
-    }));
+    });
     loadingFile = false;
   }
 
@@ -202,8 +202,8 @@
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={'[Blue "you"] [Red "them"]\n1. D10-G10 2. N11-Q10 L10-N11 3. D10-G9 G9-H10 …'}></textarea>
       {#if problem}<p class="mt-1.5 text-blunder" role="alert">{problem}</p>
-        <!-- The line that helps after a game that the browser did not keep (KEEP_HELP): strict Simplified Technical English. -->
-        {#if notKept}<p class="mt-1 text-sm">{KEEP_HELP[notKept]}</p>{/if}{/if}
+        <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
+        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!text.trim() || checking}>{checking ? "Checking…" : "Review"}</button>
         <span class="flex-1 min-w-56 text-xs text-muted">In the engine's <a href="/notation">notation</a>: turns as <code>1.</code> and <code>2.</code>, edges as
@@ -226,7 +226,7 @@
         also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
     {#if fileProblem}<p class="mt-1.5 text-blunder" role="alert">{fileProblem.text}</p>
-      {#if fileProblem.notKept}<p class="mt-1 text-sm">{KEEP_HELP[fileProblem.notKept]}</p>{/if}{/if}
+      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}{/if}
   </section>
 
   <GameList games={rows} {kept} site={SITE_NAME} ondelete={removeGame}

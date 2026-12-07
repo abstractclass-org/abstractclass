@@ -20,7 +20,7 @@ import { BOARD_AT_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
 
 const PLAYERS = "StampDuty, 4 visits against StampDuty, 64 visits";
-/** The line after a game that blocked site data did not keep (@abstractclass/analysis/games.ts, KEEP_HELP). */
+/** The line after a game that blocked site data did not keep (@abstractclass/analysis/games.ts, keepHelp). */
 const BLOCKED_HELP = "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
   + "Then try again.";
 /** The moves of a record up to `at`, as the board keeps the position on screen (its path's key). */

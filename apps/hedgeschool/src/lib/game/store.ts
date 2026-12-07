@@ -37,10 +37,11 @@ const start = (record: GameRecord) => setUpStart(record.tags.Position);
 export const LAST_REVIEW = "learn-enclosure:last-review:1";
 
 /** The store's calls (games.ts): `saveGame` keeps a game and answers its id and whether the browser kept it (storage
- *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame` reads one, `listGames` reads them all, newest first, and `readGames` reads the records
- *  of stored games, leaving out a game whose record does not read. `deleteGame` deletes a game, its variations and the
- *  Review link's pointer to it, for good (design 11). `lastReview` and `rememberReview` read and keep the id of the last
- *  game reviewed in this browser. */
+ *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame`
+ *  reads one, `listGames` reads them all, newest first, and `readGames` reads the records of stored games, leaving out
+ *  a game whose record does not read. `deleteGame` deletes a game, its variations and the Review link's pointer to it,
+ *  for good (design 11). `lastReview` and `rememberReview` read and keep the id of the last game reviewed in this
+ *  browser. */
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
     parse: parseRecord, lastReviewKey: LAST_REVIEW,

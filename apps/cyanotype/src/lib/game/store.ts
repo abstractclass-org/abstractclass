@@ -29,10 +29,12 @@ export function gameId(moves: string[], komi = 0, start?: string): string {
 const start = (record: GameRecord) => setUpStart(record.tags.Position);
 
 /** The store's calls (games.ts): `saveGame` keeps a game and answers its id and whether the browser kept it (storage
- *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame` reads one, `listGames` reads them all, newest first, leaving out a game whose record
- *  does not read. `deleteGame` deletes a game, its variations and the Review link's pointer to it, for good (Hedge
- *  School's design 11). `lastReview` and `rememberReview` read and keep the id of the last game reviewed in this
- *  browser. `readGames` reads the records of stored games, for the removal of earlier results (earlierResults.ts). */
-export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } = gameStore<GameRecord>({
-  parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
-});
+ *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame`
+ *  reads one, `listGames` reads them all, newest first, leaving out a game whose record does not read. `deleteGame`
+ *  deletes a game, its variations and the Review link's pointer to it, for good (Hedge School's design 11).
+ *  `lastReview` and `rememberReview` read and keep the id of the last game reviewed in this browser. `readGames` reads
+ *  the records of stored games, for the removal of earlier results (earlierResults.ts). */
+export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
+  gameStore<GameRecord>({
+    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
+  });

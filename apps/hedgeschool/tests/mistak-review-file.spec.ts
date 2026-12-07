@@ -273,7 +273,7 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await expect(page.getByRole("alert")).toHaveText("Mistak could not load this file: This browser does not let the "
                                                      + "site keep games (a private window, or blocked site data).",
                                                      { timeout: 60_000 });
-    // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, KEEP_HELP)
+    // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
     await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
       "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
       + "Then try again.");

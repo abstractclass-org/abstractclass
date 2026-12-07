@@ -6,7 +6,7 @@
 // the page ran already (keepChecked). Each shows the outcome.
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { cannotReview } from "@abstractclass/engine/errors.ts";
-import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
+import { keepShare } from "@abstractclass/analysis/games.ts";
 import type { Checked } from "./check.ts";
 import { markCaptures, parseRecord, setUpProblem, type GameRecord } from "./record.ts";
 import { sharedRecord, type SharedReview } from "./share.ts";
@@ -43,7 +43,7 @@ export async function keepChecked(text: string, record: GameRecord, { problem, c
 }
 
 /** Keeps a shared review's game, imported as a record is, with the sender's variations, network and depth: the shared
- *  steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network, null when
+ *  steps (@abstractclass/analysis/games.ts, keepShare). `network`: this site's id of the sender's network, null when
  *  it has no such network. Returns the game's id. */
 export const importShare = (shared: SharedReview, network: string | null, check: RecordCheck = checkRecordMarks) =>
   keepShare(shared, network, () => {

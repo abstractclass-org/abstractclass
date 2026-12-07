@@ -18,7 +18,7 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
@@ -43,7 +43,7 @@
 
   const EXAMPLE = '[Size "6"]\n[Komi "2"]\n1. a1 f6\n2. c3 d4 …';
   let text = $state(""), problem = $state(""), busy = $state(false);
-  let notKept = $state<StoreFailure | null>(null); // why the browser did not keep the pasted game, when its store failed
+  let pasteHelp = $state<string | null>(null); // the line that helps after a pasted game that the browser did not keep
   let games = $state.raw<{ game: StoredGame; record: GameRecord }[]>([]); // raw: replaced, never changed in place
   let lastId = $state<string | null>(null);
   const last = $derived(games.find(g => g.game.id === lastId) ?? null); // the game reviewed last, when it is still kept
@@ -97,7 +97,7 @@
     event.preventDefault();
     if (busy) return;
     problem = "";
-    notKept = null;
+    pasteHelp = null;
     busy = true;
     const sent = way;
     let brought: Brought;
@@ -114,7 +114,7 @@
       id = await keepChecked(brought.text, brought.game, await checkRecord(brought.game));
     } catch (e) {
       problem = errorText(e);
-      notKept = keepFailure(e);
+      pasteHelp = keepHelp(e);
       trackImportFailed("review", pastedSource(sent), "rejected");
       return;
     } finally {
@@ -142,7 +142,7 @@
     if (!file) return;
     fileProblem = null;
     loadingFile = true;
-    fileProblem = (await loadReviewTabFile(file, SITE_NAME, fileKind, {
+    fileProblem = await loadReviewTabFile(file, SITE_NAME, fileKind, {
       open: async text => openAnalysisFile(text, await manifestLoad, networkChoice.ask),
       go: goto,
       review: async text => {
@@ -151,7 +151,7 @@
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
       failed: source => trackLoadFailed(source, "file"),
-    }));
+    });
     loadingFile = false;
   }
 
@@ -218,8 +218,8 @@
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--blunder) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={EXAMPLE}></textarea>
       {#if problem}<p class="mt-1.5 text-sm font-medium [overflow-wrap:anywhere]" role="alert">{problem}</p>
-        <!-- The line that helps after a game that the browser did not keep (KEEP_HELP): strict Simplified Technical English. -->
-        {#if notKept}<p class="mt-1 text-sm">{KEEP_HELP[notKept]}</p>{/if}{/if}
+        <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
+        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!text.trim() || busy}>{busy ? (asks ? "Getting the game…" : "Checking…") : "Review"}</button>
         <span id="game-hint" class="flex-1 min-w-56 text-xs text-muted">Paste a link to a finished game on playtak.com, a
@@ -242,7 +242,7 @@
         of the engine in the file.</span>
     </div>
     {#if fileProblem}<p class="mt-1.5 text-sm font-medium" role="alert">{fileProblem.text}</p>
-      {#if fileProblem.notKept}<p class="mt-1 text-sm">{KEEP_HELP[fileProblem.notKept]}</p>{/if}{/if}
+      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}{/if}
   </section>
 
   <GameList games={rows} {kept} site={SITE_NAME} ondelete={removeGame}

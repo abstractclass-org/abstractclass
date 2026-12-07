@@ -706,7 +706,7 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    before it. While the page keeps the game, it says "Importing the game…", as Hedge School's does. A game that the
    browser cannot keep (a private window, blocked site data, a full store) stays on the import page, with why, in
    Hedge School's words ("Cyanotype could not import the game: …"). The next line says what to do for that failure
-   (`KEEP_HELP` in `packages/analysis/src/games.ts`), in place of the line about the tools page: newer tools do not
+   (`keepHelp` in `packages/analysis/src/games.ts`), in place of the line about the tools page: newer tools do not
    help that browser. A record that the page cannot read or that the rules refuse keeps that line, since an old tool
    can send one.
    "Analyze on the board" opens the board by its own address with the record (`/analysis#record=…&at=`), which takes it

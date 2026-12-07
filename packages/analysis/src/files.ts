@@ -10,7 +10,7 @@
 import { atShape, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
-import { keepFailure, type StoreFailure } from "./games.ts";
+import { keepHelp } from "./games.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere, dbPutMany } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
@@ -87,9 +87,9 @@ export interface ReviewTabSteps {
   failed: (source: "analysis_file" | "review_file") => void;
 }
 
-/** What the Review tab shows after a file that it did not load: the problem, in the error's own words, and why the
- *  browser did not keep the file's game, when the store failed (games.ts, keepFailure), else null. */
-export interface TabFileProblem { text: string; notKept: StoreFailure | null }
+/** What the Review tab shows after a file that it did not load: the problem, in the error's own words, and the line
+ *  that helps when the browser did not keep the file's game (games.ts, keepHelp), else null. */
+export interface TabFileProblem { text: string; help: string | null }
 
 /** A file loaded in the Review tab, as the sites' Review tabs load one. `kind` tells an analysis file, which opens on
  *  the Analysis board, and the board counts the load. A file whose network the board cannot take alone asks first: a
@@ -109,7 +109,7 @@ export async function loadReviewTabFile(file: Blob, site: string, kind: (text: s
     return null;
   } catch (e) {
     steps.failed(analysis ? "analysis_file" : "review_file");
-    return { text: `${site} could not load this file: ${errorText(e)}`, notKept: keepFailure(e) };
+    return { text: `${site} could not load this file: ${errorText(e)}`, help: keepHelp(e) };
   }
 }
 

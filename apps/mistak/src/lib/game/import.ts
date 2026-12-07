@@ -6,7 +6,7 @@
 // come here (importRecord), and so does the import page's review, with the check that the page ran already
 // (keepChecked). Each shows the outcome.
 import { cannotReview } from "@abstractclass/engine/errors.ts";
-import { importShare as keepShare } from "@abstractclass/analysis/games.ts";
+import { keepShare } from "@abstractclass/analysis/games.ts";
 import { bringRecord } from "../import/ways.ts";
 import { markFlattenings, type GameRecord } from "./record.ts";
 import { sharedRecord, type SharedReview } from "./share.ts";
@@ -37,7 +37,7 @@ export async function keepChecked(text: string, record: GameRecord, { problem, f
 }
 
 /** Keeps a shared review's game, imported as a record is, with the sender's variations, network and depth: the shared
- *  steps (@abstractclass/analysis/games.ts, importShare). `network`: this site's id of the sender's network, null when
+ *  steps (@abstractclass/analysis/games.ts, keepShare). `network`: this site's id of the sender's network, null when
  *  it has no such network. Returns the game's id. */
 export const importShare = (shared: SharedReview, network: string | null, check: RecordCheck = checkRecord) =>
   keepShare(shared, network, () => importRecord(sharedRecord(shared), check));

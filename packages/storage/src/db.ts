@@ -12,9 +12,10 @@
 export const NAME = "learn-enclosure";
 const VERSION = 3;
 export const STORES = { analysis: "analysis", games: "games", branches: "branches" } as const;
-let db: Promise<IDBDatabase | null> | null = null;
+let db: Promise<IDBDatabase | StoreFailure> | null = null;
 
-function openDb(): Promise<IDBDatabase | null> {
+/** Opens the store once: the database, or why the browser opens none (StoreFailure). */
+function openDb(): Promise<IDBDatabase | StoreFailure> {
   db ??= new Promise(resolve => {
     try {
       const req = indexedDB.open(NAME, VERSION);
@@ -23,10 +24,10 @@ function openDb(): Promise<IDBDatabase | null> {
           if (!req.result.objectStoreNames.contains(store)) req.result.createObjectStore(store);
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
+      req.onerror = () => resolve(failure(req.error));
+      req.onblocked = () => resolve("blocked");
+    } catch (e) {
+      resolve(failure(e));
     }
   });
   return db;
@@ -36,27 +37,34 @@ function openDb(): Promise<IDBDatabase | null> {
  *  store for the site, or the write failed in another way ("blocked"). */
 export type StoreFailure = "full" | "blocked";
 
-/** The browser's storage for the site is full: the error of a transaction that the quota ended. */
-const full = (error: unknown): boolean => error instanceof DOMException && error.name === "QuotaExceededError";
+/** Why the store failed, from the browser's error. A full store ends a write, or the open of a new database, with
+ *  QuotaExceededError: the name in Chromium, Firefox and WebKit, also where it is now its own subclass of DOMException.
+ *  Every other error (SecurityError or InvalidStateError when the browser opens no store, UnknownError) is "blocked". */
+const failure = (error: unknown): StoreFailure =>
+  error instanceof DOMException && error.name === "QuotaExceededError" ? "full" : "blocked";
 
 /** Runs requests in one transaction, on `store` and the stores `also`: `body` sends them, and the getter it gives reads
  *  their results once the transaction completes. Answers the results, or why storage failed (StoreFailure). A value
  *  that the browser cannot copy (a Svelte state proxy: give $state.raw or $state.snapshot) fails as "blocked", and the
  *  console shows the error: the fault is in the code, not in the storage. */
-async function attempt<T>(store: string, mode: IDBTransactionMode, body: (s: IDBObjectStore, tx: IDBTransaction) => () => T,
+async function attempt<T>(store: string, mode: IDBTransactionMode,
+                          body: (s: IDBObjectStore, tx: IDBTransaction) => () => T,
                           also: string[] = []): Promise<{ value: T } | { failure: StoreFailure }> {
   const d = await openDb();
-  if (!d) return { failure: "blocked" };
+  if (typeof d === "string") return { failure: d };
   return new Promise(resolve => {
     try {
       const tx = d.transaction([store, ...also], mode);
       const result = body(tx.objectStore(store), tx);
       tx.oncomplete = () => resolve({ value: result() });
-      tx.onerror = tx.onabort = () => resolve({ failure: full(tx.error) ? "full" : "blocked" });
+      // A request's own error reaches the transaction before the transaction aborts, while tx.error is still null
+      // (IndexedDB's "fire an error event"): WebKit fails a put over the quota so. Chromium aborts the transaction.
+      tx.onerror = event => resolve({ failure: failure(tx.error ?? (event.target as IDBRequest).error) });
+      tx.onabort = () => resolve({ failure: failure(tx.error) });
     } catch (e) {
       if (e instanceof DOMException && e.name === "DataCloneError")
         console.error("storage: a value the browser cannot copy", e);
-      resolve({ failure: full(e) ? "full" : "blocked" });
+      resolve({ failure: failure(e) });
     }
   });
 }
@@ -106,15 +114,14 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
     return () => reqs.map(r => r.result as T | undefined);
   }, keys.map(() => undefined));
 }
-/** Answers whether the browser kept the value. */
-export const dbPut = async (store: string, key: string, value: unknown) =>
-  (await run<IDBValidKey | false>(store, "readwrite", one(s => s.put(value, key)), false)) !== false;
 /** Puts a value. Answers null when the browser kept it, else why not (StoreFailure): the player's games say why
  *  (@abstractclass/analysis/games.ts, keepGame). */
 export const dbKeep = async (store: string, key: string, value: unknown): Promise<StoreFailure | null> => {
   const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
   return "value" in outcome ? null : outcome.failure;
 };
+/** Puts a value, as dbKeep does. Answers whether the browser kept it. */
+export const dbPut = async (store: string, key: string, value: unknown) => (await dbKeep(store, key, value)) === null;
 /** Removes a key's value. Answers whether the browser removed it. */
 export const dbDelete = async (store: string, key: string) =>
   (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;

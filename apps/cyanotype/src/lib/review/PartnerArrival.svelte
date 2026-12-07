@@ -10,7 +10,7 @@
   import { onMount } from "svelte";
   import { loadManifest } from "@abstractclass/engine/client.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { KEEP_HELP, keepFailure, type StoreFailure } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { openReview } from "@abstractclass/import/openReview.ts";
   import { receiveKeptReview } from "#lib/game/partners.ts";
   import { parseRecord } from "#lib/game/record.ts";
@@ -21,8 +21,8 @@
 
   let { from, save }: { from: string; save: string | null } = $props();
 
-  let phase = $state.raw<{ at: "reading" } | { at: "receiving"; sender: string } | { at: "failed"; message: string; notKept: StoreFailure | null }>(
-    { at: "reading" });
+  let phase = $state.raw<{ at: "reading" } | { at: "receiving"; sender: string }
+    | { at: "failed"; message: string; help: string | null }>({ at: "reading" });
 
   onMount(async () => {
     try {
@@ -35,7 +35,7 @@
       openReview(id);
     } catch (e) {
       phase = { at: "failed", message: `${SITE_NAME} could not load the review: ${errorSentence(e)}`,
-                notKept: keepFailure(e) };
+                help: keepHelp(e) };
       trackLoadFailed("partner_review", "rejected");
     }
   });
@@ -48,9 +48,9 @@
   <p class="text-muted">Waiting for {phase.sender} to send the review…</p>
 {:else}
   <p class="text-blunder" role="alert">{phase.message}</p>
-  <!-- After a game that the browser did not keep, the line that helps (KEEP_HELP): the paste and the tools keep games in
+  <!-- After a game that the browser did not keep, the line that helps (keepHelp): the paste and the tools keep games in
        the same store. Text that a player follows, in strict Simplified Technical English. -->
-  {#if phase.notKept}<p>{KEEP_HELP[phase.notKept]}</p>
+  {#if phase.help}<p>{phase.help}</p>
   {:else}<p>You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from
     strategyjam.org with the <a href="/tools">tools</a>.</p>{/if}
 {/if}

@@ -5,7 +5,7 @@
 // (its moves, a set-up start, a komi), so the same game imported twice is one game. A game keeps the mark of its
 // deepest review that ran to its end, and the review settings it came with (Hedge School's designs 09 and 13). Each
 // site's import keeps a game here (keepGame), and a game that the browser does not keep throws why (NotKept), in the
-// same words on each site, so that its page can show the line that helps (KEEP_HELP).
+// same words on each site, so that its page can show the line that helps (keepHelp).
 import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, type StoreFailure } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -14,36 +14,35 @@ import { makeEarlierRemovalDue } from "./cache.ts";
 import { mergeBranches, type KeptBranches } from "./kept.ts";
 import type { SharedReview } from "./share.ts";
 
-export type { StoreFailure } from "@abstractclass/storage/db.ts";
-
-/** Why the browser did not keep a game, as the import's pages say it after "… could not import the game:". Text that a
- *  player follows: strict Simplified Technical English. */
-const NOT_KEPT_TEXT: Record<StoreFailure, string> = {
-  full: "This browser's storage for the site is full.",
-  blocked: "This browser does not let the site keep games (a private window, or blocked site data).",
-};
-
-/** The line that helps after a game that the browser did not keep: each import page shows it after the failure, in
- *  place of its line that offers the paste, because the paste keeps the game in the same store. */
-export const KEEP_HELP: Record<StoreFailure, string> = {
-  full: "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.",
-  blocked: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep "
-    + "data. Then try again.",
+/** For each reason that the browser did not keep a game: why, as the import's pages say it after "… could not import
+ *  the game:", and the line that helps then. Each page shows the line after the failure, in place of its line that
+ *  offers the paste, because the paste keeps the game in the same store. Text that a player follows: strict Simplified
+ *  Technical English. */
+const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
+  full: {
+    why: "This browser's storage for the site is full.",
+    help: "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.",
+  },
+  blocked: {
+    why: "This browser does not let the site keep games (a private window, or blocked site data).",
+    help: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep "
+      + "data. Then try again.",
+  },
 };
 
 /** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. */
 export class NotKept extends Error {
   readonly storeFailure: StoreFailure;
   constructor(storeFailure: StoreFailure) {
-    super(NOT_KEPT_TEXT[storeFailure]);
+    super(NOT_KEPT[storeFailure].why);
     this.storeFailure = storeFailure;
     this.name = "NotKept";
   }
 }
 
-/** Why the browser did not keep a game, when `e` is a NotKept error, else null (the record was refused, or another
- *  step failed): the page then shows KEEP_HELP's line for it. */
-export const keepFailure = (e: unknown): StoreFailure | null => (e instanceof NotKept ? e.storeFailure : null);
+/** The line that helps after the error `e`, when it is a NotKept error, else null (the record was refused, or another
+ *  step failed): the page then shows its own next line. */
+export const keepHelp = (e: unknown): string | null => (e instanceof NotKept ? NOT_KEPT[e.storeFailure].help : null);
 
 export interface StoredGame {
   version: 1;
@@ -219,7 +218,8 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
  *  with the sender's variations beside the variations that the game may have already (mergeBranches), and the sender's
  *  network and depth with the game (`network`: this site's id of the sender's network, null when it has no such
  *  network). The review is not in the link: the review page searches again. Returns the game's id. */
-export async function importShare(shared: SharedReview, network: string | null, keep: () => Promise<string>): Promise<string> {
+export async function keepShare(shared: SharedReview, network: string | null,
+                                keep: () => Promise<string>): Promise<string> {
   const id = await keep();
   if (shared.branches.length)
     await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,

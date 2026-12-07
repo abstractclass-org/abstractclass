@@ -84,7 +84,7 @@ test("a review file in a browser that cannot keep games: the page says so in the
   await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser does not let the "
                                                    + "site keep games (a private window, or blocked site data).",
                                                    { timeout: 60_000 });
-  // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, KEEP_HELP)
+  // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
   await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
     "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
     + "Then try again.");
@@ -92,11 +92,11 @@ test("a review file in a browser that cannot keep games: the page says so in the
 });
 
 test("a review file in a browser whose storage for the site is full: the page says so, and what to do", async ({ page }) => {
-  // The quota is used up: each write fails as the browser's does then (QuotaExceededError)
-  await page.addInitScript(() => {
-    IDBObjectStore.prototype.put = () => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); };
-  });
   await page.goto("/review");
+  // The site's quota is used up: Chromium itself refuses each write (its transaction aborts with QuotaExceededError).
+  // The quota of this page's browser context only.
+  await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin",
+                                                        { origin: new URL(page.url()).origin, quotaSize: 1 });
   await loadReviewFile(page, FIXTURE);
   await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser's storage for the "
                                                    + "site is full.", { timeout: 60_000 });
