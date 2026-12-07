@@ -32,6 +32,7 @@
   import { trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
+  import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
 
   // The page has chosen the Review tab (src/routes/review/+page.svelte), as on Hedge School. Before, its address may
   // name a game, and the tab only shows, as prerendered, where the address names none.
@@ -210,9 +211,9 @@
       <textarea id="record" rows="4" bind:value={text} spellcheck="false"
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={'[Blue "you"] [Red "them"]\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5 4. 2@6,-5x 2@3,-7x+10 …'}></textarea>
-      {#if problem}<p class="mt-1.5 text-blunder" role="alert">{problem}</p>
+      {#if problem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-blunder" role="alert">{problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
-        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}{/if}
+        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}</div>{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!text.trim() || checking}>{checking ? "Checking…" : "Review"}</button>
         <span class="flex-1 min-w-56 text-xs text-muted">In the <a href="/notation">notation</a>: turns as <code>1.</code> and <code>2.</code>,
@@ -234,8 +235,8 @@
       <span class="flex-1 min-w-56 text-xs text-muted">A review file that {SITE_NAME} exported, from this browser or another. You can
         also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
-    {#if fileProblem}<p class="mt-1.5 text-blunder" role="alert">{fileProblem.text}</p>
-      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}{/if}
+    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-blunder" role="alert">{fileProblem.text}</p>
+      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 
   <GameList games={rows} {kept} site={SITE_NAME} ondelete={removeGame}

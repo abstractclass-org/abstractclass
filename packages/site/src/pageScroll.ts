@@ -13,3 +13,12 @@ export const pageScrollTop = () => (pageArea()?.scrollTop ?? 0) + window.scrollY
  *  what it opens can be out of view, under the board. At the nearest edge, clear of the bar (its scroll padding,
  *  review.css in packages/review): an element already in view does not move. */
 export const intoView = (element: HTMLElement) => element.scrollIntoView({ block: "nearest" });
+
+/** An attachment for a line that tells why an action failed (the Review tab's paste and review file): as it shows, the
+ *  page scrolls it into view, clear of the corner card (CornerCard, the consent banner), which covers the part of the
+ *  window that --corner-card gives. A line already in that clear part does not move. The page cannot scroll a line
+ *  past its own end: a last line stays under the card. */
+export const intoViewClearOfCard = (element: HTMLElement) => {
+  element.style.scrollMarginBottom = "calc(var(--corner-card, 0px) + 0.5rem)";
+  element.scrollIntoView({ block: "nearest" });
+};
