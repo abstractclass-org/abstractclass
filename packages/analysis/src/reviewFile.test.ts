@@ -1,0 +1,72 @@
+// Checks the import of a review file (reviewFile.ts, importReview) on a site of words: which review the game keeps, and
+// which network and depth it takes (Hedge School's design 13, item 5). The store in memory stands in for IndexedDB, and
+// local storage is the test's own, as the browser's. Run: npm test.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
+import { STORES, dbGet } from "@abstractclass/storage/db.ts";
+import { analysisKey } from "./cache.ts";
+import { gameStore, setGameSettings, type StoredGame } from "./games.ts";
+import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
+
+memoryDb(); // before the first read or write: db.ts opens the store once
+const local = new Map<string, string>();
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+  getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => void local.set(k, v),
+  removeItem: (k: string) => void local.delete(k) } });
+Object.defineProperty(globalThis.navigator, "storage", { configurable: true, value: {
+  persisted: async () => true, persist: async () => true } });
+
+type Words = { moves: string[]; komi: number };
+const parse = (text: string): Words => ({ moves: text.split(" "), komi: 0 });
+const store = gameStore<Words>({ parse, id: record => `w-${record.moves.join("")}`, start: () => null,
+                                 lastReviewKey: "words:last-review:1" });
+const files = reviewFiles<Words>({
+  name: "Words", format: "words-review", prefix: "words", parse, players: () => ({ blue: "Ann", red: "Bo" }),
+  networkName: id => id, loadGame: store.loadGame,
+  keep: async (text, record) => (await store.saveGame(text, record)).id,
+});
+
+// Two networks that the site ships, and the CPU module of its search. EARLIER is a module that it no longer ships.
+const LITE = { network: "lite-net", model: "a1".repeat(32) }, OTHER = { network: "other-net", model: "b2".repeat(32) };
+const MODELS = new Set([LITE.model, OTHER.model]);
+const OURS = "c3".repeat(32), EARLIER = "d4".repeat(32);
+const RECORD = "a b c";
+
+/** A review file of the game RECORD, its review by `module` with `net` at `visits`, and its result of the start. */
+function file(module: string, net: typeof LITE, visits: number, search: string): ReviewFile {
+  const review: FileReview = { module, ...net, visits, search, at: "2026-12-01T00:00:00.000Z", networkName: net.network };
+  return { format: "words-review", version: REVIEW_FILE_VERSION, exported: review.at, site: "test", review,
+           record: RECORD, branches: null, analyses: [[analysisKey(search, net.model, [], visits, 1), { visits }]] };
+}
+const game = async (id: string) => (await dbGet<StoredGame>(STORES.games, id))!;
+
+test("a review file of an earlier engine, with other settings, leaves the kept review and the game's settings", async () => {
+  // The site's review of the game, from its file: the game takes the file's review and its network and depth
+  const { id } = await files.importReview(file(OURS, LITE, 512, "ours"), MODELS, [OURS]);
+  const kept = await game(id);
+  assert.equal(kept.reviewed?.module, OURS);
+  assert.deepEqual(kept.settings, { network: LITE.network, visits: 512 });
+
+  // An earlier engine's review of the same game, with another network and a greater depth: its review is not taken,
+  // and the game keeps its settings, so that the kept review opens at once
+  const again = await files.importReview(file(EARLIER, OTHER, 1024, "earlier"), MODELS, [OURS]);
+  assert.equal(again.id, id);
+  assert.equal(again.kept, 1); // its results are kept all the same
+  const after = await game(id);
+  assert.deepEqual(after.reviewed, kept.reviewed);
+  assert.deepEqual(after.settings, { network: LITE.network, visits: 512 });
+
+  // A depth that the player chose for the game stays too
+  await setGameSettings(id, { network: LITE.network, visits: 2048 });
+  await files.importReview(file(EARLIER, OTHER, 1024, "earlier"), MODELS, [OURS]);
+  assert.deepEqual((await game(id)).settings, { network: LITE.network, visits: 2048 });
+  assert.deepEqual((await game(id)).reviewed, kept.reviewed);
+
+  // A review of the site's engine with other settings is taken: the game takes its network and depth
+  await files.importReview(file(OURS, OTHER, 1024, "ours"), MODELS, [OURS]);
+  const taken = await game(id);
+  assert.deepEqual(taken.settings, { network: OTHER.network, visits: 1024 });
+  assert.equal(taken.reviewed?.network, OTHER.network);
+  assert.equal(taken.reviewed?.visits, 1024);
+});

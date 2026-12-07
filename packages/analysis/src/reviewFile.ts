@@ -106,13 +106,17 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
     if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
     const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
     const ours = (module?: string) => !!module && !!modules?.includes(module);
-    if (r && (!models || models.has(r.model)) && (ours(r.module) || !ours(before?.module)))
+    // The file's review is taken when it ran with a network kept, and the game has no review of this site's search
+    // or the file's is one. Then the game takes the file's network and depth too, so that its review opens as it was
+    // made, and the browser's settings stay for the other games. A review that is not taken leaves the game's settings
+    // as they were: a review of this site's search that they name opens at once, and a setting that the player chose
+    // for the game stays (Hedge School's design 13, item 5).
+    if (r && (!models || models.has(r.model)) && (ours(r.module) || !ours(before?.module))) {
       await markReviewed(id, { module: r.module, model: r.model, network: r.network, visits: r.visits,
                                ...(r.search ? { search: r.search } : {}),
                                modules: ours(r.module) ? modules! : [r.module] });
-    // The game keeps the file's network and depth, when the site ships that network, so that its review opens as it
-    // was made. The browser's settings stay for the other games.
-    if (r && (!models || models.has(r.model))) await setGameSettings(id, { network: r.network, visits: r.visits });
+      await setGameSettings(id, { network: r.network, visits: r.visits });
+    }
     const wanted = ofModels(file.analyses, models);
     const kept = await dbPutMany(STORES.analysis, wanted), other = file.analyses.length - wanted.length;
     makeEarlierRemovalDue(); // results of an earlier engine that the game's mark may not need: a mark of this site's stays

@@ -48,8 +48,9 @@ look at a past review pays it each time, and the earlier results are still in th
    again, as before, and the dialog and the line under the progress say why (design 11).
 6. **Imports:** a review file keeps its mark when the site ships its network file (the same SHA-256), whatever its
    engine. A file from an earlier engine therefore opens as a review snapshot (design 13), and so does a review that a
-   partner site kept and sends back (design 18). A mark of the site's engine stays over an earlier engine's. The mark
-   keeps the search that the file's review names (item 7).
+   partner site kept and sends back (design 18). A mark of the site's engine stays over an earlier engine's, and the
+   game then keeps the network and depth that it had before the import (design 13, item 5). The mark keeps the search
+   that the file's review names (item 7).
 7. **The review snapshot's engine:** a stored result names the engine by its search (request 17: the first build that
    searched as this one does). The mark names the module by its SHA-256, and the module's search by the name that
    keys its results (the manifest's `search`). A new engine is a new search: a release that keeps the search keeps

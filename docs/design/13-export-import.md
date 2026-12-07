@@ -85,10 +85,15 @@ searching it again, and to share it as text that others can read.
    is not a result. It keeps the game as it keeps a pasted record. The file's variations join the browser's own for that
    game: the browser's first, in their order, then the file's new ones. It keeps the results of the networks that this
    site ships, and leaves out the others. When the file's review ran with a CPU module of this site's search and a
-   network it ships, the game keeps its mark too, so that it exports at once. When the file's review ran with a
-   network that the site ships, **the game keeps that network and review depth** (`StoredGame.settings`,
-   `setGameSettings` in `src/lib/game/store.ts`), as a shared link's game does (item 8), so that its review opens as it
-   was made. Then the review opens.
+   network it ships, the game keeps its mark too, so that it exports at once. When the game keeps the file's review,
+   **it also keeps the file's network and review depth** (`StoredGame.settings`, `setGameSettings` in
+   `src/lib/game/store.ts`), as a shared link's game does (item 8), so that its review opens as it was made. The game
+   keeps the file's review when that review ran with a network that the site ships. The exception is a file from an
+   earlier engine when the browser already keeps a review of the game by this site's engine: that review stays (design
+   20, item 6). In that case **the game keeps the network and depth that it had before the load.** Thus the review
+   that the browser keeps opens at once when the game's settings are its own, and the file's settings do not start a
+   new review that replaces it. Also, a network or a depth that the player chose for the game stays. The site keeps
+   the file's results in both cases. Then the review opens.
    - **Only that game:** its review uses its own network and depth, and the settings kept in the browser serve every
      other game. The rest of the engine settings (on or off, the position on screen, the workers, the GPU) serve it too.
    - **Its engine settings** say that the game keeps the settings it came with, and show its own network and depth.
