@@ -14,6 +14,7 @@ import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts"
 import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import EmptyBoard from "./EmptyBoard.svelte";
+import { cardKomi, komiLook } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
 import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
@@ -107,6 +108,8 @@ export const takView: ViewGame<Tak> = {
       help: "Shown when a review opens: the difference of the players' flats on top after each move, above the middle when White has more. Its box under the chart shows or hides it for the moment.",
     },
     card: p => p.flats,
+    // The cards' flats leave the komi out: Black's card names it (komiCard.ts)
+    komi: k => cardKomi(k, komiLook()),
   },
   players: PLAYER_NAMES,
 

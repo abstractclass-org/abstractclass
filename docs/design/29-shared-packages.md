@@ -268,7 +268,8 @@ edit in the same commit), so their changes still apply.
    - **The players:** the names and the colours are every game's (the glossary: Blue moves first). They are the
      package's `PLAYER_NAME` and `@abstractclass/site`'s colours. The cards show the score, and the game's second
      number when it has one (`second`: Enclosure's area, which the cards, the Advantage chart and an image's caption
-     show).
+     show). A game whose cards leave the komi out names it on the second player's card (`score.komi`: Tak's flats
+     on top). Enclosure's and Blueprints' scores hold the komi, so their cards name none.
    - **The texts:** the game's word for a move (`words`), the game's end (`ending`), its format of a margin
      (`fmtMargin`: Enclosure's one decimal, "27.5", and Blueprints' whole points, "24", or "24.5" from a half komi)
      and the move list's notes (`shortNote`, `turnShortNote`). The texts of the game's own parts come with each part.

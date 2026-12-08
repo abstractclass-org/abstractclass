@@ -29,6 +29,10 @@
      *  long press opens no menu and removes nothing: the editor's Take off tool does that on a touch screen. */
     onremove?: (square: number) => void;
     targets?: readonly number[];
+    /** The squares that the engine's reasons name (the board editor's, when no game reaches its position): a soft glow
+     *  over each square, as Hedge School's board makes the reasons' edges glow and Cyanotype's their hexes. It is not
+     *  the targets' mark (an outline and a dot), which says where the next click can go. */
+    named?: readonly number[];
     chosen?: number | null;
     /** The carried pieces: the square that they are over, and how many of its top pieces they are. */
     lifted?: { at: number; count: number } | null;
@@ -38,10 +42,11 @@
      *  around the board. */
     balanced?: boolean;
   }
-  let { position, turned = false, onpoint, onsquare, onremove, targets = [], chosen = null, lifted = null, fill = false,
+  let { position, turned = false, onpoint, onsquare, onremove, targets = [], named = [], chosen = null, lifted = null, fill = false,
         overlay, balanced = false }: Props =
     $props();
   const marked = $derived(new Set(targets));
+  const glowing = $derived(new Set(named));
 
   const size = $derived(position.size);
   const side = $derived(size * 100);
@@ -105,7 +110,8 @@
              aria-label={squareWords(size, square, stack.slice(0, stack.length - carried))
                + (chosen === square ? ", chosen" : "")
                + (carried ? `, ${carried} ${carried === 1 ? "piece" : "pieces"} carried over it` : "")
-               + (marked.has(square) ? ", marked" : "")}
+               + (marked.has(square) ? ", marked" : "")
+               + (glowing.has(square) ? ", named by a reason" : "")}
              aria-selected={onsquare ? chosen === square : undefined}
              transform="translate({column * 100} {row * 100})"
              onkeydown={ev => onkeydown(ev, square)}
@@ -118,6 +124,9 @@
              onblur={() => { if (held === square) point({ held: null }); }}>
             <rect class="square" width="100" height="100" />
             {#if chosen === square}<rect class="chosen-fill" x="1" y="1" width="98" height="98" />{/if}
+            <!-- Inside the square's lines and clear of the neighbours' (drawn later, 0.75 into this square), so that
+                 the glow shows whole. The pieces stand on it. -->
+            {#if glowing.has(square)}<rect class="named" x="2.5" y="2.5" width="95" height="95" rx="3" />{/if}
             {#each drawing.shapes as { shape: [tag, attributes], owner, part }, i (i)}
               {#if i < firstLifted}
                 <svelte:element this={tag} {...attributes} class={["piece", part, owner ? "black" : "white"]} />
@@ -164,6 +173,8 @@
   .chosen-fill { fill: var(--accent); opacity: 0.22; pointer-events: none; }
   .target .square { stroke: var(--accent); stroke-width: 3; }
   .target-dot { fill: var(--accent); stroke: var(--board-bg); stroke-width: 2; pointer-events: none; }
+  .named { fill: var(--accent); fill-opacity: 0.3; stroke: var(--accent); stroke-width: 3; stroke-opacity: 0.6;
+           pointer-events: none; }
   .lifted { pointer-events: none; }
   [role="gridcell"]:focus-visible .focus { stroke: var(--accent); stroke-width: 5; }
   .piece { stroke-width: 1.25px; vector-effect: non-scaling-stroke; }

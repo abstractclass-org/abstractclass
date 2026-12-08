@@ -4,7 +4,7 @@
 //   the release's network (2 workers);
 // - the editor chooses the size, builds each stack piece by piece (flats, walls and capstones of both players), refuses
 //   a piece on a wall or a capstone, sets the player to move and writes the TPS. It shows the engine's reasons for a
-//   position that no game reaches, with their squares marked, and Analyze waits. A position that a game reaches opens
+//   position that no game reaches, with their squares glowing, and Analyze waits. A position that a game reaches opens
 //   on the board;
 // - the Import takes a TPS alone, moves from a TPS, and a record with its komi, which the board keeps. It refuses a
 //   position that no game reaches, with the engine's reasons, and a komi beyond the size's trained range.
@@ -96,7 +96,14 @@ test("the editor builds stacks of each kind on each trained size, shows the reas
   await expect(field).toHaveValue(UNREACHED);
   await expect(status).toContainText("No game reaches this position:", { timeout: 60_000 });
   await expect(status.getByRole("listitem")).toHaveText([NO_BLACK, new RegExp(`^${WHITE_TOO_MANY}`)]);
-  await expect(page.getByRole("gridcell", { name: /marked/ })).toHaveCount(2);
+  // The two squares glow (the reasons' mark: a fill over the square, drawn whole), and no square has the move input's
+  // mark of the next squares (an outline and a dot)
+  const named = page.getByRole("gridcell", { name: /named by a reason/ });
+  await expect(named).toHaveCount(2);
+  for (const name of ["a1", "b1"]) await expect(square(name).locator("rect.named")).toBeVisible();
+  await expect(page.locator("rect.named")).toHaveCount(2);
+  await expect(page.getByRole("gridcell", { name: /marked/ })).toHaveCount(0);
+  await expect(page.locator(".target-dot")).toHaveCount(0);
   await expect(analyze).toBeDisabled();
 
   // The right button takes b1's flat off, and Black's flat goes there: a game reaches it
@@ -157,6 +164,7 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   // A TPS alone
   await importing(REACHED_6, "");
   await expectBoard(page, { start: REACHED_6, main: [] });
+  await expect(page.locator("[data-komi]")).toHaveCount(0); // no komi: no card names one
   // Moves from a TPS
   await importing(REACHED_6, "2. c3 d4");
   await expectBoard(page, { start: REACHED_6, main: ["c3", "d4"] }); // the board had no moves: no question
@@ -166,6 +174,9 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   // A record with its komi, in 5x5's trained range
   await importing("", '[Size "5"]\n[Komi "1.5"]\n\n1. a1 e5\n2. c3 *', true);
   await expectBoard(page, { start: EMPTY[5], main: ["a1", "e5", "c3"], komi: 1.5 });
+  // Black's card names the komi, which its flats on top leave out (the row draws each card twice: one unseen)
+  await expect(page.locator("[data-komi]")).toHaveCount(2);
+  await expect(page.locator("[data-komi]").first()).toHaveAttribute("title", /^Komi: 1\.5 flats added to Black's flat count/);
   // A start that no game reaches, alone and with moves: the engine's reasons
   await importing(UNREACHED, "");
   await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open this position: no game can reach it\\. ${NO_BLACK}`),

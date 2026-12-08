@@ -2077,7 +2077,7 @@
   <PlayerCard player={p} name={p === 0 ? R.data.players.blue : R.data.players.red} tag={board ? null : sideName[p]} points={(view.score?.card?.(position) ?? position.scores)[p]}
               word={view.score?.word} second={view.second && seconds ? { value: seconds[p], word: view.second.word, accent: !!lineSeconds, text: cards?.[p],
                       title: lineSeconds ? `${view.second.after} ${threatShown ? "the threat" : "the engine's line"}` : view.second.title } : null}
-              toMove={!over && mover === p} />
+              toMove={!over && mover === p} komi={p === 1 ? view.score?.komi?.(game?.komi ?? 0) ?? null : null} />
 {/snippet}
 
 <!-- The charts under the board (design 06), as Lichess has its chart: always in view, the board a little smaller for it.

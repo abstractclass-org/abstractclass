@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import { fmtScore, type CardText } from "./game.ts";
+  import { fmtScore, type CardKomi, type CardText } from "./game.ts";
 
   /** A number of the player's beside the points (the game's second number: Enclosure's area), with its word after
    *  it and its title. `accent`: it is not the position's, but a line's (the engine's line), in the accent colour.
@@ -40,8 +40,10 @@
     word?: string; // the points' word: the game's name of its score ("flats"), "points" by default
     second?: CardNumber | null; // the game's second number (Enclosure's area), or none
     toMove?: boolean; // the player to move: marked as the board marks the last move
+    komi?: CardKomi | null; // the game's komi, where the points leave it out (game.ts, ScoreName.komi), or none
   }
-  let { player: p, name, tag = null, points, word = "points", second = null, toMove = false }: Props = $props();
+  let { player: p, name, tag = null, points, word = "points", second = null, toMove = false, komi = null }: Props =
+    $props();
 </script>
 
 <div class={[playerBox(p), toMove && "bg-panel-2 shadow-[inset_0_-2px_0_var(--last)]"]}>
@@ -49,9 +51,12 @@
     <Swatch player={p} />
     <span class="font-semibold truncate">{name}</span>
     {#if tag}<span class="text-xs text-muted whitespace-nowrap">{tag}</span>{/if}
+    {#if komi?.place === "tag"}<span class="text-xs text-muted whitespace-nowrap px-1 rounded border border-line"
+                                     title={komi.title} data-komi>{komi.text}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}</span>
+    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}{#if komi?.place === "count"}{" "}<span
+      class="text-ink" title={komi.title} data-komi>{komi.text}</span>{/if}</span>
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>
       {#if second.text}

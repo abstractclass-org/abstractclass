@@ -265,7 +265,15 @@ export interface ScoreName<G extends GameTypes> {
   word: string;
   chart: { legend: string; name: string; setting: string; help: string };
   card?(position: G["position"]): readonly [number, number];
+  /** The game's komi on the second player's card, where the card's number leaves it out (Tak's flats on top), or null
+   *  at a komi that needs no word (0). Without it, no card names the komi. */
+  komi?(komi: number): CardKomi | null;
 }
+
+/** The komi on a card: its short text ("+1½") and its title, which says what it is. `place`: after the card's number
+ *  ("2 flats +1½", "count"), or as a tag on the name's line ("Komi +1½", "tag"). Mistak shows both, for a choice of
+ *  one (abscls-shfz.18.20). */
+export interface CardKomi { text: string; title: string; place: "count" | "tag" }
 
 /** The game's own layer of the board in the display settings (`key`: its name in the display's layers): before the
  *  area map's settings, or after them. */

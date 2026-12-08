@@ -7,7 +7,7 @@
   // once. A TPS holds no komi: a record's `Komi` tag gives the Analysis board its komi, through the Import. The engine
   // reads the position at each change, as the Analysis board reads a start (startChecked), and says what is wrong with
   // it: its refusal (the counts beyond the reserves), and whether a game can reach it (the engine's position check),
-  // with the squares that each reason names marked on the board. Analyze opens the board from a position that a game
+  // with the squares that each reason names glowing on the board. Analyze opens the board from a position that a game
   // can reach and that is not over. Its way in: `#position=`, from the Analysis board's New menu and Import (the position
   // on screen). The position leaves the address at once. The position being made is kept in this browser, so that a
   // reload keeps it. The page counts its open and Analyze, as the two other sites' editors do (Hedge School's design 17).
@@ -48,7 +48,7 @@
   const reply = $derived(read?.reply ?? null);
   const analyzable = $derived(!!reply?.check?.possible && !reply.outcome);
   // The squares that the reasons name, each once: two reasons can name one square
-  const targets = $derived([...new Set(reply?.check?.reasons.flatMap(r => r.squares ?? []))].map(n => squareOf(made.size, n)));
+  const named = $derived([...new Set(reply?.check?.reasons.flatMap(r => r.squares ?? []))].map(n => squareOf(made.size, n)));
   const other = (p: 1 | 2): 1 | 2 => (p === 1 ? 2 : 1);
 
   onMount(() => {
@@ -168,7 +168,7 @@
     <p class="text-blunder col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
   {:else}
     <section class="grid gap-2 min-w-0 max-w-[40rem] w-full justify-self-center" aria-label="The position being set up">
-      <Board position={shown} onsquare={click} onremove={remove} onpoint={square => (pointed = square)} {targets} />
+      <Board position={shown} onsquare={click} onremove={remove} onpoint={square => (pointed = square)} {named} />
       <p class="min-h-5 text-sm text-muted" aria-live="polite">{pointedLine}</p>
     </section>
 

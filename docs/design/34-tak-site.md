@@ -257,7 +257,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | The review's settings: "Review by" (a turn or a move) and "Review for" (Both, or one player) | 10 | With a change | "Review for" with White and Black. A Tak turn is one ply, so by turn and by move judge the same: "Review by" does not show ("What the sites share", item 3). |
 | Hard positions, the accuracy's weights, the Difficulty chart | 14 | As it is | KaTrain's complexity on the win chance. |
 | The Advantage chart | 06, 14 | With a change | A second line for the flat count, with the komi, as Takana's chart shows it and as Hedge School's chart has its area line. The engine gives the flat count in the position ("The engine request", item 4). |
-| The players' cards | 06 | With a change | Each player's name and rating (`Player1`, `Rating1`), the flats on top, the stones and the capstones left. |
+| The players' cards | 06 | With a change | Each player's name and rating (`Player1`, `Rating1`), the flats on top, the stones and the capstones left. Black's card names a komi that is not 0 (`komiCard.ts`), with a title in the glossary's words: flats added to Black's flat count, which count only in a flat win. Two looks wait for a choice of one: after Black's flats ("2 flats +1½", where PTN Ninja's bar puts it) or as a tag on the name's line ("Komi +1½", as PlayTak shows a rule's tag). The browser's key `mistak-komi-look` set to `b` shows the second. |
 | The lead | 06, 09 | With a change | Tak's network has no lead. Its score head gives the flat margin if the game ends by the flat count (`games/tak/docs/design/06-heads-and-results.md`). The table and the meter name it so, in flats. |
 | A review by an earlier engine opens as a snapshot | 20 | As it is | `packages/analysis/src/storedReview.ts`. The word "snapshot" is the glossary's: Takana's "game snapshots" are a game's highlights, another thing. |
 | The area map | 30 | Blocked by the engine's maps (heads C0 and C4) | Tak's network has a map of a flat ending (head C0) and a map of road threats (head C4), "Analysis later" in the engine's design 06. The area map's styles fit the flat map. |
@@ -470,8 +470,10 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
     keeps it.
   - **The check:** the engine reads the position at each change in a worker of its own, as the Analysis board
     reads a start (`startChecked`). Its refusal (more pieces than the reserves) shows as its words. A position that
-    no game reaches lists the engine's reasons (`PositionCheckStatus`, its places "squares"), and the board marks
-    the squares that they name.
+    no game reaches lists the engine's reasons (`PositionCheckStatus`, its places "squares"). The squares that they
+    name glow on the board (the board's `named`): a soft fill of the accent colour inside the square's lines, under
+    the pieces, as Hedge School's board makes the reasons' edges glow and Cyanotype's their hexes. It is not the move
+    input's mark of the next squares (an outline and a dot).
   - **Analyze** opens the Analysis board from the position (`#position=…&via=editor`) when a game can reach it and
     the game is not over there. "Standard start" gives the empty board of the size, and "Remove all pieces" empties
     the board and keeps the player to move and the move number.
