@@ -1004,8 +1004,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
   end and the legal moves). `pieces.ts` draws a stack, for the page's board and for the link previews' image.
   `squares.ts` gives the squares' places, their words, the line of text with a whole stack and the walk with the keys.
   `Board.svelte` draws the board. The lab's positions are from games of the engine repository's alpha-beta bot
-  (`scripts/board-games.py`) and from hand-made TPS. The board edits no position (ticket 19). Ticket 9 gives it the
-  player's moves.
+  (`scripts/board-games.py`) and from hand-made TPS. The board editor (ticket 19) sets up a position on it. Ticket 9
+  gives it the player's moves.
 - **The import** (ticket 5, abscls-shfz.18.7): `apps/mistak/src/lib/import`, `src/lib/review/ReviewHome.svelte`,
   `src/routes/review` and `src/routes/import`. The Review tab's box takes a link to a playtak game, a PTN Ninja link
   or PTN (`ways.ts`), and `shortLink.ts` reads a short link.
@@ -1154,12 +1154,14 @@ This document is the plan. The engine's plan is in the engine repository's `game
     tags alone. `src/lib/game/paste.ts` (`readPasted`) makes one record of them: a set-up start in a `TPS` tag, and
     the board's size in a `Size` tag when the text names none. The record's reader then checks the tags as for a
     file, with the komi in the size's trained range. The shared paste writes a `Position` tag, which Mistak's reader
-    refuses, so Mistak has its own.
+    refuses, so Mistak has its own. A position given apart, in the Import or the address, is read as the editor reads
+    its field (`givenStart`): a text that is no TPS gets the line that says what a TPS looks like.
   - The shared `PositionCheckStatus` names Tak's places "squares".
   - **The checks:** `src/lib/editor/position.test.ts` and `src/lib/game/paste.test.ts`. `mistak-editor.spec.ts`
     opens each standard start and searches it on the CPU, builds stacks of each kind on both sizes with the reasons
     of a position that no game reaches and their marked squares, imports a TPS, moves and a record with its komi,
-    refuses an unreached start and a komi beyond the range, and checks the editor at 320 pixels.
+    refuses an unreached start, a komi beyond the range and a position that is not TPS, and checks the editor at 320
+    pixels.
     `layout.spec.ts` sweeps the editor with an unreached position and its reasons, and checks its field's font.
     `engine-failure.spec.ts` checks the editor's engine that does not start.
 - **The rest** of "The tickets proposed" is not built.

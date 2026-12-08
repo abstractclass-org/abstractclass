@@ -7,11 +7,20 @@
 // be read says where, by line and column, as on the two other sites.
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { pastedError, withTags } from "@abstractclass/record/record.ts";
-import { boardStart } from "./board.ts";
+import { editablePosition } from "../editor/position.ts";
 import { RecordError, startOf, takeRecord, type GameRecord } from "./record.ts";
-import { readPosition, setUpStart } from "./tps.ts";
+import { readPosition, setUpStart, writePosition } from "./tps.ts";
 
 export interface Pasted { record: GameRecord; recordText: string }
+
+/** A position given apart (the Import's position field, the address's `position`) as the board keeps its start, in
+ *  TPS. Throws an Error that says what is wrong with it, in the board editor's words (editablePosition): a text that
+ *  is no TPS, or a size that the network does not learn. */
+export function givenStart(text: string): string {
+  const p = editablePosition(text);
+  if (typeof p === "string") throw new Error(p);
+  return writePosition(p);
+}
 
 /** Whether a record's text has the tag `name`, in any case, as the reader takes it. */
 const hasTag = (text: string, name: string): boolean => new RegExp(`\\[\\s*${name}\\s`, "i").test(text);
@@ -32,7 +41,7 @@ function startTags(text: string, start: string | undefined, size: number): Recor
  *  `size`, the board's on screen, when the text names no size. The record's own start must then be that position.
  *  Throws an Error that says what is wrong, and where in the text. */
 export function readPasted(text: string, position: string | null, size: number): Pasted {
-  const start = position ? boardStart(position, "the position") : undefined;
+  const start = position ? givenStart(position) : undefined;
   const recordText = withTags(text, startTags(text, start, size));
   let record: GameRecord;
   try {

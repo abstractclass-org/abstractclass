@@ -103,11 +103,9 @@
 
   /** A click on a square: the tool's piece on top of its stack, or the top piece off with Take off. */
   function click(square: number) {
-    hint = "";
-    if (tool === "take") { made = takePiece(made, square); return; }
-    const problem = putProblem(made, square);
-    if (problem) hint = problem;
-    else made = putPiece(made, square, player, tool);
+    if (tool === "take") return remove(square);
+    hint = putProblem(made, square) ?? "";
+    if (!hint) made = putPiece(made, square, player, tool);
   }
   function remove(square: number) { hint = ""; made = takePiece(made, square); }
 
@@ -160,6 +158,12 @@
 
 <svelte:window onkeydown={key} />
 
+<!-- A choice of one of the radio groups (the size, the player, the piece, the player to play): the chosen one in the
+     accent colour. -->
+{#snippet choice(on: boolean, onclick: () => void, label: string)}
+  <button type="button" role="radio" aria-checked={on} class={[CHOICE, on && "border-accent text-accent"]} {onclick}>{label}</button>
+{/snippet}
+
 <PageMeta title="Board editor · {SITE_NAME}"
           description="Set up any Tak position: choose the size, build each stack piece by piece, and the engine reads it. Then analyze it on the board." />
 
@@ -179,8 +183,7 @@
         <span>Size</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Size">
           {#each TRAINED_SIZES as n (n)}
-            <button type="button" role="radio" aria-checked={made.size === n} class={[CHOICE, made.size === n && "border-accent text-accent"]}
-                    onclick={() => { if (made.size !== n) load(emptyPosition(n)); }}>{n} × {n}</button>
+            {@render choice(made.size === n, () => { if (made.size !== n) load(emptyPosition(n)); }, `${n} × ${n}`)}
           {/each}
         </span>
       </div>
@@ -189,14 +192,12 @@
       <div class="grid gap-1.5">
         <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Player">
           {#each [1, 2] as const as p (p)}
-            <button type="button" role="radio" aria-checked={player === p} class={[CHOICE, player === p && "border-accent text-accent"]}
-                    onclick={() => { player = p; hint = ""; }}>{PLAYER_NAMES[p - 1]} pieces</button>
+            {@render choice(player === p, () => { player = p; hint = ""; }, `${PLAYER_NAMES[p - 1]} pieces`)}
           {/each}
         </div>
         <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Piece">
           {#each TOOLS as [t, name] (t)}
-            <button type="button" role="radio" aria-checked={tool === t} class={[CHOICE, tool === t && "border-accent text-accent"]}
-                    onclick={() => { tool = t; hint = ""; }}>{name}</button>
+            {@render choice(tool === t, () => { tool = t; hint = ""; }, name)}
           {/each}
         </div>
         <p class="text-xs text-muted">{toolHelp}</p>
@@ -221,13 +222,15 @@
         <span>To play</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="To play">
           {#each [1, 2] as const as p (p)}
-            <button type="button" role="radio" aria-checked={made.player === p} class={[CHOICE, made.player === p && "border-accent text-accent"]}
-                    onclick={() => (made = withPlayer(made, p))}>{PLAYER_NAMES[p - 1]} to play</button>
+            {@render choice(made.player === p, () => (made = withPlayer(made, p)), `${PLAYER_NAMES[p - 1]} to play`)}
           {/each}
         </span>
         <label for="move-number">Move number</label>
         <input id="move-number" type="number" min="1" step="1" value={made.number} class={[FIELD, "w-20"]}
-               onchange={e => (made = withNumber(made, e.currentTarget.valueAsNumber))} />
+               onchange={e => {
+                 made = withNumber(made, e.currentTarget.valueAsNumber);
+                 e.currentTarget.value = String(made.number); // a number that the editor refuses goes back
+               }} />
       </div>
       <p class="-mt-2 text-xs text-muted">At move 1, each player places a flat of the other player. Only the top piece of
         a stack can be a wall or a capstone. The engine counts each player's pieces against the reserves of the size.</p>

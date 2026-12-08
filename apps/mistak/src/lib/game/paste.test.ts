@@ -2,7 +2,7 @@
 // given apart in TPS or none. The records and positions are made by hand. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPasted } from "./paste.ts";
+import { givenStart, readPasted } from "./paste.ts";
 import { startOf } from "./record.ts";
 
 const SET_UP = "x5/x5/x5/x5/1,2,x3 1 2"; // White's a1 and Black's b1, White to move at move 2
@@ -35,9 +35,16 @@ test("a record whose start is not the position given is refused, and so is a siz
   assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', SET_UP, 5), /the Size tag is not the size of the TPS tag's board \(5\)/);
   assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', "x5/x5/x5/x5/x5 1 1", 5),
                 /the record's start is not the position that you gave/);
-  assert.throws(() => readPasted("a1 b2", "x4/x4/x4/x4 1 1", 5), /the board of the position is 4 × 4: the engine learned the sizes 5 × 5 and 6 × 6 only/);
+  assert.throws(() => readPasted("a1 b2", "x4/x4/x4/x4 1 1", 5),
+                { message: "the engine learned the sizes 5 × 5 and 6 × 6 only, and this board is 4 × 4" });
   assert.throws(() => readPasted('[Size "5"]\n[Komi "4"]\n\n1. a1 e5', null, 5), /komi/i);
   assert.throws(() => readPasted("x5/x5", null, 5), /x5/);
+});
+
+test("a position given apart is read as the board editor reads it, and its problem is said once", () => {
+  assert.equal(givenStart(SET_UP), SET_UP);
+  assert.throws(() => givenStart("x5/x5"), { message: "a position must look like x5/x5/x5/x5/x5 1 1" });
+  assert.throws(() => readPasted("a1", "x5/x5", 5), { message: "a position must look like x5/x5/x5/x5/x5 1 1" });
 });
 
 test("a move that the notation does not read says where it is in the pasted text", () => {

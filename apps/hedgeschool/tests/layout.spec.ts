@@ -490,13 +490,14 @@ test("layout of Mistak's Analysis board", async ({ page }) => {
 // Mistak's board editor (its design 34, "The board editor"), the engine's rules in its own worker: a 6x6 position made by
 // hand, with tall stacks, a wall and capstones, that no game reaches. The panel lists the engine's two long reasons,
 // and the board marks the six squares that they name. The board is beside the panel on a computer and above it on a
-// phone. The editor at 320 pixels is in mistak-editor.spec.ts.
+// phone. The editor at 320 pixels is in mistak-editor.spec.ts. No part of the page takes its size from the window's
+// height, so the sweep takes one height: 700 pixels, where the page scrolls and its scroll bar takes its room.
 test("layout of Mistak's board editor", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   const position = "x6/x6/x2,2C,x3/x2,1C,x3/x,2S,x4/2,1,1212121,x3 1 5";
   await page.goto(new URL(`/editor#${new URLSearchParams({ position })}`, MISTAK).href);
   await expect(page.getByText("No game reaches this position:")).toBeVisible({ timeout: 120_000 });
-  expect(await sweep(page, "Mistak's /editor")).toBe("");
+  expect(await sweep(page, "Mistak's /editor", undefined, [HEIGHTS[0]])).toBe("");
 });
 // Mistak's threat (its design 34, "The threat"), the engine off. A review snapshot of the test game with the threat that
 // its file stores after the game's first 4 plies, the threat on: the header's switch, the second row ("If White skips

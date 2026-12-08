@@ -54,11 +54,11 @@
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
-  import { emptyBoard, readPosition, setUpStart } from "#lib/game/tps.ts";
+  import { emptyBoard, setUpStart } from "#lib/game/tps.ts";
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
-  import { readPasted } from "#lib/game/paste.ts";
+  import { givenStart, readPasted } from "#lib/game/paste.ts";
   import { tpsOf } from "#lib/board/position.ts";
-  import { boardLink, boardOfRecord, boardStart, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
+  import { boardLink, boardOfRecord, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
   import { BOARD_AT_KEY, ENGINE_NAME, SITE_NAME, SITE_VERSION } from "#lib/site.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
@@ -157,7 +157,7 @@
     loaded = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
     if (text === null && position !== null) {
       try {
-        return { kept, at: keptAt, brought: { board: boardOfLine([], boardStart(position, "the position")), at: 0, kind: "position" } };
+        return { kept, at: keptAt, brought: { board: boardOfLine([], givenStart(position)), at: 0, kind: "position" } };
       } catch (e) {
         refuse(errorText(e), "position");
         return { kept, at: keptAt };
@@ -275,39 +275,35 @@
   /** The standard starts in the New menu, in the glossary's words for the sizes. */
   const STARTS = TRAINED_SIZES.map(n => ({ size: `${n} × ${n}`, onselect: () => newBoard(n) }));
 
-  // The position on screen in TPS, which the board editor starts from (Lichess's editor starts from its board).
-  const onScreen = $derived.by(() => {
-    const p = game?.positionAt(current);
-    return p ? tpsOf(p) : null;
-  });
-  const editorHref = $derived(onScreen ? `/editor#${new URLSearchParams({ position: onScreen })}` : "/editor");
+  // The position on screen, which the board editor starts from in TPS (Lichess's editor starts from its board).
+  const onScreen = $derived(game?.positionAt(current));
+  const editorHref = $derived(onScreen ? `/editor#${new URLSearchParams({ position: tpsOf(onScreen) })}` : "/editor");
   /** The size of the board on screen: a plain list of moves imported with no position and no size is of this size. */
-  const boardSize = $derived.by(() => {
-    const start = game?.startPosition, read = start ? readPosition(start) : null;
-    return read && typeof read !== "string" ? read.size : 5;
-  });
+  const boardSize = $derived(onScreen?.size ?? 5);
 
   // The board's Import (Hedge School's design 21, item 5): a position in TPS, moves or both pasted, checked here by the
   // engine's rules in a worker of their own, as an import is. Then they go after the `#`, and the page loads again, so
   // that its opening checks them with the board's rules and asks before it replaces the analysis kept here. A record's
   // `Komi` tag gives the board its komi, in the trained range of its size (game/komi.ts), which the reader checks.
   let importing = $state(false);
+  /** The Import's refusal of `what` ("this position", "these moves"), and why, as one sentence. */
+  const importRefusal = (what: string, why: unknown) => new Error(`${SITE_NAME} cannot open ${what}: ${errorSentence(why)}`);
   async function importPasted(position: string, pasted: string) {
     if (!pasted.trim()) {
       let start: string;
       try {
-        start = boardStart(position, "the position");
+        start = givenStart(position);
       } catch (e) {
-        throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(e)}`);
+        throw importRefusal("this position", e);
       }
       const problem = setUpStart(start) ? await checkStart(start) : null;
-      if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
+      if (problem) throw importRefusal("this position", problem);
       importAddress(new URLSearchParams({ position: start, via: "pasted_position" }));
       return;
     }
     const read = readPasted(pasted, position || null, boardSize);
     const { problem } = await checkRecord(read.record, "their start");
-    if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
+    if (problem) throw importRefusal("these moves", problem);
     importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {

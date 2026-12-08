@@ -7,7 +7,8 @@
 //   position that no game reaches, with their squares glowing, and Analyze waits. A position that a game reaches opens
 //   on the board;
 // - the Import takes a TPS alone, moves from a TPS, and a record with its komi, which the board keeps. It refuses a
-//   position that no game reaches, with the engine's reasons, and a komi beyond the size's trained range.
+//   position that no game reaches, with the engine's reasons, a komi beyond the size's trained range, and a position
+//   that is not TPS.
 // Beyond the standard starts, the board's engine is off, so nothing searches: the engine's rules check what comes in.
 // The positions and records are made by hand. Each test opens a fresh browser context, so its store starts empty. The
 // editor's layout from 360 pixels is in layout.spec.ts, and here at 320 pixels: nothing is cut. Run: npx playwright
@@ -90,9 +91,10 @@ test("the editor builds stacks of each kind on each trained size, shows the reas
   // White's flats on a1 and b1 at move 2: the engine's two reasons, the two squares marked, and no Analyze
   await square("a1").click();
   await square("b1").click();
-  await page.getByLabel("Move number").fill("2");
-  await page.getByLabel("Move number").press("Enter");
-  await page.getByLabel("Move number").blur(); // the page's keys work once no field has the keyboard
+  const moveNumber = page.getByLabel("Move number");
+  await moveNumber.fill("2");
+  await moveNumber.press("Enter");
+  await moveNumber.blur(); // the page's keys work once no field has the keyboard
   await expect(field).toHaveValue(UNREACHED);
   await expect(status).toContainText("No game reaches this position:", { timeout: 60_000 });
   await expect(status.getByRole("listitem")).toHaveText([NO_BLACK, new RegExp(`^${WHITE_TOO_MANY}`)]);
@@ -132,7 +134,7 @@ test("the editor builds stacks of each kind on each trained size, shows the reas
   const built = "x6/x6/x6/x2,1C,x3/x,2S,x4/2,1,12,x3 1 4";
   await field.fill(built);
   await field.press("Enter");
-  await expect(page.getByRole("gridcell", { name: /^c1\b/ })).toHaveAccessibleName(/c1.*White.*Black|c1.*Black.*White/);
+  await expect(square("c1")).toHaveAccessibleName(/c1.*White.*Black|c1.*Black.*White/);
   await field.fill("x4/x4/x4/x4 1 1");
   await field.press("Enter");
   await expect(page.getByRole("alert")).toHaveText(
@@ -153,12 +155,15 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   await keepEngineOff(page);
   await page.goto(atMistak("/analysis"));
   const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
-  // The board asks before it replaces a board kept here that has moves
-  const importing = async (position: string, moves: string, replaces = false) => {
-    await newMenu(page, /Import a position or moves/);
+  const submit = async (position: string, moves: string) => {
     await dialog.getByLabel("Position").fill(position);
     await dialog.getByLabel("Moves").fill(moves);
     await dialog.getByRole("button", { name: "Import" }).click();
+  };
+  // The board asks before it replaces a board kept here that has moves
+  const importing = async (position: string, moves: string, replaces = false) => {
+    await newMenu(page, /Import a position or moves/);
+    await submit(position, moves);
     if (replaces) await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
   };
   // A TPS alone
@@ -176,20 +181,21 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   await expectBoard(page, { start: EMPTY[5], main: ["a1", "e5", "c3"], komi: 1.5 });
   // Black's card names the komi, which its flats on top leave out (the row draws each card twice: one unseen)
   await expect(page.locator("[data-komi]")).toHaveCount(2);
+  await expect(page.locator("[data-komi]").first()).toHaveText("+1½");
   await expect(page.locator("[data-komi]").first()).toHaveAttribute("title", /^Komi: 1\.5 flats added to Black's flat count/);
   // A start that no game reaches, alone and with moves: the engine's reasons
   await importing(UNREACHED, "");
   await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open this position: no game can reach it\\. ${NO_BLACK}`),
                                                      { timeout: 120_000 });
-  await dialog.getByLabel("Moves").fill("2. c3");
-  await dialog.getByRole("button", { name: "Import" }).click();
+  await submit(UNREACHED, "2. c3");
   await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open these moves: no game can reach their start\\. ${NO_BLACK}`),
                                                      { timeout: 120_000 });
   // A komi beyond 5x5's limit of 3 flats
-  await dialog.getByLabel("Position").fill("");
-  await dialog.getByLabel("Moves").fill('[Size "5"]\n[Komi "4"]\n\n1. a1 e5');
-  await dialog.getByRole("button", { name: "Import" }).click();
+  await submit("", '[Size "5"]\n[Komi "4"]\n\n1. a1 e5');
   await expect(dialog.getByRole("alert")).toContainText("Komi");
+  // A position that is not TPS: the line says what a position must look like
+  await submit("x5/x5", "");
+  await expect(dialog.getByRole("alert")).toHaveText("Mistak cannot open this position: a position must look like x5/x5/x5/x5/x5 1 1.");
   await expectBoard(page, { start: EMPTY[5], main: ["a1", "e5", "c3"], komi: 1.5 });
 });
 
