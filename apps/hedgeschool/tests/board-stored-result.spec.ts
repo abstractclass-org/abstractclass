@@ -1,11 +1,14 @@
 // The Analysis board on a position whose result the browser's store holds (Hedge School's design 21, Cyanotype's
-// design 33), on both sites. The board shows the stored result: its candidates and their visits. It asks the engine
-// for no search. This holds with the engine off and with the engine on, as on the review page.
+// design 33, Mistak's design 34), on the three sites. The board shows the stored result: its candidates and their
+// visits. It asks the engine for no search. This holds with the engine off and with the engine on, as on the review
+// page.
 //
 // The position is the end of an unfinished line. That is the last position that the board reads from the store
 // (GameAnalysis.fromStore, passCount). The analysis counts it only where its position says that the game goes on
 // (`over` false). Cyanotype's position once left `over` out there. So with the engine off, its board showed "Not
-// analyzed yet." on such a position (abscls-8tl1.32, fixed by abscls-2pge).
+// analyzed yet." on such a position (abscls-8tl1.32, fixed by abscls-2pge). Mistak's position (apps/mistak/src/lib/
+// review/tak.ts, positionOf) gives `over` at every position: its cases fail when it gives `over` only where the game
+// ends (abscls-8tl1.128).
 //
 // The board's reads of results from the store come 2 s late (slowReads). A recorder watches the board from the
 // page's start: the board must never say "Not analyzed yet." while it waits for them. With the engine on, the board
@@ -14,23 +17,29 @@
 // Cyanotype's results are its stored review's (STORED, which holds SPREAD_BOARD's position). Hedge School's are
 // tests/fixtures/hedgefund-review.json's, of HedgeFund 0.1 Lite. The engine's settings no longer offer that network,
 // so the test keys the results to HedgeFund 0.2 Lite, the settings' default. analysis-file-network.spec.ts keys
-// results to another network so too (asModel). The values do not change. The engine runs on the CPU. Cyanotype's
-// cases run when CYANOTYPE_BASE_URL gives its preview with the engine's files.
+// results to another network so too (asModel). The values do not change. Mistak's are its stored review's
+// (tests/fixtures/mistak-review.json), of its test game: 15 moves, a game that goes on. Its board opens at the game's
+// end, and shows the review's result there, at the review's 512 visits. The engine runs on the CPU. Cyanotype's cases
+// run when CYANOTYPE_BASE_URL gives its preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its
+// preview.
 //
-// Run, with BASE_URL (and CYANOTYPE_BASE_URL):
+// Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/board-stored-result.spec.ts --project=chromium
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { keyMoves, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { STORES } from "../../../packages/storage/src/db.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/game/record.ts";
+import { boardLink as mistakBoardLink, boardOfRecord } from "../../mistak/src/lib/game/board.ts";
+import { parseRecord as parseMistakRecord, startOf } from "../../mistak/src/lib/game/record.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noReview, putResults, readStored,
          storeReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
+import { MISTAK, NO_MISTAK, atMistak, keepEngineAt, readMistakReview } from "./mistak-review.ts";
 
 /** A stored result as the store holds it: its visits and its candidates, the best first. */
 type Stored = { visits: number; candidates: { visits: number }[] };
@@ -54,11 +63,17 @@ const HS_LINE = parseRecord(FIXTURE.record).moves.slice(0, 30);
 /** Cyanotype's board (SPREAD_BOARD): its address, and its line. */
 const SPREAD = new URLSearchParams(SPREAD_BOARD.split("#")[1]);
 const SPREAD_LINE = parseCyanotypeRecord(SPREAD.get("record")!).moves;
+/** Mistak's stored review, and its test game: a line from the 5x5 board's start, at its komi, whose game goes on. */
+const MISTAK_STORED = readMistakReview();
+const MISTAK_GAME = parseMistakRecord(MISTAK_STORED.record);
 
-/** The stored result of the position after `moves`, among `results`. */
-function storedAt(results: [string, unknown][], moves: string): Stored {
-  const found = results.find(([key]) => readAnalysisKey(key).moves === moves);
-  if (!found) throw new Error(`no stored result after ${moves}`);
+/** The stored result of the position after `moves` (its key's moves), among `results`, at `visits` when given. */
+function storedAt(results: [string, unknown][], moves: string, visits?: number): Stored {
+  const found = results.find(([key]) => {
+    const k = readAnalysisKey(key);
+    return k.moves === moves && (visits === undefined || k.visits === visits);
+  });
+  if (!found) throw new Error(`no stored result after ${moves}${visits === undefined ? "" : ` at ${visits} visits`}`);
   return found[1] as Stored;
 }
 
@@ -128,5 +143,17 @@ for (const on of [false, true]) {
     await page.addInitScript(slowReads, SLOW_READS);
     await page.goto(new URL(boardLink("", boardOfLine(HS_LINE), HS_LINE.length), baseURL).href);
     await showsStored(page, storedAt(HS_RESULTS, HS_LINE.join(" ")));
+  });
+
+  test(`Mistak's board shows a stored result with the engine ${engine}`, async ({ page }) => {
+    test.skip(!MISTAK, NO_MISTAK);
+    const { review } = MISTAK_STORED, line = MISTAK_GAME.moves;
+    await keepEngineAt(page, { on, review: "lite", visits: review.visits, gpu: "off", network: review.network });
+    await page.goto(atMistak("/about"));
+    await putResults(page, MISTAK_STORED.analyses);
+    await page.addInitScript(slowReads, SLOW_READS);
+    await page.goto(atMistak(mistakBoardLink("", boardOfRecord(MISTAK_GAME), line.length)));
+    const moves = keyMoves(startOf(MISTAK_GAME.tags), line, MISTAK_GAME.komi).join(" ");
+    await showsStored(page, storedAt(MISTAK_STORED.analyses, moves, review.visits));
   });
 }

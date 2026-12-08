@@ -1109,6 +1109,12 @@ This document is the plan. The engine's plan is in the engine repository's `game
       keep: Mistak has no partner site.
     - `mistak-live-review.spec.ts`: the engine reviews the test game on the CPU with 2 workers, and the store keeps
       the stored review's results at the review's two depths (32 and 512 visits), byte for byte.
+    - `board-stored-result.spec.ts` (abscls-8tl1.128), with Hedge School's and Cyanotype's cases: the Analysis board
+      at the test game's end, a position where the game goes on, with the stored review's results in the store. With
+      the engine off, the board shows the stored result (its candidates and its visits), and never says "Not analyzed
+      yet." while its reads of the store come late. With the engine on, it shows the result once. In both, it asks the
+      engine for no search. The cases fail when Mistak's position gives `over` only where the game ends
+      (`src/lib/review/tak.ts`, positionOf): the analysis then does not read the result at the line's end.
   - The removal of earlier results reads each stored game with its start (`src/lib/game/store.ts`, readGames), as
     the results' keys name it. Before, it read no start, so no result matched a game's line: the removal took the
     results that a review snapshot reads. The site's start runs the removal when the page is idle, so the bug showed
