@@ -641,8 +641,10 @@ export interface RankedCandidate<M> { c: Candidate<M>; rank: number; gap: number
  *  No limit on the count: in an open position the visits spread, and every move that earns them shows. The first choice
  *  is KataGo's order, its choice of move (the engine repository's design 04, "order"): by play selection value, where
  *  the move with the best lower confidence bound is raised as far as that bound justifies, at most fivefold. So the
- *  first choice is usually, not always, the best-LCB move, and it can have fewer visits than another candidate. */
-export function shownCandidates<M>(game: Moves<M> & { scoreScale: number }, a: Analysis<M> | undefined, p: Player): RankedCandidate<M>[] {
+ *  first choice is usually, not always, the best-LCB move, and it can have fewer visits than another candidate. A game
+ *  whose engine gives no lead (`noLead`, Tak's: the review's ViewGame) has no `gapPts`: the gap is in win chance alone. */
+export function shownCandidates<M>(game: Moves<M> & { scoreScale: number; noLead?: boolean }, a: Analysis<M> | undefined,
+                                   p: Player): RankedCandidate<M>[] {
   const first = a?.candidates[0];
   if (!first) return [];
   const best = moverWin(first.blueWin, p);
@@ -652,7 +654,8 @@ export function shownCandidates<M>(game: Moves<M> & { scoreScale: number }, a: A
   return distinctCandidates(a)
     .map((c, k) => ({
       c, rank: k + 1, gap: best - moverWin(c.blueWin, p),
-      gapPts: first.lead !== undefined && c.lead !== undefined ? moverScore(first.lead, p) - moverScore(c.lead, p) : undefined,
+      gapPts: !game.noLead && first.lead !== undefined && c.lead !== undefined ? moverScore(first.lead, p) - moverScore(c.lead, p)
+        : undefined,
       twins: twinsOf(game, a, c),
     }))
     .filter(({ c, rank, gap, gapPts }) => rank === 1 || (c.visits >= MIN_VISIT_SHARE * most && gap <= CANDIDATE_GAP.win

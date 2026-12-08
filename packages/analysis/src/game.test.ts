@@ -249,6 +249,14 @@ test("a candidate shows within 3 of Go's points times the game's score scale", (
   assert.deepEqual(shownCandidates({ ...words, scoreScale: 12 }, a, 0).map(r => r.c.edge), ["a", "b", "c"]);
 });
 
+test("a game whose engine gives no lead: its candidates' gap is in win chance alone", () => {
+  const a: Analysis<string> = { blueWin: 0.5, visits: 100, lead: 0, candidates: [
+    { edge: "a", visits: 50, blueWin: 0.5, lead: 0 }, { edge: "b", visits: 50, blueWin: 0.48, lead: -30 }] };
+  const shown = shownCandidates({ ...words, noLead: true }, a, 0);
+  assert.deepEqual(shown.map(r => [r.c.edge, r.gapPts]), [["a", undefined], ["b", undefined]]);
+  assert.deepEqual(shownCandidates(words, a, 0).map(r => r.c.edge), ["a"]);
+});
+
 test("the engine's reply keeps the game's moves, and a line stops at a pass", () => {
   const reply = {
     rootInfo: { visits: 10, winrate: 0.5, scoreLead: 0, scoreSelfplay: 0, scoreStdev: 0 },

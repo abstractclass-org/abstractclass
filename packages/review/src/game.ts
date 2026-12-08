@@ -493,10 +493,16 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   /** The words before a candidate's twins in the title of the table's mark ⇅: what the twins are to it (model.ts,
    *  Candidate `twinOf`). None: "Mirror", Enclosure's symmetric twins. */
   twinWords?: string;
-  /** The threat's size (Hedge School's design 31) in win chance alone, with a draw as half a win, where the network's
-   *  lead is not trained (Tak's: Mistak's design 34, "The threat"). None: in win chance and in the lead, as a move's
-   *  loss. */
-  threatWinOnly?: boolean;
+  /** The game's engine gives no lead: its network does not train one, so the reply's `scoreLead` holds no estimate
+   *  (Tak's: Mistak's design 34, "The lead"). A property of the game, which the page knows before the engine starts,
+   *  so that the page is the same with the engine off (a stored review, a review file, a stored result) and on. The
+   *  view then shows no lead: no "lead" in the engine header's rows, no Lead column in the candidates' table and no
+   *  lead in a candidate's note. A candidate's cost against the first choice, and the threat's size (Hedge School's
+   *  design 31), are in win chance alone, with a draw as half a win. The review's losses beside the win chance are in
+   *  the margin, which the page's review takes (model.ts, ScoreKind): the move list's tooltips and the chart's note
+   *  name it "Margin:", the Report's row "Avg margin loss", and a variation's moves are judged in it too. None: the
+   *  lead shows, and the losses are in the lead. */
+  noLead?: boolean;
 
   // --- Who plays each move
   /** The moves left in the turn from a position, for its mover. */

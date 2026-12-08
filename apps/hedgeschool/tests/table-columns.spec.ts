@@ -5,7 +5,8 @@
 // Move header a button; the box scrolls sideways only where it is narrower than the table's least width. At each
 // window: the columns keep their widths from position to position, no name is cut at 1366 px and wider, and the Lead
 // column keeps its own width (4.75rem, 5.5rem from a 24rem box) where the box has room, or its widest text where that
-// is wider (abscls-8tl1.78). Hedge School's names keep one size at every position, at 360 and 390 px (abscls-os8k).
+// is wider (abscls-8tl1.78). Mistak's table has no Lead column: Tak's engine gives no lead (game.ts, `noLead`;
+// abscls-shfz.18.43). Hedge School's names keep one size at every position, at 360 and 390 px (abscls-os8k).
 // The engine is off, so that the pages show the stored results.
 // Run: npx playwright test tests/table-columns.spec.ts --project=chromium. In CI's Linux font on another system:
 // HS_TEST_FONTS=<a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf> (page-log.ts).
@@ -34,8 +35,8 @@ function mistakNoDraws(): ReviewFileInput {
 }
 
 /** In the page, after two frames: the table's problems at this position, its columns' widths, the Move column's least
- *  width (its word and its mark, as the button lays them out, with the cell's padding) and the Lead column's texts.
- *  A text's width is its content's, in fractions of a pixel (win-review.ts, fits). */
+ *  width (its word and its mark, as the button lays them out, with the cell's padding), the Lead column's place (-1:
+ *  none) and its texts. A text's width is its content's, in fractions of a pixel (win-review.ts, fits). */
 async function readColumns(box: Element) {
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const table = box.querySelector("table")!;
@@ -78,8 +79,9 @@ async function readColumns(box: Element) {
   box.append(probe);
   const move = probe.getBoundingClientRect().width + padding(heads[1]);
   probe.remove();
-  return { problems, cut, cols: heads.map(th => th.getBoundingClientRect().width), box: box.clientWidth, move,
-           leads: rows.map(tr => tr.children[heads.length - 2].textContent!.trim()),
+  const leadAt = heads.findIndex(th => th.textContent!.trim() === "Lead");
+  return { problems, cut, cols: heads.map(th => th.getBoundingClientRect().width), box: box.clientWidth, move, leadAt,
+           leads: leadAt < 0 ? [] : rows.map(tr => tr.children[leadAt].textContent!.trim()),
            rem: parseFloat(getComputedStyle(document.documentElement).fontSize), padding: padding(heads[0]) };
 }
 
@@ -109,8 +111,9 @@ const positions = async (page: Page) => {
   return m ? Number(m[1]) : 0;
 };
 
-/** Every window and every position: the table's problems, each with where it shows. `sides`: the players' names. */
-async function checkColumns(page: Page, sides: string[]) {
+/** Every window and every position: the table's problems, each with where it shows. `sides`: the players' names.
+ *  `lead`: whether the table has a Lead column (false: the game's engine gives no lead, Mistak's). */
+async function checkColumns(page: Page, sides: string[], lead = true) {
   const n = await positions(page);
   expect(n, "the review's positions").toBeGreaterThan(1);
   const found: string[] = [];
@@ -134,18 +137,23 @@ async function checkColumns(page: Page, sides: string[]) {
         found.push(`${at}, position ${k}: the columns ${t.cols.map(w => w.toFixed(1))} `
           + `were ${last.cols.map(w => w.toFixed(1))}`);
       t.leads.forEach(l => leads.add(l));
+      if ((t.leadAt >= 0) !== lead && !seen.has("lead")) {
+        seen.add("lead");
+        found.push(`${at}, position ${k}: ${lead ? "no Lead column" : "a Lead column"}`);
+      }
       cut += t.cut;
       last = t;
     }
     if (width >= 1366 && cut) found.push(`${at}: ${cut} names are cut`);
     // The Lead column's rule, where the box has room: the Move column wider than its least width. Where the box has
     // less room, the other columns give theirs, each down to its widest text, and the Move column keeps its least.
-    const { cols, box, rem, move, padding } = last!;
-    const lead = cols[cols.length - 2], own = (box >= 24 * rem ? 5.5 : 4.75) * rem;
-    if (cols[1] > Math.ceil(move) + 0.5) {
+    const { cols, box, rem, move, padding, leadAt } = last!;
+    const own = (box >= 24 * rem ? 5.5 : 4.75) * rem;
+    if (leadAt >= 0 && cols[1] > Math.ceil(move) + 0.5) {
       const texts: [string[], string[]] = [[...leads], sides];
       const width = Math.max(own, Math.ceil(await tableBox(page).evaluate(leadNeed, texts) + padding));
-      if (Math.abs(lead - width) > 0.5) found.push(`${at}: the Lead column is ${lead} px, not ${width}`);
+      if (Math.abs(cols[leadAt] - width) > 0.5)
+        found.push(`${at}: the Lead column is ${cols[leadAt]} px, not ${width}`);
     }
   }
   return found;
@@ -227,9 +235,9 @@ test("Cyanotype's table: each column holds its widest text", async ({ page }) =>
 });
 
 for (const draws of [true, false])
-  test(`Mistak's table, ${draws ? "with" : "without"} the Draw column: each column holds its widest text`,
+  test(`Mistak's table, ${draws ? "with" : "without"} the Draw column: each column holds its widest text, and no Lead`,
     async ({ page }) => {
       test.skip(!MISTAK, NO_MISTAK);
       await openMistakReview(page, draws ? MISTAK_REVIEW : mistakNoDraws());
-      expect(await checkColumns(page, ["White", "Black"])).toEqual([]);
+      expect(await checkColumns(page, ["White", "Black"], false)).toEqual([]);
     });

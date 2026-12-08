@@ -258,7 +258,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | Hard positions, the accuracy's weights, the Difficulty chart | 14 | As it is | KaTrain's complexity on the win chance. |
 | The Advantage chart | 06, 14 | With a change | A second line for the flat count, with the komi, as Takana's chart shows it and as Hedge School's chart has its area line. The engine gives the flat count in the position ("The engine request", item 4). |
 | The players' cards | 06 | With a change | Each player's name and rating (`Player1`, `Rating1`), the flats on top, the stones and the capstones left. Black's card names a komi that is not 0 after its flats ("2 flats +1½", `komiCard.ts`), as PTN Ninja's turn indicator shows it after Black's flat count, with a title in the glossary's words: flats added to Black's flat count, which count only in a flat win. It sits beside the count that it adds to, and Black's name keeps its room at 390 pixels (a tag on the name's line, as PlayTak shows a rule's tag, cut the name there). |
-| The lead | 06, 09 | With a change | Tak's network has no lead. Its score head gives the flat margin if the game ends by the flat count (`games/tak/docs/design/06-heads-and-results.md`). The table and the meter name it so, in flats. |
+| The lead | 06, 09 | With a change | Tak's network has no lead. Its score head gives the flat margin if the game ends by the flat count (`games/tak/docs/design/06-heads-and-results.md`). The reply keeps KataGo's `scoreLead`, but no loss trains its output (the engines' `games/tak/docs/design/12-browser-module.md`), so the page shows no lead anywhere: Tak's view says that its engine gives none (`noLead` in `takView.ts`; design 29, item 9). The engine header's rows give the margin alone ("Expected final margin White +1 ± 2 flats", and the threat's "If Black skips a move: margin …"). The candidates' table has no Lead column, and a candidate's note on the board gives the win chance alone. The review's losses beside the win chance are in the margin: the move list's numbers, the tooltips' and the chart's "Margin: White +1.0 flats", the Report's "Avg margin loss", and a variation's moves. The quality labels go by the win chance, as on every site. |
 | A review by an earlier engine opens as a snapshot | 20 | As it is | `packages/analysis/src/storedReview.ts`. The word "snapshot" is the glossary's: Takana's "game snapshots" are a game's highlights, another thing. |
 | The area map | 30 | Blocked by the engine's maps (heads C0 and C4) | Tak's network has a map of a flat ending (head C0) and a map of road threats (head C4), "Analysis later" in the engine's design 06. The area map's styles fit the flat map. |
 | The weak walls | 30 | Left out | Enclosure's edges alone. Tak's walls are another thing. |
@@ -576,8 +576,8 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   - **Where the rules end the game and the scores do not decide it** (a road, the draw after 50 plies), the position
     that the game interface gives has its own result (`PositionInfo.result`, a `GameResult`: the winner or null, and
     the words). The review's last value is then 1, 0 or 0.5 by the winner, and the same on the Analysis board and in a
-    variation. It has no margin: the last move's loss is in the win chance alone, and its loss in the lead is not
-    known. The page shows the words in the place of the margin. The Report gives the scores after them as those "on the
+    variation. It has no margin: the last move's loss is in the win chance alone, as the page shows no lead ("The
+    lead"). The page shows the words in the place of the margin. The Report gives the scores after them as those "on the
     board", as after a resignation (design 10, item 7). The chart's note shows the score there too, as the result does
     not repeat it. A komi does not change such a result.
   - **A flat win and a flat tie** are results by the scores, with the komi, as Enclosure's. Their position has no
@@ -1133,7 +1133,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
     (`trianglePlace` and `NUMBER_TRIANGLE` in `lib/board/lines.ts`). Its corners are rounded, with an outline in the
     piece's line colour, as the disc's. The triangle's shape is `packages/review/src/warningTriangle.ts`, which Hedge
     School's board uses too.
-  - **The size** is in win chance alone, with a draw as half a win (`threatWinOnly` in `takView.ts`): "Threat to
+  - **The size** is in win chance alone, with a draw as half a win (`noLead` in `takView.ts`): "Threat to
     Black: −50.7%". The network's lead is not trained ("The lead").
   - **Where there is no threat:** the engine refuses the position after a pass in the first two plies, because each
     of them places the opponent's flat, and at the end of a game. The site does not ask then (`noPass` in `tak.ts`,

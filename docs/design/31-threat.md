@@ -188,8 +188,8 @@ a turn's start the pass places nothing, so nothing of the passer's is invincible
   position.
   `src/lib/board/Board.svelte`: the warning triangles (`lineShape`, `triangle`, `TRIANGLE_R`), with the triangle's
   shape from `packages/review/src/warningTriangle.ts`, which Mistak's board uses too. A game's own words for the pass
-  (`GameWords.pass`), the size in win chance alone (`ViewGame.threatWinOnly`) and the positions with no pass
-  (`Game.noPass`) are optional: Hedge School and Cyanotype give none, and keep the texts above.
+  (`GameWords.pass`), the size in win chance alone (`ViewGame.noLead`, a game whose engine gives no lead) and the
+  positions with no pass (`Game.noPass`) are optional: Hedge School and Cyanotype give none, and keep the texts above.
 - `scripts/measure/threat-check.mjs`: the check on real games.
 
 ## Log entries

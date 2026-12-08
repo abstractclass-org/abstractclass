@@ -171,7 +171,7 @@
   import { imageLine, lineFrames } from "./lineImage.ts";
   import Toast from "@abstractclass/site/Toast.svelte";
   import {
-    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
+    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type ScoreKind, type Unit, type TurnJudgment, type TurnReview,
   } from "@abstractclass/analysis/model.ts";
   import { branchChildren, branchLine, branchRows, mainIndex, nextFork, pathKey, prefixKeys, prevFork, sharedLength, siblingLine, treeLines, withLine,
            type BranchRow } from "@abstractclass/analysis/tree.ts";
@@ -260,6 +260,22 @@
   const sideName = $derived(view.players ?? PLAYER_NAME);
   // The unit after the lead and the margin, where the game names its score (Tak's " flats"), else none.
   const scoreUnit = $derived(view.score ? ` ${view.score.word}` : "");
+  // Where the game's engine gives no lead (game.ts, `noLead`: Tak's), the page shows none, and its losses beside the win
+  // chance are in the margin, as the page's review takes them: the score that a variation's moves are judged in, and the
+  // word of the score in the move list's tooltips, the chart's note and the Report (design 34, "The lead").
+  const scoreKind = $derived<ScoreKind>(view.noLead ? "margin" : "lead");
+  /** A result's or a candidate's lead, where the game's engine gives one. */
+  const leadOf = (x: { lead?: number } | undefined) => (view.noLead ? undefined : x?.lead);
+  /** The engine header's row after its margin: the margin's unit, then the lead where the game's engine gives one. One
+   *  string, so the row is one text node, as it was before the game could have no lead: a split there moves the lead's
+   *  glyphs by a fraction of a pixel. */
+  const afterMargin = (x: { lead?: number } | undefined) => {
+    const lead = leadOf(x);
+    return lead === undefined ? scoreUnit : `${scoreUnit} · lead ${sideText(lead, 0, "0")}${scoreUnit}`;
+  };
+  // The candidates' Lead column, where the engine gives a lead: a property of the game, so that the column never comes
+  // or goes after the table shows (measureColumns keeps the table's layout).
+  const leadColumn = $derived(!view.noLead);
   // The threat's words for the side to move that does nothing: the game's where it has no pass (Tak's), else a pass's.
   const passWords = $derived(view.words.pass ?? { you: "pass", side: "passes", noun: "pass" });
   // The Advantage chart's lines beside the win chance: the score's, and the second number's where the game has one.
@@ -447,7 +463,7 @@
   // same move, and either edge can be played.
   const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
     const chances = rank === 1 ? ownChances(c) : null;
-    const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${c.lead !== undefined ? ` · lead ${sideText(c.lead, 1, "0")}` : ""}`
+    const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${leadOf(c) !== undefined ? ` · lead ${sideText(c.lead!, 1, "0")}` : ""}`
       : costText(gap, gapPts);
     return [c, ...twins].map(x => ({ move: x.edge, rank, note }));
   }));
@@ -1072,8 +1088,9 @@
   let nameFit = $state({ short: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
-  /** The fixed columns' widths in px (#, the win column, Draw, Lead and Visits) and the table's least width, from
-   *  measureColumns. The Move column takes the rest. Until they are measured, the columns' classes give their widths. */
+  /** The fixed columns' widths in px (#, the win column, Draw, Lead and Visits: 0 for a column that the table does not
+   *  have) and the table's least width, from measureColumns. The Move column takes the rest. Until they are measured,
+   *  the columns' classes give their widths. */
   const px = (w: number | undefined) => (w === undefined ? undefined : `${w}px`);
   let colWidths = $state<{ rank: number; win: number; draw: number; lead: number; visits: number; least: number } | null>(null);
   // The widest lead and the most visits of the review's results and of the position's, in the forms that the table
@@ -1095,12 +1112,12 @@
    *  width. A width in `ch` or in rem follows the font's digit or the root's size, not the text: in CI's DejaVu Sans,
    *  the texts are up to 20% wider than in Segoe UI. Each column needs its widest text and its padding: # the rank's
    *  badge ("99"), the win column its headers for both sides and ">99.9%" or "100.0%", Draw the same chances and its
-   *  header, Lead its header and the widest lead (`leadForms`), Visits its header and the most visits. The texts of the
-   *  rows are measured in the first row's semibold, the headers in their medium. The Move column needs its header and
-   *  its mark ("Move ›"), which it shows when a name is cut. Each column keeps its own width where the box has room
-   *  (# 1.75rem, Wins 4.5rem, Lead 4.75rem and 5.5rem from a 24rem box, Visits 3rem), or its need where that is
-   *  wider. In a narrower box the columns give their spare room, each down to its need, so that the Move column keeps
-   *  its least width. In a box narrower still, the table keeps its least width, and the box scrolls sideways. */
+   *  header, Lead (where the game's engine gives a lead) its header and the widest lead (`leadForms`), Visits its header
+   *  and the most visits. The texts of the rows are measured in the first row's semibold, the headers in their medium.
+   *  The Move column needs its header and its mark ("Move ›"), which it shows when a name is cut. Each column keeps
+   *  its own width where the box has room (# 1.75rem, Wins 4.5rem, Lead 4.75rem and 5.5rem from a 24rem box, Visits
+   *  3rem), or its need where that is wider. In a narrower box the columns give their spare room, each down to its
+   *  need, so that the Move column keeps its least width. In a box narrower still, the table keeps its least width, and the box scrolls sideways. */
   function measureColumns() {
     if (!tableBox || !table) return;
     const box = tableBox.clientWidth, th = table.querySelector("th");
@@ -1129,8 +1146,8 @@
     probe.remove();
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const need = [Math.max(head.rank, rows.rank, badge), Math.max(head.win, rows.win), drawColumn ? Math.max(head.draw, rows.win) : -pad,
-                  Math.max(head.lead, rows.lead), Math.max(head.visits, rows.visits)].map(w => Math.ceil(w + pad));
-    const own = [1.75, 4.5, 0, box >= 24 * rem ? 5.5 : 4.75, 3].map((r, i) => Math.max(r * rem, need[i]));
+                  leadColumn ? Math.max(head.lead, rows.lead) : -pad, Math.max(head.visits, rows.visits)].map(w => Math.ceil(w + pad));
+    const own = [1.75, 4.5, 0, !leadColumn ? 0 : box >= 24 * rem ? 5.5 : 4.75, 3].map((r, i) => Math.max(r * rem, need[i]));
     const spare = own.map((w, i) => w - need[i]), spared = spare.reduce((a, b) => a + b, 0);
     const least = need.reduce((a, b) => a + b, 0) + Math.ceil(move);
     // The share of its spare room that each column keeps: all of it where the Move column has its least width beside
@@ -1291,8 +1308,8 @@
     const key = pathKey(p), node = branches[key];
     if (!node?.judged || game?.awaitsGreat(key)) return null; // a Great's searches still run: "Evaluating…"
     const parent = p.slice(0, -1);
-    return judgeBranchMove(view, analysisAt(parent), valuesAfter(node.position, analysisAt(p), "lead", labelVisits), node.move.player,
-                           node.move.edge, "lead", labelVisits, game?.secondAt(parent), game?.earlierAt(parent, node.move.player));
+    return judgeBranchMove(view, analysisAt(parent), valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), node.move.player,
+                           node.move.edge, scoreKind, labelVisits, game?.secondAt(parent), game?.earlierAt(parent, node.move.player));
   }
   /** The move that leads to `p` (none at the start), and the analysis at `p`: the game's or a variation's. */
   function moveInto(p: string[]): G["played"] | undefined {
@@ -1353,9 +1370,9 @@
     const parent = p.slice(0, -1), twice = paths.length > 1;
     const start = p.slice(0, twice ? -2 : -1), turn = paths.map(q => moveInto(q)?.edge ?? null);
     return { paths, judgment: judgeTurn(view, node.move.player, turn, analysisAt(start), twice ? analysisAt(parent) : undefined,
-                                        valuesAfter(node.position, analysisAt(p), "lead", labelVisits), !!node.position.over,
+                                        valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), !!node.position.over,
                                         game?.otherAt(start, turn), twice ? game?.secondAt(parent) : undefined,
-                                        game?.earlierAt(start, node.move.player), "lead", labelVisits) };
+                                        game?.earlierAt(start, node.move.player), scoreKind, labelVisits) };
   }
   // By turn, on the game's line, the turn that ends here: the turn just played, whole. In its middle, none.
   const endedTurn = $derived(unit === "turn" && mainAt !== null && mainAt > 0 && R.turnOf[mainAt - 1].end === mainAt
@@ -1907,11 +1924,12 @@
   // before its analysis: the lead, "Lead: Red +27.5", the engine's estimate (GLOSSARY.md, "Lead"). After a game's last
   // move, when the rules ended it, the number is the game's result, so its name is "Result:", and it takes the rule
   // for a draw (resultSide), so that a win by 0.03 never reads "even": "Result: Red +0.03". A record that ends before
-  // the rules end the game keeps the engine's lead there.
+  // the rules end the game keeps the engine's lead there. A game whose engine gives no lead (`noLead`) has the margin
+  // there, which its review takes (scoreKind): "Margin: White +1.0 flats".
   const leadOrResult = (i: number) => {
     if (isResult(i)) return `Result: ${resultSide(resultAt(finalOf(R.data)))}`;
     const s = R.blueScore[i];
-    return s === undefined ? undefined : `Lead: ${sideText(s, 1)}${scoreUnit}`;
+    return s === undefined ? undefined : `${view.noLead ? "Margin" : "Lead"}: ${sideText(s, 1)}${scoreUnit}`;
   };
   const sideShort = (blue: number) =>
     Math.abs(blue) >= 999.5 ? `${sideName[blue > 0 ? 0 : 1]} +${shortPoints(Math.abs(blue))}` : sideText(blue, 0, "0");
@@ -1964,7 +1982,7 @@
     }
     if (threatState === "unavailable") return { text: "No threat saved: review snapshots do no searches", busy: false };
     if (threatCost) return {
-      text: `Threat to ${name}: ${costText(threatCost.win, view.threatWinOnly ? undefined : threatCost.points)}`, busy: false,
+      text: `Threat to ${name}: ${costText(threatCost.win, view.noLead ? undefined : threatCost.points)}`, busy: false,
       title: `What ${name} loses with a ${passWords.noun}: the value now less the value after the ${passWords.noun}.`
         + (threatEdges ? ` ${sideName[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
     };
@@ -2155,7 +2173,7 @@
         {#each R.summary[unit] as s, p (p)}<td>{Number.isNaN(s.accuracy) ? "–" : s.accuracy.toFixed(1)}</td>{/each}
       </tr>
       <tr>
-        <td title="Loss in the lead a {unit === "turn" ? "turn" : view.words.move}, on average">Avg lead loss</td>
+        <td title="Loss in the {scoreKind} a {unit === "turn" ? "turn" : view.words.move}, on average">Avg {scoreKind} loss</td>
         {#each R.summary[unit] as s, p (p)}<td>{s.meanPointsLost?.toFixed(1) ?? "–"}</td>{/each}
       </tr>
       {#each LABELS as l (l)}
@@ -2207,7 +2225,8 @@
        opens the column: each name at its full size, the column as wide as the widest name, and the table wider than
        its box, which then scrolls to the other columns. The # and Move columns come first, so they show at the
        scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their Label sets that (game.ts,
-       `Label`). The Draw column, in a game whose results have a draw chance, sits beside the win column.
+       `Label`). The Draw column, in a game whose results have a draw chance, sits beside the win column. A game whose
+       engine gives no lead (game.ts, `noLead`: Tak's) has no Lead column.
        The box is a named container (`candidates`), as wide as the closed table: its content width leaves out the
        scroll bar's room. Where it is 24rem wide or more, the Lead column takes 5.5rem in place of 4.75rem, so that a
        lead has room to spare beside the visits. 24rem is the four other columns and the widest name of Cyanotype's
@@ -2231,8 +2250,8 @@
          bind:this={table} style:width={movesOpen ? `max(100%, ${nameFit.open}px)` : undefined}
          style:min-width={colWidths ? `${colWidths.least}px` : undefined} style:--name-em={nameEm || undefined}>
     <colgroup><col class="w-7" style:width={px(colWidths?.rank)} /><col /><col class="w-18" style:width={px(colWidths?.win)} />{#if drawColumn}<col
-      class="w-[calc(6.9ch+0.5rem)]" style:width={px(colWidths?.draw)} />{/if}<col class="w-19 @min-[24rem]/candidates:w-22"
-      style:width={px(colWidths?.lead)} /><col class="w-12" style:width={px(colWidths?.visits)} /></colgroup>
+      class="w-[calc(6.9ch+0.5rem)]" style:width={px(colWidths?.draw)} />{/if}{#if leadColumn}<col class="w-19 @min-[24rem]/candidates:w-22"
+      style:width={px(colWidths?.lead)} />{/if}<col class="w-12" style:width={px(colWidths?.visits)} /></colgroup>
     <thead>
       <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-(--row) [&>th]:bg-(--table-bg) [&>th]:text-left [&>th]:font-medium [&>th]:text-muted">
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not
@@ -2247,8 +2266,8 @@
              that the heading fits its column. A game's short word for the win chance's heading (Tak's "Wins") has the
              side's name and "wins" in its title. A game with neither has no titles. The Draw column, in a game with
              draws, is beside the win column: a row's mover's win and draw add up with the bar's parts. -->
-        <th title={view.words.Wins || view.score ? `${sideName[mover]} wins` : undefined}>{view.words.Wins ?? `${sideName[mover]} wins`}</th>{#if drawColumn}<th>Draw</th>{/if}<th
-          title={view.score ? `Lead (${view.score.word})` : undefined}>Lead</th>
+        <th title={view.words.Wins || view.score ? `${sideName[mover]} wins` : undefined}>{view.words.Wins ?? `${sideName[mover]} wins`}</th>{#if drawColumn}<th>Draw</th>{/if}{#if leadColumn}<th
+          title={view.score ? `Lead (${view.score.word})` : undefined}>Lead</th>{/if}
         <th>Visits</th>
       </tr>
     </thead>
@@ -2267,13 +2286,13 @@
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
                 class="flex-none leading-none font-normal text-muted" title="{view.twinWords ?? "Mirror"}: {twins.map(t => view.moveName(t.edge)).join(', ')}">⇅</span>{/if}</div></td>
           <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
-          <td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>
+          {#if leadColumn}<td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>{/if}
           <td>{c.visits}</td>
         </tr>
       {/each}
       {#each Array.from({ length: Math.max(0, TABLE_ROWS - tableRows.length) }, (_, k) => k) as k (k)}
         <tr class="h-(--row)">
-          <td class="italic text-muted" colspan={drawColumn ? 6 : 5}>{k === 0 && !tableRows.length ? (over ? "The game is over." : "Not analyzed yet.") : ""}</td>
+          <td class="italic text-muted" colspan={4 + Number(drawColumn) + Number(leadColumn)}>{k === 0 && !tableRows.length ? (over ? "The game is over." : "Not analyzed yet.") : ""}</td>
         </tr>
       {/each}
     </tbody>
@@ -3231,16 +3250,15 @@
       <p class="mt-1 text-xs text-muted tabular-nums">
         {#if threatOn}
           <!-- The threat's values: the position after the pass, as Lichess's engine box shows its threat's evaluation. -->
-          {#if threat?.lead !== undefined}
+          {#if (view.noLead ? threat?.margin : threat?.lead) !== undefined}
             If {sideName[mover]} {passWords.side}: margin
-            <strong class="text-ink">{sideText(threat.margin!, 0, "0")} ± {Math.round(threat.spread!)}</strong>{scoreUnit}
-            · lead {sideText(threat.lead, 0, "0")}{scoreUnit}
+            <strong class="text-ink">{sideText(threat!.margin!, 0, "0")} ± {Math.round(threat!.spread!)}</strong>{afterMargin(threat)}
           {:else}If {sideName[mover]} {passWords.side}: not analyzed yet{/if}
-        {:else if analysis?.lead !== undefined}
-          <!-- Who is ahead, with the side named, as everywhere on the page. -->
+        {:else if (view.noLead ? analysis?.margin : analysis?.lead) !== undefined}
+          <!-- Who is ahead, with the side named, as everywhere on the page. A game whose engine gives no lead shows the
+               margin alone. -->
           Expected final margin
-          <strong class="text-ink">{sideText(analysis.margin!, 0, "0")} ± {Math.round(analysis.spread!)}</strong>{scoreUnit}
-          · lead {sideText(analysis.lead, 0, "0")}{scoreUnit}
+          <strong class="text-ink">{sideText(analysis!.margin!, 0, "0")} ± {Math.round(analysis!.spread!)}</strong>{afterMargin(analysis)}
         {:else if over}
           {position.result ? "Result" : "Final margin"} <strong class="text-ink">{resultSide(resultAt(position), "0")}</strong>
         {:else}{engineNote ?? "Not analyzed yet"}{/if}

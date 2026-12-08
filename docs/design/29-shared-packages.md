@@ -274,6 +274,15 @@ edit in the same commit), so their changes still apply.
    - **The texts:** the game's word for a move (`words`), the game's end (`ending`), its format of a margin
      (`fmtMargin`: Enclosure's one decimal, "27.5", and Blueprints' whole points, "24", or "24.5" from a half komi)
      and the move list's notes (`shortNote`, `turnShortNote`). The texts of the game's own parts come with each part.
+   - **A game whose engine gives no lead** (`noLead`: Tak's, design 34, "The lead"). It is a property of the game,
+     not of the engine's reply: the reply's list of trained outputs comes only once the engine answers, and the page
+     shows the lead with the engine off too (a stored review, a review file, a stored result on the Analysis board).
+     A column that came or went after the table shows would also move the table's measured columns. With the flag,
+     the view shows no lead: the engine header's rows give the margin alone, the candidates' table has no Lead column,
+     and a candidate's note and the threat's size are in win chance alone. The review's losses beside the win chance
+     are in the margin, which the site's pages take for their review too: the move list's tooltips and the chart's
+     note say "Margin:", the Report's row is "Avg margin loss", and a variation's moves are judged in the margin.
+     Without the flag (Hedge School and Cyanotype), the lead shows in each of these places, as before.
    - **The result by the scores:** one rule and one text for every game. The rule is the record's: the margin rounded to
      six decimals, as a record writes it (`r+377.651497`), and a draw when that is 0 (`resultOfScores`). Enclosure's
      areas are exact rationals, so a margin can be any number (design 24, "Whole points"). A win by 0.03 is a win, and
