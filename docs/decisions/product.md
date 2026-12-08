@@ -13839,3 +13839,33 @@ the game in the same store. Each site also had its own copy of the keep and of t
   review, on Hedge School, Cyanotype and Mistak. The review page's own line about a game that the browser does not
   have gets no line that helps: it follows no keep. On Mistak it names the PTN too.
 - **A plain link** (`/import#record=`) already went straight to the review on Cyanotype (abscls-8tl1.75) and on Mistak.
+
+### The Analysis board shows the stored results with the engine off (2026-12-08)
+
+abscls-8tl1.32. A review of abscls-8tl1.27 found that Cyanotype's Analysis board said "Not analyzed yet." with the
+engine off, on a position whose result the browser's store held. With the engine on, the same board showed the stored
+result and searched nothing. The review page showed its stored results with the engine off. A player expects the
+board to do as the review does, on both sites. Design 21, item 4, and Cyanotype's design 33, "The review and the
+Analysis board", item 14, now give the rule.
+
+- **The cause:** the board reads the stored results of its main line up to `passCount`
+  (`packages/analysis/src/analysis.svelte.ts`, `GameAnalysis.fromStore`). That count takes the end of the line only
+  where the end's position says that the game goes on (`over` false). Blueprints' position gave `over` only where the
+  game ended, so the end of an unfinished line had no `over`, and the board did not read its result. The layout
+  test's board opens at the end of its line, and the store holds that position's result alone. With the engine on,
+  the search of the position on screen read the store, so the result showed. abscls-2pge (commit 6ae9df17) made
+  Blueprints' position give `over: !!outcome`, as Hedge School's always did, for the review's own end of an
+  unfinished game. That fixed the board too. Hedge School's board never had the fault.
+- **Measured:** on dev b61339f4, in headless Chromium with the engine on the CPU. Cyanotype's board, with its stored
+  review in the store and the engine off, shows the candidates (86, 86, 86 and 23 visits) and "514 visits", and asks
+  the engine for no search. Hedge School's board of the layout test's game's first 30 moves, with the game's stored
+  results keyed to HedgeFund 0.2 Lite, does the same at the line's end and at move 10 ("512 visits", no search).
+- **The test:** `apps/hedgeschool/tests/board-stored-result.spec.ts`, on both sites, with the engine off and on: the
+  board shows the stored result once, with its candidates and their visits, and asks for no search. The store's reads
+  come 2 s late, and the board never says "Not analyzed yet." while it waits: it shows nothing until the read ends.
+  With Blueprints' old `over` on Cyanotype, and the same form on Hedge School's position, all four cases fail. With
+  the engine off, no visits show. With the engine on, the board says "Not analyzed yet." until the search of the
+  position on screen reads the store.
+- **The layout test:** Cyanotype's Analysis board case now has the engine off, as the review's case has. It still
+  checks that the page asks for no search. It took 34.3 to 34.6 s with the engine on, and 34.9 to 35.3 s with the
+  engine off.

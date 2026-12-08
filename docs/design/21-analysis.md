@@ -62,6 +62,12 @@ engine does by itself.
    and do not move the bar under the moves when they come (a layout shift). The other positions' results give their
    ◆ (item 3), so that a mark does not show only where the player stood during this visit. They give no label. They
    also give the lead in the moves' tooltips, and their evaluations in the record (item 7).
+   - **With the engine off, the board shows the stored results,** as the review does: the position on screen shows its
+     candidates and its search's visits from the store, and asks the engine for nothing. The end of a line whose game
+     goes on is one of the positions read: the rules say there that the game is not over. With the engine on, the
+     board shows the same result once and searches nothing for that position. A position with no stored result says
+     "Not analyzed yet.". The board shows nothing until the store's read ends, so it never says "Not analyzed yet." on
+     a stored position first. `tests/board-stored-result.spec.ts` checks it on both sites.
 5. **The ways in:**
    - **Analysis** in the header: the board as the player left it.
    - **A link** that carries a line: `/analysis#record=…` (a record), or `/analysis#packed=…` (a shared analysis),
@@ -294,3 +300,5 @@ engine does by itself.
 
 - [decisions/product.md](../decisions/product.md): "The Analysis board" (2026-10-14).
 - [decisions/product.md](../decisions/product.md): "An analysis file opens with its own network" (2026-11-11).
+- [decisions/product.md](../decisions/product.md): "The Analysis board shows the stored results with the engine off"
+  (2026-12-08).

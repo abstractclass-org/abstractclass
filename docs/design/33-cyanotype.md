@@ -866,7 +866,12 @@ build). The decision log gives the measurements that led to each choice.
       (the decision log gives them).
     The footer, the About page (its section "How a review works"), the review's line under the report ("How it
     works", in the shared view) and the site map link to it, as Hedge School's do.
-14. **Not built yet:** each feature of Hedge School that Cyanotype lacks is in "The gaps from Hedge School", with its
+14. **The stored results, with the engine off:** the Analysis board shows the stored result of a position as the
+    review does, as Hedge School's board does (its design 21, item 4): the candidates' table and the search's visits,
+    with no search, the engine on or off. This holds at the end of an unfinished line too. Blueprints' position says
+    there that the game goes on (`over` false), so the board reads the end's stored result with the rest of its line.
+    A position with no stored result says "Not analyzed yet.". `tests/board-stored-result.spec.ts` checks both sites.
+15. **Not built yet:** each feature of Hedge School that Cyanotype lacks is in "The gaps from Hedge School", with its
     issue.
 
 ### The player's notes
@@ -2051,6 +2056,7 @@ earlier engine results, as Hedge School" (2026-11-11), "Cyanotype's header links
 "Cyanotype's Support Us, and its header links from 900 pixels" (2026-11-13), "Cyanotype's image of a line, from one
 shared frame" (2026-11-14), "Cyanotype's home board plays three scenes" (2026-11-14), "Cyanotype's Practice points
 bar: its switch and its direction" (2026-11-14), "Cyanotype's home board zooms in on each scene's labelled move"
-(2026-11-16), and "Cyanotype's logo: the contact print" (2026-11-24). The earlier entries name the site by its first
+(2026-11-16), "Cyanotype's logo: the contact print" (2026-11-24), and "The Analysis board shows the stored results
+with the engine off" (2026-12-08). The earlier entries name the site by its first
 name, Drawing Board.
 [decisions/architecture.md](../decisions/architecture.md), "The repository's variables name their site" (2026-11-13).
