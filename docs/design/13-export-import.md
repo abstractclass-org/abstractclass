@@ -202,6 +202,10 @@ searching it again, and to share it as text that others can read.
   the recipient's page in `src/lib/review/Arrival.svelte` (its intro is `packages/review/src/SharedIntro.svelte`,
   which Cyanotype shares), `withOwn` in `src/lib/analysis/engineSettings.ts`.
 - The tests: `src/lib/game/reviewFile.test.ts`, `src/lib/review/annotate.test.ts`, `src/lib/game/share.test.ts`.
+  In a browser: `tests/review-file.spec.ts` (a review file, its cut marks, an illegal move, and a browser that cannot
+  keep games: blocked site data and a full store) and `tests/keep-failure.spec.ts` (a game that the browser does not
+  keep, from the paste, the import page, a shared review and a partner's review), with `tests/not-kept.ts` (the two
+  failures' setups and the pages' words).
 
 ## Log entries
 

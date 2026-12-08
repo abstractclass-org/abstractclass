@@ -1968,7 +1968,10 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `cyanotype-import.spec.ts`: the import page's choice, the game that it keeps for the review, the Analysis board's
   question over a kept analysis, a record that the engine refuses, a game that the browser cannot keep, the notice
   of an out-of-date tool, another site's link, which asks no choice, and a link with no record, and `layout.spec.ts`
-  the page's layout. They
+  the page's layout. `cyanotype-review-file.spec.ts`: a review file's game as a pasted record, with its capture
+  marks, an illegal move, blocked site data and a full store. `cyanotype-keep-failure.spec.ts`: a game that the
+  browser does not keep (blocked site data and a full store), from the paste and from a shared review. A partner's
+  review cannot reach the keep there: Cyanotype has no partner site. They
   run where the site has the engine's files, the Tests workflow too: without them they skip.
   The tests of the review, and the layout test's review and Analysis board, load a stored review of the test game
   and ask the engine for no search: `tests/fixtures/cyanotype-review.json`, a review file, which

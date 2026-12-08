@@ -1076,6 +1076,9 @@ This document is the plan. The engine's plan is in the engine repository's `game
       (`#game=`) gets the Review tab.
     - `mistak-review-address.spec.ts`: a shared review, a kept game and a record pasted over the open page. Mistak
       takes no older tool's address.
+    - `mistak-keep-failure.spec.ts`: a game that the browser does not keep (blocked site data and a full store), from
+      the paste of a PTN record, from the import page and from a shared review. A partner's review cannot reach the
+      keep: Mistak has no partner site.
     - `mistak-live-review.spec.ts`: the engine reviews the test game on the CPU with 2 workers, and the store keeps
       the stored review's results at the review's two depths (32 and 512 visits), byte for byte.
   - The removal of earlier results reads each stored game with its start (`src/lib/game/store.ts`, readGames), as

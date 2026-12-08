@@ -30,6 +30,7 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { blockStorage, expectNotKept } from "./not-kept.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
@@ -265,18 +266,11 @@ test.describe("Mistak's review file, as a pasted record", () => {
 
   test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
     // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
-    await page.addInitScript(() => {
-      IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
-    });
+    await blockStorage(page);
     await page.goto(atMistak("/review"));
     await loadReviewFile(page, MISTAK_REVIEW);
-    await expect(page.getByRole("alert")).toHaveText("Mistak could not load this file: This browser does not let the "
-                                                     + "site keep games (a private window, or blocked site data).",
-                                                     { timeout: 60_000 });
-    // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
-    await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
-      "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
-      + "Then try again.");
+    // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
+    await expectNotKept(page, "blocked", "Mistak could not load this file: ");
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   });
 });

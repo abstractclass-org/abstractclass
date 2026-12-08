@@ -11,6 +11,7 @@ import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { fileInput, loadReviewFile, openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
+import { blockStorage, expectNotKept, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
@@ -76,31 +77,19 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
 
 test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
   // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
-  await page.addInitScript(() => {
-    IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
-  });
+  await blockStorage(page);
   await page.goto("/review");
   await loadReviewFile(page, FIXTURE);
-  await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser does not let the "
-                                                   + "site keep games (a private window, or blocked site data).",
-                                                   { timeout: 60_000 });
-  // The next line says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
-  await expect(page.getByText("Open this site in a window that is not private.")).toHaveText(
-    "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
-    + "Then try again.");
+  // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
+  await expectNotKept(page, "blocked", "Hedge School could not load this file: ");
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
 });
 
 test("a review file in a browser whose storage for the site is full: the page says so, and what to do", async ({ page }) => {
   await page.goto("/review");
   // The site's quota is used up: Chromium itself refuses each write (its transaction aborts with QuotaExceededError).
-  // The quota of this page's browser context only.
-  await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin",
-                                                        { origin: new URL(page.url()).origin, quotaSize: 1 });
+  await fillStorage(page);
   await loadReviewFile(page, FIXTURE);
-  await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: This browser's storage for the "
-                                                   + "site is full.", { timeout: 60_000 });
-  await expect(page.getByText("Make space on this device")).toHaveText(
-    "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.");
+  await expectNotKept(page, "full", "Hedge School could not load this file: ");
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
 });

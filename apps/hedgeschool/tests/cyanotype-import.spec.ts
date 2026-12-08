@@ -18,11 +18,9 @@ import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { BOARD_AT_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
+import { blockStorage, expectNotKept } from "./not-kept.ts";
 
 const PLAYERS = "StampDuty, 4 visits against StampDuty, 64 visits";
-/** The line after a game that blocked site data did not keep (@abstractclass/analysis/games.ts, keepHelp). */
-const BLOCKED_HELP = "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
-  + "Then try again.";
 /** The moves of a record up to `at`, as the board keeps the position on screen (its path's key). */
 const boardAt = (at?: number, record = testRecord()) => parseRecord(record).moves.slice(0, at).join(" ");
 const local = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
@@ -159,16 +157,12 @@ test.describe("with the engine's files", () => {
 
   test("a game that this browser cannot keep: the page says why and what to do, and offers no tools", async ({ page }) => {
     // Blocked site data: the browser opens no database (the engine's check runs in its worker, as before)
-    await page.addInitScript(() => {
-      IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
-    });
+    await blockStorage(page);
     await page.goto(toolLink({ at: 5 }));
     await page.getByRole("button", { name: "Review the game" }).click({ timeout: 120_000 });
-    await expect(page.getByRole("alert")).toHaveText("Cyanotype could not import the game: This browser does not let "
-                                                     + "the site keep games (a private window, or blocked site data).",
-                                                     { timeout: 60_000 });
-    // The next line says how to let the browser keep games: newer tools do not help a browser that keeps none
-    await expect(page.getByText(BLOCKED_HELP)).toBeVisible();
+    // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts,
+    // keepHelp): newer tools do not help a browser that keeps none
+    await expectNotKept(page, "blocked", "Cyanotype could not import the game: ");
     await expect(page.getByText("The newest bookmarklet and userscript")).toHaveCount(0);
     await expect(page).toHaveURL(url => url.pathname === "/import" && !url.hash);
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
