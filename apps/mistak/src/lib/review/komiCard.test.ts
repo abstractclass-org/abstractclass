@@ -12,9 +12,7 @@ test("a komi's title says what it is, in the glossary's words", () => {
   assert.equal(komiTitle(-2), "Komi: 2 flats taken from Black's flat count. It counts only in a flat win.");
 });
 
-test("each look places the komi, and komi 0 shows nothing", () => {
-  assert.deepEqual(cardKomi(1.5, "a"), { text: "+1½", title: komiTitle(1.5), place: "count" });
-  assert.deepEqual(cardKomi(1.5, "b"), { text: "Komi +1½", title: komiTitle(1.5), place: "tag" });
-  assert.equal(cardKomi(0, "a"), null);
-  assert.equal(cardKomi(0, "b"), null);
+test("the card takes the komi's text and title, and komi 0 shows nothing", () => {
+  assert.deepEqual(cardKomi(1.5), { text: "+1½", title: komiTitle(1.5) });
+  assert.equal(cardKomi(0), null);
 });

@@ -14,7 +14,7 @@ import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts"
 import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import EmptyBoard from "./EmptyBoard.svelte";
-import { cardKomi, komiLook } from "./komiCard.ts";
+import { cardKomi } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
 import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
@@ -109,7 +109,7 @@ export const takView: ViewGame<Tak> = {
     },
     card: p => p.flats,
     // The cards' flats leave the komi out: Black's card names it (komiCard.ts)
-    komi: k => cardKomi(k, komiLook()),
+    komi: cardKomi,
   },
   players: PLAYER_NAMES,
 

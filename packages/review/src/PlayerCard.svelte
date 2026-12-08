@@ -51,11 +51,9 @@
     <Swatch player={p} />
     <span class="font-semibold truncate">{name}</span>
     {#if tag}<span class="text-xs text-muted whitespace-nowrap">{tag}</span>{/if}
-    {#if komi?.place === "tag"}<span class="text-xs text-muted whitespace-nowrap px-1 rounded border border-line"
-                                     title={komi.title} data-komi>{komi.text}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}{#if komi?.place === "count"}{" "}<span
+    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}{#if komi}{" "}<span
       class="text-ink" title={komi.title} data-komi>{komi.text}</span>{/if}</span>
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>

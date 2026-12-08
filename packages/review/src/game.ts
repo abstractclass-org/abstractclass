@@ -270,10 +270,9 @@ export interface ScoreName<G extends GameTypes> {
   komi?(komi: number): CardKomi | null;
 }
 
-/** The komi on a card: its short text ("+1½") and its title, which says what it is. `place`: after the card's number
- *  ("2 flats +1½", "count"), or as a tag on the name's line ("Komi +1½", "tag"). Mistak shows both, for a choice of
- *  one (abscls-shfz.18.20). */
-export interface CardKomi { text: string; title: string; place: "count" | "tag" }
+/** The komi on a card, after the card's number ("2 flats +1½"): its short text ("+1½") and its title, which says what
+ *  it is. */
+export interface CardKomi { text: string; title: string }
 
 /** The game's own layer of the board in the display settings (`key`: its name in the display's layers): before the
  *  area map's settings, or after them. */
