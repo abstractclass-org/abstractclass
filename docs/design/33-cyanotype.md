@@ -870,7 +870,8 @@ build). The decision log gives the measurements that led to each choice.
     review does, as Hedge School's board does (its design 21, item 4): the candidates' table and the search's visits,
     with no search, the engine on or off. This holds at the end of an unfinished line too. Blueprints' position says
     there that the game goes on (`over` false), so the board reads the end's stored result with the rest of its line.
-    A position with no stored result says "Not analyzed yet.". `tests/board-stored-result.spec.ts` checks both sites.
+    `tests/board-stored-result.spec.ts` checks it on both sites. A position with no stored result says "Not analyzed
+    yet.", as on Hedge School.
 15. **Not built yet:** each feature of Hedge School that Cyanotype lacks is in "The gaps from Hedge School", with its
     issue.
 

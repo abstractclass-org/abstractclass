@@ -65,9 +65,10 @@ engine does by itself.
    - **With the engine off, the board shows the stored results,** as the review does: the position on screen shows its
      candidates and its search's visits from the store, and asks the engine for nothing. The end of a line whose game
      goes on is one of the positions read: the rules say there that the game is not over. With the engine on, the
-     board shows the same result once and searches nothing for that position. A position with no stored result says
-     "Not analyzed yet.". The board shows nothing until the store's read ends, so it never says "Not analyzed yet." on
-     a stored position first. `tests/board-stored-result.spec.ts` checks it on both sites.
+     board shows the same result once and searches nothing for that position. Until the store's read ends, the board
+     shows its loading skeleton, so it never says "Not analyzed yet." on a stored position first.
+     `tests/board-stored-result.spec.ts` checks these points on both sites. A position with no stored result says "Not
+     analyzed yet.".
 5. **The ways in:**
    - **Analysis** in the header: the board as the player left it.
    - **A link** that carries a line: `/analysis#record=…` (a record), or `/analysis#packed=…` (a shared analysis),

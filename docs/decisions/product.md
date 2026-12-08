@@ -13862,7 +13862,8 @@ Analysis board", item 14, now give the rule.
   results keyed to HedgeFund 0.2 Lite, does the same at the line's end and at move 10 ("512 visits", no search).
 - **The test:** `apps/hedgeschool/tests/board-stored-result.spec.ts`, on both sites, with the engine off and on: the
   board shows the stored result once, with its candidates and their visits, and asks for no search. The store's reads
-  come 2 s late, and the board never says "Not analyzed yet." while it waits: it shows nothing until the read ends.
+  come 2 s late, and the board never says "Not analyzed yet." while it waits: it shows its loading skeleton until the
+  read ends.
   With Blueprints' old `over` on Cyanotype, and the same form on Hedge School's position, all four cases fail. With
   the engine off, no visits show. With the engine on, the board says "Not analyzed yet." until the search of the
   position on screen reads the store.
