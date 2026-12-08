@@ -7,16 +7,16 @@
 // store starts empty. Run: npx playwright test tests/keep-failure.spec.ts --project=chromium.
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
-import { keepBefore } from "./keep-before.ts";
 import { fileInput } from "./review-file.ts";
-import { STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
-const { record: text }: { record: string } = JSON.parse(readFileSync(FIXTURE, "utf8"));
+const file = readFileSync(FIXTURE, "utf8");
+const { record: text }: { record: string } = JSON.parse(file);
 const record = parseRecord(text);
 // The link holds no engine results. A network and an engine that the site lacks: the review uses the browser's.
 const packed = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags: record.tags, moves: record.moves,
@@ -24,14 +24,17 @@ const packed = encodeShare({ module: "00000000", model: "00000000", visits: 512,
 /** The partner site (src/lib/game/partners.ts), whose page the test serves at its address. */
 const PARTNER = "https://www.enclosuregame.com";
 
-test.beforeEach(async ({ page }) => {
-  // The visitor has answered the consent notice, which covers the page's foot until they choose.
-  await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  await keepBefore(page, ENGINE_KEY, { on: false });
-});
+// Before each page of the context loads (the partner's page opens the review in a new tab): the visitor has answered
+// the consent notice, which covers the page's foot until they choose, and the engine's search is off.
+test.beforeEach(({ context }) => context.addInitScript(([consent, engine]) => {
+  try {
+    localStorage.setItem(consent, JSON.stringify({ games: "denied" }));
+    localStorage.setItem(engine, JSON.stringify({ on: false }));
+  } catch { /* about:blank has no storage */ }
+}, [CONSENT_KEY, ENGINE_KEY]));
 
 for (const failure of STORE_FAILURES) {
-  test.describe(`a ${failure === "blocked" ? "browser that keeps no site data" : "full store"}`, () => {
+  test.describe(NOT_KEPT[failure].title, () => {
     test("the Review tab's paste says why, and what to do", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await page.goto("/review");
@@ -87,7 +90,7 @@ for (const failure of STORE_FAILURES) {
             }
           });
           open(address);
-        }, [readFileSync(FIXTURE, "utf8"), review] as const),
+        }, [file, review] as const),
       ]);
       await expectNotKept(arrival, failure, "Hedge School could not load the review: ");
       await expect(arrival).toHaveURL(url => url.pathname === "/review" && !url.hash);

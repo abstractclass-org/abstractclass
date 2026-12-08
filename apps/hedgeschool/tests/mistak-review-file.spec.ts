@@ -26,11 +26,10 @@ import { EARLIER_MARK, engineFiles } from "../../../packages/analysis/src/cache.
 import { keptNode } from "../../../packages/analysis/src/kept.ts";
 import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { blockStorage, expectNotKept } from "./not-kept.ts";
+import { blockStorage, expectNotKept, expectNothingKept } from "./not-kept.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
@@ -56,15 +55,6 @@ const withRecord = (record: string) => asFile("changed-review.json", JSON.string
 /** The page's notice for withRecord's illegal move: the rules' reason, as for a pasted record. */
 const ILLEGAL = "Mistak could not load this file: Mistak cannot review this game: the rules refuse move 2. a1: a1 is "
   + "not empty.";
-/** The browser's store (@abstractclass/storage/db.ts): one store's keys. */
-const stored = (page: Page, store: string) => page.evaluate(([name, store]) => new Promise(resolve => {
-  const open = indexedDB.open(name);
-  open.onsuccess = () => {
-    if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve([]); return; }
-    const get = open.result.transaction(store).objectStore(store).getAllKeys();
-    get.onsuccess = () => { open.result.close(); resolve(get.result); };
-  };
-}), [NAME, store] as const);
 
 /** Records of the test game's first move and first three moves, with the players Ann and Bo, for a shared review. */
 const TAGS = '[Player1 "Ann"]\n[Player2 "Bo"]\n[Size "5"]\n[Komi "2"]\n\n';
@@ -261,7 +251,7 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await expect(page.getByRole("alert")).toHaveText(ILLEGAL, { timeout: 60_000 });
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
     // No game, no variations and no results
-    for (const store of Object.values(STORES)) expect(await stored(page, store), store).toEqual([]);
+    await expectNothingKept(page);
   });
 
   test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {

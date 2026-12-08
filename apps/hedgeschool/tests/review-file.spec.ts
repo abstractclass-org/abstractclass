@@ -11,7 +11,7 @@ import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { fileInput, loadReviewFile, openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
-import { blockStorage, expectNotKept, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
@@ -72,7 +72,7 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
                                                    + "in its position. Check the record from there.", { timeout: 60_000 });
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   // No game, no variations and no results
-  for (const store of Object.values(STORES)) expect(await stored(page, store), store).toEqual([]);
+  await expectNothingKept(page);
 });
 
 test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {

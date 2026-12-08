@@ -8,7 +8,7 @@
 // not run on it. The engine is off. The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-keep-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
-import { STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../../mistak/src/lib/game/share.ts";
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const failure of STORE_FAILURES) {
-  test.describe(`a ${failure === "blocked" ? "browser that keeps no site data" : "full store"}`, () => {
+  test.describe(NOT_KEPT[failure].title, () => {
     test("the Review tab's paste of a PTN record says why, and what to do", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await reviewTab(page);

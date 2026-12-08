@@ -10,9 +10,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { CYANOTYPE, LITE, STORED, chooseReviewFile, keepSettings, keptGame, noReview } from "./cyanotype-review.ts";
+import { keepBefore } from "./keep-before.ts";
+import { CYANOTYPE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
+import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
 const stored: { record: string } = JSON.parse(readFileSync(STORED, "utf8"));
 /** The stored review as a file, with the record `record`. */
@@ -27,6 +29,7 @@ test.beforeEach(async ({ page, context }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
   await declineGames(context);
+  await keepBefore(page, ENGINE_KEY, { on: false, ...LITE });
 });
 
 test("a review file's game gets the capture marks of the moves that capture, as a pasted record does", async ({ page }) => {
@@ -34,7 +37,6 @@ test("a review file's game gets the capture marks of the moves that capture, as 
   const [tags, moves] = stored.record.split("\n\n");
   const unmarked = `${tags}\n\n${moves.replace(CAPTURE_MARK, "")}`;
   expect(unmarked).not.toBe(stored.record);
-  await keepSettings(page, { on: false, ...LITE }, {});
   await chooseReviewFile(page, withRecord(unmarked));
   const id = new URL(page.url()).hash.slice("#game=".length);
   // The page loads again to review the game: the test reads the store once the review shows
@@ -44,12 +46,11 @@ test("a review file's game gets the capture marks of the moves that capture, as 
 });
 
 test("a review file with an illegal move: the page says why, as for a pasted record, and keeps nothing", async ({ page }) => {
-  await keepSettings(page, { on: false, ...LITE }, {});
   await page.goto(new URL("/review", CYANOTYPE).href);
   // The third move moves a cell from 1:-1,1 again, which the first move emptied
   await loadReviewFile(page, withRecord('[Blue "Ann"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:-1,1>2:0,3 *\n'));
   // The page's words, then the engine's refusal, which names the move. The engine's own words are not checked: they
-  // count the moves from 0 and end in an unfinished reason (abscls-8tl1.122's finding)
+  // count the moves from 0 and end in an unfinished reason (abscls-8tl1.130)
   const refusal = `${NOT_LOADED}Cyanotype cannot review this game: `;
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${refusal}.*1:-1,1>2:0,3`), { timeout: 60_000 });
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
@@ -58,7 +59,6 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
 
 test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
   await blockStorage(page);
-  await keepSettings(page, { on: false, ...LITE }, {});
   await page.goto(new URL("/review", CYANOTYPE).href);
   await loadReviewFile(page, STORED);
   await expectNotKept(page, "blocked", NOT_LOADED);
@@ -66,7 +66,6 @@ test("a review file in a browser that cannot keep games: the page says so in the
 });
 
 test("a review file in a browser whose storage for the site is full: the page says so, and what to do", async ({ page }) => {
-  await keepSettings(page, { on: false, ...LITE }, {});
   await page.goto(new URL("/review", CYANOTYPE).href);
   await fillStorage(page);
   await loadReviewFile(page, STORED);

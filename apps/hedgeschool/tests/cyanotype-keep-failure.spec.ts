@@ -12,7 +12,7 @@ import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, LITE, noReview, openReviewTab, testRecord } from "./cyanotype-review.ts";
-import { STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
 import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -30,7 +30,7 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 for (const failure of STORE_FAILURES) {
-  test.describe(`a ${failure === "blocked" ? "browser that keeps no site data" : "full store"}`, () => {
+  test.describe(NOT_KEPT[failure].title, () => {
     test("the Review tab's paste says why, and what to do", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await openReviewTab(page);

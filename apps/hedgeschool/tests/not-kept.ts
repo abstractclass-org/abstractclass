@@ -3,22 +3,24 @@
 // and the line that helps (keepHelp). The texts are the ones that the pages show, written here again, so that a change
 // of the words fails the tests.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { NAME, STORES, type StoreFailure } from "../../../packages/storage/src/db.ts";
 
-/** For each reason that the browser did not keep a game: why, as the pages say it, and the line that helps. */
+/** For each reason that the browser did not keep a game (@abstractclass/storage/db.ts, StoreFailure): the cases'
+ *  title, why, as the pages say it, and the line that helps. */
 export const NOT_KEPT = {
   blocked: {
+    title: "a browser that keeps no site data",
     why: "This browser does not let the site keep games (a private window, or blocked site data).",
     help: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
       + "Then try again.",
   },
   full: {
+    title: "a full store",
     why: "This browser's storage for the site is full.",
     help: "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.",
   },
-} as const;
+} as const satisfies Record<StoreFailure, { title: string; why: string; help: string }>;
 
-export type StoreFailure = keyof typeof NOT_KEPT;
 export const STORE_FAILURES = Object.keys(NOT_KEPT) as StoreFailure[];
 
 /** Blocked site data: the browser opens no database, in each page of `target` (a page, or its browser context, for
@@ -28,12 +30,13 @@ export const blockStorage = (target: Page | BrowserContext) => target.addInitScr
   IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
 });
 
-/** A full store: the quota of `origin` (by default the origin of the page's address) is used up, so that Chromium
+/** A full store: the quota of the origin of the page's address is used up, so that Chromium
  *  itself refuses each write (its transaction aborts with QuotaExceededError). It sets the quota of the browser context
  *  of `page` only (CDP Storage.overrideQuotaForOrigin), so it runs in Chromium only. Call it once a page of the origin
  *  has loaded, as a player's browser has the site's database already. */
-export async function fillStorage(page: Page, origin = new URL(page.url()).origin) {
-  await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+export async function fillStorage(page: Page) {
+  await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin",
+                                                        { origin: new URL(page.url()).origin, quotaSize: 1 });
 }
 
 /** For a case of each failure: the part of the failure `failure` that comes before the page loads, blocked site data
@@ -69,8 +72,13 @@ export async function expectNothingKept(page: Page) {
 }
 
 /** The page says that the browser did not keep the game for the reason `failure`: its alert holds `before` (the page's
- *  own words, "" for none), then the reason, and the next line is the one that helps. */
+ *  own words, "" for none), then the reason, and nothing more. The line that helps is in one element of the page,
+ *  which holds it alone. */
 export async function expectNotKept(page: Page, failure: StoreFailure, before = "") {
-  await expect(page.getByRole("alert")).toHaveText(before + NOT_KEPT[failure].why, { timeout: 60_000 });
-  await expect(page.getByText(NOT_KEPT[failure].help, { exact: true })).toBeVisible();
+  const { why, help } = NOT_KEPT[failure];
+  await expect(page.getByRole("alert")).toHaveText(before + why, { timeout: 60_000 });
+  // Found by its text anywhere in an element (a second element that holds it fails), then compared whole
+  const line = page.getByText(help);
+  await expect(line).toHaveText(help);
+  await expect(line).toBeVisible();
 }
