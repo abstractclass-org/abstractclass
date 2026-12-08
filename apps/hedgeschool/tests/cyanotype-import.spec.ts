@@ -175,8 +175,9 @@ test.describe("with the engine's files", () => {
        async ({ page, context }) => {
     await declineGames(context);
     await page.goto(toolLink({ at: 5 }));
+    // The engine's rules check the record before the choice
     const review = page.getByRole("button", { name: "Review the game" });
-    await expect(review).toBeVisible({ timeout: 120_000 });
+    await expect(review).toBeEnabled({ timeout: 120_000 });
     // The site's quota is used up once its page has loaded, as a player's browser has the site's database already
     await fillStorage(page);
     await review.click();

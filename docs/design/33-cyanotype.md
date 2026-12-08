@@ -1966,7 +1966,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `cyanotype-notes.ts`, which the review's test, the layout test of the board with notes and Hedge School's test of
   its notes (`notes.spec.ts`) use too.
   `cyanotype-import.spec.ts`: the import page's choice, the game that it keeps for the review, the Analysis board's
-  question over a kept analysis, a record that the engine refuses, a game that the browser cannot keep, the notice
+  question over a kept analysis, a record that the engine refuses, a game that the browser cannot keep (blocked
+  site data and a full store), the notice
   of an out-of-date tool, another site's link, which asks no choice, and a link with no record, and `layout.spec.ts`
   the page's layout. `cyanotype-review-file.spec.ts`: a review file's game as a pasted record, with its capture
   marks, an illegal move, blocked site data and a full store. `cyanotype-keep-failure.spec.ts`: a game that the

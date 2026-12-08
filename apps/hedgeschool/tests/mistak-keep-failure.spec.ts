@@ -2,7 +2,7 @@
 // School's, on its preview (MISTAK_BASE_URL): the Review tab's paste of a PTN record (ReviewHome.svelte), the import
 // page's review of a tool's game (routes/import/+page.svelte) and a shared review (`#packed=`, SharedArrival.svelte).
 // Each says why, then the line that helps (keepHelp, @abstractclass/analysis/games.ts), for blocked site data and for a
-// full store (not-kept.ts). The review file's blocked case is in mistak-review-file.spec.ts. A review that a partner
+// full store (not-kept.ts). The review file's cases are in mistak-review-file.spec.ts. A review that a partner
 // kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Mistak has no partner site, so the page refuses the link
 // before it asks for the review. Only a local build with VITE_PARTNER_TEST=1 takes a partner's page, and the suite does
 // not run on it. The engine is off. The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:

@@ -11,7 +11,8 @@
 // - The review snapshot, with each mark of an earlier engine: one that names its search, and an older one, which names
 //   none (review-snapshot.spec.ts). The loop by edge or by turn there is Enclosure's.
 // - A file's game comes in as a pasted record does (review-file.spec.ts): a file with an illegal move gets the rules'
-//   reason and keeps nothing, and a browser that cannot keep games says so in the paste's words.
+//   reason and keeps nothing, and a browser that cannot keep games (blocked site data, a full store) says so in the
+//   paste's words.
 // - The exports: on the Analysis board, the link copied and the analysis file saved, which the Review tab opens on the
 //   Analysis board, and a review file refused with the board's notice. In the review, the link copied, with the note on
 //   its length, which opens the shared review's intro. The annotated record waits for abscls-shfz.18.13.
@@ -29,7 +30,7 @@ import { shareNote } from "../../../packages/review/src/exports.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { blockStorage, expectNotKept, expectNothingKept } from "./not-kept.ts";
+import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 
@@ -261,6 +262,15 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await loadReviewFile(page, MISTAK_REVIEW);
     // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
     await expectNotKept(page, "blocked", "Mistak could not load this file: ");
+    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+  });
+
+  test("a review file in a browser whose storage for the site is full: the page says so, and what to do",
+       async ({ page }) => {
+    await page.goto(atMistak("/review"));
+    await fillStorage(page);
+    await loadReviewFile(page, MISTAK_REVIEW);
+    await expectNotKept(page, "full", "Mistak could not load this file: ");
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   });
 });

@@ -1067,10 +1067,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
       have asks first, from the Review tab and on the Analysis board, and Cancel keeps the tab or the board. A removal
       of earlier results in another tab takes nothing of the board's or of the file's. Mistak ships one network, so a
       file of two networks, which asks for a choice, cannot be made on Mistak, as on Cyanotype.
-    - `mistak-review-file.spec.ts` also checks a file with an illegal move and a browser that cannot keep games
-      (the paste's words), the review snapshot with an older mark, which names no search, and the shared review's
-      intro: a game of one move and of three with a sender's engine that Mistak does not have, and Mistak's own
-      engine and network with one variation.
+    - `mistak-review-file.spec.ts` also checks a file with an illegal move and a browser that cannot keep games (blocked
+      site data and a full store, in the paste's words), the review snapshot with an older mark, which names no search,
+      and the shared review's intro: a game of one move and of three with a sender's engine that Mistak does not have,
+      and Mistak's own engine and network with one variation.
     - `mistak-review-early.spec.ts`: the review page before its code runs, with the marks of a game's address and
       the room of the last review, and a review file chosen before the code runs. An address with an empty game id
       (`#game=`) gets the Review tab.
