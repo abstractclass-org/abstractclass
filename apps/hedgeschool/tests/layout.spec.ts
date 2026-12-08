@@ -418,7 +418,7 @@ test("Mistak's import page takes a game out of its address into its review, and 
   await page.goto(mistakImport(MISTAK_TAKEN));
   await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith("#game="));
   // The review reads the game with the engine's rules first: the wait of Mistak's review of a kept game
-  // (mistak-review-address.spec.ts, reviewOpens)
+  // (mistak-review-address.spec.ts, reviewOpens).
   await expect(page.getByRole("link", { name: "View this game on playtak.com" })).toBeVisible({ timeout: 60_000 });
   expect(new URL(page.url()).hash).not.toContain("record");
   await page.goto("about:blank");

@@ -6,8 +6,8 @@
 // The position is the end of an unfinished line. That is the last position that the board reads from the store
 // (GameAnalysis.fromStore, passCount). The analysis counts it only where its position says that the game goes on
 // (`over` false). Cyanotype's position once left `over` out there. So with the engine off, its board showed "Not
-// analyzed yet." on such a position (abscls-8tl1.32, fixed by abscls-2pge). Mistak's position (apps/mistak/src/lib/
-// review/tak.ts, positionOf) gives `over` at every position: its cases fail when it gives `over` only where the game
+// analyzed yet." on such a position (abscls-8tl1.32, fixed by abscls-2pge). Mistak's position gives `over` at every
+// position (apps/mistak/src/lib/review/tak.ts, positionOf): its cases fail when it gives `over` only where the game
 // ends (abscls-8tl1.128).
 //
 // The board's reads of results from the store come 2 s late (slowReads). A recorder watches the board from the
@@ -18,10 +18,10 @@
 // tests/fixtures/hedgefund-review.json's, of HedgeFund 0.1 Lite. The engine's settings no longer offer that network,
 // so the test keys the results to HedgeFund 0.2 Lite, the settings' default. analysis-file-network.spec.ts keys
 // results to another network so too (asModel). The values do not change. Mistak's are its stored review's
-// (tests/fixtures/mistak-review.json), of its test game: 15 moves, a game that goes on. Its board opens at the game's
-// end, and shows the review's result there, at the review's 512 visits. The engine runs on the CPU. Cyanotype's cases
-// run when CYANOTYPE_BASE_URL gives its preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its
-// preview.
+// (tests/fixtures/mistak-review.json). Its board opens at the end of the review's test game, a position where the game
+// goes on. The store holds that position's result at two depths: the case takes the one at the review's visits, which
+// the engine's settings name. The engine runs on the CPU. Cyanotype's cases run when CYANOTYPE_BASE_URL gives its
+// preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its preview.
 //
 // Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/board-stored-result.spec.ts --project=chromium
