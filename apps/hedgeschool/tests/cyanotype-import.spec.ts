@@ -17,7 +17,7 @@ import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { BOARD_AT_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { blockStorage, expectNotKept, fillStorage } from "./not-kept.ts";
 
@@ -154,6 +154,15 @@ test.describe("with the engine's files", () => {
     await expect(page).toHaveURL(url => url.pathname === "/import");
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
     expect(await local(page, BOARD_AT_KEY)).toBeNull();
+  });
+
+  test("a record with a move that the rules refuse: the page names the move, and opens nothing", async ({ page }) => {
+    await page.goto(toolLink({ at: 2, record: ILLEGAL }));
+    await noHash(page);
+    await expect(page.getByRole("alert")).toHaveText(`Cyanotype cannot open this game: ${ILLEGAL_MOVE}`,
+                                                     { timeout: 120_000 });
+    for (const name of ["Review the game", "Analyze on the board"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+    expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
   });
 
   test("a game that this browser cannot keep: the page says why and what to do, and offers no tools",

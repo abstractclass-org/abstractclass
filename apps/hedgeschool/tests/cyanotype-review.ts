@@ -39,6 +39,11 @@ export const LITE = { review: "lite", visits: 512, gpu: "off" } as const;
 const STORE = [NAME, STORES.analysis] as const;
 /** A record that the engine refuses: the test game's first three turns, with an x on 2@1,-5, which captures nothing. */
 export const REFUSED = '[Blue "Ann"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5x *\n';
+/** A record with a move that the rules refuse: its third moves a cell from 1:-1,1 again, which the first move emptied. */
+export const ILLEGAL = '[Blue "Ann"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:-1,1>2:0,3 *\n';
+/** The site's words for ILLEGAL's refused move: its number from 1, its turn, the move, and what to do. */
+export const ILLEGAL_MOVE = "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position. Check the record from "
+                            + "there.";
 
 /** The import page's address that a tool opens on strategyjam.org, with the test game unless `record` gives another:
  *  `at` is the position that the game's page showed, when it says. */

@@ -14,7 +14,7 @@ import { reviewLink } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, REFUSED, keptGame, noReview, openReviewTab, pasteRecord, readStored, storeReview,
+import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, REFUSED, keptGame, noReview, openReviewTab, pasteRecord, readStored, storeReview,
          testRecord } from "./cyanotype-review.ts";
 
 /** The test game up to the end of turn `turns`, with the players `blue` and `red`. */
@@ -97,6 +97,11 @@ test.describe("with the engine's files", () => {
     await review.click();
     await expect(page.getByRole("alert")).toHaveText("Cyanotype cannot review this game: Move 5 (2@1,-5x) has the mark x, "
                                                      + "but the move captures no opponent cells.", { timeout: 120_000 });
+    // A move that the rules refuse: the site's words name it
+    await box.fill(ILLEGAL);
+    await review.click();
+    await expect(page.getByRole("alert")).toHaveText(`Cyanotype cannot review this game: ${ILLEGAL_MOVE}`,
+                                                     { timeout: 120_000 });
     // A game from a set-up start
     const start = STANDARD_START.replace(/ b1 0\/0 0$/, " r1 0/0 22");
     await box.fill(`[Position "${start}"]\n\n12... 2@5,-2 *\n`);

@@ -7,6 +7,7 @@ import type { Timed } from "@abstractclass/engine/channel.ts";
 import type { DescribeGameReply, PositionQuery } from "@abstractclass/engine/protocol.ts";
 import { sitePosition } from "../board/described.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../board/hex.ts";
+import { moveText } from "../game/notation.ts";
 import { readPosition, STANDARD_START, writePosition } from "../game/position.ts";
 import { parseRecord, writeRecord } from "../game/record.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
@@ -30,9 +31,20 @@ test("the engine's rules confirm a record, or say what is wrong with it", {
   // The first three turns, with an x on 2@1,-5, which captures nothing
   const marked = parseRecord("1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5x *");
   assert.equal(await recordProblem(rules, marked), "Move 5 (2@1,-5x) has the mark x, but the move captures no opponent cells.");
-  // A placement on Blue's own cells: the rules refuse it, and the problem is the engine's
-  const illegal = await recordProblem(rules, parseRecord("1. 1@0,0 *"));
-  assert.ok(illegal && !illegal.startsWith("Move "), `the engine's refusal: ${illegal}`);
+  // A move that the rules refuse: the site's words name it, counted from 1 with its turn, as the record writes it. The
+  // first move, a placement on Blue's own cells
+  assert.equal(await recordProblem(rules, parseRecord("1. 1@0,0 *")),
+               "Move 1 (1@0,0), in turn 1, is not legal in its position. Check the record from there.");
+  // A later move: the third moves a cell from 1:-1,1 again, which the first move emptied
+  assert.equal(await recordProblem(rules, parseRecord("1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:-1,1>2:0,3 *")),
+               "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position. Check the record from there.");
+  // The last move, with its capture mark: the game's fifth placement again, on the hexes that it filled
+  const game = parseRecord(text), again = game.moves.findIndex((m, i) => i >= 4 && m.includes("@"));
+  const played = game.moves.slice(0, again + 1).map((m, i) => moveText(m, game.marked[i] ?? null));
+  const repeated = writeRecord({}, [...played, `${game.moves[again]}x`], turnsOf(0, again + 2));
+  assert.equal(await recordProblem(rules, parseRecord(repeated)),
+               `Move ${again + 2} (${game.moves[again]}x), in turn ${turnFromCount(again + 1).turn}, is not legal in its `
+               + "position. Check the record from there.");
 
   // The same game from a set-up start: its position after 40 moves, then the rest of its moves with their marks, as
   // the record numbers them from the start (a pasted position and moves on the Analysis board).
@@ -40,14 +52,15 @@ test("the engine's rules confirm a record, or say what is wrong with it", {
   const at = (await rules.describeGame(record.moves.slice(0, k)))[k];
   const start = writePosition(sitePosition(at));
   const withMarks = record.moves.map((m, i) => `${m}${record.marked[i] ? (record.marked[i]!.points ? `x+${record.marked[i]!.points}` : "x") : ""}`);
-  const turns: { number: number; moves: number; second?: boolean }[] = [];
-  for (let c = k; c < record.moves.length; c++) {
-    const { turn, first } = turnFromCount(c);
-    if (first || c === k) turns.push({ number: turn, moves: 0, ...(first ? {} : { second: true }) });
-    turns[turns.length - 1].moves++;
-  }
-  const fromStart = writeRecord({ Position: start }, withMarks.slice(k), turns);
+  const fromStart = writeRecord({ Position: start }, withMarks.slice(k), turnsOf(k, record.moves.length));
   assert.equal(await recordProblem(rules, parseRecord(fromStart)), null);
+  // A move that the rules refuse after the start: its number counts the record's moves, and its turn the start's too
+  const next = record.moves.findIndex((m, i) => i > k && m.includes("@"));
+  const refusedLater = writeRecord({ Position: start }, [...withMarks.slice(k, next + 1), record.moves[next]],
+                                   turnsOf(k, next + 2));
+  assert.equal(await recordProblem(rules, parseRecord(refusedLater)),
+               `Move ${next - k + 2} (${record.moves[next]}), in turn ${turnFromCount(next + 1).turn}, is not legal in `
+               + "its position. Check the record from there.");
   // A start that the engine refuses: Blue's blueprint 3 without its last cell, a hand of 20 cells.
   const fields = start.split(" ");
   fields[2] = fields[2].replace(/;[^;|]+$/, "");
@@ -92,6 +105,18 @@ test("a start alone: the engine's refusal, or whether a game can reach it, with 
   assert.equal(cut.check, null);
   assert.match(cut.refused ?? "", /Blue's blueprints hold 20 cells, not 21/);
 });
+
+/** A record's turns for the moves played from count `from` to count `to` (writeRecord): Blue's first turn has one
+ *  move, then two a turn, and a record that starts after a turn's first move starts with that turn's second. */
+function turnsOf(from: number, to: number): { number: number; moves: number; second?: boolean }[] {
+  const turns: { number: number; moves: number; second?: boolean }[] = [];
+  for (let c = from; c < to; c++) {
+    const { turn, first } = turnFromCount(c);
+    if (first || c === from) turns.push({ number: turn, moves: 0, ...(first ? {} : { second: true }) });
+    turns[turns.length - 1].moves++;
+  }
+  return turns;
+}
 
 /** The site's rules (rulesBy) on the engine in Node, which answers as the rules worker does: an error reply refuses
  *  (channel.ts). */

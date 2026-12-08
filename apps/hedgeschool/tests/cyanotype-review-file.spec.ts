@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { CYANOTYPE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -47,12 +47,10 @@ test("a review file's game gets the capture marks of the moves that capture, as 
 
 test("a review file with an illegal move: the page says why, as for a pasted record, and keeps nothing", async ({ page }) => {
   await page.goto(new URL("/review", CYANOTYPE).href);
-  // The third move moves a cell from 1:-1,1 again, which the first move emptied
-  await loadReviewFile(page, withRecord('[Blue "Ann"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:-1,1>2:0,3 *\n'));
-  // The page's words, then the engine's refusal, which names the move. The engine's own words are not checked: they
-  // count the moves from 0 and end in an unfinished reason (abscls-8tl1.130)
-  const refusal = `${NOT_LOADED}Cyanotype cannot review this game: `;
-  await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${refusal}.*1:-1,1>2:0,3`), { timeout: 60_000 });
+  // The third move moves a cell from 1:-1,1 again, which the first move emptied: the site's words name it
+  await loadReviewFile(page, withRecord(ILLEGAL));
+  await expect(page.getByRole("alert")).toHaveText(`${NOT_LOADED}Cyanotype cannot review this game: ${ILLEGAL_MOVE}`,
+                                                   { timeout: 60_000 });
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   await expectNothingKept(page);
 });

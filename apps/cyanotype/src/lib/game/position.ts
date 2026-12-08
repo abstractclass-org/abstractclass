@@ -118,9 +118,17 @@ export function setUpStart(position: string | null | undefined): string | undefi
 
 /** The turn of a record's first move after its start (`Position`), and whether that move opens its turn: the start's
  *  moves played give it (the engine repository's design 04, "The turns after a set-up start"). */
-export function startTurn(position: string | undefined): { turn: number; first: boolean } {
+export const startTurn = (position: string | undefined): { turn: number; first: boolean } =>
+  turnFromCount(startCount(position));
+
+/** The turn of a record's move from its start (`Position`): `index` counts the record's moves from 0. */
+export const moveTurn = (position: string | undefined, index: number): number =>
+  turnFromCount(startCount(position) + index).turn;
+
+/** The moves played at a record's start: the set-up start's, or 0 for the standard start. */
+function startCount(position: string | undefined): number {
   const count = Number(setUpStart(position)?.split(" ")[6]);
-  return Number.isInteger(count) && count >= 0 ? turnFromCount(count) : { turn: 1, first: true };
+  return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
 /** The engine's rules board holds 511 x 511 hexes (the engine repository's games/blueprints/README.md, "The rules

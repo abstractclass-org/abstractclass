@@ -810,6 +810,14 @@ build). The decision log gives the measurements that led to each choice.
     item 5: `linkAt` in `packages/analysis/src/boardLink.ts`). The import page sends `at` with a tool's game ("How a
     game comes in from strategyjam.org", item 5). Practice's "Analyze the game", a game from a set-up start in the
     player's games and the board's Import send no `at`, as Hedge School's do.
+    - **A move that the rules refuse:** the site's words name it, in the frame that Hedge School's words use
+      (`illegalMoveProblem` in `packages/record/src/check.ts`): "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its
+      position. Check the record from there." The number counts the record's moves from 1, the turn is the record's
+      turn (from a set-up start's turn too), and the move is as the record writes it, with its capture mark. The
+      review, the Review tab's paste and file and the import page show these words. The engine's refusal gives no
+      move's number in a field (its `field` is `moves`), and its message is for the engine's users. So the site does
+      not read the message: the engine plays the record's first moves up to each move, by a binary search, and the
+      shortest run that it refuses ends with the refused move (`recordChecked` in `src/lib/review/recordCheck.ts`).
 12. **The Export menus and the links,** as Hedge School's (its designs 13 and 21), in the shared menu
     (`packages/review/src/ExportMenu.svelte`):
     - **The Analysis board's Export:** a link that shares the board (`/analysis#packed=…`, `src/lib/game/board.ts`),

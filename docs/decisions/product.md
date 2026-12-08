@@ -13909,3 +13909,30 @@ gives the rule.
   same place on the page. On the review in one column, a case checks that the card's room is its cover less the step
   bar's room. Once the banner is answered, a review file that cannot load shows its failure line below the window's
   foot, and the case checks that the page does not scroll to it.
+
+### Cyanotype names a refused move in its own words (2026-12-08)
+
+abscls-8tl1.130. Before this change, Cyanotype showed the engine's refusal of an illegal move as it came, with only
+the players' names changed: "Cyanotype cannot review this game: move 2: 1:-1,1>2:0,3 is not legal here: the pick
+1:-1,1 is not." The engine counts the moves from 0, so "move 2" was the record's third move, and the reason ended
+unfinished. The review, the Review tab's paste and review file, and the import page showed it.
+
+- **The words:** "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position. Check the record from there." The
+  number counts the record's moves from 1. The turn is the record's turn, from a set-up start's turn too. The move is
+  as the record writes it, with its capture mark. The commas set the turn apart, so that "Move 3 in turn 2" cannot
+  read as the third move of turn 2.
+- **One frame for the sites:** Hedge School's words for an edge ("Edge 4 (A10-D9) is not legal in its position. Check
+  the record from there.") are now `illegalMoveProblem` in `packages/record/src/check.ts` (design 29). Hedge School
+  calls it with "Edge" and no turn, so its words do not change. Cyanotype calls it with "Move" and the turn.
+- **The refused move:** the engine's refusal (`EngineError`) gives the engine's text, the query's field (`moves`) and
+  no move's number. The site does not read the engine's text. When the engine refuses a record's moves, the site
+  plays the record's first moves up to each move by a binary search, and the shortest run that the engine refuses
+  ends with the refused move: two more runs for the record above, and at most 7 for 120 moves.
+- **Other refusals keep their words:** the capture mark's refusal ("Move 5 (2@1,-5x) has the mark x, but the move
+  captures no opponent cells.") counts from 1 and is complete. A start that the engine cannot read still shows the
+  engine's reason, with the players' names.
+- **The tests:** `packages/record/src/check.test.ts` gives both sites' words. `recordCheck.engine.test.ts` checks the
+  first move, the record above, a later move with its capture mark, and a move after a set-up start, whose turn
+  counts from the start's. With the old check, it fails ("move 0: 1@0,0 is not legal here"). In the browser, the
+  review file's case checks the whole text, and the paste (`cyanotype-games.spec.ts`) and the import page
+  (`cyanotype-import.spec.ts`) each have a case with the same words.

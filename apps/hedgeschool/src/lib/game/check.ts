@@ -5,6 +5,7 @@ import { EngineError, EngineWorker, loadManifest, moduleOf, type Manifest } from
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { checkProblem, positionQuery } from "@abstractclass/engine/protocol.ts";
+import { illegalMoveProblem } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
 import type { GameRecord } from "./record.ts";
 
@@ -35,7 +36,7 @@ export async function checkMoves(record: GameRecord, given?: Manifest): Promise<
     const m = e instanceof EngineError && e.field === "moves" ? /^move (\d+)/.exec(e.error) : null;
     if (!m) return { problem: `The engine refused the game: ${errorText(e)}`, cuts: null };
     const i = Number(m[1]);
-    return { problem: `Edge ${i + 1} (${moves[i]}) is not legal in its position. Check the record from there.`, cuts: null };
+    return { problem: illegalMoveProblem("Edge", i, moves[i]), cuts: null };
   } finally {
     engine.terminate();
   }

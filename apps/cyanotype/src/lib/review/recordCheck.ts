@@ -10,8 +10,10 @@ import { checkProblem, positionQuery, type PositionCheck } from "@abstractclass/
 import type { DescribeReply, GamePosition, HexReason } from "#lib/board/described.ts";
 import { PLAYER_NAMES } from "#lib/board/position.ts";
 import { checkCaptures, type Checked } from "#lib/game/check.ts";
-import { enginePosition, setUpStart } from "#lib/game/position.ts";
+import { moveText } from "#lib/game/notation.ts";
+import { enginePosition, moveTurn, setUpStart } from "#lib/game/position.ts";
 import type { GameRecord } from "#lib/game/record.ts";
+import { illegalMoveProblem } from "@abstractclass/record/check.ts";
 import { blueprints } from "./blueprints.ts";
 
 /** Every position of a game from its start: the engine's describe_game on the moves, one more position than moves.
@@ -49,7 +51,8 @@ export function engineProblem(e: unknown): string {
 }
 
 /** A record by the engine's rules: what is wrong with it, or null (a start that the engine refuses or that no game
- *  reaches, a move that the engine refuses, or a capture mark that the move does not confirm), and each move's capture
+ *  reaches, a move that the engine refuses, which the site's words name with its number and turn as the record gives
+ *  them (illegalMoveProblem), or a capture mark that the move does not confirm), and each move's capture
  *  mark, from what the engine's rules say that it did. No marks when the engine refuses the start or a move. `what`
  *  names the start in the problem's words (Unreached). */
 export async function recordChecked(rules: Rules, record: GameRecord, what: Unreached = "its start"): Promise<Checked> {
@@ -57,12 +60,44 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const start = setUpStart(record.tags.Position);
     const problem = start ? unreached(await rules.checkOf(start), what) : null;
     if (problem) return { problem, captures: [] };
-    const ps = await rules.describeGame(record.moves, start);
+    let ps: GamePosition[];
+    try {
+      ps = await rules.describeGame(record.moves, start);
+    } catch (e) {
+      const i = refusesMove(e) ? await firstRefused(rules, record.moves, start) : null;
+      if (i === null) throw e;
+      const move = moveText(record.moves[i], record.marked[i] ?? null);
+      return { problem: illegalMoveProblem("Move", i, move, moveTurn(record.tags.Position, i)), captures: [] };
+    }
     const did = record.moves.map((m, i) => blueprints.played(m, ps[i], ps[i + 1]).did);
     return checkCaptures(record, did.map(d => ({ captured: Object.keys(d.captured).length, points: d.points })));
   } catch (e) {
     return { problem: engineProblem(e), captures: [] };
   }
+}
+
+/** Whether an error is the engine's refusal of a move of the query's moves. */
+const refusesMove = (e: unknown): boolean => e instanceof EngineError && e.field === "moves";
+
+/** The first move of `moves` that the engine refuses, counted from 0, or null when it refuses none. The engine's
+ *  refusal does not give the move's number in a field, and its message is for the engine's users, so the site does
+ *  not read it: the engine plays the moves up to each move, and the shortest run that it refuses ends with that
+ *  move. A run that holds a refused move is refused, so a binary search finds it: about 7 runs for 120 moves. */
+async function firstRefused(rules: Rules, moves: string[], start?: string): Promise<number | null> {
+  let lo = 1, hi = moves.length + 1; // the shortest refused run has from lo to hi - 1 moves, or none when it is hi
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    let refused = false;
+    try {
+      await rules.describeGame(moves.slice(0, mid), start);
+    } catch (e) {
+      if (!refusesMove(e)) throw e;
+      refused = true;
+    }
+    if (refused) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo <= moves.length ? lo - 1 : null;
 }
 
 /** What is wrong with a record by the engine's rules, or null (recordChecked). */
