@@ -1467,7 +1467,9 @@ asks for the consent's one purpose, the random number that links them, as Hedge 
    exports (`packages/review/src/exportEvents.ts`) and a practice game's parameters
    (`packages/practice/src/practiceEvents.ts`), beside the import's events (`packages/import/src/importEvents.ts`).
    Each site's `src/lib/analytics.svelte.ts` makes its analytics. Its other files give the events the site's names of
-   its networks and its sources. Hedge School's behaviour, events and keys stay as they were.
+   its networks and its sources. Hedge School's behaviour, events and keys stay as they were. On a phone, the page
+   keeps room for the card, and the Review tab's failure lines scroll clear of it, on both sites (Hedge School's
+   design 25, "The card on a phone").
 2. **The services:** the one PostHog project of all the sites (Hedge School's design 11). The two sites' events have
    the same names, and each event names its host (`$host`), so that a report splits them. Cloudflare Web Analytics is
    the domain's one site, `abstractclass.org`, which takes the beacon of every subdomain and splits the visits by host.

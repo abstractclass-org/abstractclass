@@ -122,10 +122,15 @@
     html, body { height: auto; overflow: visible; }
   }
   /* The room for the corner card (CornerCard.svelte, the consent banner), at the end of the page's area while the card
-     shows: as tall as the part of the window that the card covers (--corner-card). So the page's last line can scroll
-     above the card, in the area on a screen with a mouse and in the document on a touch screen. The page's own margin
-     below its last line stays as the gap. Without the card the room is 0. */
-  #page::after { content: ""; display: block; height: var(--corner-card, 0px); }
+     shows, below 640 pixels, where the card spans the window: as tall as the part of the window that the card covers
+     (--corner-card). So the page's last line can scroll above the card, in the area on a screen with a mouse and in the
+     document on a touch screen. The page's own margin below its last line stays as the gap. Without the card the room
+     is 0. The review's step bar, fixed to the window's bottom on a phone, already keeps its own room at the area's end
+     (--step-dock, review.css in packages/review), and the card covers the bar: this room is only the rest. From 640
+     pixels the card is narrower than the window, at its left, and the page keeps no room for it. */
+  @media screen and (width < 40rem) {
+    #page::after { content: ""; display: block; height: max(0px, var(--corner-card, 0px) - var(--step-dock, 0px)); }
+  }
   body {
     background: var(--bg);
     color: var(--text);

@@ -146,6 +146,19 @@ Lichess and chess.com keep every game played on them:
   the collie, for the purposes that the build has, in its card (`packages/site/src/CornerCard.svelte`). The check in a
   browser: `tests/analytics.spec.ts` (the banner's one purpose) and `tests/practice-games.spec.ts` (the consent across
   tabs).
+- **The card on a phone:** below 640 pixels the card spans the window's foot, and covers 322 to 426 pixels of it with
+  its margin (Segoe UI and DejaVu Sans, 320 to 390 pixels wide). While it shows, it gives the page the height of the
+  part that it covers (`--corner-card`), and the page keeps that much room at the end of its area
+  (`packages/site/src/site.css`), so that the page's last lines can scroll above the card. The review's step bar, fixed
+  to the window's foot on a phone, keeps its own room there (`--step-dock`): the card's room is only the rest. From 640
+  pixels the card is at the window's lower left, 448 pixels wide at most, and the page keeps no room: at 768 and 1280
+  pixels it covers no failure line and no button of the Review tab. A line that tells why a load failed, with its help
+  line, scrolls clear of the card as it shows (`intoViewClearOfCard` in `packages/site/src/pageScroll.ts`): the Review
+  tab's paste and review file. The scroll is smooth, and instant for a player who asks for reduced motion. The pages
+  that tell of a failed keep (the import page, and the arrivals of a shared review and of a partner's game) show their
+  line near the page's top, clear of the card. When the visitor answers, the card goes, and its room with it. A failure
+  line then does not move the page. The check in a browser: `tests/corner-card.spec.ts`, on Hedge School and Cyanotype.
+  Mistak shows no banner.
 - **Tests:** `src/lib/practice/stored.test.ts` checks the stored game, and the Function on the real schema in Node's
   own SQLite, behind the part of D1's binding that the Function uses.
 
@@ -153,5 +166,5 @@ Lichess and chess.com keep every game played on them:
 
 - [decisions/product.md](../decisions/product.md): "Practice games stored" (2026-10-15), "A question before the
   practice games' delete, and the cancelled deletes counted" (2026-10-17), "PostHog in place of Google Analytics"
-  (2026-11-09): the banner asks for the games' link only.
+  (2026-11-09): the banner asks for the games' link only. "The consent card on a phone hides no line" (2026-12-08).
 - [decisions/architecture.md](../decisions/architecture.md): "The repository's variables name their site" (2026-11-13).

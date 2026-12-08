@@ -13870,3 +13870,37 @@ Analysis board", item 14, now give the rule.
 - **The layout test:** Cyanotype's Analysis board case now has the engine off, as the review's case has. It still
   checks that the page asks for no search. It took 34.3 to 34.6 s with the engine on, and 34.9 to 35.3 s with the
   engine off.
+
+### The consent card on a phone hides no line (2026-12-08)
+
+abscls-phre. On a phone, the consent card spans the window's foot and covers 322 to 426 pixels of it, with its
+margin. The page kept no room under it, and a line below the card's top stayed under it. On the Review tab, a player
+who tapped "Load a review file" or Review just above the card got the failure line and its help line under the card.
+"Load a review file" itself could not scroll above the card at 320 to 390 pixels. Design 25, "The card on a phone",
+gives the rule.
+
+- **The choice:** two parts, on Hedge School and Cyanotype. The page keeps room at the end of its area while the card
+  shows, as tall as the part of the window that the card covers, less the review's step bar, which keeps its own room
+  (`packages/site/src/site.css`). A new failure line, with its help line, scrolls clear of the card
+  (`intoViewClearOfCard` in `packages/site/src/pageScroll.ts`): smooth, and instant for a player who asks for reduced
+  motion. A third way, a smaller card on a phone (a smaller mark, less padding, the same words), was drawn and not
+  built. The room is below 640 pixels only: from there the card is 448 pixels wide at most, at the window's lower left.
+- **What reads the page area's end:** a search of the site for viewport units, `--site-header`, `--step-dock` and
+  fixed pixel allowances found pages sized to the window (the practice frame, the review's side panel and chart,
+  Cyanotype's kept panel, editor and lab board) and the review's one-column padding for the step bar. None reads the
+  page area's height, so the room only lets such a page scroll by the room while the card shows. The room subtracts
+  `--step-dock`, so that the step bar's padding and the card's room do not add up.
+- **Measured:** headless Chromium, on dev's build and on the branch's, with the card not answered, in Segoe UI and
+  DejaVu Sans. On dev, the review file's failure line and its help line had 129 to 193 pixels under the card on
+  Hedge School, and 44 to 65 on Cyanotype. On the branch, none. On dev, "Load a review file" could not scroll above the
+  card at 320, 360 and 390 pixels. On the branch, it can, on both sites. At 768 x 1024 (touch and mouse) and
+  1280 x 800, the card covers no failure line and no button on either build, so the room stays below 640 pixels. The
+  import page and the arrivals of a shared review and of a partner's game show their failure line near the page's top,
+  clear of the card on both builds (360 and 390 pixels): they got no scroll. The crops are in
+  `apps/hedgeschool/runs/abscls-phre-look-2/` (not in Git).
+- **The test:** `apps/hedgeschool/tests/corner-card.spec.ts`, on both sites, with the card not answered, at 320 x 640,
+  360 x 740 and 390 x 844 (touch) and 1280 x 800 (mouse). The player taps "Load a review file" or Review just above the
+  card, as a player who scrolled to it does. Of its 32 cases, 16 fail on dev's build and all pass on the branch's. The
+  paste's cases, the failed keeps' and the 1280 pixel case pass on dev's build too: the paste's failure line shows
+  above its Review button, the failed keep's near the page's top, and at 1280 pixels the card covers no line. They
+  guard these lines and the room's width.
