@@ -279,10 +279,11 @@ edit in the same commit), so their changes still apply.
      shows the lead with the engine off too (a stored review, a review file, a stored result on the Analysis board).
      A column that came or went after the table shows would also move the table's measured columns. With the flag,
      the view shows no lead: the engine header's rows give the margin alone, the candidates' table has no Lead column,
-     and a candidate's note and the threat's size are in win chance alone. The review's losses beside the win chance
-     are in the margin, which the site's pages take for their review too: the move list's tooltips and the chart's
-     note say "Margin:", the Report's row is "Avg margin loss", and a variation's moves are judged in the margin.
-     Without the flag (Hedge School and Cyanotype), the lead shows in each of these places, as before.
+     and a candidate's note and the threat's size are in win chance alone. The site's pages review such a game in the
+     margin (`review`'s kind), and the view takes the review's kind (`Review.kind`): the move list's tooltips and the
+     chart's note say "Margin:", the Report's row is "Avg margin loss", and a variation's moves are judged in the
+     margin. Without the flag (Hedge School and Cyanotype), the lead shows in each of these places, and the pages
+     review the game in the lead.
    - **The result by the scores:** one rule and one text for every game. The rule is the record's: the margin rounded to
      six decimals, as a record writes it (`r+377.651497`), and a draw when that is 0 (`resultOfScores`). Enclosure's
      areas are exact rationals, so a margin can be any number (design 24, "Whole points"). A win by 0.03 is a win, and

@@ -171,7 +171,7 @@
   import { imageLine, lineFrames } from "./lineImage.ts";
   import Toast from "@abstractclass/site/Toast.svelte";
   import {
-    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type ScoreKind, type Unit, type TurnJudgment, type TurnReview,
+    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
   } from "@abstractclass/analysis/model.ts";
   import { branchChildren, branchLine, branchRows, mainIndex, nextFork, pathKey, prefixKeys, prevFork, sharedLength, siblingLine, treeLines, withLine,
            type BranchRow } from "@abstractclass/analysis/tree.ts";
@@ -260,15 +260,14 @@
   const sideName = $derived(view.players ?? PLAYER_NAME);
   // The unit after the lead and the margin, where the game names its score (Tak's " flats"), else none.
   const scoreUnit = $derived(view.score ? ` ${view.score.word}` : "");
-  // Where the game's engine gives no lead (game.ts, `noLead`: Tak's), the page shows none, and its losses beside the win
-  // chance are in the margin, as the page's review takes them: the score that a variation's moves are judged in, and the
-  // word of the score in the move list's tooltips, the chart's note and the Report (design 34, "The lead").
-  const scoreKind = $derived<ScoreKind>(view.noLead ? "margin" : "lead");
+  // The score of the review's losses beside the win chance (model.ts, `review`'s kind): the lead, or the margin where
+  // the game's engine gives no lead (Tak's, design 34, "The lead"). A variation's moves are judged in it too, and the
+  // move list's tooltips, the chart's note and the Report name it.
+  const scoreKind = $derived(R.kind);
   /** A result's or a candidate's lead, where the game's engine gives one. */
   const leadOf = (x: { lead?: number } | undefined) => (view.noLead ? undefined : x?.lead);
   /** The engine header's row after its margin: the margin's unit, then the lead where the game's engine gives one. One
-   *  string, so the row is one text node, as it was before the game could have no lead: a split there moves the lead's
-   *  glyphs by a fraction of a pixel. */
+   *  string, so that the row is one text node: a split there moves the lead's glyphs by a fraction of a pixel. */
   const afterMargin = (x: { lead?: number } | undefined) => {
     const lead = leadOf(x);
     return lead === undefined ? scoreUnit : `${scoreUnit} · lead ${sideText(lead, 0, "0")}${scoreUnit}`;
@@ -462,8 +461,8 @@
   // it, by a little: its cost then has a plus. A symmetric twin is drawn too, with its move's rank and note: it is the
   // same move, and either edge can be played.
   const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
-    const chances = rank === 1 ? ownChances(c) : null;
-    const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${leadOf(c) !== undefined ? ` · lead ${sideText(c.lead!, 1, "0")}` : ""}`
+    const chances = rank === 1 ? ownChances(c) : null, lead = leadOf(c);
+    const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${lead !== undefined ? ` · lead ${sideText(lead, 1, "0")}` : ""}`
       : costText(gap, gapPts);
     return [c, ...twins].map(x => ({ move: x.edge, rank, note }));
   }));
@@ -1095,7 +1094,8 @@
   let colWidths = $state<{ rank: number; win: number; draw: number; lead: number; visits: number; least: number } | null>(null);
   // The widest lead and the most visits of the review's results and of the position's, in the forms that the table
   // shows, each digit as an 8: the texts that the Lead and Visits columns must hold. As forms, they change only when a
-  // number gets another digit, so the table keeps its layout from position to position.
+  // number gets another digit, so the table keeps its layout from position to position. A table with no Lead column
+  // (a game whose engine gives no lead) has no lead forms.
   const most = $derived.by(() => {
     let lead = 0, visits = 0;
     for (const a of [analysis, ...R.data.analysis, ...(R.data.searched ?? [])])
@@ -1105,19 +1105,20 @@
   const eights = (text: string) => text.replace(/\d/g, "8");
   // The style of a probe that measures texts in the table's box (measureColumns, measureNames)
   const HIDDEN = "position: absolute; visibility: hidden; white-space: pre";
-  const leadForms = $derived(
+  const leadForms = $derived(!leadColumn ? "" :
     [...new Set([most.lead, -most.lead, ...(most.lead >= 999.5 ? [999, -999] : [])].map(lead => eights(sideShort(lead))))].join("\n"));
   const visitsForm = $derived(eights(String(Math.round(most.visits))));
   /** Measures the fixed columns' texts in the page's font, and sets the columns' widths (`colWidths`) for the box's
    *  width. A width in `ch` or in rem follows the font's digit or the root's size, not the text: in CI's DejaVu Sans,
    *  the texts are up to 20% wider than in Segoe UI. Each column needs its widest text and its padding: # the rank's
    *  badge ("99"), the win column its headers for both sides and ">99.9%" or "100.0%", Draw the same chances and its
-   *  header, Lead (where the game's engine gives a lead) its header and the widest lead (`leadForms`), Visits its header
+   *  header, Lead (where the engine gives a lead) its header and the widest lead (`leadForms`), Visits its header
    *  and the most visits. The texts of the rows are measured in the first row's semibold, the headers in their medium.
    *  The Move column needs its header and its mark ("Move ›"), which it shows when a name is cut. Each column keeps
    *  its own width where the box has room (# 1.75rem, Wins 4.5rem, Lead 4.75rem and 5.5rem from a 24rem box, Visits
    *  3rem), or its need where that is wider. In a narrower box the columns give their spare room, each down to its
-   *  need, so that the Move column keeps its least width. In a box narrower still, the table keeps its least width, and the box scrolls sideways. */
+   *  need, so that the Move column keeps its least width. In a box narrower still, the table keeps its least width,
+   *  and the box scrolls sideways. */
   function measureColumns() {
     if (!tableBox || !table) return;
     const box = tableBox.clientWidth, th = table.querySelector("th");
@@ -1147,7 +1148,7 @@
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const need = [Math.max(head.rank, rows.rank, badge), Math.max(head.win, rows.win), drawColumn ? Math.max(head.draw, rows.win) : -pad,
                   leadColumn ? Math.max(head.lead, rows.lead) : -pad, Math.max(head.visits, rows.visits)].map(w => Math.ceil(w + pad));
-    const own = [1.75, 4.5, 0, !leadColumn ? 0 : box >= 24 * rem ? 5.5 : 4.75, 3].map((r, i) => Math.max(r * rem, need[i]));
+    const own = [1.75, 4.5, 0, leadColumn ? (box >= 24 * rem ? 5.5 : 4.75) : 0, 3].map((r, i) => Math.max(r * rem, need[i]));
     const spare = own.map((w, i) => w - need[i]), spared = spare.reduce((a, b) => a + b, 0);
     const least = need.reduce((a, b) => a + b, 0) + Math.ceil(move);
     // The share of its spare room that each column keeps: all of it where the Move column has its least width beside
@@ -1894,8 +1895,9 @@
     const t = winPartsText(p);
     return { win: mover === 0 ? t.blue : t.red, draw: t.draw };
   }
-  // A turn's or an edge's loss in the move list: the mover's loss in the lead, in at most 5 characters (−1.2k), or the win
-  // chance lost when the analysis has no scores. Nothing until it is judged.
+  // A turn's or an edge's loss in the move list: the mover's loss in the review's score (scoreKind: the lead, or the
+  // margin), in at most 5 characters (−1.2k), or the win chance lost when the analysis has no scores. Nothing until it
+  // is judged.
   function lossShort(e: Pick<MoveJudgment<G["move"]>, "label" | "loss" | "pointsLost">): string {
     if (!e.label) return "";
     const text = e.pointsLost === undefined ? `${Math.round(100 * e.loss)}%` : shortPoints(e.pointsLost);
@@ -1924,12 +1926,12 @@
   // before its analysis: the lead, "Lead: Red +27.5", the engine's estimate (GLOSSARY.md, "Lead"). After a game's last
   // move, when the rules ended it, the number is the game's result, so its name is "Result:", and it takes the rule
   // for a draw (resultSide), so that a win by 0.03 never reads "even": "Result: Red +0.03". A record that ends before
-  // the rules end the game keeps the engine's lead there. A game whose engine gives no lead (`noLead`) has the margin
-  // there, which its review takes (scoreKind): "Margin: White +1.0 flats".
+  // the rules end the game keeps the engine's lead there. A review in the margin (scoreKind: Tak's, whose engine gives
+  // no lead) has the margin there: "Margin: White +1.0 flats".
   const leadOrResult = (i: number) => {
     if (isResult(i)) return `Result: ${resultSide(resultAt(finalOf(R.data)))}`;
     const s = R.blueScore[i];
-    return s === undefined ? undefined : `${view.noLead ? "Margin" : "Lead"}: ${sideText(s, 1)}${scoreUnit}`;
+    return s === undefined ? undefined : `${scoreKind === "margin" ? "Margin" : "Lead"}: ${sideText(s, 1)}${scoreUnit}`;
   };
   const sideShort = (blue: number) =>
     Math.abs(blue) >= 999.5 ? `${sideName[blue > 0 ? 0 : 1]} +${shortPoints(Math.abs(blue))}` : sideText(blue, 0, "0");
@@ -2368,7 +2370,7 @@
         {#if row.continued}<span class="px-[0.2rem] text-muted">…</span>{/if} <!-- its first edge was played before the start -->
         {#each row.turns as t (t.start)}{@render turnMoves(t)}{/each}
         <!-- By turn: the turn's glyph and its loss, in the same font and sizes as an edge's by edge, and the turn's note
-             with each edge's loss in the lead. -->
+             with each edge's loss in the review's score (scoreKind). -->
         {#if unit === "turn" && forSide(row.turns[0].player)}
           {@const t = row.turns[0]}
           {@const hard = isHard(t.complexity)}
@@ -2519,8 +2521,8 @@
     {@const tip = tooltip(judged, words, unit === "edge" && board ? searchNote(hard, [R.data.analysis[e.index]]) : "")}
     <!-- A move fills its column. By edge, its label, the hard position's ◆ and its loss stand together at the
          column's right, as a turn's do at the turn's right, so that they line up down the list. The loss is
-         last, where Lichess's move list has its evaluation: the mover's loss in the lead, so that a number never needs
-         a side to read. The lead after the move is in its note. The move's text has one width, so a column is never
+         last, where Lichess's move list has its evaluation: the mover's loss in the score, so that a number never needs
+         a side to read. The score after the move is in its note. The move's text has one width, so a column is never
          narrower than the widest move: the widest in the notation is 8 characters (D10-G10x), then by edge the
          label's slot (2.2 characters: a badge, or ?? as text). The loss: at most 5 characters (−1.2k), smaller and
          right-aligned. The font is monospaced, so ch is one character of the span's own size. Before the loss, by edge
@@ -2854,8 +2856,8 @@
       <!-- A game with its own numbers judges each move: it has no choice of the unit. -->
       {#if !board || !view.numbers}<h3 class={SETTINGS_HEAD}>{board ? "Quality labels" : "Review"}</h3>{/if}
       {#if !view.numbers}
-        {@render choice(board ? "Quality labels by" : "Review by", board ? `Each turn as a whole, or each ${view.words.move}: the quality labels and the move list's numbers. A turn's note also gives each ${view.words.move}'s loss in the lead.`
-          : `Each turn as a whole, or each ${view.words.move}: the quality labels, the move list's numbers, the counts and the chart. A turn's note also gives each ${view.words.move}'s loss in the lead.`,
+        {@render choice(board ? "Quality labels by" : "Review by", board ? `Each turn as a whole, or each ${view.words.move}: the quality labels and the move list's numbers. A turn's note also gives each ${view.words.move}'s loss in the ${scoreKind}.`
+          : `Each turn as a whole, or each ${view.words.move}: the quality labels, the move list's numbers, the counts and the chart. A turn's note also gives each ${view.words.move}'s loss in the ${scoreKind}.`,
           [["turn", "Turn"], ["edge", view.words.Move]], () => display.judge, v => (display.judge = v as Unit))}
       {/if}
       {#if !board}<!-- the board's labels are the moves asked for, on both sides -->

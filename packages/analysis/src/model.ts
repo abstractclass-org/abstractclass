@@ -130,6 +130,7 @@ export interface Review<G extends GameTypes> {
   turnOf: TurnReview<G>[]; // by edge index: the turn the edge is in
   summary: Record<Unit, [PlayerSummary, PlayerSummary]>;
   blueWin: number[]; // the engine's win chance by position (NaN until analysed), the last from the result
+  kind: ScoreKind; // the score of blueScore and of each loss beside the win chance: the lead, or the margin
   blueScore: (number | undefined)[]; // by position, the score that measures a loss beside the win chance (ScoreKind), from Blue's side
   // The rules ended the game at the last position: its values are the result's, and it is settled. A record that ends
   // before (an unfinished game, the Analysis board's line) has a search there, as any position.
@@ -464,7 +465,7 @@ export function review<G extends GameTypes>(game: Game<G>, data: ReviewData<G>, 
                         data.seconds?.[t.start + 1], earlier(t.start), kind, minVisits);
     if (j) Object.assign(t, j);
   }
-  return { data, edges, turns, turnOf, blueWin, blueScore, endedByRules: over,
+  return { data, kind, edges, turns, turnOf, blueWin, blueScore, endedByRules: over,
            summary: { turn: summarize(turns), edge: summarize(edges) } };
 }
 
@@ -642,7 +643,7 @@ export interface RankedCandidate<M> { c: Candidate<M>; rank: number; gap: number
  *  is KataGo's order, its choice of move (the engine repository's design 04, "order"): by play selection value, where
  *  the move with the best lower confidence bound is raised as far as that bound justifies, at most fivefold. So the
  *  first choice is usually, not always, the best-LCB move, and it can have fewer visits than another candidate. A game
- *  whose engine gives no lead (`noLead`, Tak's: the review's ViewGame) has no `gapPts`: the gap is in win chance alone. */
+ *  whose engine gives no lead (ViewGame's `noLead`: Tak's) has no `gapPts`: the gap is in win chance alone. */
 export function shownCandidates<M>(game: Moves<M> & { scoreScale: number; noLead?: boolean }, a: Analysis<M> | undefined,
                                    p: Player): RankedCandidate<M>[] {
   const first = a?.candidates[0];

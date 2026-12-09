@@ -498,10 +498,10 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
    *  so that the page is the same with the engine off (a stored review, a review file, a stored result) and on. The
    *  view then shows no lead: no "lead" in the engine header's rows, no Lead column in the candidates' table and no
    *  lead in a candidate's note. A candidate's cost against the first choice, and the threat's size (Hedge School's
-   *  design 31), are in win chance alone, with a draw as half a win. The review's losses beside the win chance are in
-   *  the margin, which the page's review takes (model.ts, ScoreKind): the move list's tooltips and the chart's note
-   *  name it "Margin:", the Report's row "Avg margin loss", and a variation's moves are judged in it too. None: the
-   *  lead shows, and the losses are in the lead. */
+   *  design 31), are in win chance alone, with a draw as half a win. The site's pages review such a game in the margin
+   *  (model.ts, `review`'s kind), and the view takes the review's kind (`Review.kind`): the move list's tooltips and
+   *  the chart's note name it "Margin:", the Report's row "Avg margin loss", and a variation's moves are judged in it
+   *  too. None: the lead shows. */
   noLead?: boolean;
 
   // --- Who plays each move

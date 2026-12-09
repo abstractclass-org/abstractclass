@@ -1,5 +1,5 @@
 // The lead in the shared view (packages/review/src/ReviewView.svelte) on the three sites: where the game's engine
-// gives one, and where it gives none (game.ts, `noLead`). Hedge School's and Cyanotype's engines give a lead: the engine
+// gives one, and where it gives none (game.ts, `noLead`). Hedge School's and Cyanotype's give a lead: the engine
 // header's row ("Expected final margin … · lead …"), the candidates' Lead column and the Report's "Avg lead loss" show
 // it, with the engine off and on, at first paint too. The flag is a property of the game, not of the engine's reply, so
 // these places do not wait for the engine. Tak's network trains no lead (Mistak's design 34, "The lead"; the engines'
