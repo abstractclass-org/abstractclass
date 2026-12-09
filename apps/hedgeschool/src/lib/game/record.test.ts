@@ -106,7 +106,10 @@ test("a record from a set-up start numbers its turns from the start's, as PGN nu
 });
 
 test("an edge's turn, as the record numbers its turns: one edge in turn 1, then two, a pass ends its turn", () => {
-  const turns = (text: string) => { const r = parseRecord(text); return r.moves.map((_, i) => moveTurn(r, i)); };
+  const turns = (text: string) => {
+    const record = parseRecord(text);
+    return record.moves.map((_, i) => moveTurn(record, i));
+  };
   assert.deepEqual(turns("1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *"), [1, 2, 2, 3]);
   assert.deepEqual(turns("A10-D9 N11-Q10 K9-N11 A10-D9"), [1, 2, 2, 3]); // a bare list: the same turns
   // A pass at a turn's first edge forfeits its second: the next edge opens the next turn

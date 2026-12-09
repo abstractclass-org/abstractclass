@@ -13954,18 +13954,19 @@ holds up to two edges, so a player finds the edge faster by its turn.
   (`illegalMoveProblem` and `moveName` in `packages/record/src/check.ts`), with no new words: `checkMoves` in
   `src/lib/game/check.ts` now gives them the turn. Both sites give the turn, so the two functions now require it, and
   a site that leaves it out does not compile.
-- **The turn** is `moveTurn` in `src/lib/game/record.ts`. It counts from the start's turn (a set-up start's edge
-  count), with one edge in turns 1 and 61 and two in each other turn, and a pass ends its turn, as it counts the edges
-  that it forfeits. These are the turns that the site writes in a record (`sharedRecord` in `src/lib/game/share.ts`).
-  The record's reader keeps no turn for each edge. It checks a turn label's number, but not where the label stands, so
-  a record that puts two edges in turn 1 still reads. Its labels then differ from the rules' turns, and the words give
-  the rules' turn.
+- **The turn** is `moveTurn` in `src/lib/game/record.ts`. It counts the edges from the start: 0 at the standard
+  start, else the set-up start's edge count. Turns 1 and 61 have one edge, and each other turn has two. A pass ends its
+  turn: it counts as the edges that it forfeits. These are the turns that the site writes in a record (`sharedRecord`
+  in `src/lib/game/share.ts`). The record's reader keeps no turn for each edge. It checks the number of a turn label,
+  but not the place of the label. So a record that puts two edges in turn 1 still reads. Its labels then differ from
+  the rules' turns, and the words give the rules' turn.
 - **Cyanotype's turn** (`moveTurn` in its `src/lib/game/position.ts`) is the same rule with one difference: a
   Blueprints pass counts one move, so each move counts one. One function in `packages/analysis/src/turns.ts` could
   serve both, with the start's move count and what a move counts as its parameters. Each site's start count stays its
   own, as each reads its own `Position` field.
 - **The places:** the Review tab's paste and review file, the import page, the Analysis board's notice of a record in
-  its address, and the Analysis board's Import. Each shows the words with the turn in headless Chromium.
+  its address, and the Analysis board's Import. A check of the branch's build in headless Chromium showed the words
+  with the turn in each. Of these places, the layout test checks the words in the review file only.
 - **The tests:** `record.test.ts` checks the turns: a bare list, a pass at a turn's first edge, and a set-up start
   at a turn's first edge and at its second. `packages/record/src/check.test.ts` gives Hedge School's words with the
   turn. `review-file.spec.ts`'s illegal edge case takes the new words, and a new case checks the cut mark's.
