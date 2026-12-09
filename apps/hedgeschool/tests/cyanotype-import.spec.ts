@@ -146,8 +146,8 @@ test.describe("with the engine's files", () => {
   test("a record that the engine refuses: the page says why, and opens nothing", async ({ page }) => {
     await page.goto(toolLink({ at: 2, record: REFUSED }));
     await noHash(page);
-    await expect(page.getByRole("alert")).toHaveText("Cyanotype cannot open this game: Move 5 (2@1,-5x) has the mark x, "
-                                                     + "but the move captures no opponent cells.", { timeout: 120_000 });
+    await expect(page.getByRole("alert")).toHaveText("Cyanotype cannot open this game: Move 5 (2@1,-5x), in turn 3, has the "
+                                                     + "mark x, but the move captures no opponent cells.", { timeout: 120_000 });
     // An old tool can send such a record: the page offers the newest
     await expect(page.getByText("The newest bookmarklet and userscript")).toBeVisible();
     for (const name of ["Review the game", "Analyze on the board"]) await expect(page.getByRole("button", { name })).toHaveCount(0);

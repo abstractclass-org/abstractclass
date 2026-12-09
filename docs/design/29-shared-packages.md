@@ -479,8 +479,9 @@ edit in the same commit), so their changes still apply.
 - `packages/record/`: the game record's frame (design 33). It also holds what both sites do with a set-up start: a
   record's start given apart (`withStartTag`), the place of a problem in a pasted record (`pastedError`), the check that
   the record's own start is the one given (`givenStartProblem`) and the review's refusal of a record from a set-up start
-  (`setUpRefusal`). The words for a move that the rules refuse are there too (`illegalMoveProblem` in `check.ts`), with
-  each site's noun for a move. It reads a record in PTN's form too, for a game that gives PTN's parts (`Notation`'s
+  (`setUpRefusal`). The name of a move in a record's problem is there too (`moveName` in `check.ts`), with each site's
+  noun for a move and, where the site gives it, the move's turn, and the words for a move that the rules refuse
+  (`illegalMoveProblem`). It reads a record in PTN's form too, for a game that gives PTN's parts (`Notation`'s
   `ptn`, design 34, "What the sites share"). `packages/analysis/src/turns.ts`: the turns of one move, then two, for a
   game's `turn`, with the mover from the move count (`moverOf`), the last count (`LAST_COUNT`) and the first count with
   a given player to move (`countWithMover`), which both board editors use.

@@ -5,7 +5,7 @@ import { EngineError, EngineWorker, loadManifest, moduleOf, type Manifest } from
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { checkProblem, positionQuery } from "@abstractclass/engine/protocol.ts";
-import { illegalMoveProblem } from "@abstractclass/record/check.ts";
+import { illegalMoveProblem, moveName } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
 import type { GameRecord } from "./record.ts";
 
@@ -43,7 +43,7 @@ export async function checkMoves(record: GameRecord, given?: Manifest): Promise<
   const cuts = positions.slice(1).map(p => p.cuts !== null);
   const wrong = marked.findIndex((m, i) => m && !cuts[i]);
   if (wrong >= 0)
-    return { problem: `Edge ${wrong + 1} (${moves[wrong]}x) has the cut mark, but it cuts nothing.`, cuts };
+    return { problem: `${moveName("Edge", wrong, `${moves[wrong]}x`)} has the cut mark, but it cuts nothing.`, cuts };
   return { problem: null, cuts };
 }
 

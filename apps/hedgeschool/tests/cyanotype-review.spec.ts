@@ -393,8 +393,8 @@ test("the Analysis board refuses a record whose capture mark the engine does not
     const board = await own.newPage();
     const record = "1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5x *";
     await board.goto(new URL(`/analysis#record=${encodeURIComponent(record)}`, CYANOTYPE).href);
-    await expect(board.getByRole("alert")).toContainText("Move 5 (2@1,-5x) has the mark x, but the move captures no opponent cells.",
-                                                         { timeout: 120_000 });
+    await expect(board.getByRole("alert")).toContainText("Move 5 (2@1,-5x), in turn 3, has the mark x, but the move captures no "
+                                                         + "opponent cells.", { timeout: 120_000 });
     await expect(board.getByRole("alert")).toContainText("Your own analysis is here instead.");
     expect(new URL(board.url()).hash, "the record left the address").toBe("");
     await expect(board.locator(".movelist button[data-path]")).toHaveCount(0);

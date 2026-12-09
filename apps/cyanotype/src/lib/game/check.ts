@@ -1,8 +1,10 @@
 // Checks a record's capture marks against what each move did (docs/design/33-cyanotype.md, item 6), as Hedge
 // School's check.ts checks the cut mark. What a move did comes from the engine: describe_game gives each move's
 // captured cells and points (request 23). Until the engine's browser build exists, the caller gives them. Problems
-// count moves from 1, as strategyjam.org's move list does.
+// count moves from 1, as strategyjam.org's move list does, and give the move's turn in the record (moveName).
+import { moveName } from "@abstractclass/record/check.ts";
 import { captureText, moveText, type Capture } from "./notation.ts";
+import { moveTurn } from "./position.ts";
 import type { GameRecord } from "./record.ts";
 
 /** What a move did, from the engine: the opponent cells that it captured, and the points that it scored. */
@@ -21,7 +23,8 @@ export function checkCaptures(record: GameRecord, effects: Effect[]): Checked {
   const wrong = record.marked.findIndex((m, i) => m && captureText(m) !== captureText(captures[i]));
   if (wrong < 0) return { problem: null, captures };
   const mark = record.marked[wrong]!, actual = captures[wrong];
-  const named = `Move ${wrong + 1} (${moveText(record.moves[wrong], mark)}) has the mark ${captureText(mark)}`;
+  const move = moveName("Move", wrong, moveText(record.moves[wrong], mark), moveTurn(record.tags.Position, wrong));
+  const named = `${move} has the mark ${captureText(mark)}`;
   const points = (n: number) => (n ? `${n} point${n === 1 ? "" : "s"}` : "no points");
   const problem = !actual ? `${named}, but the move captures no opponent cells.`
     : `${named}. The move scores ${points(actual.points)}, so its mark is ${captureText(actual)}.`;

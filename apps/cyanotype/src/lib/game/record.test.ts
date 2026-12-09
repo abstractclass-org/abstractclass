@@ -86,13 +86,18 @@ test("the capture marks: confirmed by the moves' effects, and written where the 
 test("a capture mark that the move's effects do not confirm is refused", () => {
   const problem = (text: string, effects: Effect[]) => checkCaptures(parseRecord(text), effects).problem;
   const none = { captured: 0, points: 0 }, captures = { captured: 2, points: 0 }, scores = { captured: 2, points: 24 };
-  assert.equal(problem("1. 2@-6,-2x", [none]), "Move 1 (2@-6,-2x) has the mark x, but the move captures no opponent cells.");
+  // The move's name gives its turn in the record, from a set-up start's turn too
+  assert.equal(problem("1. 2@-6,-2x", [none]),
+               "Move 1 (2@-6,-2x), in turn 1, has the mark x, but the move captures no opponent cells.");
   assert.equal(problem("1. 2@-6,-2 2. 2@5,-2x", [none, scores]),
-               "Move 2 (2@5,-2x) has the mark x. The move scores 24 points, so its mark is x+24.");
+               "Move 2 (2@5,-2x), in turn 2, has the mark x. The move scores 24 points, so its mark is x+24.");
   assert.equal(problem("1. 2@-6,-2x+24", [captures]),
-               "Move 1 (2@-6,-2x+24) has the mark x+24. The move scores no points, so its mark is x.");
+               "Move 1 (2@-6,-2x+24), in turn 1, has the mark x+24. The move scores no points, so its mark is x.");
   assert.equal(problem("1. 2@-6,-2x+2", [{ captured: 1, points: 1 }]),
-               "Move 1 (2@-6,-2x+2) has the mark x+2. The move scores 1 point, so its mark is x+1.");
+               "Move 1 (2@-6,-2x+2), in turn 1, has the mark x+2. The move scores 1 point, so its mark is x+1.");
+  const start = STANDARD_START.replace(/ b1 0\/0 0$/, " r1 0/0 22");
+  assert.equal(problem(`[Position "${start}"]\n\n12... 2@5,-2 13. 2@-6,-2x *`, [none, none]),
+               "Move 2 (2@-6,-2x), in turn 13, has the mark x, but the move captures no opponent cells.");
   assert.equal(problem("1. 2@-6,-2", [scores]), null); // no mark: the record gets one
   assert.throws(() => checkCaptures(parseRecord("1. 2@-6,-2"), []), /0 effects for 1 moves/);
 });

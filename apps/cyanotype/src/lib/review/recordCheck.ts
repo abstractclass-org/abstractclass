@@ -84,17 +84,14 @@ const refusesMove = (e: unknown): boolean => e instanceof EngineError && e.field
  *  not read it: the engine plays the moves up to each move, and the shortest run that it refuses ends with that
  *  move. A run that holds a refused move is refused, so a binary search finds it: about 7 runs for 120 moves. */
 async function firstRefused(rules: Rules, moves: string[], start?: string): Promise<number | null> {
+  const refused = (n: number): Promise<boolean> => rules.describeGame(moves.slice(0, n), start).then(() => false, e => {
+    if (!refusesMove(e)) throw e;
+    return true;
+  });
   let lo = 1, hi = moves.length + 1; // the shortest refused run has from lo to hi - 1 moves, or none when it is hi
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    let refused = false;
-    try {
-      await rules.describeGame(moves.slice(0, mid), start);
-    } catch (e) {
-      if (!refusesMove(e)) throw e;
-      refused = true;
-    }
-    if (refused) hi = mid;
+    if (await refused(mid)) hi = mid;
     else lo = mid + 1;
   }
   return lo <= moves.length ? lo - 1 : null;

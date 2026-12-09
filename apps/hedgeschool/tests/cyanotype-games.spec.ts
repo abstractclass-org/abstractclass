@@ -95,8 +95,8 @@ test.describe("with the engine's files", () => {
     // A capture mark that the engine's rules do not confirm
     await box.fill(REFUSED);
     await review.click();
-    await expect(page.getByRole("alert")).toHaveText("Cyanotype cannot review this game: Move 5 (2@1,-5x) has the mark x, "
-                                                     + "but the move captures no opponent cells.", { timeout: 120_000 });
+    await expect(page.getByRole("alert")).toHaveText("Cyanotype cannot review this game: Move 5 (2@1,-5x), in turn 3, has the "
+                                                     + "mark x, but the move captures no opponent cells.", { timeout: 120_000 });
     // A move that the rules refuse: the site's words name it
     await box.fill(ILLEGAL);
     await review.click();

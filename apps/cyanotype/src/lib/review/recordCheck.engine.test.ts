@@ -10,7 +10,8 @@ import { hexKey, parseHex, shift, TOUCHING } from "../board/hex.ts";
 import { moveText } from "../game/notation.ts";
 import { readPosition, STANDARD_START, writePosition } from "../game/position.ts";
 import { parseRecord, writeRecord } from "../game/record.ts";
-import { turnFromCount } from "@abstractclass/analysis/turns.ts";
+import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
+import { practiceTurns } from "@abstractclass/practice/practice.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { engineProblem, recordProblem, rulesBy, startChecked, startProblem, type Rules } from "./recordCheck.ts";
 
@@ -28,9 +29,10 @@ test("the engine's rules confirm a record, or say what is wrong with it", {
 }, async () => {
   const rules = await nodeRules();
   assert.equal(await recordProblem(rules, parseRecord(text)), null);
-  // The first three turns, with an x on 2@1,-5, which captures nothing
+  // The first three turns, with an x on 2@1,-5, which captures nothing: the move's name gives its turn too
   const marked = parseRecord("1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5x *");
-  assert.equal(await recordProblem(rules, marked), "Move 5 (2@1,-5x) has the mark x, but the move captures no opponent cells.");
+  assert.equal(await recordProblem(rules, marked),
+               "Move 5 (2@1,-5x), in turn 3, has the mark x, but the move captures no opponent cells.");
   // A move that the rules refuse: the site's words name it, counted from 1 with its turn, as the record writes it. The
   // first move, a placement on Blue's own cells
   assert.equal(await recordProblem(rules, parseRecord("1. 1@0,0 *")),
@@ -106,17 +108,10 @@ test("a start alone: the engine's refusal, or whether a game can reach it, with 
   assert.match(cut.refused ?? "", /Blue's blueprints hold 20 cells, not 21/);
 });
 
-/** A record's turns for the moves played from count `from` to count `to` (writeRecord): Blue's first turn has one
- *  move, then two a turn, and a record that starts after a turn's first move starts with that turn's second. */
-function turnsOf(from: number, to: number): { number: number; moves: number; second?: boolean }[] {
-  const turns: { number: number; moves: number; second?: boolean }[] = [];
-  for (let c = from; c < to; c++) {
-    const { turn, first } = turnFromCount(c);
-    if (first || c === from) turns.push({ number: turn, moves: 0, ...(first ? {} : { second: true }) });
-    turns[turns.length - 1].moves++;
-  }
-  return turns;
-}
+/** A record's turns for the moves played from count `from` to count `to` (writeRecord), as Practice writes them: a
+ *  turn is one player's moves in a row, and a record that starts after a turn's first move starts with its second. */
+const turnsOf = (from: number, to: number) =>
+  practiceTurns(Array.from({ length: to - from }, (_, i) => moverOf(from + i).player), turnFromCount(from));
 
 /** The site's rules (rulesBy) on the engine in Node, which answers as the rules worker does: an error reply refuses
  *  (channel.ts). */

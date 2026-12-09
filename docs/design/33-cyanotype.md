@@ -818,6 +818,10 @@ build). The decision log gives the measurements that led to each choice.
       move's number in a field (its `field` is `moves`), and its message is for the engine's users. So the site does
       not read the message: the engine plays the record's first moves up to each move, by a binary search, and the
       shortest run that it refuses ends with the refused move (`recordChecked` in `src/lib/review/recordCheck.ts`).
+    - **A capture mark that the move does not confirm:** the site's words name the move in the same form, with its
+      turn (`moveName` in `packages/record/src/check.ts`, called by `src/lib/game/check.ts`): "Move 5 (2@1,-5x), in
+      turn 3, has the mark x, but the move captures no opponent cells." A player reads both refusals against the
+      record, which numbers its turns, so both give the turn.
 12. **The Export menus and the links,** as Hedge School's (its designs 13 and 21), in the shared menu
     (`packages/review/src/ExportMenu.svelte`):
     - **The Analysis board's Export:** a link that shares the board (`/analysis#packed=…`, `src/lib/game/board.ts`),
