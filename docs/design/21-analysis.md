@@ -195,7 +195,9 @@ engine does by itself.
       shares). The engine checks the rest.
     - **Keys and clicks:** a list under the tools, closed until opened, gives the clicks, X and Escape.
     - **The position in the notation** is a field too, with a Copy button: it shows the position, and a position
-      pasted there replaces it.
+      pasted there replaces it. The field starts at no width and fills its row beside the button (`w-0 flex-1`). A
+      field's default width is 20 characters: as its least width, it made the panel wider than a 320-pixel window in
+      DejaVu Sans and in Segoe UI. The editors of Cyanotype and Mistak have the same rule.
     - **The engine draws and checks it** at each change (request 16, protocol 0.5's `describe`): the board with its
       regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons, its
       named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.

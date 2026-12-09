@@ -379,7 +379,8 @@ playtak's pages").
   `packages/site/src/prose.ts` (their text style). The notices page is `packages/site/src/NoticesPage.svelte`, which
   Cyanotype's page shows too. It holds the site's terms, the engine's terms, the works in the engine's modules and the
   icon of the quality label Excellent. `packages/site/src/LibraryNotices.svelte` gives its sections on the pages'
-  libraries, ONNX Runtime Web and the font Fira Code. Hedge School's page gives it the sounds.
+  libraries, ONNX Runtime Web and the font Fira Code. Hedge School's page gives it the sounds. A long URL in a
+  library's copyright line breaks at any character (`wrap-anywhere`), so that the list fits a 320-pixel window.
 - Analytics: `src/lib/analytics.svelte.ts` (on `packages/site/src/analytics.svelte.ts`, and PostHog's client in
   `packages/site/src/posthog.ts`), the banner `packages/site/src/ConsentBanner.svelte`, started in
   `src/routes/+layout.svelte`, or, when the address holds a game, by the page that removes it (design 22). The check

@@ -467,7 +467,8 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
     removes the top piece of the square under the pointer. A line under the board names the stack of that square.
   - **The position:** "To play" (White or Black) and the move number. The TPS field shows the position at each
     change, takes a TPS pasted there, and copies it. The browser keeps the position (`mistak:editor:1`), so a reload
-    keeps it.
+    keeps it. The field starts at no width and fills its row beside the Copy button, as Hedge School's does (design
+    21, item 10), so that the panel fits a 320-pixel window.
   - **The check:** the engine reads the position at each change in a worker of its own, as the Analysis board
     reads a start (`startChecked`). Its refusal (more pieces than the reserves) shows as its words. A position that
     no game reaches lists the engine's reasons (`PositionCheckStatus`, its places "squares"). The squares that they

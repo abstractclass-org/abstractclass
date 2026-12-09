@@ -39,7 +39,8 @@
 
 <h2>The pages</h2>
 <p>These libraries are under the MIT licence, with their own copyright lines:</p>
-<ul>
+<!-- A long URL breaks at any character, so that it stays inside a 320-pixel window. -->
+<ul class="wrap-anywhere">
   {#each [...MIT, ...libraries] as [name, href, copyright] (name)}<li><a {href}>{name}</a>: {copyright}.</li>{/each}
 </ul>
 

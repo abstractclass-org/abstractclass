@@ -1098,7 +1098,8 @@ in "Set up a position".
    the browser, so the typed text counts. A position opens. A text that does not read stays in the field with the
    reason. Only a change of the position writes the field, so the engine's arrival keeps the text and its reason.
    Hedge School's editor shows its field only once the engine has drawn the position, so its field takes no keys
-   before its code runs.
+   before its code runs. The field starts at no width and fills its row beside the button, as Hedge School's does
+   (design 21, item 10), so that the panel fits a 320-pixel window.
 8. **A drag with Shift puts the cell on each hex that it passes,** as a click on that hex does: the left button the
    chosen player's cell of the chosen kind, and the right button the other player's. The drag's first hex sets what
    it does. Where a click there removes a cell, the drag removes that cell from each hex that it passes, and leaves

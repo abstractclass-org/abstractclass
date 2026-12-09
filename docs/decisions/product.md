@@ -14054,3 +14054,30 @@ One failure takes other words on Hedge School: a browser that cannot make the wo
 not start: "The engine refused the game: …" and "Hedge School cannot read the position: …". Each page showed the thrown
 error as the problem and kept no game, so only the words change. The Analysis page counts such an import as `rejected`,
 where it counted `link`.
+
+### The board editor and the Notices page fit a 320-pixel window (2026-12-09)
+
+abscls-2dud. At 320 pixels, three parts made a page wider than the window: the header in the early edition (Hedge
+School and Cyanotype, in DejaVu Sans), the board editor's position field (all three sites, both fonts) and a URL on the
+Notices page (all three sites, DejaVu Sans). A sweep found them: the pages of the three sites at 320, 360 and 390
+pixels, in DejaVu Sans and Segoe UI, with a mouse and with touch, with the consent card answered and not, and the
+failure lines of the paste, the review file, the keep and the import. The table and the crops are in
+`apps/hedgeschool/runs/abscls-2dud-look/` (not in Git).
+
+- **The board editor:** the position field (`flex-1 min-w-0`) kept its default width of 20 characters, 219 pixels in
+  Fira Code, as its least width. With the Copy button it set the panel's least width to 285 pixels, wider than the
+  panel at 320 pixels: the page area was 335 pixels wide of 305 on Hedge School and Cyanotype, and 318 on Mistak. The
+  field now starts at no width (`w-0`) and fills its row (design 21, item 10, and the editors of designs 33 and 34).
+  At 390 pixels Mistak's editor is the same, pixel for pixel. At 360 pixels in Segoe UI the panel was about 2 pixels
+  wider than its column, with no scroll: it is now 16 pixels from each side.
+- **The Notices page:** devalue's copyright line holds a URL with no break, 2 pixels wider than the page area. The
+  libraries' list breaks a long word at any character (`wrap-anywhere`, design 11). The KataGo licence's `pre` scrolls
+  in its own box, as before.
+- **Not causes:** `/lab/measure`'s table, Mistak's candidates table and the KataGo licence scroll in their own boxes.
+- **The header** waits for a choice. Its row needs 357.6 pixels on Hedge School and 342.4 on Cyanotype in DejaVu Sans,
+  with "Early Access". Five options are drawn in the look's folder, the last one with "Early Access" hidden by CSS only
+  when the row does not fit.
+- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, six cases: the board editor and the Notices page on each
+  site at 320 pixels, which check that neither the page nor the page area scrolls sideways. They wait for the fonts:
+  Fira Code comes after the field shows, and the field is a sixth narrower before it. On dev's build, all six fail in
+  DejaVu Sans and the three editors fail in Segoe UI (where the URL breaks). All pass on the branch's build.
