@@ -1,13 +1,14 @@
 // Checks a game's moves with the engine's rules before the game is kept: the CPU module in a worker, without a
 // network (describe works before one loads). Finds which moves cut an enemy edge, so that the record carries the
-// cut mark (record.ts), and refuses a mark on a move that cuts nothing. Problems count edges from 1 as the record does.
+// cut mark (record.ts), and refuses a mark on a move that cuts nothing. Problems count edges from 1 as the record does,
+// and name the edge's turn as the record numbers it (moveTurn).
 import { EngineError, EngineWorker, loadManifest, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { checkProblem, positionQuery } from "@abstractclass/engine/protocol.ts";
 import { illegalMoveProblem, moveName } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
-import type { GameRecord } from "./record.ts";
+import { moveTurn, type GameRecord } from "./record.ts";
 
 export interface Checked {
   problem: string | null; // what is wrong, or null when the game is legal
@@ -36,14 +37,16 @@ export async function checkMoves(record: GameRecord, given?: Manifest): Promise<
     const m = e instanceof EngineError && e.field === "moves" ? /^move (\d+)/.exec(e.error) : null;
     if (!m) return { problem: `The engine refused the game: ${errorText(e)}`, cuts: null };
     const i = Number(m[1]);
-    return { problem: illegalMoveProblem("Edge", i, moves[i]), cuts: null };
+    return { problem: illegalMoveProblem("Edge", i, moves[i], moveTurn(record, i)), cuts: null };
   } finally {
     engine.terminate();
   }
   const cuts = positions.slice(1).map(p => p.cuts !== null);
   const wrong = marked.findIndex((m, i) => m && !cuts[i]);
-  if (wrong >= 0)
-    return { problem: `${moveName("Edge", wrong, `${moves[wrong]}x`)} has the cut mark, but it cuts nothing.`, cuts };
+  if (wrong >= 0) {
+    const edge = moveName("Edge", wrong, `${moves[wrong]}x`, moveTurn(record, wrong));
+    return { problem: `${edge} has the cut mark, but it cuts nothing.`, cuts };
+  }
   return { problem: null, cuts };
 }
 

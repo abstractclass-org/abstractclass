@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canonicalEdge, markCuts, parseRecord, withStart, writeRecord, RecordError } from "./record.ts";
+import { canonicalEdge, markCuts, moveTurn, parseRecord, withStart, writeRecord, RecordError } from "./record.ts";
 import { readPasted } from "./paste.ts";
 
 test("an edge has one spelling: the lower point first", () => {
@@ -103,6 +103,18 @@ test("a record from a set-up start numbers its turns from the start's, as PGN nu
   assert.throws(() => parseRecord('[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n1. D10-G10 G10-K9 2. N9-Q10 *'), /turn 1\. where the notation gives turn 3\./);
   assert.throws(() => parseRecord('[Position "A10-D10 Q10-T10 r1 0/0 2"]\n\n2. N9-Q10 *'), /turn 2\. where the notation gives turn 2\.\.\./);
   assert.throws(() => parseRecord("1... N9-Q10 *"), /turn 1\.\.\. where the notation gives turn 1\./);
+});
+
+test("an edge's turn, as the record numbers its turns: one edge in turn 1, then two, a pass ends its turn", () => {
+  const turns = (text: string) => { const r = parseRecord(text); return r.moves.map((_, i) => moveTurn(r, i)); };
+  assert.deepEqual(turns("1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *"), [1, 2, 2, 3]);
+  assert.deepEqual(turns("A10-D9 N11-Q10 K9-N11 A10-D9"), [1, 2, 2, 3]); // a bare list: the same turns
+  // A pass at a turn's first edge forfeits its second: the next edge opens the next turn
+  assert.deepEqual(turns("1. D10-G10 2. pass 3. D10-G9 G9-H10 4. N9-Q10 pass 5. D10-G11 *"), [1, 2, 3, 3, 4, 4, 5]);
+  assert.deepEqual(turns("1. pass 2. N11-Q10 *"), [1, 2]);
+  // From a set-up start: its own turn, at a turn's first edge or its second
+  assert.deepEqual(turns('[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n3. D10-G10 G10-K9 4. N9-Q10 *'), [3, 3, 4]);
+  assert.deepEqual(turns('[Position "A10-D10 Q10-T10 r1 0/0 2"]\n\n2... pass 3. D10-G10 *'), [2, 3]);
 });
 
 test("a start given apart is read as the record's own Position tag, so its turns count from the start's", () => {

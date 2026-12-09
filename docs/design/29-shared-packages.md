@@ -492,11 +492,12 @@ edit in the same commit), so their changes still apply.
   record's start given apart (`withStartTag`), the place of a problem in a pasted record (`pastedError`), the check
   that the record's own start is the one given (`givenStartProblem`) and the review's refusal of a record from a
   set-up start (`setUpRefusal`). The name of a move in a record's problem is there too (`moveName` in `check.ts`), with
-  each site's noun for a move and, where the site gives it, the move's turn. So are the words for a move that the rules
-  refuse (`illegalMoveProblem`). It reads a record in PTN's form too, for a game that gives PTN's parts (`Notation`'s
-  `ptn`, design 34, "What the sites share"). `packages/analysis/src/turns.ts`: the turns of one move, then two, for a
-  game's `turn`, with the mover from the move count (`moverOf`), the last count (`LAST_COUNT`) and the first count
-  with a given player to move (`countWithMover`), which both board editors use.
+  each site's noun for a move and the move's turn, which each site counts by its own rules (Hedge School's
+  `moveTurn` in `src/lib/game/record.ts`, Cyanotype's in `src/lib/game/position.ts`). So are the words for a move
+  that the rules refuse (`illegalMoveProblem`). It reads a record in PTN's form too, for a game that gives PTN's
+  parts (`Notation`'s `ptn`, design 34, "What the sites share"). `packages/analysis/src/turns.ts`: the turns of one
+  move, then two, for a game's `turn`, with the mover from the move count (`moverOf`), the last count (`LAST_COUNT`)
+  and the first count with a given player to move (`countWithMover`), which both board editors use.
 - `packages/analysis/src/share.ts`: the format of a link that carries a game's tree (design 13, item 8), with each
   site's moves as a parameter (`MoveCode`). `boardLink.ts`: the Analysis board's link (design 21). `files.ts`: how a
   site reads its files, the results that belong in a file, a file's kind, and the analysis file, in each site's

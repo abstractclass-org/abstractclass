@@ -101,6 +101,15 @@ searching it again, and to share it as text that others can read.
      settings that the site keeps as an account would. So the page offers no "Use my settings": a game that came with
      settings keeps them, and the player changes them in that game like any other setting.
    - The Review tab's Export of the game asks for a review with the game's own settings.
+   - **A game that the engine's rules refuse is not kept,** from a file as from the Review tab's paste, the import page
+     and the Analysis board's Import. The page names the edge as the record writes it, with the edge's number from 1
+     and its turn (`checkMoves` in `src/lib/game/check.ts`, with `illegalMoveProblem` and `moveName` in
+     `packages/record/src/check.ts`, which Cyanotype uses too): "Edge 4 (A10-D9), in turn 3, is not legal in its
+     position. Check the record from there." A cut mark on an edge that cuts nothing: "Edge 4 (D10-G10x), in turn 3,
+     has the cut mark, but it cuts nothing." The turn is the record's (`moveTurn` in `src/lib/game/record.ts`): from
+     the start's turn, one edge in turns 1 and 61, two in each other turn, and a pass ends its turn. A player finds the
+     edge in the record by its turn's number. The commas set the turn apart, so that "Edge 4 in turn 3" cannot read as
+     the fourth edge of turn 3.
 6. **Another engine:** the browser's store keys the results by the engine's build and network. An import keeps the
    file's mark when the site ships its network file, whatever the engine, and a mark of the site's engine stays over
    an earlier engine's. A file from an earlier engine therefore opens as a review snapshot of its review (design 20),

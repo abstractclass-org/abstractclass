@@ -13942,3 +13942,33 @@ showed it.
   whole text, and the paste (`cyanotype-games.spec.ts`) and the import page (`cyanotype-import.spec.ts`) each have a
   case with the same words. Their capture mark cases, and the Analysis board's (`cyanotype-review.spec.ts`), check
   the words with the turn.
+
+### Hedge School names a refused edge's turn (2026-12-09)
+
+abscls-nrqb. Cyanotype's refusals name the move's turn since abscls-8tl1.130. Hedge School's named the edge alone:
+"Edge 4 (A10-D9) is not legal in its position. Check the record from there." A record numbers its turns, and a turn
+holds up to two edges, so a player finds the edge faster by its turn.
+
+- **The words:** "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there." The cut
+  mark's: "Edge 4 (D10-G10x), in turn 3, has the cut mark, but it cuts nothing." They are the shared frame
+  (`illegalMoveProblem` and `moveName` in `packages/record/src/check.ts`), with no new words: `checkMoves` in
+  `src/lib/game/check.ts` now gives them the turn.
+- **The turn** is `moveTurn` in `src/lib/game/record.ts`. It counts from the start's turn (a set-up start's edge
+  count), with one edge in turns 1 and 61 and two in each other turn, and a pass ends its turn, as it counts the edges
+  that it forfeits. These are the turns that the site writes in a record (`sharedRecord` in `src/lib/game/share.ts`).
+  The record's reader keeps no turn for each edge. It checks a turn label's number, but not where the label stands, so
+  a record that puts two edges in turn 1 still reads. Its labels then differ from the rules' turns, and the words give
+  the rules' turn.
+- **Cyanotype's turn** (`moveTurn` in its `src/lib/game/position.ts`) is the same rule with one difference: a
+  Blueprints pass counts one move, so each move counts one. One function in `packages/analysis/src/turns.ts` could
+  serve both, with the start's move count and what a move counts as its parameters. Each site's start count stays its
+  own, as each reads its own `Position` field.
+- **The places:** the Review tab's paste and review file, the import page, the Analysis board's notice of a record in
+  its address, and the Analysis board's Import. Each shows the words with the turn in headless Chromium.
+- **The tests:** `record.test.ts` checks the turns: a bare list, a pass at a turn's first edge, and a set-up start
+  at a turn's first edge and at its second. `packages/record/src/check.test.ts` gives Hedge School's words with the
+  turn. `review-file.spec.ts`'s illegal edge case takes the new words, and a new case checks the cut mark's.
+- **The look:** each line at 360 px, before and after, in Segoe UI and DejaVu Sans, in
+  `apps/hedgeschool/runs/abscls-nrqb-look/` (not in Git). Of the 20 lines (five places, two lines, two fonts), 4
+  wrap to one more line with the turn: the review file's cut mark and the import page's illegal edge in DejaVu Sans,
+  and the Analysis board's notice of the cut mark in Segoe UI and of the illegal edge in DejaVu Sans.

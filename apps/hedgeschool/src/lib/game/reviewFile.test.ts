@@ -199,7 +199,7 @@ test("a mark of the site's engine stays over an earlier engine's, whichever file
 
 test("a file's game is checked by the engine's rules, as a pasted record is: a refused game keeps nothing", async () => {
   // The check's own words, as the paste shows them (check.ts)
-  const problem = "Edge 2 (N11-Q12) is not legal in its position. Check the record from there.";
+  const problem = "Edge 2 (N11-Q12), in turn 2, is not legal in its position. Check the record from there.";
   const before = sizes();
   await assert.rejects(importWith(answers({ problem, cuts: null }), withBoth("1. D10-G10 2. N11-Q12 *")), { message: problem });
   assert.deepEqual(sizes(), before); // no game, no variations, no results

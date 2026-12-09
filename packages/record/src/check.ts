@@ -12,7 +12,7 @@ export const moveName = (noun: string, index: number, notation: string, turn?: n
   `${noun} ${index + 1} (${notation})${turn === undefined ? "" : `, in turn ${turn},`}`;
 
 /** A move of a record that the rules refuse, in a player's words: the move's name (moveName) and what to do.
- *  `illegalMoveProblem("Edge", 3, "A10-D9")`: "Edge 4 (A10-D9) is not legal in its position. Check the record from
- *  there." */
+ *  `illegalMoveProblem("Edge", 3, "A10-D9", 3)`: "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the
+ *  record from there." */
 export const illegalMoveProblem = (noun: string, index: number, notation: string, turn?: number): string =>
   `${moveName(noun, index, notation, turn)} is not legal in its position. Check the record from there.`;

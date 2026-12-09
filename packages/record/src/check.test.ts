@@ -10,12 +10,12 @@ test("a move's name: its number from 1, the move as the record writes it, and it
 });
 
 test("a move that the rules refuse: its name, and what to do", () => {
-  // Hedge School's words for an edge (its check.ts): no turn
-  assert.equal(illegalMoveProblem("Edge", 3, "A10-D9"),
-               "Edge 4 (A10-D9) is not legal in its position. Check the record from there.");
+  // Without a turn
   assert.equal(illegalMoveProblem("Edge", 0, "A1-A2"),
                "Edge 1 (A1-A2) is not legal in its position. Check the record from there.");
-  // A site that names the turn where the record shows it
+  // Both sites name the turn where the record shows it: Hedge School's edge (its check.ts) and Cyanotype's move
+  assert.equal(illegalMoveProblem("Edge", 3, "A10-D9", 3),
+               "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there.");
   assert.equal(illegalMoveProblem("Move", 2, "1:-1,1>2:0,3", 2),
                "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position. Check the record from there.");
 });
