@@ -1461,8 +1461,9 @@ corner (`hex.ts`). A cell's body has the radius 0.93, so that a gap shows betwee
      not match the hex.
    - **Stripes against a star: lines against a shape.** The two marks differ in their kind, not in a detail, so they
      stay apart in grey and for a reader who does not see the colours.
-6. **The link preview picture keeps its own drawing** ("The logo"): its five-point star, and the bricks of its
-   walls. The logo has no star.
+6. **The link preview picture's walls take the stripes** ("The logo"): `card.ts` draws them with `cellMarks.ts`'s
+   shape. Its star cells keep their own five-point star: the choice for the card covers its walls only. The
+   logo has no star.
 
 `apps/cyanotype/src/lib/board/Cell.svelte` draws a cell, and `cellMarks.ts` gives the two marks' shapes.
 

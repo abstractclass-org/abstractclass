@@ -2,7 +2,7 @@
 // School's (its scripts/social-card.html, design 23): a corner of a board on the left, and on the right the logo, the
 // site's name, what it is for and its address, in the site's dark theme. Drawn as SVG here, and to
 // static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
-import { CELL_SIZE } from "#lib/board/cellMarks.ts";
+import { CELL_SIZE, STRIPES } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";
 import type { Kind, Player } from "#lib/board/position.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
@@ -11,7 +11,7 @@ import { LOGO, shapeMarkup } from "./logo.ts";
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** A five-pointed star's outline, its points `r` from (x, y): the card's own mark of a star cell. The board's star
- *  cells have six points (design 33, "The cells' marks"). */
+ *  cells have six points. The card's walls take the board's stripes (design 33, "The cells' marks"). */
 export function starPath(x: number, y: number, r: number): string {
   return "M" + Array.from({ length: 10 }, (_, k) => {
     const a = (Math.PI / 5) * k - Math.PI / 2, d = k % 2 ? r * 0.42 : r;
@@ -42,14 +42,6 @@ export const CELLS: [Hex, Player, Kind][] = [
   [[2, -1], 1, "star"], [[3, -2], 1, "plain"], [[3, -1], 1, "plain"], [[2, 0], 1, "plain"],
   [[2, -2], 1, "plain"], [[1, -2], 1, "wall"], [[3, 0], 1, "plain"], [[2, 1], 1, "star"],
 ];
-/** A wall's bricks on the cell at (x, y), of radius `k`: the card's own drawing of a wall, not the board's stripes
- *  (design 33, "The cells' marks"). */
-const bricks = (x: number, y: number, k: number) =>
-  [[-0.45, -0.3, 0.45, -0.3], [0.45, -0.3, 0.45, 0.3], [0.45, 0.3, -0.45, 0.3], [-0.45, 0.3, -0.45, -0.3],
-   [-0.45, -0.1, 0.45, -0.1], [-0.45, 0.1, 0.45, 0.1], [0, -0.3, 0, -0.1], [-0.22, -0.1, -0.22, 0.1],
-   [0.22, -0.1, 0.22, 0.1], [0, 0.1, 0, 0.3]]
-    .map(([a, b, c, d]) => `M${x + k * a},${y + k * b}L${x + k * c},${y + k * d}`).join("");
-
 function board(x0: number, y0: number, side: number, k: number): string {
   const mx = x0 + side / 2, my = y0 + side / 2;
   const at = (h: Hex) => { const [cx, cy] = center(h); return [mx + k * cx, my + k * cy] as const; };
@@ -65,7 +57,8 @@ function board(x0: number, y0: number, side: number, k: number): string {
     const [x, y] = at(h);
     cells += `<path d="${hexPath(x, y, k * CELL_SIZE)}" fill="${owner ? RED : BLUE}"/>`;
     if (kind === "star") cells += `<path d="${starPath(x, y, k * 0.52)}" fill="${ON_CELL}"/>`;
-    if (kind === "wall") cells += `<path d="${bricks(x, y, k)}" fill="none" stroke="${ON_CELL}" stroke-width="${k * 0.07}"/>`;
+    if (kind === "wall")
+      cells += `<path d="${STRIPES}" transform="translate(${r2(x)} ${r2(y)}) scale(${k})" fill="${ON_CELL}"/>`;
   }
   const square = `x="${x0}" y="${y0}" width="${side}" height="${side}" rx="18"`;
   return `<clipPath id="board"><rect ${square}/></clipPath><rect ${square} fill="${BOARD}"/>`

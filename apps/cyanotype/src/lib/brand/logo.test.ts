@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { STAR, STRIPES } from "#lib/board/cellMarks.ts";
 import { TOUCHING } from "#lib/board/hex.ts";
 import { card, CELLS } from "./card.ts";
 import { BUTTON_HEAD_SVG, FAVICON_SVG, FILE_VIEW, LOGO, LOGO_CELLS, PRUSSIAN_BLUE, scaled, shapeMarkup, svgDocument,
@@ -72,6 +73,17 @@ test("the link preview picture is Open Graph's size and names the site, its game
   for (const words of ["Cyanotype", "Learn Blueprints", "cyanotype.abstractclass.org"]) assert.ok(doc.includes(words));
   assert.ok(doc.includes(shapeMarkup(LOGO)), "the logo");
   assert.doesNotMatch(doc, /NaN|undefined/);
+});
+
+test("the link preview picture's walls take the board's stripes, and its stars keep five points", () => {
+  const doc = card(), count = (s: string) => doc.split(s).length - 1;
+  const walls = CELLS.filter(([, , kind]) => kind === "wall").length;
+  assert.ok(walls > 0);
+  assert.equal(count(`d="${STRIPES}"`), walls, "one wall's stripes for each wall");
+  assert.equal(count(`d="${STAR}"`), 0, "no board's six-point star");
+  const stars = CELLS.filter(([, , kind]) => kind === "star").length;
+  const fivePoints = /d="M(?:[-\d.]+,[-\d.]+L){9}[-\d.]+,[-\d.]+Z"/g;
+  assert.equal((doc.match(fivePoints) ?? []).length, stars, "a five-point star on each star cell");
 });
 
 test("the link preview picture's board could come from a game: no cell touches the opponent's, but for walls", () => {
