@@ -4,11 +4,11 @@
 // another network keeps the game and its variations, and its review searches again with its own engine. KaTrain keeps
 // its analysis in its SGF files in the same spirit. The game's record alone, with evaluations and labels, is the
 // annotated record (annotate.ts). Each site gives its part (ReviewFileSite): its name and its files' format, its
-// record's reader, its store of games and its import's checks. Hedge School's src/lib/game/reviewFile.ts and
-// Cyanotype's take it.
+// record's reader, its game's start, its store of games and its import's checks. Hedge School's, Cyanotype's and
+// Mistak's src/lib/game/reviewFile.ts take it.
 import { atShape, makeEarlierRemovalDue, ofModels } from "./cache.ts";
 import { belongs, readSiteFile, shippedModels } from "./files.ts";
-import { markReviewed, setGameSettings, type ReviewMark, type StoredGame } from "./games.ts";
+import { markReviewed, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
 import { mergeBranches, positionKeys, type KeptBranches } from "./kept.ts";
 import { STORES, dbEntriesWhere, dbGet, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
 import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
@@ -40,9 +40,8 @@ export function gameAnalyses(entries: [string, unknown][], positions: Set<string
 /** The CPU modules of a manifest's search, by SHA-256: a file's review counts as done where it ran with one. */
 export const shippedModules = (manifest: Manifest | null) => (manifest ? searchModules(manifest) : null);
 
-/** A game's record as the review files read it: its moves, its komi, and its start, which its results' keys name (a
- *  game of several board sizes: its size's empty board, game.ts, BoardSize; none: the standard start). */
-export interface FileRecord { moves: string[]; komi: number; start?: string | null }
+/** A game's record as the review files read it: its moves and its komi. Its start is the site's (ReviewFileSite). */
+export interface FileRecord { moves: string[]; komi: number }
 
 /** What a site gives its review files. */
 export interface ReviewFileSite<R extends FileRecord> {
@@ -50,9 +49,13 @@ export interface ReviewFileSite<R extends FileRecord> {
   format: string; // the files' format: "hedge-school-review"
   prefix: string; // the start of a file's name: "hedge-school"
   parse(text: string): R; // the site's record's reader, which throws with the record's own problem
+  /** The game's start from its record, which its results' keys name: the one that the site's store of games takes
+   *  (games.ts, GameSite.start). A set-up start, or a game of several board sizes' empty board (game.ts, BoardSize).
+   *  None (null or undefined): the standard start. */
+  start(record: R): string | null | undefined;
   players(record: R): { blue: string; red: string };
   networkName(id: string): string; // a network's name, by its id
-  loadGame(id: string): Promise<{ game: StoredGame; record: R } | undefined>; // the site's store of games (games.ts)
+  loadGame(id: string): Promise<ReadGame<R> | undefined>; // the site's store of games (games.ts), with the start
   /** The site's import of a pasted record: a load keeps the file's game as the site keeps a pasted record (Hedge
    *  School's design 13, item 5). It keeps the game in the site's store of games, and answers its id. Throws an Error
    *  that tells the player why the site does not take the game. `manifest`: the engine's files, when the load has them
@@ -66,7 +69,7 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
    *  given). `version` is the site's version, which the file names. `reviewed`: the game's mark. */
   function build(record: string, branches: KeptBranches | null, entries: [string, unknown][], version: string,
                  models: Set<string> | null = null, reviewed: ReviewMark | null = null, now = new Date()): ReviewFile {
-    const { moves, komi, start } = site.parse(record);
+    const parsed = site.parse(record), { moves, komi } = parsed, start = site.start(parsed) ?? null;
     return {
       format: site.format, version: REVIEW_FILE_VERSION, exported: now.toISOString(), site: version,
       review: reviewed && { ...reviewed, networkName: site.networkName(reviewed.network) }, record, branches,
@@ -147,7 +150,7 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
       const stored = await site.loadGame(id);
       if (!stored) throw new Error(`This browser has no game ${id}.`);
       const branches = (await dbGet<KeptBranches>(STORES.branches, id)) ?? null;
-      const { moves, komi, start } = stored.record, positions = positionKeys(moves, branches, komi, start);
+      const { moves, komi } = stored.record, positions = positionKeys(moves, branches, komi, stored.start);
       const entries = await dbEntriesWhere(STORES.analysis, key => belongs(key, positions, models));
       return build(stored.game.record, branches, entries, version, models, stored.game.reviewed ?? null);
     },

@@ -7,13 +7,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { analysisKey } from "@abstractclass/analysis/cache.ts";
+import { analysisKey, keyMoves } from "@abstractclass/analysis/cache.ts";
 import type { KeptBranches } from "@abstractclass/analysis/kept.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import type { Checked } from "./check.ts";
 import type { RecordCheck } from "./import.ts";
 import { REVIEW_FORMAT, buildReviewFile, cyanotypeFiles, exportReview, readReviewFile, reviewFileName } from "./reviewFile.ts";
-import { gameId, loadGame, listGames, type ReviewMark } from "./store.ts";
+import { gameId, loadGame, listGames, saveGame, type ReviewMark } from "./store.ts";
+import { parseRecord } from "./record.ts";
 
 const db = memoryDb(); // the browser's store
 
@@ -131,4 +132,20 @@ test("a mark of the site's engine stays over an earlier engine's, whichever file
 
 test("the file's name: the site, the players, made safe, and the game's id", () => {
   assert.equal(reviewFileName(RECORD, "review-3-0a1b2c3d"), "cyanotype-Ann-vs-Ben-O-Hara-review-3-0a1b2c3d.json");
+});
+
+test("a game from a set-up start exports its results, keyed by its start, and its file reads back with them", async () => {
+  // The review refuses a set-up start, but the store keeps such a game (a practice game): its file must hold its results
+  const text = '[Position "1,0;0,0s;-1,1w - 1,0;0,0|-|0,1;0,0 -|-|- b1 0/0 0"]\n\n1. 2@-6,-2 2@5,-2 *\n';
+  const { id } = await saveGame(text, parseRecord(text));
+  const start = (await loadGame(id))!.start!; // the Position tag in its one spelling (store.ts)
+  assert.match(start, /^0,0s;1,0;-1,1w /);
+  const moves = parseRecord(text).moves;
+  const ours = [0, 1, 2].map(i => analysisKey("91ab0b7d", MODEL, keyMoves(start, moves.slice(0, i)), 512));
+  const standard = key(moves.slice(0, 1)); // the same move from the standard start: another game's
+  for (const k of [...ours, standard]) await dbPut(STORES.analysis, k, { blueWin: 0.5 });
+  const file = await exportReview(id, "abc1234", null);
+  assert.deepEqual(file.analyses.map(([k]) => k).sort(), [...ours].sort());
+  assert.deepEqual(readReviewFile(JSON.stringify(file)).analyses, file.analyses);
+  assert.deepEqual(buildReviewFile(text, null, [...file.analyses, [standard, {}]], "abc1234").analyses, file.analyses);
 });

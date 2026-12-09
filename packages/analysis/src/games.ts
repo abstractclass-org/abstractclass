@@ -191,9 +191,13 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
       return id;
     },
 
-    async loadGame(id: string): Promise<{ game: StoredGame; record: R } | undefined> {
+    /** A stored game, as readGames reads it: its record read and its start (ReadGame). Throws on a record that does
+     *  not read. */
+    async loadGame(id: string): Promise<ReadGame<R> | undefined> {
       const value = await dbGet<StoredGame>(STORES.games, id), game = value && asStored(id, value);
-      return game && { game, record: site.parse(game.record) };
+      if (!game) return undefined;
+      const record = site.parse(game.record);
+      return { game, record, start: site.start(record) ?? null };
     },
 
     /** The stored games, newest first, as readGames reads them. */

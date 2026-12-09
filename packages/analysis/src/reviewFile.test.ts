@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbGet } from "@abstractclass/storage/db.ts";
-import { analysisKey } from "./cache.ts";
+import { STORES, dbDelete, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { analysisKey, keyMoves } from "./cache.ts";
 import { gameStore, setGameSettings, type StoredGame } from "./games.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
 
@@ -17,12 +17,18 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
 Object.defineProperty(globalThis.navigator, "storage", { configurable: true, value: {
   persisted: async () => true, persist: async () => true } });
 
-type Words = { moves: string[]; komi: number };
-const parse = (text: string): Words => ({ moves: text.split(" "), komi: 0 });
-const store = gameStore<Words>({ parse, id: record => `w-${record.moves.join("")}`, start: () => null,
+// A record of words: its moves, after its set-up start when it opens with `@start`. The record keeps the start in its
+// own field (a tag), as each site's record does: only the site's `start` reads it.
+type Words = { moves: string[]; komi: number; setUp: string | null };
+const parse = (text: string): Words => {
+  const words = text.split(" "), setUp = words[0].startsWith("@") ? words.shift()!.slice(1) : null;
+  return { moves: words, komi: 0, setUp };
+};
+const start = (record: Words) => record.setUp;
+const store = gameStore<Words>({ parse, id: record => `w-${record.setUp ?? ""}-${record.moves.join("")}`, start,
                                  lastReviewKey: "words:last-review:1" });
 const files = reviewFiles<Words>({
-  name: "Words", format: "words-review", prefix: "words", parse, players: () => ({ blue: "Ann", red: "Bo" }),
+  name: "Words", format: "words-review", prefix: "words", parse, start, players: () => ({ blue: "Ann", red: "Bo" }),
   networkName: id => id, loadGame: store.loadGame,
   keep: async (text, record) => (await store.saveGame(text, record)).id,
 });
@@ -77,4 +83,24 @@ test("a review file of an earlier engine, on a game with no review by the site's
   const taken = await game(id);
   assert.equal(taken.reviewed?.module, EARLIER);
   assert.deepEqual(taken.settings, { network: OTHER.network, visits: 1024 });
+});
+
+test("a game from a set-up start exports its results, keyed by its start, and its file loads back with them", async () => {
+  // The start comes from the site (its `start`), not from the parsed record, which has no `start` field
+  const text = "@mid a b", { id } = await store.saveGame(text, parse(text));
+  assert.equal((await store.loadGame(id))?.start, "mid");
+  const ours = [[], ["a"], ["a", "b"]].map(m => analysisKey("ours", LITE.model, keyMoves("mid", m), 512));
+  const standard = analysisKey("ours", LITE.model, ["a"], 512); // the same move from the standard start: another game's
+  for (const k of [...ours, standard]) await dbPut(STORES.analysis, k, { visits: 512 });
+  const exported = await files.exportReview(id, "test", MODELS);
+  assert.deepEqual(exported.analyses.map(([k]) => k).sort(), [...ours].sort());
+  assert.deepEqual(files.build(text, null, [...exported.analyses, [standard, {}]], "test").analyses, exported.analyses);
+
+  // Another browser: no game, no results. The file's load keeps the game and every result of it
+  await dbDelete(STORES.games, id);
+  for (const k of [...ours, standard]) await dbDelete(STORES.analysis, k);
+  const loaded = await files.load(JSON.stringify(exported), null);
+  assert.equal(loaded.id, id);
+  for (const k of ours) assert.deepEqual(await dbGet(STORES.analysis, k), { visits: 512 });
+  assert.deepEqual((await files.exportReview(id, "test", MODELS)).analyses, exported.analyses);
 });

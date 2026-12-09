@@ -23,7 +23,7 @@ export function gameId(moves: string[], komi: number, start: string): string {
 
 /** A game's start: its record's TPS, or its size's empty board (record.ts, startOf). Its id (gameId) and its results'
  *  keys name it so: the board's start is the same (board.ts, boardOfRecord). */
-const start = (record: GameRecord) => startOf(record.tags);
+export const gameStart = (record: GameRecord) => startOf(record.tags);
 
 /** The store's calls (games.ts), as Cyanotype's: `saveGame` keeps a game and answers its id and whether the browser
  *  kept it, `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame` reads one,
@@ -33,5 +33,6 @@ const start = (record: GameRecord) => startOf(record.tags);
  *  (earlierResults.ts). */
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
-    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, id: record => gameId(record.moves, record.komi, start(record)), start,
+    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart,
+    id: record => gameId(record.moves, record.komi, gameStart(record)),
   });

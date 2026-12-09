@@ -82,9 +82,11 @@ edit in the same commit), so their changes still apply.
    The review file (Hedge School's design 13) moved out of Hedge School's `src/lib/game/reviewFile.ts` with
    Cyanotype's review files. Its build, its reader, its import and its export from the store went into the analysis
    package (`reviewFile.ts`). Each site gives its name, its format, its record's reader, its store of games and its
-   import's check. The way to tell a review file from an analysis file (`fileKind`) went into `files.ts`. The Export
-   menu's entry for the review file, and the delivery of the review file and of the annotated record, went into the
-   review package's `exports.ts`. Hedge School's files, its messages and its tests stayed as they were.
+   import's check. A site gives its game's start from the record (`GameSite.start`) to its store of games and to its
+   review files (`ReviewFileSite.start`): the parsed record does not hold it. The way to tell a review file from an
+   analysis file (`fileKind`) went into `files.ts`. The Export menu's entry for the review file, and the delivery of
+   the review file and of the annotated record, went into the review package's `exports.ts`. Hedge School's files,
+   its messages and its tests stayed as they were.
    The review from the browser's store alone (Hedge School's designs 13 and 20) moved out of Hedge School with
    Cyanotype's review snapshot. Three parts went into the analysis package (`storedReview.ts`): the steps of Hedge
    School's `src/lib/review/storedReview.ts`, the review snapshot's opening from its review page, and the annotated
@@ -173,7 +175,7 @@ edit in the same commit), so their changes still apply.
      (`sizes`). Each of its games keeps its size's empty board as its start, a reviewed game too. So the queries and
      the stored results' keys name the size: `a1` on 5x5 and `a1` on 6x6 are two positions. The review's parts take
      the start where they take the komi: the stored review (`ReviewFromStore`), the removal of earlier results
-     (`ReadGames`), the review files (`FileRecord`), and the keys of a game's line and of its snapshot
+     (`ReadGames`), the review files (`ReviewFileSite`), and the keys of a game's line and of its snapshot
      (`lineKeyMoves`, `snapshotPositions`). A game of one board gives no start there, and its keys stay as they were.
      The komi limit can depend on the size: each check of a komi takes one number or a limit by the start
      (`KomiLimit`, in the record package).

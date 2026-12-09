@@ -2,15 +2,18 @@
 // that a load keeps (a mark of the site's engine over an earlier engine's, in either order), and a file's game kept
 // as a pasted record is (import.ts): checked, given its cut marks, and refused with the paste's message. A load gives
 // the check of its game the manifest that it has. The engine's check is the test's own. Run: npm test.
-import { test } from "node:test";
+import { mock, test } from "node:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { SHAPE, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
+import { SHAPE, keyMoves, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
 import { buildReviewFile, gameAnalyses, hedgeSchoolFiles, mergeBranches, positionKeys, readReviewFile, reviewFileName, type ReviewFile } from "./reviewFile.ts";
-import { loadGame, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
+import { gameStart, loadGame, saveGame, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
 import type { Checked } from "./check.ts";
 import type { MoveCheck } from "./import.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
-import { STORES } from "@abstractclass/storage/db.ts";
+import { parseRecord } from "./record.ts";
+import { STORES, dbDelete, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
 const store = memoryDb(); // the import's store
@@ -30,9 +33,10 @@ const key = (moves: string, shape = SHAPE, model = "ab12") => `${shape}|85c2adb|
 /** The review file of `record`, as a load reads it. */
 const fileOf = (record: string, branches: KeptBranches | null = null, entries: [string, unknown][] = []) =>
   readReviewFile(JSON.stringify(buildReviewFile(record, branches, entries, "abc1234")));
-/** The review file of `record` with a variation and a result (at the start), for a load that must keep neither. */
+/** The review file of `record` with a variation and a result (at its start), for a load that must keep neither. */
 function withBoth(record: string) {
-  const file = fileOf(record, { version: 2, nodes: [["D10-G10 N11-Q11", 0]] }, [[key(""), { blueWin: 0.5 }]]);
+  const start = keyMoves(gameStart(parseRecord(record)) ?? null, []).join(" ");
+  const file = fileOf(record, { version: 2, nodes: [["D10-G10 N11-Q11", 0]] }, [[key(start), { blueWin: 0.5 }]]);
   assert.ok(file.branches && file.analyses.length);
   return file;
 }
@@ -241,4 +245,41 @@ test("a browser that cannot keep the file's game says so, in the paste's words, 
   store.release(false); // the browser keeps nothing
   await assert.rejects(load, { message: "This browser does not let the site keep games (a private window, or blocked site data)." });
   assert.deepEqual(sizes(), before); // no game, no variations, no results
+});
+
+test("a game from a set-up start exports its results, keyed by its start, and its file reads back with them", async () => {
+  // The review refuses a set-up start (design 21), but the store keeps such a game: its file must hold its results
+  const text = '[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n3. D10-G10 G10-K9 4. N9-Q10 *';
+  const { id } = await saveGame(text, parseRecord(text));
+  const start = (await loadGame(id))!.start;
+  assert.equal(start, "A10-D10 Q10-T10 b2 0/0 3");
+  const moves = parseRecord(text).moves;
+  const ours = moves.map((_, i) => key(keyMoves(start, moves.slice(0, i)).join(" "), SHAPE, "5e7")); // the start and after each move
+  const standard = key(moves[0], SHAPE, "5e7"); // the same move from the standard start: another game's
+  for (const k of ours) await dbPut(STORES.analysis, k, { blueWin: 0.5 });
+  await dbPut(STORES.analysis, standard, { blueWin: 0.9 });
+  const file = await hedgeSchoolFiles(accepts).exportReview(id, "abc1234", null);
+  assert.deepEqual(file.analyses.map(([k]) => k).sort(), [...ours].sort());
+  assert.deepEqual(readReviewFile(JSON.stringify(file)).analyses, file.analyses);
+  assert.deepEqual(buildReviewFile(text, null, [...file.analyses, [standard, {}]], "abc1234").analyses, file.analyses);
+  for (const k of [...ours, standard]) await dbDelete(STORES.analysis, k); // the next tests' games are not this one's
+});
+
+test("a review file exported before loads and exports the same, byte for byte but its time and the site's version", async () => {
+  // The test game's file (tests/fixtures/hedgefund-review.json), loaded and exported at a fixed time. The hash is that
+  // of the same export by the code that read the start from the parsed record: the file's format stays as it was
+  const fixture = readFileSync(new URL("../../../tests/fixtures/hedgefund-review.json", import.meta.url), "utf8");
+  const before = readReviewFile(fixture);
+  mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-09T00:00:00.000Z") });
+  try {
+    const files = hedgeSchoolFiles(accepts);
+    const { id } = await files.importReview(before, null, [before.review!.module]);
+    const after = await files.exportReview(id, "test-fixture", null);
+    assert.equal(after.record, before.record);
+    assert.deepEqual(after.branches, before.branches);
+    assert.deepEqual(new Map(after.analyses), new Map(before.analyses));
+    const { at, ...review } = before.review!;
+    assert.deepEqual({ ...after.review, at: undefined, modules: undefined }, { ...review, at: undefined, modules: undefined });
+    assert.equal(createHash("sha256").update(JSON.stringify(after)).digest("hex"), "706bb46a40d0ad11beeccb37aa19ae438dc75c87688bdb1c1502020aa2916ac9");
+  } finally { mock.timers.reset(); }
 });

@@ -8,7 +8,7 @@ import { networkName } from "../analysis/engineSettings.ts";
 import { SITE_NAME } from "../site.ts";
 import { importRecord, type RecordCheck } from "./import.ts";
 import { parseRecord, playerNames } from "./record.ts";
-import { loadGame } from "./store.ts";
+import { gameStart, loadGame } from "./store.ts";
 import { checkRecordMarks } from "../review/recordCheck.ts";
 
 export const REVIEW_FORMAT = "cyanotype-review";
@@ -16,8 +16,9 @@ export type { ReviewFile } from "@abstractclass/analysis/reviewFile.ts";
 
 /** Cyanotype's review files, whose games the engine's rules check with `check` (a test gives its own). */
 export const cyanotypeFiles = (check: RecordCheck = checkRecordMarks) => reviewFiles({
-  name: SITE_NAME, format: REVIEW_FORMAT, prefix: "cyanotype", parse: parseRecord, players: r => playerNames(r.tags),
-  networkName, loadGame, keep: (text, record, manifest) => importRecord(text, record, check, manifest),
+  name: SITE_NAME, format: REVIEW_FORMAT, prefix: "cyanotype", parse: parseRecord, start: gameStart,
+  players: r => playerNames(r.tags), networkName, loadGame,
+  keep: (text, record, manifest) => importRecord(text, record, check, manifest),
 });
 const files = cyanotypeFiles();
 

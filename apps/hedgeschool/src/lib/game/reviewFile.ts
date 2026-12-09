@@ -5,7 +5,7 @@
 // is the annotated record (review/annotate.ts).
 import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 import { parseRecord, playerNames } from "./record.ts";
-import { branchNodes, loadGame, type KeptBranches } from "./store.ts";
+import { branchNodes, gameStart, loadGame, type KeptBranches } from "./store.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { networkName } from "#lib/analysis/engineSettings.ts";
 import { ENCLOSURE_CODE, sharedRecord, type SharedReview } from "./share.ts";
@@ -33,7 +33,7 @@ export { belongs, shippedModels } from "@abstractclass/analysis/files.ts";
  *  (check.ts's, or a test's own `check`), its record gets its cut marks, and a browser that cannot keep it says so. So
  *  the list keeps no game that the review refuses. */
 export const hedgeSchoolFiles = (check?: MoveCheck) => reviewFiles({
-  name: "Hedge School", format: REVIEW_FORMAT, prefix: "hedge-school", parse: parseRecord,
+  name: "Hedge School", format: REVIEW_FORMAT, prefix: "hedge-school", parse: parseRecord, start: gameStart,
   players: r => playerNames(r.tags), networkName, loadGame,
   keep: (text, record, manifest) => importRecord(text, record, check, manifest),
 });

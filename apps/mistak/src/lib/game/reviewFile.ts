@@ -8,21 +8,17 @@ import { reviewFiles } from "@abstractclass/analysis/reviewFile.ts";
 import { networkName } from "../analysis/engineSettings.ts";
 import { SITE_NAME } from "../site.ts";
 import { importRecord, type RecordCheck } from "./import.ts";
-import { parseRecord, playerNames, startOf, type GameRecord } from "./record.ts";
-import { loadGame } from "./store.ts";
+import { parseRecord, playerNames } from "./record.ts";
+import { gameStart, loadGame } from "./store.ts";
 import { checkRecord } from "../review/recordCheck.ts";
 
 export const REVIEW_FORMAT = "mistak-review";
 export type { ReviewFile } from "@abstractclass/analysis/reviewFile.ts";
 
-/** A record with its start, which the results' keys name. */
-const withStart = (record: GameRecord) => ({ ...record, start: startOf(record.tags) });
-
 /** Mistak's review files, whose games the engine's rules check with `check` (a test gives its own). */
 export const mistakFiles = (check: RecordCheck = checkRecord) => reviewFiles({
-  name: SITE_NAME, format: REVIEW_FORMAT, prefix: "mistak", parse: text => withStart(parseRecord(text)),
-  players: r => playerNames(r.tags), networkName,
-  loadGame: async id => { const s = await loadGame(id); return s && { ...s, record: withStart(s.record) }; },
+  name: SITE_NAME, format: REVIEW_FORMAT, prefix: "mistak", parse: parseRecord, start: gameStart,
+  players: r => playerNames(r.tags), networkName, loadGame,
   keep: text => importRecord(text, check),
 });
 
