@@ -5,14 +5,14 @@
 
 /** A move of a record as the subject of a problem's sentence: the move's number from 1, as the record counts it, and
  *  the move as the record writes it. `noun` is the site's word for a move ("Edge", "Move"), `index` counts the
- *  record's moves from 0, and `turn`, when the site gives it, is the number of the move's turn in the record. Commas
- *  set the turn apart, so that "Move 3 in turn 2" cannot read as the third move of turn 2:
+ *  record's moves from 0, and `turn` is the number of the move's turn in the record, as each site counts it by its own
+ *  rules. Commas set the turn apart, so that "Move 3 in turn 2" cannot read as the third move of turn 2:
  *  `moveName("Move", 2, "1:-1,1>2:0,3", 2)` is "Move 3 (1:-1,1>2:0,3), in turn 2,". */
-export const moveName = (noun: string, index: number, notation: string, turn?: number): string =>
-  `${noun} ${index + 1} (${notation})${turn === undefined ? "" : `, in turn ${turn},`}`;
+export const moveName = (noun: string, index: number, notation: string, turn: number): string =>
+  `${noun} ${index + 1} (${notation}), in turn ${turn},`;
 
 /** A move of a record that the rules refuse, in a player's words: the move's name (moveName) and what to do.
  *  `illegalMoveProblem("Edge", 3, "A10-D9", 3)`: "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the
  *  record from there." */
-export const illegalMoveProblem = (noun: string, index: number, notation: string, turn?: number): string =>
+export const illegalMoveProblem = (noun: string, index: number, notation: string, turn: number): string =>
   `${moveName(noun, index, notation, turn)} is not legal in its position. Check the record from there.`;

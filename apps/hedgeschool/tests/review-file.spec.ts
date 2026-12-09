@@ -5,8 +5,8 @@
 //   until it has set the file, on the preview and on the dev server.
 // - a file's game comes in as a pasted record does (design 13, src/lib/game/import.ts): the engine's rules check its
 //   moves (an illegal edge and a cut mark on an edge that cuts nothing are named with their turns), its record gets
-//   its cut marks, and a browser that cannot keep games (blocked site data, a full store) says
-//   so in the paste's words, then what to do.
+//   its cut marks, and a browser that cannot keep games (blocked site data, a full store) says so in the paste's words,
+//   then what to do.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -69,9 +69,8 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
   await page.goto("/review");
   // The fourth edge is the first's again
   await loadReviewFile(page, withRecord("1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *"));
-  await expect(page.getByRole("alert")).toHaveText("Hedge School could not load this file: Edge 4 (A10-D9), in turn 3, "
-                                                   + "is not legal in its position. Check the record from there.",
-                                                   { timeout: 60_000 });
+  const why = "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there.";
+  await expect(page.getByRole("alert")).toHaveText(`Hedge School could not load this file: ${why}`, { timeout: 60_000 });
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   // No game, no variations and no results
   await expectNothingKept(page);
@@ -83,8 +82,7 @@ test("a review file with a cut mark on an edge that cuts nothing: the page names
   // The fourth edge crosses no enemy edge
   await loadReviewFile(page, withRecord("1. A10-D9 2. N11-Q10 K9-N11 3. D10-G10x *"));
   const why = "Edge 4 (D10-G10x), in turn 3, has the cut mark, but it cuts nothing.";
-  await expect(page.getByRole("alert")).toHaveText(`Hedge School could not load this file: ${why}`,
-                                                   { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toHaveText(`Hedge School could not load this file: ${why}`, { timeout: 60_000 });
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
   await expectNothingKept(page);
 });

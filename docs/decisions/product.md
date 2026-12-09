@@ -13952,7 +13952,8 @@ holds up to two edges, so a player finds the edge faster by its turn.
 - **The words:** "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there." The cut
   mark's: "Edge 4 (D10-G10x), in turn 3, has the cut mark, but it cuts nothing." They are the shared frame
   (`illegalMoveProblem` and `moveName` in `packages/record/src/check.ts`), with no new words: `checkMoves` in
-  `src/lib/game/check.ts` now gives them the turn.
+  `src/lib/game/check.ts` now gives them the turn. Both sites give the turn, so the two functions now require it, and
+  a site that leaves it out does not compile.
 - **The turn** is `moveTurn` in `src/lib/game/record.ts`. It counts from the start's turn (a set-up start's edge
   count), with one edge in turns 1 and 61 and two in each other turn, and a pass ends its turn, as it counts the edges
   that it forfeits. These are the turns that the site writes in a record (`sharedRecord` in `src/lib/game/share.ts`).

@@ -31,16 +31,12 @@ function startCount(position: string | undefined): number {
   return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
-/** The turn that a record's first move belongs to: 1 from the standard start, else the set-up start's
- *  (turnFromCount), and whether that move opens its turn. */
-const startTurn = (position: string | undefined) => turnFromCount(startCount(position));
-
 /** The turn of a record's move as the record numbers its turns, by the rules that its writer follows (share.ts): from
- *  its start's turn (startTurn), one edge in turn 1 and turn 61 and two in each other, and a pass ends its turn, as it
- *  counts the edges that it forfeits. `index` counts the record's moves from 0. */
+ *  its start's edge count (startCount), one edge in turn 1 and turn 61 and two in each other, and a pass ends its turn,
+ *  as it counts the edges that it forfeits. `index` counts the record's moves from 0. */
 export function moveTurn(record: Pick<GameRecord, "tags" | "moves">, index: number): number {
   let count = startCount(record.tags.Position);
-  for (const move of record.moves.slice(0, index)) count += move === "pass" ? Math.max(moverOf(count).left, 1) : 1;
+  for (const move of record.moves.slice(0, index)) count += move === "pass" ? moverOf(count).left : 1;
   return turnFromCount(count).turn;
 }
 
@@ -60,7 +56,7 @@ const edges: shared.Notation<boolean> = {
   },
   mark: cut => (cut ? "x" : ""),
   none: false,
-  start: tags => startTurn(tags.Position),
+  start: tags => turnFromCount(startCount(tags.Position)),
   maxKomi: MAX_RECORD_KOMI,
 };
 
