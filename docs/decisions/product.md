@@ -13900,7 +13900,12 @@ gives the rule.
   `apps/hedgeschool/runs/abscls-phre-look-2/` (not in Git).
 - **The test:** `apps/hedgeschool/tests/corner-card.spec.ts`, on both sites, with the card not answered, at 320 x 640,
   360 x 740 and 390 x 844 (touch) and 1280 x 800 (mouse). The player taps "Load a review file" or Review just above the
-  card, as a player who scrolled to it does. Of its 32 cases, 16 fail on dev's build and all pass on the branch's. The
-  paste's cases, the failed keeps' and the 1280 pixel case pass on dev's build too: the paste's failure line shows
-  above its Review button, the failed keep's near the page's top, and at 1280 pixels the card covers no line. They
-  guard these lines and the room's width.
+  card, as a player who scrolled to it does. Its cases of the review file's failure line, of "Load a review file", of
+  the room and of reduced motion fail on dev's build (16 cases; the step bar's case below was not run there). All its
+  35 cases pass on the branch's build. The paste's cases, the failed keeps' and the 1280 pixel case pass on dev's build
+  too: the paste's failure line shows above its Review button, the failed keep's near the page's top, and at 1280
+  pixels the card covers no line. They guard these lines and the room's width. The partner's arrival fails its keep
+  only after a partner's link, which no preview has: its refusal of a sender that is not a partner stands in, at the
+  same place on the page. On the review in one column, a case checks that the card's room is its cover less the step
+  bar's room. Once the banner is answered, a review file that cannot load shows its failure line below the window's
+  foot, and the case checks that the page does not scroll to it.

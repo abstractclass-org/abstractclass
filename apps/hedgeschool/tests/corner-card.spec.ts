@@ -1,12 +1,13 @@
 // The consent banner on a phone (packages/site's CornerCard, Hedge School's design 25), on both sites, while the
-// visitor has not answered it. Below 640 pixels the card spans the window's foot and covers up to 426 px of it, with its
-// margin. While it shows, the page keeps room at its end as tall as the part that it covers (site.css), so that every
-// line can scroll above it, and a new line on the Review tab that says why a load failed (the review file's and the
-// paste's), with its help line, scrolls clear of it (intoViewClearOfCard, pageScroll.ts). The failed keeps of the
-// import page and the shared review's arrival show their line near the page's top, clear of the card. With the banner
-// answered, the room goes and a failure line does not move the page. From 640 pixels the card is narrower than the
-// window and the page keeps no room. A touch screen, as a phone: the document scrolls (site.css). The review file and
-// the keeps fail with the browser's site data blocked (not-kept.ts). Mistak shows no banner.
+// visitor has not answered it. Below 640 pixels the card spans the window's foot and covers up to 426 px of it, with
+// its margin. While it shows, the page keeps room at its end as tall as the part that it covers (site.css), so that
+// every line can scroll above it, and a new line on the Review tab that says why a load failed (the review file's and
+// the paste's), with its help line, scrolls clear of it (intoViewClearOfCard, pageScroll.ts). The failed keeps of the
+// import page and the shared review's arrival, and Cyanotype's refusal of a partner's game, show their line near the
+// page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
+// the rest. With the banner answered, the room goes and a failure line does not move the page. From 640 pixels the card
+// is narrower than the window and the page keeps no room. A touch screen, as a phone: the document scrolls (site.css).
+// The review file and the keeps fail with the browser's site data blocked (not-kept.ts). Mistak shows no banner.
 // Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview. Run: npx playwright test tests/corner-card.spec.ts
 // --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
@@ -17,6 +18,7 @@ import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/reco
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
 import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
 import { blockStorage } from "./not-kept.ts";
+import { fileInput, openReviewFile } from "./review-file.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
 /** A review that ran with a CPU module and a network that neither site has: the arrival keeps its game first. */
@@ -26,7 +28,9 @@ const RECORD = "1. D10-G10 2. N11-Q10 L10-N11 *";
 
 /** A site as these tests use it: its name, an address on it, and its pages with a failure line after a failed keep,
  *  each by its address and the button that keeps the game. The addresses come in the case: Cyanotype's need its
- *  preview (toolLink). */
+ *  preview (toolLink). The partner's arrival (PartnerArrival) fails its keep only after a partner's link, which no
+ *  preview has: its refusal of a sender that is not a partner stands in, at the same place on the page, with no
+ *  button. */
 const SITES = [
   { name: "Hedge School", at: (path: string) => path,
     arrivals: {
@@ -40,6 +44,8 @@ const SITES = [
       "the import page": { path: () => toolLink({ at: 5 }), button: "Review the game" },
       "the shared review's arrival": { path: () => blueprintsLink("", sent(readBlueprints(testRecord(2))), [], RUN),
                                        button: "Review it" },
+      "the partner's arrival": { path: () => `/review#${new URLSearchParams({ from: "https://www.enclosuregame.com" })}`,
+                                 button: null },
     } },
 ] as const;
 const skipNoSite = (name: string) => test.skip(name === "Cyanotype" && !CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
@@ -84,13 +90,14 @@ async function pressAboveCard(page: Page, control: Locator) {
 /** The part of the window that the card covers: from the window's bottom edge to the card's top. The window less its
  *  scroll bars (clientHeight): a page wider than the window has a scroll bar at its foot, above which the card sits. */
 const cardCover = (page: Page) => card(page).evaluate(c => document.documentElement.clientHeight - c.getBoundingClientRect().top);
+const scrollTop = (page: Page) => page.evaluate(() => window.scrollY + document.getElementById("page")!.scrollTop);
 
 /** Opens the Review tab, with the card, and the player taps "Load a review file" just above the card: the file
  *  chooser that opens. */
 async function tapLoadFile(page: Page, at: (path: string) => string) {
   await page.goto(at("/review"));
   await expect(card(page)).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('input[type="file"][accept*="json"][data-ready]')).toBeAttached({ timeout: 60_000 });
+  await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
   const chooser = page.waitForEvent("filechooser", { timeout: 10_000 });
   await pressAboveCard(page, page.locator("label:has(input[type=file])"));
   return chooser;
@@ -145,8 +152,8 @@ for (const site of SITES) {
            async ({ page }) => {
         await page.goto(site.at("/review"));
         await expect(card(page)).toBeVisible({ timeout: 60_000 });
-        // The room at the end of the page's area is as tall as the card's cover (once the card stops changing its height:
-        // its text wraps again when the page's scroll bar comes)
+        // The room at the end of the page's area is as tall as the card's cover (once the card stops changing its
+        // height: its text wraps again when the page's scroll bar comes)
         await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - await cardCover(page))).toBeLessThan(0.5);
         const cover = await cardCover(page);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -161,13 +168,18 @@ for (const site of SITES) {
         await expect(card(page)).toHaveCount(0);
         // Once answered, no room
         expect(await room(page, "height")).toBe("0px");
-        // A failure line now: the page does not scroll
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.locator("textarea#record").fill("this is not a game record");
-        await page.getByRole("button", { name: "Review", exact: true }).evaluate((b: HTMLElement) => b.click());
-        await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
+        // A review file that cannot load, with "Load a review file" at the window's foot, in a window as short as a
+        // phone's with its keyboard open: its failure line shows below the window, and the page does not scroll to it
+        await page.setViewportSize({ width: 360, height: 360 });
+        await page.locator("label:has(input[type=file])")
+          .evaluate(b => window.scrollBy(0, b.getBoundingClientRect().bottom - document.documentElement.clientHeight));
+        const before = await scrollTop(page);
+        await fileInput(page).setInputFiles({ name: "review.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+        await expect(page.getByRole("alert")).toBeAttached({ timeout: 60_000 });
         await page.waitForTimeout(500);
-        expect(await page.evaluate(() => window.scrollY + document.getElementById("page")!.scrollTop)).toBe(0);
+        expect(await scrollTop(page)).toBe(before);
+        expect(await page.getByRole("alert").evaluate(a => a.getBoundingClientRect().top - document.documentElement.clientHeight))
+          .toBeGreaterThan(0);
       });
 
       test("for a player who asks for reduced motion, the failure line is clear of the card at once", async ({ page }) => {
@@ -184,10 +196,13 @@ for (const site of SITES) {
           test(`${name}: the failure line and its help line are clear of the card`, async ({ page }) => {
             await blockStorage(page);
             await page.goto(site.at(path()));
-            // Once the button takes a click (the import page's check of the record), from code: it may be under the card
-            const keep = page.getByRole("button", { name: button, exact: true });
-            await expect(keep).toBeEnabled({ timeout: 120_000 });
-            await keep.dispatchEvent("click");
+            // Once the button takes a click (the import page's check of the record), from code: it may be under the
+            // card
+            if (button) {
+              const keep = page.getByRole("button", { name: button, exact: true });
+              await expect(keep).toBeEnabled({ timeout: 120_000 });
+              await keep.dispatchEvent("click");
+            }
             await expect(page.getByRole("alert")).toBeVisible({ timeout: 120_000 });
             await expect(card(page)).toBeVisible({ timeout: 60_000 });
             await expect.poll(() => underCard(page)).toBe(0);
@@ -208,3 +223,16 @@ for (const site of SITES) {
     });
   });
 }
+
+test.describe("Hedge School, the review in one column on a phone", () => {
+  test.use({ hasTouch: true, viewport: phone(360) });
+
+  test("the step bar keeps its own room, and the card's room is the rest of its cover", async ({ page }) => {
+    await openReviewFile(page, FIXTURE, { engine: { on: false } });
+    await expect(card(page)).toBeVisible({ timeout: 60_000 });
+    const dock = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--step-dock")));
+    await expect.poll(dock).toBeGreaterThan(0);
+    await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - (await cardCover(page) - await dock())))
+      .toBeLessThan(0.5);
+  });
+});
