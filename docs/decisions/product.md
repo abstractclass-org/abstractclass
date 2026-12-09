@@ -13915,7 +13915,8 @@ gives the rule.
 abscls-8tl1.130. Before this change, Cyanotype showed the engine's refusal of an illegal move as it came, with only
 the players' names changed: "Cyanotype cannot review this game: move 2: 1:-1,1>2:0,3 is not legal here: the pick
 1:-1,1 is not." The engine counts the moves from 0, so "move 2" was the record's third move, and the reason ended
-unfinished. The review, the Review tab's paste and review file, and the import page showed it.
+unfinished. The review, the Analysis board's notice, the Review tab's paste and review file, and the import page
+showed it.
 
 - **The words:** "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position. Check the record from there." The
   number counts the record's moves from 1. The turn is the record's turn, from a set-up start's turn too. The move is

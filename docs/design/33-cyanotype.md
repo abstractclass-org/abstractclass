@@ -814,10 +814,11 @@ build). The decision log gives the measurements that led to each choice.
       (`illegalMoveProblem` in `packages/record/src/check.ts`): "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its
       position. Check the record from there." The number counts the record's moves from 1, the turn is the record's
       turn (from a set-up start's turn too), and the move is as the record writes it, with its capture mark. The
-      review, the Review tab's paste and file and the import page show these words. The engine's refusal gives no
-      move's number in a field (its `field` is `moves`), and its message is for the engine's users. So the site does
-      not read the message: the engine plays the record's first moves up to each move, by a binary search, and the
-      shortest run that it refuses ends with the refused move (`recordChecked` in `src/lib/review/recordCheck.ts`).
+      review, the Analysis board's notice, the Review tab's paste and file and the import page show these words. The
+      engine's refusal gives no move's number in a field (its `field` is `moves`), and its message is for the
+      engine's users. So the site does not read the message: the engine plays the record's first moves up to each
+      move, by a binary search, and the shortest run that it refuses ends with the refused move (`recordChecked` in
+      `src/lib/review/recordCheck.ts`).
     - **A capture mark that the move does not confirm:** the site's words name the move in the same form, with its
       turn (`moveName` in `packages/record/src/check.ts`, called by `src/lib/game/check.ts`): "Move 5 (2@1,-5x), in
       turn 3, has the mark x, but the move captures no opponent cells." A player reads both refusals against the

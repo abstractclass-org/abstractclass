@@ -123,8 +123,9 @@ export function startTurn(position: string | undefined): { turn: number; first: 
 }
 
 /** The turn of a record's move from its start (`Position`): `index` counts the record's moves from 0. */
-export const moveTurn = (position: string | undefined, index: number): number =>
-  turnFromCount(startCount(position) + index).turn;
+export function moveTurn(position: string | undefined, index: number): number {
+  return turnFromCount(startCount(position) + index).turn;
+}
 
 /** The moves played at a record's start: the set-up start's, or 0 for the standard start. */
 function startCount(position: string | undefined): number {
