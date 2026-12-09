@@ -158,11 +158,13 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   const readGames = (entries: [string, unknown][]): ReadGame<R>[] =>
     entries.flatMap(([key, value]) => {
       const game = asStored(key, value as StoredGame);
-      try {
-        const record = site.parse(game.record);
-        return [{ game, record, start: site.start(record) ?? null }];
-      } catch { return []; }
+      try { return [readGame(game)]; } catch { return []; }
     });
+  /** A stored game with its record read and its start (ReadGame). Throws on a record that does not read. */
+  function readGame(game: StoredGame): ReadGame<R> {
+    const record = site.parse(game.record);
+    return { game, record, start: site.start(record) ?? null };
+  }
   /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is. */
   async function save(text: string, record: R): Promise<{ id: string; failure: StoreFailure | null }> {
     const id = await site.id(record);
@@ -194,10 +196,8 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     /** A stored game, as readGames reads it: its record read and its start (ReadGame). Throws on a record that does
      *  not read. */
     async loadGame(id: string): Promise<ReadGame<R> | undefined> {
-      const value = await dbGet<StoredGame>(STORES.games, id), game = value && asStored(id, value);
-      if (!game) return undefined;
-      const record = site.parse(game.record);
-      return { game, record, start: site.start(record) ?? null };
+      const value = await dbGet<StoredGame>(STORES.games, id);
+      return value && readGame(asStored(id, value));
     },
 
     /** The stored games, newest first, as readGames reads them. */

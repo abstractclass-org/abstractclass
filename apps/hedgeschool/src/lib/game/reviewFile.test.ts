@@ -6,14 +6,14 @@ import { mock, test } from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { SHAPE, keyMoves, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
+import { SHAPE, keyMoves, lineKeyMoves, mapKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
 import { buildReviewFile, gameAnalyses, hedgeSchoolFiles, mergeBranches, positionKeys, readReviewFile, reviewFileName, type ReviewFile } from "./reviewFile.ts";
 import { gameStart, loadGame, saveGame, reviewCovers, reviewMark, type KeptBranches, type ReviewMark } from "./store.ts";
 import type { Checked } from "./check.ts";
 import type { MoveCheck } from "./import.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { parseRecord } from "./record.ts";
-import { STORES, dbDelete, dbPut } from "@abstractclass/storage/db.ts";
+import { STORES, dbDelete, dbPutMany } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
 const store = memoryDb(); // the import's store
@@ -254,10 +254,9 @@ test("a game from a set-up start exports its results, keyed by its start, and it
   const start = (await loadGame(id))!.start;
   assert.equal(start, "A10-D10 Q10-T10 b2 0/0 3");
   const moves = parseRecord(text).moves;
-  const ours = moves.map((_, i) => key(keyMoves(start, moves.slice(0, i)).join(" "), SHAPE, "5e7")); // the start and after each move
+  const ours = lineKeyMoves(moves, 0, start).map(m => key(m.join(" "), SHAPE, "5e7")); // the start and after each move
   const standard = key(moves[0], SHAPE, "5e7"); // the same move from the standard start: another game's
-  for (const k of ours) await dbPut(STORES.analysis, k, { blueWin: 0.5 });
-  await dbPut(STORES.analysis, standard, { blueWin: 0.9 });
+  await dbPutMany(STORES.analysis, [...ours, standard].map(k => [k, { blueWin: 0.5 }]));
   const file = await hedgeSchoolFiles(accepts).exportReview(id, "abc1234", null);
   assert.deepEqual(file.analyses.map(([k]) => k).sort(), [...ours].sort());
   assert.deepEqual(readReviewFile(JSON.stringify(file)).analyses, file.analyses);

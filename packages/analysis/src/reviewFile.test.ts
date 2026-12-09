@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbDelete, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { analysisKey, keyMoves } from "./cache.ts";
+import { STORES, dbDelete, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
+import { analysisKey, lineKeyMoves } from "./cache.ts";
 import { gameStore, setGameSettings, type StoredGame } from "./games.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
 
@@ -89,9 +89,9 @@ test("a game from a set-up start exports its results, keyed by its start, and it
   // The start comes from the site (its `start`), not from the parsed record, which has no `start` field
   const text = "@mid a b", { id } = await store.saveGame(text, parse(text));
   assert.equal((await store.loadGame(id))?.start, "mid");
-  const ours = [[], ["a"], ["a", "b"]].map(m => analysisKey("ours", LITE.model, keyMoves("mid", m), 512));
+  const ours = lineKeyMoves(["a", "b"], 0, "mid").map(m => analysisKey("ours", LITE.model, m, 512));
   const standard = analysisKey("ours", LITE.model, ["a"], 512); // the same move from the standard start: another game's
-  for (const k of [...ours, standard]) await dbPut(STORES.analysis, k, { visits: 512 });
+  await dbPutMany(STORES.analysis, [...ours, standard].map(k => [k, { visits: 512 }]));
   const exported = await files.exportReview(id, "test", MODELS);
   assert.deepEqual(exported.analyses.map(([k]) => k).sort(), [...ours].sort());
   assert.deepEqual(files.build(text, null, [...exported.analyses, [standard, {}]], "test").analyses, exported.analyses);

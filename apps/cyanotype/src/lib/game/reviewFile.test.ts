@@ -6,8 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
-import { analysisKey, keyMoves } from "@abstractclass/analysis/cache.ts";
+import { STORES, dbGet, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
+import { analysisKey, lineKeyMoves } from "@abstractclass/analysis/cache.ts";
 import type { KeptBranches } from "@abstractclass/analysis/kept.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import type { Checked } from "./check.ts";
@@ -141,9 +141,9 @@ test("a game from a set-up start exports its results, keyed by its start, and it
   const start = (await loadGame(id))!.start!; // the Position tag in its one spelling (store.ts)
   assert.match(start, /^0,0s;1,0;-1,1w /);
   const moves = parseRecord(text).moves;
-  const ours = [0, 1, 2].map(i => analysisKey("91ab0b7d", MODEL, keyMoves(start, moves.slice(0, i)), 512));
+  const ours = lineKeyMoves(moves, 0, start).map(m => key(m)); // the start and after each move
   const standard = key(moves.slice(0, 1)); // the same move from the standard start: another game's
-  for (const k of [...ours, standard]) await dbPut(STORES.analysis, k, { blueWin: 0.5 });
+  await dbPutMany(STORES.analysis, [...ours, standard].map(k => [k, { blueWin: 0.5 }]));
   const file = await exportReview(id, "abc1234", null);
   assert.deepEqual(file.analyses.map(([k]) => k).sort(), [...ours].sort());
   assert.deepEqual(readReviewFile(JSON.stringify(file)).analyses, file.analyses);
