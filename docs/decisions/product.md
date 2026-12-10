@@ -13979,12 +13979,12 @@ holds up to two edges, so a player finds the edge faster by its turn.
 
 The board's walls have three diagonal stripes, and its star cells a six-point star, since the decision "Cyanotype's
 cells: striped walls and six-point stars". The link preview picture (`apps/cyanotype/static/brand/card.png`) kept the
-earlier bricks on its two walls and a five-point star on its star cells. It draws its cells as the board does.
+earlier bricks on its two walls and a five-point star on its star cells. It now draws its cells as the board does.
 
 - **The walls and the stars:** `src/lib/brand/card.ts` draws each wall with `STRIPES` and each star cell with `STAR`
   from `src/lib/board/cellMarks.ts`, the board's own shapes, placed at the cell's centre and scaled to the card's hex
   radius. The card has no copy of a shape, and no five-point star.
-- **The marks' colour:** white, as on the board. The card reads `--on-badge` (white in both themes) and no more
+- **The marks' colour:** white, as on the board. The card reads `--on-badge`, white in both themes. Before, it read
   `--on-accent`, which is near-black in the dark theme.
 - **The picture:** `scripts/brand.mjs` drew `card.png` again. Its other files did not change.
 - **The test:** `logo.test.ts` checks that the card draws one `STAR` path for each star cell, one `STRIPES` path for

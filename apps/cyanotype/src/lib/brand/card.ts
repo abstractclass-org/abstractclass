@@ -34,6 +34,7 @@ export const CELLS: [Hex, Player, Kind][] = [
   [[2, -1], 1, "star"], [[3, -2], 1, "plain"], [[3, -1], 1, "plain"], [[2, 0], 1, "plain"],
   [[2, -2], 1, "plain"], [[1, -2], 1, "wall"], [[3, 0], 1, "plain"], [[2, 1], 1, "star"],
 ];
+
 function board(x0: number, y0: number, side: number, k: number): string {
   const mx = x0 + side / 2, my = y0 + side / 2;
   const at = (h: Hex) => { const [cx, cy] = center(h); return [mx + k * cx, my + k * cy] as const; };
