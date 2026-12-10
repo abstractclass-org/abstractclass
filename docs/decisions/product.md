@@ -14074,10 +14074,42 @@ failure lines of the paste, the review file, the keep and the import. The table 
   libraries' list breaks a long word at any character (`wrap-anywhere`, design 11). The KataGo licence's `pre` scrolls
   in its own box, as before.
 - **Not causes:** `/lab/measure`'s table, Mistak's candidates table and the KataGo licence scroll in their own boxes.
-- **The header** waits for a choice. Its row needs 357.6 pixels on Hedge School and 342.4 on Cyanotype in DejaVu Sans,
+- **The header** is in the next entry. Its row needs 357.6 pixels on Hedge School and 342.4 on Cyanotype in DejaVu Sans,
   with "Early Access". Five options are drawn in the look's folder, the last one with "Early Access" hidden by CSS only
   when the row does not fit.
 - **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, six cases: the board editor and the Notices page on each
   site at 320 pixels, which check that neither the page nor the page area scrolls sideways. They wait for the fonts:
   Fira Code comes after the field shows, and the field is a sixth narrower before it. On dev's build, all six fail in
   DejaVu Sans and the three editors fail in Segoe UI (where the URL breaks). All pass on the branch's build.
+
+### "Early Access" shortens to "EA" when the header's row does not fit (2026-12-10)
+
+abscls-2dud. In the early edition, the header's row did not fit a narrow window in DejaVu Sans. With a mouse the theme
+button was cut off, and with touch the page scrolled sideways. Now the label shows "EA" while the row does not fit with
+"Early Access" (design 11, "The header"). It stays the same link, named "Early Access" for assistive technology.
+
+- **The choice:** of the options drawn (a second line, no logo, the label in the menu, no label, no change), the label
+  that leaves the header was taken, with "EA" in its place. The header keeps its height, and the menu gets no item.
+- **The rule is measured, with CSS alone** (`packages/site/src/SiteName.svelte`). The label is a flex box that wraps and
+  shows one line, and the header shrinks it. So the form is right from the first paint: with the site's code blocked,
+  the prerendered page shows the same form. A change of the window's width changes the form both ways.
+- **What the row needs with "Early Access",** with its side padding, in pixels:
+
+  | Site | DejaVu Sans | Arial | Segoe UI |
+  |---|---|---|---|
+  | Hedge School | 357.6 | 328.8 | 317.2 |
+  | Cyanotype | 342.4 | 315.0 | 304.1 |
+  | Mistak | 297.8 | 275.0 | 267.4 |
+
+  In a window narrower than its number, a site shows "EA". A classic scroll bar takes 15 pixels from the header where
+  the document scrolls (touch). Mistak shows "Early Access" at 320 pixels in each font.
+- **A row that ran into its padding shortens too:** Hedge School in Arial at 320 pixels, and Cyanotype in DejaVu Sans
+  at 340. Their theme buttons were in the window before. Arial stands in for a phone's Roboto or SF, which were not
+  measured.
+- **Narrower than any of these:** "EA" leaves below 300 pixels on Hedge School in DejaVu Sans, the widest row, and the
+  theme button stays in the window down to 271 pixels.
+- **A cost:** the link keeps the room that the row leaves it, so a few pixels right of "EA" lead to the same page.
+- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header's cases on each site, with a mouse and with touch:
+  at 320 pixels the form, the link's name, the header's links and buttons in the window and no sideways scroll, at 280
+  the links and buttons in the window, and at 390 "Early Access". In DejaVu Sans on dev's build, the cases at 320 fail
+  on Hedge School and Cyanotype. No older expectation changed: each spec finds the label by its accessible name.

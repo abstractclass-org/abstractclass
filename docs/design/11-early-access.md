@@ -35,7 +35,13 @@ Enclosure meet in a Discord, and the site can serve them before puzzles and less
      pixels in place of 8. Then the row fits in 360 pixels in Linux's font too (DejaVu Sans, as in the Tests workflow's
      runs), which is wider than Windows'. From 1,024 to 1,079 pixels the gaps between the links are 12 pixels in place
      of 18, so that the links fit in one row in DejaVu Sans (design 22). The name and "Early Access" never go onto a
-     second line: the header keeps its height (`--site-header`), and its row makes the room for them. Review opens the
+     second line: the header keeps its height (`--site-header`), and its row makes the room for them. When the row does
+     not fit with "Early Access" (in DejaVu Sans below 358 pixels here and 343 on Cyanotype), the label shows "EA": the
+     same link, to the same place, whose accessible name stays "Early Access" and whose title says it. CSS chooses the
+     form from the row's own widths, from the first paint and again at each change of the window's width, with no
+     script: the link shrinks, and "Early Access" stays only while it fits whole. Where it fits, nothing changes. In a
+     row too narrow for "EA" too (below 300 pixels), the label shows nothing, which keeps the theme button in the
+     window down to 271 pixels. The site's menu has no item for it. Review opens the
      Review tab, where the last game reviewed in this browser is a click away. A review's address names its game, so a
      reload keeps it. **The footer,** on the pages that scroll (the home page and the pages about the site): the pages
      that the header lacks (How reviews work, For developers, Privacy, Notices, and Tools on a phone), the site's

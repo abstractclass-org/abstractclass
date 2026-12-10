@@ -1755,7 +1755,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   name and its "Early Access" link (`SiteName.svelte` and `edition.ts` of `packages/site`, "Decision", item 11), the
   game's pages, the pages about the site, "Support Us" ("Support Us") and the theme menu, and below 900 pixels the
   site's menu (`SiteMenu.svelte` of `packages/site`), which holds the links in their place, as Hedge School's below
-  1,024 pixels. "Early Access" stays on one line. With the header's gaps of 24 pixels from 640 and the links' gaps of
+  1,024 pixels. "Early Access" stays on one line, and shows "EA" when the row does not fit with it (design 11, "The
+  header"; 320 and 340 pixels in DejaVu Sans). With the header's gaps of 24 pixels from 640 and the links' gaps of
   18 pixels, the row needs 800 pixels in Segoe UI and 890 in DejaVu Sans. So from 900 to 939 pixels the gaps between
   the links are 10 pixels in place of 18: the row then needs 858 pixels in DejaVu Sans, in a box of 868 at 900. From
   940 the box is 908. Below 640 pixels "Support Us" goes into the site's menu too. Below 400 pixels the header's sides

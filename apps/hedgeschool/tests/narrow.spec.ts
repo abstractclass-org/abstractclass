@@ -5,8 +5,10 @@
 //   - The board editor: the position's field kept its default width of 20 characters as its least width, which made
 //     the panel wider than the window (each site's editor page, the field's `w-0`).
 //   - The Notices page: a library's URL in its copyright line could not break (packages/site, LibraryNotices.svelte).
-// The header's row is not checked here: in the early edition, in DejaVu Sans, it does not fit 320 pixels on Hedge
-// School and Cyanotype. Run: npx playwright test tests/narrow.spec.ts (the previews running first).
+//   - The header: in the early edition, in DejaVu Sans, the row did not fit 320 pixels with "Early Access" on Hedge
+//     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte: the label
+//     shows "EA" when the row does not fit with "Early Access").
+// Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, LITE } from "./cyanotype-review.ts";
@@ -98,4 +100,79 @@ for (const [site, base, skip] of [["Hedge School", "", ""], ["Cyanotype", CYANOT
     await expect(page.getByText("These libraries are under the MIT licence")).toBeVisible();
     expect(await scrollsSideways(page)).toEqual([]);
   });
+}
+
+/** Whether the case draws the pages in Linux's font, DejaVu Sans: in the Tests workflow, or with HS_TEST_FONTS. */
+const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
+
+/** The header as it shows, once the fonts have loaded: the edition's label ("Early Access", "EA", or "nothing" when
+ *  neither is in its box), how many links in it are named "Early Access" for assistive technology, and the header's
+ *  links and buttons that leave the window. */
+async function header(page: Page) {
+  await page.waitForFunction(() => document.fonts.status === "loaded");
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const named = await page.locator("header").getByRole("link", { name: "Early Access", exact: true }).count();
+  return { named, ...(await page.evaluate(() => {
+    const a = document.querySelector('header a[href="/about#early-access"]');
+    const full = a?.querySelector("[data-full]"), short = a?.querySelector("[data-short]");
+    /** Whether `e` shows whole: inside `box`, the box that clips it. */
+    const whole = (e: Element, box: Element) => {
+      const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
+      return r.width > 0 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+    };
+    // A label with no short form (before SiteName had one) shows "Early Access" whole.
+    const label = !a ? "no label" : !full || !short || whole(full, a) ? "Early Access"
+      : whole(short, short.parentElement!) ? "EA" : "nothing";
+    const width = document.documentElement.clientWidth;
+    const out = [...document.querySelectorAll("header a, header button")]
+      .map(e => ({ e, r: e.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.right > width + 0.5))
+      .map(({ e, r }) => `${e.getAttribute("aria-label") ?? (e.textContent ?? "").trim()} at ${r.left.toFixed(1)} to ${r.right.toFixed(1)} of ${width}`);
+    return { label, out };
+  })) };
+}
+
+// The header in a 320-pixel window: in DejaVu Sans the row does not fit with "Early Access" on Hedge School (it needs
+// 357.6 pixels) and Cyanotype (342.4), and the label shows "EA" (packages/site, SiteName.svelte). Mistak's row fits
+// (297.8), and keeps "Early Access". On every site and in every font, the label is the link named "Early Access", the
+// menu's and the theme's buttons are in the window, and the page does not scroll sideways. Each site's pages: the home
+// page, the Review tab, and Cyanotype's import page and Mistak's editor. At 390 pixels "Early Access" fits everywhere.
+const SHORT_AT_320: Record<string, boolean> = { "Hedge School": true, Cyanotype: true, Mistak: false };
+for (const [site, base, skip, paths] of [["Hedge School", "", "", ["/", "/review"]],
+                                         ["Cyanotype", CYANOTYPE, NO_CYANOTYPE, ["/", "/review", "/import"]],
+                                         ["Mistak", MISTAK, NO_MISTAK, ["/", "/review", "/editor"]]] as const) {
+  for (const touch of [false, true]) {
+    const input = touch ? "with touch" : "with a mouse";
+    test.describe(`${site}'s header ${input}`, () => {
+      test.use({ hasTouch: touch });
+      test(`at 320 pixels keeps its items in the window`, async ({ page }) => {
+        test.skip(base === undefined, skip);
+        if (site === "Hedge School") await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+        else if (site === "Cyanotype") await keepBefore(page, CYANOTYPE_ENGINE_KEY, { on: false, ...LITE });
+        else await keepEngineOff(page);
+        await at320(page);
+        for (const path of paths) {
+          await page.goto(base ? new URL(path, base).href : path);
+          const shows = await header(page);
+          const want = LINUX_FONT ? (SHORT_AT_320[site] ? "EA" : "Early Access") : shows.label;
+          expect({ ...shows, page: path }).toEqual({ named: 1, label: want, out: [], page: path });
+          expect(await scrollsSideways(page), path).toEqual([]);
+        }
+      });
+      // Beside a page that scrolls, a touch screen's scroll bar lies over the page: the 15 pixels that it takes here
+      // are the test's, so this narrowest width is for the mouse's frame, where the header is the window's width.
+      if (!touch) test("at 280 pixels keeps its items in the window", async ({ page }) => {
+        test.skip(base === undefined, skip);
+        await page.setViewportSize({ width: 280, height: 700 });
+        await page.goto(base ? new URL("/", base).href : "/");
+        expect((await header(page)).out).toEqual([]);
+      });
+      test(`at 390 pixels shows "Early Access"`, async ({ page }) => {
+        test.skip(base === undefined, skip);
+        await page.setViewportSize({ width: 390, height: 700 });
+        await page.goto(base ? new URL("/", base).href : "/");
+        expect(await header(page)).toEqual({ named: 1, label: "Early Access", out: [] });
+      });
+    });
+  }
 }
