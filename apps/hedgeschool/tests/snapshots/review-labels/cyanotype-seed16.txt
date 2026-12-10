@@ -1,0 +1,194 @@
+# Cyanotype's quality labels on apps/hedgeschool/tests/fixtures/cyanotype-seed16-review.json, the whole
+# game apps/cyanotype/src/lib/review/fixtures/stampduty-seed16.txt
+# (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts).
+# Update this file only as the test's header says. The commit message says why each label moved.
+# "-": no label.
+# Labels by move: great 2, best 48, excellent 62, good 3, inaccuracy 3, mistake 2
+# Labels by turn: great 1, best 12, excellent 40, good 3, inaccuracy 3, mistake 2
+# Turns of two moves in the other order than the engine's best turn: 1
+# Positions with a twin: none. Turns of two moves that start at one: 0. Played moves that are a twin: 0
+
+[by move]
+  1  turn  1  Blue  1:1,1>2:-2,3      excellent
+  2  turn  2  Red   1:0,2>2:-2,1      excellent
+  3  turn  2  Red   1:-1,2>2:0,3      excellent
+  4  turn  3  Blue  1:0,0>2:0,-1      excellent
+  5  turn  3  Blue  1:-2,2>2:2,2      excellent
+  6  turn  4  Red   1:-1,1>2:2,-1     best
+  7  turn  4  Red   1:1,0>2:-4,4      best
+  8  turn  5  Blue  1:0,0>2:2,0       best
+  9  turn  5  Blue  2@-6,-5           excellent
+ 10  turn  6  Red   3:0,2>2:0,2       excellent
+ 11  turn  6  Red   2@0,2             best
+ 12  turn  7  Blue  3:0,0>2:0,4       excellent
+ 13  turn  7  Blue  2@-7,2x           good
+ 14  turn  8  Red   3:-1,1>2:-2,0     best
+ 15  turn  8  Red   2@-6,5x+10        best
+ 16  turn  9  Blue  3:0,1>2:1,4       good
+ 17  turn  9  Blue  2@-10,6x+13       best
+ 18  turn 10  Red   2@3,-6            best
+ 19  turn 10  Red   2@-2,-6x+17       best
+ 20  turn 11  Blue  3:-2,2>2:-2,2     best
+ 21  turn 11  Blue  2@-4,-10x         mistake
+ 22  turn 12  Red   3:1,0>2:-3,4      best
+ 23  turn 12  Red   2@0,-11x+42       great
+ 24  turn 13  Blue  2@-7,9x           inaccuracy
+ 25  turn 13  Blue  2@-3,6x+44        best
+ 26  turn 14  Red   2@6,2             excellent
+ 27  turn 14  Red   2@1,5x+54         great
+ 28  turn 15  Blue  2@-3,10x          excellent
+ 29  turn 15  Blue  2@2,8x+28         inaccuracy
+ 30  turn 16  Red   2@6,7x+60         excellent
+ 31  turn 16  Red   2@1,12x           inaccuracy
+ 32  turn 17  Blue  2@-4,15x          excellent
+ 33  turn 17  Blue  2@0,16x+34        mistake
+ 34  turn 18  Red   2@7,10            best
+ 35  turn 18  Red   2@4,15x+82        best
+ 36  turn 19  Blue  2@-2,-15x         good
+ 37  turn 19  Blue  2@3,-15x+40       best
+ 38  turn 20  Red   2@5,-11x          excellent
+ 39  turn 20  Red   2@7,-16x+96       best
+ 40  turn 21  Blue  2@-1,20x          excellent
+ 41  turn 21  Blue  2@3,19x+46        best
+ 42  turn 22  Red   2@10,13           best
+ 43  turn 22  Red   2@7,18x+110       best
+ 44  turn 23  Blue  2@5,-20x          excellent
+ 45  turn 23  Blue  2@10,-20x+52      excellent
+ 46  turn 24  Red   2@12,-16x         best
+ 47  turn 24  Red   2@14,-21x+124     best
+ 48  turn 25  Blue  2@12,-25x         excellent
+ 49  turn 25  Blue  2@17,-25x+58      best
+ 50  turn 26  Red   2@19,-21x         best
+ 51  turn 26  Red   2@21,-26x+138     best
+ 52  turn 27  Blue  2@18,-29x         excellent
+ 53  turn 27  Blue  2@23,-31x         best
+ 54  turn 28  Red   2@25,-27x         excellent
+ 55  turn 28  Red   2@27,-32x+154     best
+ 56  turn 29  Blue  2@2,23x           best
+ 57  turn 29  Blue  2@6,22x+70        best
+ 58  turn 30  Red   2@13,16           best
+ 59  turn 30  Red   2@10,21x+168      best
+ 60  turn 31  Blue  3@5,6x+72         excellent
+ 61  turn 31  Blue  3@5,8x+146        excellent
+ 62  turn 32  Red   2@9,3x            excellent
+ 63  turn 32  Red   1@5,7x+178        best
+ 64  turn 33  Blue  2@5,26x           excellent
+ 65  turn 33  Blue  2@9,25x+76        best
+ 66  turn 34  Red   2@16,19           excellent
+ 67  turn 34  Red   2@13,24x+186      best
+ 68  turn 35  Blue  2@8,29x           excellent
+ 69  turn 35  Blue  2@12,28x+82       best
+ 70  turn 36  Red   2@17,23x          excellent
+ 71  turn 36  Red   2@16,27x+200      best
+ 72  turn 37  Blue  2@25,-36x         excellent
+ 73  turn 37  Blue  2@30,-36x+88      best
+ 74  turn 38  Red   2@33,-35x+103     best
+ 75  turn 38  Red   3@-2,13x+214      best
+ 76  turn 39  Blue  3@20,-25x+178     excellent
+ 77  turn 39  Blue  3@1,-3x+90        excellent
+ 78  turn 40  Red   1@-5,-2x+210      excellent
+ 79  turn 40  Red   3@-4,-7x+106      best
+ 80  turn 41  Blue  2@-9,-6           best
+ 81  turn 41  Blue  3@-1,-3x+184      best
+ 82  turn 42  Red   3@-5,0x+105       excellent
+ 83  turn 42  Red   3@-8,1x           excellent
+ 84  turn 43  Blue  3@-8,3x+92        excellent
+ 85  turn 43  Blue  3@5,10x+93        excellent
+ 86  turn 44  Red   1@2,11x+210       excellent
+ 87  turn 44  Red   3@-9,1x+106       excellent
+ 88  turn 45  Blue  2@-12,2x+91       excellent
+ 89  turn 45  Blue  1@3,11x+95        excellent
+ 90  turn 46  Red   1@-9,2x+210       excellent
+ 91  turn 46  Red   1@2,11x+106       excellent
+ 92  turn 47  Blue  1@3,11x+93        excellent
+ 93  turn 47  Blue  1@2,12x+188       best
+ 94  turn 48  Red   3@-10,3x+208      excellent
+ 95  turn 48  Red   3@-12,5x+105      excellent
+ 96  turn 49  Blue  2@-15,6x+92       excellent
+ 97  turn 49  Blue  3@5,5x+96         excellent
+ 98  turn 50  Red   1@-12,6x+104      excellent
+ 99  turn 50  Red   3@-13,7x+210      best
+100  turn 51  Blue  2@-15,9x+94       excellent
+101  turn 51  Blue  1@19,-22x+98      excellent
+102  turn 52  Red   3@-1,5x+104       excellent
+103  turn 52  Red   3@-3,8x+105       excellent
+104  turn 53  Blue  3:-2,1>1:-1,1     excellent
+105  turn 53  Blue  1@5,18x+194       excellent
+106  turn 54  Red   3@-5,10x+312      best
+107  turn 54  Red   3@11,24x+105      excellent
+108  turn 55  Blue  1@8,21x+188       best
+109  turn 55  Blue  1@0,12x+190       best
+110  turn 56  Red   3@-1,8x+102       best
+111  turn 56  Red   3@-3,13x+103      excellent
+112  turn 57  Blue  1@9,19x+94        excellent
+113  turn 57  Blue  3@12,17x+190      excellent
+114  turn 58  Red   1@9,17x+202       excellent
+115  turn 58  Red   1@-4,-1x+102      excellent
+116  turn 59  Blue  1@12,16x+93       excellent
+117  turn 59  Blue  3@11,16x+188      excellent
+118  turn 60  Red   1@9,18x+100       excellent
+119  turn 60  Red   1@7,17x+101       best
+120  turn 61  Blue  3@-6,0x+93        excellent
+
+[by turn]
+turn  1  Blue  1:1,1>2:-2,3                       excellent
+turn  2  Red   1:0,2>2:-2,1 1:-1,2>2:0,3          excellent
+turn  3  Blue  1:0,0>2:0,-1 1:-2,2>2:2,2          excellent
+turn  4  Red   1:-1,1>2:2,-1 1:1,0>2:-4,4         best
+turn  5  Blue  1:0,0>2:2,0 2@-6,-5                excellent
+turn  6  Red   3:0,2>2:0,2 2@0,2                  excellent
+turn  7  Blue  3:0,0>2:0,4 2@-7,2x                good
+turn  8  Red   3:-1,1>2:-2,0 2@-6,5x+10           best
+turn  9  Blue  3:0,1>2:1,4 2@-10,6x+13            good
+turn 10  Red   2@3,-6 2@-2,-6x+17                 best
+turn 11  Blue  3:-2,2>2:-2,2 2@-4,-10x            mistake
+turn 12  Red   3:1,0>2:-3,4 2@0,-11x+42           great
+turn 13  Blue  2@-7,9x 2@-3,6x+44                 inaccuracy
+turn 14  Red   2@6,2 2@1,5x+54                    excellent
+turn 15  Blue  2@-3,10x 2@2,8x+28                 inaccuracy
+turn 16  Red   2@6,7x+60 2@1,12x                  inaccuracy
+turn 17  Blue  2@-4,15x 2@0,16x+34                mistake
+turn 18  Red   2@7,10 2@4,15x+82                  best
+turn 19  Blue  2@-2,-15x 2@3,-15x+40              good
+turn 20  Red   2@5,-11x 2@7,-16x+96               excellent
+turn 21  Blue  2@-1,20x 2@3,19x+46                excellent
+turn 22  Red   2@10,13 2@7,18x+110                best
+turn 23  Blue  2@5,-20x 2@10,-20x+52              excellent
+turn 24  Red   2@12,-16x 2@14,-21x+124            best
+turn 25  Blue  2@12,-25x 2@17,-25x+58             excellent
+turn 26  Red   2@19,-21x 2@21,-26x+138            best
+turn 27  Blue  2@18,-29x 2@23,-31x                excellent
+turn 28  Red   2@25,-27x 2@27,-32x+154            excellent
+turn 29  Blue  2@2,23x 2@6,22x+70                 best
+turn 30  Red   2@13,16 2@10,21x+168               best
+turn 31  Blue  3@5,6x+72 3@5,8x+146               excellent
+turn 32  Red   2@9,3x 1@5,7x+178                  excellent
+turn 33  Blue  2@5,26x 2@9,25x+76                 excellent
+turn 34  Red   2@16,19 2@13,24x+186               excellent
+turn 35  Blue  2@8,29x 2@12,28x+82                excellent
+turn 36  Red   2@17,23x 2@16,27x+200              excellent
+turn 37  Blue  2@25,-36x 2@30,-36x+88             excellent
+turn 38  Red   2@33,-35x+103 3@-2,13x+214         best
+turn 39  Blue  3@20,-25x+178 3@1,-3x+90           excellent
+turn 40  Red   1@-5,-2x+210 3@-4,-7x+106          excellent
+turn 41  Blue  2@-9,-6 3@-1,-3x+184               best
+turn 42  Red   3@-5,0x+105 3@-8,1x                excellent
+turn 43  Blue  3@-8,3x+92 3@5,10x+93              excellent
+turn 44  Red   1@2,11x+210 3@-9,1x+106            excellent
+turn 45  Blue  2@-12,2x+91 1@3,11x+95             excellent
+turn 46  Red   1@-9,2x+210 1@2,11x+106            excellent
+turn 47  Blue  1@3,11x+93 1@2,12x+188             excellent
+turn 48  Red   3@-10,3x+208 3@-12,5x+105          excellent
+turn 49  Blue  2@-15,6x+92 3@5,5x+96              excellent
+turn 50  Red   1@-12,6x+104 3@-13,7x+210          excellent
+turn 51  Blue  2@-15,9x+94 1@19,-22x+98           excellent
+turn 52  Red   3@-1,5x+104 3@-3,8x+105            excellent
+turn 53  Blue  3:-2,1>1:-1,1 1@5,18x+194          excellent
+turn 54  Red   3@-5,10x+312 3@11,24x+105          excellent
+turn 55  Blue  1@8,21x+188 1@0,12x+190            best
+turn 56  Red   3@-1,8x+102 3@-3,13x+103           excellent
+turn 57  Blue  1@9,19x+94 3@12,17x+190            excellent
+turn 58  Red   1@9,17x+202 1@-4,-1x+102           excellent
+turn 59  Blue  1@12,16x+93 3@11,16x+188           excellent
+turn 60  Red   1@9,18x+100 1@7,17x+101            excellent
+turn 61  Blue  3@-6,0x+93                         excellent

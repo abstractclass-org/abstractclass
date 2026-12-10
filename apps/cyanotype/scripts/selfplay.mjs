@@ -6,6 +6,12 @@
 // mark. The game is the site's own: this repository holds no one else's games.
 //
 //   npm run engine && node scripts/selfplay.mjs [--seed N] [--blue VISITS] [--red VISITS] [--out FILE]
+//     [--opening "M1 M2 ..."] [--moves N]
+//
+// With `--opening`, the game's first moves are given (the engine's names, with a space between two), and the bot plays
+// on from there. With `--moves`, the game stops after that many moves. So a short game reaches a rule that the label
+// snapshot needs, as the openings of Hedge School's scripts/test-fixture.mjs do: the label snapshot's header gives the
+// command of fixtures/stampduty-twin-turn.txt (src/lib/review/labels.snapshot.engine.test.ts).
 //
 // The bot and the rules run on the CPU in Node, from the site's static/engine, as the site's checks run them
 // (@abstractclass/engine/node-engine.mjs). The output's default is src/lib/review/fixtures/stampduty.txt.
@@ -23,6 +29,7 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const option = (name, fallback) => { const k = process.argv.indexOf(`--${name}`); return k < 0 ? fallback : process.argv[k + 1]; };
 const SEED = Number(option("seed", "11")), BLUE = Number(option("blue", "4")), RED = Number(option("red", "64"));
 const OUT = resolve(option("out", join(app, "src", "lib", "review", "fixtures", "stampduty.txt")));
+const OPENING = option("opening", "").split(" ").filter(Boolean), MOVES = Number(option("moves", "Infinity"));
 const HALFLIFE = 19; // the practice's (src/lib/practice/stampduty.ts)
 
 if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
@@ -52,11 +59,13 @@ const t0 = performance.now();
 for (;;) {
   const now = call({ id: "d", action: "describe", moves });
   if (now.error) throw new Error(`describe: ${now.error}`);
-  if (now.outcome) break;
+  if (now.outcome || moves.length >= MOVES) break;
   const player = now.mover === "b" ? 0 : 1;
-  command(`kata-set-param maxVisits ${player === 0 ? BLUE : RED}`);
-  const move = command(`genmove ${gtpColor(player)}`);
+  const given = OPENING[moves.length];
+  if (!given) command(`kata-set-param maxVisits ${player === 0 ? BLUE : RED}`);
+  const move = given ?? command(`genmove ${gtpColor(player)}`);
   if (!now.legal.includes(move)) throw new Error(`move ${moves.length + 1}: ${move} is not a legal move here`);
+  if (given) command(`play ${gtpColor(player)} ${move}`); // the bot plays on from the game's position
   moves.push(move);
   if (moves.length % 20 === 0) console.log(`${moves.length} moves, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
@@ -74,7 +83,8 @@ moves.forEach((_, i) => {
 const end = positions.at(-1), result = end.outcome?.result ?? "*";
 const visits = (/** @type {number} */ n) => `${n} visit${n === 1 ? "" : "s"}`;
 const record = writeRecord({
-  Event: "StampDuty against itself", Date: new Date().toISOString().slice(0, 10).replaceAll("-", "."),
+  Event: `StampDuty against itself${OPENING.length ? ", from a given opening" : ""}`,
+  Date: new Date().toISOString().slice(0, 10).replaceAll("-", "."),
   Blue: `StampDuty, ${visits(BLUE)}`, Red: `StampDuty, ${visits(RED)}`, Network: network.id, Seed: String(SEED),
   Scores: `${end.scores[0]}/${end.scores[1]}`,
 }, texts, turns, result);

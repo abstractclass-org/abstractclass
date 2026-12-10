@@ -5,7 +5,7 @@
 # Labels by move: best 7, excellent 12, good 8, inaccuracy 8, mistake 4
 # Labels by turn: best 1, excellent 4, good 3, inaccuracy 5, mistake 7
 # Turns of two moves in the other order than the engine's best turn: 0
-# Positions with a twin: none. Played moves that are a twin: 0
+# Positions with a twin: none. Turns of two moves that start at one: 0. Played moves that are a twin: 0
 
 [by move]
   1  turn  1  Blue  1:-1,1>2:0,-1     excellent

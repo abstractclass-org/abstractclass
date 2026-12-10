@@ -1997,13 +1997,14 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   The layout test's review loads it in the Review tab, as a player loads a review file (`cyanotype-review.ts`,
   `reviewStoredFile`). The other tests put its results in the browser's store (`storeReview`). The same script writes
   the other stored reviews (`cyanotype-fixture.ts`, `OTHER_STORED`), which Cyanotype's label snapshot reads
-  (`apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts`): the whole test game, and a second game of StampDuty
-  against itself to the end of turn 23 (`src/lib/review/fixtures/stampduty-seed12.txt`). The browser tests read
-  only the whole game's (`WHOLE_STORED`), for the end of a game that the rules ended (`last-move-result.spec.ts`).
+  (`apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts`): the whole test game, more games of StampDuty
+  against itself (seeds 12, 13, 14 and 16), and a short game from a given opening, for a played move that is a twin
+  (`src/lib/review/fixtures/stampduty-twin-turn.txt`). The test's header says what each one reaches. The browser tests
+  read only the whole game's (`WHOLE_STORED`), for the end of a game that the rules ended (`last-move-result.spec.ts`).
   They are not review files: each holds its engine and its results. Their results have no ownership, because only the
   area map reads it, and no test reads the area map from them.
-  With them, the label snapshot reaches each quality label by move, each one by turn but Great, the turns in the other
-  order and the twins (item 9). `cyanotype-fixture.ts` reads the stored reviews, with no Playwright import, for the
+  With them, the label snapshot reaches each quality label by move and by turn, the turns in the other order and the
+  twins (item 9), a played one too. `cyanotype-fixture.ts` reads the stored reviews, with no Playwright import, for the
   label snapshot too.
   `cyanotype-live-review.spec.ts` reviews the game's first three turns with the engine, on the CPU, and checks that
   the browser's store then holds the stored review's results for them, value for value. The rank chips' test needs

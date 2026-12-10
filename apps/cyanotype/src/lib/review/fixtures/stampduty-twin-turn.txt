@@ -1,0 +1,12 @@
+[Event "StampDuty against itself, from a given opening"]
+[Site "?"]
+[Date "2026.12.10"]
+[Round "-"]
+[Blue "StampDuty, 4 visits"]
+[Red "StampDuty, 64 visits"]
+[Result "*"]
+[Network "b6c96-s47076224-d3087660"]
+[Seed "11"]
+[Scores "12/0"]
+
+1. 1:0,1>2:-1,0 2. 1:0,1>2:-1,0 1:-1,2>2:3,-1 3. 1:-1,1>2:3,1 1:-1,2>2:-1,3 4. 1:-1,1>2:-2,4 1:0,2>2:-4,4 5. 1:0,2>2:3,-1 1:0,0>1:1,-1 6. 1:0,0>1:1,-1 2@0,2 7. 1:0,2>2:1,-1 2@-3,2x+12 *

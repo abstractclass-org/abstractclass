@@ -30,6 +30,8 @@ export const OTHER_STORED = [
   { file: "tests/fixtures/cyanotype-seed12-whole-review.json", game: "stampduty-seed12.txt", turns: Infinity },
   { file: "tests/fixtures/cyanotype-seed13-review.json", game: "stampduty-seed13.txt", turns: Infinity },
   { file: "tests/fixtures/cyanotype-seed14-review.json", game: "stampduty-seed14.txt", turns: Infinity },
+  { file: "tests/fixtures/cyanotype-seed16-review.json", game: "stampduty-seed16.txt", turns: Infinity },
+  { file: "tests/fixtures/cyanotype-twin-turn-review.json", game: "stampduty-twin-turn.txt", turns: Infinity },
 ] as const;
 
 type Stored = { search: string; network: string; model: string; visits: number; analyses: [string, unknown][] };

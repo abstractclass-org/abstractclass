@@ -8682,8 +8682,9 @@ same for Cyanotype's stored review (abscls-h2uq).
   Mistake 1. By turn: Excellent 7, Good 5, Inaccuracy 6, Best 1, Mistake 1. The Mistake is turn 15, the review's first
   note. The last test fails when the stored review stops reaching one of these five kinds, by move or by turn.
 - **What the stored review does not reach:** Great and Blunder, the turns in the other order than the engine's best
-  turn, and the twins (design 33, item 9). Two more stored reviews reach them now, but for a Great by turn: "Two more
-  stored reviews for Cyanotype's label snapshot" (2026-11-08, below).
+  turn, and the twins (design 33, item 9). Other stored reviews reach them now: "Two more stored reviews for
+  Cyanotype's label snapshot" (2026-11-08, below), and for a Great by turn and a played twin, "Cyanotype's label
+  snapshot reaches a Great by turn and a played twin" (2026-12-10, below).
 - **No skip in CI:** without the engine in `apps/cyanotype/static/engine`, the test skips. With the variable `CI`
   set, each of its tests fails, with a message that names the missing engine. The step `cyanotype-engine` of
   `check:all` fetches the engine before `cyanotype-test`, so CI needed no new step.
@@ -9679,9 +9680,9 @@ snapshot has several stored reviews for these rules. Now Cyanotype's has two mor
   position (Red's win chance 0.704). Hedge School's position gives `over: false` before the end, so its review of an
   unfinished game searches the end. The fix for Cyanotype is abscls-2pge. The last test fails when the stored reviews
   together stop reaching one of the kinds of label, the turn order or the twins, as Hedge School's last test does.
-- **Not covered:** a Great by turn, and a played move that is a twin. No stored review reaches one. Hedge School's
-  label snapshot covers both on Enclosure (`hedgefund-review.json`, `twin-turn-review.json`). A move has one quality
-  label, because Cyanotype has no opening book (abscls-8tl1.53).
+- **Not covered:** a Great by turn, and a played move that is a twin. No stored review of this entry reaches one. Two
+  later ones do: "Cyanotype's label snapshot reaches a Great by turn and a played twin" (2026-12-10). A move has one
+  quality label, because Cyanotype has no opening book (abscls-8tl1.53).
 
 ### Cyanotype's cells: striped walls and six-point stars (2026-11-08)
 
@@ -13989,3 +13990,37 @@ earlier bricks on its two walls and a five-point star on its star cells. It now 
 - **The picture:** `scripts/brand.mjs` drew `card.png` again. Its other files did not change.
 - **The test:** `logo.test.ts` checks that the card draws one `STAR` path for each star cell, one `STRIPES` path for
   each wall, no five-point star, and each mark filled with the value of `--on-badge`.
+
+### Cyanotype's label snapshot reaches a Great by turn and a played twin (2026-12-10)
+
+abscls-8tl1.73. Two kinds that Hedge School's label snapshot covers were missing from Cyanotype's: a Great by turn, and
+a played move that is a twin (two moves that give one position, design 33, item 9). Its header also had no count of the
+turns of two moves that start at a position with a twin. Two more stored reviews and one count close the three gaps.
+
+- **The count:** the header's line on the twins now says "Turns of two moves that start at one", as Hedge School's does.
+  The whole test game has 2 (turns 44 and 48), and the other stored reviews of before have 0. That line is the only
+  change in their snapshots. No label moved.
+- **The Great by turn:** the whole game of seed 16 (`src/lib/review/fixtures/stampduty-seed16.txt`), Blue at 4 visits a
+  move and Red at 64. Its turn 12 is Great: Red's edit `3:1,0>2:-3,4` and capture `2@0,-11`. Seed 15's whole game, the
+  first one tried, reached none.
+- **The played twin, in the games of before:** a script compared each played move's position with each legal move's,
+  with the rules alone (`afterKey` in `blueprints.ts`), in the test game and seeds 12 to 24. One played move has a
+  twin: the test game's move 88 (turn 45), `1:0,0>1:2,-1`, whose twin is `1:1,0>1:-1,1`. Its stored review counts no
+  played twin, because the search there lists neither edit. The review marks a twin only when the search lists one of
+  the two moves (`withTwins` in `packages/analysis/src/model.ts`). So more games against itself, checked by the rules
+  alone, were not the way to one.
+- **The short game:** `src/lib/review/fixtures/stampduty-twin-turn.txt` has 13 moves, to the end of turn 7. Its first 12
+  moves are given, as in Hedge School's `twin-turn-review.json`. Each player makes blueprint 1 a line of three plain
+  cells. An edit that takes one end of the line to a place in blueprint 2 then gives the same hand as the edit that
+  takes the other end there. Before move 12, the review's search lists `1:0,0>2:1,-1` at 24 visits of 512, and Blue
+  plays its twin, `1:0,2>2:1,-1`. The snapshot counts 1 played twin.
+  - **A line of two did not work:** in 12 openings that left blueprint 1 with two plain cells, the search (32 visits)
+    listed no move with a twin. The rules allow those edits.
+  - **The command:** `apps/cyanotype/scripts/selfplay.mjs` has two new options, `--opening` (the first moves) and
+    `--moves` (where the game stops). The label snapshot's header gives the whole command. Two runs gave the same
+    record, byte for byte.
+- **The reviews:** at Lite, by `cyanotype-review-fixture.mjs`, in headless Chromium with the engine on the CPU, through
+  `scripts/machine run` with 2 threads. Seed 16's took 3,296 s (244 results, 1.1 MB), and the short game's 445 s (28
+  results, 0.15 MB).
+- **The last test** now fails also when no stored review reaches a Great by turn or a played twin. CI runs no search for
+  it: it reads the stored results.

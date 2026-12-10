@@ -10,7 +10,7 @@
 // here. The failure names the move and its quality labels, old and new.
 //
 // The stored reviews, all at Lite (512 visits a position), on games of StampDuty against itself, Blue at 4 visits a
-// move and Red at 64 (scripts/selfplay.mjs):
+// move and Red at 64 (scripts/selfplay.mjs). One of them starts with given moves (cyanotype-twin-turn-review.json):
 // - cyanotype-review.json: the game that Cyanotype's browser tests review (testRecord), the review's test game to the
 //   end of turn 20. Its first note is a Mistake at turn 12. It reaches Best, Excellent, Good, Inaccuracy and Mistake.
 // - cyanotype-whole-review.json: the whole test game. It reaches a Blunder by move and by turn (move 60, turn 31), 3
@@ -22,10 +22,18 @@
 //   of seeds 12, 13 and 14 (fixtures/stampduty-seed12.txt, stampduty-seed13.txt and stampduty-seed14.txt). Seed
 //   14's reaches a Blunder on an edit (move 84, turn 43). The home page's board takes a scene from cyanotype-review.json
 //   and from the whole games of seeds 12 and 14 (scripts/home-replay.mjs).
+// - cyanotype-seed16-review.json: the whole game of seed 16 (fixtures/stampduty-seed16.txt). It reaches a Great by
+//   turn (turn 12, Red's edit 3:1,0>2:-3,4 and capture 2@0,-11).
+// - cyanotype-twin-turn-review.json: a short game to the end of turn 7 (fixtures/stampduty-twin-turn.txt), as Hedge
+//   School's twin-turn-review.json. It reaches a played move that is a twin (move 12, turn 7). Its first 12 moves are
+//   given, and the bot plays move 13. In them, each player makes blueprint 1 a line of three plain cells. An edit that
+//   takes one end of the line to a place in blueprint 2 then gives the same hand as the edit that takes the other end
+//   there. The search lists the edit of one end (1:0,0>2:1,-1), and Blue plays the other's (1:0,2>2:1,-1). Its command:
+//     node scripts/selfplay.mjs --moves 13 --out src/lib/review/fixtures/stampduty-twin-turn.txt --opening \
+//       "1:0,1>2:-1,0 1:0,1>2:-1,0 1:-1,2>2:3,-1 1:-1,1>2:3,1 1:-1,2>2:-1,3 1:-1,1>2:-2,4 1:0,2>2:-4,4 1:0,2>2:3,-1 \
+//        1:0,0>1:1,-1 1:0,0>1:1,-1 2@0,2 1:0,2>2:1,-1"
 // The last test fails when the stored reviews stop reaching one of these. The snapshot's header counts the labels by
-// kind, the turns in the other order and the twins (reaches), so a change shows in its diff. No stored review reaches
-// a Great by turn. Cyanotype's page takes it from the shared review's code (@abstractclass/analysis), and Hedge
-// School's label snapshot covers it on Enclosure.
+// kind, the turns in the other order and the twins (reaches), so a change shows in its diff.
 //
 // cyanotype.txt and cyanotype-whole.txt have the same labels by move for moves 1 to 39, and the same labels by turn
 // for turns 1 to 20. The review of an unfinished game searches the position after its last move (the game is not over
@@ -93,6 +101,14 @@ const TITLES: Record<string, string[]> = {
     "# Cyanotype's quality labels on apps/hedgeschool/tests/fixtures/cyanotype-seed14-review.json, the whole",
     "# game apps/cyanotype/src/lib/review/fixtures/stampduty-seed14.txt",
     "# (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts)."],
+  "tests/fixtures/cyanotype-seed16-review.json": [
+    "# Cyanotype's quality labels on apps/hedgeschool/tests/fixtures/cyanotype-seed16-review.json, the whole",
+    "# game apps/cyanotype/src/lib/review/fixtures/stampduty-seed16.txt",
+    "# (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts)."],
+  "tests/fixtures/cyanotype-twin-turn-review.json": [
+    "# Cyanotype's quality labels on apps/hedgeschool/tests/fixtures/cyanotype-twin-turn-review.json, the short",
+    "# game apps/cyanotype/src/lib/review/fixtures/stampduty-twin-turn.txt",
+    "# (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts)."],
 };
 /** A stored review's title (TITLES): a stored review of OTHER_STORED with none fails its test, so that each one has
  *  its label snapshot. */
@@ -151,10 +167,13 @@ const counts = (R: Review<Blueprints>, unit: Unit) =>
  *  give one position, design 33, item 9). A stored review that stops reaching one shows in the snapshot's diff. */
 function reaches(R: Review<Blueprints>) {
   const twins = (i: number) => R.data.analysis[i]?.candidates.filter(c => c.twinOf) ?? [];
+  const twoMoves = R.turns.filter(t => t.label !== null && t.edges.length === 2);
   return {
-    swapped: R.turns.filter(({ label, edges: [a, b], best }) => label !== null && b && best?.length === 2
+    swapped: twoMoves.filter(({ edges: [a, b], best }) => best?.length === 2
       && blueprints.equal(a.edge!, best[1]) && blueprints.equal(b.edge!, best[0])).length,
     twinPositions: R.data.analysis.flatMap((_, i) => (twins(i).length ? [i] : [])),
+    // The turn rule must not take a twin at the start of a turn of two moves as the same turn
+    twinStarts: twoMoves.filter(t => twins(t.start).length).length,
     playedTwins: R.edges.filter(e => e.edge && twins(e.index).some(c => blueprints.equal(c.edge, e.edge!))).length,
   };
 }
@@ -180,8 +199,8 @@ function snapshotOf(R: Review<Blueprints>, title: string[]): string {
     `# Labels by move: ${tally("edge")}`,
     `# Labels by turn: ${tally("turn")}`,
     `# Turns of two moves in the other order than the engine's best turn: ${reached.swapped}`,
-    `# Positions with a twin: ${reached.twinPositions.join(" ") || "none"}. Played moves that are a twin:`
-      + ` ${reached.playedTwins}`,
+    `# Positions with a twin: ${reached.twinPositions.join(" ") || "none"}. Turns of two moves that start at one:`
+      + ` ${reached.twinStarts}. Played moves that are a twin: ${reached.playedTwins}`,
     "", "[by move]", ...byEdge, "", "[by turn]", ...byTurn, "",
   ].join("\n");
 }
@@ -199,16 +218,13 @@ test("the stored reviews reach each kind of quality label, the turn order and th
   const some = (unit: Unit, l: Label) => all.some(R => counts(R, unit)[l]);
   for (const l of LABELS) {
     assert.ok(some("edge", l), `no ${l} by move: the stored reviews no longer reach it`);
-    // No stored review reaches a Great by turn (the test's header)
-    if (l !== "great") assert.ok(some("turn", l), `no ${l} by turn: the stored reviews no longer reach it`);
+    assert.ok(some("turn", l), `no ${l} by turn: the stored reviews no longer reach it`);
   }
   assert.ok(all.some(R => reaches(R).swapped), "no turn plays the engine's best turn in the other order");
   assert.ok(all.some(R => reaches(R).twinPositions.length), "no position with a twin");
-  // The turn rule must not take a twin at the start of a turn of two moves as the same turn (Hedge School's
-  // twinStarts). The whole game has two: turns 44 and 48.
-  const twinStart = (R: Review<Blueprints>) => R.turns.some(t => t.label !== null && t.edges.length === 2
-    && R.data.analysis[t.start]?.candidates.some(c => c.twinOf));
-  assert.ok(all.some(twinStart), "no turn of two moves starts at a position with a twin");
+  // The whole game has two: turns 44 and 48
+  assert.ok(all.some(R => reaches(R).twinStarts), "no turn of two moves starts at a position with a twin");
+  assert.ok(all.some(R => reaches(R).playedTwins), "no played move is a twin");
 });
 
 // The home page's board plays scenes from stored reviews (scripts/home-replay.mjs writes them, with their engine in
