@@ -14112,4 +14112,5 @@ button was cut off, and with touch the page scrolled sideways. Now the label sho
 - **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header's cases on each site, with a mouse and with touch:
   at 320 pixels the form, the link's name, the header's links and buttons in the window and no sideways scroll, at 280
   the links and buttons in the window, and at 390 "Early Access". In DejaVu Sans on dev's build, the cases at 320 fail
-  on Hedge School and Cyanotype. No older expectation changed: each spec finds the label by its accessible name.
+  on Hedge School and Cyanotype by the header and on Mistak by its editor (the entry above), and the cases at 280 fail
+  on each site. No older expectation changed: each spec finds the label by its accessible name.

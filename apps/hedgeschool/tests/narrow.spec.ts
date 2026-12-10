@@ -153,6 +153,8 @@ for (const [site, base, skip, paths] of [["Hedge School", "", "", ["/", "/review
         await at320(page);
         for (const path of paths) {
           await page.goto(base ? new URL(path, base).href : path);
+          // The editor's field asks for its font, Fira Code, only once it shows, and is narrower before it.
+          if (path === "/editor") await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
           const shows = await header(page);
           const want = LINUX_FONT ? (SHORT_AT_320[site] ? "EA" : "Early Access") : shows.label;
           expect({ ...shows, page: path }).toEqual({ named: 1, label: want, out: [], page: path });
