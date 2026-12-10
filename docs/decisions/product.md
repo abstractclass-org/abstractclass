@@ -14001,8 +14001,8 @@ turns of two moves that start at a position with a twin. Two more stored reviews
   The whole test game has 2 (turns 44 and 48), and the other stored reviews of before have 0. That line is the only
   change in their snapshots. No label moved.
 - **The Great by turn:** the whole game of seed 16 (`src/lib/review/fixtures/stampduty-seed16.txt`), Blue at 4 visits a
-  move and Red at 64. Its turn 12 is Great: Red's edit `3:1,0>2:-3,4` and capture `2@0,-11`. Seed 15's whole game, the
-  first one tried, reached none.
+  move and Red at 64. Its turn 12 is Great: Red's edit `3:1,0>2:-3,4` and placement `2@0,-11`. Seed 15's whole game,
+  the first one tried, reached none.
 - **The played twin, in the games of before:** a script compared each played move's position with each legal move's,
   with the rules alone (`afterKey` in `blueprints.ts`), in the test game and seeds 12 to 24. One played move has a
   twin: the test game's move 88 (turn 45), `1:0,0>1:2,-1`, whose twin is `1:1,0>1:-1,1`. Its stored review counts no
@@ -14017,10 +14017,10 @@ turns of two moves that start at a position with a twin. Two more stored reviews
   - **A line of two did not work:** in 12 openings that left blueprint 1 with two plain cells, the search (32 visits)
     listed no move with a twin. The rules allow those edits.
   - **The command:** `apps/cyanotype/scripts/selfplay.mjs` has two new options, `--opening` (the first moves) and
-    `--moves` (where the game stops). The label snapshot's header gives the whole command. Two runs gave the same
-    record, byte for byte.
+    `--moves` (where the game stops). The label snapshot's header gives the whole command. Two runs on one day
+    gave the same record, byte for byte (its Date tag is the day of the run).
 - **The reviews:** at Lite, by `cyanotype-review-fixture.mjs`, in headless Chromium with the engine on the CPU, through
-  `scripts/machine run` with 2 threads. Seed 16's took 3,296 s (244 results, 1.1 MB), and the short game's 445 s (28
+  `scripts/machine run` with 2 threads. Seed 16's took 3,296 s (244 results, 1.2 MB), and the short game's 445 s (28
   results, 0.15 MB).
 - **The last test** now fails also when no stored review reaches a Great by turn or a played twin. CI runs no search for
   it: it reads the stored results.

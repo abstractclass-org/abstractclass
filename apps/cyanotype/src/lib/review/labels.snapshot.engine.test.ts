@@ -10,20 +10,20 @@
 // here. The failure names the move and its quality labels, old and new.
 //
 // The stored reviews, all at Lite (512 visits a position), on games of StampDuty against itself, Blue at 4 visits a
-// move and Red at 64 (scripts/selfplay.mjs). One of them starts with given moves (cyanotype-twin-turn-review.json):
+// move and Red at 64 (scripts/selfplay.mjs):
 // - cyanotype-review.json: the game that Cyanotype's browser tests review (testRecord), the review's test game to the
 //   end of turn 20. Its first note is a Mistake at turn 12. It reaches Best, Excellent, Good, Inaccuracy and Mistake.
 // - cyanotype-whole-review.json: the whole test game. It reaches a Blunder by move and by turn (move 60, turn 31), 3
 //   turns that play the engine's best turn in the other order (turns 25, 26 and 33), and twins (two moves that give
 //   one position, design 33, item 9) at the positions after 85 and 93 moves (before turns 44 and 48).
 // - cyanotype-seed12-review.json: the game of seed 12 (fixtures/stampduty-seed12.txt) to the end of turn 23. It
-//   reaches a Great by move (move 39, turn 20, Red's capture 2@-27,-17).
+//   reaches a Great by move (move 39, turn 20, Red's placement 2@-27,-17).
 // - cyanotype-seed12-whole-review.json, cyanotype-seed13-review.json and cyanotype-seed14-review.json: the whole games
 //   of seeds 12, 13 and 14 (fixtures/stampduty-seed12.txt, stampduty-seed13.txt and stampduty-seed14.txt). Seed
 //   14's reaches a Blunder on an edit (move 84, turn 43). The home page's board takes a scene from cyanotype-review.json
 //   and from the whole games of seeds 12 and 14 (scripts/home-replay.mjs).
 // - cyanotype-seed16-review.json: the whole game of seed 16 (fixtures/stampduty-seed16.txt). It reaches a Great by
-//   turn (turn 12, Red's edit 3:1,0>2:-3,4 and capture 2@0,-11).
+//   turn (turn 12, Red's edit 3:1,0>2:-3,4 and placement 2@0,-11).
 // - cyanotype-twin-turn-review.json: a short game to the end of turn 7 (fixtures/stampduty-twin-turn.txt), as Hedge
 //   School's twin-turn-review.json. It reaches a played move that is a twin (move 12, turn 7). Its first 12 moves are
 //   given, and the bot plays move 13. In them, each player makes blueprint 1 a line of three plain cells. An edit that
@@ -222,7 +222,7 @@ test("the stored reviews reach each kind of quality label, the turn order and th
   }
   assert.ok(all.some(R => reaches(R).swapped), "no turn plays the engine's best turn in the other order");
   assert.ok(all.some(R => reaches(R).twinPositions.length), "no position with a twin");
-  // The whole game has two: turns 44 and 48
+  // The whole test game has two (turns 44 and 48), and the short game one (turn 7)
   assert.ok(all.some(R => reaches(R).twinStarts), "no turn of two moves starts at a position with a twin");
   assert.ok(all.some(R => reaches(R).playedTwins), "no played move is a twin");
 });

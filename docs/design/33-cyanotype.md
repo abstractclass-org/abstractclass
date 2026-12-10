@@ -1998,9 +1998,10 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `reviewStoredFile`). The other tests put its results in the browser's store (`storeReview`). The same script writes
   the other stored reviews (`cyanotype-fixture.ts`, `OTHER_STORED`), which Cyanotype's label snapshot reads
   (`apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts`): the whole test game, more games of StampDuty
-  against itself (seeds 12, 13, 14 and 16), and a short game from a given opening, for a played move that is a twin
-  (`src/lib/review/fixtures/stampduty-twin-turn.txt`). The test's header says what each one reaches. The browser tests
-  read only the whole game's (`WHOLE_STORED`), for the end of a game that the rules ended (`last-move-result.spec.ts`).
+  against itself, and a short game from a given opening, for a played move that is a twin
+  (`src/lib/review/fixtures/stampduty-twin-turn.txt`). The test's header names each one and says what it reaches. The
+  browser tests read only the whole game's (`WHOLE_STORED`), for the end of a game that the rules ended
+  (`last-move-result.spec.ts`).
   They are not review files: each holds its engine and its results. Their results have no ownership, because only the
   area map reads it, and no test reads the area map from them.
   With them, the label snapshot reaches each quality label by move and by turn, the turns in the other order and the
