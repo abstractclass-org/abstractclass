@@ -1,8 +1,9 @@
 // The link preview picture (design 33, "The logo"): 1,200 × 630 pixels, Open Graph's size, in the form of Hedge
 // School's (its scripts/social-card.html, design 23): a corner of a board on the left, and on the right the logo, the
-// site's name, what it is for and its address, in the site's dark theme. Drawn as SVG here, and to
+// site's name, what it is for and its address, in the site's dark theme. The cells are drawn as the board draws them:
+// a star cell's six-point star and a wall's stripes (cellMarks.ts), in the board's white. Drawn as SVG here, and to
 // static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
-import { CELL_SIZE, STRIPES } from "#lib/board/cellMarks.ts";
+import { CELL_SIZE, STAR, STRIPES } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";
 import type { Kind, Player } from "#lib/board/position.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
@@ -10,22 +11,13 @@ import { LOGO, shapeMarkup } from "./logo.ts";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** A five-pointed star's outline, its points `r` from (x, y): the card's own mark of a star cell. The board's star
- *  cells have six points. The card's walls take the board's stripes (design 33, "The cells' marks"). */
-export function starPath(x: number, y: number, r: number): string {
-  return "M" + Array.from({ length: 10 }, (_, k) => {
-    const a = (Math.PI / 5) * k - Math.PI / 2, d = k % 2 ? r * 0.42 : r;
-    return `${r2(x + d * Math.cos(a))},${r2(y + d * Math.sin(a) + r * 0.06)}`;
-  }).join("L") + "Z";
-}
-
 // The dark theme's colours: the site's tokens, from the style sheets that hold them, in the order that src/app.css
-// imports them. The lead takes the accent's colour, and the marks on the cells the colour of the text on the accent.
+// imports them. The lead takes the accent's colour, and the marks on the cells the board's colour for them (white).
 // The grey under the lead is Hedge School's card's own. A token that the sheets do not hold stops the drawing.
 const token = siteTokens(new URL("../../app.css", import.meta.url), "dark");
 const BG = token("--bg"), TEXT = token("--text"), MUTED = token("--muted"), LEAD = token("--accent"), ABOUT = "#c9cace";
 const BOARD = token("--board-bg"), GRID = token("--board-dot"), BLUE = token("--blue"), RED = token("--red");
-const ON_CELL = token("--on-accent");
+const MARK = token("--on-badge");
 
 /** The card's size, Open Graph's. */
 export const CARD_WIDTH = 1200, CARD_HEIGHT = 630;
@@ -56,9 +48,8 @@ function board(x0: number, y0: number, side: number, k: number): string {
   for (const [h, owner, kind] of CELLS) {
     const [x, y] = at(h);
     cells += `<path d="${hexPath(x, y, k * CELL_SIZE)}" fill="${owner ? RED : BLUE}"/>`;
-    if (kind === "star") cells += `<path d="${starPath(x, y, k * 0.52)}" fill="${ON_CELL}"/>`;
-    if (kind === "wall")
-      cells += `<path d="${STRIPES}" transform="translate(${r2(x)} ${r2(y)}) scale(${k})" fill="${ON_CELL}"/>`;
+    const mark = kind === "star" ? STAR : kind === "wall" ? STRIPES : "";
+    if (mark) cells += `<path d="${mark}" transform="translate(${r2(x)} ${r2(y)}) scale(${k})" fill="${MARK}"/>`;
   }
   const square = `x="${x0}" y="${y0}" width="${side}" height="${side}" rx="18"`;
   return `<clipPath id="board"><rect ${square}/></clipPath><rect ${square} fill="${BOARD}"/>`

@@ -1461,9 +1461,9 @@ corner (`hex.ts`). A cell's body has the radius 0.93, so that a gap shows betwee
      not match the hex.
    - **Stripes against a star: lines against a shape.** The two marks differ in their kind, not in a detail, so they
      stay apart in grey and for a reader who does not see the colours.
-6. **The link preview picture's walls take the stripes** ("The logo"): `card.ts` draws them with `cellMarks.ts`'s
-   shape. Its star cells keep their own five-point star: the choice for the card covers its walls only. The
-   logo has no star.
+6. **The link preview picture draws its cells as the board does** ("The logo"): `card.ts` draws each star cell with
+   `STAR` and each wall with `STRIPES` from `cellMarks.ts`, in the board's white (`--on-badge`, white in both
+   themes). The logo has no star.
 
 `apps/cyanotype/src/lib/board/Cell.svelte` draws a cell, and `cellMarks.ts` gives the two marks' shapes.
 
@@ -1616,17 +1616,17 @@ this drawing and for the one before it ("Cyanotype's logo: the contact print", a
 6. **The head for partner sites' buttons.** Hedge School gives its head to partner sites at
    `/brand/hedge-school.svg` (design 18). Cyanotype's is the logo at `/brand/cyanotype.svg` ("Partner sites", item
    11). A comment in the file says where a partner may use it.
-7. **How each file is made.** The logo is SVG in code (`src/lib/brand/logo.ts`, and the card in `card.ts`). Its own file
-   draws in a view of 156 × 156. `logo.ts` keeps the file's numbers, and scales them to the view of 100 × 100 of the
-   sites' drawing tools (`@abstractclass/site/brand.ts`). The card takes its colours from the site's tokens in the dark
-   theme (`@abstractclass/site/themeTokens.ts`), and its cells' size from the board's (`CELL_SIZE`,
-   `src/lib/board/cellMarks.ts`). `scripts/brand.mjs` writes the favicon's SVG file from them. It draws the PNG files in
-   headless Chromium, each at its own size. On Windows, Chromium runs off the GPU, as in the layout test
-   (`@abstractclass/site/chromium.ts`). The script joins the favicon's sizes in one ICO file, as Hedge School's favicon
-   does (`@abstractclass/site/ico.ts`). The icons' tags and the link preview's are the sites' shared head
-   (`@abstractclass/site/SiteHead.svelte`). Run the script again after a change of the drawings:
-   `node scripts/brand.mjs` in `apps/cyanotype`. A test (`logo.test.ts`) keeps the favicon's file and the partners'
-   head equal to the logo.
+7. **How each file is made.** The logo is SVG in code (`src/lib/brand/logo.ts`, and the card in `card.ts`). Its own
+   file draws in a view of 156 × 156. `logo.ts` keeps the file's numbers, and scales them to the view of 100 × 100 of
+   the sites' drawing tools (`@abstractclass/site/brand.ts`). The card takes its colours from the site's tokens in
+   the dark theme (`@abstractclass/site/themeTokens.ts`), and its cells' size and marks from the board's
+   (`CELL_SIZE`, `STAR` and `STRIPES` in `src/lib/board/cellMarks.ts`). `scripts/brand.mjs` writes the favicon's SVG
+   file from them. It draws the PNG files in headless Chromium, each at its own size. On Windows, Chromium runs off
+   the GPU, as in the layout test (`@abstractclass/site/chromium.ts`). The script joins the favicon's sizes in one
+   ICO file, as Hedge School's favicon does (`@abstractclass/site/ico.ts`). The icons' tags and the link preview's
+   are the sites' shared head (`@abstractclass/site/SiteHead.svelte`). Run the script again after a change of the
+   drawings: `node scripts/brand.mjs` in `apps/cyanotype`. A test (`logo.test.ts`) keeps the favicon's file and the
+   partners' head equal to the logo.
 
 ## The gaps from Hedge School
 

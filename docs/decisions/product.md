@@ -13975,16 +13975,17 @@ holds up to two edges, so a player finds the edge faster by its turn.
   wrap to one more line with the turn: the review file's cut mark and the import page's illegal edge in DejaVu Sans,
   and the Analysis board's notice of the cut mark in Segoe UI and of the illegal edge in DejaVu Sans.
 
-### Cyanotype's link preview picture: its walls take the board's stripes (2026-12-10)
+### Cyanotype's link preview picture: it draws its cells as the board does (2026-12-10)
 
-The board's walls have three diagonal stripes since the decision "Cyanotype's cells: striped walls and six-point
-stars". The link preview picture (`apps/cyanotype/static/brand/card.png`) kept the earlier bricks on its two walls.
-After the look at the board's new marks, the card's walls take the stripes too.
+The board's walls have three diagonal stripes, and its star cells a six-point star, since the decision "Cyanotype's
+cells: striped walls and six-point stars". The link preview picture (`apps/cyanotype/static/brand/card.png`) kept the
+earlier bricks on its two walls and a five-point star on its star cells. It draws its cells as the board does.
 
-- **The walls:** `src/lib/brand/card.ts` draws each wall with `STRIPES` from `src/lib/board/cellMarks.ts`, the
-  board's own shape, scaled to the card's hex radius. The card has no copy of the shape. The stripes take the colour
-  of the text on the accent, as the bricks did.
-- **The stars stay five-pointed.** The decision covers the walls only. The card's two star cells keep `starPath`.
+- **The walls and the stars:** `src/lib/brand/card.ts` draws each wall with `STRIPES` and each star cell with `STAR`
+  from `src/lib/board/cellMarks.ts`, the board's own shapes, placed at the cell's centre and scaled to the card's hex
+  radius. The card has no copy of a shape, and no five-point star.
+- **The marks' colour:** white, as on the board. The card reads `--on-badge` (white in both themes) and no more
+  `--on-accent`, which is near-black in the dark theme.
 - **The picture:** `scripts/brand.mjs` drew `card.png` again. Its other files did not change.
-- **The test:** `logo.test.ts` checks that the card draws one `STRIPES` path for each wall, no six-point star, and a
-  five-point star on each star cell.
+- **The test:** `logo.test.ts` checks that the card draws one `STAR` path for each star cell, one `STRIPES` path for
+  each wall, no five-point star, and each mark filled with the value of `--on-badge`.
