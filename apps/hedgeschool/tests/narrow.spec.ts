@@ -11,7 +11,7 @@
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
-import { CYANOTYPE, LITE } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, toolLink } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -152,12 +152,16 @@ for (const [site, base, skip, paths] of [["Hedge School", "", "", ["/", "/review
         else await keepEngineOff(page);
         await at320(page);
         for (const path of paths) {
-          await page.goto(base ? new URL(path, base).href : path);
+          // The import page with a tool's game in its address: alone, it leads to the tools page.
+          await page.goto(path === "/import" ? toolLink({ at: 5 }) : base ? new URL(path, base).href : path);
+          if (path === "/import") {
+            await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
+          }
           // The editor's field asks for its font, Fira Code, only once it shows, and is narrower before it.
           if (path === "/editor") await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
           const shows = await header(page);
           const want = LINUX_FONT ? (SHORT_AT_320[site] ? "EA" : "Early Access") : shows.label;
-          expect({ ...shows, page: path }).toEqual({ named: 1, label: want, out: [], page: path });
+          expect({ ...shows, page: new URL(page.url()).pathname }).toEqual({ named: 1, label: want, out: [], page: path });
           expect(await scrollsSideways(page), path).toEqual([]);
         }
       });

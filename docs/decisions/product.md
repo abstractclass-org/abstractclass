@@ -14106,6 +14106,8 @@ button was cut off, and with touch the page scrolled sideways. Now the label sho
 - **A row that ran into its padding shortens too:** Hedge School in Arial at 320 pixels, and Cyanotype in DejaVu Sans
   at 340. Their theme buttons were in the window before. Arial stands in for a phone's Roboto or SF, which were not
   measured.
+- **A phone's frame** (Playwright's `isMobile`, whose scroll bar lies over the page) shows the same form as a mouse's
+  window at 320 and 360 pixels, in DejaVu Sans and Arial, with the theme button in the window. No real phone was used.
 - **Narrower than any of these:** "EA" leaves below 300 pixels on Hedge School in DejaVu Sans, the widest row, and the
   theme button stays in the window down to 271 pixels.
 - **A cost:** the link keeps the room that the row leaves it, so a few pixels right of "EA" lead to the same page.
