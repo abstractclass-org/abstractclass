@@ -5,6 +5,7 @@
 // npm run test:layout -- tests/analysis-unreached.spec.ts --project=chromium, with BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { keepBefore } from "./keep-before.ts";
 
 /** Blue has two edges, and no edge has been played. */
 const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
@@ -13,10 +14,10 @@ const WHY = "Before the first edge, Blue has only its start edge, A10-D10. Blue 
 const HERE = "Your own analysis is here instead.";
 const address = (parts: Record<string, string>) => `/analysis#${new URLSearchParams(parts)}`;
 
-test.beforeEach(({ context }) => context.addInitScript(([consent, engine]) => {
-  localStorage.setItem(consent, JSON.stringify({ games: "denied" }));
-  localStorage.setItem(engine, JSON.stringify({ on: false, gpu: "off" }));
-}, [CONSENT_KEY, ENGINE_KEY]));
+test.beforeEach(async ({ page }) => {
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+});
 
 test("a link's position that no game reaches: the notice goes on after its colon with the shared words", async ({ page }) => {
   await page.goto(address({ position: UNREACHED }));

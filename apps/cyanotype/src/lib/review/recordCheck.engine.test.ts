@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasEngine } from "@abstractclass/engine/node-engine.mjs";
+import * as engine from "@abstractclass/engine/nodeRules.ts";
 import { sitePosition } from "../board/described.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../board/hex.ts";
 import { moveText } from "../game/notation.ts";
@@ -11,8 +12,7 @@ import { parseRecord, writeRecord } from "../game/record.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { practiceTurns } from "@abstractclass/practice/practice.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { nodeRules } from "./nodeRules.ts";
-import { engineProblem, recordProblem, startChecked, startProblem } from "./recordCheck.ts";
+import { engineProblem, recordProblem, rulesBy, startChecked, startProblem } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts), which the import page and the Analysis board make before
 // they open a record: on the review's test game (fixtures/stampduty.txt, StampDuty against itself), on that game
@@ -22,6 +22,8 @@ import { engineProblem, recordProblem, startChecked, startProblem } from "./reco
 // skipped.
 const app = join(import.meta.dirname, "..", "..", "..");
 const text = readFileSync(join(import.meta.dirname, "fixtures", "stampduty.txt"), "utf8");
+/** The site's rules (rulesBy) on the engine in Node. */
+const nodeRules = async () => rulesBy(await engine.nodeRules(app));
 
 test("the engine's rules confirm a record, or say what is wrong with it", {
   skip: hasEngine(app) ? false : "no engine in static/engine (npm run engine)",

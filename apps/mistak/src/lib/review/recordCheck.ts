@@ -92,10 +92,8 @@ export const startChecked = (rules: Rules, start: string): Promise<StartChecked>
 export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
   shared.startProblem(describeStart(rules, start), engineProblem, what);
 
-// The checks in a rules worker of their own (inOwnWorker), for a page with no engine pool. A site with no engine files
-// cannot check, so it refuses.
-
-/** A record's check (recordChecked) in a rules worker of its own. */
+/** A record's check (recordChecked) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
+ *  with no engine files cannot check, so this and checkStart refuse. */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
   inOwnWorker(r => recordChecked(rulesBy(r), record, what), refusal);
 

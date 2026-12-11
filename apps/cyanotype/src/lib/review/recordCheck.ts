@@ -109,11 +109,9 @@ export async function startChecked(rules: Rules, start: string): Promise<StartCh
 export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
   shared.startProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
 
-// The checks in a rules worker of their own (inOwnWorker), for a page with no engine pool: the import page, the Analysis
-// board's Import, and the import of a game into the player's games. A site with no engine files cannot check, so it
-// refuses, where Hedge School's checkMoves lets its review check the game later.
-
-/** A record's check (recordProblem) in a rules worker of its own. */
+/** A record's check (recordProblem) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
+ *  with no engine files cannot check, so this and the two checks below refuse, where Hedge School's checkMoves lets its
+ *  review check the game later. */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<string | null> =>
   inOwnWorker(r => recordProblem(rulesBy(r), record, what), problem => problem);
 /** A record's check with each move's capture mark (recordChecked), in a rules worker of its own: the player's games

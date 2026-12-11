@@ -14048,3 +14048,9 @@ One text changes. On Hedge School's Analysis page, the notice for a start that n
 capital after its colon: "cannot import this position: No game can reach this position." It now goes on with the shared
 words: "cannot import this position: no game can reach it." For a record: "cannot import this record: no game can reach
 its start." The Import shows the problem alone, so it keeps "No game can reach this position."
+
+One failure takes other words on Hedge School: a browser that cannot make the worker at all. `checkMoves` and
+`checkPosition` threw the browser's error. They now answer with the site's words before it, as for an engine that does
+not start: "The engine refused the game: …" and "Hedge School cannot read the position: …". Each page showed the thrown
+error as the problem and kept no game, so only the words change. The Analysis page counts such an import as `rejected`,
+where it counted `link`.
