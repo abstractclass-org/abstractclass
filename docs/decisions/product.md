@@ -14189,6 +14189,8 @@ from the planning folder's `scripts/site-suite` to CI.
 - **The rerun:** `scripts/fault-rerun.mjs` reruns only the failed cases (`--last-failed`), so a first run with one
   socket fault and one skip would end green on the rerun, and the skip would be lost. It now gives no rerun when a
   case of the first report skipped itself, by the same two values in the JSON report.
+- **`test.only` too:** with `CI` set, the config's `forbidOnly` fails a run with a `test.only`, which would leave the
+  other cases out and pass. Such a file (one `test.only`, and one case that fails) ended with exit 0 before.
 - **The tests:** `scripts/skip-reporter.test.mjs`, which also checks that each `--reporter` list of `tests.yml` names
   every check reporter of the config, and two cases in `scripts/fault-rerun.test.mjs`. The step `json-keys` of
   `npm run check:all` runs them.

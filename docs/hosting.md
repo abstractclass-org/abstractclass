@@ -773,6 +773,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
   purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A `--reporter`
   list on a command line replaces the config's list, so it must name `./tests/skip-reporter.ts` too
   (`scripts/skip-reporter.test.mjs` checks the workflow's list).
+
+  **A run that is red by a `test.only`.** A `test.only` leaves every other case out of the run, and no reporter sees
+  those cases. In CI, `forbidOnly` in `playwright.config.ts` fails such a run before its first case, and the log names
+  the file and the line. To fix the run, remove the `.only`. On a computer, with no `CI` set, `test.only` works.
 - **The sweep in Edge, as an option,** on this computer, by the owner: it shows Edge's own drawing, with this
   computer's settings. A plain `npm run test:layout` runs Chromium alone. The project `edge` comes only when the
   environment has `HS_EDGE=1`. In `apps/hedgeschool`, build as production does (`VITE_EDITION=early npm run build`),
