@@ -210,7 +210,7 @@ jobs:
   # Three parts: "layout" is the sweep, "long" the files of LONG_SPECS, and "other" every other file, as on Linux.
   # "long" and "other" as one part took 37.7 to 45.7 minutes in three runs, once longer than each job on Linux. Their
   # tests take 18 to 22 minutes each. "long" and "other" read the one list LONG_SPECS, so each case runs in one part,
-  # and a new or renamed spec file goes into "other". When the two drift apart, move a file by that list.
+  # and a new or renamed spec file goes into "other". When their times drift apart, move a file into or out of the list.
   #
   # The limit of 60: "layout", the longest part, usually takes 32 to 36 minutes. On a slow runner it took 44.4 (the
   # sweep 40.9, and one rerun of 1.3 for a socket fault). With the largest rerun (MAX_RERUN in scripts/fault-rerun.mjs)
@@ -263,7 +263,9 @@ jobs:
       - run: npx playwright install --only-shell chromium
       # Bash, not the default PowerShell, for the commands of the Linux job: the previews in the background, the waits.
       # Cyanotype's preview and CYANOTYPE_BASE_URL, and Mistak's preview and MISTAK_BASE_URL, as on Linux, so that the
-      # tests run on both sites' pages too, with Windows' fonts and rendering.
+      # tests run on both sites' pages too, with Windows' fonts and rendering. The patterns of the parts write a dot as
+      # [.], not \.: the rerun starts the command again through cmd.exe, with each pattern as a JSON string (shellLine
+      # in scripts/fault-rerun.mjs), which would double a backslash.
       #
       # The rerun of a machine fault (abscls-ch8v.1). On this runner, a page's request for a chunk of the site's code
       # sometimes fails with net::ERR_NO_BUFFER_SPACE (Windows' WSAENOBUFS, no socket buffer space). The page then shows
@@ -274,7 +276,7 @@ jobs:
       # and its summary goes into the job's summary. It reruns the cases, not the spec file: the sweep is one file,
       # which takes nearly all of its job's time (the script's MAX_RERUN gives a rerun's time). The Linux parts take no
       # rerun: no run there showed the fault, which is a Windows socket error. A step there would be code that never
-      # runs, beside the part "other", which can come near its limit (the time comment above).
+      # runs, beside the part "other", the longest job of the run (the time comment above).
       - name: The browser tests, in Chromium on Windows
         id: browser
         shell: bash
