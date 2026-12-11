@@ -11,11 +11,12 @@
 // no error outside the cases, when each case that did not fail ran with the page log (tests/page-log-reporter.ts
 // fails the run for one that did not), when no case skipped itself in a run with CI set (tests/skip-reporter.ts fails
 // the run for one, and the rerun would lose it), and when at most MAX_RERUN cases failed. The rerun is COMMAND with
-// --last-failed, so it runs the failed cases and no other, with the JSON report in REPORT's name with "-rerun" before
-// ".json". Before the rerun, it copies test-results to test-results-first: the rerun empties test-results, and the
-// first failures' screenshots and page logs stay as evidence.
+// --last-failed, so it runs the failed cases, the cases that did not run after a failure in their serial group, and no
+// other. Its JSON report has REPORT's name with "-rerun" before ".json". Before the rerun, the script copies
+// test-results to test-results-first: the rerun empties test-results, and the first failures' screenshots and page logs
+// stay as evidence.
 //
-// It exits 0 only when every failed case passed on the rerun and the rerun's command exited 0. Else it exits 1: a
+// It exits 0 only when each of those cases passed on the rerun and the rerun's command exited 0. Else it exits 1: a
 // failure with no fault, too many failures, a report that it cannot read, or a rerun that fails again. It prints its
 // summary, and adds it to the job's summary (GITHUB_STEP_SUMMARY). It writes `rerun=none`, `rerun=passed` or
 // `rerun=failed` to the step's outputs (GITHUB_OUTPUT). Tests: node --test "scripts/*.test.mjs"
@@ -71,13 +72,15 @@ const withoutPageLog = test => test.status !== "skipped" && test.status !== "une
 /** A case that skipped itself, by the rule of tests/skip-reporter.ts, which fails the run for it on the console only,
  *  as the page log's check does. A case that did not run after a failure is "skipped" too, but was expected to pass. */
 const skippedItself = test => test.status === "skipped" && test.expectedStatus === "skipped";
+const didNotRun = test => test.status === "skipped" && test.expectedStatus !== "skipped";
 
-/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], rerun, why }. The skip check
- *  works only with CI set (`ci`). */
+/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], notRun: [{ file, line, title }],
+ *  rerun, why }. The skip check works only with CI set (`ci`). */
 export function plan(report, read, ci = Boolean(process.env.CI)) {
   const all = tests(report);
   const failures = all.filter(t => t.test.status === "unexpected")
     .map(({ file, line, title, test }) => ({ file, line, title, fault: faultOf(test, read) }));
+  const notRun = all.filter(t => didNotRun(t.test)).map(({ file, line, title }) => ({ file, line, title }));
   const errors = report.errors?.length ?? 0;
   const noLog = all.filter(t => withoutPageLog(t.test)).length;
   const skips = ci ? all.filter(t => skippedItself(t.test)).length : 0;
@@ -89,14 +92,14 @@ export function plan(report, read, ci = Boolean(process.env.CI)) {
     : noFault ? `${plural(noFault, "failed case")} had no machine fault`
     : failures.length > MAX_RERUN ? `${failures.length} cases failed, and the rerun takes at most ${MAX_RERUN}`
     : "";
-  return { failures, rerun: !why, why };
+  return { failures, notRun, rerun: !why, why };
 }
 
-/** The rerun's result: { passed, still }, where still holds the failures that did not pass on the rerun. Each must
- *  pass (status "expected") in the rerun's report, and the rerun's command must exit 0. */
-export function rerunResult(failures, again, code) {
+/** The rerun's result: { passed, still }, where still holds the cases of `cases` that did not pass on the rerun. Each
+ *  must pass (status "expected") in the rerun's report, and the rerun's command must exit 0. */
+export function rerunResult(cases, again, code) {
   const passed = new Set(tests(again).filter(t => t.test.status === "expected").map(key));
-  const still = failures.filter(f => !passed.has(key(f)));
+  const still = cases.filter(c => !passed.has(key(c)));
   return { passed: code === 0 && still.length === 0, still };
 }
 
@@ -130,6 +133,8 @@ function main(argv) {
   const decision = plan(first, path => readFileSync(path, "utf8"));
   // A blank line before each paragraph: in Markdown, a line just after a list item joins that item.
   lines.push("", "First failures:", ...decision.failures.map(f => `- ${key(f)}: ${f.fault ?? "no machine fault"}`), "");
+  if (decision.notRun.length) lines.push("Cases that did not run after a failure in their serial group: " +
+    `${decision.notRun.length}.${decision.rerun ? " The rerun takes them too." : ""}`, "");
   if (!decision.rerun) {
     lines.push(`No rerun: ${decision.why}. The job fails.`);
     return finish("none");
@@ -142,16 +147,16 @@ function main(argv) {
   const run = spawnSync(shellLine([...command, "--last-failed"]), {
     shell: true, stdio: "inherit", env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: rerunPath },
   });
-  const n = decision.failures.length;
+  const cases = [...decision.failures, ...decision.notRun], n = cases.length;
   const head = `Rerun of ${plural(n, "case")} (${((Date.now() - start) / 60_000).toFixed(1)} min, exit ${run.status})`;
   let again;
   try { again = readReport(rerunPath); } catch (e) {
     lines.push(`${head}: its report ${rerunPath} cannot be read (${e.message}). The job fails.`);
     return finish("failed");
   }
-  const result = rerunResult(decision.failures, again, run.status);
+  const result = rerunResult(cases, again, run.status);
   lines.push(`${head}: ${n - result.still.length} of ${n} passed.`,
-    ...result.still.map(f => `- failed again: ${key(f)}`), "",
+    ...result.still.map(f => `- did not pass: ${key(f)}`), "",
     result.passed ? "The job passes on the rerun: a machine fault failed the first run."
       : "The job fails: the rerun did not pass.");
   return finish(result.passed ? "passed" : "failed");

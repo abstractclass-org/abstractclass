@@ -98,6 +98,19 @@ test("a case that did not run after a failed case of its serial group is no skip
     skipped("its second case", 20, "passed")), read, true);
   assert.equal(p.rerun, true);
   assert.equal(p.why, "");
+  assert.deepEqual(p.notRun, [{ file: "layout.spec.ts", line: 20, title: "its second case" }]);
+});
+
+test("the rerun of a serial group passes only when the cases that did not run pass too", t => {
+  const first = () => report(spec("a group's first case", 10, "unexpected", "test-results/case/page-log.txt"),
+    skipped("its second case", 20, "passed"));
+  const whole = runScript(t, first(), report(spec("a group's first case", 10, "expected"), spec("its second case", 20, "expected")), 0);
+  assert.equal(whole.status, 0, whole.stdout);
+  assert.match(whole.summary, /\n\nCases that did not run after a failure in their serial group: 1\. The rerun takes them too\.\n/);
+  assert.match(whole.summary, /Rerun of 2 cases \([\d.]+ min, exit 0\): 2 of 2 passed\./);
+  const lost = runScript(t, first(), report(spec("a group's first case", 10, "expected")), 0);
+  assert.equal(lost.status, 1);
+  assert.match(lost.summary, /- did not pass: layout\.spec\.ts:20 › its second case/);
 });
 
 test("a failure with no page log, or one that cannot be read, has no fault", () => {
@@ -168,7 +181,7 @@ test("the script fails the job when the rerun fails again", t => {
   const r = runScript(t, first, report(spec("layout of a review", 848, "unexpected")), 1);
   assert.equal(r.status, 1);
   assert.equal(r.output, "rerun=failed\n");
-  assert.match(r.summary, /- failed again: layout\.spec\.ts:848 › layout of a review\n\nThe job fails/);
+  assert.match(r.summary, /- did not pass: layout\.spec\.ts:848 › layout of a review\n\nThe job fails/);
 });
 
 test("the script runs no rerun for a failure with no fault, and fails the job", t => {
