@@ -14345,6 +14345,9 @@ Cyanotype and Mistak checked all of them. Hedge School now does too (design 21, 
   analysis?" meanwhile. That stays. `chooseBoard` takes a promise of the board's rules worker, and only a link, a file
   or a kept board with a set-up start waits for it. So no second worker starts for the new checks, and a board from the
   standard start waits for nothing more.
+- **The cost** is one `describe` more for a set-up start: 7 to 17 ms in five loads of a link, in headless Chromium on a
+  busy machine. A player does not see it. The board starts 9 workers from either start. A refused start waits for the
+  rules worker, as every board does.
 - **The analytics** count a link or a file that the check refuses as `rejected` (design 17), as on Cyanotype.
 - **The tests:** `apps/hedgeschool/tests/analysis-unreached.spec.ts`, a case for each way, one for a link's board over
   a kept board that cannot open, and one for a set-up start that a game can reach. The last one guards against a check
