@@ -217,8 +217,17 @@ jobs:
   # rerun of 1.3 for a socket fault), half a minute from the limit of 45 that it had (abscls-jxc5.37). With the largest
   # rerun (MAX_RERUN in scripts/fault-rerun.mjs) such a run takes up to about 52.
   test-windows:
+    name: test-windows (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: layout
+            grep: --grep
+          - part: other
+            grep: --grep-invert
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -289,13 +298,13 @@ jobs:
       # file, which takes 30 of the job's 31 to 34 minutes (the script's MAX_RERUN gives a rerun's time). The Linux
       # parts take no rerun: no run there showed the fault, which is a Windows socket error. A step there would be
       # code that never runs, beside the part "other", which can come near its limit (the time comment above).
-      - name: The layout sweep, in Chromium on Windows
-        id: sweep
+      - name: The browser tests, in Chromium on Windows
+        id: browser
         shell: bash
         env:
           CYANOTYPE_BASE_URL: http://127.0.0.1:4174
           MISTAK_BASE_URL: http://127.0.0.1:4175
-          PLAYWRIGHT_JSON_OUTPUT_FILE: layout-report.json
+          PLAYWRIGHT_JSON_OUTPUT_FILE: browser-report.json
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
           npm run preview --workspace=cyanotype -- --host 127.0.0.1 --port 4174 --strictPort &
@@ -303,19 +312,17 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4174/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
-          # The config's reporters, each by name (scripts/skip-reporter.test.mjs checks it), and the JSON report for the
-          # rerun's script.
-          sweep="npx playwright test tests/layout.spec.ts --project=chromium --reporter=list,json,./tests/page-log-reporter.ts,./tests/skip-reporter.ts"
-          $sweep || node ../../scripts/fault-rerun.mjs layout-report.json -- $sweep
+          tests=(npx playwright test --project=chromium ${{ matrix.grep }} ' layout[.]spec[.]ts ')
+          "${tests[@]}" || node ../../scripts/fault-rerun.mjs browser-report.json -- "${tests[@]}"
 
       # The failures' screenshots, page logs and JSON reports, for a week: after a failed job, and after a pass on the
       # rerun, whose first failures are in test-results-first.
-      - if: failure() || steps.sweep.outputs.rerun == 'passed'
+      - if: failure() || steps.browser.outputs.rerun == 'passed'
         uses: actions/upload-artifact@v7
         with:
-          name: layout-sweep-windows
+          name: browser-tests-windows-${{ matrix.part }}
           path: |
             apps/hedgeschool/test-results/
             apps/hedgeschool/test-results-first/
-            apps/hedgeschool/layout-report*.json
+            apps/hedgeschool/browser-report*.json
           retention-days: 7

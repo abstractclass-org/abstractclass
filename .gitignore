@@ -39,7 +39,7 @@ vite.config.ts.timestamp-*
 /apps/hedgeschool/playwright-report/
 # The first run's files and reports of a rerun (scripts/fault-rerun.mjs)
 /apps/hedgeschool/test-results-first/
-/apps/hedgeschool/layout-report*.json
+/apps/hedgeschool/browser-report*.json
 
 # The hub (apps/hub): its screenshots, and the design skill's working files (mocks, decision pages, captures). The
 # skill's surface briefs and DESIGN.md's sidecar stay in Git.

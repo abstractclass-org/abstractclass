@@ -39,9 +39,11 @@ export default defineConfig({
   // In CI, a test.only fails the run: it leaves every other case out, and no reporter sees those. Outside CI it works.
   forbidOnly: Boolean(process.env.CI),
   // Two checks, each a reporter. tests/page-log-reporter.ts fails the run when a case ran without the page log
-  // (tests/page-log.ts). tests/skip-reporter.ts fails a run with CI set when a case skipped itself. A command line's
-  // --reporter replaces this list: it must name both files too, or the checks do not run.
-  reporter: [["list"], ["./tests/page-log-reporter.ts"], ["./tests/skip-reporter.ts"]],
+  // (tests/page-log.ts). tests/skip-reporter.ts fails a run with CI set when a case skipped itself. With
+  // PLAYWRIGHT_JSON_OUTPUT_FILE set, Playwright's JSON reporter writes the run's report there too. A command line's
+  // --reporter replaces this list: it must name both checks too, or they do not run.
+  reporter: [["list"], ["./tests/page-log-reporter.ts"], ["./tests/skip-reporter.ts"],
+    ...(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? [["json"] as const] : [])],
   use: { baseURL: process.env.BASE_URL ?? "http://127.0.0.1:4173", screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { browserName: "chromium", launchOptions: { ...showScrollBars, args: [...OFF_THE_GPU, ...NO_OUTSIDE] } } },

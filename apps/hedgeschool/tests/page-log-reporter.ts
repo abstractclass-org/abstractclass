@@ -11,8 +11,8 @@
 // A skipped case does not count, and neither does a case that failed before its fixtures started (a beforeAll or a
 // worker's fixture that failed, in the case's Before Hooks): such a case fails the run already, and its page log had
 // no chance to start.
-import { relative } from "node:path";
 import type { FullResult, Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter";
+import { caseName } from "./case-name.ts";
 
 /** The annotation that tests/page-log.ts gives each case that it reads. page-log.ts takes it from here. */
 export const PAGE_LOG = "page-log";
@@ -26,9 +26,7 @@ export default class PageLogReporter implements Reporter {
   onTestEnd(test: TestCase, result: TestResult) {
     if (result.status === "skipped" || result.annotations.some(a => a.type === PAGE_LOG)) return;
     if (failedBeforeFixtures(result.steps)) return;
-    const file = relative(process.cwd(), test.location.file).replaceAll("\\", "/");
-    // titlePath(): the root, the project and the file, then the describes and the case's own title
-    this.withoutPageLog.push(`${file}:${test.location.line} "${test.titlePath().slice(3).join(" > ")}"`);
+    this.withoutPageLog.push(caseName(test));
   }
 
   async onEnd(result: FullResult): Promise<{ status?: FullResult["status"] } | undefined> {

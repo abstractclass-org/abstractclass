@@ -75,13 +75,10 @@ test("a retry's last result decides", async () => {
   assert.deepEqual(await run("1", [skipEnd, [{ ...skipCase, expectedStatus: "passed" }, result("passed")]]), nothing);
 });
 
-test("each reporter list in tests.yml names every check reporter of playwright.config.ts: it replaces the config's", () => {
+test("the config runs both checks, and no command of tests.yml gives --reporter, which would replace them", () => {
   const read = path => readFileSync(join(import.meta.dirname, "..", path), "utf8");
-  const checks = [...read("apps/hedgeschool/playwright.config.ts").matchAll(/"(\.\/tests\/[^"]+)"/g)].map(m => m[1]);
-  assert.ok(checks.includes("./tests/skip-reporter.ts"), "the config runs the skip check");
-  const lists = [...read(".github/workflows/tests.yml").matchAll(/--reporter[= ](\S+)/g)]
-    .map(m => m[1].replace(/["']/g, "").split(","));
-  assert.ok(lists.length > 0, "the workflow has a reporter list: the layout sweep on Windows");
-  for (const list of lists)
-    for (const check of checks) assert.ok(list.includes(check), `--reporter=${list.join(",")} does not name ${check}`);
+  const config = read("apps/hedgeschool/playwright.config.ts");
+  for (const check of ["page-log-reporter.ts", "skip-reporter.ts"])
+    assert.ok(config.includes(`["./tests/${check}"]`), `the config's reporters hold ${check}`);
+  assert.doesNotMatch(read(".github/workflows/tests.yml"), /--reporter/);
 });
