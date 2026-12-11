@@ -5,6 +5,7 @@
 // networks, its bot's half-life and its record (Hedge School's src/lib/practice/hedgefund.ts).
 import type { BoardSize, Player } from "@abstractclass/analysis/game.ts";
 import { inSteps } from "@abstractclass/analysis/settings.ts";
+import { gtpText } from "@abstractclass/engine/gtp.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
 import { resultOfScores } from "@abstractclass/review/game.ts";
 import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
@@ -311,10 +312,10 @@ export function stoppedLine(line: string, bot: string): string | null {
  *  fails on it again. A new game replaces the game kept. */
 export const UNMADE_LINE = "The page has an error. Start a new game.";
 
-/** A GTP response's text: `= TEXT` gives TEXT. Throws on `? ERROR`, with the bot's message. */
+/** A GTP response's text: `= TEXT` gives TEXT. Throws on `? ERROR`, with the bot's message (the engine package's
+ *  gtpText reads the response). */
 export function gtpAnswer(response: string): string {
-  if (response.startsWith("=")) return response.slice(1).trim();
-  throw new Error(response.startsWith("?") ? response.slice(1).trim() : `not a GTP response: ${response}`);
+  return gtpText(response, r => new Error(r.startsWith("?") ? r.slice(1).trim() : `not a GTP response: ${r}`));
 }
 
 /** The bot's name in a record and on the board, from its network's name: "HedgeFund 0.2 Lite, 64 visits, Low
