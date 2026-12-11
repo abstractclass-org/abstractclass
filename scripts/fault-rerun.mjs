@@ -29,9 +29,10 @@ import { appendFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:f
 export const MACHINE_FAULT = /request failed: (\S+ \S+): net::(ERR_NO_BUFFER_SPACE|ERR_NETWORK_CHANGED|ERR_ADDRESS_IN_USE)\b/;
 
 /** The most failed cases that the rerun takes. On Windows the sweep's longest case ("layout of a review") took 2.9 to
- *  3.4 minutes, and the next ones about 1.3. So a rerun of three cases takes about 6 to 7 minutes, and the job (31 to
- *  34 minutes) stays inside its limit of 45. A rerun that reached the limit would end the job as cancelled, with no
- *  artifacts. More failed cases than this are seldom one fault. */
+ *  3.4 minutes, and the next ones about 1.3. So a rerun of three cases takes about 6 to 7 minutes, and about 9 on a
+ *  slow runner. The job without a rerun takes 32 to 35 minutes, and 43 on a slow runner, so it stays inside its limit
+ *  of 60. A rerun that reached the limit would end the job as cancelled, with no artifacts. More failed cases than
+ *  this are seldom one fault. */
 export const MAX_RERUN = 3;
 
 /** Each test of a Playwright JSON report: { file, line, title, test }. The title joins the describe blocks' titles

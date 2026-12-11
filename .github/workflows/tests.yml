@@ -212,9 +212,13 @@ jobs:
   # The layout sweep on Windows, for what Windows changes: the fonts (system-ui is Segoe UI there), their rendering, and
   # the scroll bars. In Playwright's own Chromium, as on Linux, not in the runner's Edge, whose version changes with the
   # runner's image.
+  #
+  # The limit of 60: the job usually takes 32 to 35 minutes. On a slow runner it took 44.4 (the sweep 40.9, and one
+  # rerun of 1.3 for a socket fault), half a minute from the limit of 45 that it had (abscls-jxc5.37). With the largest
+  # rerun (MAX_RERUN in scripts/fault-rerun.mjs) such a run takes up to about 52.
   test-windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -63,13 +63,18 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   through one gate, `scripts/edge.mjs`. The layout test does too. Only the gate gives Edge's program. Without the
   variable, a script refuses Edge with a message that names the variable, and a browser list is Chromium alone by
   default. A new script that starts a browser uses the gate.
-- **The layout test** (`npm run test:layout` in `apps/hedgeschool`) runs in Chromium alone. Its default address is the
-  owner's preview on port 4173. A worker sets `BASE_URL` to its own preview (another port, or a Cloudflare preview).
-  Set it in the job's environment. From Git Bash: `BASE_URL=http://127.0.0.1:5216 MSYS_NO_PATHCONV=1 scripts/machine
-  run … --windows -- cmd /c "npx playwright test …"`. Do not write `set "BASE_URL=…"` in the text after `cmd /c`: from
-  Git Bash, its quotes reach cmd with backslashes, cmd does not set the variable, and the tests go to port 4173 with no
-  error. The project `edge` comes only with `HS_EDGE=1` (the note "Edge starts only with `HS_EDGE=1`").
-  `npx playwright test --list` shows the tests with no browser, and shows the project `edge` only with the variable.
+- **The layout test** (`npm run test:layout` in `apps/hedgeschool`) is every spec file of `tests/`, and runs in Chromium
+  alone. A branch runs only the specs that it touches:
+  `npm run test:layout -- --project=chromium tests/narrow.spec.ts tests/layout.spec.ts:415`. Give `tests/layout.spec.ts`
+  the line of a case. Keep the `tests/`: `layout.spec.ts` alone also matches `review-layout.spec.ts`. CI's Tests runs
+  every spec on the commit that merges, and that run decides the merge.
+- **The address of the layout test** is by default the owner's preview on port 4173. A worker sets `BASE_URL` to its own
+  preview (another port, or a Cloudflare preview). Set it in the job's environment. From Git Bash:
+  `BASE_URL=http://127.0.0.1:5216 MSYS_NO_PATHCONV=1 scripts/machine run … --windows -- cmd /c "npx playwright test …"`.
+  Do not write `set "BASE_URL=…"` in the text after `cmd /c`: from Git Bash, its quotes reach cmd with backslashes, cmd
+  does not set the variable, and the tests go to port 4173 with no error. The project `edge` comes only with
+  `HS_EDGE=1` (the note "Edge starts only with `HS_EDGE=1`"). `npx playwright test --list` shows the tests with no
+  browser, and shows the project `edge` only with the variable.
 - **The tests on Cyanotype:** the tests that open a Cyanotype page run only when `CYANOTYPE_BASE_URL` gives the address
   of a running Cyanotype preview. They are the specs `cyanotype-*.spec.ts`, and the Cyanotype cases of
   `analysis-file-network.spec.ts`, `analytics.spec.ts`, `editor-typed-early.spec.ts`, `engine-measure.spec.ts`,
@@ -81,7 +86,7 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   here, build Cyanotype: `npm run engine`, then `npm run build`, in `apps/cyanotype`. Without the engine's files, the
   tests that need them skip with a message. Start Cyanotype's preview as in the note "The local server", in
   `apps/cyanotype` and on a port other than Hedge School's. Then set `CYANOTYPE_BASE_URL` to the address of that
-  preview, in the same way as `BASE_URL` (the note "The layout test"). The tests do not serve a build themselves,
+  preview, in the same way as `BASE_URL` (the note above on its address). The tests do not serve a build themselves,
   because a stale build would pass with no message.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,

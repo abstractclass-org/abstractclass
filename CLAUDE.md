@@ -54,8 +54,9 @@ The engine, the rules and the bots live in the engine repository,
   short tests.
 - Before you change a site-wide layout mechanism (the page area that scrolls and its scroll bar's room, the header's
   height, a breakpoint), search for what depends on it: viewport units (`vw`, `vh`), `--site-header`, and fixed pixel
-  allowances. After the change, run the layout test (`npm run test:layout`). It runs in Chromium. Edge runs only with
-  `HS_EDGE=1`, and only the owner sets it.
+  allowances. The layout sweep (`tests/layout.spec.ts`) is the test of such a change. CI's Tests runs it whole on the
+  pushed branch, on Linux and on Windows. Locally run the cases that the change touches, in Chromium
+  (docs/working-notes.md, "The layout test"). Edge runs only with `HS_EDGE=1`, and only the owner sets it.
 - Ask design questions a few at a time, each with its background and each option's merits. Stop only at real
   decisions.
 - Ask before any public use of other people's games (the meaf.us archive).
