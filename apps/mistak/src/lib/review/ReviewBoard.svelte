@@ -17,7 +17,7 @@
   import { centre, endOf, LINE_ARROW, lineDrawing, moveParts, NUMBER_DISC, NUMBER_TRIANGLE, rankPlaces, slotPlace,
            touched, trianglePlace } from "../board/lines.ts";
   import { drawStack } from "../board/pieces.ts";
-  import { placeOf, squareName, stackLine } from "../board/squares.ts";
+  import { placeOf, stackLine } from "../board/squares.ts";
   import type { Stone } from "../game/tps.ts";
   import type { Tak } from "./tak.ts";
 
@@ -247,7 +247,7 @@
 
 {#snippet stackOf(form: string)}
   <span class="min-w-0 font-mono text-xs text-muted {form}" aria-hidden="true" data-stack-line>
-    {square !== null ? `${squareName(size, square)}: ${stackLine(size, square, shown.position.squares[square] ?? [])}` : ""}
+    {square !== null ? stackLine(size, square, shown.position.squares[square] ?? []) : ""}
   </span>
 {/snippet}
 
