@@ -30,7 +30,7 @@ export function practiceGamesFunction(rules: StoredRules, movesColumn: "edges" |
     try { game = JSON.parse(text); } catch { return answer(400, { error: "the game is not JSON" }); }
     const problem = storedProblem(game, rules);
     if (problem) return answer(400, { error: `the game's ${problem} is not valid` });
-    const g = game as StoredPractice;
+    const g = game as StoredPractice<string>;
     const { meta } = await env.GAMES.prepare(
       `INSERT OR IGNORE INTO practice_games (id, browser, ended, received, site, network, visits, variety, form, side, outcome, ${movesColumn}, game)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13

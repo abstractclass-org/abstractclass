@@ -1,13 +1,14 @@
 <script lang="ts">
   // The settings card before a practice game (Hedge School's design 24), as Lichess's "Play with the computer": the
   // bot's settings (the network, the visits for each move, the variety, the komi), the player's name, then the side,
-  // which starts the game. The site gives its text above the settings, its notes and its networks. The choices are the
-  // page's: the card changes them in place.
+  // which starts the game. The site gives its text above the settings, its notes and its networks, and a game that needs
+  // them gives a setting of its own above the network (a board's size), its komi's rule and its sides' names. The
+  // choices are the page's: the card changes them in place.
   import type { Snippet } from "svelte";
   import SettingChoice from "@abstractclass/site/SettingChoice.svelte";
   import Swatch from "@abstractclass/site/Swatch.svelte";
-  import { KOMI_STEP, MAX_KOMI, MAX_VISITS, VARIETY_HELP, VARIETY_NAME, VISIT_STOPS, komiHelp, komiTaken, visitsStop,
-           visitsTaken, type PracticeChoices, type Variety } from "./practice.ts";
+  import { HEAD_START, MAX_VISITS, VARIETY_HELP, VARIETY_NAME, VISIT_STOPS, komiTaken, visitsStop, visitsTaken,
+           type KomiRule, type PracticeChoices, type Variety } from "./practice.ts";
 
   interface Props {
     choices: PracticeChoices;
@@ -18,19 +19,24 @@
     ready: boolean; // the rules are loaded: a game can start
     intro: Snippet; // what the game is, under the heading
     notes?: Snippet; // the site's notices: a record brought, a game aborted
+    settings?: Snippet; // the game's own settings, above the network: the board's size
+    komi?: KomiRule; // how the game's komi works, at the size chosen. None: the player's head start in points
+    names?: readonly [string, string]; // the first player's name and the second's
     onside: (side: PracticeChoices["side"]) => void; // a side chosen: the game starts
   }
   let { choices = $bindable(), networks, networkHelp,
         nameHelp = `For the game's record. Without one, the record says "You".`, bot = "The bot", ready, intro, notes,
-        onside }: Props = $props();
+        settings, komi = HEAD_START, names = ["Blue", "Red"], onside }: Props = $props();
 
   // The visits box's text while the player types in it (null: it shows the setting). The visits change when the box is
   // left or Enter is pressed, as in the engine settings. A number that the bot does not take stays in the box with the
-  // range, and no game starts until it changes. The komi's box works the same way.
+  // range, and no game starts until it changes. The komi's box works the same way, and a komi that a newly chosen size
+  // does not take waits in it too.
   let visitsTyped = $state<string | null>(null);
   const visitsWrong = $derived(visitsTyped !== null && !visitsTaken(Number(visitsTyped)));
   let komiTyped = $state<string | null>(null);
-  const komiWrong = $derived(komiTyped !== null && (komiTyped === "" || !komiTaken(Number(komiTyped)))); // "": Number gives 0
+  const komiWrong = $derived(komiTyped !== null ? komiTyped === "" || !komiTaken(Number(komiTyped), komi) // "": Number gives 0
+    : !komiTaken(choices.komi, komi));
   const range = (n: number) => n.toLocaleString("en");
 </script>
 
@@ -39,6 +45,7 @@
     <h1 class="text-2xl font-bold">Practice against bot</h1>
     <p class="mb-2 text-sm text-muted">{@render intro()}</p>
     {@render notes?.()}
+    {@render settings?.()}
     <SettingChoice label="Network" help={networkHelp} options={networks}
                    get={() => choices.bot.network} set={v => (choices.bot.network = v)} />
     <!-- The visits: a slider over the doublings, and a box that takes any whole number in their range (design 24). The
@@ -70,34 +77,34 @@
                    options={Object.entries(VARIETY_NAME)} get={() => choices.bot.variety} set={v => (choices.bot.variety = v as Variety)} />
     <!-- The komi (design 24): the points that the player starts ahead, and below 0 the bot's. A slider by steps of 50,
          and a box that takes any whole number in the range, as the visits' box does. The slider shows the stop nearest
-         to a typed number. -->
+         to a typed number. The numbers and the words are the komi rule's (KomiRule). -->
     <div class="py-1.5">
       <div class="flex items-center justify-between gap-3">
         <label for="komi" class="text-sm font-medium">Komi</label>
-        <input id="komi" type="number" min={-MAX_KOMI} max={MAX_KOMI} step="1" value={komiTyped ?? choices.komi}
+        <input id="komi" type="number" min={-komi.largest} max={komi.largest} step={komi.grain} value={komiTyped ?? choices.komi}
                aria-invalid={komiWrong} aria-describedby={komiWrong ? "komi-message" : "komi-help"}
                class="w-[4.5rem] text-right tabular-nums"
                oninput={e => (komiTyped = e.currentTarget.value)}
                onchange={e => {
                  const v = e.currentTarget.valueAsNumber;
-                 if (komiTaken(v)) { choices.komi = v || 0; komiTyped = null; }
+                 if (komiTaken(v, komi)) { choices.komi = v || 0; komiTyped = null; }
                }} />
       </div>
       {#if komiWrong}
-        <p id="komi-message" class="text-xs text-blunder" role="alert">Type a whole number from {range(-MAX_KOMI)} to {range(MAX_KOMI)}.</p>
+        <p id="komi-message" class="text-xs text-blunder" role="alert">{komi.typed} from {range(-komi.largest)} to {range(komi.largest)}.</p>
       {/if}
-      <p id="komi-help" class="text-xs text-muted">Points that one side has before the first move. {komiHelp(choices.komi, bot)}</p>
-      <input type="range" min={-MAX_KOMI} max={MAX_KOMI} step={KOMI_STEP} value={choices.komi}
-             aria-label="Komi" aria-valuetext={komiHelp(choices.komi, bot)}
+      <p id="komi-help" class="text-xs text-muted">{komi.what} {komi.help(choices.komi, bot)}</p>
+      <input type="range" min={-komi.largest} max={komi.largest} step={komi.step} value={choices.komi}
+             aria-label="Komi" aria-valuetext={komi.help(choices.komi, bot)}
              class="w-full mt-1 accent-(--accent)"
              oninput={e => { komiTyped = null; choices.komi = e.currentTarget.valueAsNumber || 0; }} />
       <!-- The slider's ends say whose head start each is, whatever colour each side plays. The two outer columns are
            equal, so the 0 stands at the slider's middle, where the thumb stands at komi 0, whatever the bot's name. A
            name too long for its column wraps, and a word too long for it breaks, so the name does not run over the 0. -->
       <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-2 text-xs text-muted tabular-nums">
-        <span data-testid="komi-label-bot" class="wrap-break-word">{bot} ahead</span>
+        <span data-testid="komi-label-bot" class="wrap-break-word">{komi.ends(bot)[0]}</span>
         <span data-testid="komi-zero">0</span>
-        <span data-testid="komi-label-you" class="text-right">You ahead</span>
+        <span data-testid="komi-label-you" class="text-right">{komi.ends(bot)[1]}</span>
       </div>
     </div>
     <div class="py-1.5">
@@ -109,7 +116,7 @@
     <div class="mt-3 pt-4 border-t border-line">
       <p class="mb-3 text-sm font-medium text-center">{ready ? "Choose your side to start" : "Loading the rules…"}</p>
       <div class="flex justify-center items-end gap-4">
-        {#each [["blue", 0, "Blue"], ["random", "either", "Random"], ["red", 1, "Red"]] as const as [side, dot, label] (side)}
+        {#each [["blue", 0, names[0]], ["random", "either", "Random"], ["red", 1, names[1]]] as const as [side, dot, label] (side)}
           <button type="button" disabled={!ready || visitsWrong || komiWrong} onclick={() => onside(side)}
                   class={["grid justify-items-center gap-1.5 rounded-lg", side === "random" ? "px-5 py-4" : "px-4 py-3",
                           choices.side === side && "border-accent"]}

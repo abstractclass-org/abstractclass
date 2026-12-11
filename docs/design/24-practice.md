@@ -466,9 +466,22 @@ How strong each setting plays against people is not measured yet.
   `scoreDisplay.svelte.ts` (the settings as the page's state: kept at each change, and each change counted). The page
   gives their content. `PlayersSkeleton.svelte`: the row above the board while the bot starts. `PracticeMoves.svelte`:
   the move list's frame, which keeps the position shown in view, and its skeleton while the bot starts. The page gives
-  the list's rows. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
+  the list's rows, and a game whose notation gives one number to two turns makes them with `numberedRows`
+  (`practice.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on the card or beside the game (the page
+  could not make the last game, a start refused, a game aborted, the next game's start, a kept game whose network the
+  site no longer has). `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and the
+  settings that Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a game's
+  end. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
   `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start
   comes while a game is in progress, with each site's words.
+- **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
+  board sizes or its own komi gives one object, `PracticeRules` (`practice.ts`): its sizes, and the komi's rule at a
+  start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The choices, the
+  kept game, the new game, the start's address and the card's line take it. A size's empty board is then a standard
+  start: the address names the size (`size=`), and the check of a set-up start does not run on it. A game's own result
+  decides the player's outcome (`practiceOutcome`). The card takes the size's setting as a snippet, the komi's rule and
+  the sides' names. The points bar takes its names, its unit and its numbers' form (`ScoreWords`). The events take the
+  board's size (`board_size`). Hedge School and Cyanotype give none of these.
 - **The files:** the release's practice files in `engine.lock.json`, which `npm run engine` (`scripts/engine.mjs`)
   puts in `static/engine/`: the libraries in the folder that the lock gives them (`dir`), and the bot's two modules
   and its evaluator each in a folder of its own.
@@ -495,28 +508,28 @@ How strong each setting plays against people is not measured yet.
   `packages/record/src/record.ts`). The kept board's notice, with or without its new board, is `keptBoardNotice` in
   `kept.ts`, on both sites. The Notation page's Komi row states the limit. The engine step checks the limit
   against each practice module's GTP `komi` (`checkKomiCap` in `packages/engine/src/practice-check.ts`). Each site
-  gives the step its limit (its `scripts/engine.mjs`). The analysis modules share the practice modules' cap, because
-  the step takes every engine module of the lock from one engine commit (design 03, "The engine's artifacts"). A site
-  with no practice modules has no cap checked, and the step says so.
-  The komi is in the game's id (`src/lib/game/store.ts`, `gameId`, and Cyanotype's
-  `apps/cyanotype/src/lib/game/store.ts`, with `komiPrefix`), in the keys of the review file and of the removal
-  of earlier results (`reviewFile.ts` and `earlierResults.ts`, with `positionKeys` in
-  `packages/analysis/src/kept.ts`, and the results that belong in a file, `packages/analysis/src/files.ts`), and in
-  the Analysis board's link and file (`packages/analysis/src/boardLink.ts`, `files.ts` and `kept.ts`). Whether an
-  analysis takes the book is `GameAnalysis.takesBook`. Cyanotype's board refuses a komi in
-  `apps/cyanotype/src/lib/game/board.ts` (`refuseKomi`), also for a kept board (its
-  `apps/cyanotype/src/routes/analysis/+page.svelte`), and its practice game's result at a komi is `endResult`
-  (`apps/cyanotype/src/lib/practice/stampduty.ts`). Tests: the packages' `record.test.ts`, `practice.test.ts`,
-  `analysis.test.ts` ("a review at a komi …", "a komi game's end and labels follow the komi"), `share.test.ts` ("a
-  board's link keeps its komi …") and `files.test.ts` ("a komi's start does not belong to a game at komi 0", the
-  analysis file at a komi). Here: `practice.test.ts`, `stored.test.ts`, `store.test.ts`, `reviewFile.test.ts`,
-  `analysisFile.test.ts`, `board.test.ts`, the book's `game.test.ts` ("the review of a game at a komi takes nothing
-  from the book …") and `reviewBook.test.ts`. Cyanotype's: `store.test.ts`, `import.test.ts`, `board.test.ts`,
-  `analysisFile.test.ts`, `stampduty.engine.test.ts` (the result at a game's end) and `stampduty.test.ts` (the result
-  takes the rule for a draw at every komi). In the browser: `tests/practice-komi.spec.ts` (the card, a game at a komi,
-  its review, the opening book at a komi, also in a reviewed game whose moves have their labels, and the Analysis
-  board's record and analysis file out and back in), `tests/openings.spec.ts` (a record with a komi) and Cyanotype's
-  in `tests/cyanotype-practice.spec.ts`.
+  gives the step its limit (its `scripts/engine.mjs`). A game whose bot refuses a komi in words of its own, or whose
+  rules name the first player by another word than `b`, gives the step these words too (`GameWords`). The analysis
+  modules share the practice modules' cap, because the step takes every engine module of the lock from one engine
+  commit (design 03, "The engine's artifacts"). A site with no practice modules has no cap checked, and the step says
+  so. The komi is in the game's id (`src/lib/game/store.ts`, `gameId`, and Cyanotype's
+  `apps/cyanotype/src/lib/game/store.ts`, with `komiPrefix`), in the keys of the review file and of the removal of
+  earlier results (`reviewFile.ts` and `earlierResults.ts`, with `positionKeys` in `packages/analysis/src/kept.ts`, and
+  the results that belong in a file, `packages/analysis/src/files.ts`), and in the Analysis board's link and file
+  (`packages/analysis/src/boardLink.ts`, `files.ts` and `kept.ts`). Whether an analysis takes the book is
+  `GameAnalysis.takesBook`. Cyanotype's board refuses a komi in `apps/cyanotype/src/lib/game/board.ts` (`refuseKomi`),
+  also for a kept board (its `apps/cyanotype/src/routes/analysis/+page.svelte`), and its practice game's result at a
+  komi is `endResult` (`apps/cyanotype/src/lib/practice/stampduty.ts`). Tests: the packages' `record.test.ts`,
+  `practice.test.ts`, `analysis.test.ts` ("a review at a komi …", "a komi game's end and labels follow the komi"),
+  `share.test.ts` ("a board's link keeps its komi …") and `files.test.ts` ("a komi's start does not belong to a game at
+  komi 0", the analysis file at a komi). Here: `practice.test.ts`, `stored.test.ts`, `store.test.ts`,
+  `reviewFile.test.ts`, `analysisFile.test.ts`, `board.test.ts`, the book's `game.test.ts` ("the review of a game at a
+  komi takes nothing from the book …") and `reviewBook.test.ts`. Cyanotype's: `store.test.ts`, `import.test.ts`,
+  `board.test.ts`, `analysisFile.test.ts`, `stampduty.engine.test.ts` (the result at a game's end) and
+  `stampduty.test.ts` (the result takes the rule for a draw at every komi). In the browser:
+  `tests/practice-komi.spec.ts` (the card, a game at a komi, its review, the opening book at a komi, also in a reviewed
+  game whose moves have their labels, and the Analysis board's record and analysis file out and back in),
+  `tests/openings.spec.ts` (a record with a komi) and Cyanotype's in `tests/cyanotype-practice.spec.ts`.
 
 ## Log entries
 
@@ -532,3 +545,5 @@ How strong each setting plays against people is not measured yet.
   04.
 - [decisions/product.md](../decisions/product.md): "The komi's follow-ups: shared helpers, Study in Openings, each
   game's limit" (2026-11-07).
+- [decisions/product.md](../decisions/product.md): "Practice's shared parts for a game with sizes, its own result and a
+  half-unit komi" (2026-12-11).

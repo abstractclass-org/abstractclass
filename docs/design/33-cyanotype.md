@@ -561,7 +561,8 @@ engine takes it, and no tag at komi 0.
    this.
 2. **A kept game whose network the site no longer ships cannot go on:** the site ships only its lock's networks, so a
    new build can drop a kept game's network. The page drops the game, and the settings card says so. Hedge School's
-   lock keeps its earlier networks (abscls-8tl1.54).
+   lock keeps its earlier networks (abscls-8tl1.54), so it does not use this check of the shared page (`offers` in
+   `packages/practice/src/page.svelte.ts`).
 3. **No area in the display settings:** they hold the points bar's settings as Hedge School's (design 24, item 12),
    with the same words: the switch "Points bar" and, while it is on, "Direction" (Horizontal above the board, or
    Vertical beside it). Blueprints has no area, so they have no "Area", and the bar has no second lane. They have no
@@ -623,8 +624,10 @@ the points bar and its settings (`PointsBar.svelte`, `ScoreSettings.svelte`, and
 its help, the choices and the kept game under each site's key, the GTP helpers, the takeback, the results), the game's
 flow and the page's (`game.svelte.ts`, which each site's `src/lib/practice/game.svelte.ts` extends, and
 `page.svelte.ts`), the game's actions and their question (`PracticeActions.svelte`, `ConfirmEnd.svelte`), the players'
-skeleton row and the move list's frame (`PlayersSkeleton.svelte`, `PracticeMoves.svelte`), and the bot's page side, its
-forms and its worker (`bot.ts`, `botForms.ts`, `botWorker.ts`, `botFormsWorker.ts`, `botMessages.ts`). Each site gives
+skeleton row and the move list's frame (`PlayersSkeleton.svelte`, `PracticeMoves.svelte`), the page's lines on a start
+or a game (`PracticeNotice.svelte`), the display settings' panel and the sound of a move (`PracticeSettings.svelte`,
+`moveSounds.svelte.ts`), the buttons after a game's end (`GameEnd.svelte`), and the bot's page side, its forms and its
+worker (`bot.ts`, `botForms.ts`, `botWorker.ts`, `botFormsWorker.ts`, `botMessages.ts`). Each site gives
 the game's name in the bot's commands. The forms and their worker moved out of Hedge School when Blueprints' release had
 the threaded bot (abscls-8tl1.29). The stored games' parts are shared too ("The stored games", below).
 

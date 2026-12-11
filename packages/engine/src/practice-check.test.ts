@@ -56,6 +56,17 @@ test("a module whose komi cap moved stops the check, with the komi and what to c
   await assert.rejects(checkKomiCap(5052, unknown), /gives \? unknown command for komi 5052\.5, not KataGo's refusal/);
 });
 
+test("a game's own refusal of a komi past the cap: the check takes it, and no other text", async () => {
+  // A bot that refuses with its rule's own sentence, as Tak's practice bot does
+  const own = async (value: number) =>
+    (Math.abs(value) <= 15 ? "= " : "? the komi is a multiple of half a flat, from -15 to 15");
+  const refusal = /^the komi is a multiple of half a flat\b.* from -15 to 15\b/;
+  await assert.doesNotReject(checkKomiCap(15, own, refusal));
+  await assert.rejects(checkKomiCap(15, own), /gives \? the komi is a multiple .* for komi 15\.5, not KataGo's refusal/);
+  await assert.rejects(checkKomiCap(15, gtpKomi(15), refusal),
+    /gives \? unacceptable komi for komi 15\.5, not the game's refusal/);
+});
+
 test("the check asks each komi in turn: the limit either way, then half a point past it", async () => {
   const asked: number[] = [];
   await checkKomiCap(5052, async v => { asked.push(v); return gtpKomi(5052)(v); });
@@ -107,6 +118,17 @@ test("bots that play the same legal moves pass, from the standard start, then fr
   assert.deepEqual(lines[0].slice(5, 7), ["one: genmove b", "threaded: genmove b"]);
   for (const bot of ["one", "threaded"]) assert.ok(lines[1].includes(`${bot}: blueprints-set-position @6`));
   assert.ok(lines.every(log => log.at(-1) === "release"));
+});
+
+test("rules that name the mover by the game's own word: the first player is still GTP's b", async () => {
+  const named = (start: string | null, moves: string[]) => {
+    const d = fakeRules()(start, moves);
+    return { ...d, mover: d.mover === "b" ? "white" : "black" }; // Tak: White moves first
+  };
+  const { lines, makePair } = fakePairs({ game: "tak" });
+  await checkBotsAgree(makePair, named, "white");
+  assert.deepEqual(lines[0].filter(l => l.startsWith("one: genmove")).slice(0, 3),
+                   ["one: genmove b", "one: genmove w", "one: genmove b"]);
 });
 
 test("a threaded bot that plays another move stops the check, with the start, the move and both moves", async () => {

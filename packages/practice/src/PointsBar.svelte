@@ -6,15 +6,16 @@
   // position.
   import ShareBar, { ownShare } from "@abstractclass/review/ShareBar.svelte";
   import { BONE } from "@abstractclass/review/PlayerCardSkeleton.svelte";
-  import type { ScoreDisplay } from "./practice.ts";
+  import { scoreTitle, type ScoreDisplay, type ScoreWords } from "./practice.ts";
 
   interface Props {
     score: ScoreDisplay;
     scores: readonly [number, number] | null; // Blue's and Red's points, null before the game's position
     areas?: readonly [number, number]; // Blue's and Red's areas, for a game that has them
     upright: boolean;
+    words?: ScoreWords; // the game's own names, unit and numbers. None: whole points of Blue and Red
   }
-  let { score, scores, areas, upright }: Props = $props();
+  let { score, scores, areas, upright, words }: Props = $props();
   const lane = $derived(score.area && areas ? areas : null);
 </script>
 
@@ -26,6 +27,5 @@
   {@const total = scores[0] + scores[1]}
   <ShareBar {upright} share={total > 0 ? scores[0] / total : NaN}
             sub={lane ? [ownShare(lane[0], scores[0]), ownShare(lane[1], scores[1])] : null}
-            title={`Points: Blue ${Math.round(scores[0])}, Red ${Math.round(scores[1])}` +
-                   (lane ? `. Area: Blue ${Math.round(lane[0])}, Red ${Math.round(lane[1])}` : "")} />
+            title={scoreTitle(scores, lane, words)} />
 {/if}

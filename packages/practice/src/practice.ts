@@ -3,8 +3,9 @@
 // variety and the komi), the player's choices and the game in progress, kept in the browser, the GTP commands that set
 // the bot, the takeback's reach, the result and the player's outcome. Each site gives its own storage keys, its
 // networks, its bot's half-life and its record (Hedge School's src/lib/practice/hedgefund.ts).
-import type { Player } from "@abstractclass/analysis/game.ts";
+import type { BoardSize, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
 import { inSteps } from "@abstractclass/analysis/settings.ts";
+import type { GameResult } from "@abstractclass/analysis/result.ts";
 import { resultOfScores } from "@abstractclass/review/game.ts";
 import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
 import type { PracticeStop } from "./game.svelte.ts";
@@ -39,44 +40,85 @@ export const VARIETY_HELP: Record<Variety, string> = {
  *  self-play trains komi out to ±3,000, and people's margins are of the same size in both. */
 export const MAX_KOMI = 3000;
 export const KOMI_STEP = 50;
+/** How a game's komi works on the card and in the choices (Hedge School's design 24, "A game's own komi"). None given:
+ *  HEAD_START, Enclosure's and Blueprints'. */
+export interface KomiRule {
+  largest: number; // the largest komi, either way
+  grain: number; // each komi is a whole number of it: 1, or 0.5 for a komi in halves
+  step: number; // the slider's step
+  // Whose points the card sets: the player's head start, on whichever side the player is, or the second player's, as
+  // the engine counts them
+  whose: "player" | "second";
+  what: string; // what a komi is, before `help` on the card
+  help(komi: number, bot: string): string; // what this komi does. `bot`: the bot's name, at a sentence's start
+  ends(bot: string): [string, string]; // the words at the slider's two ends: below 0, and above
+  typed: string; // what to type, before the range: "Type a whole number"
+}
 /** Whether the card takes this komi. */
-export const komiTaken = (komi: unknown): komi is number => Number.isInteger(komi) && Math.abs(komi as number) <= MAX_KOMI;
-/** A komi turned from the player's side to the engine's, or back: the engine's komi is Red's starting score, so the
- *  player's head start is it for Red, and its negative for Blue. */
-export const komiSide = (komi: number, human: Player) => (human === 1 ? komi : -komi) || 0;
+export const komiTaken = (komi: unknown, rule: KomiRule = HEAD_START): komi is number =>
+  typeof komi === "number" && Number.isInteger(komi / rule.grain) && Math.abs(komi) <= rule.largest;
+/** A komi turned from the card's side to the engine's, or back: the engine's komi is Red's starting score, so the
+ *  player's head start is it for Red, and its negative for Blue. A komi of the second player's is the engine's. */
+export const komiSide = (komi: number, human: Player, rule: KomiRule = HEAD_START) =>
+  (human === 1 || rule.whose === "second" ? komi : -komi) || 0;
 /** What a komi does, from the player's side (`points` ahead: below 0, the bot's head start). */
 export function komiHelp(points: number, bot = "The bot"): string {
   const ahead = (n: number) => `${Math.abs(n).toLocaleString("en")} ${Math.abs(n) === 1 ? "point" : "points"} ahead`;
   return points > 0 ? `You start ${ahead(points)}.` : points < 0 ? `${bot} starts ${ahead(points)}.`
     : "Neither side starts ahead, as in a game online.";
 }
-/** A game's komi in words, from the player's side: "You start 300 points ahead." Empty at komi 0. */
-export const komiLine = (k: Pick<KeptPractice, "komi" | "human">, bot = "The bot") =>
-  (k.komi ? komiHelp(komiSide(k.komi, k.human), bot) : "");
+/** The komi of a game that gives no rule of its own: the player's head start in whole points. */
+export const HEAD_START: KomiRule = {
+  largest: MAX_KOMI, grain: 1, step: KOMI_STEP, whose: "player", what: "Points that one side has before the first move.",
+  help: komiHelp, ends: bot => [`${bot} ahead`, "You ahead"], typed: "Type a whole number",
+};
+/** A game's komi in words, as the card gives it: "You start 300 points ahead." Empty at komi 0. */
+export const komiLine = (k: Pick<KeptPractice, "komi" | "human">, bot = "The bot", rule: KomiRule = HEAD_START) =>
+  (k.komi ? rule.help(komiSide(k.komi, k.human, rule), bot) : "");
+
+/** What Practice needs of a game with several board sizes, or with a komi of its own. None given: the game has one
+ *  board, whose standard start is written as no start, and the komi is HEAD_START. */
+export interface PracticeRules {
+  sizes?: readonly BoardSize[]; // the sizes that the card offers, the one that it has first in front
+  komi?(start: string | null): KomiRule; // the komi's rule at a start, as a size has its own range
+}
+/** The komi's rule at a start (null: the standard start). */
+export const komiRule = (rules: PracticeRules | undefined, start: string | null): KomiRule => rules?.komi?.(start) ?? HEAD_START;
+/** The size whose empty board is this start: a standard start, though the game writes it. None: a set-up start, or no
+ *  start written. */
+export const sizeOfStart = (rules: PracticeRules | undefined, start: string | null | undefined): BoardSize | undefined =>
+  rules?.sizes?.find(size => size.start === start);
 
 /** The bot's settings for a game, fixed for it. */
 export interface BotSettings { network: string; visits: number; variety: Variety }
 
 /** The player's choices on the Practice page, kept in this browser for the next game: the bot's settings, the komi from
- *  the player's side (the points that the player starts ahead), the side, and the player's name for the record. */
-export interface PracticeChoices { bot: BotSettings; komi: number; side: "blue" | "red" | "random"; name: string }
+ *  the player's side (the points that the player starts ahead; KomiRule), the side, the player's name for the record,
+ *  and the board's size by its name, in a game with sizes. */
+export interface PracticeChoices {
+  bot: BotSettings; komi: number; side: "blue" | "red" | "random"; name: string; size?: string;
+}
 
 /** The player's choices, kept under a site's key. `network` is the site's first network, and `offers` says whether the
- *  site still offers a kept one: a choice of a network that it no longer offers takes the first. */
-export function choicesStore(key: string, network: string, offers: (id: string | undefined) => boolean) {
-  const defaults = (): PracticeChoices => ({ bot: { network, visits: DEFAULT_VISITS, variety: "low" }, komi: 0, side: "random", name: "" });
+ *  site still offers a kept one: a choice of a network that it no longer offers takes the first. A size that the game
+ *  (`rules`) does not have takes the first too, and a komi outside its size's range takes 0. */
+export function choicesStore(key: string, network: string, offers: (id: string | undefined) => boolean, rules?: PracticeRules) {
+  const sized = (size: BoardSize | undefined) => (size ? { size: size.name } : {});
+  const defaults = (): PracticeChoices =>
+    ({ bot: { network, visits: DEFAULT_VISITS, variety: "low" }, komi: 0, side: "random", name: "", ...sized(rules?.sizes?.[0]) });
   function load(): PracticeChoices {
     const d = defaults(), kept = readLocalJson<Partial<PracticeChoices>>(key);
-    const bot = kept?.bot;
+    const bot = kept?.bot, size = rules?.sizes?.find(s => s.name === kept?.size) ?? rules?.sizes?.[0];
     return {
       bot: {
         network: offers(bot?.network) ? bot!.network : d.bot.network,
         visits: visitsTaken(bot?.visits) ? bot.visits : d.bot.visits,
         variety: bot?.variety && bot.variety in VARIETY ? bot.variety : d.bot.variety,
       },
-      komi: komiTaken(kept?.komi) ? kept.komi : d.komi,
+      komi: komiTaken(kept?.komi, komiRule(rules, size?.start ?? null)) ? kept.komi : d.komi,
       side: kept?.side === "blue" || kept?.side === "red" ? kept.side : d.side,
       name: typeof kept?.name === "string" ? kept.name.slice(0, 40) : d.name,
+      ...sized(size),
     };
   }
   const save = (c: PracticeChoices) => writeLocal(key, JSON.stringify(c));
@@ -108,6 +150,17 @@ export const upright = (s: ScoreDisplay) => s.bar && s.form === "gauge";
 /** The room left of the board that the upright bar takes: the bar (1rem), the area's lane with its gap (0.5rem), and
  *  the gap to the board (0.375rem), as `ShareBar` draws them. None for a bar above the board, or none. */
 export const gaugeWidth = (s: ScoreDisplay) => (!upright(s) ? "0px" : s.area ? "1.875rem" : "1.375rem");
+
+/** The points bar's words: the two players' names, what the bar counts, and a number's form. */
+export interface ScoreWords { names: readonly [string, string]; unit: string; format(points: number): string }
+/** The words of a game that gives none of its own. */
+export const POINTS: ScoreWords = { names: ["Blue", "Red"], unit: "Points", format: n => String(Math.round(n)) };
+/** The points bar's title: each player's points, and with the area's lane, each player's area. */
+export function scoreTitle(scores: readonly [number, number], areas: readonly [number, number] | null, words: ScoreWords = POINTS): string {
+  const each = ([first, second]: readonly [number, number]) =>
+    `${words.names[0]} ${words.format(first)}, ${words.names[1]} ${words.format(second)}`;
+  return `${words.unit}: ${each(scores)}${areas ? `. Area: ${each(areas)}` : ""}`;
+}
 
 /** A takeback: the moves played before it, and the moves that it undid, last first as they were undone. */
 export interface Takeback { at: number; undone: string[] }
@@ -148,46 +201,57 @@ export interface Brought { start: string | null; moves: string[] }
  *  from the Analysis board's position (a record's moves), or from its set-up start; or a game kept and resumed. */
 export type PracticeFrom = "new" | "analysis_board" | "set_up_start" | "resumed";
 
-/** A new game's `practice_from`, by the start brought (none: the standard start). */
-export const practiceFrom = (brought: Brought | null): PracticeFrom =>
-  brought?.start ? "set_up_start" : brought ? "analysis_board" : "new";
+/** A new game's `practice_from`, by the start brought (none: the standard start). A size's empty board is a standard
+ *  start too. */
+export function practiceFrom(brought: Brought | null, rules?: PracticeRules): PracticeFrom {
+  if (!brought) return "new";
+  if (!sizeOfStart(rules, brought.start)) return brought.start ? "set_up_start" : "analysis_board";
+  return brought.moves.length ? "analysis_board" : "new";
+}
 
 /** Practice's address from a position, as the Analysis board's "Play the bot from here" opens it (design 24, item 4):
  *  the board's set-up start when it has one (`position`), and the moves from the start to the position on screen, as
- *  a record (`record`). */
-export function practiceHref(start: string | null | undefined, moves: readonly string[]): string {
-  const p = new URLSearchParams({ ...(start ? { position: start } : {}), ...(moves.length ? { record: moves.join(" ") } : {}) });
+ *  a record (`record`). In a game with sizes (`rules`), a size's empty board goes by the size's name (`size`). */
+export function practiceHref(start: string | null | undefined, moves: readonly string[], rules?: PracticeRules): string {
+  const size = sizeOfStart(rules, start);
+  const p = new URLSearchParams({ ...(size ? { size: size.name } : start ? { position: start } : {}),
+                                  ...(moves.length ? { record: moves.join(" ") } : {}) });
   return p.size ? `/practice#${p}` : "/practice";
 }
 
 /** The settings card's line on a start brought: from a set-up start, after a record's moves, or both. `word` is the
- *  game's word for a move, singular then plural ("edge", "edges"). */
-export function broughtLine(brought: Brought, word: readonly [string, string]): string {
+ *  game's word for a move, singular then plural ("edge", "edges"). A size's empty board (`rules`) is no set-up start:
+ *  the line then tells the record's moves alone, so a page gives it no such board without moves. */
+export function broughtLine(brought: Brought, word: readonly [string, string], rules?: PracticeRules): string {
   const n = brought.moves.length, moves = `${n} ${n === 1 ? word[0] : word[1]}`;
-  return brought.start ? `The game starts from the Analysis board's set-up position${n ? `, after the record's ${moves}` : ""}.`
+  return brought.start && !sizeOfStart(rules, brought.start)
+    ? `The game starts from the Analysis board's set-up position${n ? `, after the record's ${moves}` : ""}.`
     : `The game starts after the record's ${moves}.`;
 }
 
 /** A new game with the player's choices: the side picked (Random by `random`), the bot's settings, the name, and the
  *  card's komi, the player's head start, as the engine's (Red's starting score). From a start brought, the game keeps
- *  the set-up start and the record's moves, and counts those moves as its start (`brought`): a takeback stops there. */
+ *  the set-up start and the record's moves, and counts those moves as its start (`brought`): a takeback stops there. A
+ *  game with sizes (`rules`) keeps its start always: the one brought, or the chosen size's empty board. */
 export function newPractice<Form extends string = string>(choices: PracticeChoices, brought: Brought | null,
-                                                          random: () => number = Math.random): KeptPractice<Form> {
+                                                          random: () => number = Math.random,
+                                                          rules?: PracticeRules): KeptPractice<Form> {
   const side = choices.side, human: Player = side === "blue" ? 0 : side === "red" ? 1 : random() < 0.5 ? 0 : 1;
+  const start = brought?.start ?? rules?.sizes?.find(size => size.name === choices.size)?.start ?? null;
   return {
     version: 1, bot: { ...choices.bot }, human, name: choices.name.trim(), seed: Math.floor(random() * 2 ** 31),
-    ...(choices.komi ? { komi: komiSide(choices.komi, human) } : {}),
+    ...(choices.komi ? { komi: komiSide(choices.komi, human, komiRule(rules, start)) } : {}),
     moves: brought ? [...brought.moves] : [], builds: [], started: new Date().toISOString(),
-    ...(brought?.start ? { start: brought.start } : {}), ...(brought?.moves.length ? { brought: brought.moves.length } : {}),
+    ...(start ? { start } : {}), ...(brought?.moves.length ? { brought: brought.moves.length } : {}),
   };
 }
 
-/** The game in progress, kept under a site's key. */
-export function keptStore<Form extends string = string>(key: string) {
+/** The game in progress, kept under a site's key. `rules` checks its komi, at its start. */
+export function keptStore<Form extends string = string>(key: string, rules?: PracticeRules) {
   function load(): KeptPractice<Form> | null {
     const k = readLocalJson<KeptPractice<Form>>(key);
     return k && k.version === 1 && Array.isArray(k.moves) && (k.human === 0 || k.human === 1) && visitsTaken(k.bot?.visits) &&
-      (k.komi === undefined || komiTaken(k.komi)) ? k : null;
+      (k.komi === undefined || komiTaken(k.komi, komiRule(rules, k.start ?? null))) ? k : null;
   }
   const keep = (k: KeptPractice<Form> | null) => writeLocal(key, k && JSON.stringify(k));
   return { load, keep };
@@ -301,6 +365,23 @@ export function turnsOf<M extends { player: Player }>(played: readonly M[], text
   return out;
 }
 
+/** A row of the move list where the notation numbers its moves apart from the turns (Game.numbers): the turns of one
+ *  number. `continued`: the game starts in the row's middle. The rule of the review's list (moveRows, in the analysis
+ *  package's model.ts). */
+export interface NumberedRow { number: number; continued: boolean; turns: Turn[] }
+
+/** The move list's rows by the notation's numbers, for a game of one move a turn. `count`: the moves counted at the
+ *  game's start. */
+export function numberedRows(turns: readonly Turn[], numbers: (count: number) => MoveNumber, count: number): NumberedRow[] {
+  const rows: NumberedRow[] = [];
+  turns.forEach((t, i) => {
+    const at = numbers(count + i), last = rows.at(-1);
+    if (last?.number === at.turn) last.turns.push(t);
+    else rows.push({ number: at.turn, continued: !at.first, turns: [t] });
+  });
+  return rows;
+}
+
 /** The result when the player resigns: the bot's win, as Hedge School's records write a resignation (`r+R` when Red
  *  wins). */
 export const resignResult = (human: Player) => (human === 0 ? "r+R" : "b+R");
@@ -314,9 +395,10 @@ export function scoreResult(scores: [number, number]): string {
 
 export type PracticeOutcome = "won" | "lost" | "draw" | "resigned" | "aborted";
 
-/** The player's outcome of a game that the rules ended, from the scores (Blue's, then Red's) by the one rule for a
- *  draw (resultOfScores, in the analysis package's result.ts), or of a resignation. */
-export function practiceOutcome(scores: [number, number], human: Player, resigned: boolean): PracticeOutcome {
-  const { winner } = resultOfScores(scores);
+/** The player's outcome of a game that the rules ended, or of a resignation: by the game's own result where it has one
+ *  (`result`: Tak's road), else from the scores (Blue's, then Red's) by the one rule for a draw (resultOfScores, in the
+ *  analysis package's result.ts). */
+export function practiceOutcome(scores: readonly [number, number], human: Player, resigned: boolean, result?: GameResult): PracticeOutcome {
+  const { winner } = result ?? resultOfScores(scores);
   return resigned ? "resigned" : winner === null ? "draw" : winner === human ? "won" : "lost";
 }

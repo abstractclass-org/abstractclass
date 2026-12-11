@@ -42,6 +42,14 @@ import { positionQuery } from "./protocol.ts";
 
 const MIN_PLAYOUTS_PER_THREAD = 8;
 
+/** What a game's bot and rules say in words of their own. A game gives only what differs from the defaults. */
+export interface GameWords {
+  komiRefusal?: RegExp; // the bot's refusal of a komi past the cap, after GTP's `? `. None: KataGo's
+  first?: string; // the rules' word for the player who moves first, GTP's `b`. None: `b`
+}
+/** KataGo's refusal of a komi past the cap. */
+const KOMI_REFUSAL = /^unacceptable komi$/;
+
 /** A GTP reply's text: `= TEXT` gives TEXT. Else an error that names the command and gives the reply. */
 function answer(command: string, reply: string): string {
   if (!reply.startsWith("=")) throw new Error(`${command} gave ${reply.trim()}`);
@@ -60,10 +68,11 @@ export function checkMinPlayoutsPerThread(reply: string): void {
 
 /** Checks that a module's komi cap is `max`, the site's MAX_RECORD_KOMI: `send` sends GTP's `komi K` and gives the
  *  reply. The module must take K = max and -max, and refuse half a point past each, the next komi that a record can
- *  give, with KataGo's refusal for a komi past the cap ("? unacceptable komi"). Another refusal there says nothing
- *  about the cap, so it stops the check too. An error says which komi the module took or refused, and what to
- *  change. */
-export async function checkKomiCap(max: number, send: (value: number) => string | Promise<string>): Promise<void> {
+ *  give, with the bot's refusal for a komi past the cap (`refusal`: KataGo's "? unacceptable komi", or the game's own).
+ *  Another refusal there says nothing about the cap, so it stops the check too. An error says which komi the module
+ *  took or refused, and what to change. */
+export async function checkKomiCap(max: number, send: (value: number) => string | Promise<string>,
+                                   refusal = KOMI_REFUSAL): Promise<void> {
   const fix = "Make the site's MAX_RECORD_KOMI (src/lib/game/record.ts) the engine's Rules::MAX_USER_KOMI, and check " +
               "the Notation page's Komi row, before this release goes in.";
   for (const value of [max, -max]) {
@@ -76,9 +85,10 @@ export async function checkKomiCap(max: number, send: (value: number) => string 
     const reply = await send(value);
     if (reply.startsWith("="))
       throw new Error(`the practice bot takes komi ${value}, past the site's MAX_RECORD_KOMI ${max}. ${fix}`);
-    if (!/^\?\s*unacceptable komi\s*$/.test(reply))
-      throw new Error(`the practice bot gives ${reply.trim()} for komi ${value}, not KataGo's refusal of a komi past ` +
-                      `its cap ("? unacceptable komi"), so the check cannot tell the cap.`);
+    if (!/^\?/.test(reply) || !refusal.test(reply.slice(1).trim()))
+      throw new Error(`the practice bot gives ${reply.trim()} for komi ${value}, not ` +
+                      `${refusal === KOMI_REFUSAL ? "KataGo's" : "the game's"} refusal of a komi past its cap ` +
+                      `(${refusal}), so the check cannot tell the cap.`);
   }
 }
 
@@ -115,8 +125,10 @@ async function practiceFiles(root: string, manifest: Manifest) {
 /** Checks each practice module of a site's static/engine (the one-thread and the threaded bot) with
  *  checkMinPlayoutsPerThread, and with checkKomiCap against `maxKomi` (the site's MAX_RECORD_KOMI), from the site's
  *  folder (`root`) and its manifest, and logs a line for each. With no practice module, it logs that it checked
- *  neither. An error names the module. The threaded module needs JSPI (Node 24.21 has it with no flag). */
-export async function checkPracticeModules(root: string, manifest: Manifest, maxKomi: number): Promise<void> {
+ *  neither. `words`: the game's own words (GameWords). An error names the module. The threaded module needs JSPI (Node
+ *  24.21 has it with no flag). */
+export async function checkPracticeModules(root: string, manifest: Manifest, maxKomi: number,
+                                           words: GameWords = {}): Promise<void> {
   const modules = manifest.artifacts.filter(a => a.kind === "practice-module" || a.kind === "practice-threaded-module");
   if (modules.length === 0) {
     console.log("static/engine has no practice modules: the step checked no komi cap and no minPlayoutsPerThread");
@@ -135,7 +147,7 @@ export async function checkPracticeModules(root: string, manifest: Manifest, max
       await bot.setModel(network);
       answer(start, await bot.command(`${start} 1 ${threads}`)); // SEED THREADS
       checkMinPlayoutsPerThread(await bot.command("kata-get-params"));
-      await checkKomiCap(maxKomi, value => bot.command(`komi ${value}`));
+      await checkKomiCap(maxKomi, value => bot.command(`komi ${value}`), words.komiRefusal);
     } catch (e) {
       throw new Error(`${m.id}: ${errorText(e)}`, { cause: e });
     }
@@ -164,9 +176,11 @@ const SEED = 1, VISITS = 1, MOVES = 6;
  *  standard start, then MOVES from a set-up start, the position after the first moves. Each start has a new pair of
  *  bots (`makePair`), since a session keeps its seed. The one-thread bot's list_commands gives the game's start
  *  command (enclosure-start, blueprints-start). `describe` gives the rules' position after `moves` from `start` (null:
- *  the standard start). Each move must be legal. An error names the start, the move's number and both bots' moves. */
+ *  the standard start), and `first` is its word for the player who moves first, whom GTP names `b` in every game.
+ *  Each move must be legal. An error names the start, the move's number and both bots' moves. */
 export async function checkBotsAgree(makePair: () => Promise<BotPair>,
-                                     describe: (start: string | null, moves: string[]) => Described): Promise<void> {
+                                     describe: (start: string | null, moves: string[]) => Described,
+                                     first = "b"): Promise<void> {
   const rules = (start: string | null, moves: string[]) => {
     const d = describe(start, moves);
     if (d.error) throw new Error(`the rules refuse the position after ${moves.length} moves: ${d.error}`);
@@ -185,7 +199,7 @@ export async function checkBotsAgree(makePair: () => Promise<BotPair>,
       }
       const moves: string[] = [];
       for (let d = rules(start, moves); moves.length < MOVES && !d.outcome; d = rules(start, moves)) {
-        const genmove = `genmove ${d.mover === "b" ? "b" : "w"}`;
+        const genmove = `genmove ${d.mover === first ? "b" : "w"}`;
         const one = answer(genmove, await pair.one(genmove)), threaded = answer(genmove, await pair.threaded(genmove));
         if (!d.legal?.includes(one))
           throw new Error(`the one-thread bot played ${one}, which the rules do not allow, at move ` +
@@ -277,9 +291,10 @@ export function checkingRows(evaluator: Pick<CpuEvaluator, "sizes" | "evaluate">
  *  (the practice evaluator, cpu_evaluator.mjs and cpu_eval_worker.mjs) with the manifest's sizes, against the
  *  one-thread bot, on the smallest network. The evaluator also checks the bot's first batch with each row twice
  *  (checkingRows). `call` sends a request to the CPU module (node-engine.mjs), for the rules. Logs a line. Without a
- *  threaded bot, it logs that it checked no CPU form. An error names the files. */
-export async function checkThreadedBot(root: string, manifest: Manifest, call: (request: object) => Described):
-    Promise<void> {
+ *  threaded bot, it logs that it checked no CPU form. `words`: the game's own words (GameWords). An error names the
+ *  files. */
+export async function checkThreadedBot(root: string, manifest: Manifest, call: (request: object) => Described,
+                                       words: GameWords = {}): Promise<void> {
   const [threaded] = manifest.artifacts.filter(a => a.kind === "practice-threaded-module");
   if (!threaded) {
     console.log("static/engine has no threaded practice bot: the step checked no CPU form of the bot");
@@ -321,7 +336,7 @@ export async function checkThreadedBot(root: string, manifest: Manifest, call: (
       }
     };
     await checkBotsAgree(makePair, (start, moves) =>
-      call({ id: "practice-check", action: "describe", ...positionQuery(start, moves) }));
+      call({ id: "practice-check", action: "describe", ...positionQuery(start, moves) }), words.first);
     for (const difference of rowChecks.map(check => check())) {
       if (difference === undefined)
         throw new Error("the threaded bot evaluated no position, so the check of a batch's rows did not run");

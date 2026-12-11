@@ -28,13 +28,16 @@
   import { BONE } from "@abstractclass/review/PlayerCardSkeleton.svelte";
   import { MOVE_HERE, TURN_NUMBER, moveButton } from "@abstractclass/review/moveList.ts";
   import ConfirmEnd from "@abstractclass/practice/ConfirmEnd.svelte";
+  import GameEnd from "@abstractclass/practice/GameEnd.svelte";
   import PracticeActions from "@abstractclass/practice/PracticeActions.svelte";
   import PracticeCard from "@abstractclass/practice/PracticeCard.svelte";
   import PracticeFrame from "@abstractclass/practice/PracticeFrame.svelte";
   import PracticeMoves from "@abstractclass/practice/PracticeMoves.svelte";
+  import PracticeNotice from "@abstractclass/practice/PracticeNotice.svelte";
+  import PracticeSettings from "@abstractclass/practice/PracticeSettings.svelte";
   import PlayersSkeleton from "@abstractclass/practice/PlayersSkeleton.svelte";
   import PointsBar from "@abstractclass/practice/PointsBar.svelte";
-  import ScoreSettings from "@abstractclass/practice/ScoreSettings.svelte";
+  import { practiceDisplay } from "@abstractclass/practice/moveSounds.svelte.ts";
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import ReplaceGame from "@abstractclass/practice/ReplaceGame.svelte";
   import { BOT_WHERE } from "@abstractclass/practice/botForms.ts";
@@ -57,30 +60,28 @@
   import { sendPractice } from "#lib/practice/send.ts";
   import { NETWORKS, botName, keptGame, networkName, offersNetwork, practiceChoices, type KeptPractice }
     from "#lib/practice/stampduty.ts";
-  import { broughtLine, gaugeWidth, komiLine, stoppedLine, UNMADE_LINE, upright } from "@abstractclass/practice/practice.ts";
+  import { gaugeWidth, komiLine, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
   import Icon from "@abstractclass/site/Icon.svelte";
-  import { intoView } from "@abstractclass/site/pageScroll.ts";
-  import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
-  import { playMove, preload } from "@abstractclass/site/sound.ts";
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
   import { captures } from "#lib/sound.ts";
 
-  let dropped = $state(false); // the kept game's network is not in this build: the game cannot go on
   let settingsOpen = $state(false); // the display settings, in the side column's place
 
   // The page's flow, with Cyanotype's game. A game's end goes to the site too (Hedge School's design 25), and a game set
   // aside by a start brought goes into Your games, unfinished.
   const page = new PracticePage<KeptPractice, PracticeGame>({
     game: "blueprints", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
+    // The site ships only its lock's networks (design 33), so a new build can drop a kept game's network.
+    offers: offersNetwork,
     create: (kept, rules, bot) => new PracticeGame(kept, rules, bot),
     track, trackOnce, engineError,
     ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
     setAside: saveUnfinished,
     settings: () => { settingsOpen = false; },
-    forward: into => { if (display.sound) void playMove(display.volume, display.moveSound, captures(into.move)); },
+    forward: played => hear(played),
   });
   const game = $derived(page.game);
   const shown = $derived(page.shown);
@@ -104,10 +105,6 @@
   }
 
   onMount(() => {
-    // A game kept with a network that the site no longer ships cannot go on: its bot has no network to start with.
-    // The site ships only its lock's networks (design 33), so a new build can drop the game's network.
-    const kept = keptGame.load();
-    if (kept && !offersNetwork(kept.bot.network)) { keptGame.keep(null); dropped = true; }
     const bringing = readBrought();
     void page.mount(!!bringing, async () => {
       const manifest = await loadManifest(); // its failure goes into the report as it is
@@ -123,12 +120,6 @@
     });
   });
 
-  /** A new game with the settings chosen and the side picked, from the standard start or the start brought. */
-  function newGame(side: "blue" | "red" | "random") {
-    dropped = false;
-    page.newGame(side);
-  }
-
   // The player's own moves (BlueprintInput), on the latest position, on the player's turn. The input keeps the rules
   // of the player's last turn through the bot's turn, so that the board's view stays as it is.
   const input = new BlueprintInput(move => void game?.play(moveName(move)));
@@ -141,25 +132,9 @@
   // Practice's own display settings (Hedge School's design 24, @abstractclass/practice): the points bar, with no area.
   const score = keptScore(PRACTICE_DISPLAY_KEY, false, name => page.used(name));
 
-  // The display settings that Practice shares with the review (Hedge School's design 08): the move sounds.
-  const display = $state(loadDisplay());
-  let shownDisplay = $state.snapshot(display);
-  $effect(() => {
-    const now = $state.snapshot(display), was = shownDisplay;
-    saveDisplay(now);
-    for (const k of Object.keys(now) as (keyof typeof now)[]) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) page.used(`display ${k}`);
-    shownDisplay = now;
-  });
-  $effect(() => { if (display.sound) preload(display.moveSound); });
-  // A new move's sound, for both sides' moves, while the board shows the latest position: not for the moves that a
-  // game's start replays. A placement that captures has the removal's sound (sound.ts).
-  let heard = 0;
-  $effect(() => {
-    const played = game?.played ?? [];
-    if (played.length > heard && game?.status !== "starting" && page.viewAt === null && display.sound)
-      void playMove(display.volume, display.moveSound, captures(played.at(-1)?.move));
-    heard = played.length;
-  });
+  // The display settings that Practice shares with the review (Hedge School's design 08): the move sounds. A placement
+  // that captures has the removal's sound (#lib/sound.ts).
+  const { display, hear } = practiceDisplay({ load: loadDisplay, save: saveDisplay }, () => page, played => captures(played.move));
 
   // The hands: in a panel over the board on a computer, under the board in one column (below 800 pixels, as the
   // frame's one column). The panel's place and size are the player's: kept in this browser.
@@ -204,16 +179,11 @@
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, `${n.name} (${megabytes(n.bytes)} MB)`])}
                 networkHelp="The network that {ENGINE_NAME} plays with."
                 nameHelp={'The name above the board. Without a name, the page shows "You".'}
-                bot={ENGINE_NAME} ready={page.ready} onside={newGame}>
+                bot={ENGINE_NAME} ready={page.ready} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against {ENGINE_NAME}, the engine, in your browser, with no clock: it searches each move to
       the visits you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}
-      {#if page.unmade}<p class="mb-1 text-sm text-blunder" role="alert">{UNMADE_LINE}</p>{/if}
-      {#if page.notice}<p class="mb-1 text-sm text-blunder" role="alert">{page.notice}</p>{/if}
-      {#if page.abortedId}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
-      {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, ["move", "moves"])}</p>{/if}
-      {#if dropped}<p class="mb-1 text-sm" role="status">This site does not have the network of your last game. You cannot
-        continue that game.</p>{/if}
+      <PracticeNotice {page} place="card" />
     {/snippet}
   </PracticeCard>
 {:else if page.phase === "game"}
@@ -261,7 +231,7 @@
       {:else}
         <h1 class="text-lg font-bold">Practice</h1>
         <!-- A start brought that the rules refused, while the game in progress goes on. -->
-        {#if page.notice}<p class="mt-1 text-xs text-blunder" role="alert">{page.notice}</p>{/if}
+        <PracticeNotice {page} place="game" />
         {#if g}<p class="text-xs text-muted">{botName(g.kept.bot)}{g.mode ? `, ${BOT_WHERE[g.mode]}` : ""}.{g.kept.komi ? ` ${komiLine(g.kept, ENGINE_NAME)}` : ""}</p>{:else}<div class="h-3 mt-1 w-3/4 {BONE}"></div>{/if}
         <p class="min-h-[1.25rem] mt-1 mb-1.5 text-xs text-muted">
           {#if g?.lastTurnMs != null && g.status !== "over"}{ENGINE_NAME}'s last turn took {seconds(g.lastTurnMs)}.{/if}
@@ -278,16 +248,7 @@
             {/each}
           {/snippet}
         </PracticeMoves>
-        {#if g?.status === "over"}
-          <div class="flex flex-wrap gap-2 mt-3">
-            <!-- The Review tab reviews games from the standard start: a set-up start's game opens on the Analysis board. -->
-            {#if g.savedId && g.kept.start}<a class="btn-primary px-3 py-1 rounded text-sm no-underline"
-                href="/analysis#{new URLSearchParams({ record: g.record(), via: 'practice' })}" data-sveltekit-reload>Analyze the game</a>
-            {:else if g.savedId}<a class="btn-primary px-3 py-1 rounded text-sm no-underline" href="/review#game={g.savedId}"
-                data-sveltekit-reload>Review the game</a>{/if}
-            <button type="button" class="text-sm" onclick={() => page.toSettings()}>New game</button>
-          </div>
-        {/if}
+        <GameEnd {page} />
         {#if page.confirming && g}
           <ConfirmEnd what={page.confirming} words={{ resign: `Resign? ${ENGINE_NAME} wins, and the game goes into Your games.`,
                                                        abort: "Abort the game? It goes into Your games, unfinished." }}
@@ -323,17 +284,7 @@
 {/snippet}
 
 {#snippet displaySettings()}
-  <div role="region" aria-label="Display settings" class="flex flex-col flex-1 min-h-0" {@attach intoView}>
-    <div class="flex items-center justify-between mb-1">
-      <h2 class="font-semibold">Display settings</h2>
-      <button class="px-2 py-0.5 text-sm" onclick={() => (settingsOpen = false)}>Done</button>
-    </div>
-    <div class="flex-1 min-h-0 overflow-y-auto pr-1">
-      <ScoreSettings {score} area={false} set={v => Object.assign(score, v)} />
-      <SoundSettings sound={display.sound} moveSound={display.moveSound} volume={display.volume} move="move"
-                     set={v => Object.assign(display, v)} />
-    </div>
-  </div>
+  <PracticeSettings {score} area={false} {display} move="move" onclose={() => (settingsOpen = false)} />
 {/snippet}
 
 <!-- A start brought while a game is in progress: the player chooses, once the rules have checked the start. -->

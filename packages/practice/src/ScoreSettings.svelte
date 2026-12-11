@@ -10,12 +10,14 @@
     score: ScoreDisplay;
     area: boolean; // the game offers the area's lane
     set: (change: Partial<ScoreDisplay>) => void;
+    label?: string; // the bar's name, in a game that counts no points
+    help?: string; // what the bar shows
   }
-  let { score, area, set }: Props = $props();
+  let { score, area, set, label = "Points bar", help = "Each player's share of the points so far." }: Props = $props();
 </script>
 
 <h3 class={SETTINGS_HEAD}>Score</h3>
-<SettingToggle label="Points bar" help="Each player's share of the points so far."
+<SettingToggle {label} {help}
                get={() => score.bar} set={v => set({ bar: v })} />
 {#if score.bar}
   {#if area}

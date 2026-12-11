@@ -614,17 +614,18 @@ edit in the same commit), so their changes still apply.
   files (`fetchEngine`). Each site runs it in its own folder (`npm run engine`) by its `scripts/engine.mjs`, which
   gives the step its record's komi limit. `practice-check.ts`: the engine step's check of the practice modules'
   `minPlayoutsPerThread` (design 24, item 14), of their komi cap against the site's limit (design 24, item 15), and
-  of Practice's CPU form against the one-thread bot (design 24, item 14). `lock-check.ts`: the engine step's checks
-  of the lock, its numbers against the releases' manifests, its files as one release's set (one release of the lock
-  names every file with the lock's entry) and its engine modules from one engine commit (design 03, "The engine's
-  artifacts"). `release-manifests.ts`: the manifests of the lock's releases, which the step reads from its download
-  cache, or downloads once. `nodeRules.ts`: the engine's rules in Node for the sites' engine tests, which answer as a
-  rules worker does. `ownWorker.ts`: a check in a rules worker of its own, which ends after it on every path.
-  `startCheck.ts`: a set-up start's check, with each site's own call of describe and its own words for a refusal. Each
-  site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
-  `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's
-  code is written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the
-  site's `engine.lock.json` and its manifest.
+  of Practice's CPU form against the one-thread bot (design 24, item 14). A site gives the step its game's own words
+  where the bot's refusal of a komi or the rules' word for the first player differs (`GameWords`). `lock-check.ts`: the
+  engine step's checks of the lock, its numbers against the releases' manifests, its files as one release's set (one
+  release of the lock names every file with the lock's entry) and its engine modules from one engine commit (design 03,
+  "The engine's artifacts"). `release-manifests.ts`: the manifests of the lock's releases, which the step reads from
+  its download cache, or downloads once. `nodeRules.ts`: the engine's rules in Node for the sites' engine tests, which
+  answer as a rules worker does. `ownWorker.ts`: a check in a rules worker of its own, which ends after it on every
+  path. `startCheck.ts`: a set-up start's check, with each site's own call of describe and its own words for a refusal.
+  Each site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
+  `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's code is
+  written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the site's
+  `engine.lock.json` and its manifest.
 - `packages/practice/` (`@abstractclass/practice`): `practice.ts` (the practice's shared part, the way in from a
   position too: `practiceHref`, `broughtLine`, `newPractice` and `practiceFrom`, with tests on a game of words),
   `PracticeCard.svelte` (the settings card), `PracticeFrame.svelte` (the game's layout: a square board or one that fills
@@ -634,13 +635,16 @@ edit in the same commit), so their changes still apply.
   `ConfirmEnd.svelte` (Take back, Abort and Resign, and the question before Abort or Resign), `PlayersSkeleton.svelte`
   and `PracticeMoves.svelte` (the row above the board while the bot starts, and the move list's frame),
   `PointsBar.svelte`, `ScoreSettings.svelte` and `scoreDisplay.svelte.ts` (the points bar, its settings and their
-  storage, with `scoreStore` in `practice.ts`), `bot.ts`,
-  `botWorker.ts` and `botMessages.ts` (the page's side of the practice bot and its worker), `botForms.ts` and
-  `botFormsWorker.ts` (the bot's forms, and their worker module with the threaded bot's evaluators), and `practice.css`
-  (the package's Tailwind source). `practice.css` also holds the utility `btn-danger`, the style of a button that ends
-  something for good. `btn-danger` reads the view's `--blunder-fill`. The site package must not read the view's tokens,
-  so `btn-danger` is not in `site.css`. The package's check is `svelte-check`.
-  `apps/hedgeschool/src/lib/practice/hedgefund.ts`: Hedge School's part.
+  storage, with `scoreStore` in `practice.ts`), `PracticeSettings.svelte` and `moveSounds.svelte.ts` (the display
+  settings' panel, and the settings shared with the review, with the sound of a move), `PracticeNotice.svelte` (the
+  lines on a start or a game), `GameEnd.svelte` (the buttons after a game's end), `stored.ts`, `send.ts` and
+  `storedFunction.ts` (the stored game, design 25), `bot.ts`, `botWorker.ts` and `botMessages.ts` (the page's side of
+  the practice bot and its worker), `botForms.ts` and `botFormsWorker.ts` (the bot's forms, and their worker module
+  with the threaded bot's evaluators), and `practice.css` (the package's Tailwind source). `practice.css` also holds
+  the utility `btn-danger`, the style of a button that ends something for good. `btn-danger` reads the view's
+  `--blunder-fill`. The site package must not read the view's tokens, so `btn-danger` is not in `site.css`. The
+  package's check is `svelte-check`. A game with board sizes, a result of its own or another komi gives these parts
+  options (design 24, "Where it is"). `apps/hedgeschool/src/lib/practice/hedgefund.ts`: Hedge School's part.
 - `packages/measure/` (`@abstractclass/measure`): `measure.ts` (the plan and the results block, with its unit tests),
   `device.ts` (the device's facts), `run.svelte.ts` (the run: each pool size, then the GPU part), `MeasurePage.svelte`
   (the page) and `measure.css` (the package's Tailwind source). Each site's `src/routes/lab/measure/+page.svelte`
@@ -658,7 +662,8 @@ and the threaded bot" (2026-11-07), "Cyanotype refuses a set-up start before the
 annotated record from the store" (2026-11-08), "Cyanotype removes earlier engine results, as Hedge School"
 (2026-11-11), "One rule for a draw in the value at the game's end and in Cyanotype's kept result" (2026-11-11),
 "Practice's page parts in packages/practice" (2026-11-11), "The logo's files and the exports' glue in
-packages/" (2026-11-11), "Hedge School's partner code in packages/" (2026-11-13), and "The position check's shared parts
-in packages/engine" (2026-12-11).
+packages/" (2026-11-11), "Hedge School's partner code in packages/" (2026-11-13), "The position check's shared parts in
+packages/engine" (2026-12-11), and "Practice's shared parts for a game with sizes, its own result and a half-unit komi"
+(2026-12-11).
 [decisions/architecture.md](../decisions/architecture.md), "A launch switch in code replaces the approvals"
 (2026-11-06), and "A new feature starts in a package" (2026-11-08).

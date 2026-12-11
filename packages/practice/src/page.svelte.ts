@@ -6,6 +6,7 @@
 // page's text, board and score. Make it as the page's component starts: it starts effects.
 import { onDestroy, untrack } from "svelte";
 import type { Player } from "@abstractclass/analysis/game.ts";
+import type { GameResult } from "@abstractclass/analysis/result.ts";
 import type { EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
@@ -15,18 +16,23 @@ import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
 import type { PracticeGame, PracticeStatus, PracticeStop } from "./game.svelte.ts";
 import { newPractice, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
-         type PracticeFrom, type PracticeOutcome } from "./practice.ts";
+         type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
-/** A site's practice game, as the page uses it. */
-type Game<K extends KeptPractice> = PracticeGame<K, { scores: readonly [number, number] }, { player: Player }, unknown>;
+/** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
+ *  end (PositionInfo.result). */
+type Game<K extends KeptPractice> =
+  PracticeGame<K, { scores: readonly [number, number]; result?: GameResult }, { player: Player }, unknown>;
 
 /** What a site gives its Practice page. */
 export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   game: string; // the game's name in the bot's commands (startBot)
   choices: { load(): PracticeChoices; save(choices: PracticeChoices): void }; // the player's choices (choicesStore)
   kept: { load(): K | null; keep(kept: K | null): void }; // the game in progress (keptStore)
+  rules?: PracticeRules; // what a game with board sizes or its own komi gives. None: one board, the player's head start
   networkName(id: string): string; // a network's name in the events (practiceEvents)
+  boardSize?(kept: K): string; // a game's board size in the events, in a game with several
+  offers?(network: string): boolean; // whether the site still has a kept game's network. None: it has each one
   engine(): EngineSettings; // the engine settings, for the bot's form
   create(kept: K, rules: EngineWorker, bot: PracticeBot): G;
   track(name: string, params?: EventParams): void;
@@ -61,6 +67,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   failed = $state(false);
   // The page could not make the last game: the settings card says so (UNMADE_LINE) until a new game starts.
   unmade = $state(false);
+  // The site no longer has the network of the game in progress, whose bot cannot start: the page let the game go, and
+  // the settings card says so until a new game starts.
+  dropped = $state(false);
   ready = $state(false); // the rules are loaded: a game can start
   confirming = $state<"abort" | "resign" | null>(null); // Abort or Resign, waiting for its confirmation
   abortedId = $state<string | null>(null); // the last game was aborted, and the site keeps it under this id
@@ -98,11 +107,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
   private site: PracticeSite<K, G>;
-  private events: ReturnType<typeof practiceEvents>;
+  private events: ReturnType<typeof practiceEvents<K>>;
 
   constructor(site: PracticeSite<K, G>) {
     this.site = site;
-    this.events = practiceEvents(site.networkName);
+    this.events = practiceEvents(site.networkName, site.boardSize);
     this.choices = site.choices.load();
     $effect(() => {
       if (this.game?.thinkingSince == null) return;
@@ -114,7 +123,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     $effect(() => {
       const g = this.game;
       if (g?.status !== "over") return;
-      untrack(() => this.trackEnd(g, practiceOutcome(g.position!.scores as [number, number], g.human, g.resigned)));
+      untrack(() => {
+        const { scores, result } = g.position!;
+        this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
+      });
     });
     onDestroy(() => { this.game?.end(); this.rules?.terminate(); });
   }
@@ -126,7 +138,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  that another tab ends meanwhile gives way to the card, and the question on a start brought does not ask about
    *  it. */
   async mount(bringing: boolean, manifest: () => Promise<Manifest>, check?: (rules: EngineWorker) => Promise<void>) {
-    const found = this.site.kept.load();
+    let found = this.site.kept.load();
+    if (found && this.site.offers && !this.site.offers(found.bot.network)) {
+      this.site.kept.keep(null);
+      this.dropped = true;
+      found = null;
+    }
     if (found?.moves.length && this.brought) this.replacing = true; // the player chooses: the game in progress, or the start
     this.phase = found && !bringing ? "game" : "settings";
     try {
@@ -186,10 +203,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   newGame(side: "blue" | "red" | "random") {
     this.choices.side = side;
     this.unmade = false;
+    this.dropped = false;
     this.notice = "";
     const chosen = $state.snapshot(this.choices);
     this.site.choices.save(chosen);
-    const kept = newPractice(chosen, this.brought) as K, from = practiceFrom(this.brought);
+    const { rules } = this.site;
+    const kept = newPractice(chosen, this.brought, Math.random, rules) as K, from = practiceFrom(this.brought, rules);
     this.brought = null;
     this.site.kept.keep(kept);
     void this.play(kept, from);

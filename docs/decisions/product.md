@@ -14206,3 +14206,31 @@ from the planning folder's `scripts/site-suite` to CI.
   details. A `beforeAll` that skips makes each case of its group a skip. A `beforeAll` that fails makes the first case
   a failure, and the others did not run. The Windows job's two commands, on a serial group with one made-up socket
   fault and a `test.skip("title", fn)` after it, ended with exit 0 in the first version, and end with exit 1 now.
+
+### Practice's shared parts for a game with sizes, its own result and a half-unit komi (2026-12-11)
+
+Mistak's Practice needs three things that Hedge School's and Cyanotype's do not have: a board size on the card, a result
+that the scores do not decide (a road), and a komi of half a flat that is not a head start (abscls-shfz.18.48). The
+shared parts of Practice now take each as an option, and its default is the behavior of before. Hedge School and
+Cyanotype give none of the options.
+
+- **One object for the sizes and the komi,** `PracticeRules`, which the site makes once. The komi's rule goes by the
+  start and not by a size's name, as the record's limit does (`KomiLimit`): a kept game and a record hold the start.
+- **A size's empty board is a standard start.** The address names it as `size=`, not as `position=`. The page then
+  knows the size and does not count a set-up start. The first of the game's sizes is the card's default.
+- **The stored game's side** has the game's own pair of words. The writer, the type and the check read the same pair, so
+  that they cannot differ. The komi's check gets the record's text, because a stored game names its size only there.
+- **The engine step's check of the practice bot** takes the bot's own words. Tak's bot refuses a komi past its cap with
+  a sentence, not with KataGo's "unacceptable komi". Its rules say `white` for the first player, whom GTP names `b`.
+
+The two sites' pages held the same markup and the same effects in several places. A third page would have copied them
+again, so they moved into the package:
+
+- **`PracticeNotice.svelte`:** the lines on a start or a game, on the card or beside the game. The line on a kept game
+  whose network the site dropped was Cyanotype's alone. Its check is now the page's (`offers`).
+- **`PracticeSettings.svelte` and `moveSounds.svelte.ts`:** the display settings' panel, the settings kept in the
+  browser with their events, and the sound of a new move. Hedge School gives the panel its board's layers.
+- **`GameEnd.svelte`:** the buttons after a game's end.
+
+What stays in each site: its board and its input, the players' cards, the status line's words, and the rows of the move
+list. These differ between the two sites.

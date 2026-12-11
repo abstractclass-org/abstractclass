@@ -1,0 +1,26 @@
+<script lang="ts">
+  // What a Practice page tells the player about a start or a game, in one of two places: on the settings card, or beside
+  // the game in progress. The card gives each line that holds: the page could not make the last game, the page refused
+  // a start brought, the game aborted, the start of the next game, and a kept game whose network the site no longer
+  // has. Beside a game, only the refusal shows, as the game in progress goes on.
+  import { UNMADE_LINE, broughtLine, type Brought, type PracticeRules } from "./practice.ts";
+
+  interface Props {
+    page: { unmade: boolean; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean };
+    place: "card" | "game";
+    words?: [one: string, many: string]; // the game's words for a move, in the line of a start brought
+    rules?: PracticeRules; // a game with board sizes, for the same line
+  }
+  let { page, place, words = ["move", "moves"], rules }: Props = $props();
+</script>
+
+{#if place === "game"}
+  {#if page.notice}<p class="mt-1 text-xs text-blunder" role="alert">{page.notice}</p>{/if}
+{:else}
+  {#if page.unmade}<p class="mb-1 text-sm text-blunder" role="alert">{UNMADE_LINE}</p>{/if}
+  {#if page.notice}<p class="mb-1 text-sm text-blunder" role="alert">{page.notice}</p>{/if}
+  {#if page.abortedId}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
+  {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, rules)}</p>{/if}
+  {#if page.dropped}<p class="mb-1 text-sm" role="status">This site does not have the network of your last game. You cannot
+    continue that game.</p>{/if}
+{/if}

@@ -5,18 +5,19 @@
 // its queue's key, its version and its analytics' link of the games (Hedge School's src/lib/practice/send.ts,
 // Cyanotype's).
 import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
-import { storedDay, type StoredOutcome, type StoredPractice } from "./stored.ts";
+import { BLUE_RED, storedDay, type BlueRed, type StoredOutcome, type StoredPractice } from "./stored.ts";
 import type { KeptPractice } from "./practice.ts";
 import type { BotMode } from "./botMessages.ts";
 
 /** A site's part of the sending. */
-export interface SendingSite {
+export interface SendingSite<Side extends string = BlueRed> {
   outbox: string; // the queue's key in this browser
   stores: boolean; // whether this build stores practice games
   version: string; // the site's version (its commit)
   linksGames(): boolean; // whether the visitor accepts the games' link now (the analytics' choice)
   keptNumber(): string | null; // the browser's random number, when it has one
   forgetNumber(): void;
+  sides?: readonly [Side, Side]; // the players' words in a stored game (StoredRules.sides). None: blue and red
 }
 
 const OUTBOX_MAX = 50; // the games kept waiting: past this, the oldest go
@@ -24,29 +25,31 @@ const API = "/api/practice-games";
 
 /** A site's sending: the stored game, the send through the queue, the queue's flush and the delete of a number's
  *  games. */
-export function practiceSender(site: SendingSite) {
+export function practiceSender<Side extends string = BlueRed>(site: SendingSite<Side>) {
+  type Stored = StoredPractice<Side>;
+  const sides = site.sides ?? (BLUE_RED as readonly string[] as readonly [Side, Side]);
   /** The game as the site stores it: `record` with no name of the player, the result, the player's outcome, and the
    *  browser's number (null without the visitor's consent). Null for a game with no move played against the bot: an
    *  Abort before any move keeps nothing. */
   function storedGame(kept: KeptPractice<BotMode>, record: string, result: string, outcome: StoredOutcome,
-                      browser: string | null): StoredPractice | null {
+                      browser: string | null): Stored | null {
     const brought = kept.brought ?? 0;
     if (kept.moves.length <= brought) return null;
     return {
       version: 1, id: kept.id ?? crypto.randomUUID(), browser, ended: storedDay(new Date()), site: site.version,
       bot: { ...kept.bot, form: kept.form ?? null, builds: kept.builds }, ...(kept.komi ? { komi: kept.komi } : {}),
-      side: kept.human === 0 ? "blue" : "red",
+      side: sides[kept.human],
       outcome, result, record, brought, takebacks: kept.undone ?? [],
       ms: Array.from(kept.moves, (_, i) => kept.ms?.[i] ?? null),
     };
   }
 
-  const readOutbox = () => readLocalJson<StoredPractice[]>(site.outbox) ?? [];
-  const writeOutbox = (games: StoredPractice[]) =>
+  const readOutbox = () => readLocalJson<Stored[]>(site.outbox) ?? [];
+  const writeOutbox = (games: Stored[]) =>
     writeLocal(site.outbox, games.length ? JSON.stringify(games.slice(-OUTBOX_MAX)) : null);
 
   /** Sends a game that ended, through the queue. Nothing in a build that stores no games. */
-  function sendPractice(game: StoredPractice | null) {
+  function sendPractice(game: Stored | null) {
     if (!site.stores || !game) return;
     const box = readOutbox();
     if (!box.some(g => g.id === game.id)) writeOutbox([...box, game]);
@@ -56,7 +59,7 @@ export function practiceSender(site: SendingSite) {
   /** A waiting game as it goes now: with the browser's number only while the visitor accepts the link, as the browser
    *  keeps the choice now (another tab may have changed it), and while the number is still this browser's (its games
    *  not deleted since). Else with no number. */
-  const asNow = (game: StoredPractice): StoredPractice =>
+  const asNow = (game: Stored): Stored =>
     game.browser && site.linksGames() && game.browser === site.keptNumber() ? game : { ...game, browser: null };
 
   let flushing = false;

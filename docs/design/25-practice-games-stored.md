@@ -107,7 +107,10 @@ Lichess and chess.com keep every game played on them:
 
 - **The stored game** (`src/lib/practice/stored.ts`, `StoredPractice`): the fields of item 2, with the game's own
   random id, so that a game sent twice is kept once. The record has no name: the player's side reads "You". The
-  server checks every field (`storedProblem`), and takes 64 KB at most.
+  server checks every field (`storedProblem`), and takes 64 KB at most. The shared check
+  (`packages/practice/src/stored.ts`) takes two options from a game. `sides`: the words for the player's side, for
+  which the default is `blue` and `red`. The browser's writer, the type and the check read the same pair. `komi`: the
+  game's check of the komi, with the record, which names the board's size. Hedge School and Cyanotype give neither.
 - **The server:** a Pages Function, `functions/api/practice-games.ts`, on `/api/practice-games` only
   (`static/_routes.json`, so that the static pages stay free of the Function's requests). POST keeps a game, DELETE
   deletes a browser's games. It reads no game back: the games are read in Cloudflare's dashboard. A deployment with
@@ -167,4 +170,5 @@ Lichess and chess.com keep every game played on them:
 - [decisions/product.md](../decisions/product.md): "Practice games stored" (2026-10-15), "A question before the
   practice games' delete, and the cancelled deletes counted" (2026-10-17), "PostHog in place of Google Analytics"
   (2026-11-09): the banner asks for the games' link only. "The consent card on a phone hides no line" (2026-12-08).
+  "Practice's shared parts for a game with sizes, its own result and a half-unit komi" (2026-12-11).
 - [decisions/architecture.md](../decisions/architecture.md): "The repository's variables name their site" (2026-11-13).
