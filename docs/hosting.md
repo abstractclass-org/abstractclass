@@ -711,7 +711,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
 ## Deploy, check and roll back
 
 - **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
-  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs five jobs at the same
+  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs six jobs at the same
   time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for none, so each
   commit keeps its result. Each job builds the site as production does, with the practice games' storage on:
   - **`test (layout)` and `test (other)`, on Linux:** the two parts of the job `test`, each a job on its own runner with
@@ -724,17 +724,18 @@ a push to `main` that the owner did not say to make. The owner's word to release
     push to get the same result. Cyanotype's engine tests take a large part of `test (other)`'s time: its practice games
     against the bot, and a review of the test game's first three turns with the engine
     (`cyanotype-live-review.spec.ts`). The other tests of its review load a stored review.
-  - **`test-windows (layout)` and `test-windows (other)`, on Windows:** the same two parts, by the same expression, in
-    Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is Segoe UI there) and Windows'
-    drawing of text. Linux does not show these. They change where text wraps or overflows. Each runs only the engine and
-    build steps of `check:all`. On this runner, a page's request for a chunk of the site's code sometimes fails with
-    `net::ERR_NO_BUFFER_SPACE` (Windows' socket buffers), and a case fails. When each failed case's page log shows a
-    fault of the machine's sockets (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job
-    reruns those cases once, on the same builds and previews (`scripts/fault-rerun.mjs`). The rerun also takes the cases
-    that did not run after such a failure in their serial group. It passes only when each of these cases passes. A
-    failure without such a fault, or more than 3 failed cases, gets no rerun. The job's summary names each first failure
-    with its fault, then the rerun's result. The part's artifact then keeps the first run's files in
-    `test-results-first`.
+  - **`test-windows (layout)`, `test-windows (long)` and `test-windows (other)`, on Windows:** the same spec files in
+    three parts: the layout test, the files of the variable `LONG_SPECS` in `tests.yml`, and every other file. Each case
+    runs in one part, and a new spec file goes into `other`. They run in Playwright's own Chromium, with Windows' scroll
+    bars, Windows' fonts (`system-ui` is Segoe UI there) and Windows' drawing of text. Linux does not show these. They
+    change where text wraps or overflows. Each runs only the engine and build steps of `check:all`. On this runner, a
+    page's request for a chunk of the site's code sometimes fails with `net::ERR_NO_BUFFER_SPACE` (Windows' socket
+    buffers), and a case fails. When each failed case's page log shows a fault of the machine's sockets
+    (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job reruns those cases once, on the same
+    builds and previews (`scripts/fault-rerun.mjs`). The rerun also takes the cases that did not run after such a
+    failure in their serial group. It passes only when each of these cases passes. A failure without such a fault, or
+    more than 3 failed cases, gets no rerun. The job's summary names each first failure with its fault, then the rerun's
+    result. The part's artifact then keeps the first run's files in `test-results-first`.
   - **`test-webkit`, on Linux:** the load notice's cases (tests/load-notice.spec.ts) in WebKit, Safari's engine, on
     both sites. It runs only the engine and build steps of `check:all`. Its install of WebKit's system packages
     usually takes under a minute, but it took half an hour on a slow mirror. So it has a job and a time limit of its
@@ -742,8 +743,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
   The sweep loads each page at every width from 360 to 1,920 pixels, with real scroll bars (tests/layout.spec.ts). A
   failed run keeps the failures' screenshots for a week (the run's **Artifacts**: `browser-tests-layout`,
-  `browser-tests-other` and `browser-tests-webkit` for Linux, `browser-tests-windows-layout` and
-  `browser-tests-windows-other` for Windows).
+  `browser-tests-other` and `browser-tests-webkit` for Linux, and `browser-tests-windows-` with the part's name for
+  Windows).
 
   Each job also serves Cyanotype's build (`apps/cyanotype`) on port 4174, beside the site's preview on port 4173, and
   sets `CYANOTYPE_BASE_URL=http://127.0.0.1:4174`. The build is the early access (`VITE_EDITION=early`), as the site's
@@ -762,7 +763,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
   skip without it.
 
   **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and
-  test nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the five jobs when a case skipped itself
+  test nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the six jobs when a case skipped itself
   (`test.skip()` or `test.fixme()`, on the case, on its describe or in its body). The job's log ends with the list of
   these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
   case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that
