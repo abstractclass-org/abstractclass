@@ -711,27 +711,30 @@ a push to `main` that the owner did not say to make. The owner's word to release
 ## Deploy, check and roll back
 
 - **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
-  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs four jobs at the same
+  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs five jobs at the same
   time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for none, so each
   commit keeps its result. Each job builds the site as production does, with the practice games' storage on:
   - **`test (layout)` and `test (other)`, on Linux:** the two parts of the job `test`, each a job on its own runner with
     its own previews. Each runs `npm run check:all` at the root, then a part of the browser tests in Chromium: the
     layout test (tests/layout.spec.ts) in `test (layout)`, and every other spec file in tests/ in `test (other)`. Among
     the others is a Decline in one tab while a practice game is open in another (tests/practice-games.spec.ts). The
-    layout test takes about half of the browser tests' time. A new spec file goes into `test (other)`. `check:all` holds
-    the one list of the checks before the browser tests (`scripts/check-all.mjs`). Run it before a push to get the same
-    result. Cyanotype's engine tests take a large part of `test (other)`'s time: its practice games against the bot, and
-    a review of the test game's first three turns with the engine (`cyanotype-live-review.spec.ts`). The other tests of
-    its review load a stored review.
-  - **`test-windows`, on Windows:** the layout test in Playwright's own Chromium, with Windows' scroll bars, Windows'
-    fonts (`system-ui` is Segoe UI there) and Windows' drawing of text. Linux does not show these. They change where
-    text wraps or overflows. On this runner, a page's request for a chunk of the site's code sometimes fails with
-    `net::ERR_NO_BUFFER_SPACE` (Windows' socket buffers), and a case fails. When each failed case's page log shows
-    a fault of the machine's sockets (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job
-    reruns those cases once, on the same builds and previews (`scripts/fault-rerun.mjs`). It passes only when each of
-    them passes on the rerun. A failure without such a fault, or more than 3 failed cases, gets no rerun. The job's
-    summary names each first failure with its fault, then the rerun's result. The artifact `layout-sweep-windows` then
-    keeps the first run's files in `test-results-first`.
+    layout test takes about half of the browser tests' time. One expression divides the cases: the part `layout` takes
+    those that it matches, and `other` the rest. So each case runs in one part, and a new spec file goes into `other`.
+    `check:all` holds the one list of the checks before the browser tests (`scripts/check-all.mjs`). Run it before a
+    push to get the same result. Cyanotype's engine tests take a large part of `test (other)`'s time: its practice games
+    against the bot, and a review of the test game's first three turns with the engine
+    (`cyanotype-live-review.spec.ts`). The other tests of its review load a stored review.
+  - **`test-windows (layout)` and `test-windows (other)`, on Windows:** the same two parts, by the same expression, in
+    Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is Segoe UI there) and Windows'
+    drawing of text. Linux does not show these. They change where text wraps or overflows. Each runs only the engine and
+    build steps of `check:all`. On this runner, a page's request for a chunk of the site's code sometimes fails with
+    `net::ERR_NO_BUFFER_SPACE` (Windows' socket buffers), and a case fails. When each failed case's page log shows a
+    fault of the machine's sockets (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job
+    reruns those cases once, on the same builds and previews (`scripts/fault-rerun.mjs`). The rerun also takes the cases
+    that did not run after such a failure in their serial group. It passes only when each of these cases passes. A
+    failure without such a fault, or more than 3 failed cases, gets no rerun. The job's summary names each first failure
+    with its fault, then the rerun's result. The part's artifact then keeps the first run's files in
+    `test-results-first`.
   - **`test-webkit`, on Linux:** the load notice's cases (tests/load-notice.spec.ts) in WebKit, Safari's engine, on
     both sites. It runs only the engine and build steps of `check:all`. Its install of WebKit's system packages
     usually takes under a minute, but it took half an hour on a slow mirror. So it has a job and a time limit of its
@@ -739,29 +742,27 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
   The sweep loads each page at every width from 360 to 1,920 pixels, with real scroll bars (tests/layout.spec.ts). A
   failed run keeps the failures' screenshots for a week (the run's **Artifacts**: `browser-tests-layout`,
-  `browser-tests-other` and `browser-tests-webkit` for Linux, `layout-sweep-windows` for Windows).
+  `browser-tests-other` and `browser-tests-webkit` for Linux, `browser-tests-windows-layout` and
+  `browser-tests-windows-other` for Windows).
 
   Each job also serves Cyanotype's build (`apps/cyanotype`) on port 4174, beside the site's preview on port 4173, and
   sets `CYANOTYPE_BASE_URL=http://127.0.0.1:4174`. The build is the early access (`VITE_EDITION=early`), as the site's
   is. It has the engine's release files that `apps/cyanotype/engine.lock.json` pins, so the tests that need them run,
   such as the review of Cyanotype's test game. Each part of the job `test` takes the build and the files that its own
-  `check:all` made (its steps `cyanotype-engine` and `cyanotype-build`). The job `test-webkit` runs these steps of
-  `check:all` too, with its option `--only`. The job `test-windows` gets the files and builds in steps of its own,
-  because `check:all` does not run there. Each job keeps Cyanotype's downloads in a cache, by the lock. Each Cyanotype
-  test that a job runs uses this preview. In CI, `playwright.config.ts` stops the run with a message when
-  `CYANOTYPE_BASE_URL` is missing. Outside CI, the Cyanotype tests skip without it
-  ([working-notes.md](working-notes.md), "The tests on Cyanotype").
+  `check:all` made (its steps `cyanotype-engine` and `cyanotype-build`). The jobs `test-webkit` and `test-windows` run
+  these steps of `check:all` too, with its option `--only`, so every job tests the same builds. Each job keeps
+  Cyanotype's downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview. In CI,
+  `playwright.config.ts` stops the run with a message when `CYANOTYPE_BASE_URL` is missing. Outside CI, the Cyanotype
+  tests skip without it ([working-notes.md](working-notes.md), "The tests on Cyanotype").
 
-  Each job also serves Mistak's build (`apps/mistak`) on port 4175, and sets `MISTAK_BASE_URL=http://127.0.0.1:4175`,
-  in the same way: the early access, from the step `mistak-build` of `check:all` in the jobs `test` and
-  `test-webkit`, and from a step of its own in `test-windows`. It has the engine's release files that
-  `apps/mistak/engine.lock.json` pins, from the step `mistak-engine` of `check:all` in the jobs `test` and
-  `test-webkit`, and from a step of its own in `test-windows`. Each job keeps Mistak's downloads in a cache, by the
-  lock. In CI, `playwright.config.ts` stops the run when `MISTAK_BASE_URL` is missing. Outside CI, the Mistak tests
+  Each job also serves Mistak's build (`apps/mistak`) on port 4175, and sets `MISTAK_BASE_URL=http://127.0.0.1:4175`, in
+  the same way: the early access, from the step `mistak-build` of `check:all`. It has the engine's release files that
+  `apps/mistak/engine.lock.json` pins, from the step `mistak-engine`. Each job keeps Mistak's downloads in a cache, by
+  the lock. In CI, `playwright.config.ts` stops the run when `MISTAK_BASE_URL` is missing. Outside CI, the Mistak tests
   skip without it.
 
   **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and
-  test nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the four jobs when a case skipped itself
+  test nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the five jobs when a case skipped itself
   (`test.skip()` or `test.fixme()`, on the case, on its describe or in its body). The job's log ends with the list of
   these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
   case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that
@@ -771,14 +772,14 @@ a push to `main` that the owner did not say to make. The owner's word to release
   (`scripts/fault-rerun.mjs`) does not run when a case skipped itself, so the skip stays in the result. The reporter
   works only with `CI` set: a short run on a computer, with no address of Cyanotype or Mistak, skips their cases on
   purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A `--reporter`
-  list on a command line replaces the config's list, so it must name `./tests/skip-reporter.ts` too
-  (`scripts/skip-reporter.test.mjs` checks the workflow's list).
+  list on a command line replaces the config's list, and then this check does not run, so the workflow gives none
+  (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE` adds a JSON report to the config's list.
 
   **A run that is red by a `test.only`.** A `test.only` leaves every other case out of the run, and no reporter sees
   those cases. In CI, `forbidOnly` in `playwright.config.ts` fails such a run before its first case, and the log names
   the file and the line. To fix the run, remove the `.only`. On a computer, with no `CI` set, `test.only` works.
 - **The sweep in Edge, as an option,** on this computer, by the owner: it shows Edge's own drawing, with this
-  computer's settings. A plain `npm run test:layout` runs Chromium alone. The project `edge` comes only when the
+  computer's settings. A plain `npm run test:layout` runs no Edge. The project `edge` comes only when the
   environment has `HS_EDGE=1`. In `apps/hedgeschool`, build as production does (`VITE_EDITION=early npm run build`),
   start the preview (`npm run preview -- --host 127.0.0.1 --port 4173`), and run `HS_EDGE=1 npx playwright test
   --project=edge` (about 7 minutes). A worker does not run Edge, because its profile signs in to the owner's Windows

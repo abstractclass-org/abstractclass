@@ -63,11 +63,13 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   through one gate, `scripts/edge.mjs`. The layout test does too. Only the gate gives Edge's program. Without the
   variable, a script refuses Edge with a message that names the variable, and a browser list is Chromium alone by
   default. A new script that starts a browser uses the gate.
-- **The layout test** (`npm run test:layout` in `apps/hedgeschool`) is every spec file of `tests/`, and runs in Chromium
-  alone. A branch runs only the specs that it touches:
+- **The layout test** (`npm run test:layout` in `apps/hedgeschool`) is every spec file of `tests/`. With
+  `--project=chromium` it runs in Chromium alone. Without it, `load-notice.spec.ts` runs in WebKit too, which needs
+  `npx playwright install webkit` once. A branch runs only the specs that it touches:
   `npm run test:layout -- --project=chromium tests/narrow.spec.ts tests/layout.spec.ts:415`. Give `tests/layout.spec.ts`
-  the line of a case. Keep the `tests/`: `layout.spec.ts` alone also matches `review-layout.spec.ts`. CI's Tests runs
-  every spec on the commit that merges, and that run decides the merge.
+  the line of a case. Keep the `tests/`: `layout.spec.ts` alone would also match a file such as
+  `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and that run
+  decides the merge.
 - **The address of the layout test** is by default the owner's preview on port 4173. A worker sets `BASE_URL` to its own
   preview (another port, or a Cloudflare preview). Set it in the job's environment. From Git Bash:
   `BASE_URL=http://127.0.0.1:5216 MSYS_NO_PATHCONV=1 scripts/machine run … --windows -- cmd /c "npx playwright test …"`.
@@ -166,9 +168,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   whose `beforeAll` failed gets the file and its attachment too. A script of the site that does not load leaves a
   page with only the header: the log then names the request. A case that ran without the page log (a spec that took
   Playwright's own `test` by `import()`, or from a helper) fails the run at its end, with its name and the import to
-  use (`tests/page-log-reporter.ts`). A command line's `--reporter` replaces the config's reporters: name the page
-  log's and the skip check's too, as in `--reporter=list,json,./tests/page-log-reporter.ts,./tests/skip-reporter.ts`,
-  or the checks do not run.
+  use (`tests/page-log-reporter.ts`). A command line's `--reporter` replaces the config's reporters, and then this
+  check and the skip check do not run. For a JSON report, set `PLAYWRIGHT_JSON_OUTPUT_FILE` to its file instead: the
+  config adds the JSON reporter to its list.
 - **A case that skips itself** fails a run with `CI` set, and only such a run: [hosting.md](hosting.md), "A run that is
   red by a skip".
 - **The local server and a build:** stop the server before `npm run build`, then start it again. A build under a

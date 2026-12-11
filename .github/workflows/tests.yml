@@ -1,10 +1,9 @@
 # The site's tests on each push to dev (docs/hosting.md, "Deploy, check and roll back"): the type check, the unit tests,
-# and the browser tests in Chromium on Linux (the spec files in tests/, such as the layout sweep and the practice games'
-# consent across tabs), in two parts. Beside them, the layout sweep in Chromium on Windows, and the load notice's cases
-# in WebKit on Linux. On a production build with the practice games' storage on, so that the consent banner shows on
-# every page, and the practice games' test runs. On Windows, a case that the runner's socket fault failed
-# (net::ERR_NO_BUFFER_SPACE) gets one rerun in the same job (scripts/fault-rerun.mjs, the comment of the job
-# test-windows).
+# and the browser tests in Chromium (the spec files in tests/, such as the layout sweep and the practice games' consent
+# across tabs), on Linux and on Windows, in the same two parts on each. Beside them, the load notice's cases in WebKit
+# on Linux. On a production build with the practice games' storage on, so that the consent banner shows on every page,
+# and the practice games' test runs. On Windows, a case that the runner's socket fault failed (net::ERR_NO_BUFFER_SPACE)
+# gets one rerun in the same job (scripts/fault-rerun.mjs, the comment of the job test-windows).
 # Each job also serves Cyanotype's build (CYANOTYPE_BASE_URL), with its engine's release files, for the tests that open
 # a Cyanotype page, and Mistak's build (MISTAK_BASE_URL), for the tests that open a Mistak page. A run with either
 # address empty stops (apps/hedgeschool/playwright.config.ts). A release takes only
@@ -12,7 +11,8 @@
 # commit, and waits for none. The deploy (deploy.yml) runs the check and the unit tests again before each upload, in a
 # group of its own, so deploys stay in order. The sweep in Edge stays an option before a release. The repository is
 # public, so the standard runners cost no minutes. Runs for older commits still use runner time and count toward the
-# limit of concurrent jobs (four jobs for each run).
+# limit of concurrent jobs: 20 on the free plan for all repositories of the organization, Windows jobs included. A run
+# has five jobs, so three runs at the same time take 15. A job over the limit waits until another one ends.
 name: Tests
 
 on:
@@ -55,7 +55,7 @@ jobs:
   # Playwright install up to 9 minutes. So the part "other" takes up to about 44 minutes on a slow runner with a slow
   # install, and "layout" up to about 39. If the live review then stops at its limit, "other" takes up to about 53. A
   # job that reaches its time limit ends as cancelled, without the failures' screenshots, so the limit of 60 keeps that
-  # case a failed test with its report. The Windows job took 22.7 and 22.9 minutes in the same runs. Each limit leaves
+  # case a failed test with its report. Each limit leaves
   # a margin. The load notice's cases in WebKit ran in the part "other" after abscls-o1xw. Its install of WebKit's
   # system packages took 27.8 minutes on a slow mirror, and the part took 51.7. In the next run the install took 36
   # seconds, and the part 32.3 minutes (28.9 of browser tests). The cases run in the job test-webkit now (abscls-xu4u),
@@ -209,9 +209,9 @@ jobs:
           path: apps/hedgeschool/test-results/
           retention-days: 7
 
-  # The layout sweep on Windows, for what Windows changes: the fonts (system-ui is Segoe UI there), their rendering, and
+  # The browser tests on Windows, for what Windows changes: the fonts (system-ui is Segoe UI there), their rendering, and
   # the scroll bars. In Playwright's own Chromium, as on Linux, not in the runner's Edge, whose version changes with the
-  # runner's image.
+  # runner's image. The two parts are the job test's, by the same expression.
   #
   # The limit of 60: the job usually takes 32 to 35 minutes. On a slow runner it took 44.4 (the sweep 40.9, and one
   # rerun of 1.3 for a socket fault), half a minute from the limit of 45 that it had (abscls-jxc5.37). With the largest
@@ -266,12 +266,12 @@ jobs:
       - run: npx playwright install --only-shell chromium
       # Bash, not the default PowerShell, for the commands of the Linux job: the previews in the background, the waits.
       # Cyanotype's preview and CYANOTYPE_BASE_URL, and Mistak's preview and MISTAK_BASE_URL, as on Linux, so that the
-      # layout sweep runs on both sites' pages too, with Windows' fonts and rendering.
+      # tests run on both sites' pages too, with Windows' fonts and rendering.
       #
       # The rerun of a machine fault (abscls-ch8v.1). On this runner, a page's request for a chunk of the site's code
       # sometimes fails with net::ERR_NO_BUFFER_SPACE (Windows' WSAENOBUFS, no socket buffer space). The page then shows
       # "Part of this page did not load", and the case fails. It failed this job in 2 of dev's 9 runs from b9b8d8c7 to
-      # 78ee8aa3, each time one case, which passed on the job's rerun of about 33 minutes. When the sweep fails,
+      # 78ee8aa3, each time one case, which passed on the job's rerun of about 33 minutes. When a part fails,
       # scripts/fault-rerun.mjs reruns the failed cases once (Playwright's --last-failed), in this step, on the same
       # builds and previews, when each of them has a machine fault in its page log. The script's header gives the
       # rule, and its summary goes into the job's summary. It reruns the cases, not the spec file: the sweep is one

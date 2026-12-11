@@ -106,7 +106,7 @@ The move must keep these:
   are `PRODUCT.md`, `DESIGN.md` and `.impeccable/surfaces/`. The job `hub` of `.github/workflows/deploy.yml` deploys
   it.
 - `.github/workflows/deploy.yml` and `tests.yml`: the default working directory is `apps/hedgeschool`. `npm ci` runs
-  at the root, and so does `npm run check:all` in the Linux job of `tests.yml`. The caches, the failures' screenshots
+  at the root, and so does `npm run check:all` in the jobs of `tests.yml`. The caches, the failures' screenshots
   and the hash of `engine.lock.json` name their paths from the root. `docs.yml` runs at the root.
 - `packages/engine/src/fetch-engine.mjs`: finds `onnxruntime-web` by Node's resolution.
 - `.gitignore`: the site's generated folders, under `apps/hedgeschool/`.
