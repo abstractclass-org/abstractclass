@@ -76,6 +76,13 @@ export function checkProblem(check: PositionCheck | null | undefined, lead: stri
   if (!check || check.possible) return null;
   return [lead, ...check.reasons.map(r => r.text)].map(errorSentence).join(" ");
 }
+/** How a notice names a set-up start that no game reaches, by the words before it: "cannot open this position: no game
+ *  can reach it.", "cannot load this link: no game can reach its start.", "cannot open these moves: no game can reach
+ *  their start.". */
+export type Unreached = "it" | "its start" | "their start";
+/** Why no game can reach a set-up start (checkProblem), in the words that each site's notices give after their colon. */
+export const unreached = (check: PositionCheck | null | undefined, what: Unreached): string | null =>
+  checkProblem(check, `no game can reach ${what}`);
 
 export interface ErrorReply { id: string; error: string; field?: string; reasons?: CheckReason[] }
 

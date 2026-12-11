@@ -370,7 +370,9 @@ edit in the same commit), so their changes still apply.
     (`SiteHead.svelte`). It also holds Chromium's switches off the GPU for the browser tests and scripts
     (`chromium.ts`), the theme tokens (`themeTokens.ts`, which both sites' link preview pictures read) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
-    import). The engine's package holds the error text as a sentence's end (`errorSentence`). The review's Export menu
+    import). The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
+    check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`, `startProblem`) and the
+    words for a start that no game reaches (`unreached`). The review's Export menu
     (`exports.ts`) holds the review link's note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's
     exports (`deliverBoardExport`, `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load
@@ -616,7 +618,11 @@ edit in the same commit), so their changes still apply.
   of the lock, its numbers against the releases' manifests, its files as one release's set (one release of the lock
   names every file with the lock's entry) and its engine modules from one engine commit (design 03, "The engine's
   artifacts"). `release-manifests.ts`: the manifests of the lock's releases, which the step reads from its download
-  cache, or downloads once. `protocol.ts`: the protocol that each site's
+  cache, or downloads once. `nodeRules.ts`: the engine's rules in Node for the sites' engine tests, which answer as a
+  rules worker does. `ownWorker.ts`: a check in a rules worker of its own, which ends after it on every path.
+  `startCheck.ts`: a set-up start's check, with each site's own call of describe and its own words for a refusal. Each
+  site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
+  `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's
   code is written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the
   site's `engine.lock.json` and its manifest.
 - `packages/practice/` (`@abstractclass/practice`): `practice.ts` (the practice's shared part, the way in from a
@@ -652,6 +658,7 @@ and the threaded bot" (2026-11-07), "Cyanotype refuses a set-up start before the
 annotated record from the store" (2026-11-08), "Cyanotype removes earlier engine results, as Hedge School"
 (2026-11-11), "One rule for a draw in the value at the game's end and in Cyanotype's kept result" (2026-11-11),
 "Practice's page parts in packages/practice" (2026-11-11), "The logo's files and the exports' glue in
-packages/" (2026-11-11), and "Hedge School's partner code in packages/" (2026-11-13).
+packages/" (2026-11-11), "Hedge School's partner code in packages/" (2026-11-13), and "The position check's shared parts
+in packages/engine" (2026-12-11).
 [decisions/architecture.md](../decisions/architecture.md), "A launch switch in code replaces the approvals"
 (2026-11-06), and "A new feature starts in a package" (2026-11-08).

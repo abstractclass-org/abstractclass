@@ -14024,3 +14024,27 @@ turns of two moves that start at a position with a twin. Two more stored reviews
   results, 0.15 MB).
 - **The last test** now fails also when no stored review reaches a Great by turn or a played twin. CI runs no search for
   it: it reads the stored results.
+
+### The position check's shared parts in packages/engine (2026-12-11)
+
+Each site asks the engine's rules, outside an engine pool, if a record or a set-up start is right. The three sites had
+their own copies of the steps and of the words (abscls-8tl1.80). `packages/engine` now holds them once:
+
+- **`ownWorker.ts` (`inOwnWorker`):** a check in a rules worker of its own, which ends after it on every path, also when
+  the engine does not start. A caller that has the manifest gives it, and the helper does not fetch it again. Each site
+  keeps its own answer for a check that cannot run. Cyanotype and Mistak refuse with the helper's words. Hedge School
+  looks at the manifest first: with no engine module, it lets the record through, and its review checks the game later.
+- **`unreached` in `protocol.ts`:** "no game can reach it", "its start" or "their start", then the engine's reasons.
+- **`startCheck.ts`:** `startChecked` (the engine's refusal or its description) and `startProblem` (the refusal, else
+  the words for a start that no game reaches). Each site gives its own call of describe and its own words for a
+  refusal. Hedge School's Practice uses `startProblem` too.
+- **A reply without its check** is an error on Cyanotype and Mistak (`checkGiven`). Hedge School lets such a start
+  through, as before.
+- **`nodeRules.ts`:** the engine's rules in Node for the engine tests of Cyanotype and Mistak.
+- **`rulesBy` stays in each site.** Cyanotype's changes the notation of the start and of the moves (`enginePosition`,
+  `positionQuery`) and gives the check alone. Mistak's gives its query through as it is, with the whole description.
+
+One text changes. On Hedge School's Analysis page, the notice for a start that no game reaches had a sentence with a
+capital after its colon: "cannot import this position: No game can reach this position." It now goes on with the shared
+words: "cannot import this position: no game can reach it." For a record: "cannot import this record: no game can reach
+its start." The Import shows the problem alone, so it keeps "No game can reach this position."

@@ -2,9 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
-import type { Timed } from "@abstractclass/engine/channel.ts";
-import type { DescribeGameReply, PositionQuery } from "@abstractclass/engine/protocol.ts";
+import { hasEngine } from "@abstractclass/engine/node-engine.mjs";
 import { sitePosition } from "../board/described.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../board/hex.ts";
 import { moveText } from "../game/notation.ts";
@@ -13,7 +11,8 @@ import { parseRecord, writeRecord } from "../game/record.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { practiceTurns } from "@abstractclass/practice/practice.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { engineProblem, recordProblem, rulesBy, startChecked, startProblem, type Rules } from "./recordCheck.ts";
+import { nodeRules } from "./nodeRules.ts";
+import { engineProblem, recordProblem, startChecked, startProblem } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts), which the import page and the Analysis board make before
 // they open a record: on the review's test game (fixtures/stampduty.txt, StampDuty against itself), on that game
@@ -112,21 +111,6 @@ test("a start alone: the engine's refusal, or whether a game can reach it, with 
  *  turn is one player's moves in a row, and a record that starts after a turn's first move starts with its second. */
 const turnsOf = (from: number, to: number) =>
   practiceTurns(Array.from({ length: to - from }, (_, i) => moverOf(from + i).player), turnFromCount(from));
-
-/** The site's rules (rulesBy) on the engine in Node, which answers as the rules worker does: an error reply refuses
- *  (channel.ts). */
-async function nodeRules(): Promise<Rules> {
-  const { call } = await nodeEngine(app);
-  const send = async <T>(request: object): Promise<Timed<T>> => {
-    const reply = call(request);
-    if (reply.error) throw new EngineError(reply);
-    return { reply, ms: 0, memory: 0 };
-  };
-  return rulesBy({
-    describe: <D>(q: PositionQuery) => send<D>({ id: "d", action: "describe", ...q }),
-    describeGame: <F>(q: PositionQuery, from = 0) => send<DescribeGameReply<F>>({ id: "g", action: "describe_game", ...q, from }),
-  });
-}
 
 test("an engine's refusal shows its words, with the players' names and no field's name", () => {
   const refusal = new EngineError({ id: "d", error: "player 1's blueprints hold 20 cells, not 21", field: "position" });

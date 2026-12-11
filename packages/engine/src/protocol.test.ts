@@ -2,11 +2,11 @@
 // takes a later 0.6.x, and a site written for 0.8.0, whose position check (Blueprints' build) refuses an analysis of a
 // position that no game reaches, takes a later 0.8.x. Before 1.0 a breaking change takes the next minor version, and a
 // compatible one the next patch (the engine repository's design 04, "Versioning"). Also the words of the position
-// check that both sites show (checkProblem). Run: npm test.
+// check that the sites show (checkProblem, unreached). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkVersion } from "./client.ts";
-import { checkProblem, ROOT_VIEWS_PROTOCOL, speaksProtocol } from "./protocol.ts";
+import { checkProblem, ROOT_VIEWS_PROTOCOL, speaksProtocol, unreached } from "./protocol.ts";
 
 test("the site takes 0.6.1 and every later 0.6.x", () => {
   for (const v of ["0.6.1", "0.6.2", "0.6.10"]) assert.equal(speaksProtocol(v), true, v);
@@ -35,4 +35,12 @@ test("a position that no game reaches: the site's lead, then each reason in the 
   const reasons = [{ code: "start", text: "No move has been played." }, { code: "touch", text: "Two cells touch" }];
   assert.equal(checkProblem({ possible: false, reasons }, "no game can reach it"),
                "no game can reach it. No move has been played. Two cells touch.");
+});
+
+test("a start that no game reaches: the words that the three sites share, by what the notice names", () => {
+  const check = { possible: false, reasons: [{ code: "touch", text: "Two cells touch" }] };
+  assert.equal(unreached(check, "it"), "no game can reach it. Two cells touch.");
+  assert.equal(unreached(check, "its start"), "no game can reach its start. Two cells touch.");
+  assert.equal(unreached(check, "their start"), "no game can reach their start. Two cells touch.");
+  assert.equal(unreached({ possible: true, reasons: [] }, "it"), null);
 });

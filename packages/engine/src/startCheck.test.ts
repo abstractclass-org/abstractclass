@@ -1,0 +1,32 @@
+// Checks a set-up start's check by the engine's rules (startChecked, startProblem): the engine's refusal comes first, in
+// the site's words, then whether a game can reach the start, in the words that all the sites share. Run: npm test.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkGiven, startChecked, startProblem } from "./startCheck.ts";
+
+const REACHED = { player: "b", check: { possible: true, reasons: [] } };
+const UNREACHED = { player: "b", check: { possible: false, reasons: [{ code: "start", text: "No move has been played" }] } };
+const refusal = (e: unknown) => `the engine says: ${(e as Error).message}`;
+const unread = async (): Promise<typeof REACHED> => { throw new Error("the board has 2 rows"); };
+
+test("a start that the engine reads gives its description, also when no game can reach it", async () => {
+  assert.deepEqual(await startChecked(async () => REACHED, refusal), { refused: null, reply: REACHED });
+  assert.deepEqual(await startChecked(async () => UNREACHED, refusal), { refused: null, reply: UNREACHED });
+});
+
+test("a start that the engine cannot read gives its refusal in the site's words", async () => {
+  assert.deepEqual(await startChecked(unread, refusal), { refused: "the engine says: the board has 2 rows", reply: null });
+  assert.equal(await startProblem(unread, refusal, "it"), "the engine says: the board has 2 rows");
+});
+
+test("a start's problem: none when a game can reach it, else the shared words and the engine's reasons", async () => {
+  assert.equal(await startProblem(async () => REACHED, refusal, "it"), null);
+  assert.equal(await startProblem(async () => UNREACHED, refusal, "it"), "no game can reach it. No move has been played.");
+  assert.equal(await startProblem(async () => UNREACHED, refusal, "its start"),
+               "no game can reach its start. No move has been played.");
+});
+
+test("a description without its check is an error for a site that needs the check", () => {
+  assert.equal(checkGiven(UNREACHED.check), UNREACHED.check);
+  assert.throws(() => checkGiven(undefined), { message: "the engine did not check if a game can reach the position" });
+});

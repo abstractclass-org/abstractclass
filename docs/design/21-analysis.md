@@ -148,9 +148,11 @@ engine does by itself.
    - **The Import takes a position and moves apart,** as Lichess's board takes a FEN and a PGN: a position field
      (empty for the standard start) and the moves from it. With both, the record's own `Position` tag must be the same
      or absent.
-   - **A start that no game reaches does not open** (protocol 0.5's check, as the board editor's): the Import and the
-     board's notice say "No game can reach this position.", then each of the engine's reasons as a sentence of its
-     own (`checkProblem` in `packages/engine/src/protocol.ts`, with Hedge School's words in `src/lib/game/check.ts`).
+   - **A start that no game reaches does not open** (protocol 0.5's check, as the board editor's). The board's notice
+     goes on after its colon with the words that the three sites share: "cannot import this position: no game can reach
+     it." for a position, and "cannot import this record: no game can reach its start." for a record (`unreached` in
+     `packages/engine/src/protocol.ts`). The Import shows the problem alone, so it says "No game can reach this
+     position." (`src/lib/game/check.ts`). Each of the engine's reasons follows, as a sentence of its own.
 10. **The board editor** (`/editor`, Lichess's board editor):
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.

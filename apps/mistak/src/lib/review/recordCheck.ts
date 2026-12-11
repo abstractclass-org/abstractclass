@@ -8,9 +8,11 @@
 // The end of the game: when the rules end it, their result counts, as on Hedge School and Cyanotype, and the record's
 // `Result` tag does not refuse the record (Checked.outcome). The shared reader already refuses a `Result` tag that
 // differs from the result after the moves.
-import { EngineError, EngineWorker, loadManifest } from "@abstractclass/engine/client.ts";
+import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
-import { checkProblem, type PositionCheck } from "@abstractclass/engine/protocol.ts";
+import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
+import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
+import * as shared from "@abstractclass/engine/startCheck.ts";
 import type { DescribeReply, GamePosition, Outcome, TakQuery, TakReason } from "#lib/board/described.ts";
 import { moveLabel, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
 import { setUpStart } from "#lib/game/tps.ts";
@@ -31,12 +33,6 @@ export const rulesBy = (rules: Pick<EngineWorker, "describe" | "describeGame">):
  *  in flats, a multiple of half a flat, as the engine takes it (Takumi's protocol, readKomi). */
 export const takQuery = (start: string | undefined, size: number, moves: string[], komi = 0): TakQuery =>
   ({ ...(start ? { position: start } : { size }), moves, ...(komi ? { komi } : {}) });
-
-/** The words before the engine's reasons when no game can reach a set-up start (checkProblem), by the words before
- *  them, as on Cyanotype: "cannot open this position: no game can reach it.". */
-export type Unreached = "it" | "its start" | "their start";
-const unreached = (check: PositionCheck | null | undefined, what: Unreached) =>
-  checkProblem(check, `no game can reach ${what}`);
 
 /** An engine's refusal as a page shows it: the engine's words, then its other reasons, each a sentence (a position
  *  that the engine cannot hold has its first reason as its words). A refused move names the record's move (`label`, by
@@ -79,52 +75,34 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
 }
 
 /** The engine's answer on a set-up start: its refusal, or its description with its check. */
-export type StartChecked = { refused: string; reply: null } | { refused: null; reply: DescribeReply };
+export type StartChecked = shared.StartChecked<DescribeReply>;
+/** The engine's description of a set-up start, always with its check. */
+const describeStart = (rules: Rules, start: string) => async (): Promise<DescribeReply> => {
+  const reply = await rules.describe({ position: start, moves: [] });
+  shared.checkGiven(reply.check);
+  return reply;
+};
 /** A start by the engine's rules, as the lab board shows it: the engine's refusal when it cannot read the start (its
  *  size, its stacks, its reserves), else its description, with the check whether a game can reach it and the squares
  *  of each reason. */
-export async function startChecked(rules: Rules, start: string): Promise<StartChecked> {
-  try {
-    const reply = await rules.describe({ position: start, moves: [] });
-    if (!reply.check) throw new Error("the engine did not check if a game can reach the position");
-    return { refused: null, reply };
-  } catch (e) {
-    return { refused: engineProblem(e), reply: null };
-  }
-}
+export const startChecked = (rules: Rules, start: string): Promise<StartChecked> =>
+  shared.startChecked(describeStart(rules, start), engineProblem);
 
 /** What is wrong with a set-up start by the engine's rules, or null. */
-export async function startProblem(rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> {
-  const { refused, reply } = await startChecked(rules, start);
-  return refused ?? unreached(reply.check, what);
-}
+export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
+  shared.startProblem(describeStart(rules, start), engineProblem, what);
 
-/** A check in a rules worker of its own, which ends after it, for a page with no engine pool (the import page), as
- *  Cyanotype's inOwnWorker. `failed` gives the check's answer when the check cannot run. A site with no engine files
- *  cannot check, so it refuses. */
-async function inOwnWorker<T>(check: (rules: Rules) => Promise<T>, failed: (problem: string) => T): Promise<T> {
-  let rules: EngineWorker | null = null;
-  try {
-    const manifest = await loadManifest();
-    if (!manifest) return failed("this site has no engine files");
-    rules = new EngineWorker();
-    await rules.init(manifest);
-    return await check(rulesBy(rules));
-  } catch (e) {
-    return failed(errorText(e));
-  } finally {
-    rules?.terminate();
-  }
-}
+// The checks in a rules worker of their own (inOwnWorker), for a page with no engine pool. A site with no engine files
+// cannot check, so it refuses.
 
 /** A record's check (recordChecked) in a rules worker of its own. */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(r, record, what), refusal);
+  inOwnWorker(r => recordChecked(rulesBy(r), record, what), refusal);
 
 /** What is wrong with a set-up start (startProblem) by the rules of a worker of its own: the Analysis board's Import
  *  checks a position before the page loads again with it. */
 export const checkStart = (start: string): Promise<string | null> =>
-  inOwnWorker(r => startProblem(r, start, "it"), problem => problem);
+  inOwnWorker(r => startProblem(rulesBy(r), start, "it"), problem => problem);
 
 /** The end of a checked game as the page shows it: the rules' result when the rules end the game, else the record's.
  *  `differs` is the record's own result when the rules give another: the page names both. */

@@ -42,6 +42,7 @@
   import { givenStartProblem } from "@abstractclass/record/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
   import { checkMoves, checkPosition } from "#lib/game/check.ts";
+  import type { Unreached } from "@abstractclass/engine/protocol.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
   import { keptBoardNotice, keptShipped } from "@abstractclass/analysis/kept.ts";
@@ -149,8 +150,8 @@
     const loaded: LoadSource | undefined = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
     let brought: { board: KeptBoard; at: number };
     try {
-      brought = record !== null ? await recordBoard(record, p.get("at"), position)
-        : position !== null ? await positionBoard(position)
+      brought = record !== null ? await recordBoard(record, p.get("at"), position, "its start")
+        : position !== null ? await positionBoard(position, "it")
         : readBoardLink(p.get("packed") ?? "", p.get("at"));
     } catch (e) {
       if (brings) {
@@ -180,8 +181,10 @@
   /** A record brought to the board: checked as an import is (its variant, its start, then its moves by the engine's
    *  rules), and its line becomes the main line. `position` is its start when given apart, as the Import's position
    *  field gives it: the record's `Position` tag then must be the same or absent. A record without moves is refused by
-   *  its reader. */
-  async function recordBoard(text: string, at: string | null, position: string | null = null): Promise<{ board: KeptBoard; at: number }> {
+   *  its reader. `what` names a start that no game reaches after the notice's colon (check.ts). The Import, which shows
+   *  the problem alone, gives none. */
+  async function recordBoard(text: string, at: string | null, position: string | null = null,
+                             what?: Unreached): Promise<{ board: KeptBoard; at: number }> {
     let record: ReturnType<typeof parseRecord>;
     try { record = parseRecord(withStart(text, position)); } catch (e) { throw new RecordProblem(errorText(e), "record"); }
     const mismatch = givenStartProblem(record.tags, position, setUpStart);
@@ -189,15 +192,15 @@
     if (position) record = { ...record, tags: { ...record.tags, Position: position } };
     const variant = variantProblem(record, "analysis");
     if (variant) throw new RecordProblem(variant, "rejected");
-    const { problem } = await checkMoves(record);
+    const { problem } = await checkMoves(record, undefined, what);
     if (problem) throw new RecordProblem(problem, "rejected");
     return { board: boardOfRecord(record), at: linkAt(at) };
   }
   /** A position brought to the board, with no moves: the engine checks that it could occur (design 21). The standard
-   *  start is no set-up start. */
-  async function positionBoard(position: string): Promise<{ board: KeptBoard; at: number }> {
+   *  start is no set-up start. `what` as recordBoard's. */
+  async function positionBoard(position: string, what?: Unreached): Promise<{ board: KeptBoard; at: number }> {
     const start = setUpStart(position);
-    const problem = start ? await checkPosition(start) : null;
+    const problem = start ? await checkPosition(start, what) : null;
     if (problem) throw new RecordProblem(problem, "rejected");
     return { board: { version: 2, main: [], nodes: [], ...(start ? { start } : {}) }, at: 0 };
   }
