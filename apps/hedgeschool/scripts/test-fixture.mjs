@@ -31,7 +31,7 @@
 import { availableParallelism } from "node:os";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 
 const NETWORK = "b10c128-s66625408-d13350730", VISITS = 512, BOT_VISITS = { b: 1, r: 128 }, SEED = 7;
@@ -51,7 +51,7 @@ if (!isMainThread) {
     parentPort.postMessage({ moves, reply });
   }
 } else {
-  const { nodeEngine } = await import("@abstractclass/engine/node-engine.mjs");
+  const { nodeEngine, nodePracticeBot } = await import("@abstractclass/engine/node-engine.mjs");
   const { edgeName } = await import("../src/lib/engine/notation.ts");
   const { toAnalysis: analysisOf } = await import("@abstractclass/analysis/reply.ts");
   const { analysisKey } = await import("@abstractclass/analysis/cache.ts");
@@ -66,9 +66,7 @@ if (!isMainThread) {
   const model = manifest.artifacts.find(a => a.kind === "model" && a.id === NETWORK);
 
   // The game: the practice bot on both sides, as scripts/home-replay.mjs's games were played by bots.
-  const lib = await import(pathToFileURL(join(root, "static", manifest.artifacts.find(a => a.kind === "practice-library").url)).href);
-  const bot = await lib.createPracticeBot(await WebAssembly.compile(readFileSync(join(root, "static", manifest.artifacts.find(a => a.kind === "practice-module").url))));
-  bot.setModel(readFileSync(join(root, "static", model.url)));
+  const { bot } = await nodePracticeBot(root, manifest, { model });
   const gtp = line => { const r = bot.command(line); if (!r.startsWith("=")) throw new Error(`${line}: ${r}`); return r.slice(1).trim(); };
   gtp(`enclosure-start ${SEED}`);
   const moves = [];

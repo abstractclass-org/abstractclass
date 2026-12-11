@@ -4,7 +4,7 @@
 // new tree (`clear_board`, then the game's moves), with a new bot for each setting. The threaded bot runs on its CPU
 // evaluator (cpu_evaluator.mjs, in worker_threads), set up as the site's worker sets it up
 // (packages/practice/src/botWorker.ts and botFormsWorker.ts). Node runs it with no flag when it has
-// JSPI (Node 25 and later).
+// JSPI: Node 24.21, which CI runs, has it.
 //
 //   node scripts/measure/practice-visits.mjs positions OUT.json [--games 3] [--network ID]
 //       The positions: every 8th edge count of the stored reviews' games (tests/fixtures/*-review.json) and of games
@@ -19,10 +19,8 @@
 // It reads the engine from static/engine (`npm run engine` first). The network is HedgeFund 0.2 Lite unless --network.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
 import { modelOf } from "@abstractclass/engine/client.ts";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeCpuEvaluator, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { parseRecord } from "../../src/lib/game/record.ts";
 import { botCommands, gtpAnswer } from "../../src/lib/practice/hedgefund.ts";
@@ -41,15 +39,9 @@ if (!["positions", "measure"].includes(command) || !file)
                   + "measure POSITIONS.json [--threads T,..] [--visits V,..] [--workers W] [--network ID]");
 
 const { manifest, call } = await nodeEngine(".");
-const kind = (k, name) => manifest.artifacts.find(a => a.kind === k && (!name || a.url.endsWith(`/${name}`)));
 const network = modelOf(manifest, arg("network", "b10c128-s89066368-d17827487"));
 if (!network) throw new Error("static/engine has no such network");
-const staticPath = a => join("static", a.url);
-const model = readFileSync(staticPath(network));
-const compileKind = k => WebAssembly.compile(readFileSync(staticPath(kind(k))));
-const importKind = (k, name) => import(pathToFileURL(staticPath(kind(k, name))).href);
 const gtp = side => (side === "b" ? "b" : "w");
-const lib = await importKind("practice-library");
 
 if (command === "positions") {
   const games = [];
@@ -58,8 +50,7 @@ if (command === "positions") {
     const j = JSON.parse(readFileSync(join(fixtures, f), "utf8"));
     if (j.format === "hedge-school-review") games.push({ source: f, moves: parseRecord(j.record).moves });
   }
-  const one = await lib.createPracticeBot(await compileKind("practice-module"));
-  one.setModel(model);
+  const { bot: one } = await nodePracticeBot(".", manifest, { model: network });
   gtpAnswer(one.command(`enclosure-start ${SEED}`));
   for (const line of botCommands({ network: network.id, ...SELF_PLAY })) gtpAnswer(one.command(line));
   for (let game = 1; game <= Number(arg("games", "3")); game++) {
@@ -89,10 +80,6 @@ if (command === "positions") {
 
 const positions = JSON.parse(readFileSync(file, "utf8"));
 const workers = Number(arg("workers", "2"));
-const threadedModule = await compileKind("practice-threaded-module");
-const evaluatorModule = await compileKind("practice-evaluator");
-const evaluatorLib = await importKind("cpu-evaluator-library", "cpu_evaluator.mjs");
-const workerUrl = pathToFileURL(staticPath(kind("cpu-evaluator-library", "cpu_eval_worker.mjs")));
 const sum = xs => xs.reduce((a, b) => a + b, 0);
 const mean = xs => sum(xs) / xs.length;
 const stats = xs => {
@@ -103,11 +90,9 @@ const stats = xs => {
 
 for (const threads of list(arg("threads", "1,4,8,16"))) {
   // The evaluator keeps no evaluations between batches: each setting's new bot starts with an empty cache.
-  const evaluator = await evaluatorLib.createCpuEvaluator(evaluatorModule, model,
-    { workers, maxRows: threads, makeWorker: () => new Worker(workerUrl) });
+  const evaluator = await nodeCpuEvaluator(".", manifest, { model: network, workers, maxRows: threads });
   for (const visits of list(arg("visits", "1,2,4,8,16,32,64,128"))) {
-    const bot = await lib.createBatchedPracticeBot(threadedModule, evaluator, { maxBatch: threads });
-    await bot.setModel(model);
+    const { bot } = await nodePracticeBot(".", manifest, { model: network, maxBatch: threads, evaluator });
     gtpAnswer(await bot.command(`enclosure-start ${SEED} ${threads}`));
     for (const line of botCommands({ network: network.id, visits, variety: "low" })) gtpAnswer(await bot.command(line));
     const minPlayouts = JSON.parse(gtpAnswer(await bot.command("kata-get-params"))).minPlayoutsPerThread;

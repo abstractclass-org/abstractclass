@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { bytesOf } from "./artifacts.ts";
-import { checked } from "./client.ts";
+import { checked, fileOf, type Artifact, type Manifest } from "./client.ts";
 
 const FILE = new TextEncoder().encode("a network's bytes");
 const SHA = createHash("sha256").update(FILE).digest("hex");
@@ -35,4 +35,15 @@ test("a network whose SHA-256 is not the manifest's reaches no worker, and the n
   const again = serve(FILE);
   assert.deepEqual(await bytesOf(await checked(a)), FILE);
   assert.equal(again.fetches, 1);
+});
+
+test("the file of a kind, and of a name where the kind has several, comes from the manifest", () => {
+  const at = (kind: string, url: string) => ({ kind, url, id: url }) as unknown as Artifact;
+  const manifest: Manifest = { artifacts: [at("module", "/engine/a/module.wasm"), at("cpu-evaluator-library", "/engine/l/cpu_evaluator.mjs"),
+                                           at("cpu-evaluator-library", "/engine/l/cpu_eval_worker.mjs")] };
+  assert.equal(fileOf(manifest, "module")?.url, "/engine/a/module.wasm");
+  assert.equal(fileOf(manifest, "cpu-evaluator-library")?.url, "/engine/l/cpu_evaluator.mjs");
+  assert.equal(fileOf(manifest, "cpu-evaluator-library", "cpu_eval_worker.mjs")?.url, "/engine/l/cpu_eval_worker.mjs");
+  assert.equal(fileOf(manifest, "cpu-evaluator-library", "worker.mjs"), undefined); // a name is a whole file name
+  assert.equal(fileOf(manifest, "model"), undefined);
 });

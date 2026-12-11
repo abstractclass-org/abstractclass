@@ -20,13 +20,12 @@
 //       [--games 3] [--seed 1] [--workers 2]
 //
 // The CPU only: the bots and the rules run in Node from the site's static/engine. The threaded bot needs JSPI, which
-// Node has with no flag from Node 25.
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
-import { hasJspi, sizesOption } from "@abstractclass/engine/library.ts";
+// Node 24.21 (CI's) has with no flag.
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fileOf } from "@abstractclass/engine/client.ts";
+import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
+import { hasJspi } from "@abstractclass/engine/library.ts";
 import { gtpAnswer, gtpColor } from "@abstractclass/practice/practice.ts";
 import { botCommands } from "../src/lib/practice/stampduty.ts";
 
@@ -40,19 +39,10 @@ const WORKERS = Number(option("workers", "2"));
 const POSITION_STEP = 8; // the move counts between two positions, as Hedge School's measurement took them
 
 if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
-if (!hasJspi()) throw new Error("this Node has no JSPI, which the threaded bot needs (Node 25 and later)");
+if (!hasJspi()) throw new Error("this Node has no JSPI, which the threaded bot needs (Node 24.21 has it)");
 const { manifest, call } = await nodeEngine(app);
-/** @param {string} kind @param {string} [name] the file's name, where the kind has several */
-const artifact = (kind, name) => {
-  const a = manifest.artifacts.find((/** @type {{ kind: string, url: string }} */ x) => x.kind === kind && (!name || x.url.endsWith(`/${name}`)));
-  if (!a) throw new Error(`static/engine/manifest.json has no ${kind} ${name ?? ""}`);
-  return a;
-};
-const path = (/** @type {string} */ kind, /** @type {string} */ name = "") => join(app, "static", artifact(kind, name).url);
-const network = artifact("model");
-const model = readFileSync(path("model"));
-const library = await import(pathToFileURL(path("practice-library")).href);
-const compile = (/** @type {string} */ kind) => WebAssembly.compile(readFileSync(path(kind)));
+const network = fileOf(manifest, "model");
+if (!network) throw new Error("static/engine/manifest.json has no model");
 /** The GTP colour of the engine's mover (`b` or `r`). @param {string} mover */
 const gtp = mover => gtpColor(mover === "b" ? 0 : 1);
 /** A form's search threads and rows: `0` is the one-thread bot, `T` T threads and T rows, `T:R` T threads and R rows. */
@@ -69,32 +59,19 @@ const formName = (/** @type {string} */ form) => {
  *  rows that the threaded bot has evaluated so far (null for the one-thread bot). */
 async function startBot(/** @type {string} */ form, /** @type {import("@abstractclass/practice/practice.ts").BotSettings} */ bot) {
   const { threads, rows } = formOf(form);
-  /** @type {{ command(line: string): string | Promise<string>, stats?(): { positions: number } }} */
-  let made;
-  /** @type {{ release(): void } | null} */
-  let evaluator = null;
-  if (threads === 0) {
-    const one = await library.createPracticeBot(await compile("practice-module"));
-    one.setModel(model);
-    made = one;
-  } else {
-    const pool = await import(pathToFileURL(path("cpu-evaluator-library", "cpu_evaluator.mjs")).href);
-    const workerUrl = pathToFileURL(path("cpu-evaluator-library", "cpu_eval_worker.mjs"));
-    const max = artifact("practice-evaluator").maxThreads ?? Infinity;
+  if (threads > 0) {
+    const max = fileOf(manifest, "practice-evaluator")?.maxThreads ?? Infinity;
     if (threads > max) throw new Error(`${threads} threads: the evaluator takes at most ${max}`);
-    evaluator = await pool.createCpuEvaluator(await compile("practice-evaluator"), model,
-      { workers: WORKERS, maxRows: rows, makeWorker: () => new Worker(workerUrl), ...sizesOption(manifest) });
-    const threaded = await library.createBatchedPracticeBot(await compile("practice-threaded-module"), evaluator, { maxBatch: rows });
-    await threaded.setModel(model);
-    made = threaded;
   }
+  const { bot: made, release } = await nodePracticeBot(app, manifest,
+    threads === 0 ? { model: network } : { model: network, maxBatch: rows, workers: WORKERS });
   const command = async (/** @type {string} */ line) => {
     try { return gtpAnswer(await made.command(line)); }
     catch (e) { throw new Error(`${line}: ${e instanceof Error ? e.message : e}`); }
   };
   await command(threads === 0 ? `blueprints-start ${SEED}` : `blueprints-start ${SEED} ${threads}`);
   for (const line of botCommands(bot)) await command(line);
-  return { command, rows: () => made.stats?.().positions ?? null, release: () => evaluator?.release() };
+  return { command, rows: () => made.stats?.().positions ?? null, release };
 }
 
 /** A move of the bot on the position after `moves`, which must be legal there. */

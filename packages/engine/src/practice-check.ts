@@ -34,11 +34,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
-import type { Artifact, ArtifactKind, Manifest } from "./client.ts";
+import { fileOf, type Artifact, type Manifest } from "./client.ts";
 import { errorText } from "./errors.ts";
-import { sizesOption, type CpuEvaluatorLibrary, type NetworkSizes, type PracticeLibrary } from "./library.ts";
+import { gtpText } from "./gtp.ts";
+import type { Batch, CpuEvaluator, NetworkSizes, Outputs, PracticeLibrary } from "./library.ts";
+import { nodeCpuEvaluator, nodePracticeBot } from "./node-engine.mjs";
 import { positionQuery } from "./protocol.ts";
+
+export type { Batch, Outputs };
 
 const MIN_PLAYOUTS_PER_THREAD = 8;
 
@@ -52,8 +55,7 @@ const KOMI_REFUSAL = /^unacceptable komi$/;
 
 /** A GTP reply's text: `= TEXT` gives TEXT. Else an error that names the command and gives the reply. */
 function answer(command: string, reply: string): string {
-  if (!reply.startsWith("=")) throw new Error(`${command} gave ${reply.trim()}`);
-  return reply.slice(1).trim();
+  return gtpText(reply, r => new Error(`${command} gave ${r.trim()}`));
 }
 
 /** Checks a practice module's reply to kata-get-params. An error when the reply is a refusal, and an error with the
@@ -110,16 +112,20 @@ function startCommand(reply: string): string {
   return start;
 }
 
-/** The practice library and the smallest network of a site's static/engine, with `read`, which reads a file of it, and
- *  `url`, its file URL. */
-async function practiceFiles(root: string, manifest: Manifest) {
-  const ofKind = (kind: ArtifactKind) => manifest.artifacts.filter(a => a.kind === kind);
-  const read = (a: Artifact) => readFileSync(join(root, "static", a.url));
-  const url = (a: Artifact) => pathToFileURL(join(root, "static", a.url));
-  const [library] = ofKind("practice-library"), [model] = ofKind("model").sort((a, b) => a.bytes - b.bytes);
+/** The practice library and the smallest network of a site's static/engine. An error when it has neither. */
+function practiceBase(manifest: Manifest) {
+  const library = fileOf(manifest, "practice-library");
+  const [model] = manifest.artifacts.filter(a => a.kind === "model").sort((a, b) => a.bytes - b.bytes);
   if (!library || !model) throw new Error("static/engine has practice modules but no practice library or network");
-  const lib = await import(url(library).href) as PracticeLibrary;
-  return { ofKind, read, url, lib, model, network: read(model) };
+  return { library, model };
+}
+
+/** The practice library, the smallest network and its bytes, with `read`, which reads a file of static/engine. */
+async function practiceFiles(root: string, manifest: Manifest) {
+  const read = (a: Artifact) => readFileSync(join(root, "static", a.url));
+  const { library, model } = practiceBase(manifest);
+  const lib = await import(pathToFileURL(join(root, "static", library.url)).href) as PracticeLibrary;
+  return { read, lib, network: read(model) };
 }
 
 /** Checks each practice module of a site's static/engine (the one-thread and the threaded bot) with
@@ -224,19 +230,6 @@ export async function checkBotsAgree(makePair: () => Promise<BotPair>,
   await play(start);
 }
 
-/** A batch of positions for an evaluator, as the threaded bot's batch runner gives it (gpu_engine.mjs,
- *  createBatchRunner): `rows` positions, each row's inputs after the last, and the network's shapes. */
-export interface Batch { rows: number; C: number; G: number; P: number; spatial: Float32Array; global: Float32Array }
-/** An evaluator's outputs for a batch: each output's values, row after row. */
-export type Outputs = Record<string, Float32Array>;
-/** The CPU evaluator (cpu_evaluator.mjs), as the threaded bot uses it. library.ts's CpuEvaluatorLibrary gives only its
- *  release. */
-interface CpuEvaluator {
-  sizes?: NetworkSizes;
-  evaluate(batch: Batch): Promise<Outputs>;
-  release(): Promise<unknown>;
-}
-
 /** The most that a value of a row and of its copy in one batch may differ. With the right files, they differed by at
  *  most 2e-6 on both sites. With a wrong size, the policy differed by 15 to 29. */
 const ROW_TOLERANCE = 1e-3;
@@ -300,10 +293,10 @@ export async function checkThreadedBot(root: string, manifest: Manifest, call: (
     console.log("static/engine has no threaded practice bot: the step checked no CPU form of the bot");
     return;
   }
-  const { ofKind, read, url, lib, model, network } = await practiceFiles(root, manifest);
-  const library = (name: string) => ofKind("cpu-evaluator-library").find(a => a.url.endsWith(`/${name}`));
-  const [one] = ofKind("practice-module"), [evaluator] = ofKind("practice-evaluator");
-  const pool = library("cpu_evaluator.mjs"), worker = library("cpu_eval_worker.mjs");
+  const { model } = practiceBase(manifest);
+  const one = fileOf(manifest, "practice-module"), evaluator = fileOf(manifest, "practice-evaluator");
+  const pool = fileOf(manifest, "cpu-evaluator-library", "cpu_evaluator.mjs");
+  const worker = fileOf(manifest, "cpu-evaluator-library", "cpu_eval_worker.mjs");
   if (!one || !evaluator || !pool || !worker)
     throw new Error(`${threaded.id}: static/engine lacks the one-thread bot or a file of the CPU evaluator ` +
                     `(practice-evaluator, cpu_evaluator.mjs, cpu_eval_worker.mjs), which the check of the CPU form ` +
@@ -311,22 +304,15 @@ export async function checkThreadedBot(root: string, manifest: Manifest, call: (
   const files = [threaded, evaluator, pool, worker, one].map(a => a.id).join(", ");
   const sizes = manifest.sizes ? JSON.stringify(manifest.sizes) : "the library's default";
   try {
-    const cpu = await import(url(pool).href) as CpuEvaluatorLibrary;
-    const [oneModule, threadedModule, evaluatorModule] =
-      await Promise.all([one, threaded, evaluator].map(a => WebAssembly.compile(read(a))));
     const rowChecks: (() => string | null | undefined)[] = [];
     const makePair = async (): Promise<BotPair> => {
-      const single = await lib.createPracticeBot(oneModule);
-      single.setModel(network);
+      const { bot: single } = await nodePracticeBot(root, manifest, { model });
       // The CPU form with one worker, as the page starts it (botFormsWorker.ts). The page gives maxRows the form's
       // threads. The check gives twice that, for the first batch with each row twice (checkingRows).
-      const cpuEvaluator = await cpu.createCpuEvaluator(evaluatorModule, network, {
-        workers: 1, maxRows: 2 * THREADS, makeWorker: () => new Worker(url(worker)) as unknown as globalThis.Worker,
-        ...sizesOption(manifest) }) as unknown as CpuEvaluator;
+      const cpuEvaluator = await nodeCpuEvaluator(root, manifest, { model, workers: 1, maxRows: 2 * THREADS });
       try {
         const checked = checkingRows(cpuEvaluator);
-        const bot = await lib.createBatchedPracticeBot(threadedModule, checked.evaluator, { maxBatch: THREADS });
-        await bot.setModel(network);
+        const { bot } = await nodePracticeBot(root, manifest, { model, maxBatch: THREADS, evaluator: checked.evaluator });
         rowChecks.push(checked.difference);
         return { one: line => single.command(line), threaded: line => bot.command(line),
                  release: () => cpuEvaluator.release() };

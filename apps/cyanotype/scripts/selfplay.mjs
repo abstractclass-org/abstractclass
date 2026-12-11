@@ -17,8 +17,9 @@
 // (@abstractclass/engine/node-engine.mjs). The output's default is src/lib/review/fixtures/stampduty.txt.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { fileURLToPath } from "node:url";
+import { fileOf } from "@abstractclass/engine/client.ts";
+import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 import { gtpAnswer, gtpColor, settingsCommands } from "@abstractclass/practice/practice.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { writeRecord } from "@abstractclass/record/record.ts";
@@ -34,16 +35,9 @@ const HALFLIFE = 19; // the practice's (src/lib/practice/stampduty.ts)
 
 if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
 const manifest = JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8"));
-/** @param {string} kind */
-const file = kind => {
-  const a = manifest.artifacts.find((/** @type {{ kind: string }} */ x) => x.kind === kind);
-  if (!a) throw new Error(`static/engine/manifest.json has no ${kind}`);
-  return join(app, "static", a.url);
-};
-const network = manifest.artifacts.find((/** @type {{ kind: string }} */ a) => a.kind === "model");
-const library = await import(pathToFileURL(file("practice-library")).href);
-const bot = await library.createPracticeBot(await WebAssembly.compile(readFileSync(file("practice-module"))));
-bot.setModel(readFileSync(file("model")));
+const network = fileOf(manifest, "model");
+if (!network) throw new Error("static/engine/manifest.json has no model");
+const { bot } = await nodePracticeBot(app, manifest, { model: network });
 /** A GTP command's answer, or a thrown error. @param {string} line */
 function command(line) {
   try { return gtpAnswer(/** @type {string} */ (bot.command(line))); }

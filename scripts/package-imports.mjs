@@ -34,6 +34,7 @@ const COMPUTED = /\bimport\(\s*(?:\/\*[\s\S]*?\*\/\s*)*(?!["'][^"'\n]*["']\s*\)|
 export const COMPUTED_PATHS = new Map([
   ["packages/engine/src/library.ts", "the engine's JavaScript library, by its URL in the site's static/engine"],
   ["packages/engine/src/practice-check.ts", "the practice library, from the site's static/engine"],
+  ["packages/engine/src/node-engine.mjs", "the practice library and the CPU evaluator's library, from the site's static/engine"],
   ["packages/practice/src/botWorker.ts", "the practice bot's libraries, by their URLs in the site's static/engine"],
   ["packages/practice/src/botFormsWorker.ts", "the practice bot's libraries, by their URLs in the site's static/engine"],
   ["packages/storage/src/persist.test.ts", "its own module again, with a query"],

@@ -10,25 +10,21 @@
 // the archive holds other players' games.
 //
 //   node scripts/measure/practice-start-check.mjs ../../../engines/runs/archive/games.jsonl [games] [edges]
-import { createReadStream, readFileSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { meafRecord } from "../../src/lib/game/meaf.ts";
 import { parseRecord } from "../../src/lib/game/record.ts";
+import { fileOf } from "@abstractclass/engine/client.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 
 const [file, limitArg, edgesArg] = process.argv.slice(2);
 if (!file) throw new Error("usage: node scripts/measure/practice-start-check.mjs GAMES.jsonl [games] [edges]");
 const limit = Number(limitArg ?? 40), EDGES = Number(edgesArg ?? 8), VISITS = 16;
 
 const { manifest, call } = await nodeEngine(".");
-const kind = k => manifest.artifacts.find(a => a.kind === k);
 const network = manifest.artifacts.find(a => a.kind === "model" && a.id.startsWith("b10c128"));
-const lib = await import(pathToFileURL(join("static", kind("practice-library").url)).href);
-const bot = await lib.createPracticeBot(await WebAssembly.compile(readFileSync(join("static", kind("practice-module").url))));
-bot.setModel(readFileSync(join("static", network.url)));
+const { bot } = await nodePracticeBot(".", manifest, { model: network });
 const send = line => bot.command(line).trim();
 const ok = line => {
   const r = send(line);
@@ -37,7 +33,7 @@ const ok = line => {
 };
 ok("enclosure-start 1");
 const info = JSON.parse(ok("enclosure-bot-info"));
-console.log(`practice module ${kind("practice-module").id}: interface ${info.interface ?? "?"}, build ${info.build}`);
+console.log(`practice module ${fileOf(manifest, "practice-module").id}: interface ${info.interface ?? "?"}, build ${info.build}`);
 ok(`kata-set-param maxVisits ${VISITS}`);
 
 const describe = (start, moves) => call({ id: "d", action: "describe", ...positionQuery(start, moves) });

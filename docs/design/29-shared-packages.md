@@ -612,7 +612,15 @@ edit in the same commit), so their changes still apply.
   `apps/hedgeschool/src/lib/game/tools.ts`, `sources.ts` and `partners.ts`: Hedge School's parts.
 - `packages/engine/src/node-engine.mjs` and `fetch-engine.mjs`: the engine in Node, and the fetch of a site's engine
   files (`fetchEngine`). Each site runs it in its own folder (`npm run engine`) by its `scripts/engine.mjs`, which
-  gives the step its record's komi limit. `practice-check.ts`: the engine step's check of the practice modules'
+  gives the step its record's komi limit. `node-engine.mjs` also starts the practice bot in Node, for the checks, the
+  scripts and the engine tests of every site: `nodePracticeBot` gives the bot with one search thread, or with
+  `maxBatch` the threaded bot on its CPU evaluator, as the page's CPU form starts it. `nodeCpuEvaluator` gives the
+  evaluator alone, for several bots that share it. A script does not start a bot of its own: it passes its network,
+  its worker count and its batch size. `client.ts` holds `fileOf`, the file of a kind in a manifest (and, for a kind
+  with several files, the one with a name), beside `moduleOf`, `libraryOf` and `modelOf`. `gtp.ts` holds `gtpText`,
+  the reader of a GTP reply. The page's `gtpAnswer` and the check of the engine step each give it their own error
+  text. `library.ts` gives the CPU evaluator its type (`CpuEvaluator`, with `Batch` and `Outputs`).
+  `practice-check.ts`: the engine step's check of the practice modules'
   `minPlayoutsPerThread` (design 24, item 14), of their komi cap against the site's limit (design 24, item 15), and
   of Practice's CPU form against the one-thread bot (design 24, item 14). A site gives the step its game's own words
   where the bot's refusal of a komi or the rules' word for the first player differs (`GameWords`). `lock-check.ts`: the
@@ -663,7 +671,8 @@ annotated record from the store" (2026-11-08), "Cyanotype removes earlier engine
 (2026-11-11), "One rule for a draw in the value at the game's end and in Cyanotype's kept result" (2026-11-11),
 "Practice's page parts in packages/practice" (2026-11-11), "The logo's files and the exports' glue in
 packages/" (2026-11-11), "Hedge School's partner code in packages/" (2026-11-13), "The position check's shared parts in
-packages/engine" (2026-12-11), and "Practice's shared parts for a game with sizes, its own result and a half-unit komi"
+packages/engine" (2026-12-11), "Practice's shared parts for a game with sizes, its own result and a half-unit komi"
+(2026-12-11), and "One start of a practice bot in Node, one manifest lookup and one GTP reader in packages/engine"
 (2026-12-11).
 [decisions/architecture.md](../decisions/architecture.md), "A launch switch in code replaces the approvals"
 (2026-11-06), and "A new feature starts in a package" (2026-11-08).

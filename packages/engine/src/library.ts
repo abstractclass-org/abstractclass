@@ -66,9 +66,24 @@ export interface PracticeLibrary {
     Promise<{ command(line: string): Promise<string>; setModel(bytes: Uint8Array): Promise<void> }>;
 }
 
+/** A batch of positions for an evaluator, as the threaded bot's batch runner gives it (gpu_engine.mjs,
+ *  createBatchRunner): `rows` positions, each row's inputs after the last, and the network's shapes. */
+export interface Batch { rows: number; C: number; G: number; P: number; spatial: Float32Array; global: Float32Array }
+/** An evaluator's outputs for a batch: each output's values, row after row. */
+export type Outputs = Record<string, Float32Array>;
+
+/** The CPU evaluator that createCpuEvaluator gives (cpu_evaluator.mjs), as the threaded bot uses it: `sizes` are the
+ *  network's (the ones given, else the library's default), `evaluate` runs a batch on the workers, and `release` ends
+ *  them. */
+export interface CpuEvaluator {
+  sizes?: NetworkSizes;
+  evaluate(batch: Batch): Promise<Outputs>;
+  release(): Promise<unknown>;
+}
+
 /** The CPU evaluator's pool (cpu_evaluator.mjs): workers that run the network for the threaded practice bot. */
 export interface CpuEvaluatorLibrary {
   createCpuEvaluator(module: WebAssembly.Module, model: Uint8Array,
                      options: { workers: number; maxRows: number; makeWorker: () => Worker; sizes?: NetworkSizes }):
-    Promise<{ release(): void }>;
+    Promise<CpuEvaluator>;
 }

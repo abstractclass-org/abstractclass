@@ -64,6 +64,11 @@ export const sameSearch = (manifest: Manifest, module: string) => !!module && se
 export const libraryOf = (manifest: Manifest) => manifest.artifacts.find(a => a.kind === "gpu-library");
 /** A network by its id. */
 export const modelOf = (manifest: Manifest, id: string) => manifest.artifacts.find(a => a.kind === "model" && a.id === id);
+/** The file of a kind in the manifest, for a kind with several files by its name too: the file whose URL ends with
+ *  `/name` (the CPU evaluator's pool, cpu_evaluator.mjs, and its worker, cpu_eval_worker.mjs, are both
+ *  "cpu-evaluator-library"). Without a name, the kind's first file. */
+export const fileOf = (manifest: Manifest, kind: ArtifactKind, name?: string) =>
+  manifest.artifacts.find(a => a.kind === kind && (!name || a.url.endsWith(`/${name}`)));
 /** The files that the GPU worker needs for the network `id`, beside the library: the GPU module, ONNX Runtime's glue
  *  script and WebAssembly, the network's graph, and the network itself. Null when one is missing. */
 export function gpuFilesOf(manifest: Manifest, id: string) {

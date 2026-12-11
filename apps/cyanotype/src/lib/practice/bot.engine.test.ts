@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
-import { hasJspi, sizesOption, type PracticeLibrary } from "@abstractclass/engine/library.ts";
+import { fileOf, type Manifest } from "@abstractclass/engine/client.ts";
+import { gtpText } from "@abstractclass/engine/gtp.ts";
+import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
+import { hasJspi } from "@abstractclass/engine/library.ts";
 
 // The practice bot at 1 and 2 visits on a position of more views, where the bot before the engine's fix (abscls-csmy,
 // build engine-217be61f) answered "genmove returned null location or illegal move": its passes of one visit found no
@@ -16,7 +16,7 @@ import { hasJspi, sizesOption, type PracticeLibrary } from "@abstractclass/engin
 // one thread. At this position, with two threads and the seed 1, it plays the one-thread bot's moves at 1, 4 and 8
 // visits; with more threads a few positions get another move (design 33, "Practice against StampDuty"). With
 // Enclosure's sizes, the library's default, its evaluations are wrong, and it plays other moves or traps. It needs
-// JSPI, which Node has with no flag from Node 25: without it, its test is skipped.
+// JSPI, which Node 24.21 (CI's) has with no flag: without it, its test is skipped.
 //
 // The position: a game against the bot (engine-70dfdc0f, 32 visits), in which Blue placed each move the legal
 // placement farthest to the left, until Blue's legal placements needed two views. Blue moves next.
@@ -25,16 +25,10 @@ const SPREAD = ("1@-13,-1 1:0,0>2:-2,1 2@1,-3 1@-16,-1 1@-19,-1 1:0,1>2:2,-1 2@-
   "1@-49,-1 1@-13,-2 2@-23,2 1@-52,-1 1@-55,-1 2@-27,2 2@-30,1 1@-58,-1 1@-61,-1 1:-2,2>2:0,2 2@-35,2 1@-64,-1").split(" ");
 
 const app = join(import.meta.dirname, "..", "..", "..");
-const manifest = hasEngine(app) ? JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8")) : null;
-const file = (kind: string, name = "") =>
-  manifest?.artifacts.find((a: { kind: string; url: string }) => a.kind === kind && (!name || a.url.endsWith(`/${name}`))) as
-    { url: string } | undefined;
-const staticFile = (kind: string, name?: string) => join(app, "static", file(kind, name)!.url);
-/** A GTP reply's text, `= TEXT`: an assertion fails with the command and the reply when the bot refuses it. */
-const answer = (line: string, reply: string) => {
-  assert.match(reply, /^=/, `${line}: ${reply}`);
-  return reply.slice(1).trim();
-};
+const manifest: Manifest | null = hasEngine(app) ? JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8")) : null;
+const file = (kind: Parameters<typeof fileOf>[1]) => manifest && fileOf(manifest, kind);
+/** A GTP reply's text, `= TEXT`: an error with the command and the reply when the bot refuses it. */
+const answer = (line: string, reply: string) => gtpText(reply, r => new Error(`${line}: ${r}`));
 
 test("the bot gives a legal move at 1 and 2 visits on a position of more views",
      { skip: file("practice-module") ? false : "no practice bot in static/engine (npm run engine)" }, async () => {
@@ -42,9 +36,7 @@ test("the bot gives a legal move at 1 and 2 visits on a position of more views",
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   assert.equal(position.mover, "b");
   assert.ok(position.views.length >= 2, `a cover of ${position.views.length} views`);
-  const library = await import(pathToFileURL(staticFile("practice-library")).href) as PracticeLibrary;
-  const bot = await library.createPracticeBot(await WebAssembly.compile(readFileSync(staticFile("practice-module"))));
-  bot.setModel(readFileSync(staticFile("model")));
+  const { bot } = await nodePracticeBot(app, manifest!, { model: file("model")! });
   const command = (line: string) => answer(line, bot.command(line) as string);
   command("blueprints-start 1");
   command(`blueprints-set-game ${SPREAD.join(" ")}`);
@@ -58,16 +50,13 @@ test("the bot gives a legal move at 1 and 2 visits on a position of more views",
 
 test("the threaded bot on its CPU evaluator, with the manifest's sizes, plays the one-thread bot's moves below 16 visits",
      { skip: !file("practice-threaded-module") ? "no threaded bot in static/engine (npm run engine)"
-       : !hasJspi() ? "no JSPI in this Node (Node 25 and later)" : false }, async () => {
+       : !hasJspi() ? "no JSPI in this Node (Node 24.21 has it)" : false }, async () => {
   const { call } = await nodeEngine(app);
   const position = call({ id: "d", action: "describe", moves: SPREAD });
-  const library = await import(pathToFileURL(staticFile("practice-library")).href) as PracticeLibrary;
-  const pool = await import(pathToFileURL(staticFile("cpu-evaluator-library", "cpu_evaluator.mjs")).href);
-  const model = readFileSync(staticFile("model"));
-  assert.deepEqual(manifest.sizes, { board: 67, policyChannels: 6 });
+  const model = file("model")!;
+  assert.deepEqual(manifest!.sizes, { board: 67, policyChannels: 6 });
   // The one-thread bot's moves at 1, 4 and 8 visits, each taken back, from the seed 1
-  const one = await library.createPracticeBot(await WebAssembly.compile(readFileSync(staticFile("practice-module"))));
-  one.setModel(model);
+  const { bot: one } = await nodePracticeBot(app, manifest!, { model });
   const oneCommand = (line: string) => answer(line, one.command(line) as string);
   oneCommand("blueprints-start 1");
   oneCommand(`blueprints-set-game ${SPREAD.join(" ")}`);
@@ -78,14 +67,8 @@ test("the threaded bot on its CPU evaluator, with the manifest's sizes, plays th
     oneCommand("undo");
     return move;
   });
-  const evaluator = await pool.createCpuEvaluator(await WebAssembly.compile(readFileSync(staticFile("practice-evaluator"))), model, {
-    workers: 1, maxRows: 2, makeWorker: () => new Worker(pathToFileURL(staticFile("cpu-evaluator-library", "cpu_eval_worker.mjs"))),
-    ...sizesOption(manifest),
-  });
+  const { bot, release } = await nodePracticeBot(app, manifest!, { model, maxBatch: 2 });
   try {
-    const bot = await library.createBatchedPracticeBot(await WebAssembly.compile(readFileSync(staticFile("practice-threaded-module"))),
-                                                      evaluator, { maxBatch: 2 });
-    await bot.setModel(model);
     const command = async (line: string) => answer(line, await bot.command(line));
     await command("blueprints-start 1 2");
     await command(`blueprints-set-game ${SPREAD.join(" ")}`);
@@ -97,6 +80,6 @@ test("the threaded bot on its CPU evaluator, with the manifest's sizes, plays th
       await command("undo");
     }
   } finally {
-    evaluator.release();
+    await release();
   }
 });
