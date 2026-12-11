@@ -10,9 +10,7 @@
 // failed cases once only when each of them has a machine fault in its page log (MACHINE_FAULT), when the report has
 // no error outside the cases, when each case that did not fail ran with the page log (tests/page-log-reporter.ts
 // fails the run for one that did not), when no case skipped itself in a run with CI set (tests/skip-reporter.ts fails
-// the run for one: a rerun of the failed cases only would end green and lose the skip), and when at most MAX_RERUN
-// cases failed. A case that did not run after a failed case of its serial group is no skip: it has no "skip" or
-// "fixme" annotation, and the failed case is the failure. The rerun is COMMAND with
+// the run for one, and the rerun would lose it), and when at most MAX_RERUN cases failed. The rerun is COMMAND with
 // --last-failed, so it runs the failed cases and no other, with the JSON report in REPORT's name with "-rerun" before
 // ".json". Before the rerun, it copies test-results to test-results-first: the rerun empties test-results, and the
 // first failures' screenshots and page logs stay as evidence.
@@ -69,14 +67,12 @@ function faultOf(test, read) {
 const withoutPageLog = test => test.status !== "skipped" && test.status !== "unexpected" &&
   (test.results ?? []).some(r => r.status !== "skipped" && !(r.annotations ?? []).some(a => a.type === "page-log"));
 
-/** A case that skipped itself (test.skip() or test.fixme(): its result has that annotation). tests/skip-reporter.ts
- *  fails the run for it at the run's end, on the console only, as for the page log. A skipped case with no such
- *  annotation did not run after a failure in its serial group: it is no skip. */
-const skippedItself = test => test.status === "skipped" &&
-  (test.results ?? []).some(r => (r.annotations ?? []).some(a => a.type === "skip" || a.type === "fixme"));
+/** A case that skipped itself, by the rule of tests/skip-reporter.ts, which fails the run for it on the console only,
+ *  as the page log's check does. A case that did not run after a failure is "skipped" too, but was expected to pass. */
+const skippedItself = test => test.status === "skipped" && test.expectedStatus === "skipped";
 
-/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], rerun, why }. `ci` is whether the
- *  skip check works: only with CI set (tests/skip-reporter.ts). */
+/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], rerun, why }. The skip check
+ *  works only with CI set (`ci`). */
 export function plan(report, read, ci = Boolean(process.env.CI)) {
   const all = tests(report);
   const failures = all.filter(t => t.test.status === "unexpected")

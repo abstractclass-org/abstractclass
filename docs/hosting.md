@@ -766,13 +766,13 @@ a push to `main` that the owner did not say to make. The owner's word to release
   these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
   case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that
   is not there yet: fix that reason, and do not add the case to a list, because there is none. A case that a filter
-  leaves out (`--grep`, a file name) is no skip. A case that did not run because an earlier case of its serial group
-  failed is no skip either: the failed case is the failure. The Windows job's rerun (`scripts/fault-rerun.mjs`) does
-  not run when a case skipped itself, so the skip stays in the result. The reporter works only with `CI` set: a short
-  run on a computer, with no address of Cyanotype or Mistak, skips their cases on purpose and passes. To get the check
-  there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A `--reporter` list on a command line replaces the
-  config's list, so it must name `./tests/skip-reporter.ts` too (`scripts/skip-reporter.test.mjs` checks the
-  workflow's list).
+  leaves out (`--grep`, a file name) is no skip. A case that did not run because its `beforeAll` or an earlier case of
+  its serial group failed is no skip either: the failed case is the failure. The Windows job's rerun
+  (`scripts/fault-rerun.mjs`) does not run when a case skipped itself, so the skip stays in the result. The reporter
+  works only with `CI` set: a short run on a computer, with no address of Cyanotype or Mistak, skips their cases on
+  purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A `--reporter`
+  list on a command line replaces the config's list, so it must name `./tests/skip-reporter.ts` too
+  (`scripts/skip-reporter.test.mjs` checks the workflow's list).
 - **The sweep in Edge, as an option,** on this computer, by the owner: it shows Edge's own drawing, with this
   computer's settings. A plain `npm run test:layout` runs Chromium alone. The project `edge` comes only when the
   environment has `HS_EDGE=1`. In `apps/hedgeschool`, build as production does (`VITE_EDITION=early npm run build`),

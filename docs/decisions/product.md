@@ -14177,29 +14177,30 @@ from the planning folder's `scripts/site-suite` to CI.
 - **The rule:** with `CI` set, any case that skips itself fails the run. There is no list of known skips: CI's last
   run on dev had no skipped case in any of its four jobs (602, 72, 72 and 12 cases passed), so the list would start
   empty. A skip that a case needs has a reason that CI can remove: give the address, or delete the case.
-- **The reporter:** `apps/hedgeschool/tests/skip-reporter.ts`, beside `page-log-reporter.ts`. For each such case it
-  prints the file and line, the title and the reason of the skip, says what to do, and fails a run that passed. It is
-  in the config's list and in the `--reporter` list of the Windows job, which replaces the config's list.
-- **What counts:** a case whose result has the status "skipped" and the annotation "skip" or "fixme": `test.skip()` or
-  `test.fixme()` on the case, on its describe or in its body. **What does not count:** a case that a filter leaves
-  out, and a case that did not run because an earlier case of its serial group failed. In Playwright 1.63 a reporter
-  tells the two apart in this way. A filter (`--grep`, `--grep-invert`, a file name, `--last-failed`) takes a case out
-  of the run before it starts, so no reporter gets it. The runner marks the cases that remain after a serial failure
-  as "skipped" with no annotation (`_failTestWithErrors` with no error), while the annotation comes from the skip call
-  (`testInfo.annotations`, copied to the result). The first case of the group is the failure.
-- **Only with CI set.** A worker's short run without Cyanotype's or Mistak's address skips those sites' cases on
-  purpose and stays green. There is no second switch: to get the check on a computer, set `CI=1` and both addresses.
+- **The reporter:** `apps/hedgeschool/tests/skip-reporter.ts`, beside `page-log-reporter.ts`. The rule that it keeps is
+  in docs/hosting.md, "A run that is red by a skip", with what to do about a red run. It works only with `CI` set,
+  with no second switch.
+- **How it knows a skip** (Playwright 1.63): the result's status and the case's `expectedStatus` are both "skipped".
+  Each form of a skip sets `expectedStatus`. A case that did not run after a failure has the status "skipped" too, but
+  was expected to pass. The first version read the annotation "skip" or "fixme" in the result instead. That misses a
+  `test.skip("title", fn)` after a failure in its serial group: the runner gives such a result no annotation
+  (`_failTestWithErrors` with no error), and only the case has it. A filter (`--grep`, `--grep-invert`, a file name,
+  `--last-failed`) takes a case out of the run before it starts, so no reporter gets it.
 - **The rerun:** `scripts/fault-rerun.mjs` reruns only the failed cases (`--last-failed`), so a first run with one
   socket fault and one skip would end green on the rerun, and the skip would be lost. It now gives no rerun when a
-  case of the first report skipped itself (with `CI` set). A case that did not run after a failure does not block the
-  rerun.
-- **The tests:** `scripts/skip-reporter.test.mjs` (a skip with CI set, the same skip without CI, a run with no skip, a
-  case not run after a failure, `test.fixme()`, a retry, and that each `--reporter` list of `tests.yml` names every
-  check reporter of the config) and two cases in `scripts/fault-rerun.test.mjs`. The step `json-keys` of `npm run
-  check:all` runs them (`node --test "scripts/*.test.mjs"`).
+  case of the first report skipped itself, by the same two values in the JSON report.
+- **The tests:** `scripts/skip-reporter.test.mjs`, which also checks that each `--reporter` list of `tests.yml` names
+  every check reporter of the config, and two cases in `scripts/fault-rerun.test.mjs`. The step `json-keys` of
+  `npm run check:all` runs them.
 - **Proof in the real runner** (headless Chromium, the CPU flags of the config, the previews of this build on ports
   4185, 4186 and 4225, one spec file with a case that skips itself and a describe that skips): with `CI=1` and the
   three addresses, the run exits 1 and names both cases. The same file with the skip off exits 0. The same skip
   without `CI` exits 0. The same skip with the old reporter list (`list` and the page log's) exits 0: that is the run
   before this change. A run with `--grep` that leaves the skipping cases out exits 0. A serial group whose first case
   fails ends with exit 1, its second case marked "skipped", and no skip named.
+- **Proof of each form** (the same runner, with `CI=1` and cases that open no page): the check names `test.skip()` and
+  `test.fixme()` with a title, on a describe, with a condition at a file's top and in a describe, with a function, in
+  a body, in `beforeEach`, `beforeAll` and `afterEach`, through `testInfo`, and as an annotation in the case's
+  details. A `beforeAll` that skips makes each case of its group a skip. A `beforeAll` that fails makes the first case
+  a failure, and the others did not run. The Windows job's two commands, on a serial group with one made-up socket
+  fault and a `test.skip("title", fn)` after it, ended with exit 0 in the first version, and end with exit 1 now.
