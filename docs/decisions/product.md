@@ -14130,3 +14130,32 @@ button was cut off, and with touch the page scrolled sideways. Now the label sho
   which text shows, whole or cut, the link's name and description, the header's links and buttons in the window, and at
   320 the sideways scroll. On dev's build in DejaVu Sans all six cases fail. No older expectation changed: each spec
   finds the label by its accessible name.
+
+### Cyanotype's early access sends /lab/board home (2026-12-11)
+
+Cyanotype's board lab (`/lab/board`, a development page with no link and no entry in the site map) was reachable in the
+early access, while Hedge School's early access sends its labs home (design 11). The early access now sends it home too
+(abscls-8tl1.65):
+
+- **The page:** `src/routes/lab/board/+page.ts` redirects to `/` when `EARLY_ACCESS` is set, as Hedge School's
+  `src/routes/lab/engine/+page.ts` does. The full edition keeps the page.
+- **How the built site answers:** the page is prerendered, so the build holds `lab/board.html` with a refresh to `/`
+  (`<meta http-equiv="refresh" content="0;url=/">`), as Hedge School's `lab/engine.html`. The page's code stays in the
+  build's chunks on both sites (design 11: "their code stays, for the full site"). Only the address leads home. In
+  headless Chromium, on the early build of `dev` (`942132a7`) `/lab/board` showed "Board lab · Cyanotype"; on the same
+  build with the redirect it ended at `/` ("Cyanotype: learn Blueprints").
+- **The release check:** Cyanotype's `release-check.mjs` gives `leadHome: ["/lab/board"]`, as Hedge School's gives its
+  three pages. It has 13 checks on a project or preview address, and 14 on the live address (the DNSSEC check). Run
+  against a local early preview, `/lab/board leads home` passes. The three checks that need a deployment fail there, as
+  they do for any local preview: the wasm module's `immutable` header (`_headers` is Cloudflare's), the Function on
+  `/api/practice-games` (Pages' Functions), and, without the commit as its argument, the footer's version.
+- **No browser case:** `release-check` holds the page at each merge, as it holds Hedge School's three pages.
+- **The other labs:** Mistak's `/lab/board` stays: `layout.spec.ts` opens it on the early build. `/lab/measure` stays on
+  all three sites: it is the engine measure's page (`packages/measure`) in each site's frame, with no link, and an
+  early build serves it.
+
+Cyanotype's analytics case also has its neighbour now, as Mistak's (abscls-8tl1.119): without `?internal=on` no page
+view has an `internal` property, and after a link with a record (`/import#record=`, `/analysis#record=`) and a shared
+review (`/review#packed=`, then its `#game=`) no string property of any event holds a `#`. Each check fails on a build
+that is broken for it: one with PostHog's `disable_capture_url_hashes` off (the page view's `$current_url` was
+`/review#game=…`), and one that marks every page view `internal`.

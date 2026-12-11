@@ -797,8 +797,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
     The largest network (Hedge School's 20.6 MB, Cyanotype's 2.2 MB) and the terms download whole, as the page reads
     them (the manifest's parts, joined and decompressed), with the lock's SHA-256.
   - the header shows Practice, Review, Analysis, Tools, Notation and About.
-  - on Hedge School only: `/puzzles`, `/learn` and `/lab/engine` lead home (the early access). Cyanotype has none of
-    these pages, so its early access hides no page.
+  - the pages that are not in the early access lead home. Hedge School: `/puzzles`, `/learn` and `/lab/engine`.
+    Cyanotype: `/lab/board`.
   - on Hedge School only: the Function on `/api/practice-games` answers 400 to a request that is not JSON. Cyanotype
     has no Function (section 9).
   - on the live site only: the domain's answers are signed (DNSSEC validated).

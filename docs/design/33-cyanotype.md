@@ -248,8 +248,9 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
     access, and the Deploy and Tests workflows build Cyanotype with it, as they build Hedge School. The deploy reads it
     from Cyanotype's own repository variable, `CYANOTYPE_EDITION` (design 11, "One build switch"). The switch
     (`edition.ts`) and the name with its link (`SiteName.svelte`) are in `packages/site`, for both sites. Cyanotype
-    has none of Hedge School's prototype pages (Puzzles, Learn and the engine lab, "The gaps from Hedge School"), so
-    its early access hides no page, and the link is all that the switch changes.
+    has none of Hedge School's prototype pages (Puzzles, Learn and the engine lab, "The gaps from Hedge School"). Its
+    early access hides one page, the board's lab (`/lab/board`, a development page with no link), whose address leads
+    home there, as Hedge School's engine lab does (design 11). The full edition keeps it.
 
 ## How the board takes a move
 
@@ -1657,6 +1658,8 @@ userscript and the engine measure (`/lab/measure`, `packages/measure`). Cyanotyp
   the builds that serve the test book. Put off until Blueprints has an opening book: abscls-8tl1.53 (deferred).
 - **Puzzles, Learn and the engine lab** (`/puzzles`, `/learn`, `/lab/engine`): prototypes, only in the full edition
   (design 11). Left out while they are prototypes: Cyanotype takes each one when Hedge School makes it public.
+  Cyanotype's own board lab (`/lab/board`) is in the full edition only too: in the early access its address leads
+  home.
 
 ### By the parts of `src/lib`
 
@@ -1813,8 +1816,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `engine.lock.json`, and names the engine's release or the network.
 - `apps/cyanotype/scripts/release-check.mjs`: the check of a deployed site ([hosting.md](../hosting.md), "Deploy,
   check and roll back"), with the checks that both sites share (`packages/site/src/release-check.mjs`). It gives them
-  no pages that lead home, because Cyanotype's early access hides no page ("Decision", item 11), and adds Hedge
-  School's check of the practice games' Function: a request that is not JSON answers 400.
+  the one page that leads home in the early access, `/lab/board` ("Decision", item 11), and adds Hedge School's check
+  of the practice games' Function: a request that is not JSON answers 400.
 - `apps/cyanotype/src/lib/game/`: the game's notation and records, as Hedge School's `src/lib/game/` holds
   Enclosure's records. `notation.ts`: the moves (Blueprints' part of the game interface: `moves`), their capture
   marks, and the turns. `record.ts`: the record, on the shared frame. `check.ts`: the capture marks' check against
@@ -1915,7 +1918,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   Cyanotype's part: its default engine settings and the positions of the review's test game, the whole game.
 - `apps/cyanotype/src/routes/lab/board/`: the board's lab page (`/lab/board`), in the site's frame: the start, a
   middle game with five candidates and their lines, a capture, an edit and an empty blueprint. The board fills the
-  page area under the site's header. The address keeps the position and the pinned candidate.
+  page area under the site's header. The address keeps the position and the pinned candidate. Its `+page.ts` leads
+  the address home in the early access (`EARLY_ACCESS`), as Hedge School's `src/routes/lab/engine/+page.ts` does.
 - `apps/cyanotype/src/app.css`: the board's colour tokens that the shared style and the view's do not hold (the
   board's background and its points), Hedge School's. The last move's, the engine's and the candidates' colours are
   the view's (`packages/review/src/review.css`), and both sites take them from there.
