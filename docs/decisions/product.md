@@ -14077,9 +14077,9 @@ failure lines of the paste, the review file, the keep and the import. The table 
 - **The header** is in the next entry. Its row needs 357.6 pixels on Hedge School and 342.4 on Cyanotype in DejaVu Sans,
   with "Early Access". Five options are drawn in the look's folder, the last one with "Early Access" hidden by CSS only
   when the row does not fit.
-- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, six cases: the board editor and the Notices page on each
-  site at 320 pixels, which check that neither the page nor the page area scrolls sideways. They wait for the fonts:
-  Fira Code comes after the field shows, and the field is a sixth narrower before it. On dev's build, all six fail in
+- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, six cases: the board editor and the Notices page on each site
+  at 320 pixels, which check that neither the page nor the page area scrolls sideways. They wait for the fonts: Fira
+  Code comes after the field shows, and before it the field is 186 pixels wide, not 219. On dev's build, all six fail in
   DejaVu Sans and the three editors fail in Segoe UI (where the URL breaks). All pass on the branch's build.
 
 ### "Early Access" shortens to "EA" when the header's row does not fit (2026-12-10)

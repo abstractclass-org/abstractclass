@@ -74,8 +74,8 @@
 	     (design 22): from 1,024 pixels the row needs 1,014 pixels with the gaps that it has from 1,080 pixels, and 976
 	     with the narrower gaps below 1,080. Below 400 pixels the name is smaller, and its gap to "Early Access"
 	     narrower, as the header's sides and gaps (SiteFrame): without these changes the row needs 361 pixels in DejaVu
-	     Sans, and the header's box at 360 pixels holds 328. In narrower windows (DejaVu Sans at 320 and 340 pixels),
-	     "Early Access" shows "EA" (SiteName). -->
+	     Sans, and the header's box at 360 pixels holds 328. In a window that the row does not fit (below 358 pixels
+	     in DejaVu Sans), "Early Access" shows "EA" (SiteName). -->
 	<span class="lg:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
 	<!-- The name, and the early access in the accent colour beside it: what it means is on the About page (SiteName). -->
 	<SiteName class="max-[400px]:gap-1"><Collie size={28} /><span class="max-[400px]:text-lg">{SITE_NAME}</span></SiteName>

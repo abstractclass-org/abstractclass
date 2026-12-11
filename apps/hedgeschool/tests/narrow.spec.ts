@@ -1,7 +1,8 @@
 // Below the layout test's 360 pixels: pages that were wider than a 320-pixel window, each on every site that has it.
-// Each case checks that neither the page nor the page area (#page, which scrolls with a mouse) scrolls sideways. The
-// faults showed in Linux's font, DejaVu Sans, which is wider than Windows' Segoe UI: run them with HS_TEST_FONTS on
-// Windows (page-log.ts). The Tests workflow draws them in DejaVu Sans by itself.
+// Each case checks that neither the page nor the page area (#page, which scrolls with a mouse) scrolls sideways, and
+// the header's cases check its label and its buttons too. The faults showed in Linux's font, DejaVu Sans, which is wider
+// than Windows' Segoe UI: run them with HS_TEST_FONTS on Windows (page-log.ts). The Tests workflow draws them in DejaVu
+// Sans by itself.
 //   - The board editor: the position's field kept its default width of 20 characters as its least width, which made
 //     the panel wider than the window (each site's editor page, the field's `w-0`).
 //   - The Notices page: a library's URL in its copyright line could not break (packages/site, LibraryNotices.svelte).
@@ -15,29 +16,32 @@ import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
-/** The sites: each one's preview (Hedge School's is the run's own address, BASE_URL), its engine off before each load,
- *  its board editor (Mistak's with a position that no game reaches, whose two reasons are the panel's longest text),
- *  the pages whose header the cases check, and what its label shows in DejaVu Sans at 320 pixels and at 280. */
+/** The sites: each one's preview (Hedge School's is the run's own address, BASE_URL) or why the run has none, its
+ *  engine off before each load, its board editor (Mistak's with a position that no game reaches, whose two reasons are
+ *  the panel's longest text), the pages whose header the cases check, and what its label shows in DejaVu Sans at 320
+ *  pixels and at 280. */
 const SITES = [
-  { site: "Hedge School", there: true, skip: "", at: (path: string) => path,
+  { site: "Hedge School", skip: "", at: (path: string) => path,
     engineOff: (page: Page) => keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" }),
     editor: "/editor", paths: ["/", "/review"], at320: "EA", at280: "nothing" },
-  { site: "Cyanotype", there: Boolean(CYANOTYPE), skip: "CYANOTYPE_BASE_URL gives no Cyanotype preview",
+  { site: "Cyanotype", skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview",
     at: (path: string) => new URL(path, CYANOTYPE).href,
     engineOff: (page: Page) => keepBefore(page, CYANOTYPE_ENGINE_KEY, { on: false, ...LITE }),
     editor: "/editor", paths: ["/", "/review", "/import"], at320: "EA", at280: "EA" },
-  { site: "Mistak", there: Boolean(MISTAK), skip: NO_MISTAK, at: atMistak, engineOff: keepEngineOff,
+  { site: "Mistak", skip: MISTAK ? "" : NO_MISTAK, at: atMistak, engineOff: keepEngineOff,
     editor: `/editor#${new URLSearchParams({ position: "x6/x6/x2,2C,x3/x2,1C,x3/x,2S,x4/2,1,1212121,x3 1 5" })}`,
     paths: ["/", "/review", "/editor"], at320: "Early Access", at280: "EA" },
 ];
 
-const wide = (page: Page, width: number) => page.setViewportSize({ width, height: 700 });
+const setWidth = (page: Page, width: number) => page.setViewportSize({ width, height: 700 });
 
 /** Opens the site's page at `path`, and waits for what its code draws. The import page gets a tool's game in its
  *  address: alone, it leads to the tools page. */
 async function open(page: Page, { at }: (typeof SITES)[number], path: string) {
-  await page.goto(path === "/import" ? toolLink({ at: 5 }) : at(path));
-  if (path === "/import") await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
+  if (path === "/import") {
+    await page.goto(toolLink({ at: 5 }));
+    await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
+  } else await page.goto(at(path));
   if (path.startsWith("/editor")) await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
 }
 
@@ -91,17 +95,17 @@ async function scrollsSideways(page: Page): Promise<string[]> {
 
 for (const s of SITES) {
   test(`${s.site}'s board editor at 320 pixels does not scroll sideways`, async ({ page }) => {
-    test.skip(!s.there, s.skip);
+    test.skip(s.skip !== "", s.skip);
     await s.engineOff(page);
-    await wide(page, 320);
+    await setWidth(page, 320);
     await open(page, s, s.editor);
     if (s.site === "Mistak") await expect(page.getByText("No game reaches this position:")).toBeVisible({ timeout: 120_000 });
     expect(await scrollsSideways(page)).toEqual([]);
   });
 
   test(`${s.site}'s Notices page at 320 pixels does not scroll sideways`, async ({ page }) => {
-    test.skip(!s.there, s.skip);
-    await wide(page, 320);
+    test.skip(s.skip !== "", s.skip);
+    await setWidth(page, 320);
     await open(page, s, "/notices");
     await expect(page.getByText("These libraries are under the MIT licence")).toBeVisible();
     expect(await scrollsSideways(page)).toEqual([]);
@@ -110,11 +114,13 @@ for (const s of SITES) {
 
 /** Whether the case draws the pages in Linux's font, DejaVu Sans: in the Tests workflow, or with HS_TEST_FONTS. */
 const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
+/** The label that shows in DejaVu Sans. In another font the row may fit another form: any one passes, but no cut one. */
+const inDejaVu = (label: string) => LINUX_FONT ? label : expect.stringMatching(/^(Early Access|EA|nothing)$/);
 
 /** Checks the header as it shows at the window's width: the edition's link is named "Early Access" for assistive
- *  technology, with no description that says it again, it shows `label` whole, and no link or button of the header
- *  leaves the window. `label` is the form in DejaVu Sans: in another font, any one form passes, but never a cut one. */
-async function expectHeader(page: Page, label: string, where: string) {
+ *  technology, with no description that says it again, it shows `label` alone and whole, and no link or button of the
+ *  header leaves the window. */
+async function expectHeader(page: Page, label: unknown, where: string) {
   await settled(page);
   const link = page.locator("header").getByRole("link", { name: "Early Access", exact: true });
   await expect.soft(link, where).toHaveAccessibleDescription("");
@@ -128,7 +134,8 @@ async function expectHeader(page: Page, label: string, where: string) {
       const lines = [...range.getClientRects()].filter(r => r.width > 0);
       const seen = lines.filter(r => Math.min(r.right, box.right) - Math.max(r.left, box.left) > 0.5
         && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 0.5);
-      const whole = seen.length === lines.length && seen.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5);
+      const whole = seen.length === lines.length && seen.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5
+        && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5);
       if (seen.length) shows.push(n.textContent!.replace("\u200b", "").trim() + (whole ? "" : ", cut"));
     }
     const width = document.documentElement.clientWidth;
@@ -137,7 +144,7 @@ async function expectHeader(page: Page, label: string, where: string) {
       .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.right > width + 0.5))
       .map(({ e, r }) => `${e.getAttribute("aria-label") ?? (e.textContent ?? "").trim()} at ${r.left.toFixed(1)} to ${r.right.toFixed(1)} of ${width}`);
     return { label: shows.join(" and ") || "nothing", out };
-  }), where).toEqual({ label: LINUX_FONT ? label : expect.stringMatching(/^(Early Access|EA|nothing)$/), out: [] });
+  }), where).toEqual({ label, out: [] });
 }
 
 // The header: in DejaVu Sans at 320 pixels the row does not fit with "Early Access" on Hedge School and Cyanotype, and
@@ -148,21 +155,21 @@ for (const s of SITES) for (const touch of [false, true]) {
   test.describe(`${s.site}'s header ${touch ? "with touch" : "with a mouse"}`, () => {
     test.use({ hasTouch: touch });
     test("keeps its items in a narrow window", async ({ page }) => {
-      test.skip(!s.there, s.skip);
+      test.skip(s.skip !== "", s.skip);
       await s.engineOff(page);
-      await wide(page, 390);
+      await setWidth(page, 390);
       await open(page, s, "/");
       await expectHeader(page, "Early Access", "/ at 390 pixels");
       // With touch, the document's scroll bar takes 15 pixels from the header here, as no phone's does: the narrowest
       // width is for the mouse's frame, where the header is as wide as the window.
       if (!touch) {
-        await wide(page, 280);
-        await expectHeader(page, s.at280, "/ at 280 pixels");
+        await setWidth(page, 280);
+        await expectHeader(page, inDejaVu(s.at280), "/ at 280 pixels");
       }
-      await wide(page, 320);
+      await setWidth(page, 320);
       for (const path of s.paths) {
         if (path !== "/") await open(page, s, path);
-        await expectHeader(page, s.at320, `${path} at 320 pixels`);
+        await expectHeader(page, inDejaVu(s.at320), `${path} at 320 pixels`);
         expect.soft(await scrollsSideways(page), `${path} at 320 pixels`).toEqual([]);
         expect(new URL(page.url()).pathname).toBe(path);
       }
