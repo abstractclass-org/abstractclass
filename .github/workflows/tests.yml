@@ -47,25 +47,18 @@ jobs:
   # not a file such as review-layout.spec.ts, so a new spec file goes into the part "other". A file filter in one part
   # and --grep-invert in the other could lose a case that neither selects.
   #
-  # The time limit. As one job, the Linux job took 37.8 to 47.6 minutes, then 50.2 on a slow runner, and GitHub
-  # stopped it at its limit of 50 (abscls-hrrc). In two parts it took 25.3 and 28.7 minutes ("other": 22.6 and 25.7
-  # minutes of browser tests), and 25.3 and 23.3 ("layout": 18.7 and 20.8). The part "other" holds Cyanotype's engine
-  # tests: its practice games (4 to 5 minutes) and its review with the engine (cyanotype-live-review.spec.ts), the
-  # test game's first three turns, about 2 to 3 minutes. That test stops after 12 minutes. The other review tests load
-  # a stored review. A slow runner adds about a quarter to the browser tests (the one job's times above), and a slow
-  # Playwright install up to 9 minutes. So the part "other" takes up to about 44 minutes on a slow runner with a slow
-  # install, and "layout" up to about 39. If the live review then stops at its limit, "other" takes up to about 53. A
-  # job that reaches its time limit ends as cancelled, without the failures' screenshots, so the limit of 60 keeps that
-  # case a failed test with its report. Each limit leaves
-  # a margin. The load notice's cases in WebKit ran in the part "other" after abscls-o1xw. Its install of WebKit's
-  # system packages took 27.8 minutes on a slow mirror, and the part took 51.7. In the next run the install took 36
-  # seconds, and the part 32.3 minutes (28.9 of browser tests). The cases run in the job test-webkit now (abscls-xu4u),
-  # so a slow install cannot stop the Chromium tests. In its first three runs (dev 0b36e2bb, f0202527 and 5170395b),
-  # the part "other" without WebKit took 26.7, 21.4 and 30.6 minutes, and the job test-webkit 2.6, 1.8 and 10.3.
+  # The time limit of 75. In the 54 runs of Tests up to 2026-12-11, the part "other" took 27.5 to 54.3 minutes (half
+  # of them under 38), and "layout" 25.9 to 37.6. The slowest "other" (run 48819278640): 40.2 minutes of browser tests,
+  # 10.2 for the install of Chromium's system packages (usually about 1) and 3.5 for check:all. Its two live reviews
+  # (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts) take 2 to 3 minutes each and stop at 12, so one
+  # that stops there adds about 9: such a run takes about 64 minutes, and the limit leaves 11 over it. A job that
+  # reaches its limit ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The load
+  # notice's cases in WebKit run in the job test-webkit (abscls-xu4u), so a slow install of WebKit's system packages
+  # cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -150,9 +143,9 @@ jobs:
 
   # The load notice's cases in WebKit, Safari's engine (the project webkit in playwright.config.ts), on both sites. A
   # job of its own, with its own time limit: WebKit needs about 160 system packages that the runner's image does not
-  # hold, and apt fetches them in each run, once in 27.8 minutes (the time comment above). The job runs only
-  # check:all's engine and build steps for the sites, so its builds are the ones that the parts test. The limit of 45
-  # leaves about a quarter of an hour over that install, npm ci and the builds.
+  # hold, and apt fetches them in each run, once in 27.8 minutes on a slow mirror. The job runs only check:all's
+  # engine and build steps for the sites, so its builds are the ones that the parts test. The limit of 45 leaves about
+  # a quarter of an hour over that install, npm ci and the builds.
   test-webkit:
     runs-on: ubuntu-latest
     timeout-minutes: 45

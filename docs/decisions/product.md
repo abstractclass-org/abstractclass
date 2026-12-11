@@ -14314,7 +14314,10 @@ the merging commit decides a merge, no branch runs the whole suite on Windows on
   `other` 29.1, with 5 minutes in one case that a socket fault failed.
 - **The longest job is now on Linux.** In run 48819278640, `test (other)` took 54.3 minutes of its limit of 60: the
   browser tests took 40.2, the install of Chromium's system packages 10.2, and the checks 3.5. This work did not change
-  that job's tests. The longest Windows job of the run was `test-windows (layout)`, with 31.7 minutes.
+  that job's tests. The longest Windows job of the run was `test-windows (layout)`, with 31.7 minutes. The Linux parts'
+  limit is 75 minutes now. In the 54 runs of Tests up to 2026-12-11, `test (other)` took 27.5 to 54.3 minutes, and half
+  of them took under 38. A live review that stops at its limit of 12 minutes adds about 9, so such a run takes about 64.
+  A job that reaches its limit ends as cancelled, without its report, and CI's run decides a merge.
 - **No case is lost:** the three parts' own commands with `--list` give 72, 49 and 554 cases, and the whole gives 675,
   the same cases, with none twice. A spec file that nobody put in the list came out in `other`.
 - **Concurrent jobs:** GitHub's free plan runs 20 at a time for the whole organization, and counts Windows jobs in that
