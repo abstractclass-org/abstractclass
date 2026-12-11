@@ -276,7 +276,7 @@
         <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
              characters it would set the panel's least width, wider than the panel at 320 pixels. -->
         <span class="flex gap-1.5">
-          <input id="position-text" bind:value={field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 min-w-0 font-mono text-sm"]}
+          <input id="position-text" bind:value={field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
                  onchange={readField} />
           <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
         </span>

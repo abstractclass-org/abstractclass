@@ -14103,16 +14103,30 @@ button was cut off, and with touch the page scrolled sideways. Now the label sho
 
   In a window narrower than its number, a site shows "EA". A classic scroll bar takes 15 pixels from the header where
   the document scrolls (touch). Mistak shows "Early Access" at 320 pixels in each font.
-- **A row that ran into its padding shortens too:** Hedge School in Arial at 320 pixels, and Cyanotype in DejaVu Sans
-  at 340. Their theme buttons were in the window before. Arial stands in for a phone's Roboto or SF, which were not
-  measured.
+- **A row that ran into its padding shortens too:** with a mouse, Hedge School in Arial at 320 pixels and Cyanotype in
+  DejaVu Sans at 340. With the scroll bar of touch, Hedge School in Arial at 340 and Cyanotype in Arial at 320. Their
+  theme buttons were in the window before. Arial stands in for a phone's Roboto or SF, which were not measured.
 - **A phone's frame** (Playwright's `isMobile`, whose scroll bar lies over the page) shows the same form as a mouse's
   window at 320 and 360 pixels, in DejaVu Sans and Arial, with the theme button in the window. No real phone was used.
-- **Narrower than any of these:** "EA" leaves below 300 pixels on Hedge School in DejaVu Sans, the widest row, and the
-  theme button stays in the window down to 271 pixels.
+- **Where "EA" does not fit either,** the label shows nothing: below 291 pixels on Hedge School in DejaVu Sans, the
+  widest row. The theme button stays in the window down to 271 pixels. The first build showed a cut "EA" there, and its
+  test counted that as nothing. A zero-width space before "EA" now holds the first line, and "EA" wraps whole, out of
+  view.
+- **A larger text size** in the browser reaches these forms in wider windows. At 24 pixels in place of 16, the label
+  shows nothing on Hedge School at 320, 360 and 390 pixels in DejaVu Sans and at 320 and 360 in Segoe UI, and on
+  Cyanotype at 320 and 360 in DejaVu Sans and at 320 in Segoe UI. The theme button can still leave the window there
+  (Hedge School in DejaVu Sans: it ends at 372.7 pixels, and at 485.2 before). Zoom at 200% in a window of 640 pixels
+  lays the page out as a window of 320.
+- **WebKit,** Safari's engine, shows the same form as Chromium at each width measured from 260 to 390 pixels, on the
+  three sites in the three fonts. Firefox was not run. The rules need Safari 16.4, Chrome 109 or Firefox 120 (the unit
+  `lh` is the newest of them), no newer than what Tailwind 4 needs (Safari 16.4, Chrome 111, Firefox 128).
+- **The title** is on "EA" alone. On the link it became the link's description for assistive technology, the same words
+  as its name.
+- **The keyboard:** the link takes the focus in each form. Where the label shows nothing, Chromium draws the focus ring
+  around an empty place between the name and the theme button.
 - **A cost:** the link keeps the room that the row leaves it, so a few pixels right of "EA" lead to the same page.
-- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header's cases on each site, with a mouse and with touch:
-  at 320 pixels the form, the link's name, the header's links and buttons in the window and no sideways scroll, at 280
-  the links and buttons in the window, and at 390 "Early Access". In DejaVu Sans on dev's build, the cases at 320 fail
-  on Hedge School and Cyanotype by the header and on Mistak by its editor (the entry above), and the cases at 280 fail
-  on each site. No older expectation changed: each spec finds the label by its accessible name.
+- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header on each site, with a mouse and with touch: the home
+  page at 390, 280 (with a mouse) and 320 pixels with no reload, then the site's other pages at 320. Each check reads
+  which text shows, whole or cut, the link's name and description, the header's links and buttons in the window, and at
+  320 the sideways scroll. On dev's build in DejaVu Sans all six cases fail. No older expectation changed: each spec
+  finds the label by its accessible name.

@@ -6,8 +6,7 @@
 //     the panel wider than the window (each site's editor page, the field's `w-0`).
 //   - The Notices page: a library's URL in its copyright line could not break (packages/site, LibraryNotices.svelte).
 //   - The header: in the early edition, in DejaVu Sans, the row did not fit 320 pixels with "Early Access" on Hedge
-//     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte: the label
-//     shows "EA" when the row does not fit with "Early Access").
+//     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte).
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -16,15 +15,43 @@ import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
-const NO_CYANOTYPE = "CYANOTYPE_BASE_URL gives no Cyanotype preview";
+/** The sites: each one's preview (Hedge School's is the run's own address, BASE_URL), its engine off before each load,
+ *  its board editor (Mistak's with a position that no game reaches, whose two reasons are the panel's longest text),
+ *  the pages whose header the cases check, and what its label shows in DejaVu Sans at 320 pixels and at 280. */
+const SITES = [
+  { site: "Hedge School", there: true, skip: "", at: (path: string) => path,
+    engineOff: (page: Page) => keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" }),
+    editor: "/editor", paths: ["/", "/review"], at320: "EA", at280: "nothing" },
+  { site: "Cyanotype", there: Boolean(CYANOTYPE), skip: "CYANOTYPE_BASE_URL gives no Cyanotype preview",
+    at: (path: string) => new URL(path, CYANOTYPE).href,
+    engineOff: (page: Page) => keepBefore(page, CYANOTYPE_ENGINE_KEY, { on: false, ...LITE }),
+    editor: "/editor", paths: ["/", "/review", "/import"], at320: "EA", at280: "EA" },
+  { site: "Mistak", there: Boolean(MISTAK), skip: NO_MISTAK, at: atMistak, engineOff: keepEngineOff,
+    editor: `/editor#${new URLSearchParams({ position: "x6/x6/x2,2C,x3/x2,1C,x3/x,2S,x4/2,1,1212121,x3 1 5" })}`,
+    paths: ["/", "/review", "/editor"], at320: "Early Access", at280: "EA" },
+];
 
-/** The page's and the page area's sideways scroll, each with what passes its right edge furthest (the elements, then
- *  the text runs, outside any box that clips them): empty when neither scrolls sideways. It measures once every font
- *  face has loaded and the layout has followed: the position's monospaced font (Fira Code) comes after the field
- *  shows, and makes the field's default width a sixth wider. */
-async function scrollsSideways(page: Page): Promise<string[]> {
+const wide = (page: Page, width: number) => page.setViewportSize({ width, height: 700 });
+
+/** Opens the site's page at `path`, and waits for what its code draws. The import page gets a tool's game in its
+ *  address: alone, it leads to the tools page. */
+async function open(page: Page, { at }: (typeof SITES)[number], path: string) {
+  await page.goto(path === "/import" ? toolLink({ at: 5 }) : at(path));
+  if (path === "/import") await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
+  if (path.startsWith("/editor")) await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
+}
+
+/** Waits until every font face that the page asked for has loaded and the layout has followed. The position's
+ *  monospaced font (Fira Code) comes after the field shows, and makes the field's default width a sixth wider. */
+async function settled(page: Page) {
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/** The page's and the page area's sideways scroll, each with what passes its right edge furthest (the elements, then
+ *  the text runs, outside any box that clips them): empty when neither scrolls sideways. */
+async function scrollsSideways(page: Page): Promise<string[]> {
+  await settled(page);
   return page.evaluate(() => {
     const root = document.documentElement, area = document.getElementById("page");
     const name = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}.${[...e.classList].slice(0, 4).join(".")}`;
@@ -62,41 +89,20 @@ async function scrollsSideways(page: Page): Promise<string[]> {
   });
 }
 
-const at320 = (page: Page) => page.setViewportSize({ width: 320, height: 700 });
+for (const s of SITES) {
+  test(`${s.site}'s board editor at 320 pixels does not scroll sideways`, async ({ page }) => {
+    test.skip(!s.there, s.skip);
+    await s.engineOff(page);
+    await wide(page, 320);
+    await open(page, s, s.editor);
+    if (s.site === "Mistak") await expect(page.getByText("No game reaches this position:")).toBeVisible({ timeout: 120_000 });
+    expect(await scrollsSideways(page)).toEqual([]);
+  });
 
-test("Hedge School's board editor at 320 pixels does not scroll sideways", async ({ page }) => {
-  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-  await at320(page);
-  await page.goto("/editor");
-  await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
-  expect(await scrollsSideways(page)).toEqual([]);
-});
-
-test("Cyanotype's board editor at 320 pixels does not scroll sideways", async ({ page }) => {
-  test.skip(!CYANOTYPE, NO_CYANOTYPE);
-  await keepBefore(page, CYANOTYPE_ENGINE_KEY, { on: false, ...LITE });
-  await at320(page);
-  await page.goto(new URL("/editor", CYANOTYPE).href);
-  await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
-  expect(await scrollsSideways(page)).toEqual([]);
-});
-
-// A position that no game reaches gives the panel its longest text: the two reasons.
-test("Mistak's board editor at 320 pixels does not scroll sideways", async ({ page }) => {
-  test.skip(!MISTAK, NO_MISTAK);
-  await keepEngineOff(page);
-  await at320(page);
-  await page.goto(atMistak(`/editor#${new URLSearchParams({ position: "x6/x6/x2,2C,x3/x2,1C,x3/x,2S,x4/2,1,1212121,x3 1 5" })}`));
-  await expect(page.getByText("No game reaches this position:")).toBeVisible({ timeout: 120_000 });
-  expect(await scrollsSideways(page)).toEqual([]);
-});
-
-for (const [site, base, skip] of [["Hedge School", "", ""], ["Cyanotype", CYANOTYPE, NO_CYANOTYPE],
-                                  ["Mistak", MISTAK, NO_MISTAK]] as const) {
-  test(`${site}'s Notices page at 320 pixels does not scroll sideways`, async ({ page }) => {
-    test.skip(base === undefined, skip);
-    await at320(page);
-    await page.goto(base ? new URL("/notices", base).href : "/notices");
+  test(`${s.site}'s Notices page at 320 pixels does not scroll sideways`, async ({ page }) => {
+    test.skip(!s.there, s.skip);
+    await wide(page, 320);
+    await open(page, s, "/notices");
     await expect(page.getByText("These libraries are under the MIT licence")).toBeVisible();
     expect(await scrollsSideways(page)).toEqual([]);
   });
@@ -105,80 +111,61 @@ for (const [site, base, skip] of [["Hedge School", "", ""], ["Cyanotype", CYANOT
 /** Whether the case draws the pages in Linux's font, DejaVu Sans: in the Tests workflow, or with HS_TEST_FONTS. */
 const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
 
-/** The header as it shows, once the fonts have loaded: the edition's label ("Early Access", "EA", or "nothing" when
- *  neither is in its box), how many links in it are named "Early Access" for assistive technology, and the header's
- *  links and buttons that leave the window. */
-async function header(page: Page) {
-  await page.waitForFunction(() => document.fonts.status === "loaded");
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const named = await page.locator("header").getByRole("link", { name: "Early Access", exact: true }).count();
-  return { named, ...(await page.evaluate(() => {
-    const a = document.querySelector('header a[href="/about#early-access"]');
-    const full = a?.querySelector("[data-full]"), short = a?.querySelector("[data-short]");
-    /** Whether `e` shows whole: inside `box`, the box that clips it. */
-    const whole = (e: Element, box: Element) => {
-      const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
-      return r.width > 0 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
-    };
-    // A label with no short form (before SiteName had one) shows "Early Access" whole.
-    const label = !a ? "no label" : !full || !short || whole(full, a) ? "Early Access"
-      : whole(short, short.parentElement!) ? "EA" : "nothing";
+/** Checks the header as it shows at the window's width: the edition's link is named "Early Access" for assistive
+ *  technology, with no description that says it again, it shows `label` whole, and no link or button of the header
+ *  leaves the window. `label` is the form in DejaVu Sans: in another font, any one form passes, but never a cut one. */
+async function expectHeader(page: Page, label: string, where: string) {
+  await settled(page);
+  const link = page.locator("header").getByRole("link", { name: "Early Access", exact: true });
+  await expect.soft(link, where).toHaveAccessibleDescription("");
+  expect.soft(await page.evaluate(() => {
+    // What shows of the link's texts, read from the texts' own boxes against the link's, which clips them.
+    const a = document.querySelector('header a[href="/about#early-access"]')!, box = a.getBoundingClientRect();
+    const shows: string[] = [], walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const lines = [...range.getClientRects()].filter(r => r.width > 0);
+      const seen = lines.filter(r => Math.min(r.right, box.right) - Math.max(r.left, box.left) > 0.5
+        && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 0.5);
+      const whole = seen.length === lines.length && seen.every(r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5);
+      if (seen.length) shows.push(n.textContent!.replace("\u200b", "").trim() + (whole ? "" : ", cut"));
+    }
     const width = document.documentElement.clientWidth;
     const out = [...document.querySelectorAll("header a, header button")]
       .map(e => ({ e, r: e.getBoundingClientRect() }))
       .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.right > width + 0.5))
       .map(({ e, r }) => `${e.getAttribute("aria-label") ?? (e.textContent ?? "").trim()} at ${r.left.toFixed(1)} to ${r.right.toFixed(1)} of ${width}`);
-    return { label, out };
-  })) };
+    return { label: shows.join(" and ") || "nothing", out };
+  }), where).toEqual({ label: LINUX_FONT ? label : expect.stringMatching(/^(Early Access|EA|nothing)$/), out: [] });
 }
 
-// The header in a 320-pixel window: in DejaVu Sans the row does not fit with "Early Access" on Hedge School (it needs
-// 357.6 pixels) and Cyanotype (342.4), and the label shows "EA" (packages/site, SiteName.svelte). Mistak's row fits
-// (297.8), and keeps "Early Access". On every site and in every font, the label is the link named "Early Access", the
-// menu's and the theme's buttons are in the window, and the page does not scroll sideways. Each site's pages: the home
-// page, the Review tab, and Cyanotype's import page and Mistak's editor. At 390 pixels "Early Access" fits everywhere.
-const SHORT_AT_320: Record<string, boolean> = { "Hedge School": true, Cyanotype: true, Mistak: false };
-for (const [site, base, skip, paths] of [["Hedge School", "", "", ["/", "/review"]],
-                                         ["Cyanotype", CYANOTYPE, NO_CYANOTYPE, ["/", "/review", "/import"]],
-                                         ["Mistak", MISTAK, NO_MISTAK, ["/", "/review", "/editor"]]] as const) {
-  for (const touch of [false, true]) {
-    const input = touch ? "with touch" : "with a mouse";
-    test.describe(`${site}'s header ${input}`, () => {
-      test.use({ hasTouch: touch });
-      test(`at 320 pixels keeps its items in the window`, async ({ page }) => {
-        test.skip(base === undefined, skip);
-        if (site === "Hedge School") await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-        else if (site === "Cyanotype") await keepBefore(page, CYANOTYPE_ENGINE_KEY, { on: false, ...LITE });
-        else await keepEngineOff(page);
-        await at320(page);
-        for (const path of paths) {
-          // The import page with a tool's game in its address: alone, it leads to the tools page.
-          await page.goto(path === "/import" ? toolLink({ at: 5 }) : base ? new URL(path, base).href : path);
-          if (path === "/import") {
-            await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
-          }
-          // The editor's field asks for its font, Fira Code, only once it shows, and is narrower before it.
-          if (path === "/editor") await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
-          const shows = await header(page);
-          const want = LINUX_FONT ? (SHORT_AT_320[site] ? "EA" : "Early Access") : shows.label;
-          expect({ ...shows, page: new URL(page.url()).pathname }).toEqual({ named: 1, label: want, out: [], page: path });
-          expect(await scrollsSideways(page), path).toEqual([]);
-        }
-      });
-      // Beside a page that scrolls, a touch screen's scroll bar lies over the page: the 15 pixels that it takes here
-      // are the test's, so this narrowest width is for the mouse's frame, where the header is the window's width.
-      if (!touch) test("at 280 pixels keeps its items in the window", async ({ page }) => {
-        test.skip(base === undefined, skip);
-        await page.setViewportSize({ width: 280, height: 700 });
-        await page.goto(base ? new URL("/", base).href : "/");
-        expect((await header(page)).out).toEqual([]);
-      });
-      test(`at 390 pixels shows "Early Access"`, async ({ page }) => {
-        test.skip(base === undefined, skip);
-        await page.setViewportSize({ width: 390, height: 700 });
-        await page.goto(base ? new URL("/", base).href : "/");
-        expect(await header(page)).toEqual({ named: 1, label: "Early Access", out: [] });
-      });
+// The header: in DejaVu Sans at 320 pixels the row does not fit with "Early Access" on Hedge School and Cyanotype, and
+// the label shows "EA". Mistak's row fits. At 280 pixels Hedge School's has no room for "EA" either, and the label
+// shows nothing. At 390 pixels "Early Access" fits everywhere (decisions/product.md gives each row's need). The home
+// page's widths follow each other with no reload, so the form also changes with the window, narrower and wider.
+for (const s of SITES) for (const touch of [false, true]) {
+  test.describe(`${s.site}'s header ${touch ? "with touch" : "with a mouse"}`, () => {
+    test.use({ hasTouch: touch });
+    test("keeps its items in a narrow window", async ({ page }) => {
+      test.skip(!s.there, s.skip);
+      await s.engineOff(page);
+      await wide(page, 390);
+      await open(page, s, "/");
+      await expectHeader(page, "Early Access", "/ at 390 pixels");
+      // With touch, the document's scroll bar takes 15 pixels from the header here, as no phone's does: the narrowest
+      // width is for the mouse's frame, where the header is as wide as the window.
+      if (!touch) {
+        await wide(page, 280);
+        await expectHeader(page, s.at280, "/ at 280 pixels");
+      }
+      await wide(page, 320);
+      for (const path of s.paths) {
+        if (path !== "/") await open(page, s, path);
+        await expectHeader(page, s.at320, `${path} at 320 pixels`);
+        expect.soft(await scrollsSideways(page), `${path} at 320 pixels`).toEqual([]);
+        expect(new URL(page.url()).pathname).toBe(path);
+      }
     });
-  }
+  });
 }

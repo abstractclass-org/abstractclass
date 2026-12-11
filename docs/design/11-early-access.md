@@ -37,11 +37,13 @@ Enclosure meet in a Discord, and the site can serve them before puzzles and less
      of 18, so that the links fit in one row in DejaVu Sans (design 22). The name and "Early Access" never go onto a
      second line: the header keeps its height (`--site-header`), and its row makes the room for them. When the row does
      not fit with "Early Access" (in DejaVu Sans below 358 pixels here and 343 on Cyanotype), the label shows "EA": the
-     same link, to the same place, whose accessible name stays "Early Access" and whose title says it. CSS chooses the
-     form from the row's own widths, from the first paint and again at each change of the window's width, with no
-     script: the link shrinks, and "Early Access" stays only while it fits whole. Where it fits, nothing changes. In a
-     row too narrow for "EA" too (below 300 pixels), the label shows nothing, which keeps the theme button in the
-     window down to 271 pixels. The site's menu has no item for it. Review opens the
+     same link, to the same place, whose accessible name stays "Early Access". "EA" has the full words as its title, and
+     assistive technology does not read it. CSS chooses the form from the row's own widths, from the first paint and
+     again at each change of the window's width, with no script: the link shrinks, and "Early Access" stays only while
+     it fits whole. Where it fits, nothing changes. In a row too narrow for "EA" too (in DejaVu Sans below 291 pixels
+     here), the label shows nothing, never a cut "EA", which keeps the theme button in the window down to 271 pixels. A
+     larger text size in the browser reaches these forms in wider windows: at 24 pixels in place of 16, the label here
+     shows nothing from 320 to 390 pixels in DejaVu Sans. The site's menu has no item for it. Review opens the
      Review tab, where the last game reviewed in this browser is a click away. A review's address names its game, so a
      reload keeps it. **The footer,** on the pages that scroll (the home page and the pages about the site): the pages
      that the header lacks (How reviews work, For developers, Privacy, Notices, and Tools on a phone), the site's
