@@ -12,6 +12,9 @@
 //   farther, the rest drop at once. A capstone carried with other pieces flattens a wall: the click on the wall drops
 //   the others on the square before it. After a drop, a click on the stack's square stops the move.
 // - The keys 1 to 8 pick up or drop that many pieces on the square pointed at.
+// - In Practice (`final`), a placed piece stays as it is, as in a game on playtak: a click on it does not change it. The
+//   piece is chosen before the click, in the reserve under the board (`clickReserve`), and stays chosen until it is
+//   placed or put back: a click on an occupied square does nothing then.
 // No right click: on every board of Mistak, the right button draws the player's notes, as on the two other sites. PTN
 // Ninja's right clicks are not taken (design 34, "The board"). The left clicks, the piece buttons and the keys enter
 // every legal move (input.engine.test.ts).
@@ -22,8 +25,8 @@ import { ownerOf, PLAYER_NAMES, type BoardPosition, type Player } from "./positi
 import { squareName } from "./squares.ts";
 
 /** The position's rules for the player's own moves: the position, and every legal move as a string (the engine's
- *  describe). */
-export interface InputRules { position: BoardPosition; legal: readonly string[] }
+ *  describe). `final`: a move made is final, as in Practice, so a click does not change the piece just placed. */
+export interface InputRules { position: BoardPosition; legal: readonly string[]; final?: boolean }
 
 export type Direction = "+" | "-" | "<" | ">";
 const DIRECTIONS: readonly Direction[] = ["+", "-", "<", ">"];
@@ -160,9 +163,9 @@ function onStack(state: InputState, begun: Begun): Click {
 }
 
 /** A placement on an empty square: the piece chosen first, else a flat, or the piece that the reserve still has. */
-function place(state: InputState, at: number, choices: Map<StoneKind, string>): Click {
+function place(state: InputState, rules: InputRules, at: number, choices: Map<StoneKind, string>): Click {
   const piece = state.chosen && choices.has(state.chosen) ? state.chosen : PIECES.find(p => choices.has(p))!;
-  return { state: { ...IDLE, placed: { at, choices, piece } }, move: choices.get(piece)! };
+  return { state: { ...IDLE, placed: rules.final ? null : { at, choices, piece } }, move: choices.get(piece)! };
 }
 
 /** The piece that a click on the piece just placed changes it to: the next piece legal there, in the order flat,
@@ -193,7 +196,8 @@ function start(state: InputState, rules: InputRules, legal: Legal, square: numbe
     if (changed) return changed;
   }
   const choices = legal.placements.get(square);
-  if (choices?.size) return count === undefined ? place(state, square, choices) : keep(state, "nothing");
+  if (choices?.size) return count === undefined ? place(state, rules, square, choices) : keep(state, "nothing");
+  if (rules.final && state.chosen) return { state, move: null }; // the piece stays chosen, for an empty square
   const counts = countsOf(legal, square);
   if (counts.length) {
     const picked = count !== undefined ? counts.find(c => c <= count) : counts[0];
@@ -234,6 +238,14 @@ export function countKey(state: InputState, rules: InputRules, legal: Legal, squ
 export function choosePiece(state: InputState, legal: Legal, piece: StoneKind): Click | null {
   if (!placeable(legal, piece)) return null;
   return { state: { ...state, begun: null, refused: null, chosen: state.chosen === piece ? null : piece }, move: null };
+}
+
+/** A click on a piece of the reserve under Practice's board: it chooses the piece. A click on the chosen flat stands it
+ *  up as a wall, and a click on the chosen wall lays it flat again, as on playtak. A click on the chosen capstone puts it
+ *  back. Null when the click does nothing. */
+export function clickReserve(state: InputState, legal: Legal, piece: StoneKind): Click | null {
+  const turned: StoneKind = piece === "flat" ? "wall" : piece === "wall" ? "flat" : piece;
+  return choosePiece(state, legal, state.chosen === piece ? turned : piece);
 }
 
 /** The squares that the next click can go to, as the board marks them: the squares of a legal path of the carried

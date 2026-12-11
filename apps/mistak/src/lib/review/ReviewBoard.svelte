@@ -5,6 +5,8 @@
   // the quality labels and the player's notes. Under the board: the pieces to choose for a placement, and the whole
   // stack of the square pointed at, as the board's lab shows them. A click on a square keeps its stack's line after the
   // mouse leaves, as a tap does. The board's keys (F, S or W, C, and 1 to 8) go to the input before the view's.
+  // Practice's board is this board with its reserve in place of the pieces' buttons (practice/PracticeBoard.svelte).
+  import type { Snippet } from "svelte";
   import { arrowPath, NOTE_ARROW } from "@abstractclass/review/arrow.ts";
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
@@ -19,10 +21,11 @@
   import type { Stone } from "../game/tps.ts";
   import type { Tak } from "./tak.ts";
 
-  // `image`: the board alone, as wide as its box, for the image of a line (takImage.ts)
+  // `image`: the board alone, as wide as its box, for the image of a line (takImage.ts). `reserve`: Practice's reserve,
+  // in the place of the pieces' buttons.
   let { position, last, candidates, pointed, line, lineShape, preview, previewPlayer, marks, layers, input, inputOn, notes,
-        onnotes, oncandidate, oncandidateclick, oncandidatedblclick, image = false }:
-    BoardProps<Tak> & { image?: boolean } = $props();
+        onnotes, oncandidate, oncandidateclick, oncandidatedblclick, image = false, reserve }:
+    BoardProps<Tak> & { image?: boolean; reserve?: Snippet } = $props();
 
   const size = $derived(position.size);
   const uid = $props.id();
@@ -214,6 +217,16 @@
   </div>
   <!-- The pieces to choose for a placement, while the board takes moves, and the stack of the square pointed at. The
        row keeps its height, so that the board does not move. A screen reader has the square's own words. -->
+  {#if reserve}
+    <!-- Practice's row: the reserve under the board's middle with the stack's line right of it, or where the board is
+         narrow, the line under the reserve. Either way the line is one line, and cuts its text. -->
+    <div class="@container shrink-0">
+      <div class="grid grid-cols-1 gap-y-1 pt-1 @min-[44rem]:grid-cols-[1fr_auto_1fr] @min-[44rem]:items-center @min-[44rem]:gap-x-3">
+        <div class="@min-[44rem]:col-start-2">{@render reserve()}</div>
+        {@render stackOf("h-5 leading-5 truncate text-center @min-[44rem]:text-left")}
+      </div>
+    </div>
+  {:else}
   <div class="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm">
     {#if inputOn && input.legal}
       {@const legal = input.legal}
@@ -226,12 +239,17 @@
         {/each}
       </span>
     {/if}
-    <span class="min-w-0 flex-1 font-mono text-xs text-muted" aria-hidden="true" data-stack-line>
-      {square !== null ? `${squareName(size, square)}: ${stackLine(size, square, shown.position.squares[square] ?? [])}` : ""}
-    </span>
+    {@render stackOf("flex-1")}
   </div>
+  {/if}
 </div>
 {/if}
+
+{#snippet stackOf(form: string)}
+  <span class="min-w-0 font-mono text-xs text-muted {form}" aria-hidden="true" data-stack-line>
+    {square !== null ? `${squareName(size, square)}: ${stackLine(size, square, shown.position.squares[square] ?? [])}` : ""}
+  </span>
+{/snippet}
 
 <style>
   .last { fill: none; stroke: var(--accent); stroke-width: 4; opacity: 0.7; }

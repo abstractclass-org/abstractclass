@@ -7,7 +7,7 @@
 import { untrack } from "svelte";
 import type { MoveInput } from "@abstractclass/review/game.ts";
 import type { StoneKind } from "../game/tps.ts";
-import { choosePiece, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun,
+import { choosePiece, clickReserve, clickSquare, countKey, IDLE, legalOf, shownOf, targetsOf, type Begun,
          type Click, type InputRules, type InputState, type InputView, type Placed, type Refusal } from "./input.ts";
 import type { BoardPosition } from "./position.ts";
 
@@ -37,8 +37,9 @@ export class TakInput implements MoveInput<InputRules>, InputView {
   /** The squares that the next click can go to. */
   targets = $derived<number[]>(this.rules && this.legal ? targetsOf(this.pending, this.rules, this.legal) : []);
 
-  /** `play`: a move made. `replace`: a move that takes the place of the last one, the placement just made. */
-  constructor(private play: (move: string) => void, private replace: (move: string) => void) {}
+  /** `play`: a move made. `replace`: a move that takes the place of the last one, the placement just made. It is not
+   *  called where the rules say that a move is final (InputRules, `final`). */
+  constructor(private play: (move: string) => void, private replace: (move: string) => void = () => {}) {}
 
   #take(click: Click | null) {
     if (!click) return;
@@ -50,6 +51,11 @@ export class TakInput implements MoveInput<InputRules>, InputView {
     if (this.rules && this.legal) this.#take(clickSquare(this.#state, this.rules, this.legal, square));
   };
   choosePiece = (piece: StoneKind) => { if (this.legal) this.#take(choosePiece(this.#state, this.legal, piece)); };
+  /** A click on a piece of the reserve under Practice's board (input.ts, clickReserve). */
+  clickReserve = (piece: StoneKind, touch: boolean) => {
+    this.touch = touch;
+    if (this.legal) this.#take(clickReserve(this.#state, this.legal, piece));
+  };
   /** The board as the move begun shows it. */
   shown = (position: BoardPosition) => shownOf(this.pending, position);
   /** A key of the page, with the square pointed at: F, S (or W) and C choose the piece, 1 to 8 pick up or drop that
