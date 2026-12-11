@@ -11,7 +11,7 @@ import type { PracticeOutcome, Takeback, Variety } from "./practice.ts";
 export type StoredOutcome = PracticeOutcome | "set_aside";
 
 /** The players' words in a stored game, the first player's and then the second's, in a game that gives none of its own
- *  (StoredRules.sides, SendingSite.sides). */
+ *  (StoredRules.sides). */
 export const BLUE_RED = ["blue", "red"] as const;
 export type BlueRed = (typeof BLUE_RED)[number];
 
@@ -36,7 +36,7 @@ export interface StoredPractice<Side extends string = BlueRed> {
 
 /** A game's part of the check: the form of one of its moves as the bot and the rules name it (not "pass", which every
  *  game takes), and the moves of a record's main line, which the server keeps beside the game for its queries. A game
- *  can give its players' words (the sender gives the same: SendingSite.sides), and its check of a komi that is not 0,
+ *  can give its players' words (the sender reads them here too: SendingSite.rules), and its check of a komi that is not 0,
  *  with the game's record, whose tags can name the board's size. Without them: blue and red, and a whole number of
  *  points to MAX_KOMI either way. */
 export interface StoredRules<Side extends string = string> {

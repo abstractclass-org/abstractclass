@@ -109,8 +109,9 @@ Lichess and chess.com keep every game played on them:
   random id, so that a game sent twice is kept once. The record has no name: the player's side reads "You". The
   server checks every field (`storedProblem`), and takes 64 KB at most. The shared check
   (`packages/practice/src/stored.ts`) takes two options from a game. `sides`: the words for the player's side, for
-  which the default is `blue` and `red`. The browser's writer, the type and the check read the same pair. `komi`: the
-  game's check of the komi, with the record, which names the board's size. Hedge School and Cyanotype give neither.
+  which the default is `blue` and `red`. Such a game gives the browser's sender the same object (`rules` of
+  `SendingSite`), so that the writer and the check read one pair. `komi`: the game's check of the komi, with the record,
+  which names the board's size. Hedge School and Cyanotype give neither.
 - **The server:** a Pages Function, `functions/api/practice-games.ts`, on `/api/practice-games` only
   (`static/_routes.json`, so that the static pages stay free of the Function's requests). POST keeps a game, DELETE
   deletes a browser's games. It reads no game back: the games are read in Cloudflare's dashboard. A deployment with

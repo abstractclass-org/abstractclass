@@ -586,8 +586,8 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   - **A resignation or time** ends the record, not the game by the rules. The review's last value is then the
     engine's search, as on Hedge School. The record's reader gives the result to the page (`GameEnding.own`), and
     `endingWords` shows its words. If the rules ended the game too, the position's result counts, not the record's.
-  - **Practice** takes the position's own result too: it decides the player's outcome (`practiceOutcome`), and the
-    scores decide it where the position has none.
+  - **Practice's shared part** (`packages/practice`) takes the position's own result too: it decides the player's
+    outcome (`practiceOutcome`), and the scores decide it where the position has none.
 
 ## What the sites share, and what a third site adds
 
@@ -612,11 +612,11 @@ modules and an optional GPU module. Its JavaScript stays in `games/enclosure/was
      where they take its komi, so a reviewed game of a size keys its results from its size's empty board. A game of
      one board gives none, and its keys stay as they were.
    - **An empty board is no set-up start:** by the shared glossary, the standard start written in the position
-     notation is no set-up start, and each size's empty board is its size's standard start. Practice takes the game's
-     `sizes` (`PracticeRules`, design 24, "Where it is") in the event's `practice_from` (`practiceFrom`), in the card's
-     line (`broughtLine`), in the practice game's start (`game.svelte.ts`, which sends only a set-up start to the site's
-     `startProblem`) and in the start's address (`practiceHref`, which names the size). A record's tags (`startTags`, a
-     `Position` tag) still name an empty board as a set-up start, which works.
+     notation is no set-up start, and each size's empty board is its size's standard start. Practice's shared part
+     takes the game's `sizes` (`PracticeRules`, design 24, "Where it is") in the event's `practice_from`
+     (`practiceFrom`), in the card's line (`broughtLine`), in the practice game's start (`game.svelte.ts`, which sends
+     only a set-up start to the site's `startProblem`) and in the start's address (`practiceHref`, which names the
+     size). A record's tags (`startTags`, a `Position` tag) still name an empty board as a set-up start, which works.
    - **A site's own parts stay its own:** its game's id puts the start before the moves, as both sites' ids do. Its
      review page passes the game's start to `lineKeyMoves` and to `GameAnalysis`, where both sites pass the komi
      alone, and refuses a set-up start only (`setUpRefusal`). Both sites read a start with one function (`setUpStart`:
@@ -638,8 +638,8 @@ modules and an optional GPU module. Its JavaScript stays in `games/enclosure/was
      preview. The images' captions give the number. The annotated record numbers so too.
    - **The judgement:** each ply is judged alone, and each ply's label is on its own move in the row. By turn and by
      move judge the same, so the view judges by move and "Review by" does not show (on the board, "Quality labels
-     by"). Practice's move list takes its rows from its site, which makes them by the same rule (`numberedRows` in
-     `packages/practice/src/practice.ts`).
+     by"). Practice's move list takes its rows from its site. The helper that makes the review's rows
+     (`numberedRows` in `packages/analysis/src/model.ts`) makes Practice's too.
 4. **A record in a format that the game's community owns.** The record package's frame is Hedge School's form, with
    each game's moves as a parameter. PTN is close to it (tags, numbered moves, comments, results). Its branches and
    its notes are ptn.ninja's. The package takes PTN in two parts (abscls-shfz.18.5):

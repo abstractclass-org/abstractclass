@@ -210,23 +210,15 @@ test("a start that the site's check refuses stops the game before the bot gets i
   assert.equal(await game.abort(), "set-aside-id");
 });
 
-/** The test game with two board sizes: a size's empty board is its standard start. */
-class SizedGame extends WordGame {
-  protected get gameRules(): PracticeRules { return { sizes: [{ name: "3x3", start: "... 1" }, { name: "4x4", start: ".... 1" }] }; }
-}
-
 test("a size's empty board is a standard start: the check of a set-up start does not run on it", async () => {
-  const sized = async (start: string) => {
-    const game = new SizedGame(kept(0, { start }), null!, fakeBot([]) as unknown as PracticeBot);
+  const sizes = [{ name: "3x3", start: "... 1" }, { name: "4x4", start: ".... 1" }];
+  const started = async (start: string, rules?: PracticeRules) => {
+    const game = gameOf(kept(0, { start }), fakeBot([]));
     game.problem = "no game reaches this position";
-    await game.start();
+    await game.start(rules);
     return game.status;
   };
-  assert.equal(await sized(".... 1"), "human");
-  assert.equal(await sized("a... 2"), "failed");
-  // A game with no sizes checks each start that it keeps
-  const plain = gameOf(kept(0, { start: ".... 1" }), fakeBot([]));
-  plain.problem = "no game reaches this position";
-  await plain.start();
-  assert.equal(plain.status, "failed");
+  assert.equal(await started(".... 1", { sizes }), "human");
+  assert.equal(await started("a... 2", { sizes }), "failed");
+  assert.equal(await started(".... 1"), "failed"); // a game with no sizes checks each start that it keeps
 });

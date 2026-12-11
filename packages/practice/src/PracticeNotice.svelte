@@ -6,12 +6,14 @@
   import { UNMADE_LINE, broughtLine, type Brought, type PracticeRules } from "./practice.ts";
 
   interface Props {
-    page: { unmade: boolean; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean };
+    page: {
+      unmade: boolean; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean;
+      gameRules?: PracticeRules; // a game with board sizes, for the line of a start brought
+    };
     place: "card" | "game";
-    words?: [one: string, many: string]; // the game's words for a move, in the line of a start brought
-    rules?: PracticeRules; // a game with board sizes, for the same line
+    words?: [one: string, many: string]; // the game's words for a move, in the same line
   }
-  let { page, place, words = ["move", "moves"], rules }: Props = $props();
+  let { page, place, words = ["move", "moves"] }: Props = $props();
 </script>
 
 {#if place === "game"}
@@ -20,7 +22,7 @@
   {#if page.unmade}<p class="mb-1 text-sm text-blunder" role="alert">{UNMADE_LINE}</p>{/if}
   {#if page.notice}<p class="mb-1 text-sm text-blunder" role="alert">{page.notice}</p>{/if}
   {#if page.abortedId}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
-  {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, rules)}</p>{/if}
+  {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, page.gameRules)}</p>{/if}
   {#if page.dropped}<p class="mb-1 text-sm" role="status">This site does not have the network of your last game. You cannot
     continue that game.</p>{/if}
 {/if}

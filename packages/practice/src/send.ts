@@ -5,7 +5,7 @@
 // its queue's key, its version and its analytics' link of the games (Hedge School's src/lib/practice/send.ts,
 // Cyanotype's).
 import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
-import { BLUE_RED, storedDay, type BlueRed, type StoredOutcome, type StoredPractice } from "./stored.ts";
+import { BLUE_RED, storedDay, type BlueRed, type StoredOutcome, type StoredPractice, type StoredRules } from "./stored.ts";
 import type { KeptPractice } from "./practice.ts";
 import type { BotMode } from "./botMessages.ts";
 
@@ -17,7 +17,10 @@ export interface SendingSite<Side extends string = BlueRed> {
   linksGames(): boolean; // whether the visitor accepts the games' link now (the analytics' choice)
   keptNumber(): string | null; // the browser's random number, when it has one
   forgetNumber(): void;
-  sides?: readonly [Side, Side]; // the players' words in a stored game (StoredRules.sides). None: blue and red
+  // The game's part of the server's check, whose words for the players the stored game takes (StoredRules.sides). A game
+  // with words of its own gives the same object here and to its Function, so that the two cannot differ. None: blue and
+  // red
+  rules?: StoredRules<Side>;
 }
 
 const OUTBOX_MAX = 50; // the games kept waiting: past this, the oldest go
@@ -27,7 +30,7 @@ const API = "/api/practice-games";
  *  games. */
 export function practiceSender<Side extends string = BlueRed>(site: SendingSite<Side>) {
   type Stored = StoredPractice<Side>;
-  const sides = site.sides ?? (BLUE_RED as readonly string[] as readonly [Side, Side]);
+  const sides = site.rules?.sides ?? (BLUE_RED as readonly string[] as readonly [Side, Side]);
   /** The game as the site stores it: `record` with no name of the player, the result, the player's outcome, and the
    *  browser's number (null without the visitor's consent). Null for a game with no move played against the bot: an
    *  Abort before any move keeps nothing. */

@@ -23,7 +23,7 @@ const kept = (more: Partial<KeptPractice<BotMode>> = {}): KeptPractice<BotMode> 
 });
 
 test("a game's own side words: the browser writes them, and the check takes them and no others", () => {
-  const { storedGame } = practiceSender<"white" | "black">({ ...site, sides: ["white", "black"] });
+  const { storedGame } = practiceSender({ ...site, rules: SIZED });
   const white = storedGame(kept(), "north east", "1-0", "won", null), black = storedGame(kept({ human: 1 }), "north east", "1-0", "lost", null);
   assert.deepEqual([white?.side, black?.side], ["white", "black"]);
   assert.deepEqual([storedProblem(white, SIZED), storedProblem(black, SIZED)], [null, null]);
@@ -32,14 +32,16 @@ test("a game's own side words: the browser writes them, and the check takes them
 });
 
 test("a game that gives no side words: blue and red, as written and as checked", () => {
-  const { storedGame } = practiceSender(site);
-  const blue = storedGame(kept(), "north east", "b+1", "won", null), red = storedGame(kept({ human: 1 }), "north east", "b+1", "lost", null);
-  assert.deepEqual([blue?.side, red?.side], ["blue", "red"]);
-  assert.deepEqual([storedProblem(blue, WORDS), storedProblem(red, WORDS)], [null, null]);
+  for (const given of [site, { ...site, rules: WORDS }]) {
+    const { storedGame } = practiceSender(given);
+    const blue = storedGame(kept(), "north east", "b+1", "won", null), red = storedGame(kept({ human: 1 }), "north east", "b+1", "lost", null);
+    assert.deepEqual([blue?.side, red?.side], ["blue", "red"]);
+    assert.deepEqual([storedProblem(blue, WORDS), storedProblem(red, WORDS)], [null, null]);
+  }
 });
 
 test("a game's own check of the komi, with the record that names its size", () => {
-  const { storedGame } = practiceSender<"white" | "black">({ ...site, sides: ["white", "black"] });
+  const { storedGame } = practiceSender({ ...site, rules: SIZED });
   const at = (komi: number, size: number) => storedGame(kept({ komi }), `[Size "${size}"] north east`, "1-0", "won", null);
   for (const [komi, size] of [[1.5, 4], [-2, 4], [0.5, 3]]) assert.equal(storedProblem(at(komi, size), SIZED), null, `${komi}`);
   for (const [komi, size] of [[2.5, 4], [1.25, 4], [1.5, 3]]) assert.equal(storedProblem(at(komi, size), SIZED), "komi", `${komi}`);

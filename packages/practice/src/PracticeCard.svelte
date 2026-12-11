@@ -20,23 +20,23 @@
     intro: Snippet; // what the game is, under the heading
     notes?: Snippet; // the site's notices: a record brought, a game aborted
     settings?: Snippet; // the game's own settings, above the network: the board's size
-    komi?: KomiRule; // how the game's komi works, at the size chosen. None: the player's head start in points
+    komiRule?: KomiRule; // how the game's komi works (PracticePage.komiRule). None: the player's head start in points
     names?: readonly [string, string]; // the first player's name and the second's
     onside: (side: PracticeChoices["side"]) => void; // a side chosen: the game starts
   }
   let { choices = $bindable(), networks, networkHelp,
         nameHelp = `For the game's record. Without one, the record says "You".`, bot = "The bot", ready, intro, notes,
-        settings, komi = HEAD_START, names = ["Blue", "Red"], onside }: Props = $props();
+        settings, komiRule = HEAD_START, names = ["Blue", "Red"], onside }: Props = $props();
 
   // The visits box's text while the player types in it (null: it shows the setting). The visits change when the box is
   // left or Enter is pressed, as in the engine settings. A number that the bot does not take stays in the box with the
-  // range, and no game starts until it changes. The komi's box works the same way, and a komi that a newly chosen size
-  // does not take waits in it too.
+  // range, and no game starts until it changes. The komi's box works the same way. A size chosen drops the text typed
+  // in it, as another size has another range: the box shows the komi that the game gets. A komi that the next game's
+  // start does not take (`komiRule`) stops the game too.
   let visitsTyped = $state<string | null>(null);
   const visitsWrong = $derived(visitsTyped !== null && !visitsTaken(Number(visitsTyped)));
-  let komiTyped = $state<string | null>(null);
-  const komiWrong = $derived(komiTyped !== null ? komiTyped === "" || !komiTaken(Number(komiTyped), komi) // "": Number gives 0
-    : !komiTaken(choices.komi, komi));
+  let komiTyped = $derived<string | null>((void choices.size, null));
+  const komiWrong = $derived(komiTyped === "" || !komiTaken(Number(komiTyped ?? choices.komi), komiRule)); // "": Number gives 0
   const range = (n: number) => n.toLocaleString("en");
 </script>
 
@@ -81,30 +81,30 @@
     <div class="py-1.5">
       <div class="flex items-center justify-between gap-3">
         <label for="komi" class="text-sm font-medium">Komi</label>
-        <input id="komi" type="number" min={-komi.largest} max={komi.largest} step={komi.grain} value={komiTyped ?? choices.komi}
+        <input id="komi" type="number" min={-komiRule.largest} max={komiRule.largest} step={komiRule.grain} value={komiTyped ?? choices.komi}
                aria-invalid={komiWrong} aria-describedby={komiWrong ? "komi-message" : "komi-help"}
                class="w-[4.5rem] text-right tabular-nums"
                oninput={e => (komiTyped = e.currentTarget.value)}
                onchange={e => {
                  const v = e.currentTarget.valueAsNumber;
-                 if (komiTaken(v, komi)) { choices.komi = v || 0; komiTyped = null; }
+                 if (komiTaken(v, komiRule)) { choices.komi = v || 0; komiTyped = null; }
                }} />
       </div>
       {#if komiWrong}
-        <p id="komi-message" class="text-xs text-blunder" role="alert">{komi.typed} from {range(-komi.largest)} to {range(komi.largest)}.</p>
+        <p id="komi-message" class="text-xs text-blunder" role="alert">{komiRule.typed} from {range(-komiRule.largest)} to {range(komiRule.largest)}.</p>
       {/if}
-      <p id="komi-help" class="text-xs text-muted">{komi.what} {komi.help(choices.komi, bot)}</p>
-      <input type="range" min={-komi.largest} max={komi.largest} step={komi.step} value={choices.komi}
-             aria-label="Komi" aria-valuetext={komi.help(choices.komi, bot)}
+      <p id="komi-help" class="text-xs text-muted">{komiRule.what} {komiRule.help(choices.komi, bot)}</p>
+      <input type="range" min={-komiRule.largest} max={komiRule.largest} step={komiRule.step} value={choices.komi}
+             aria-label="Komi" aria-valuetext={komiRule.help(choices.komi, bot)}
              class="w-full mt-1 accent-(--accent)"
              oninput={e => { komiTyped = null; choices.komi = e.currentTarget.valueAsNumber || 0; }} />
       <!-- The slider's ends say whose head start each is, whatever colour each side plays. The two outer columns are
            equal, so the 0 stands at the slider's middle, where the thumb stands at komi 0, whatever the bot's name. A
            name too long for its column wraps, and a word too long for it breaks, so the name does not run over the 0. -->
       <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-2 text-xs text-muted tabular-nums">
-        <span data-testid="komi-label-bot" class="wrap-break-word">{komi.ends(bot)[0]}</span>
+        <span data-testid="komi-label-bot" class="wrap-break-word">{komiRule.ends(bot)[0]}</span>
         <span data-testid="komi-zero">0</span>
-        <span data-testid="komi-label-you" class="text-right">{komi.ends(bot)[1]}</span>
+        <span data-testid="komi-label-you" class="text-right">{komiRule.ends(bot)[1]}</span>
       </div>
     </div>
     <div class="py-1.5">

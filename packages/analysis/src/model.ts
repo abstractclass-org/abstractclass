@@ -684,21 +684,25 @@ export function onlyJudged<G extends GameTypes>(R: Review<G>, judged: (edge: num
 export const moveNumber = <G extends GameTypes>(game: Game<G>, start: number | undefined, played: number): MoveNumber | undefined =>
   game.numbers?.((start ?? 0) + played);
 
-/** A row of the move list: its number in the notation, and its turns. One turn a row, or where the notation numbers its
- *  moves apart from the turns (Game.numbers), the turns of one number, which the review judges each. `continued`: the
- *  line starts in the row's middle, its first move was played before the start. */
-export interface MoveRow<G extends GameTypes> { number: number; continued?: boolean; turns: TurnReview<G>[] }
+/** A row of a move list, the review's or Practice's: its number in the notation, and its turns. `continued`: the line
+ *  starts in the row's middle, its first move was played before the start. */
+export interface NumberedRow<T> { number: number; continued: boolean; turns: T[] }
 
-export function moveRows<G extends GameTypes>(game: Game<G>, R: Review<G>): MoveRow<G>[] {
-  const rows: MoveRow<G>[] = [];
-  for (const t of R.turns) {
-    const at = moveNumber(game, R.data.positions[0]?.count, t.start), last = rows.at(-1);
-    if (!at) rows.push({ number: t.number, continued: t.continued, turns: [t] });
-    else if (last && last.number === at.turn) last.turns.push(t);
-    else rows.push({ number: at.turn, continued: !at.first, turns: [t] });
-  }
+/** The rows of a line's turns: one for the turns of one number (`at`: the number of the turn `k`, from 0). */
+export function numberedRows<T>(turns: readonly T[], at: (turn: T, k: number) => MoveNumber): NumberedRow<T>[] {
+  const rows: NumberedRow<T>[] = [];
+  turns.forEach((t, k) => {
+    const { turn, first } = at(t, k), last = rows.at(-1);
+    if (last?.number === turn) last.turns.push(t);
+    else rows.push({ number: turn, continued: !first, turns: [t] });
+  });
   return rows;
 }
+
+/** The rows of the review's move list. One turn a row, or where the notation numbers its moves apart from the turns
+ *  (Game.numbers), the turns of one number, which the review judges each. */
+export const moveRows = <G extends GameTypes>(game: Game<G>, R: Review<G>): NumberedRow<TurnReview<G>>[] =>
+  numberedRows(R.turns, t => moveNumber(game, R.data.positions[0]?.count, t.start) ?? { turn: t.number, first: !t.continued });
 
 /** Whether edge `i` opens its turn, as the move list writes it: "12." for the first edge, "12..." for the second. */
 export const opensTurn = <G extends GameTypes>(t: TurnReview<G>, i: number) => t.edges[0].index === i && !t.continued;

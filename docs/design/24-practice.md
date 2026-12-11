@@ -466,22 +466,26 @@ How strong each setting plays against people is not measured yet.
   `scoreDisplay.svelte.ts` (the settings as the page's state: kept at each change, and each change counted). The page
   gives their content. `PlayersSkeleton.svelte`: the row above the board while the bot starts. `PracticeMoves.svelte`:
   the move list's frame, which keeps the position shown in view, and its skeleton while the bot starts. The page gives
-  the list's rows, and a game whose notation gives one number to two turns makes them with `numberedRows`
-  (`practice.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on the card or beside the game (the page
-  could not make the last game, a start refused, a game aborted, the next game's start, a kept game whose network the
-  site no longer has). `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and the
-  settings that Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a game's
-  end. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
-  `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start
-  comes while a game is in progress, with each site's words.
+  the list's rows, and a game whose notation gives one number to two turns makes them with the review's helper
+  (`numberedRows` in `packages/analysis/src/model.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on
+  the card or beside the game (the page could not make the last game, a start refused, a game aborted, the next game's
+  start, a kept game whose network the site no longer has). `PracticeSettings.svelte` and
+  `moveSounds.svelte.ts`: the panel of the display settings, and the settings that Practice shares with the review, with
+  the sound of a move. `GameEnd.svelte`: the buttons after a game's end. The frame and the move list go to one column by
+  the review's query (`ONE_COLUMN`, the `one-column-layout` variant in `packages/review/src/review.css`).
+  `ReplaceGame.svelte`: the question when a start comes while a game is in progress, with each site's words.
 - **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
   board sizes or its own komi gives one object, `PracticeRules` (`practice.ts`): its sizes, and the komi's rule at a
-  start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The choices, the
-  kept game, the new game, the start's address and the card's line take it. A size's empty board is then a standard
+  start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The site gives it to
+  the stores of the choices and of the kept game (`choicesStore`, `keptStore`). The page reads it from the kept game's
+  store (`gameRules`), for the new game, the check of its start, the line on a start brought, the buttons after the end
+  and the komi's rule that the site gives to the card (`komiRule`, at the next game's start). The start's address
+  (`practiceHref`) and the komi's line (`komiLine`) take it as an argument. A size's empty board is then a standard
   start: the address names the size (`size=`), and the check of a set-up start does not run on it. A game's own result
   decides the player's outcome (`practiceOutcome`). The card takes the size's setting as a snippet, the komi's rule and
-  the sides' names. The points bar takes its names, its unit and its numbers' form (`ScoreWords`). The events take the
-  board's size (`board_size`). Hedge School and Cyanotype give none of these.
+  the sides' names. When the size changes, the card drops the text typed in the komi's box, so that the box shows the
+  komi that the game gets. The points bar takes its names, its unit and its numbers' form (`ScoreWords`). The events
+  take the board's size (`board_size`). Hedge School and Cyanotype give none of these.
 - **The files:** the release's practice files in `engine.lock.json`, which `npm run engine` (`scripts/engine.mjs`)
   puts in `static/engine/`: the libraries in the folder that the lock gives them (`dir`), and the bot's two modules
   and its evaluator each in a folder of its own.

@@ -10,7 +10,7 @@ import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gtpColor, sizeOfStart, takebackCount, type KeptPractice, type PracticeRules } from "./practice.ts";
+import { gtpColor, isSetUpStart, takebackCount, type KeptPractice, type PracticeRules } from "./practice.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */
@@ -56,9 +56,6 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   /** Gives the bot the game's settings and start (setUpBot), plays the moves kept into it, and sets the positions and
    *  the moves played. */
   protected abstract prepare(): Promise<void>;
-  /** What Practice needs of a game with board sizes: a size's empty board is then a standard start, which needs no
-   *  check (startProblem). None: each start kept is a set-up start. */
-  protected get gameRules(): PracticeRules | undefined { return undefined; }
   /** What is wrong with the game's set-up start (`kept.start`) by the site's rules, or null. The page checks a start
    *  brought, not a game kept in this browser. A start that the check refuses stops the game before the bot gets
    *  anything, as the bot's refusal (refusal), with the check's words for the error report. */
@@ -105,12 +102,12 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** Starts the game: its start and the moves kept (a game from an earlier visit, or a start brought), then the turn.
    *  A start that fails before prepare() has set the moves kept still sets them, from the rules alone: Abort then keeps
-   *  them in Your games (aborted), and the stored game has them (Hedge School's design 25). */
-  async start() {
+   *  them in Your games (aborted), and the stored game has them (Hedge School's design 25). `rules`: the sizes of a
+   *  game that has several. A size's empty board is a standard start, which needs no check (startProblem). */
+  async start(rules?: PracticeRules) {
     try {
       this.noteStored();
-      const { start } = this.kept, setUp = start && !sizeOfStart(this.gameRules, start);
-      const problem = setUp ? await this.startProblem(start) : null;
+      const { start } = this.kept, problem = isSetUpStart(rules, start) ? await this.startProblem(start) : null;
       if (problem) throw refusal(problem); // as the bot refuses it
       await this.prepare();
       this.keep(this.kept);

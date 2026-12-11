@@ -5,10 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   botLabel, broughtLine, choicesStore, gtpAnswer, HEAD_START, keptStore, komiHelp, komiLine, komiSide, komiTaken, newPractice,
-  gaugeWidth, numberedRows, practiceFrom, practiceHref, practiceOutcome, resignResult, scoreResult, scoreStore, scoreTitle,
+  nextStart, gaugeWidth, practiceFrom, practiceHref, practiceOutcome, resignResult, scoreResult, scoreStore, scoreTitle,
   settingsCommands, stoppedLine, takebackCount,
   turnsOf, UNMADE_LINE, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
 } from "./practice.ts";
+import { numberedRows } from "@abstractclass/analysis/model.ts";
 
 // The browser's local storage, in memory: Node has none.
 const stored = new Map<string, string>();
@@ -137,8 +138,6 @@ test("a game's own komi rule: half points, in its range, and the second player's
   for (const k of [2.5, -3, 0.25, "1", null, NaN]) assert.equal(komiTaken(k, rule), false, String(k));
   // The card's komi is the engine's: the player's side does not turn it
   assert.deepEqual([komiSide(1.5, 1, rule), komiSide(1.5, 0, rule), komiSide(-0.5, 0, rule)], [1.5, 1.5, -0.5]);
-  assert.equal(komiLine({ komi: 1.5, human: 0 }, "Bot", rule), "Second's komi is 1.5.");
-  assert.equal(komiLine({ human: 0 }, "Bot", rule), "");
   // The rule of a game that gives none, as the card shows it
   assert.deepEqual([HEAD_START.largest, HEAD_START.grain, HEAD_START.step, HEAD_START.whose], [3000, 1, 50, "player"]);
   assert.deepEqual(HEAD_START.ends("StampDuty"), ["StampDuty ahead", "You ahead"]);
@@ -148,6 +147,13 @@ test("a game's own komi rule: half points, in its range, and the second player's
 // to 1.
 const BIG = { name: "4x4", start: ".... 1" }, SMALL = { name: "3x3", start: "... 1" };
 const RULES: PracticeRules = { sizes: [BIG, SMALL], komi: start => halves((start ?? BIG.start).startsWith("....") ? 2 : 1) };
+
+test("a game's own komi in words, by the rule at the game's start", () => {
+  const named: PracticeRules = { komi: start => ({ ...halves(2), help: komi => `Second has ${komi} on ${start}.` }) };
+  assert.equal(komiLine({ komi: 1.5, human: 0, start: SMALL.start }, "Bot", named), "Second has 1.5 on ... 1.");
+  assert.equal(komiLine({ komi: -0.5, human: 1 }, "Bot", named), "Second has -0.5 on null.");
+  assert.equal(komiLine({ human: 0, start: SMALL.start }, "Bot", named), "");
+});
 
 test("the choices of a game with sizes keep the size, and a komi in that size's range", () => {
   const store = choicesStore("test:sizes", "new", id => id === "new", RULES);
@@ -174,6 +180,9 @@ test("the game in progress of a game with sizes: a komi in the range of its star
   assert.deepEqual(store.load(), game);
   store.keep({ ...game, start: SMALL.start });
   assert.equal(store.load(), null);
+  // The page takes the rules from the store (PracticePage.gameRules)
+  assert.equal(store.rules, RULES);
+  assert.equal(keptStore("test:game").rules, undefined);
 });
 
 // Practice from a position (design 24, item 4): the Analysis board's way in, and the game that starts from it.
@@ -266,6 +275,9 @@ test("a new game of a game with sizes: the chosen size's empty board as its star
   assert.deepEqual([plain.start, plain.komi, plain.human], [SMALL.start, 0.5, 0]);
   const from = newPractice(choices, { start: BIG.start, moves: ["north"] }, Math.random, RULES); // the start brought counts
   assert.deepEqual([from.start, from.moves, from.brought], [BIG.start, ["north"], 1]);
+  // The card's komi rule goes by the same start
+  assert.deepEqual([nextStart(choices, null, RULES), nextStart(choices, { start: BIG.start, moves: [] }, RULES)], [SMALL.start, BIG.start]);
+  assert.equal(nextStart({}, { start: null, moves: ["north"] }), null); // a game with one board
 });
 
 test("the player's outcome by the game's own result, where the scores do not decide it", () => {
@@ -279,11 +291,12 @@ test("the player's outcome by the game's own result, where the scores do not dec
 test("the move list's rows by the notation's numbers: two turns a row, from the number of the start", () => {
   const turns = turnsOf(["a", "b", "c"].map((word, i) => ({ player: (i % 2) as 0 | 1, word })), m => m.word);
   const numbers = (count: number) => ({ turn: Math.floor(count / 2) + 1, first: count % 2 === 0 });
-  const rows = (count: number) => numberedRows(turns, numbers, count).map(r => [r.number, r.continued, r.turns.map(t => t.moves[0].text)]);
+  const rows = (count: number) =>
+    numberedRows(turns, (_, k) => numbers(count + k)).map(r => [r.number, r.continued, r.turns.map(t => t.moves[0].text)]);
   assert.deepEqual(rows(0), [[1, false, ["a", "b"]], [2, false, ["c"]]]);
   // A start with three moves played: the first row starts in its middle
   assert.deepEqual(rows(3), [[2, true, ["a"]], [3, false, ["b", "c"]]]);
-  assert.deepEqual(numberedRows([], numbers, 0), []);
+  assert.deepEqual(numberedRows([], () => numbers(0)), []);
 });
 
 test("the points bar's words: whole points of Blue and Red, or the game's own names, unit and numbers", () => {

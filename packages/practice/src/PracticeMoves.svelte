@@ -20,7 +20,7 @@
       line: Exclude<PracticeStatus, "failed"> | "resigned" | PracticeStop;
     };
     text: (move: M) => string; // a move's text in the list
-    rows?: (turns: Turn[]) => Row[]; // the list's rows of the game's turns (numberedRows). None: each turn is one
+    rows?: (turns: Turn[]) => Row[]; // the list's rows of the game's turns (model.ts, numberedRows). None: each turn is one
     row: Snippet<[row: Row, k: number]>; // the row `k` of `rows`, or the rows of the turn `k`, from 0 at the game's start
   }
   let { page, text, rows = turns => turns as Row[], row }: Props = $props();

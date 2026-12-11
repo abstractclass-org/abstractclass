@@ -15,7 +15,7 @@ import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
 import type { PracticeGame, PracticeStatus, PracticeStop } from "./game.svelte.ts";
-import { newPractice, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
+import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
          type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
@@ -28,8 +28,8 @@ type Game<K extends KeptPractice> =
 export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   game: string; // the game's name in the bot's commands (startBot)
   choices: { load(): PracticeChoices; save(choices: PracticeChoices): void }; // the player's choices (choicesStore)
-  kept: { load(): K | null; keep(kept: K | null): void }; // the game in progress (keptStore)
-  rules?: PracticeRules; // what a game with board sizes or its own komi gives. None: one board, the player's head start
+  // The game in progress (keptStore), with what a game with board sizes or its own komi gives (PracticeRules)
+  kept: { load(): K | null; keep(kept: K | null): void; rules?: PracticeRules };
   networkName(id: string): string; // a network's name in the events (practiceEvents)
   boardSize?(kept: K): string; // a game's board size in the events, in a game with several
   offers?(network: string): boolean; // whether the site still has a kept game's network. None: it has each one
@@ -103,6 +103,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const since = this.game?.thinkingSince;
     return since == null ? "" : seconds(Math.max(0, this.now - since));
   });
+  /** The game's sizes and its komi's rule, for the page and its components: the kept game's store gives them. */
+  readonly gameRules: PracticeRules | undefined;
+  /** The komi's rule at the next game's start, for the settings card (PracticeCard). */
+  komiRule = $derived.by(() => komiRule(this.gameRules, nextStart(this.choices, this.brought, this.gameRules)));
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
@@ -111,6 +115,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   constructor(site: PracticeSite<K, G>) {
     this.site = site;
+    this.gameRules = site.kept.rules;
     this.events = practiceEvents(site.networkName, site.boardSize);
     this.choices = site.choices.load();
     $effect(() => {
@@ -182,7 +187,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     try {
       const g = (this.game = this.site.create(kept, this.rules, bot));
       g.onFail = e => this.site.engineError(e, "practice");
-      await g.start(); // it reports its own errors (onFail)
+      await g.start(this.gameRules); // it reports its own errors (onFail)
       if (g.status !== "failed" && g.mode)
         this.site.track("practice_start", { ...this.params(g, g.mode), practice_from: from });
       if (g.status !== "failed" && kept.komi) this.used("practice komi"); // design 17's feature: a game with a komi
@@ -207,8 +212,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.notice = "";
     const chosen = $state.snapshot(this.choices);
     this.site.choices.save(chosen);
-    const { rules } = this.site;
-    const kept = newPractice(chosen, this.brought, Math.random, rules) as K, from = practiceFrom(this.brought, rules);
+    const kept = newPractice(chosen, this.brought, Math.random, this.gameRules) as K;
+    const from = practiceFrom(this.brought, this.gameRules);
     this.brought = null;
     this.site.kept.keep(kept);
     void this.play(kept, from);

@@ -88,7 +88,7 @@ export async function checkKomiCap(max: number, send: (value: number) => string 
     if (!/^\?/.test(reply) || !refusal.test(reply.slice(1).trim()))
       throw new Error(`the practice bot gives ${reply.trim()} for komi ${value}, not ` +
                       `${refusal === KOMI_REFUSAL ? "KataGo's" : "the game's"} refusal of a komi past its cap ` +
-                      `(${refusal}), so the check cannot tell the cap.`);
+                      `(a reply whose text matches ${refusal}), so the check cannot tell the cap.`);
   }
 }
 

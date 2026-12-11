@@ -14212,14 +14212,23 @@ from the planning folder's `scripts/site-suite` to CI.
 Mistak's Practice needs three things that Hedge School's and Cyanotype's do not have: a board size on the card, a result
 that the scores do not decide (a road), and a komi of half a flat that is not a head start (abscls-shfz.18.48). The
 shared parts of Practice now take each as an option, and its default is the behavior of before. Hedge School and
-Cyanotype give none of the options.
+Cyanotype give none of the three.
 
 - **One object for the sizes and the komi,** `PracticeRules`, which the site makes once. The komi's rule goes by the
   start and not by a size's name, as the record's limit does (`KomiLimit`): a kept game and a record hold the start.
-- **A size's empty board is a standard start.** The address names it as `size=`, not as `position=`. The page then
-  knows the size and does not count a set-up start. The first of the game's sizes is the card's default.
-- **The stored game's side** has the game's own pair of words. The writer, the type and the check read the same pair, so
-  that they cannot differ. The komi's check gets the record's text, because a stored game names its size only there.
+  The site gives the object to the stores of the choices and of the kept game. The page and its components read it from
+  the kept game's store. If each took it as an option of its own, a site could forget one, and nothing would fail: a
+  size's empty board would only read as a set-up start there.
+- **The komi when the size changes:** the card has one komi for all sizes. The card drops the text typed in the komi's
+  box when the size changes. Without this, a number that the old size refused and the new size takes stayed in the box,
+  and the game started with another komi.
+- **A size's empty board is a standard start.** `practiceHref` names it in the address as `size=`, not as `position=`,
+  and Practice's event, its card's line and the start's check take it as no set-up start. The first of the game's sizes
+  is the card's default.
+- **The stored game's side** has the game's own pair of words. The browser's sender and the server's check take one
+  object with the pair (`StoredRules`), so that they cannot differ: the server refuses a game with another word, and the
+  browser does not send it again. The komi's check gets the record's text, because a stored game names its size only
+  there.
 - **The engine step's check of the practice bot** takes the bot's own words. Tak's bot refuses a komi past its cap with
   a sentence, not with KataGo's "unacceptable komi". Its rules say `white` for the first player, whom GTP names `b`.
 
