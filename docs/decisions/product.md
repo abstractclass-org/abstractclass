@@ -14324,8 +14324,9 @@ the merging commit decides a merge, no branch runs the whole suite on Windows on
   number (only macOS has a limit of its own). Three runs of Tests take 18. With a push's five jobs of Deploy and
   Documents, three jobs wait, for about 2 minutes: the time of `test-webkit` and of Deploy's jobs.
 - **The rerun of a socket fault** works on the new parts: in run 48819278640, `move-list-touch.spec.ts` failed with
-  `net::ERR_NO_BUFFER_SPACE`, and passed on the rerun in 0.2 minutes. After a failure in a serial group, Playwright's
-  `--last-failed` also takes the cases of the group that did not run. `scripts/fault-rerun.mjs` now names their number,
-  and passes only when they pass too.
+  `net::ERR_NO_BUFFER_SPACE`, and passed on the rerun in 0.2 minutes. Playwright's `--last-failed` also takes the
+  cases that a failure left unrun: those after a failed `beforeAll` or a failed case of a serial group. In Playwright
+  1.63 these cases have the status "skipped" with an expected "passed", and `.last-run.json` lists them (`didNotRun` in
+  `lastRun.ts`). `scripts/fault-rerun.mjs` now names their number, and passes only when they pass too.
 - **The reporters:** the config adds the JSON reporter when `PLAYWRIGHT_JSON_OUTPUT_FILE` is set, so no command of the
   workflow gives `--reporter`. `scripts/skip-reporter.test.mjs` checks that.

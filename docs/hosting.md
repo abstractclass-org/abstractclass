@@ -17,7 +17,7 @@ entries before it).
 | The host | Cloudflare Pages, the project `hedgeschool`, with no Git connection | Serves the files that the deploy uploads, and runs the two Functions. Also at `hedgeschool.pages.dev`. |
 | The engine | GitHub Releases of the public repository `abstractclass-org/enclosure-engine` | The module and the networks, pinned by SHA-256 in `engine.lock.json`. The build downloads them. |
 | Visit counts | PostHog (one project for all the sites, section 4) and Cloudflare Web Analytics, both with no cookies | Counted in the browser (`src/lib/analytics.svelte.ts`). Cyanotype uses the same two (section 9). |
-| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On each push to `dev`: the check, the unit tests and the browser tests on Linux, and the layout test on Windows ("Deploy, check and roll back"). |
+| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On each push to `dev`: the check, the unit tests, the browser tests in Chromium on Linux and on Windows, and the load notice's cases in WebKit ("Deploy, check and roll back"). |
 | Documents | GitHub Actions (`.github/workflows/docs.yml`) | On each push to `dev`: refuses an added line over 120 characters in a Markdown file of the pushed range. |
 | Practice games | Cloudflare D1: `hedgeschool-games` for production, `hedgeschool-games-preview` for the previews. Cyanotype has `cyanotype-games` and `cyanotype-games-preview` | A Pages Function (`functions/api/practice-games.ts`) keeps each game against HedgeFund when it ends (design 25). Cyanotype's own Function keeps its games against StampDuty (section 9). |
 | The hub | `apps/hub/public`, deployed by the job `hub` of **Deploy** to the Pages project `abstractclass` | The organization's front page at `abstractclass.org`: static files, with no build, script or storage (section 8). |
@@ -732,10 +732,11 @@ a push to `main` that the owner did not say to make. The owner's word to release
     page's request for a chunk of the site's code sometimes fails with `net::ERR_NO_BUFFER_SPACE` (Windows' socket
     buffers), and a case fails. When each failed case's page log shows a fault of the machine's sockets
     (`ERR_NO_BUFFER_SPACE`, `ERR_NETWORK_CHANGED` or `ERR_ADDRESS_IN_USE`), the job reruns those cases once, on the same
-    builds and previews (`scripts/fault-rerun.mjs`). The rerun also takes the cases that did not run after such a
-    failure in their serial group. It passes only when each of these cases passes. A failure without such a fault, or
-    more than 3 failed cases, gets no rerun. The job's summary names each first failure with its fault, then the rerun's
-    result. The part's artifact then keeps the first run's files in `test-results-first`.
+    builds and previews (`scripts/fault-rerun.mjs`). The rerun also takes the cases that such a failure left unrun
+    (of their `beforeAll`, or of an earlier case of their serial group). It passes only when each of these cases
+    passes. A failure without such a fault, or more than 3 failed cases, gets no rerun. The job's summary names each
+    first failure with its fault, then the rerun's result. The part's artifact then keeps the first run's files in
+    `test-results-first`.
   - **`test-webkit`, on Linux:** the load notice's cases (tests/load-notice.spec.ts) in WebKit, Safari's engine, on
     both sites. It runs only the engine and build steps of `check:all`. Its install of WebKit's system packages
     usually takes under a minute, but it took half an hour on a slow mirror. So it has a job and a time limit of its

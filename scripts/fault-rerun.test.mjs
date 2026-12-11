@@ -106,7 +106,7 @@ test("the rerun of a serial group passes only when the cases that did not run pa
     skipped("its second case", 20, "passed"));
   const whole = runScript(t, first(), report(spec("a group's first case", 10, "expected"), spec("its second case", 20, "expected")), 0);
   assert.equal(whole.status, 0, whole.stdout);
-  assert.match(whole.summary, /\n\nCases that did not run after a failure in their serial group: 1\. The rerun takes them too\.\n/);
+  assert.match(whole.summary, /\n\nCases that a failure left unrun \(their beforeAll, or a serial group\): 1\. The rerun takes them too\.\n/);
   assert.match(whole.summary, /Rerun of 2 cases \([\d.]+ min, exit 0\): 2 of 2 passed\./);
   const lost = runScript(t, first(), report(spec("a group's first case", 10, "expected")), 0);
   assert.equal(lost.status, 1);

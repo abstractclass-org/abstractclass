@@ -37,9 +37,9 @@ defaults:
 jobs:
   # The browser tests on Linux run in two parts at the same time, each on its own runner with its own previews: the
   # layout sweep (tests/layout.spec.ts) in one, every other spec file in the other. The sweep takes about half of the
-  # browser tests' time (19 to 21 of 41 to 47 minutes). Playwright's --shard does not fit: it divides by the count of
-  # tests and keeps each file whole, so on each file's times it gives parts of about 12 and 28 minutes. Each part runs
-  # check:all (about 2 minutes) and builds its own site, as the one job did.
+  # browser tests' time (a median of 31 of 66 minutes in 23 runs). Playwright's --shard does not fit: it divides by the
+  # count of tests and keeps each file whole, so on each file's times it gave parts of about 12 and 28 minutes. Each
+  # part runs check:all (about 3 minutes) and builds its own site, as the one job did.
   #
   # One regular expression divides the cases: the part "layout" runs the cases that it matches (--grep), and "other"
   # the rest (--grep-invert), so each case runs in one part. Playwright tests it against the case's project, file name

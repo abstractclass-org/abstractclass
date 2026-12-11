@@ -11,10 +11,10 @@
 // no error outside the cases, when each case that did not fail ran with the page log (tests/page-log-reporter.ts
 // fails the run for one that did not), when no case skipped itself in a run with CI set (tests/skip-reporter.ts fails
 // the run for one, and the rerun would lose it), and when at most MAX_RERUN cases failed. The rerun is COMMAND with
-// --last-failed, so it runs the failed cases, the cases that did not run after a failure in their serial group, and no
-// other. Its JSON report has REPORT's name with "-rerun" before ".json". Before the rerun, the script copies
-// test-results to test-results-first: the rerun empties test-results, and the first failures' screenshots and page logs
-// stay as evidence.
+// --last-failed, so it runs the failed cases, the cases that a failure left unrun (of their beforeAll, or of an earlier
+// case of their serial group), and no other. Its JSON report has REPORT's name with "-rerun" before ".json". Before
+// the rerun, the script copies test-results to test-results-first: the rerun empties test-results, and the first
+// failures' screenshots and page logs stay as evidence.
 //
 // It exits 0 only when each of those cases passed on the rerun and the rerun's command exited 0. Else it exits 1: a
 // failure with no fault, too many failures, a report that it cannot read, or a rerun that fails again. It prints its
@@ -32,10 +32,10 @@ export const MACHINE_FAULT = /request failed: (\S+ \S+): net::(ERR_NO_BUFFER_SPA
 /** The most failed cases that the rerun takes. On Windows the sweep's longest case ("layout of a review") took 2.9 to
  *  3.4 minutes, and the next ones about 1.3. So a rerun of three cases takes about 6 to 7 minutes, and about 9 on a
  *  slow runner. The sweep's job without a rerun takes 32 to 36 minutes, and 43 on a slow runner, so it stays inside
- *  its limit of 60. The other parts' longest cases took 3.6, 3.0 and 2.5 minutes on a slow runner, in a job of half
- *  the sweep's time. The cases that a serial group brings with a failure add little: the one such file,
- *  cyanotype-review.spec.ts, takes about half a minute. A rerun that reached the limit would end the job as cancelled,
- *  with no artifacts. More failed cases than this are seldom one fault. */
+ *  its limit of 60. The other parts' longest cases took 3.6, 3.0 and 2.5 minutes on a slow runner, in jobs shorter
+ *  than the sweep's. The cases that a failure leaves unrun are not counted here, and they add little: the one file
+ *  with a beforeAll or a serial group, cyanotype-review.spec.ts, takes about half a minute. A rerun that reached the
+ *  limit would end the job as cancelled, with no artifacts. More failed cases than this are seldom one fault. */
 export const MAX_RERUN = 3;
 
 /** Each test of a Playwright JSON report: { file, line, title, test }. The title joins the describe blocks' titles
@@ -135,7 +135,7 @@ function main(argv) {
   const decision = plan(first, path => readFileSync(path, "utf8"));
   // A blank line before each paragraph: in Markdown, a line just after a list item joins that item.
   lines.push("", "First failures:", ...decision.failures.map(f => `- ${key(f)}: ${f.fault ?? "no machine fault"}`), "");
-  if (decision.notRun.length) lines.push("Cases that did not run after a failure in their serial group: " +
+  if (decision.notRun.length) lines.push("Cases that a failure left unrun (their beforeAll, or a serial group): " +
     `${decision.notRun.length}.${decision.rerun ? " The rerun takes them too." : ""}`, "");
   if (!decision.rerun) {
     lines.push(`No rerun: ${decision.why}. The job fails.`);
