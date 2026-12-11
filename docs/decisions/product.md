@@ -14286,3 +14286,43 @@ truncated module, an evaluator that fails at its start, and wrong sizes among th
 2 of 2 with the engine's files present. The outputs of `practice-start-check.mjs`, `practice-visits.mjs` (positions and
 measure), `practice-forms.mjs`, `selfplay.mjs` and `test-fixture.mjs` are the same, apart from the times. The practice
 specs of both sites (54 cases) pass on previews of the changed tree.
+
+### CI runs every spec file on Windows too (2026-12-12)
+
+The job `test-windows` ran the layout sweep alone, and every other spec file ran in CI on Linux only. Since CI's run on
+the merging commit decides a merge, no branch runs the whole suite on Windows on the owner's computer any more. So the
+603 other cases run on `windows-latest` too.
+
+- **The builds:** `test-windows` built the sites in steps of its own, without the made-up PostHog key of `check:all`. In
+  the first run (48786682092), 67 cases in 7 files waited for events that such a build does not send, and failed. The
+  job now takes the engines' files and the builds from `npm run check:all -- --only …`, as `test-webkit` does. Then
+  all 603 cases passed. No case failed because of Windows.
+- **The times, in minutes,** with the other cases in one part on Windows (runs 48794956151, 48802623191 and
+  48809878104):
+
+  | Job | Run 1 | Run 2 | Run 3 |
+  | --- | --- | --- | --- |
+  | `test-windows`, the other cases in one part | 39.0 | 37.7 | 45.7 |
+  | `test-windows (layout)` | 34.0 | 31.8 | 35.8 |
+  | `test (other)`, on Linux | 43.0 | 37.8 | 43.9 |
+  | `test (layout)`, on Linux | 35.2 | 31.7 | 35.4 |
+  | `test-webkit` | 2.1 | 1.6 | 2.2 |
+
+- **Two parts for the other cases:** in the third run, the one part was the longest job of the run. Six files hold half
+  of its time (17.8, 17.9 and 22.2 of 37.2, 36.0 and 43.7 minutes). The part `long` takes them, by the list `LONG_SPECS`
+  in `tests.yml`, and `other` takes every file that is not in the list. In run 48819278640, `long` took 20.2 minutes and
+  `other` 29.1, with 5 minutes in one case that a socket fault failed.
+- **The longest job is now on Linux.** In run 48819278640, `test (other)` took 54.3 minutes of its limit of 60: the
+  browser tests took 40.2, the install of Chromium's system packages 10.2, and the checks 3.5. This work did not change
+  that job's tests. The longest Windows job of the run was `test-windows (layout)`, with 31.7 minutes.
+- **No case is lost:** the three parts' own commands with `--list` give 72, 49 and 554 cases, and the whole gives 675,
+  the same cases, with none twice. A spec file that nobody put in the list came out in `other`.
+- **Concurrent jobs:** GitHub's free plan runs 20 at a time for the whole organization, and counts Windows jobs in that
+  number (only macOS has a limit of its own). Three runs of Tests take 18. With a push's five jobs of Deploy and
+  Documents, three jobs wait, for about 2 minutes: the time of `test-webkit` and of Deploy's jobs.
+- **The rerun of a socket fault** works on the new parts: in run 48819278640, `move-list-touch.spec.ts` failed with
+  `net::ERR_NO_BUFFER_SPACE`, and passed on the rerun in 0.2 minutes. After a failure in a serial group, Playwright's
+  `--last-failed` also takes the cases of the group that did not run. `scripts/fault-rerun.mjs` now names their number,
+  and passes only when they pass too.
+- **The reporters:** the config adds the JSON reporter when `PLAYWRIGHT_JSON_OUTPUT_FILE` is set, so no command of the
+  workflow gives `--reporter`. `scripts/skip-reporter.test.mjs` checks that.
