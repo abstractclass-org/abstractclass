@@ -8,6 +8,9 @@ import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
+import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
+import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
+import { noReview, testRecord } from "./cyanotype-review.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -107,6 +110,45 @@ test("Cyanotype, a build with PostHog's key: its page views carry internal: true
   const { cookies, keys } = await kept(page);
   expect(cookies).toBe("");
   expect(keys.filter(k => /(^|_)ph_|posthog/i.test(k))).toEqual([]);
+});
+
+// A game that a link brings to Cyanotype travels in its address's `#` part: `#record=` and `#position=` (its import,
+// Analysis and editor pages), `#packed=` (a shared review) and `#game=` (a kept game's review). An event that kept that
+// part would send the game to PostHog. The review's test game is the record, and its share is the packed link.
+const CYANOTYPE_GAME = parseRecord(testRecord());
+const CYANOTYPE_PACKED = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags: CYANOTYPE_GAME.tags,
+                                       moves: CYANOTYPE_GAME.moves, branches: [] });
+
+test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, and no `#` part after a link with a game", async ({ context }) => {
+  const sent = await answerPostHog(context);
+  const page = await context.newPage();
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  const at = (path: string) => new URL(path, CYANOTYPE).href;
+  const views = () => sent.filter(e => e.event === "$pageview");
+  // A link with a record: the import page keeps the game and opens its review, whose address names the game kept in this
+  // browser (`#game=`).
+  await page.goto(at(`/import#${new URLSearchParams({ record: testRecord() })}`));
+  await page.waitForURL(/\/review#game=/, { timeout: 120_000 });
+  await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/review");
+  expect(views()[0].properties).toMatchObject({ $current_url: at("/import"), $pathname: "/import" });
+  // A shared review: its page asks before it keeps the game, and then opens its review by the game's id.
+  const before = views().length;
+  await page.goto(at(`/review#packed=${CYANOTYPE_PACKED}`));
+  await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
+  await page.waitForURL(/\/review#game=/, { timeout: 120_000 });
+  await expect.poll(() => views().length, { timeout: 15_000 }).toBeGreaterThan(before);
+  // A record on the Analysis board: the page takes it out of the address and sends its page view.
+  await page.goto(at(`/analysis#record=${encodeURIComponent(testRecord())}`));
+  await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 60_000 }).toContain("/analysis");
+  for (const e of views()) expect(e.properties.internal, `the page view of ${e.properties.$pathname}`).toBeUndefined();
+  // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other text of an
+  // event holds a `#` either.
+  for (const e of sent) {
+    for (const [name, value] of Object.entries(e.properties)) {
+      if (typeof value === "string") expect(value, `${e.event}'s ${name}`).not.toContain("#");
+    }
+  }
 });
 
 test("Mistak, a build with PostHog's key: its page views carry internal: true after ?internal=on, it asks for nothing, and keeps nothing for PostHog", async ({ context }) => {
