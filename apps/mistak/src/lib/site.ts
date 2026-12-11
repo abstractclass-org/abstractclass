@@ -26,3 +26,7 @@ export const LAST_REVIEW_KEY = "mistak:review-game:1";
 export const BOARD_AT_KEY = "mistak:board-at:1";
 /** The position being made in the board editor, in TPS. */
 export const EDITOR_KEY = "mistak:editor:1";
+/** Practice's keys: the choices on the settings card, the game in progress, and the page's display settings. */
+export const PRACTICE_CHOICES_KEY = "mistak:practice-choices:1";
+export const PRACTICE_GAME_KEY = "mistak:practice-game:1";
+export const PRACTICE_DISPLAY_KEY = "mistak:practice-display:1";
