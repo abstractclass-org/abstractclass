@@ -799,8 +799,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
   - the header shows Practice, Review, Analysis, Tools, Notation and About.
   - the pages that are not in the early access lead home. Hedge School: `/puzzles`, `/learn` and `/lab/engine`.
     Cyanotype: `/lab/board`.
-  - on Hedge School only: the Function on `/api/practice-games` answers 400 to a request that is not JSON. Cyanotype
-    has no Function (section 9).
+  - on Hedge School and Cyanotype: the Function on `/api/practice-games` answers 400 to a request that is not JSON.
   - on the live site only: the domain's answers are signed (DNSSEC validated).
 
   A release's own changes need their own checks beside these.
@@ -844,7 +843,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
        in this clone, run the command that the line gives, then run the check again. If a line says
        `the request failed`, make sure that the computer is connected to the internet, then run the check again. The
        check takes three parts from the checkout, not from the commit: the header's links, the pages that lead home
-       (`/puzzles`, `/learn` and `/lab/engine`, on Hedge School only) and Hedge School's Function on
+       (`/puzzles`, `/learn` and `/lab/engine` on Hedge School, `/lab/board` on Cyanotype) and the Function on
        `/api/practice-games`. When the checkout's code of the check differs from its code at the commit of the
        release before, the lines of these parts say `(from this checkout)`. Such a line can say FAIL although the
        rollback worked, because the checkout's check can expect a change that the rollback undid. A FAIL on a line
@@ -852,10 +851,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
        header's links or on a page that leads home, open the site's address (`https://hedgeschool.abstractclass.org`
        or `https://cyanotype.abstractclass.org`) in a browser. Make sure that the header and those pages are as they
        were before the release that you undid. For a FAIL with `(from this checkout)` on the Function, run
-       `git log --oneline <the commit of the release before>..HEAD -- scripts/release-check.mjs` in the folder
-       `apps/hedgeschool`. It lists the commits after the release before that changed Hedge School's check script. If
-       it lists no commit, the FAIL shows a fault of the site. If it lists commits, the FAIL can come from their
-       change.
+       `git log --oneline <the commit of the release before>..HEAD -- scripts/release-check.mjs` in the site's folder
+       (`apps/hedgeschool` or `apps/cyanotype`). It lists the commits after the release before that changed the site's
+       check script. If it lists no commit, the FAIL shows a fault of the site. If it lists commits, the FAIL can come
+       from their change.
      - For the hub, open `https://abstractclass.org` in a browser and reload the page. The hub shows no version and
        has no check script: check that the change to undo is gone.
   6. Before the next release, undo the bad change on `dev`. In a terminal, in a checkout of `dev`, run `git fetch`,

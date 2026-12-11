@@ -10,7 +10,8 @@ import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
-import { noReview, testRecord } from "./cyanotype-review.ts";
+import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
+import { LITE, keepSettings, noReview, testRecord } from "./cyanotype-review.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -112,41 +113,59 @@ test("Cyanotype, a build with PostHog's key: its page views carry internal: true
   expect(keys.filter(k => /(^|_)ph_|posthog/i.test(k))).toEqual([]);
 });
 
-// A game that a link brings to Cyanotype travels in its address's `#` part: `#record=` and `#position=` (its import,
-// Analysis and editor pages), `#packed=` (a shared review) and `#game=` (a kept game's review). An event that kept that
-// part would send the game to PostHog. The review's test game is the record, and its share is the packed link.
-const CYANOTYPE_GAME = parseRecord(testRecord());
-const CYANOTYPE_PACKED = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags: CYANOTYPE_GAME.tags,
-                                       moves: CYANOTYPE_GAME.moves, branches: [] });
-
+// A game that a link brings to Cyanotype travels in its address's `#` part: `#record=` (the import, Analysis and Practice
+// pages), `#position=` (the editor, Analysis and Practice pages), `#packed=` (a shared review or analysis) and `#game=` (a
+// kept game's review). An event that kept that part would send the game to PostHog. The test opens an address of each
+// form. The beacons keep the events that a page sends as it goes (tests/posthog.ts).
 test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, and no `#` part after a link with a game", async ({ context }) => {
   const sent = await answerPostHog(context);
+  await keepBeacons(context);
   const page = await context.newPage();
   const skip = await noReview(page);
   test.skip(!!skip, skip);
   const at = (path: string) => new URL(path, CYANOTYPE).href;
-  const views = () => sent.filter(e => e.event === "$pageview");
+  const record = testRecord(), { tags, moves } = parseRecord(record);
+  const packed = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags, moves, branches: [] });
+  // The page views of the pages as they load, in their order. PostHog names the `navigation_type` of a change of the
+  // address within a page: the import page names the review's address so, just before it loads the review.
+  const pageViews = () => sent.filter(e => e.event === "$pageview" && !e.properties.navigation_type);
+  let seen = 0;
+  /** Waits for the page view of the next page that loads, `path`, so that no step leaves a page before it has come. */
+  const nextView = (path: string) => {
+    const i = seen++;
+    return expect.poll(() => pageViews()[i]?.properties.$pathname, { timeout: 60_000 }).toBe(path);
+  };
+  await keepSettings(page, { on: false, ...LITE }, {}); // on /about: the reviews below search nothing
+  await nextView("/about");
   // A link with a record: the import page keeps the game and opens its review, whose address names the game kept in this
   // browser (`#game=`).
-  await page.goto(at(`/import#${new URLSearchParams({ record: testRecord() })}`));
+  await page.goto(at(`/import#${new URLSearchParams({ record })}`));
   await page.waitForURL(/\/review#game=/, { timeout: 120_000 });
-  await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/review");
-  expect(views()[0].properties).toMatchObject({ $current_url: at("/import"), $pathname: "/import" });
-  // A shared review: its page asks before it keeps the game, and then opens its review by the game's id.
-  const before = views().length;
-  await page.goto(at(`/review#packed=${CYANOTYPE_PACKED}`));
+  await nextView("/import");
+  await nextView("/review");
+  // A shared review, over that one: its page asks before it keeps the game, then loads its review by the game's id.
+  await page.goto(at(`/review#packed=${packed}`));
+  await nextView("/review");
   await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
   await page.waitForURL(/\/review#game=/, { timeout: 120_000 });
-  await expect.poll(() => views().length, { timeout: 15_000 }).toBeGreaterThan(before);
-  // A record on the Analysis board: the page takes it out of the address and sends its page view.
-  await page.goto(at(`/analysis#record=${encodeURIComponent(testRecord())}`));
-  await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 60_000 }).toContain("/analysis");
-  for (const e of views()) expect(e.properties.internal, `the page view of ${e.properties.$pathname}`).toBeUndefined();
-  // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other text of an
+  await nextView("/review");
+  // A record on the Analysis board, and a position in the board editor: each page takes it out of the address.
+  await page.goto(at(`/analysis#${new URLSearchParams({ record })}`));
+  await nextView("/analysis");
+  await page.goto(at(`/editor#${new URLSearchParams({ position: STANDARD_START })}`));
+  await nextView("/editor");
+  // A page with no game after them: every event of the pages before it has come. The page leaves come by the beacons
+  // alone, so the one of the editor shows that the beacons are here.
+  await page.goto(at("/about"));
+  await nextView("/about");
+  const events = await withBeacons(page, sent);
+  expect(events.filter(e => e.event === "$pageleave").map(e => e.properties.$pathname)).toContain("/editor");
+  // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other property of an
   // event holds a `#` either.
-  for (const e of sent) {
+  for (const e of events) {
+    expect(e.properties.internal, `${e.event} of ${e.properties.$pathname}`).toBeUndefined();
     for (const [name, value] of Object.entries(e.properties)) {
-      if (typeof value === "string") expect(value, `${e.event}'s ${name}`).not.toContain("#");
+      expect(JSON.stringify(value), `${e.event}'s ${name}`).not.toContain("#");
     }
   }
 });

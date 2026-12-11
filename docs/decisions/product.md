@@ -14142,8 +14142,8 @@ early access, while Hedge School's early access sends its labs home (design 11).
 - **How the built site answers:** the page is prerendered, so the build holds `lab/board.html` with a refresh to `/`
   (`<meta http-equiv="refresh" content="0;url=/">`), as Hedge School's `lab/engine.html`. The page's code stays in the
   build's chunks on both sites (design 11: "their code stays, for the full site"). Only the address leads home. In
-  headless Chromium, on the early build of `dev` (`942132a7`) `/lab/board` showed "Board lab · Cyanotype"; on the same
-  build with the redirect it ended at `/` ("Cyanotype: learn Blueprints").
+  headless Chromium, on the early build of `dev` (`942132a7`) `/lab/board` showed "Board lab · Cyanotype". On the same
+  build with the redirect, it ended at `/` ("Cyanotype: learn Blueprints").
 - **The release check:** Cyanotype's `release-check.mjs` gives `leadHome: ["/lab/board"]`, as Hedge School's gives its
   three pages. It has 13 checks on a project or preview address, and 14 on the live address (the DNSSEC check). Run
   against a local early preview, `/lab/board leads home` passes. The three checks that need a deployment fail there, as
@@ -14154,8 +14154,15 @@ early access, while Hedge School's early access sends its labs home (design 11).
   all three sites: it is the engine measure's page (`packages/measure`) in each site's frame, with no link, and an
   early build serves it.
 
-Cyanotype's analytics case also has its neighbour now, as Mistak's (abscls-8tl1.119): without `?internal=on` no page
-view has an `internal` property, and after a link with a record (`/import#record=`, `/analysis#record=`) and a shared
-review (`/review#packed=`, then its `#game=`) no string property of any event holds a `#`. Each check fails on a build
-that is broken for it: one with PostHog's `disable_capture_url_hashes` off (the page view's `$current_url` was
-`/review#game=…`), and one that marks every page view `internal`.
+### Cyanotype's page views after a link with a game (2026-12-11)
+
+Cyanotype's case in `tests/analytics.spec.ts` has its neighbour now, as Mistak's (abscls-8tl1.119): without
+`?internal=on` no event has an `internal` property, and after a link with a game no text of an event holds a `#`.
+
+- **The links:** one of each form: `/import#record=`, whose review opens at `/review#game=`, `/review#packed=`,
+  `/analysis#record=` and `/editor#position=`.
+- **No event is missed:** the case waits for each page's view before its next step. "Review it" loads the review's page
+  a second time, and only the second page view's address has a `#game=` part. The case also reads the events that a page
+  sends as it goes (`keepBeacons`), which the tests' route does not see, and ends on a page with no game.
+- **Each check can fail:** on a build with PostHog's `disable_capture_url_hashes` off, the page view's `$current_url`
+  was `/review#game=…`. On a build that marks every page view `internal`, the other check failed.
