@@ -1,6 +1,7 @@
 {
   "repository": "abstractclass-org/tak-engine",
   "protocol": "0.8.1",
+  "sizes": { "board": 6, "policyChannels": 255 },
   "artifacts": [
     {
       "id": "engine-9b52e8d6e",
@@ -19,6 +20,59 @@
       "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "gpu_engine.mjs" } },
       "sha256": "3127e1554a28b0f18427dbb85f605b0fe66d35303355706319d7e073d30e81d5",
       "bytes": 18527
+    },
+    {
+      "id": "engine-9b52e8d6e-practice",
+      "kind": "practice-library",
+      "dir": "engine-9b52e8d6e-lib",
+      "file": "practice_bot.mjs",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "practice_bot.mjs" } },
+      "sha256": "1564fa41eabd315fe0bcdd6429144016ea0489307bf3b0356389532d881b1194",
+      "bytes": 7406
+    },
+    {
+      "id": "engine-9b52e8d6e-cpu-evaluator",
+      "kind": "cpu-evaluator-library",
+      "dir": "engine-9b52e8d6e-lib",
+      "file": "cpu_evaluator.mjs",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "cpu_evaluator.mjs" } },
+      "sha256": "2c76b1869faf93e5eca13e1e4d6a137e42c9bc24ea03c76ecec442cb4f88b066",
+      "bytes": 3921
+    },
+    {
+      "id": "engine-9b52e8d6e-cpu-eval-worker",
+      "kind": "cpu-evaluator-library",
+      "dir": "engine-9b52e8d6e-lib",
+      "file": "cpu_eval_worker.mjs",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "cpu_eval_worker.mjs" } },
+      "sha256": "f6c50a3eb0526f0bcee6dc6f96bb4242a66fdb37053b71e8fbbe35031a8e8d35",
+      "bytes": 2838
+    },
+    {
+      "id": "engine-9b52e8d6e-bot",
+      "kind": "practice-module",
+      "interface": "practice-0.1.3",
+      "file": "tak-bot.wasm",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "tak-bot.wasm" } },
+      "sha256": "157e84079b00070d80a474e26b5779d44e9e3fbcfeea8da4f4f30dadb0d20503",
+      "bytes": 1661336
+    },
+    {
+      "id": "engine-9b52e8d6e-bot-batched",
+      "kind": "practice-threaded-module",
+      "interface": "practice-0.1.3",
+      "file": "tak-bot-batched.wasm",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "tak-bot-batched.wasm" } },
+      "sha256": "a68d3cc7d251a6ee0f8982a8057c9bf7e672af10c2a1631fcfa336260d55bb1e",
+      "bytes": 1455320
+    },
+    {
+      "id": "engine-9b52e8d6e-eval",
+      "kind": "practice-evaluator",
+      "file": "tak-eval.wasm",
+      "source": { "release": { "tag": "engine-9b52e8d6e", "asset": "tak-eval.wasm" } },
+      "sha256": "1b4c901f3450a679b88b991752134b48d3cda1ef9fcae49acf7b5497f89799be",
+      "bytes": 602903
     },
     {
       "id": "engine-9b52e8d6e-notices",
