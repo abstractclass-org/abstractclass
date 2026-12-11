@@ -79,6 +79,37 @@ test("no rerun when a case that passed ran without the page log: its reporter's 
     "a skipped case has no page log");
 });
 
+/** A case that skipped itself (test.skip() or test.fixme()): status "skipped" and the annotation of the skip. */
+const skipped = (title, line, type = "skip") => {
+  const s = spec(title, line, "skipped");
+  s.tests[0].results[0].status = "skipped";
+  s.tests[0].results[0].annotations = [{ type, description: "no Practice yet" }];
+  return s;
+};
+/** A case that did not run, as the runner marks one after a failed case of its serial group: no annotation. */
+const notRun = (title, line) => {
+  const s = spec(title, line, "skipped", undefined, false);
+  s.tests[0].results[0].status = "skipped";
+  return s;
+};
+
+test("no rerun when a case skipped itself with CI set: the skip check's failure is in no report", () => {
+  const first = [skipped("layout of /", 227), spec("layout of a review", 848, "unexpected", "faulted.txt")];
+  for (const type of ["skip", "fixme"]) {
+    const p = plan(report(skipped("layout of /", 227, type), first[1]), read, true);
+    assert.equal(p.rerun, false, type);
+    assert.equal(p.why, "1 case skipped, which fails the run (tests/skip-reporter.ts)");
+  }
+  assert.equal(plan(report(...first), read, false).rerun, true, "without CI the skip check does not run");
+});
+
+test("a case that did not run after a failed case of its serial group is no skip, and blocks no rerun", () => {
+  const p = plan(report(spec("a group's first case", 10, "unexpected", "faulted.txt"), notRun("its second case", 20)),
+    read, true);
+  assert.equal(p.rerun, true);
+  assert.equal(p.why, "");
+});
+
 test("a failure with no page log, or one that cannot be read, has no fault", () => {
   assert.equal(plan(report(spec("a", 1, "unexpected")), read).rerun, false);
   assert.equal(plan(report(spec("a", 1, "unexpected", "gone.txt")), read).rerun, false);

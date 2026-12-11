@@ -299,8 +299,9 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4174/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
-          # The config's reporters, and the JSON report for the rerun's script.
-          sweep="npx playwright test tests/layout.spec.ts --project=chromium --reporter=list,json,./tests/page-log-reporter.ts"
+          # The config's reporters (the page log's check and the skip check: a command line's list replaces the config's,
+          # so it names both), and the JSON report for the rerun's script.
+          sweep="npx playwright test tests/layout.spec.ts --project=chromium --reporter=list,json,./tests/page-log-reporter.ts,./tests/skip-reporter.ts"
           $sweep || node ../../scripts/fault-rerun.mjs layout-report.json -- $sweep
 
       # The failures' screenshots, page logs and JSON reports, for a week: after a failed job, and after a pass on the

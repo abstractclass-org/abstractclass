@@ -14166,3 +14166,40 @@ Cyanotype's case in `tests/analytics.spec.ts` has its neighbour now, as Mistak's
   sends as it goes (`keepBeacons`), which the tests' route does not see, and ends on a page with no game.
 - **Each check can fail:** on a build with PostHog's `disable_capture_url_hashes` off, the page view's `$current_url`
   was `/review#game=…`. On a build that marks every page view `internal`, the other check failed.
+
+### CI fails a run when a browser case skips itself (2026-12-11)
+
+Playwright counts a skipped case as no failure, and the workflow **Tests** checked none. The first run of a Mistak
+change on 2026-12-01 had 506 cases passed and none failed, and the ONNX Runtime case in `notices.spec.ts` had skipped
+itself on Mistak. CI would have passed it. Since the merge rule takes CI's run on the merging commit, the check moved
+from the planning folder's `scripts/site-suite` to CI.
+
+- **The rule:** with `CI` set, any case that skips itself fails the run. There is no list of known skips: CI's last
+  run on dev had no skipped case in any of its four jobs (602, 72, 72 and 12 cases passed), so the list would start
+  empty. A skip that a case needs has a reason that CI can remove: give the address, or delete the case.
+- **The reporter:** `apps/hedgeschool/tests/skip-reporter.ts`, beside `page-log-reporter.ts`. For each such case it
+  prints the file and line, the title and the reason of the skip, says what to do, and fails a run that passed. It is
+  in the config's list and in the `--reporter` list of the Windows job, which replaces the config's list.
+- **What counts:** a case whose result has the status "skipped" and the annotation "skip" or "fixme": `test.skip()` or
+  `test.fixme()` on the case, on its describe or in its body. **What does not count:** a case that a filter leaves
+  out, and a case that did not run because an earlier case of its serial group failed. In Playwright 1.63 a reporter
+  tells the two apart in this way. A filter (`--grep`, `--grep-invert`, a file name, `--last-failed`) takes a case out
+  of the run before it starts, so no reporter gets it. The runner marks the cases that remain after a serial failure
+  as "skipped" with no annotation (`_failTestWithErrors` with no error), while the annotation comes from the skip call
+  (`testInfo.annotations`, copied to the result). The first case of the group is the failure.
+- **Only with CI set.** A worker's short run without Cyanotype's or Mistak's address skips those sites' cases on
+  purpose and stays green. There is no second switch: to get the check on a computer, set `CI=1` and both addresses.
+- **The rerun:** `scripts/fault-rerun.mjs` reruns only the failed cases (`--last-failed`), so a first run with one
+  socket fault and one skip would end green on the rerun, and the skip would be lost. It now gives no rerun when a
+  case of the first report skipped itself (with `CI` set). A case that did not run after a failure does not block the
+  rerun.
+- **The tests:** `scripts/skip-reporter.test.mjs` (a skip with CI set, the same skip without CI, a run with no skip, a
+  case not run after a failure, `test.fixme()`, a retry, and that each `--reporter` list of `tests.yml` names every
+  check reporter of the config) and two cases in `scripts/fault-rerun.test.mjs`. The step `json-keys` of `npm run
+  check:all` runs them (`node --test "scripts/*.test.mjs"`).
+- **Proof in the real runner** (headless Chromium, the CPU flags of the config, the previews of this build on ports
+  4185, 4186 and 4225, one spec file with a case that skips itself and a describe that skips): with `CI=1` and the
+  three addresses, the run exits 1 and names both cases. The same file with the skip off exits 0. The same skip
+  without `CI` exits 0. The same skip with the old reporter list (`list` and the page log's) exits 0: that is the run
+  before this change. A run with `--grep` that leaves the skipping cases out exits 0. A serial group whose first case
+  fails ends with exit 1, its second case marked "skipped", and no skip named.

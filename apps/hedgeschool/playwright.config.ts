@@ -14,7 +14,8 @@ import { withEdge } from "./scripts/edge.mjs";
 // Each Cyanotype test skips on its own when CYANOTYPE_BASE_URL is empty, and each Mistak test when MISTAK_BASE_URL is.
 // In CI, this file stops every run without either address, whichever tests it selects. So one check covers every spec
 // file, and a new spec file needs no check of its own. Outside CI, those tests still skip (docs/hosting.md, "Deploy,
-// check and roll back").
+// check and roll back"). In CI, a case that skips itself for any other reason fails the run too
+// (tests/skip-reporter.ts, below).
 for (const [variable, site] of [["CYANOTYPE_BASE_URL", "Cyanotype"], ["MISTAK_BASE_URL", "Mistak"]]) {
   if (process.env.CI && !process.env[variable]) {
     throw new Error(`${variable} is empty. In CI, set it to the address of ${site}'s preview ` +
@@ -36,9 +37,11 @@ export default defineConfig({
   timeout: 10 * 60_000,
   fullyParallel: false,
   workers: 1,
-  // tests/page-log-reporter.ts fails the run when a case ran without the page log (tests/page-log.ts). A command line's
-  // --reporter replaces this list: it must name ./tests/page-log-reporter.ts too, or the check does not run.
-  reporter: [["list"], ["./tests/page-log-reporter.ts"]],
+  // Two checks, each a reporter. tests/page-log-reporter.ts fails the run when a case ran without the page log
+  // (tests/page-log.ts). tests/skip-reporter.ts fails a run with CI set when a case skipped itself. A command line's
+  // --reporter replaces this list: it must name both files too, or the checks do not run
+  // (scripts/skip-reporter.test.mjs checks each list in .github/workflows/tests.yml).
+  reporter: [["list"], ["./tests/page-log-reporter.ts"], ["./tests/skip-reporter.ts"]],
   use: { baseURL: process.env.BASE_URL ?? "http://127.0.0.1:4173", screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { browserName: "chromium", launchOptions: { ...showScrollBars, args: [...OFF_THE_GPU, ...NO_OUTSIDE] } } },

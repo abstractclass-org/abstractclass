@@ -9,7 +9,10 @@
 // each failed case of REPORT and that case's page log (tests/page-log.ts attaches it as "page-log"). It reruns the
 // failed cases once only when each of them has a machine fault in its page log (MACHINE_FAULT), when the report has
 // no error outside the cases, when each case that did not fail ran with the page log (tests/page-log-reporter.ts
-// fails the run for one that did not), and when at most MAX_RERUN cases failed. The rerun is COMMAND with
+// fails the run for one that did not), when no case skipped itself in a run with CI set (tests/skip-reporter.ts fails
+// the run for one: a rerun of the failed cases only would end green and lose the skip), and when at most MAX_RERUN
+// cases failed. A case that did not run after a failed case of its serial group is no skip: it has no "skip" or
+// "fixme" annotation, and the failed case is the failure. The rerun is COMMAND with
 // --last-failed, so it runs the failed cases and no other, with the JSON report in REPORT's name with "-rerun" before
 // ".json". Before the rerun, it copies test-results to test-results-first: the rerun empties test-results, and the
 // first failures' screenshots and page logs stay as evidence.
@@ -66,17 +69,26 @@ function faultOf(test, read) {
 const withoutPageLog = test => test.status !== "skipped" && test.status !== "unexpected" &&
   (test.results ?? []).some(r => r.status !== "skipped" && !(r.annotations ?? []).some(a => a.type === "page-log"));
 
-/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], rerun, why }. */
-export function plan(report, read) {
+/** A case that skipped itself (test.skip() or test.fixme(): its result has that annotation). tests/skip-reporter.ts
+ *  fails the run for it at the run's end, on the console only, as for the page log. A skipped case with no such
+ *  annotation did not run after a failure in its serial group: it is no skip. */
+const skippedItself = test => test.status === "skipped" &&
+  (test.results ?? []).some(r => (r.annotations ?? []).some(a => a.type === "skip" || a.type === "fixme"));
+
+/** The decision on a failed run's report: { failures: [{ file, line, title, fault }], rerun, why }. `ci` is whether the
+ *  skip check works: only with CI set (tests/skip-reporter.ts). */
+export function plan(report, read, ci = Boolean(process.env.CI)) {
   const all = tests(report);
   const failures = all.filter(t => t.test.status === "unexpected")
     .map(({ file, line, title, test }) => ({ file, line, title, fault: faultOf(test, read) }));
   const errors = report.errors?.length ?? 0;
   const noLog = all.filter(t => withoutPageLog(t.test)).length;
+  const skips = ci ? all.filter(t => skippedItself(t.test)).length : 0;
   const noFault = failures.filter(f => !f.fault).length;
   const why = failures.length === 0 ? "no case failed: Playwright's output above says why"
     : errors ? `the report has ${plural(errors, "error")} outside the cases`
     : noLog ? `${plural(noLog, "case")} ran without the page log, which fails the run (tests/page-log-reporter.ts)`
+    : skips ? `${plural(skips, "case")} skipped, which fails the run (tests/skip-reporter.ts)`
     : noFault ? `${plural(noFault, "failed case")} had no machine fault`
     : failures.length > MAX_RERUN ? `${failures.length} cases failed, and the rerun takes at most ${MAX_RERUN}`
     : "";

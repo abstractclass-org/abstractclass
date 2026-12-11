@@ -162,7 +162,11 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   page with only the header: the log then names the request. A case that ran without the page log (a spec that took
   Playwright's own `test` by `import()`, or from a helper) fails the run at its end, with its name and the import to
   use (`tests/page-log-reporter.ts`). A command line's `--reporter` replaces the config's reporters: name the page
-  log's too, as in `--reporter=list,json,./tests/page-log-reporter.ts`, or the check does not run.
+  log's and the skip check's too, as in `--reporter=list,json,./tests/page-log-reporter.ts,./tests/skip-reporter.ts`,
+  or the checks do not run (`scripts/skip-reporter.test.mjs` checks the workflow's list).
+- **A case that skips itself:** with `CI` set, it fails the run (`tests/skip-reporter.ts`; docs/hosting.md, "A run
+  that is red by a skip"). Without `CI`, a case skips as before: a short run with no address of Cyanotype or Mistak
+  stays green on purpose. Run with `CI=1` and both addresses to get the check on a computer.
 - **The local server and a build:** stop the server before `npm run build`, then start it again. A build under a
   running server can stop it (a page asks for `_app/version.json` while the build replaces it).
 - **The local server:** `node ../../node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort`
