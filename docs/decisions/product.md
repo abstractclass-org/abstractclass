@@ -14330,3 +14330,22 @@ the merging commit decides a merge, no branch runs the whole suite on Windows on
   `lastRun.ts`). `scripts/fault-rerun.mjs` now names their number, and passes only when they pass too.
 - **The reporters:** the config adds the JSON reporter when `PLAYWRIGHT_JSON_OUTPUT_FILE` is set, so no command of the
   workflow gives `--reporter`. `scripts/skip-reporter.test.mjs` checks that.
+
+### A link, a file and the kept board get the check of their start on Hedge School (2026-12-11)
+
+abscls-a7tc6. Hedge School's Analysis board asked the engine about a record and a position, but not about a shared
+analysis, an analysis file or the board kept in the browser. A start that no game can reach opened there with no notice.
+Cyanotype and Mistak checked all of them. Hedge School now does too (design 21, item 9).
+
+- **The words** are the ones that the three sites share: "cannot load this link: no game can reach its start." or "this
+  file", then the engine's reasons. A kept board gets the notice of one beyond the komi's limit (`keptBoardNotice`),
+  with the new reason in its place.
+- **The order of the load differs from Cyanotype's.** Cyanotype makes every check once its engine's rules work. Hedge
+  School checks a record or a position in a rules worker of its own, while the engine starts, and can ask "Replace your
+  analysis?" meanwhile. That stays. `chooseBoard` takes a promise of the board's rules worker, and only a link, a file
+  or a kept board with a set-up start waits for it. So no second worker starts for the new checks, and a board from the
+  standard start waits for nothing more.
+- **The analytics** count a link or a file that the check refuses as `rejected` (design 17), as on Cyanotype.
+- **The tests:** `apps/hedgeschool/tests/analysis-unreached.spec.ts`, a case for each way, one for a link's board over
+  a kept board that cannot open, and one for a set-up start that a game can reach. The last one guards against a check
+  that refuses too much. `tests/keep-board.ts` holds the steps that it shares with `komi-limit.spec.ts`.
