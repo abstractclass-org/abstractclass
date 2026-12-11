@@ -6,13 +6,10 @@
 // the board's analysis file shows the komi at which the board searches.
 // Cyanotype's case runs when CYANOTYPE_BASE_URL gives its running preview. Run:
 // npm run test:layout -- tests/komi-limit.spec.ts --project=chromium, with BASE_URL (and CYANOTYPE_BASE_URL).
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
-import { BOARD_ID, boardOfLine, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
-import { fileInput } from "./review-file.ts";
+import { boardMoves as moves, keepBoard as keep, loadAnalysisFile, savedBoard } from "./keep-board.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -34,37 +31,6 @@ const LIMIT = "must be from -5,052 to 5,052 points: 6000.";
 /** The kept board's notice under a board brought in its place: no new board is on screen. */
 const KEPT_GONE = `The Analysis board cannot open your own analysis: its komi ${LIMIT}`;
 const KEPT_REFUSED = `${KEPT_GONE} A new board is here instead.`;
-
-/** Keeps `board` as this browser's Analysis board, as the page keeps it (@abstractclass/storage/db.ts). It writes from
- *  a static file of the site's origin, where none of the site's code opens the database meanwhile. */
-async function keep(page: Page, board: KeptBoard) {
-  await page.goto("/robots.txt");
-  await page.evaluate(([name, stores, store, id, board]) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction(store, "readwrite");
-      tx.objectStore(store).put(board, id);
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = tx.onabort = () => reject(tx.error);
-    };
-  }), [NAME, Object.values(STORES), STORES.branches, BOARD_ID, board] as const);
-}
-/** The board on screen, as its analysis file keeps it: every search asks at its komi. */
-async function savedBoard(page: Page): Promise<{ komi?: number; nodes: unknown[] }> {
-  await page.getByRole("button", { name: "Export" }).click();
-  const [file] = await Promise.all([page.waitForEvent("download"),
-                                    page.getByRole("menuitem", { name: /^Analysis file/ }).click()]);
-  return JSON.parse(readFileSync((await file.path())!, "utf8")).board;
-}
-/** Loads an analysis file of the board at `komi` on the board's page. */
-async function loadAnalysisFile(page: Page, komi: number) {
-  const file = { format: "hedge-school-analysis", version: ANALYSIS_FILE_VERSION, exported: "", site: "x", board: board(komi), analyses: [] };
-  await fileInput(page).setInputFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
-}
-/** The moves in the board's move list. */
-const moves = (page: Page) => page.locator("button.mv[data-path]");
 
 test("a kept board at komi 6,000 does not open: a new board, with the notice, and no search at that komi", async ({ page }) => {
   // Before, the board opened it, and the engine searched at that komi with no error: its numbers meant nothing
@@ -97,7 +63,7 @@ test("a kept board at komi 6,000, then an analysis file within the limit: the fi
   await page.goto("/analysis");
   await expect(notice(page)).toHaveText(KEPT_REFUSED, { timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
-  await loadAnalysisFile(page, 300);
+  await loadAnalysisFile(page, board(300));
   await expect(moves(page)).toHaveCount(1, { timeout: 60_000 });
   await expect(notice(page)).toHaveText(KEPT_GONE);
   expect((await savedBoard(page)).komi).toBe(300);
@@ -129,7 +95,7 @@ test("a link at komi 6,000 does not open on the Analysis board, and the notice g
 test("an analysis file at komi 6,000 does not open on the Analysis board, and the notice gives the limit", async ({ page }) => {
   await page.goto("/analysis");
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible({ timeout: 60_000 });
-  await loadAnalysisFile(page, 6000);
+  await loadAnalysisFile(page, board(6000));
   await expect(notice(page)).toHaveText("The Analysis board cannot load this file: the analysis file's komi must be " +
     "from -5,052 to 5,052 points: 6000.");
 });

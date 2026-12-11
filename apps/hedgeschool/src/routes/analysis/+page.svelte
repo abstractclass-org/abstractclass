@@ -3,8 +3,9 @@
   // position, or a line brought by its ways in (docs/design/22-site-map.md): `#record=` (a record, checked as an import
   // is), `#position=` (a set-up start, from the board editor or the Import; with `record=`, the record's start),
   // `#packed=` (a shared analysis, or an analysis file loaded, with `&network=`, the file's network, which the board
-  // keeps as its own), and `&at=`, the place on the main line. The engine searches the position on screen only, and the moves the player asks to
-  // evaluate: no pass runs over the line (GameAnalysis's board form). The tree is the player's: its first line is the
+  // keeps as its own), and `&at=`, the place on the main line. A set-up start that no game reaches does not open, also
+  // the kept board's: the engine's rules check it. The engine searches the position on screen only, and the moves the
+  // player asks to evaluate: no pass runs over the line (GameAnalysis's board form). The tree is the player's: its first line is the
   // main line, which "Make main line" changes. One board in each browser, kept as the player leaves it. The engine
   // settings are the review's (docs/design/09-engine-settings.md), and the GPU worker joins as it does there.
   import { onDestroy, onMount, untrack } from "svelte";
@@ -24,7 +25,7 @@
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
-  import { modelOf } from "@abstractclass/engine/client.ts";
+  import { modelOf, type EngineWorker } from "@abstractclass/engine/client.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
@@ -41,7 +42,7 @@
   import { parseRecord, startTags, withStart } from "#lib/game/record.ts";
   import { givenStartProblem } from "@abstractclass/record/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
-  import { checkMoves, checkPosition } from "#lib/game/check.ts";
+  import { checkMoves, checkPosition, startProblem } from "#lib/game/check.ts";
   import type { Unreached } from "@abstractclass/engine/protocol.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
@@ -62,7 +63,7 @@
 
   let game = $state<GameAnalysis<Enclosure> | null>(null);
   let error = $state("");
-  let notice = $state(""); // a line brought, or the kept board (keptKomiProblem), that could not open
+  let notice = $state(""); // a line brought, or the kept board (keptGone), that could not open
   let start = $state<string[] | null>(null); // where the view opens
   let current = $state<string[]>([]); // the position on screen
   const engine = $state(loadEngine());
@@ -121,26 +122,40 @@
   // Analysis" (neither: the site's own, design 17). Without one, `record=` and `position=` are another site's link, and
   // `packed=` a shared analysis.
   const OWN: string[] = ["editor", "new", "openings", "practice", "your_games"];
+  /** Why the board kept in this browser cannot open (a komi beyond the limit, or a start that no game reaches), or
+   *  null. A new board opens, as Cyanotype's does for a kept board that it cannot open (its design 33), and replaces it
+   *  in the store at its first change. A board brought replaces it at once: the notice then names no new board. */
+  let keptGone: string | null = null;
   /** The board kept in this browser, as it opens: its own network only while the site ships it (kept.ts,
    *  keptShipped). A kept board beyond the komi's limit (design 24), kept from a link before the link's check, does not
-   *  open: the engine's numbers mean nothing beyond its cap, and a link or a file of the board would not open again. A
-   *  new board opens, as Cyanotype's does for a kept board that it cannot open (its design 33), and replaces it in the
-   *  store at its first change. A board brought replaces it at once: the notice then names no new board. */
-  async function keptBoard(): Promise<{ kept: KeptBoard | null; problem: string | null }> {
+   *  open: the engine's numbers mean nothing beyond its cap, and a link or a file of the board would not open again. */
+  async function keptBoard(): Promise<KeptBoard | null> {
     const kept = keptShipped((await dbGet<KeptBoard>(STORES.branches, BOARD_ID)) ?? null, shipsNetwork);
-    const problem = keptKomiProblem(kept);
-    if (problem) notice = keptBoardNotice(problem, false);
-    return { kept: problem ? null : kept, problem };
+    keptGone = keptKomiProblem(kept);
+    return keptGone ? null : kept;
   }
-  /** The analysis to open: one imported after the `#`, else the one kept in this browser (`kept`, from keptBoard, which
-   *  kept out a board at the komi `keptProblem`). An imported one replaces the kept one, after the player agrees when
-   *  the kept one has moves. It leaves the address at once, then the analytics start (design 22), and a reload keeps
-   *  the analysis's own state. An analysis file's board comes with its network (`network`, which its address names:
-   *  analysisFile.ts), and keeps it as its own. */
-  async function chooseBoard(kept: KeptBoard | null, keptProblem: string | null, network: string | null): Promise<Opening> {
+  /** The kept board (`kept`, from keptBoard) when a game can reach its start, else null: one kept before the check does
+   *  not open (design 21). Only a set-up start waits for the engine's `rules`. */
+  async function reachedKept(kept: KeptBoard | null, rules: Promise<EngineWorker>): Promise<KeptBoard | null> {
+    if (!kept?.start) return kept;
+    keptGone = await startProblem(await rules, kept.start);
+    return keptGone ? null : kept;
+  }
+  /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
+   *  imported one replaces the kept one, after the player agrees when the kept one has moves. It leaves the address at
+   *  once, then the analytics start (design 22), and a reload keeps the analysis's own state. An analysis file's board
+   *  comes with its network (`network`, which its address names: analysisFile.ts), and keeps it as its own. `rules`: the
+   *  board's rules worker once it works, which checks the start of a link, of a file and of the kept board. */
+  async function chooseBoard(stored: KeptBoard | null, network: string | null, rules: Promise<EngineWorker>): Promise<Opening> {
     const at = readLocal(BOARD_AT_KEY), keptAt = at ? at.split(" ") : [];
+    const reached = reachedKept(stored, rules); // while a board brought is checked
     const hash = location.hash.slice(1);
-    if (!holdsGame(hash)) { startAnalytics(); return { board: kept, at: keptAt }; }
+    if (!holdsGame(hash)) {
+      startAnalytics();
+      const board = await reached;
+      if (keptGone) notice = keptBoardNotice(keptGone, false);
+      return { board, at: keptAt };
+    }
     const p = new URLSearchParams(hash), record = p.get("record"), position = p.get("position"), via = p.get("via");
     await replaceState("/analysis", {}); // async: the address changes only once it resolves
     startAnalytics();
@@ -152,29 +167,32 @@
     try {
       brought = record !== null ? await recordBoard(record, p.get("at"), position, "its start")
         : position !== null ? await positionBoard(position, "it")
-        : readBoardLink(p.get("packed") ?? "", p.get("at"));
+        : await packedBoard(p.get("packed") ?? "", p.get("at"), rules);
     } catch (e) {
+      const board = await reached, failure = e instanceof BoardProblem ? e.failure : null;
       if (brings) {
         refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", e));
-        if (imported)
-          trackImportFailed("analysis", imported, e instanceof RecordProblem ? e.failure : "link");
+        if (imported) trackImportFailed("analysis", imported, failure ?? "link");
       } else {
-        refuse(boardRefusal("load", loaded === "analysis_file" ? "file" : "link", e));
-        trackLoadFailed(loaded!, loaded === "analysis_file" ? "file" : "link");
+        const kind = loaded === "analysis_file" ? "file" : "link";
+        refuse(boardRefusal("load", kind, e));
+        trackLoadFailed(loaded!, failure === "rejected" ? failure : kind);
       }
-      return { board: kept, at: keptAt };
+      return { board, at: keptAt };
     }
+    const kept = await reached;
     if (kept?.nodes.length && !(await question.ask())) return { board: kept, at: keptAt };
-    if (keptProblem) notice = keptBoardNotice(keptProblem, true);
+    if (keptGone) notice = keptBoardNotice(keptGone, true);
     return { board: network ? { ...brought.board, network } : brought.board, atMain: brought.at, imported, loaded };
   }
-  /** The notice of a line brought that cannot open: the board kept here opens. Where the kept board could not open
-   *  either (chooseBoard's notice), that notice stays first and names the new board, as on Cyanotype. */
+  /** The notice of a line brought that cannot open: the board kept here opens. Where the kept board cannot open either
+   *  (keptGone), its notice comes first and names the new board, as on Cyanotype. */
   function refuse(why: string) {
-    notice = notice ? `${notice} ${why}` : `${why} Your own analysis is here instead.`;
+    notice = keptGone ? `${keptBoardNotice(keptGone, false)} ${why}` : `${why} Your own analysis is here instead.`;
   }
-  /** A record that cannot be imported: unreadable (`record`), or refused by the rules or as a variant (`rejected`). */
-  class RecordProblem extends Error {
+  /** A line brought that cannot open: an unreadable record (`record`), or a line refused by the rules or as a variant
+   *  (`rejected`). */
+  class BoardProblem extends Error {
     failure: "record" | "rejected";
     constructor(message: string, failure: "record" | "rejected") { super(message); this.failure = failure; }
   }
@@ -186,14 +204,14 @@
   async function recordBoard(text: string, at: string | null, position: string | null = null,
                              what?: Unreached): Promise<{ board: KeptBoard; at: number }> {
     let record: ReturnType<typeof parseRecord>;
-    try { record = parseRecord(withStart(text, position)); } catch (e) { throw new RecordProblem(errorText(e), "record"); }
+    try { record = parseRecord(withStart(text, position)); } catch (e) { throw new BoardProblem(errorText(e), "record"); }
     const mismatch = givenStartProblem(record.tags, position, setUpStart);
-    if (mismatch) throw new RecordProblem(mismatch, "rejected");
+    if (mismatch) throw new BoardProblem(mismatch, "rejected");
     if (position) record = { ...record, tags: { ...record.tags, Position: position } };
     const variant = variantProblem(record, "analysis");
-    if (variant) throw new RecordProblem(variant, "rejected");
+    if (variant) throw new BoardProblem(variant, "rejected");
     const { problem } = await checkMoves(record, undefined, what);
-    if (problem) throw new RecordProblem(problem, "rejected");
+    if (problem) throw new BoardProblem(problem, "rejected");
     return { board: boardOfRecord(record), at: linkAt(at) };
   }
   /** A position brought to the board, with no moves: the engine checks that it could occur (design 21). The standard
@@ -201,22 +219,33 @@
   async function positionBoard(position: string, what?: Unreached): Promise<{ board: KeptBoard; at: number }> {
     const start = setUpStart(position);
     const problem = start ? await checkPosition(start, what) : null;
-    if (problem) throw new RecordProblem(problem, "rejected");
+    if (problem) throw new BoardProblem(problem, "rejected");
     return { board: { version: 2, main: [], nodes: [], ...(start ? { start } : {}) }, at: 0 };
+  }
+  /** A shared analysis or an analysis file brought to the board: a game can reach its set-up start (design 21), by the
+   *  board's own `rules`. */
+  async function packedBoard(packed: string, at: string | null,
+                             rules: Promise<EngineWorker>): Promise<{ board: KeptBoard; at: number }> {
+    const read = readBoardLink(packed, at), { start } = read.board;
+    const problem = start ? await startProblem(await rules, start) : null;
+    if (problem) throw new BoardProblem(problem, "rejected");
+    return read;
   }
 
   onMount(async () => {
     try {
-      const [, { kept, problem }] = await Promise.all([session.load(), keptBoard()]);
+      const [, kept] = await Promise.all([session.load(), keptBoard()]);
       // The engine starts while the page chooses the board (an import may ask the player first): the analysis takes
       // the board's start once it is chosen. It starts with the network of the board that opens unless the player keeps
       // the board here: an analysis file's, which its address names, else the kept board's own. The chosen board's own
       // network then replaces it, if it differs.
       const hash = location.hash.slice(1), addressed = addressNetwork(new URLSearchParams(hash), shipsNetwork);
       own = holdsGame(hash) ? addressed : kept?.network ?? null;
-      const opening = chooseBoard(kept, problem, addressed);
+      let rulesReady!: (rules: EngineWorker) => void; // the pool's rules work, for the checks of a start
+      const opening = chooseBoard(kept, addressed, new Promise(resolve => (rulesReady = resolve)));
       // The board's start and komi (design 24) are the chosen board's.
       const g = await session.start(async pool => {
+        rulesReady(pool.rules);
         const board = (await opening).board;
         return new GameAnalysis(enclosure, pool, [], BOARD_ID, board?.start ?? null, { komi: board?.komi });
       }, async (g, pool) => {

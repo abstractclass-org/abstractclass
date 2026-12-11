@@ -153,6 +153,11 @@ engine does by itself.
      it." for a position, and "cannot import this record: no game can reach its start." for a record (`unreached` in
      `packages/engine/src/protocol.ts`). The Import shows the problem alone, so it says "No game can reach this
      position." (`src/lib/game/check.ts`). Each of the engine's reasons follows, as a sentence of its own.
+     A shared analysis and an analysis file get the same check of their start: "cannot load this link: no game can
+     reach its start.", or "this file". The player's own analysis stays. The board kept in this browser gets it too,
+     because it can come from a visit before the check. A new board then opens in its place, as for a kept board beyond
+     the komi's limit (design 24, item 15): "cannot open your own analysis: no game can reach its start." The browser
+     keeps the old board until the first change on the new one, or until a link, a file or New brings another.
 10. **The board editor** (`/editor`, Lichess's board editor):
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.
