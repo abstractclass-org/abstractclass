@@ -1,7 +1,7 @@
 <script lang="ts">
   // The site's frame (design 34, "The site's frame"): Hedge School's and Cyanotype's header, page area, theme, page
-  // metadata and site menu (packages/site), with Mistak's name, links and keys. The analytics, as both sites'. Mistak
-  // stores no practice games yet, so it shows no consent banner.
+  // metadata and site menu (packages/site), with Mistak's name, links and keys. The analytics, as both sites'. Mistak's
+  // Practice sends no game yet, so the site shows no consent banner.
   import "../app.css";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -24,10 +24,9 @@
 
   // The game's pages on the header's left and the pages about the site on its right, from 900 pixels, as Cyanotype's.
   // Below 900 they are in the site's menu, Tools only from 640 pixels (`wide`), since the tools are for a computer's
-  // browser: the footer leads to it below 640. The others are in the footer. The game's other pages (Practice,
-  // Analysis) join the header with the work that makes each one (design 34, "The tickets proposed"), as Cyanotype's
-  // header holds them: the row then needs less than Cyanotype's, whose name is wider.
-  const NAV = [{ href: "/review", label: "Review" }, { href: "/analysis", label: "Analysis" }];
+  // browser: the footer leads to it below 640. The others are in the footer. The row holds the links of Cyanotype's
+  // header and needs less room than it, whose name is wider.
+  const NAV = [{ href: "/practice", label: "Practice" }, { href: "/review", label: "Review" }, { href: "/analysis", label: "Analysis" }];
   const ABOUT = [{ href: "/tools", label: "Tools", wide: true }, { href: "/notation", label: "Notation" },
                  { href: "/about", label: "About" }];
   const linkClass = (href: string) => ["no-underline hover:text-ink", page.url.pathname.startsWith(href) ? "text-ink" : "text-muted"];

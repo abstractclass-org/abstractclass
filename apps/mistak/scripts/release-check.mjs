@@ -11,5 +11,5 @@ import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 await releaseCheck({
   lock: new URL("../engine.lock.json", import.meta.url),
   branchOf: { "mistak.pages.dev": "origin/main", "dev.mistak.pages.dev": "origin/dev" },
-  menu: ["Notation", "About"],
+  menu: ["Practice", "Review", "Analysis", "Tools", "Notation", "About"],
 });

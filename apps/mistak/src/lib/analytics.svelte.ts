@@ -3,8 +3,7 @@
 // (VITE_POSTHOG_KEY, VITE_CF_ANALYTICS_TOKEN): the one PostHog project of all the sites, and the domain's one
 // Cloudflare Web Analytics site (docs/hosting.md, "Mistak's analytics"). Without them, as in development and in the
 // previews, nothing loads, and a build without PostHog's key holds none of its code (the shared analytics read the
-// key). Mistak stores no practice games yet (its Practice waits for the engine's practice bot), so it asks for no
-// consent.
+// key). Mistak's Practice sends no game yet (abscls-shfz.18.49), so the site asks for no consent.
 import { isInternal } from "#lib/internalTraffic.ts";
 import { Analytics } from "@abstractclass/site/analytics.svelte.ts";
 

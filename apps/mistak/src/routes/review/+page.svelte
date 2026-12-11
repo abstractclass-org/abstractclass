@@ -53,6 +53,7 @@
   import { playtakPage } from "#lib/import/ways.ts";
   import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
            type ReviewMark } from "#lib/game/store.ts";
+  import { PRACTICE_EVENT } from "#lib/practice/takumi.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { deliverExport, reviewExports } from "#lib/review/reviewExports.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
@@ -140,6 +141,7 @@
       network: networkName(settings.network), depth, depth_on_screen: engine.visits, time_limit: engine.seconds ?? 0,
       workers: engine.workers, gpu_mode: engine.gpu, cores: range(navigator.hardwareConcurrency || 1, CORE_RANGES),
       edges: range(kept?.record.moves.length ?? 0, EDGE_RANGES), own_settings: !!own,
+      practice_game: kept?.record.tags.Event === PRACTICE_EVENT, // a game against the bot (Hedge School's design 24)
     };
   }
   $effect(() => {

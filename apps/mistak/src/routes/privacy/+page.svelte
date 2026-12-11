@@ -22,8 +22,8 @@
     reviews stay on your computer.</p>
 
   <h2>What your browser keeps</h2>
-  <p>Your browser keeps the games that you review, with their reviews and analyses. It also keeps your settings and
-    your choices, such as the theme. They stay in this browser on this computer. To delete them, clear this site's data
+  <p>Your browser keeps the games that you review, with their reviews and analyses, and your practice games against
+    the bot. It also keeps your settings and your choices, such as the theme. They stay in this browser on this computer. To delete them, clear this site's data
     in your browser's settings.</p>
 
   <h2>Games that you import</h2>

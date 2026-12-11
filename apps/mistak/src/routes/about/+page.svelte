@@ -2,8 +2,8 @@
   // About Mistak (design 34): what the site is for, the early access (the header's "Early Access" link leads to its
   // section, as on both sites), the game, how a review works (with the link to its page) and the engine. It does not
   // show or explain the logo, as Cyanotype's page does not. The game's facts are design 34's ("Tak, as the site needs
-  // it"). The review, the Analysis board and Practice come with the engine (design 34, "Before the network"), so this
-  // page says what comes, and what is here now.
+  // it"). The review, the Analysis board and Practice run with the engine's test network (design 34, "Before the
+  // network"), and the page says so.
   import { PROSE } from "@abstractclass/site/prose.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
@@ -11,25 +11,25 @@
 </script>
 
 <PageMeta title="About · {SITE_NAME}"
-          description="What Mistak is: a site that helps you learn Tak, with reviews of your games and an Analysis board, by an engine that runs in your browser." />
+          description="What Mistak is: a site that helps you learn Tak, with practice games, reviews of your games and an Analysis board, by an engine that runs in your browser." />
 
 <main class={PROSE}>
   <h1>About {SITE_NAME}</h1>
-  <p>{SITE_NAME} helps you learn Tak, the game of roads and stacks. When its engine is ready, the site has:</p>
+  <p>{SITE_NAME} helps you learn Tak, the game of roads and stacks. The site has:</p>
   <ul>
-    <li><strong>The review:</strong> bring a game from <a href="https://playtak.com">playtak.com</a> by its link,
+    <li><strong><a href="/practice">Practice</a>:</strong> play {ENGINE_NAME}, the site's bot, on 5 × 5 or 6 × 6.</li>
+    <li><strong><a href="/review">The review</a>:</strong> bring a game from <a href="https://playtak.com">playtak.com</a> by its link,
       paste its record, or paste a <a href="https://ptn.ninja">PTN Ninja</a> link. The engine shows where the game
       turned, which moves cost you, and what was better.</li>
-    <li><strong>The Analysis board:</strong> play any line, and the engine searches the position on the screen.</li>
-    <li><strong>Practice:</strong> play {ENGINE_NAME}, the site's bot, at the strength that you choose.</li>
+    <li><strong><a href="/analysis">The Analysis board</a>:</strong> play any line, and the engine searches the position on the screen.</li>
   </ul>
 
   <h2 id="early-access">Early access</h2>
   <p><strong>Everything here can change:</strong> the pages and their addresses, the quality labels and how they judge a
     move, the engine and its network, the files and links that the site makes, and what it keeps in your browser. After
     a change, an old link or file can stop working, and a review can read differently.</p>
-  <p>For now the site reviews your games. Its engine runs with a test network, so a review can read differently when
-    the trained network comes. The Analysis board and Practice come later.</p>
+  <p>For now the engine runs with a test network that has no training. The bot's moves and the engine's verdicts mean
+    nothing yet. They change when the trained network comes.</p>
 
   <h2>The game</h2>
   <p>Tak uses a square board, from 3 × 3 to 8 × 8. Most games on playtak.com use 5 × 5 or 6 × 6. Each player has

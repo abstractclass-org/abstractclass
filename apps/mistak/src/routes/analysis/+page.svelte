@@ -6,7 +6,7 @@
   // file loaded (`#packed=`, game/board.ts, with `&at=`). A file's lines come with its network (`&network=`), which the
   // board keeps as its own. Each Tak board has its start in TPS: its size's empty board, or a set-up position (a
   // record's `TPS` tag, a link's or a file's). With no board kept here and none brought, the board is the empty 5x5
-  // board, the size of most of playtak's games. "Play the bot from here" comes with Practice.
+  // board, the size of most of playtak's games. "Play the bot from here" opens Practice from the position on screen.
   // The engine checks a record brought as the review checks a game: it plays each move from the record's start, and
   // confirms each flattening mark (review/recordCheck.ts). It reads a set-up start, brought alone or as a record's, and
   // checks that a game can reach it, so it analyzes no position that no game reaches. A record or a start that fails
@@ -35,6 +35,8 @@
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
   import { modelOf } from "@abstractclass/engine/client.ts";
+  import Icon from "@abstractclass/site/Icon.svelte";
+  import { practiceHref as practiceAddress } from "@abstractclass/practice/practice.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import NewMenu from "@abstractclass/review/NewMenu.svelte";
   import ImportDialog from "@abstractclass/review/ImportDialog.svelte";
@@ -57,6 +59,7 @@
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
   import { emptyBoard, setUpStart } from "#lib/game/tps.ts";
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
+  import { PRACTICE_RULES } from "#lib/practice/takumi.ts";
   import { givenStart, readPasted } from "#lib/game/paste.ts";
   import { tpsOf } from "#lib/board/position.ts";
   import { boardLink, boardOfRecord, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
@@ -124,10 +127,11 @@
   interface Brought { board: KeptBoard; at: number; kind: "record" | "position" | "link" | "file"; record?: GameRecord }
   /** What a board brought counts as (Hedge School's design 17): an import by its source, or a load of saved work.
    *  The address names the source (`via`): a tool's game or a pasted one from the import page, or the Import's paste.
-   *  A record or a position with none is a link's. The board editor's position and New's start are the site's own:
-   *  neither. */
+   *  A record or a position with none is a link's. The site's own pages count as neither: the board editor's
+   *  position, New's start, a practice game's "Analyze the game", and a practice game from a set-up start in Your
+   *  games. */
   let imported: ImportSource | undefined, loaded: LoadSource | undefined;
-  const OWN: string[] = ["editor", "new"];
+  const OWN: string[] = ["editor", "new", "practice", "your_games"];
   /** Why the board kept here could not open, or null: openingNotice gives it. */
   let keptGone: string | null = null;
   /** Why a board brought could not open (refuse), or null: the board kept here opens in its place. */
@@ -291,6 +295,8 @@
   // The position on screen, which the board editor starts from in TPS (Lichess's editor starts from its board).
   const onScreen = $derived(game?.positionAt(current));
   const editorHref = $derived(onScreen ? `/editor#${new URLSearchParams({ position: tpsOf(onScreen) })}` : "/editor");
+  /** Practice's address from the position on screen: the board's start and the moves to it (design 24, item 4). */
+  const practiceHref = $derived(game ? practiceAddress(game.startPosition, current, PRACTICE_RULES) : null);
   /** The size of the board on screen: a plain list of moves imported with no position and no size is of this size. */
   const boardSize = $derived(onScreen?.size ?? 5);
 
@@ -375,6 +381,8 @@
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
     {#snippet tools()}
+      <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && location.assign(practiceHref)}
+              aria-label="Play the bot from here" title="Play the bot from here"><Icon name="bot" /></button>
       <!-- New (Hedge School's design 21): the standard start of each trained size, the board editor from the position
            on screen, a position or moves imported, or an analysis file. -->
       <NewMenu site={SITE_NAME} editor={editorHref} starts={STARTS} onload={loadFile}
