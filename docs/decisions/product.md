@@ -14254,30 +14254,35 @@ and no page shows anything new.
 - **`fileOf(manifest, kind, name?)`** in `client.ts`, beside `moduleOf`, `libraryOf` and `modelOf`. It replaces the
   copies in `botForms.ts`, `practice-check.ts`, Cyanotype's `bot.engine.test.ts` and `practice-forms.mjs`, and Hedge
   School's `practice-visits.mjs`. A lookup by the kind alone stays as it is.
-- **`nodePracticeBot(root, manifest, { model, maxBatch?, workers?, maxRows?, evaluator? })`** and
+- **`nodePracticeBot(root, manifest, { model, maxBatch?, workers?, evaluator? })`** and
   **`nodeCpuEvaluator(root, manifest, { model, workers?, maxRows })`** in `node-engine.mjs`. Without `maxBatch` the
   first gives the one-thread bot. With it, the first gives the threaded bot on a CPU evaluator that it starts (and its
   `release()` ends) or on an `evaluator` that the caller gives (and keeps). The caller sends the game's start command
   and the settings, since the games and the threads differ. A script that shares one evaluator between bots
   (`practice-visits.mjs`) and the engine step's check, which wraps its evaluator in a check of its first batch, give
-  `evaluator`. The helper compiles each module once for the process. Copies in `practice-check.ts`,
-  `bot.engine.test.ts`, `practice-forms.mjs`, `practice-visits.mjs`, `practice-start-check.mjs`, `selfplay.mjs` and
-  `test-fixture.mjs` took it. `checkPracticeModules` keeps its own start: it gives the bot an evaluator that refuses
-  every use, to read the module's settings.
+  `evaluator`. The helper compiles each module once for the process. A start that fails leaves no worker open: the
+  evaluator's library does not end its workers when one fails at its start, so a test that caught the error never ended.
+  After a start that succeeds, the process does not end until the caller calls `release()`. Copies in
+  `practice-check.ts`, `bot.engine.test.ts`, `practice-forms.mjs`, `practice-visits.mjs`, `practice-start-check.mjs`,
+  `selfplay.mjs` and `test-fixture.mjs` took it. `checkPracticeModules` keeps its own start: it gives the bot an
+  evaluator that refuses every use, to read the module's settings.
 - **`gtpText(reply, fail)`** in `gtp.ts`. The page's `gtpAnswer` and the check's `answer` give it their own error text,
-  which stays as it was. The scripts' own readers (`practice-start-check.mjs`, `test-fixture.mjs`) stay: each words its
-  error for its own output.
+  which stays as it was. `practice-start-check.mjs`, `test-fixture.mjs` and Cyanotype's `bot.engine.test.ts` read their
+  replies with it too.
 - **`CpuEvaluator`, `Batch` and `Outputs`** in `library.ts`. `createCpuEvaluator` gives the evaluator's own type (sizes,
   evaluate, release), and the cast in `practice-check.ts` is gone.
-- **The stale line:** the comments and messages that said "JSPI (Node 25 and later)" now say that Node 24.21, which CI
-  runs, has it with no flag.
-- **No page's bundle grows by the Node start:** only checks, scripts and engine tests import `node-engine.mjs`
-  (`nodeRules.ts`, which only `*.engine.test.ts` files import, is the one in a `src/` folder). `package-imports.mjs`
-  names the file for its two computed imports. The pages take `fileOf` and `gtpText`, a few lines.
+- **The stale line:** the comments and messages that said "JSPI (Node 25 and later)" now say that Node 24.21 and later
+  have it with no flag, `hasJspi`'s comment in `library.ts` too. CI's Node 24 runs the threaded bot in the engine step.
+- **No page's bundle grows by the Node start:** only checks, scripts and tests reach `node-engine.mjs`. In the `src/`
+  folders, the engine step's files and the two `nodeRules.ts` (the engine package's and Mistak's) import it, and only
+  engine tests import `nodeRules.ts`. `package-imports.mjs` names `node-engine.mjs` for its two computed imports. The
+  pages take `fileOf` and `gtpText`, a few lines.
 
 Proof, before (a copy of dev 350f180a) and after, on the CPU: `npm run engine` on the three sites with the files
 fetched into an empty cache, with the same practice lines. The Tak bot's two checks on the files of release
-engine-9b52e8d6e (komi cap 15, `komiRefusal` and `first: "white"`) pass before and after. `bot.engine.test.ts` passes
+engine-9b52e8d6e (komi cap 15, `komiRefusal` and `first: "white"`) pass before and after. The step's two checks give the
+same error text and exit code on 15 broken setups of Cyanotype's files: a file missing from the manifest or the disk, a
+truncated module, an evaluator that fails at its start, and wrong sizes among them. `bot.engine.test.ts` passes
 2 of 2 with the engine's files present. The outputs of `practice-start-check.mjs`, `practice-visits.mjs` (positions and
 measure), `practice-forms.mjs`, `selfplay.mjs` and `test-fixture.mjs` are the same, apart from the times. The practice
 specs of both sites (54 cases) pass on previews of the changed tree.

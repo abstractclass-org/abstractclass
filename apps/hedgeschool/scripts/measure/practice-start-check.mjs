@@ -15,6 +15,7 @@ import { createInterface } from "node:readline";
 import { meafRecord } from "../../src/lib/game/meaf.ts";
 import { parseRecord } from "../../src/lib/game/record.ts";
 import { fileOf } from "@abstractclass/engine/client.ts";
+import { gtpText } from "@abstractclass/engine/gtp.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 
@@ -26,11 +27,7 @@ const { manifest, call } = await nodeEngine(".");
 const network = manifest.artifacts.find(a => a.kind === "model" && a.id.startsWith("b10c128"));
 const { bot } = await nodePracticeBot(".", manifest, { model: network });
 const send = line => bot.command(line).trim();
-const ok = line => {
-  const r = send(line);
-  if (!r.startsWith("=")) throw new Error(`${line.slice(0, 40)}: ${r}`);
-  return r.slice(1).trim();
-};
+const ok = line => gtpText(send(line), r => new Error(`${line.slice(0, 40)}: ${r}`));
 ok("enclosure-start 1");
 const info = JSON.parse(ok("enclosure-bot-info"));
 console.log(`practice module ${fileOf(manifest, "practice-module").id}: interface ${info.interface ?? "?"}, build ${info.build}`);

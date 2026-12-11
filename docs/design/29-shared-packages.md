@@ -616,7 +616,8 @@ edit in the same commit), so their changes still apply.
   scripts and the engine tests of every site: `nodePracticeBot` gives the bot with one search thread, or with
   `maxBatch` the threaded bot on its CPU evaluator, as the page's CPU form starts it. `nodeCpuEvaluator` gives the
   evaluator alone, for several bots that share it. A script does not start a bot of its own: it passes its network,
-  its worker count and its batch size. `client.ts` holds `fileOf`, the file of a kind in a manifest (and, for a kind
+  its worker count and its batch size, and it calls `release()`, since the process does not end while the evaluator's
+  workers run. `client.ts` holds `fileOf`, the file of a kind in a manifest (and, for a kind
   with several files, the one with a name), beside `moduleOf`, `libraryOf` and `modelOf`. `gtp.ts` holds `gtpText`,
   the reader of a GTP reply. The page's `gtpAnswer` and the check of the engine step each give it their own error
   text. `library.ts` gives the CPU evaluator its type (`CpuEvaluator`, with `Batch` and `Outputs`).

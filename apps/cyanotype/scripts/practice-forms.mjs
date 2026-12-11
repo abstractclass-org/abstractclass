@@ -20,7 +20,7 @@
 //       [--games 3] [--seed 1] [--workers 2]
 //
 // The CPU only: the bots and the rules run in Node from the site's static/engine. The threaded bot needs JSPI, which
-// Node 24.21 (CI's) has with no flag.
+// Node 24.21 and later have with no flag.
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf } from "@abstractclass/engine/client.ts";
@@ -39,7 +39,7 @@ const WORKERS = Number(option("workers", "2"));
 const POSITION_STEP = 8; // the move counts between two positions, as Hedge School's measurement took them
 
 if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
-if (!hasJspi()) throw new Error("this Node has no JSPI, which the threaded bot needs (Node 24.21 has it)");
+if (!hasJspi()) throw new Error("this Node has no JSPI, which the threaded bot needs (Node 24.21 and later have it)");
 const { manifest, call } = await nodeEngine(app);
 const network = fileOf(manifest, "model");
 if (!network) throw new Error("static/engine/manifest.json has no model");

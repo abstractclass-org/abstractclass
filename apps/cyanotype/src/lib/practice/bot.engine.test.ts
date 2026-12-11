@@ -16,7 +16,7 @@ import { hasJspi } from "@abstractclass/engine/library.ts";
 // one thread. At this position, with two threads and the seed 1, it plays the one-thread bot's moves at 1, 4 and 8
 // visits; with more threads a few positions get another move (design 33, "Practice against StampDuty"). With
 // Enclosure's sizes, the library's default, its evaluations are wrong, and it plays other moves or traps. It needs
-// JSPI, which Node 24.21 (CI's) has with no flag: without it, its test is skipped.
+// JSPI, which Node 24.21 and later have with no flag: without it, its test is skipped.
 //
 // The position: a game against the bot (engine-70dfdc0f, 32 visits), in which Blue placed each move the legal
 // placement farthest to the left, until Blue's legal placements needed two views. Blue moves next.
@@ -50,7 +50,7 @@ test("the bot gives a legal move at 1 and 2 visits on a position of more views",
 
 test("the threaded bot on its CPU evaluator, with the manifest's sizes, plays the one-thread bot's moves below 16 visits",
      { skip: !file("practice-threaded-module") ? "no threaded bot in static/engine (npm run engine)"
-       : !hasJspi() ? "no JSPI in this Node (Node 24.21 has it)" : false }, async () => {
+       : !hasJspi() ? "no JSPI in this Node (Node 24.21 and later have it)" : false }, async () => {
   const { call } = await nodeEngine(app);
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   const model = file("model")!;

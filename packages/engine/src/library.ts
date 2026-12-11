@@ -14,7 +14,7 @@ export interface NetworkSizes { board: number; policyChannels: number }
 export const sizesOption = (manifest: { sizes?: NetworkSizes }) => (manifest.sizes ? { sizes: manifest.sizes } : {});
 
 /** Whether this JavaScript has JSPI (WebAssembly.Suspending and WebAssembly.promising), which the threaded practice
- *  bot needs: a browser, or Node from version 25. */
+ *  bot needs: a browser, or Node (24.21 and later have it with no flag). */
 export function hasJspi(): boolean {
   const wasm = WebAssembly as unknown as { Suspending?: unknown; promising?: unknown };
   return typeof wasm.Suspending === "function" && typeof wasm.promising === "function";

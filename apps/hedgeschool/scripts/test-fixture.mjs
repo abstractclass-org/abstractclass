@@ -52,6 +52,7 @@ if (!isMainThread) {
   }
 } else {
   const { nodeEngine, nodePracticeBot } = await import("@abstractclass/engine/node-engine.mjs");
+  const { gtpText } = await import("@abstractclass/engine/gtp.ts");
   const { edgeName } = await import("../src/lib/engine/notation.ts");
   const { toAnalysis: analysisOf } = await import("@abstractclass/analysis/reply.ts");
   const { analysisKey } = await import("@abstractclass/analysis/cache.ts");
@@ -67,7 +68,7 @@ if (!isMainThread) {
 
   // The game: the practice bot on both sides, as scripts/home-replay.mjs's games were played by bots.
   const { bot } = await nodePracticeBot(root, manifest, { model });
-  const gtp = line => { const r = bot.command(line); if (!r.startsWith("=")) throw new Error(`${line}: ${r}`); return r.slice(1).trim(); };
+  const gtp = line => gtpText(bot.command(line), r => new Error(`${line}: ${r}`));
   gtp(`enclosure-start ${SEED}`);
   const moves = [];
   const describe = () => call({ id: "d", action: "describe", moves });

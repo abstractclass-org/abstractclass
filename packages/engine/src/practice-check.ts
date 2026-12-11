@@ -112,20 +112,12 @@ function startCommand(reply: string): string {
   return start;
 }
 
-/** The practice library and the smallest network of a site's static/engine. An error when it has neither. */
-function practiceBase(manifest: Manifest) {
+/** The practice library and the smallest network of a site's static/engine. An error when it lacks one of them. */
+function libraryAndNetwork(manifest: Manifest) {
   const library = fileOf(manifest, "practice-library");
   const [model] = manifest.artifacts.filter(a => a.kind === "model").sort((a, b) => a.bytes - b.bytes);
   if (!library || !model) throw new Error("static/engine has practice modules but no practice library or network");
   return { library, model };
-}
-
-/** The practice library, the smallest network and its bytes, with `read`, which reads a file of static/engine. */
-async function practiceFiles(root: string, manifest: Manifest) {
-  const read = (a: Artifact) => readFileSync(join(root, "static", a.url));
-  const { library, model } = practiceBase(manifest);
-  const lib = await import(pathToFileURL(join(root, "static", library.url)).href) as PracticeLibrary;
-  return { read, lib, network: read(model) };
 }
 
 /** Checks each practice module of a site's static/engine (the one-thread and the threaded bot) with
@@ -141,7 +133,10 @@ export async function checkPracticeModules(root: string, manifest: Manifest, max
     return;
   }
   // The smallest network, since the setting does not depend on the network.
-  const { read, lib, network } = await practiceFiles(root, manifest);
+  const { library, model } = libraryAndNetwork(manifest);
+  const read = (a: Artifact) => readFileSync(join(root, "static", a.url));
+  const lib = await import(pathToFileURL(join(root, "static", library.url)).href) as PracticeLibrary;
+  const network = read(model);
   for (const m of modules) {
     try {
       const module = await WebAssembly.compile(read(m));
@@ -288,12 +283,12 @@ export function checkingRows(evaluator: Pick<CpuEvaluator, "sizes" | "evaluate">
  *  files. */
 export async function checkThreadedBot(root: string, manifest: Manifest, call: (request: object) => Described,
                                        words: GameWords = {}): Promise<void> {
-  const [threaded] = manifest.artifacts.filter(a => a.kind === "practice-threaded-module");
+  const threaded = fileOf(manifest, "practice-threaded-module");
   if (!threaded) {
     console.log("static/engine has no threaded practice bot: the step checked no CPU form of the bot");
     return;
   }
-  const { model } = practiceBase(manifest);
+  const { model } = libraryAndNetwork(manifest);
   const one = fileOf(manifest, "practice-module"), evaluator = fileOf(manifest, "practice-evaluator");
   const pool = fileOf(manifest, "cpu-evaluator-library", "cpu_evaluator.mjs");
   const worker = fileOf(manifest, "cpu-evaluator-library", "cpu_eval_worker.mjs");

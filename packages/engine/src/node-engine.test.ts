@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Worker } from "node:worker_threads";
 import type { Artifact, ArtifactKind, Manifest } from "./client.ts";
 import { nodeCpuEvaluator, nodePracticeBot } from "./node-engine.mjs";
 
@@ -19,12 +20,17 @@ export async function createPracticeBot(module) {
   return { command: line => "= " + line, setModel: bytes => globalThis.fakeLog.push(["model", [...bytes]]) };
 }
 export async function createBatchedPracticeBot(module, evaluator, options) {
+  if (options.maxBatch === 0) throw new Error("no batch of 0 positions");
   globalThis.fakeLog.push(["threaded bot", module instanceof WebAssembly.Module, evaluator.name, options.maxBatch]);
   return { command: async line => "= " + line, setModel: async bytes => globalThis.fakeLog.push(["model", [...bytes]]) };
 }`;
 const EVALUATOR_LIBRARY = `
 let count = 0;
 export async function createCpuEvaluator(module, model, options) {
+  if (options.maxRows === 99) { // a worker that starts, and cannot load the network
+    globalThis.fakeLog.push([options.makeWorker()]);
+    throw new Error("could not load the network");
+  }
   const name = "evaluator " + ++count;
   globalThis.fakeLog.push([name, module instanceof WebAssembly.Module, [...model], options.workers, options.maxRows,
                            options.sizes ?? null, typeof options.makeWorker]);
@@ -49,7 +55,8 @@ function engine(sizes?: { board: number; policyChannels: number }) {
   add("practice-threaded-module", "threaded.wasm", EMPTY_MODULE);
   add("practice-evaluator", "eval.wasm", EMPTY_MODULE);
   add("cpu-evaluator-library", "cpu_evaluator.mjs", EVALUATOR_LIBRARY);
-  add("cpu-evaluator-library", "cpu_eval_worker.mjs", "");
+  add("cpu-evaluator-library", "cpu_eval_worker.mjs", // it waits for messages, as the real one does
+      'import { parentPort } from "node:worker_threads"; parentPort.on("message", () => {});');
   add("model", "model.bin", NETWORK);
   const manifest: Manifest = { artifacts, ...(sizes ? { sizes } : {}) };
   return { root, manifest, model: artifacts.at(-1)! };
@@ -108,5 +115,22 @@ test("a manifest without a file of the bot gives an error that names it", async 
   const manifest = { artifacts: e.manifest.artifacts.filter(a => a.kind !== "practice-threaded-module") };
   await assert.rejects(nodePracticeBot(e.root, manifest, { model: e.model, maxBatch: 2 }),
                        /static\/engine\/manifest\.json has no practice-threaded-module/);
+  assert.deepEqual(taken(), []); // no evaluator started
+});
+
+test("a threaded bot that fails at its start ends the evaluator that the call started", async () => {
+  const e = engine();
+  await assert.rejects(nodePracticeBot(e.root, e.manifest, { model: e.model, maxBatch: 0 }), /no batch of 0 positions/);
   assert.deepEqual(taken().map(line => line[0]), ["evaluator 1", "release evaluator 1"]);
+});
+
+test("an evaluator that fails at its start leaves no worker open", async () => {
+  const e = engine();
+  await assert.rejects(nodeCpuEvaluator(e.root, e.manifest, { model: e.model, maxRows: 99 }), /could not load the network/);
+  const worker = taken()[0][0] as Worker;
+  try {
+    assert.equal(worker.threadId, -1); // Node's id of a worker that has ended
+  } finally {
+    await worker.terminate(); // an open worker would keep this file's run from its end
+  }
 });

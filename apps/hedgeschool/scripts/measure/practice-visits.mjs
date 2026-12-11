@@ -4,7 +4,7 @@
 // new tree (`clear_board`, then the game's moves), with a new bot for each setting. The threaded bot runs on its CPU
 // evaluator (cpu_evaluator.mjs, in worker_threads), set up as the site's worker sets it up
 // (packages/practice/src/botWorker.ts and botFormsWorker.ts). Node runs it with no flag when it has
-// JSPI: Node 24.21, which CI runs, has it.
+// JSPI: Node 24.21 and later have it.
 //
 //   node scripts/measure/practice-visits.mjs positions OUT.json [--games 3] [--network ID]
 //       The positions: every 8th edge count of the stored reviews' games (tests/fixtures/*-review.json) and of games
