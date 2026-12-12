@@ -26,12 +26,11 @@ const boxReady = async (page: Page) => {
   }).toPass({ timeout: 60_000 });
 };
 
-/** Each site's preview, and where its cases differ: the page whose route's code fails (Mistak has no Practice until
- *  abscls-shfz.18.22), whether the home page has a replay, and how the Review tab shows that it has started. The
- *  defaults are Hedge School's and Cyanotype's (the loop below). */
+/** Each site's preview, and where its cases differ: whether the home page has a replay, and how the Review tab shows
+ *  that it has started. The defaults are Hedge School's and Cyanotype's (the loop below). */
 const SITES = [
   { site: "Hedge School", base: "" }, { site: "Cyanotype", base: CYANOTYPE },
-  { site: "Mistak", base: process.env.MISTAK_BASE_URL, route: "/notation", replay: false, ready: boxReady },
+  { site: "Mistak", base: process.env.MISTAK_BASE_URL, replay: false, ready: boxReady },
 ];
 
 const notice = (page: Page) => page.locator("[data-load-notice]");
@@ -49,7 +48,7 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
   return new Set([...links].map(m => new URL(m[1], response.url()).href));
 }
 
-for (const { site, base, route = "/practice", replay = true, ready = tabReady } of SITES) {
+for (const { site, base, replay = true, ready = tabReady } of SITES) {
   test.describe(site, () => {
     test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
     test.beforeEach(({ context }) => context.route(/^https:\/\/([^/]+\.)?posthog\.com\//, route => route.abort()));
@@ -79,7 +78,7 @@ for (const { site, base, route = "/practice", replay = true, ready = tabReady } 
       // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
       // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404 case's.
       await page.route(/\/_app\/immutable\/nodes\/(?![01]\.)[^/]+\.js$/, route => route.abort());
-      await page.goto(at(base, route));
+      await page.goto(at(base, "/practice"));
       await expect(notice(page)).toBeVisible();
       await expect(notice(page).getByRole("button", { name: LOAD_NOTICE.action })).toBeVisible();
     });

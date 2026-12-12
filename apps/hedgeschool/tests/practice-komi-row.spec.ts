@@ -1,15 +1,17 @@
 // The komi slider's row of labels on Practice's settings card (packages/practice/src/PracticeCard.svelte), on Hedge
-// School and on Cyanotype (the card is shared), at a desktop width and at the narrowest phone width of the layout
+// School, on Cyanotype and on Mistak (the card is shared), at a desktop width and at the narrowest phone width of the layout
 // tests. The 0 stands under the slider's middle, where the thumb stands at komi 0. The bot's label is wider than the
 // player's, so a row that spaces its three labels by their widths puts the 0 away from the middle. The text of each
 // side label keeps to the slider's width and does not touch the 0, also with a bot's name of one long word. Run:
-// npm run test:layout -- tests/practice-komi-row.spec.ts --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
+// npm run test:layout -- tests/practice-komi-row.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
+// MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
+const MISTAK = process.env.MISTAK_BASE_URL;
 const SIZES = [{ name: "desktop", width: 1376, height: 952 }, { name: "phone", width: 360, height: 740 }] as const;
 
 /** Each site's Practice page, and the visitor's choices that the page keeps before it loads: the Decline of the
@@ -25,6 +27,10 @@ const SITES = [
   {
     site: "Cyanotype", practice: CYANOTYPE ? new URL("/practice", CYANOTYPE).href : undefined,
     keepChoices: (page: Page) => declineGames(page.context()),
+  },
+  {
+    site: "Mistak", practice: MISTAK ? new URL("/practice", MISTAK).href : undefined,
+    keepChoices: async () => {}, // it asks nothing
   },
 ];
 
@@ -55,7 +61,7 @@ for (const { site, practice, keepChoices } of SITES) {
   for (const { name, width, height } of SIZES) {
     test(`${site}: the komi row's 0 stands under the slider's middle, at ${name} width (${width} px)`,
       async ({ page }) => {
-        test.skip(!practice, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+        test.skip(!practice, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
         await keepChoices(page);
         await page.setViewportSize({ width, height });
         await page.goto(practice!);

@@ -1,4 +1,4 @@
-// A practice game that stops (@abstractclass/practice), on both sites. The status line says why in the site's words,
+// A practice game that stops (@abstractclass/practice), on each site. The status line says why in the site's words,
 // with the site's bot, and what the player can do (practice.ts, stoppedLine). The error goes to PostHog once, with the
 // code's message, which the page does not show.
 // A bot that starts in no form (page.svelte.ts's play) stops the game as on a later failure. The status line says that
@@ -9,7 +9,8 @@
 // fails before the page sends its first request, which waited for good before (the engine's channel.ts).
 // A game kept from an earlier visit, whose bot does not start, has its moves from the rules alone, and Abort keeps them:
 // in Your games, unfinished, and in the stored game, which names no form (Hedge School's design 25). The stored game
-// goes from a build that stores practice games, as check:all's and CI's do.
+// goes from a build that stores practice games, as check:all's and CI's do. Mistak sends no game yet
+// (abscls-shfz.18.49): its case checks that none goes.
 // A game that stops after its start, for each of the four faults (bot.ts, BotFault, and the page's): the bot refuses a
 // command, the bot's worker throws as it runs a command, the bot's worker fails as a whole, or the page's rules engine
 // throws. No game makes the engine fail by itself, so the page's Worker gives the fault to one request, once in the tab,
@@ -17,7 +18,7 @@
 // Each case then follows the line's words: Abort and a new game, or the page loaded again, which resumes the game.
 // The context's routes answer PostHog (tests/posthog.ts) and the site's store of practice games. The cases skip when a
 // preview has no practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-stop.spec.ts
-// --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
+// --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
@@ -27,21 +28,33 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY,
   PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as MISTAK_ENGINE_KEY, PRACTICE_CHOICES_KEY as MISTAK_CHOICES_KEY,
+         PRACTICE_GAME_KEY as MISTAK_GAME_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
+const MISTAK = process.env.MISTAK_BASE_URL;
 
 /** The first moves of a fixture's record, with no number of a turn and no capture or cut among them. */
 const firstMoves = (fixture: string, word: RegExp, count: number) =>
   (JSON.parse(readFileSync(`tests/fixtures/${fixture}`, "utf8")).record as string)
     .replace(/\[[^\]]*\]/g, "").split(/\s+/).filter(t => word.test(t)).slice(0, count);
 
+/** Each site: its players' names, its status line on the player's turn, whether it stores the practice games, and what
+ *  its kept game has more than the others' (Tak's start). */
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, bot: "HedgeFund", starting: "Starting HedgeFund…",
     key: PRACTICE_GAME_KEY, choicesKey: PRACTICE_CHOICES_KEY, engineKey: ENGINE_KEY,
-    moves: firstMoves("hedgefund-review.json", /^[A-T]\d+-[A-T]\d+$/, 6) },
+    moves: firstMoves("hedgefund-review.json", /^[A-T]\d+-[A-T]\d+$/, 6),
+    names: ["Blue", "Red"], turn: /Your turn:/, stores: true, more: {} },
   { site: "Cyanotype", base: () => CYANOTYPE!, bot: "StampDuty", starting: "StampDuty starts…",
     key: CYANOTYPE_GAME_KEY, choicesKey: CYANOTYPE_CHOICES_KEY, engineKey: CYANOTYPE_ENGINE_KEY,
-    moves: firstMoves("cyanotype-review.json", /^\d:-?\d+,-?\d+>\d:-?\d+,-?\d+$/, 3) },
+    moves: firstMoves("cyanotype-review.json", /^\d:-?\d+,-?\d+>\d:-?\d+,-?\d+$/, 3),
+    names: ["Blue", "Red"], turn: /Your turn:/, stores: true, more: {} },
+  { site: "Mistak", base: () => MISTAK!, bot: "Takumi", starting: "Takumi starts…", key: MISTAK_GAME_KEY,
+    choicesKey: MISTAK_CHOICES_KEY, engineKey: MISTAK_ENGINE_KEY,
+    moves: firstMoves("mistak-review.json", /^[a-e][1-5]$/, 4),
+    names: ["White", "Black"], turn: /^(Click|Tap) an empty square/, stores: false,
+    more: { start: "x5/x5/x5/x5/x5 1 1" } },
 ];
 
 /** Why a game stopped (PracticeStop), and what the player does next by the line's words: Abort and a new game, the
@@ -162,10 +175,11 @@ const NEXT: Record<Later, "new game" | "load again" | "abort, load again"> =
 
 lookLikeAVisitor();
 
-for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of SITES) {
+for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names, turn, stores, more } of SITES) {
   const stopped = LINES.unstarted(bot);
   test.describe(site, () => {
     test.skip(site === "Cyanotype" && CYANOTYPE === undefined, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+    test.skip(site === "Mistak" && MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
 
     for (const { fault, route } of FAULTS) {
       test(`a bot whose start fails (${fault}) stops the game, and Abort ends it`, async ({ context }) => {
@@ -175,9 +189,9 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
         await sitePage(page, errors);
         await route(page, (await practiceBot(page, base())).library);
         await page.goto(new URL("/practice", base()).href);
-        const blue = page.getByRole("button", { name: "Play as Blue" });
-        await expect(blue).toBeEnabled({ timeout: 120_000 });
-        await blue.click();
+        const first = page.getByRole("button", { name: `Play as ${names[0]}` });
+        await expect(first).toBeEnabled({ timeout: 120_000 });
+        await first.click();
         await expect(page.getByRole("status").filter({ hasText: stopped })).toBeVisible({ timeout: 120_000 });
         await expect(page.getByText(starting)).toHaveCount(0);
         await expect(page.getByText(/The game stopped|engine worker|dynamically imported/)).toHaveCount(0); // the code's
@@ -185,7 +199,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
         await expect.poll(() => practiceErrors(sent), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
         // The way out, as after a later failure: Abort, then the settings card for a new game.
         await abort(page);
-        await expect(blue).toBeVisible();
+        await expect(first).toBeVisible();
         // One failure, one report, and no event of a game's start or end: the bot never had the game.
         const all = await allEvents(page, base(), sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
@@ -202,14 +216,14 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
         const page = await context.newPage(), errors: string[] = [];
         await sitePage(page, errors);
         const { network } = await practiceBot(page, base());
-        // The bot on the CPU, at 8 visits, and Blue: it plays first, so that its genmove comes with no move of the player.
+        // The bot on the CPU, at 8 visits, and the first player: it plays first, so that its genmove comes with no move of the player.
         await keepBefore(page, engineKey, { on: false, review: "lite", gpu: "off" });
         await keepBefore(page, choicesKey, { bot: { network, visits: 8, variety: "low" }, side: "red", name: "" });
         await failOnce(page, fault);
         await page.goto(new URL("/practice", base()).href);
-        const red = page.getByRole("button", { name: "Play as Red" });
-        await expect(red).toBeEnabled({ timeout: 120_000 });
-        await red.click();
+        const second = page.getByRole("button", { name: `Play as ${names[1]}` });
+        await expect(second).toBeEnabled({ timeout: 120_000 });
+        await second.click();
         const line = page.getByRole("status").filter({ hasText: LINES[fault](bot) });
         await expect(line).toBeVisible({ timeout: 120_000 });
         await expect(page.getByText(/The game stopped|the test|engine worker/)).toHaveCount(0); // the code's message
@@ -223,15 +237,15 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
         const next = NEXT[fault];
         if (next !== "load again") {
           await abort(page);
-          await expect(red).toBeVisible();
+          await expect(second).toBeVisible();
         }
         if (next !== "new game") await page.reload();
         if (next === "load again") { // the game resumes, with its bot again: its move, then the player's turn
-          await expect(page.getByRole("status").filter({ hasText: "Your turn:" })).toBeVisible({ timeout: 120_000 });
+          await expect(page.getByRole("status").filter({ hasText: turn })).toBeVisible({ timeout: 120_000 });
         } else { // a new game: the settings card, then the bot's move and the player's turn
-          await expect(red).toBeEnabled({ timeout: 120_000 });
-          await red.click();
-          await expect(page.getByRole("status").filter({ hasText: "Your turn:" })).toBeVisible({ timeout: 120_000 });
+          await expect(second).toBeEnabled({ timeout: 120_000 });
+          await second.click();
+          await expect(page.getByRole("status").filter({ hasText: turn })).toBeVisible({ timeout: 120_000 });
         }
         await expect(line).toHaveCount(0);
         // One failure, one report: the fault came once.
@@ -253,7 +267,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
       await sitePage(page, errors);
       const { library, network } = await practiceBot(page, base());
       await keepBefore(page, key, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1,
-                                    moves, builds: [], started: new Date().toISOString(), form: "gpu" });
+                                    moves, builds: [], started: new Date().toISOString(), form: "gpu", ...more });
       await FAULTS[0].route(page, library);
       await page.goto(new URL("/practice", base()).href);
       await expect(page.getByRole("status").filter({ hasText: stopped })).toBeVisible({ timeout: 120_000 });
@@ -264,13 +278,16 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves } of S
       const records = await storedRecords(page);
       expect(records).toHaveLength(1);
       expect(records[0]).toMatch(inOrder(moves));
-      await expect.poll(() => stored.length, { timeout: 15_000 }).toBe(1);
-      expect(stored[0].bot.form).toBeNull();
-      expect(stored[0].outcome).toBe("aborted");
-      expect(stored[0].record).toMatch(inOrder(moves));
+      if (stores) {
+        await expect.poll(() => stored.length, { timeout: 15_000 }).toBe(1);
+        expect(stored[0].bot.form).toBeNull();
+        expect(stored[0].outcome).toBe("aborted");
+        expect(stored[0].record).toMatch(inOrder(moves));
+      }
       const all = await allEvents(page, base(), sent);
       expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
       expect(gameEvents(all)).toEqual([]);
+      if (!stores) expect(stored).toEqual([]);
       expect(errors).toEqual([]);
     });
   });

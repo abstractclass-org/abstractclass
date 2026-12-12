@@ -21,8 +21,9 @@
 // Analysis board. Three check the site's menu open on a narrow
 // window, on each site. Three check the Support Us dialog, on each site, in a wide window and on a phone. Six check the header's "Early Access" link, on each site in each
 // theme. Two check Cyanotype's Practice (CYANOTYPE_BASE_URL): its page, and a game in progress when the site has its
-// practice bot. Four check that a practice game's and a review's one column agree with themselves between 799 and
-// 800 pixels wide, on each site. Two check Cyanotype's import page: the choice for a tool's game, and a record that
+// practice bot. Two check Mistak's in the same way, its game with a piece chosen in the reserve. Five check that a
+// practice game's one column (on each site) and a review's (on Hedge School and Cyanotype) agree with themselves between
+// 799 and 800 pixels wide. Two check Cyanotype's import page: the choice for a tool's game, and a record that
 // the engine refuses. One checks Cyanotype's board with the player's notes, at design 06's sizes. One checks
 // Openings (design 32) on the test book, with the book's table, where the build has it (edition.ts, OPENINGS), while
 // the engine's network loads and once it has loaded. One checks that the sentence under the book's table keeps the
@@ -37,6 +38,7 @@ import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
 import { threatNote, threatTriangles, withStoredThreat } from "./mistak-review.ts";
 import { REFUSED, SPREAD_BOARD, expectNoSearch, noReview, reviewStoredFile, storeReview, toolLink }
   from "./cyanotype-review.ts";
@@ -787,6 +789,36 @@ test("layout of a practice game on Cyanotype", async ({ page }) => {
   expect(await problemsAtSizes(page, own)).toEqual([]);
 });
 
+// Mistak's Practice (its design 34, "Practice against Takumi"), when MISTAK_BASE_URL gives its preview: the settings card,
+// with the board's size, and a game in progress, the player to move with a wall chosen. The game's own rules: the status
+// line shows its whole text, the reserve stays directly under the board, at least 44 pixels high, and its row cuts no
+// piece's number.
+test("layout of Mistak's /practice", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await page.goto(new URL("/practice", MISTAK).href);
+  await expect(page.getByRole("button", { name: "Play as White" }).or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
+  expect(await sweep(page, "Mistak's /practice")).toBe("");
+});
+
+test("layout of a practice game on Mistak", async ({ page }) => {
+  await practiceGameOn(page);
+  await reservePiece(page, "Wall").click();
+  const own = (p: Page) => p.evaluate(() => {
+    const out: string[] = [], status = document.querySelector('[data-testid="practice-status"]');
+    if (status && status.scrollHeight > status.clientHeight + 1) out.push(`the status line cuts its text (${status.scrollHeight} in ${status.clientHeight})`);
+    const board = document.querySelector("svg.board")?.getBoundingClientRect(), row = document.querySelector("[data-reserve]");
+    const r = row?.getBoundingClientRect();
+    if (!board || !row || !r) return ["the page has no board or no reserve"];
+    if (r.top < board.bottom - 1 || r.top > board.bottom + 24)
+      out.push(`the reserve starts ${Math.round(r.top - board.bottom)} pixels under the board`);
+    if (r.height < 44) out.push(`the reserve is ${Math.round(r.height)} pixels high`);
+    for (const b of row.querySelectorAll("button"))
+      if (b.scrollWidth > b.clientWidth + 1) out.push(`the reserve cuts ${b.getAttribute("aria-label")}`);
+    return out;
+  });
+  expect(await sweep(page, "a practice game on Mistak", own)).toBe("");
+});
+
 // Cyanotype's review and Analysis board (its design 33), when CYANOTYPE_BASE_URL gives its preview with the engine's
 // files: the review's test game up to turn 20, and the Analysis board on the practice bot's position of more views,
 // with its candidates. Both cases load the stored review (cyanotype-review.ts) with the engine off, and nothing
@@ -1244,6 +1276,12 @@ const reviewColumns = (page: Page) => page.evaluate(query => {
 test("a practice game's one column between 799 and 800 pixels wide", async ({ browser, launchOptions, channel, headless, baseURL }) => {
   const launch = { browser, launchOptions, channel, headless };
   expect(await between(launch, baseURL!, practiceGame, practiceColumns(false))).toEqual([]);
+});
+
+test("a practice game's one column on Mistak between 799 and 800 pixels wide", async ({ browser, launchOptions, channel, headless }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  const launch = { browser, launchOptions, channel, headless };
+  expect(await between(launch, MISTAK!, practiceGameOn, practiceColumns(false))).toEqual([]);
 });
 
 test("a practice game's one column on Cyanotype between 799 and 800 pixels wide", async ({ browser, launchOptions, channel, headless, page }) => {

@@ -1,0 +1,233 @@
+// Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot: a
+// game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and a
+// browser that does not keep the game. The bot plays at 1 visit, and no case depends on what it plays. Whole games, the
+// ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What each site's
+// Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. Run:
+// npx playwright test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
+import { expect, test } from "./page-log.ts";
+import { PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../../mistak/src/lib/site.ts";
+import { rightClick, rightDrag } from "./cyanotype-notes.ts";
+import { keepBefore } from "./keep-before.ts";
+import { THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
+import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
+  from "./mistak-practice.ts";
+import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+
+/** A position that no game reaches: White has a capstone more than the 5x5 board gives. */
+const UNREACHABLE = "x5/x5/x2,1C,x2/x2,1C,x2/2,1,x3 1 3";
+
+test("from a set-up start, the player's road ends the game, and the Analysis board opens its record", async ({ page }) => {
+  await practiceGameOn(page, { start: "x5/x5/x5/2,2,2,2,x/1,1,1,1,x 1 5", moves: [] });
+  await square(page, "e1").click();
+  await expect(status(page)).toHaveText("The game is over. White won by a road.");
+  await expect(page.getByRole("link", { name: "Review the game" })).toHaveCount(0);
+  const analyze = page.getByRole("link", { name: "Analyze the game" });
+  const record = new URLSearchParams(new URL((await analyze.getAttribute("href"))!, page.url()).hash.slice(1)).get("record")!;
+  expect(record).toContain('[Result "R-0"]');
+  expect(record).toContain('[TPS "x5/x5/x5/2,2,2,2,x/1,1,1,1,x 1 5"]');
+  await analyze.click();
+  await expect(page).toHaveURL(/\/analysis/);
+  await expect(page.getByRole("button", { name: "e1", exact: true })).toBeVisible({ timeout: 60_000 });
+});
+
+test("a 6x6 game from the start: each first ply places the opponent's flat, a takeback, and the game after a reload", async ({ page }) => {
+  const network = await mistakBot(page);
+  await keepBefore(page, PRACTICE_CHOICES_KEY, { bot: { network, visits: 1, variety: "low" }, side: "random", name: "" });
+  await page.goto(atMistak("/practice"));
+  await expect(page.getByRole("radio", { name: "6x6" })).toBeChecked({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Play as White" }).click({ timeout: 120_000 });
+  const first = "Click an empty square to place one of Black's flats.";
+  await expect(status(page)).toHaveText(first, { timeout: 120_000 });
+  await expect(reservePiece(page, "Black's flat")).toBeEnabled();
+  await expect(reservePiece(page, "Capstone")).toBeDisabled();
+  const opened = async () => {
+    await playersTurn(page);
+    await expect(square(page, "a1")).toHaveAccessibleName("a1: Black's flat");
+    await expect(pieces(page)).toHaveCount(2);
+    await expect(page.getByRole("gridcell", { name: /: White's flat$/ })).toHaveCount(1);
+    await expect(moves(page)).toHaveCount(2);
+  };
+  await square(page, "a1").click();
+  await opened();
+  // The bot's ply and the player's go back
+  await page.getByRole("button", { name: "Take back" }).click();
+  await expect(status(page)).toHaveText(first);
+  await expect(pieces(page)).toHaveCount(0);
+  await square(page, "a1").click();
+  await opened();
+  await page.reload();
+  await opened();
+  await expect(reservePiece(page, "Flat")).toBeEnabled();
+});
+
+test("Resign: Takumi wins, and the review of the game opens in one click", async ({ page }) => {
+  await practiceGameOn(page);
+  await page.getByRole("button", { name: "Resign" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Resign" });
+  await expect(ask).toContainText("Resign? Takumi wins, and the game goes into Your games.");
+  await ask.getByRole("button", { name: "Resign" }).click();
+  await expect(status(page)).toHaveText("You resigned. Takumi wins.");
+  await page.getByRole("link", { name: "Review the game" }).click();
+  await expect(page).toHaveURL(/\/review/);
+  await expect(page.locator("main.review .side")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "c2", exact: true })).toBeVisible();
+  await expect(page.getByText(/Black won/).first()).toBeVisible();
+});
+
+test("a start that no game reaches starts no game, on the card and beside a game in progress", async ({ page }) => {
+  const network = await mistakBot(page);
+  const brought = atMistak(`/practice#${new URLSearchParams({ position: UNREACHABLE })}`);
+  const refused = page.getByRole("alert").filter({ hasText: /^Practice cannot start from this position: ./ });
+  await page.goto(brought);
+  await expect(refused).toBeVisible({ timeout: 120_000 });
+  await expect(page).toHaveURL(url => url.hash === ""); // the start leaves the address
+  await expect(page.getByText(/^The game starts/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play as White" })).toBeEnabled();
+  // A game in progress goes on, with the notice beside it
+  expect(network).toBeTruthy();
+  await keepPractice(page);
+  await page.goto("about:blank");
+  await page.goto(brought);
+  await expect(refused).toBeVisible({ timeout: 120_000 });
+  await playersTurn(page);
+  await expect(moves(page)).toHaveCount(4);
+});
+
+test("the player's input: the reserve, the keys, the way back, a placed piece that stays, and the notes", async ({ page }) => {
+  await practiceGameOn(page);
+  const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall"), capstone = reservePiece(page, "Capstone");
+  const chosen = reserve(page).locator('[aria-pressed="true"]');
+  await expect(flat).toHaveAccessibleName("Flat, 19 left"); // 21 stones, and 2 of White's are on the board
+  // A click chooses the flat, and a second click on it stands it up
+  await flat.click();
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+  await expect(status(page)).toHaveText("Click an empty square to place a flat. For a wall, click the chosen flat again.");
+  await flat.click();
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(chosen).toHaveCount(0);
+  // A click outside the board puts the piece back, and so does one after a key
+  await page.keyboard.press("c");
+  await expect(capstone).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("heading", { name: "Practice", exact: true }).click();
+  await expect(chosen).toHaveCount(0);
+  // The right button draws the player's notes, and moves nothing
+  const at = async (name: string) => {
+    const box = (await square(page, name).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  await rightClick(page, await at("b2"));
+  await rightDrag(page, await at("a3"), await at("c4"));
+  await expect(page.locator(".note-ring")).toHaveCount(1);
+  await expect(page.locator(".note-arrow")).toHaveCount(1);
+  await expect(moves(page)).toHaveCount(4);
+  await expect(square(page, "b2")).toHaveAccessibleName("b2: empty");
+  // A wall by its key. It is final: a click on it once the bot has moved begins a stack move, and changes no piece
+  await page.keyboard.press("s");
+  await square(page, "b2").click();
+  await expect(moves(page)).toHaveCount(6, { timeout: 60_000 });
+  await playersTurn(page);
+  await expect(moves(page).nth(4)).toHaveText("Sb2");
+  await square(page, "b2").click();
+  await expect(status(page)).toHaveText(/^You carry 1 piece\. /);
+  await page.keyboard.press("Escape");
+  await playersTurn(page);
+  await expect(square(page, "b2")).toHaveAccessibleName("b2: White's wall");
+  await expect(moves(page)).toHaveCount(6);
+});
+
+test.describe("by touch, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the reserve, a stack in hand and its way back, and a piece placed", async ({ page }) => {
+    await practiceGameOn(page);
+    const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall");
+    expect((await flat.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await flat.tap();
+    await expect(status(page)).toHaveText("Tap an empty square to place a flat. For a wall, tap the chosen flat again.");
+    await flat.tap();
+    await expect(wall).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    // White's flat on c3, in hand: a tap on its own square puts it back
+    await square(page, "c3").tap();
+    await expect(status(page)).toHaveText("You carry 1 piece. Tap a marked square to drop it, or c3 to stop.");
+    await square(page, "c3").tap();
+    await playersTurn(page);
+    await wall.tap();
+    await square(page, "b2").tap();
+    await expect(moves(page)).toHaveCount(6, { timeout: 60_000 });
+    await expect(square(page, "b2")).toHaveAccessibleName("b2: White's wall");
+  });
+});
+
+test("Play the bot from here, on the Analysis board: the size and the moves are the game's start", async ({ page }) => {
+  await mistakBot(page);
+  await keepEngineOff(page);
+  // The board after the record's last move: the Analysis board opens a record at its start without `at`
+  await page.goto(atMistak(`/analysis#${new URLSearchParams({ record: THREE_MOVES, at: "3" })}`));
+  await page.getByRole("button", { name: "Play the bot from here" }).click({ timeout: 120_000 });
+  await expect(page.getByText("The game starts after the record's 3 moves.")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("5x5, from the position.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "6x6" })).toHaveCount(0);
+  await page.getByLabel("Visits for each move").first().fill("1");
+  await page.getByRole("button", { name: "Play as Black" }).click({ timeout: 120_000 });
+  await playersTurn(page);
+  await expect(page.getByRole("gridcell")).toHaveCount(25);
+  await expect(moves(page)).toHaveText(["a1", "e5", "c3"]);
+  await expect(page.getByRole("button", { name: "Take back" })).toBeDisabled(); // nothing of the player's yet
+});
+
+test("the card's komi: half flats, each size's range, and a size that does not take the komi typed", async ({ page }) => {
+  await mistakBot(page);
+  await page.goto(atMistak("/practice"));
+  const komi = page.getByRole("spinbutton", { name: "Komi" }), white = page.getByRole("button", { name: "Play as White" });
+  const size = (name: string) => page.getByRole("radio", { name });
+  await expect(white).toBeEnabled({ timeout: 120_000 });
+  await expect(komi).toHaveValue("0");
+  const type = async (value: string) => { await komi.fill(value); await komi.blur(); };
+  // 6x6 takes up to 5 flats, and 5x5 up to 3
+  await type("4.5");
+  await expect(page.getByText("Black's flat count gets 4.5 flats.")).toBeVisible();
+  await size("5x5").click();
+  await expect(komi).toHaveValue("0");
+  await type("4.5");
+  await expect(page.getByRole("alert")).toHaveText("Type a multiple of 0.5 from -3 to 3.");
+  await expect(white).toBeDisabled();
+  // The text typed goes with the size, so the box shows the komi that the game gets
+  await size("6x6").click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(komi).toHaveValue("0");
+  await type("2.3");
+  await expect(page.getByRole("alert")).toHaveText("Type a multiple of 0.5 from -5 to 5.");
+  await type("2.5");
+  await size("5x5").click();
+  await expect(komi).toHaveValue("2.5"); // 5x5 takes it
+  await page.getByLabel("Visits for each move").first().fill("1");
+  await white.click();
+  await playersTurn(page);
+  const kept = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), PRACTICE_GAME_KEY);
+  expect(kept).toMatchObject({ komi: 2.5, start: "x5/x5/x5/x5/x5 1 1" });
+});
+
+for (const failure of STORE_FAILURES) {
+  test(`${NOT_KEPT[failure].title}: a game's end and Abort say why the game is not in Your games`, async ({ page }) => {
+    await keepPractice(page);
+    await failBeforeLoad(failure, page);
+    await page.goto(atMistak("/practice"));
+    const why = "Your last game is not in Your games. ";
+    await playersTurn(page);
+    await failAfterLoad(failure, page);
+    const end = async (what: "Resign" | "Abort") => {
+      await page.getByRole("button", { name: what, exact: true }).click();
+      await page.getByRole("alertdialog", { name: what }).getByRole("button", { name: what }).click();
+      await expectNotKept(page, failure, why);
+    };
+    await end("Resign");
+    await expect(status(page)).toHaveText("You resigned. Takumi wins.");
+    await expect(page.getByRole("link", { name: "Review the game" })).toHaveCount(0);
+    await page.reload(); // the game kept before the load, again
+    await playersTurn(page);
+    await end("Abort");
+    await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
+    await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+  });
+}
