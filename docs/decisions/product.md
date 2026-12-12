@@ -14493,11 +14493,31 @@ then the page stays with an engine that did not start: that is a real failure, w
 
 **The rule** is in `packages/site/src/leaving.ts`, and `engineError` gives each report to it, so the pages do not
 change (design 17, "Error reports"). After `pagehide`, no report goes. Less than 10 seconds after `beforeunload`, the
-report waits: `pagehide` drops it, and the end of the 10 seconds sends it. `pageshow` clears both, so a page that comes
-back from the back/forward cache reports again. The 10 seconds cover the time that the next page takes to answer. Two
+report waits: `pagehide` drops it, and the end of the 10 seconds sends it. The `pageshow` of a page that comes back
+from the back/forward cache clears both, so that page reports again. The page's first `pageshow` comes after its load,
+and clears nothing: a leave can start before it. The 10 seconds cover the time that the next page takes to answer. Two
 cases still go wrong, and each is rare. In WebKit, a next page that answers after more than 10 seconds lets the report
 go. And a real failure in the 10 seconds after a leave that did not happen is lost when the visitor then leaves before
 the 10 seconds end.
+
+**The 10 seconds** trade the two cases. A longer hold drops the report of more slow leaves in WebKit, and loses more
+real failures of a visitor who started a leave, stayed, and then left. The second case needs a leave that did not
+happen before the failure, so it is the rarer one. web.dev's guide to the time to first byte, which is the time that
+a next page takes to answer, calls a time over 1.8 seconds poor. A next page that takes more than 5 times that is
+rare, and a hold longer than 10 seconds would gain little.
+
+**The listener of `beforeunload`** is on every page of the sites, from the start of the analytics. web.dev's guide to
+the back/forward cache says that such a listener no longer keeps a page out of that cache in modern browsers, but that
+the event is unreliable. Firefox's source sets `docshell.shistory.bfcache.ship_allow_beforeunload_listeners` on in each
+build (its pref list on its main branch, read on 2026-12-13). Its bug 1815817, which ships it to release, is still open,
+so the release that first shipped it is not known. web.dev advises a listener only while it is needed. Here that is
+from the start of each engine load, and the loads start in each site's pages, in `packages/analysis` and in
+`packages/practice`: a listener that each of them adds and removes puts the rule back into each page. So the listener
+stays on.
+
+**Safari on iOS** sends no `beforeunload` (MDN's browser compatibility data, WebKit bug 219102), and the browsers on
+iOS use WebKit. If WebKit on iOS stops the download at the start of the leave, as on a computer, the rule cannot hold
+the report there, and the report goes. Playwright's WebKit sends `beforeunload`, so no case here shows it.
 
 The reports of every kind of `engineError` follow the rule: `load`, `practice`, `gpu` and `worker`. A page that goes
 stops a practice bot's download and a worker's start in the same way. Practice's `engineError(e, "practice")` in
@@ -14512,3 +14532,12 @@ The neighbour passed each time. With the rule, both cases passed 18 of 18 times 
 runs of each case on each site). The case of `tests/analytics.spec.ts` that saw the fault now also checks that no page
 sent an engine failure: it passed 10 of 10 times. The unit cases of the rule, with a page's events and a fake clock,
 are in `packages/site/src/leaving.test.ts`.
+
+The local preview answers the Privacy page at once, so in WebKit the next page could start before the page's catch
+ran, and then not even dev's build sent the report. So the Privacy page now answers after 1.5 seconds, as in the
+measurement and as a page from the network does. With that, dev's build failed the left case in 15 of 15 runs in
+Chromium and in 15 of 15 in WebKit (5 on each site), each time with both reports. A third case follows a link to an
+answer with no content and then fails the download: the page stays, and both reports go after the hold. In WebKit the
+link stops the download, and in Chromium the route fails it. With the rule, the three cases passed 27 of 27 times in
+WebKit (3 runs of each case on each site): the left case took 2.4 to 3.8 seconds, the third case 14 to 15, and the
+neighbour 3.7 to 8.9. The third case also has a unit case: a page's first `pageshow` clears no leave.

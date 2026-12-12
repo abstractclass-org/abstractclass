@@ -14,12 +14,14 @@
 // A page that comes back from the back/forward cache (`pageshow`) reports again.
 
 /** How long a report waits after the start of a leave (`beforeunload`) for the page to go: the time that the next page
- *  takes to start, which is its address's response time. After it, the visitor stayed, and the report goes. */
+ *  takes to start, which is its address's response time. After it, the visitor stayed, and the report goes. web.dev
+ *  calls a time to first byte over 1.8 s poor: a longer hold would drop few more leaves in WebKit, and would lose more
+ *  real failures of a visitor who started to leave, stayed, and then left (decisions/product.md). */
 export const HOLD_MS = 10_000;
 
 /** The page's events that Leaving reads: the window's. */
 export interface PageEvents {
-  addEventListener(type: "beforeunload" | "pagehide" | "pageshow", listener: () => void): void;
+  addEventListener(type: "beforeunload" | "pagehide" | "pageshow", listener: (event: Event) => void): void;
 }
 
 /** The page's leave, by its events, and the engine's reports that wait for it. */
@@ -38,7 +40,10 @@ export class Leaving {
       for (const timer of this.#held) clearTimeout(timer);
       this.#held.clear();
     });
-    page.addEventListener("pageshow", () => {
+    page.addEventListener("pageshow", event => {
+      // The page's first show comes after its load, and a leave can start before it: only a page back from the
+      // back/forward cache (`persisted`) starts again.
+      if (!(event as PageTransitionEvent).persisted) return;
       this.#gone = false;
       this.#started = null;
     });
@@ -48,12 +53,12 @@ export class Leaving {
    *  page that started to leave less than HOLD_MS ago. */
   report(send: () => void) {
     if (this.#gone) return;
-    const left = this.#started === null ? 0 : this.#started + HOLD_MS - Date.now();
-    if (left <= 0) return send();
+    const wait = this.#started === null ? 0 : this.#started + HOLD_MS - Date.now();
+    if (wait <= 0) return send();
     const timer = setTimeout(() => {
       this.#held.delete(timer);
       send();
-    }, left);
+    }, wait);
     this.#held.add(timer);
   }
 }

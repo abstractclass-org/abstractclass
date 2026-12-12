@@ -4,20 +4,20 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { HOLD_MS, Leaving } from "./leaving.ts";
 
-/** A page's events, a Leaving on them, and the reports that it sent, by name. */
+/** A page's events, a Leaving on them, and the reports that it sent, by name. `fire` with `persisted` sends a
+ *  `pageshow` of a page back from the back/forward cache. */
 function setUp(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const page = new EventTarget();
   const leaving = new Leaving(page);
   const sent: string[] = [];
-  const fire = (type: string) => page.dispatchEvent(new Event(type));
+  const fire = (type: string, persisted = false) => page.dispatchEvent(Object.assign(new Event(type), { persisted }));
   const report = (name: string) => leaving.report(() => sent.push(name));
   return { fire, report, sent, tick: (ms: number) => t.mock.timers.tick(ms) };
 }
 
 test("a page that stays sends its report at once", t => {
-  const { fire, report, sent } = setUp(t);
-  fire("pageshow");
+  const { report, sent } = setUp(t);
   report("failed");
   assert.deepEqual(sent, ["failed"]);
 });
@@ -67,10 +67,21 @@ test("a page back from the back/forward cache reports again, at once", t => {
   fire("beforeunload");
   fire("pagehide");
   report("cancelled");
-  fire("pageshow");
+  fire("pageshow", true);
   report("failed");
   tick(HOLD_MS * 2);
   assert.deepEqual(sent, ["failed"]);
+});
+
+test("the page's first show, after its load, clears no leave that started before it", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  fire("pageshow");
+  report("cancelled");
+  tick(1500);
+  fire("pagehide");
+  tick(HOLD_MS * 2);
+  assert.deepEqual(sent, []);
 });
 
 test("each report waits on its own, and all go when the page stays", t => {

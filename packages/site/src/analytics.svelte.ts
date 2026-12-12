@@ -66,8 +66,9 @@ export class Analytics {
    *  services start or in a build without the key. */
   #client: Promise<PostHogClient | null> | null = null;
   readonly #sent = new Set<string>();
-  /** The page's leave, which holds or drops the engine's reports (leaving.ts): none outside a browser. */
-  readonly #leaving = typeof window === "undefined" ? null : new Leaving(window);
+  /** The page's leave, which holds or drops the engine's reports (leaving.ts). Outside a browser no event comes, and
+   *  each report goes at once. */
+  readonly #leaving = new Leaving(typeof window === "undefined" ? new EventTarget() : window);
 
   constructor(o: AnalyticsOptions) {
     this.#o = o;
@@ -129,12 +130,10 @@ export class Analytics {
    *  only the event, with `error_kind` "rules". `params` go with both: a lost search worker's `rerun` ("worker"). A
    *  failure that comes as the page goes sends neither: the browser stopped the engine's download (leaving.ts). */
   engineError = (error: unknown, kind: EngineErrorKind, params: EventParams = {}) => {
-    const send = () => {
+    this.#leaving.report(() => {
       this.track("engine_error", { error_kind: kind, ...params });
       this.#withClient(c => c.captureException(error, { error_kind: kind, ...params }));
-    };
-    if (this.#leaving) this.#leaving.report(send);
-    else send();
+    });
   };
 
   /** A failure that the site caught, not the engine's (Hedge School's design 17): the error itself to PostHog's error

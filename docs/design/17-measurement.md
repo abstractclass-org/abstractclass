@@ -165,8 +165,18 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
        that time, the report does not go. Otherwise the visitor stayed, and the report goes. WebKit stops the
        download just after `beforeunload`, before the next page starts. It also stops it for a link that opens no
        page (a download, or an answer with no content). Then the page stays with an engine that did not start, and
-       that real failure goes after the wait.
+       that real failure goes after the wait. The 10 seconds give the next page time to answer: web.dev calls a
+       time to first byte over 1.8 seconds poor.
      - A page that comes back from the back/forward cache (`pageshow`) reports again at once.
+
+     The rule has known limits, so the reliability report can count a few failures wrongly:
+     - A real failure in the 10 seconds after a `beforeunload` that did not lead away waits. If the visitor then
+       leaves before the 10 seconds end, the report does not go.
+     - In WebKit, a next page that takes more than 10 seconds to answer lets the report of the stopped download go.
+     - Safari on iOS sends no `beforeunload` (MDN's browser compatibility data), and the browsers on iOS use WebKit.
+       If WebKit on iOS stops the download at the start of the leave, as on a computer, the report goes there. This
+       is not measured.
+     - Firefox is not measured. The rule covers it if it stops the download as Chromium or WebKit does.
 3. **The site's other caught failures** go by `siteError`, which sends the error report only, with its `error_kind`:
    `page` (a page that failed, which the site's error page shows in its place: SvelteKit gives the error to each
    site's `handleError`, which gives it to `pageError`), `image` (the review's image of a line that the site did not
