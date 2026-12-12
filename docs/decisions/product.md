@@ -14431,14 +14431,15 @@ and the three sites take them through `gameStore` and `GameList.svelte`, with no
   keep the menu from the start: one menu on a page costs little.
 - **The click swaps the button, not the pointerdown.** A swap at pointerdown puts a mouse's mousedown and mouseup on
   two elements, and the browser then gives the click to their common parent. In a trial, a bits-ui trigger that
-  mounted at pointerdown did not open on a mouse's click. The click comes last for a mouse, a tap, Enter and Space. The
-  time from the press to the first frame with the menu did not grow: 11.9 to 12.9 ms against 12.6 to 14.8 ms before
-  (the medians of 5 runs on each of the three sites).
+  mounted at pointerdown did not open on a mouse's click. The click comes last for a mouse, a tap, Enter and Space.
+  ArrowDown opens bits-ui's trigger too, so it swaps the button at its keydown: no click follows a key. The time from
+  the press to the first frame with the menu did not grow: 11.9 to 12.9 ms against 12.6 to 14.8 ms before (the medians
+  of 5 runs on each of the three sites).
 - **No change shows.** 24 screenshots of the Review tab with 3 kept games, closed and with its menu open, on the three
   sites, at 1400 and 390 px wide, light and dark, are equal in every pixel before and after. The row's accessibility
   tree and the button's attributes (all but bits-ui's id) are the same before and after the first use.
-  `apps/hedgeschool/tests/export-first-use.spec.ts` checks a click, a tap, Enter, Space, Escape and the attributes on
-  the three sites.
+  `apps/hedgeschool/tests/export-first-use.spec.ts` checks a click, a tap, Enter, Space, ArrowDown, Escape and the
+  attributes on the three sites.
 
 The Review tab's longest task with kept games of 120 moves: the main thread's CPU time at full speed in ms, the median
 of 5 runs, before and after the two changes, measured in one job. "Again" is the tab, then About, then the tab, in the

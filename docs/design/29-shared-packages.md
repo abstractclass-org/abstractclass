@@ -521,9 +521,8 @@ edit in the same commit), so their changes still apply.
   through `keepShare`, with each site's keep as a parameter. `gameStore` keeps each record that its last read of the
   list parsed, by the record's whole text, in memory for the page's visit: a later opening of the Review tab parses
   only a new text (decisions/product.md, "The Review tab's list keeps its parsed records and builds each row's Export
-  menu at its first use"). `reviewLock.ts`: one tab reviews a game
-  at a time (design 11). `settings.ts`: the engine settings' general part, and a game's own network and depth, with
-  each site's networks as a parameter
+  menu at its first use"). `reviewLock.ts`: one tab reviews a game at a time (design 11). `settings.ts`: the engine
+  settings' general part, and a game's own network and depth, with each site's networks as a parameter
   (`ownSettingsOf`, design 09). Hedge School's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` and
   Cyanotype's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` give their parts.
 - `packages/analysis/src/earlierResults.ts`: the removal of an earlier engine's results that no stored game needs
