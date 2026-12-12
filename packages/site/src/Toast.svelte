@@ -19,7 +19,7 @@
 <div class="fixed bottom-5 one-column:bottom-[calc(var(--step-dock,0px)+1.25rem)] left-1/2 -translate-x-1/2 z-50
             flex items-start gap-3 w-max max-w-[min(32rem,calc(100vw-2rem))] px-4 py-2.5 raised rounded-lg text-sm"
      role="status" aria-live="polite">
-  <p class={failed ? "text-blunder" : "text-ink"}>{text}</p>
+  <p class={failed ? "text-error" : "text-ink"}>{text}</p>
   {#if action}<button type="button" class="flex-none px-2 py-0 text-sm" onclick={action.onclick}>{action.label}</button>{/if}
   {#if onclose}<button type="button" class="-mr-1 px-1.5 py-0 text-muted bg-transparent border-0" aria-label="Close"
                        onclick={onclose}>×</button>{/if}

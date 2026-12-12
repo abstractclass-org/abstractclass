@@ -244,7 +244,7 @@ test("the komi on Cyanotype's card, and a game at it: the player's head start in
   expect(errors).toEqual([]);
 });
 
-// The blunder's fill (--blunder-fill, review.css) in each theme: the fill of Hedge School's confirm button.
+// The danger fill (--danger, site.css) in each theme, the blunder's red: the fill of Hedge School's confirm button.
 const DANGER_FILL = { light: "rgb(212, 58, 58)", dark: "rgb(226, 72, 69)" } as const;
 
 /** Waits until a button has the confirm button's colours in each theme: the fill, the border and the white text. */

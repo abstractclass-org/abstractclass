@@ -2,9 +2,9 @@
   // The works of others that the sites' pages ship (design 11), on each site's notices page (NoticesPage.svelte),
   // inside its text style (prose.ts): the libraries, ONNX Runtime Web and the font. The libraries are under the MIT
   // licence. The page gives the copyright line of each library, as its node_modules/*/LICENSE has it, and then the
-  // licence's text. The font Fira Code (site.css) is under the SIL Open Font License 1.1. That licence asks that each
-  // copy of the font carries its copyright line and the licence. The page gives both word for word from the package's
-  // LICENSE file (apps/hedgeschool/tests/notices.spec.ts compares them).
+  // licence's text. The font Fira Code (site.css) is under the SIL Open Font License 1.1. That licence requires that
+  // each copy of the font carries its copyright line and the licence. The page gives both word for word from the
+  // package's LICENSE file (apps/hedgeschool/tests/notices.spec.ts compares them).
   // The libraries are the packages whose code the sites' JavaScript holds. A build with source maps lists them
   // (`node ../../node_modules/vite/bin/vite.js build --sourcemap` in a site's folder: the packages under node_modules
   // in the maps' `sources`). Floating UI's are @floating-ui/core, dom and utils. esm-env leaves only constants. Tailwind

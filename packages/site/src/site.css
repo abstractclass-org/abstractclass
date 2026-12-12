@@ -42,6 +42,12 @@
      differs from both sides' fills, unless a site sets it. Hedge School's and Cyanotype's engines give no draw. */
   --draw: #c9cbd0;
   --on-draw: #24252a;
+  /* An error's text (a toast's failure): the ink of the review's Blunder label, 5.5:1 on white. It is a token of its
+     own, not review.css's --blunder, which is the quality label's: this package reads none of the view's tokens. */
+  --error: #c62b2f;
+  /* The fill of a button that ends something for good (btn-danger): the fill of the review's Blunder label, which
+     review.css's --blunder-fill takes from it. */
+  --danger: #d43a3a;
   /* The candidates' table of the review (ReviewView.svelte): the background under its rows, its muted text, and the
      tint of a row whose move favours a side, in four steps from the least advantage to the most. Unless a site sets
      them: the panel, the page's muted text, and the side's colour at 14%, 24%, 34% and 44% over the background.
@@ -71,6 +77,9 @@
   --red: #e8635c;
   --draw: #45484e;
   --on-draw: #ffffff;
+  /* A little brighter on the dark page, as the review's Blunder label: its ink is its fill there. */
+  --error: #e24845;
+  --danger: #e24845;
   color-scheme: dark;
 }
 /* The tokens as Tailwind's colours (bg-panel, text-muted, border-line, …). Tailwind's own palette is cleared, so every
@@ -95,6 +104,7 @@
   --color-on-red: var(--on-red);
   --color-draw: var(--draw);
   --color-on-draw: var(--on-draw);
+  --color-error: var(--error);
   --font-mono: "Fira Code Variable", ui-monospace, monospace;
   /* No ligatures: a record's text must show as it is (k3x9q, not k3×9q). Fira Code has all of its ligatures in
      "calt". Tailwind gives this setting with the font, to the font-mono utility and to preflight's code, kbd, samp and
@@ -104,6 +114,10 @@
 
 /* A screen with a mouse, whose scroll bars take room (the page's area, SiteFrame.svelte). */
 @custom-variant desktop (@media (hover: hover) and (pointer: fine));
+
+/* One column on a screen, below 800 pixels (design 06): the review's step bar is fixed to the window's foot there
+   (review.css in packages/review), and a toast (Toast.svelte) shows above it. */
+@custom-variant one-column (@media screen and (max-width: 799px));
 
 @layer base {
   /* The scroll bar's room, kept whether the page scrolls or not: a page whose height changes while it loads (the
@@ -181,6 +195,14 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+}
+
+/* A button that ends something for good (Abort and Resign once confirmed, a game's Delete): the danger fill, with
+   white text. */
+@utility btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 
 /* A button whose label is an icon (Icon.svelte): as high as a word's button, and narrower at its sides. */

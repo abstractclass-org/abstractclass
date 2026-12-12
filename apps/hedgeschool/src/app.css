@@ -1,11 +1,11 @@
 @import "tailwindcss";
-/* The sites' shared style: the general colour tokens, the base styles and the page area (packages/site). This file
-   adds Hedge School's own: its accent, its board's, the area line's and the book's symbols' shades. */
+/* The sites' shared style: the general colour tokens, the base styles, the page area and the general controls, with
+   `btn-danger` (packages/site). This file adds Hedge School's own: its accent, its board's, the area line's and the
+   book's symbols' shades. */
 @import "@abstractclass/site/site.css";
 /* The review's view and its parts, with their style (packages/review): Tailwind finds their classes there. */
 @import "@abstractclass/review/review.css";
-/* The practice's settings card and game frame (packages/practice): Tailwind finds their classes there. Its utility
-   `btn-danger` also colours ConfirmDialog's action. */
+/* The practice's settings card and game frame (packages/practice): Tailwind finds their classes there. */
 @import "@abstractclass/practice/practice.css";
 /* The import page's choice for a tool's game (packages/import): Tailwind finds its classes there. */
 @import "@abstractclass/import/import.css";

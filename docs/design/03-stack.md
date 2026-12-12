@@ -145,10 +145,10 @@ new builds arrive often.
 - `package.json`, `vite.config.ts`: the site's project. The root's `package.json` makes the repository one npm
   workspace ([design 26](26-one-repository.md)).
 - `packages/site/src/site.css`: the general colour tokens, Tailwind's theme from them, and the base element styles.
-  It also holds the general controls (the main button, the icon button, the dialogs, the menus and the keys' lists).
+  It also holds the general controls (the main button, the danger button `btn-danger`, the icon button, the dialogs,
+  the menus and the keys' lists), their tokens `--error` and `--danger`, and the one-column variant on a screen.
   `packages/review/src/review.css`: the view's tokens (the quality labels', the last move's, the score line's, the
-  engine's and the notes'), the one-column variant, `bar-glider` and the step bar's dock.
-  `packages/practice/src/practice.css`: the utility `btn-danger`, which reads the view's `--blunder-fill`.
+  engine's and the notes'), the one-column layout's variant, `bar-glider` and the step bar's dock.
   `src/app.css`: Hedge School's own tokens (the accent, the board's, the area line's and the position symbols' shades)
   and the utility `board-points`.
 - `engine.lock.json` and `packages/engine/src/fetch-engine.mjs` (`npm run engine`, which runs the site's

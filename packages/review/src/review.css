@@ -1,7 +1,7 @@
 /* The review's view and its parts (design 29, item 9) use Tailwind's classes: Tailwind finds them here. A site that
    shows the view imports this file after Tailwind (`@import "@abstractclass/review/review.css"`). This file holds the
    view's own style: the quality labels', the last move's, the score line's, the engine's and the notes' colour
-   tokens, the one-column variant, the gleam of work in progress and the step bar's dock. */
+   tokens, the one-column layout's variant, the gleam of work in progress and the step bar's dock. */
 @source ".";
 
 /* The view's colour tokens, beside the shared ones (@abstractclass/site/site.css). Only the page's root has a
@@ -28,7 +28,7 @@
   --good-fill: #8fb57a; /* the lightest of the three greens: Best, Excellent, Good */
   --inaccuracy-fill: #d9a521;
   --mistake-fill: #e07a2e;
-  --blunder-fill: #d43a3a;
+  --blunder-fill: var(--danger); /* the danger fill of site.css, in both themes: btn-danger's red */
   --great: var(--great-fill);
   --best: #147c2a;
   --excellent: #4f8830;
@@ -60,9 +60,9 @@
   --score: #4fb3a2;
   --engine: #2f8fa3;
   --candidate: #8d939c;
-  /* Great and Blunder, a little brighter on the dark board (3:1 against it): their badges, glyphs and marks. */
+  /* Great and Blunder (site.css's --danger), a little brighter on the dark board (3:1 against it): their badges,
+     glyphs and marks. */
   --great-fill: #9467dd;
-  --blunder-fill: #e24845;
   --best: var(--best-fill);
   --excellent: var(--excellent-fill);
   --good: var(--good-fill);
@@ -77,8 +77,8 @@
   --sign-yellow: var(--inaccuracy);
 }
 /* The view's tokens as Tailwind's colours, beside the shared ones (site.css). Label colours are set from the label in
-   the markup (style:background="var(--{label})"), so they stay plain tokens. Blunder's ink is also the colour of an
-   error's text. */
+   the markup (style:background="var(--{label})"), so they stay plain tokens. The sites' pages also give an error's
+   text in Blunder's ink (text-blunder). */
 @theme inline {
   --color-last: var(--last);
   --color-score: var(--score);
@@ -89,10 +89,9 @@
 }
 
 /* The pages' one column (design 06), on a screen and on paper: the query of ONE_COLUMN (oneColumn.ts) and of the
-   review's layout (ReviewView.svelte). Practice's frame and its side column take it. */
+   review's layout (ReviewView.svelte). Practice's frame and its side column take it. Its variant on a screen only,
+   one-column, is site.css's: the step bar on a phone (below) takes it. */
 @custom-variant one-column-layout (@media (max-width: 799px));
-/* One column on a screen, where the step bar is fixed to the window's foot (the step bar on a phone, below). */
-@custom-variant one-column (@media screen and (max-width: 799px));
 
 /* The review page before its code runs (pageMarks.ts): a script in its head marks an address that names a game, and a
    last review kept in this browser. */

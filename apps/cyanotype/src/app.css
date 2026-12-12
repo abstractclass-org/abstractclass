@@ -1,10 +1,10 @@
 @import "tailwindcss";
-/* The sites' shared style: Hedge School's colour tokens, its base styles and its page area (packages/site). */
+/* The sites' shared style: Hedge School's colour tokens, its base styles, its page area and its general controls,
+   with `btn-danger` (packages/site). */
 @import "@abstractclass/site/site.css";
 /* The review's view and its parts, with their style (packages/review): Tailwind finds their classes there. */
 @import "@abstractclass/review/review.css";
-/* The practice's settings card and game frame (packages/practice): Tailwind finds their classes there. Its utility
-   `btn-danger` also colours the Practice page's confirm button. */
+/* The practice's settings card and game frame (packages/practice): Tailwind finds their classes there. */
 @import "@abstractclass/practice/practice.css";
 /* The import page's choice for a tool's game (packages/import): Tailwind finds its classes there. */
 @import "@abstractclass/import/import.css";

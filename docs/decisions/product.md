@@ -14541,3 +14541,30 @@ answer with no content and then fails the download: the page stays, and both rep
 link stops the download, and in Chromium the route fails it. With the rule, the three cases passed 27 of 27 times in
 WebKit (3 runs of each case on each site): the left case took 2.4 to 3.8 seconds, the third case 14 to 15, and the
 neighbour 3.7 to 8.9. The third case also has a unit case: a page's first `pageshow` clears no leave.
+
+### `btn-danger`, an error's text and the one-column variant move to the site package (2026-12-13)
+
+abscls-8tl1.8.
+
+- **The fault:** Mistak's Delete in the Review tab's list had no red. Its question (`ConfirmDialog`, packages/site)
+  takes `btn-danger`, which only `packages/practice/src/practice.css` defined, and Mistak has no Practice page, so its
+  style does not import that file. The site package also read three tokens of the view (`review.css`): the toast's
+  failure took `text-blunder`, the switch's thumb `bg-on-badge`, and the toast's place on a phone the variant
+  `one-column`. A site with no review would lose them.
+- **The place:** `site.css` now holds two tokens of its own, `--error` (an error's text) and `--danger` (the fill of a
+  button that ends something for good), with `btn-danger` and the variant `one-column`. `--error` has the value of
+  Blunder's ink in each theme, but it is a token of its own: `--blunder` is the quality label's. The view's
+  `--blunder-fill` takes `var(--danger)`, so the label's fill and the danger button's are one colour, in one place.
+  This undoes the reason of the entry "`btn-danger` moves to the practice package": that entry kept the utility out of
+  `site.css` to avoid two copies of one colour, and now the view reads the site's copy. The switch's thumb takes
+  Tailwind's `white`, the value that `--on-badge` has in both themes.
+- **What was measured:** each site's built style, dev against the branch, rule by rule, with each value resolved in
+  both themes. Every changed rule gives the value it gave before: `btn-danger` #d43a3a light and #e24845 dark,
+  `--blunder-fill` the same through `var(--danger)`, `text-error` the value of `text-blunder`, and the thumb #fff.
+  Only Mistak gains a rule, `btn-danger`. One block changed its place: the `one-column` rule (`bottom`) now comes
+  before the `one-column-layout` rules, which set no `bottom`, so the cascade is the same. A pixel comparison in
+  headless Chromium, at 1400 and 390 px wide, in both themes, on the three sites, took the Analysis board's settings,
+  the review's settings, Your games' question to delete a game and a failed export's toast. The crops are equal in
+  every pixel, except Mistak's Delete: there the pixels differ in the button's box only (76 by 31), from the plain
+  button's grey to the danger fill with white text. `tests/delete-danger.spec.ts` reads the button's colours on each
+  site. On dev it fails on Mistak and passes on the other two sites.

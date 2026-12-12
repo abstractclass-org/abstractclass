@@ -4,8 +4,8 @@
 // CPU module alone, so its page has no ONNX Runtime Web (a lock with a GPU module: packages/site's engineLock.ts,
 // shipsGpu). The tests on each page:
 //   - The font Fira Code, its copyright line and its licence, the SIL Open Font License 1.1 (design 11, item 10, and
-//     design 06, item 11). The licence asks that each copy of the font carries the copyright line and the licence. The
-//     page gives both as the package's own LICENSE file has them (LibraryNotices.svelte).
+//     design 06, item 11). The licence requires that each copy of the font carries the copyright line and the
+//     licence. The page gives both as the package's own LICENSE file has them (LibraryNotices.svelte).
 //   - ONNX Runtime Web, which the engine on the GPU uses: its version and its copyright line, as the npm package has
 //     them (LibraryNotices.svelte). A site whose lock has no GPU module names no ONNX Runtime: Mistak's, until
 //     abscls-shfz.18.28 brings its GPU module.

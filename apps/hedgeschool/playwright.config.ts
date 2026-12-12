@@ -13,8 +13,8 @@ import { withEdge } from "./scripts/edge.mjs";
 
 // Each Cyanotype test skips on its own when CYANOTYPE_BASE_URL is empty, and each Mistak test when MISTAK_BASE_URL is.
 // In CI, this file stops every run without either address, whichever tests it selects. So one check covers every spec
-// file, and a new spec file needs no check of its own. Outside CI, those tests still skip (docs/hosting.md, "Deploy,
-// check and roll back").
+// file, and a new spec file needs no check of its own. Outside CI, those tests still skip: docs/working-notes.md, "The
+// tests on Cyanotype", says how to run Cyanotype's. Mistak's run in the same way, with MISTAK_BASE_URL.
 for (const [variable, site] of [["CYANOTYPE_BASE_URL", "Cyanotype"], ["MISTAK_BASE_URL", "Mistak"]]) {
   if (process.env.CI && !process.env[variable]) {
     throw new Error(`${variable} is empty. In CI, set it to the address of ${site}'s preview ` +
