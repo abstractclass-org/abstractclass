@@ -14381,9 +14381,11 @@ above).
 - **The words of each refusal by the engine stay** on both sites. So do Mistak's own refusals: a start that no game can
   reach, reserve tags that are not the engine's reserve of the size, a move that the engine refuses, and a mark `*` on
   a move that flattens no wall.
-- **A game record in the address** (the review's way to the board) is checked as before (`recordChecked` on both
-  sites). That check still takes any failure of the engine as its problem. This change leaves it as it is: it is not a
-  start's check, and its notice keeps the kept board.
+- **A game record or a position alone in the address** (the review's and the Import's ways to the board) is checked
+  as before (`recordChecked` and `startProblem` on both sites). These checks still take any failure of the engine as
+  their problem, and count it as `rejected`. Hedge School's checks of them (`checkMoves` and `checkPosition`) do the
+  same. This change leaves them as they are on all three sites: the board kept here opens in their place, so a failure
+  takes no board away.
 - **Cyanotype's reply with no check:** `checkGiven` throws a plain error for it. That is a failure of the engine, not
   an answer, so it now throws through `answeredStartProblem` too.
 - **The tests:** `apps/hedgeschool/tests/cyanotype-start-failure.spec.ts` and `mistak-start-failure.spec.ts`, a case for

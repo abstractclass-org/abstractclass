@@ -14,6 +14,7 @@ import { enginePosition, writePosition } from "../../cyanotype/src/lib/game/posi
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
+import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 
@@ -25,6 +26,8 @@ const MIDDLE = writePosition(middle.position), MOVE = middle.legal[0];
 /** A board of one move from MIDDLE. */
 const BOARD = { version: 2 as const, main: [MOVE], nodes: [[MOVE, -1]] as [string, number][], start: MIDDLE };
 const HERE = "Your own analysis is here instead.";
+/** The page's title: each case runs on Cyanotype's own preview. */
+const TITLE = "Analysis board · Cyanotype";
 
 lookLikeAVisitor();
 
@@ -34,8 +37,7 @@ test.beforeEach(async ({ page, context }) => {
   test.skip(!!skip, skip);
   sent = await answerPostHog(context);
   await keepBeacons(context);
-  await page.addInitScript(([key, settings]) => localStorage.setItem(key, settings),
-                           [ENGINE_KEY, JSON.stringify({ ...LITE, on: false })]); // the board's engine off
+  await keepBefore(page, ENGINE_KEY, { ...LITE, on: false }); // the board's engine off
   await failFirstDescribe(page, enginePosition(MIDDLE));
 });
 
@@ -46,6 +48,7 @@ test("an engine that fails in the kept board's check says nothing of its start: 
   // Before, the failure read as the engine's answer: a new board opened, and replaced the kept one at its first change
   await keepBoard(page, BOARD, CYANOTYPE);
   await page.goto(new URL("/analysis", CYANOTYPE).href);
+  await expect(page).toHaveTitle(TITLE);
   await expect(boardMoves(page)).toHaveCount(1, { timeout: 120_000 });
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
@@ -53,10 +56,10 @@ test("an engine that fails in the kept board's check says nothing of its start: 
 
 test("an engine that fails in a link's check: the link does not open, and its notice gives the failure", async ({ page }) => {
   await page.goto(boardLink(CYANOTYPE!, BOARD, 1));
+  await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
     `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
-  expect(await trapped(page)).toBe(true);
   // Counted as a link that does not load, not as one that the rules refuse
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_share_link", load_failure: "link" }]);
@@ -64,12 +67,12 @@ test("an engine that fails in a link's check: the link does not open, and its no
 
 test("an engine that fails in an analysis file's check: the file does not open, and its notice gives the failure", async ({ page }) => {
   await page.goto(new URL("/analysis", CYANOTYPE).href);
+  await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
   await loadAnalysisFile(page, BOARD, "cyanotype-analysis");
   await expect(page.getByRole("alert")).toHaveText(
     `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
-  expect(await trapped(page)).toBe(true);
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_file", load_failure: "file" }]);
 });

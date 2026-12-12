@@ -108,9 +108,8 @@ export async function startChecked(rules: Rules, start: string): Promise<StartCh
  *  `what` names the start in the problem's words: "it" for a position alone, "its start" for a link's or a file's. */
 export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
   shared.startProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
-/** startProblem by the engine's own answer only (@abstractclass/engine/startCheck.ts, answeredStartProblem): its check,
- *  or its refusal in the site's words. Any other failure of the engine throws. The Analysis board checks a link's, a
- *  file's and the kept board's start with it, by the rules worker of its pool. */
+/** startProblem by the engine's own answer only: any other failure of the engine throws (@abstractclass/engine's
+ *  startCheck.ts, answeredStartProblem). */
 export const answeredStartProblem = (rules: Rules, start: string, what: Unreached): Promise<string | null> =>
   shared.answeredStartProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
 

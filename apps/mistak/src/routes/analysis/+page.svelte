@@ -50,7 +50,8 @@
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
+  import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy, startProblem }
+    from "#lib/review/recordCheck.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
@@ -231,18 +232,16 @@
           kept = null;
         }
         // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
-        // it", "this link: no game can reach its start". An engine that fails in a start's check says nothing of the
-        // start, and the board brought does not open either: the notice gives the failure, which counts as a link's or
-        // a file's, not as the rules' refusal.
-        const broughtSetUp = setUpStart(b?.board.start);
-        let problem: string | null = null, byRules = true;
-        try {
-          const what = b?.kind === "position" ? "it" : "its start";
-          problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
-            : broughtSetUp ? await answeredStartProblem(rules, broughtSetUp, what) : null;
-        } catch (e) {
-          [problem, byRules] = [errorText(e), false];
-        }
+        // it", "this link: no game can reach its start". A link's or a file's start goes by the engine's answer only:
+        // an engine that fails in its check refuses no start, but the board brought does not open either. The notice
+        // gives the failure, which counts as a link's or a file's, not as the rules' refusal. A record and a position
+        // alone take any failure as their problem, as Hedge School's checks of them do (check.ts, checkMoves and
+        // checkPosition).
+        const setUp = setUpStart(b?.board.start);
+        let byRules = true;
+        const problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
+          : !setUp ? null : b.kind === "position" ? await startProblem(rules, setUp, "it")
+          : await answeredStartProblem(rules, setUp, "its start").catch(e => { byRules = false; return errorText(e); });
         if (b && problem) refuse(problem, b.kind, byRules);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);

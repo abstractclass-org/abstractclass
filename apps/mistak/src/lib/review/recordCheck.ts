@@ -91,9 +91,8 @@ export const startChecked = (rules: Rules, start: string): Promise<StartChecked>
 /** What is wrong with a set-up start by the engine's rules, or null. */
 export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
   shared.startProblem(describeStart(rules, start), engineProblem, what);
-/** startProblem by the engine's own answer only (@abstractclass/engine/startCheck.ts, answeredStartProblem): its check,
- *  or its refusal in the site's words. Any other failure of the engine throws. The Analysis board checks a link's, a
- *  file's and the kept board's start with it, by the rules worker of its pool. */
+/** startProblem by the engine's own answer only: any other failure of the engine throws (@abstractclass/engine's
+ *  startCheck.ts, answeredStartProblem). */
 export const answeredStartProblem = (rules: Rules, start: string, what: Unreached): Promise<string | null> =>
   shared.answeredStartProblem(describeStart(rules, start), engineProblem, what);
 

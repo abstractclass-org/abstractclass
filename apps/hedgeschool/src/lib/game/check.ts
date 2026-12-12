@@ -69,9 +69,8 @@ const positionProblem = (d: DescribeReply, what?: Unreached): string | null =>
 export const startProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
   shared.startProblem(() => describeStart(rules, start), errorText, "its start");
 
-/** startProblem by the engine's own answer only (@abstractclass/engine/startCheck.ts, answeredStartProblem): any other
- *  failure of the engine throws. The Analysis board checks a link's, a file's and the kept board's start with it, by
- *  the rules worker of its pool. */
+/** startProblem by the engine's own answer only: any other failure of the engine throws (@abstractclass/engine's
+ *  startCheck.ts, answeredStartProblem). */
 export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
   shared.answeredStartProblem(() => describeStart(rules, start), errorText, "its start");
 

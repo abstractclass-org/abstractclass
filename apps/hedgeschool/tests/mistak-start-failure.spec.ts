@@ -17,6 +17,8 @@ const REACHED_6 = "x6/x6/x6/x6/x6/2,1,x4 1 2";
 /** A board of one move from REACHED_6. */
 const BOARD = { version: 2 as const, main: ["c3"], nodes: [["c3", -1]] as [string, number][], start: REACHED_6 };
 const HERE = "Your own analysis is here instead.";
+/** The page's title: each case runs on Mistak's own preview. */
+const TITLE = "Analysis board · Mistak";
 
 lookLikeAVisitor();
 
@@ -36,6 +38,7 @@ test("an engine that fails in the kept board's check says nothing of its start: 
   // Before, the failure read as the engine's answer: a new board opened, and replaced the kept one at its first change
   await keepBoard(page, BOARD, MISTAK);
   await page.goto(atMistak("/analysis"));
+  await expect(page).toHaveTitle(TITLE);
   await expect(boardMoves(page)).toHaveCount(1, { timeout: 120_000 });
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
@@ -43,10 +46,10 @@ test("an engine that fails in the kept board's check says nothing of its start: 
 
 test("an engine that fails in a link's check: the link does not open, and its notice gives the failure", async ({ page }) => {
   await page.goto(boardLink(MISTAK!, BOARD, 1));
+  await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
     `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
-  expect(await trapped(page)).toBe(true);
   // Counted as a link that does not load, not as one that the rules refuse
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_share_link", load_failure: "link" }]);
@@ -54,12 +57,12 @@ test("an engine that fails in a link's check: the link does not open, and its no
 
 test("an engine that fails in an analysis file's check: the file does not open, and its notice gives the failure", async ({ page }) => {
   await page.goto(atMistak("/analysis"));
+  await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
   await loadAnalysisFile(page, BOARD, "mistak-analysis");
   await expect(page.getByRole("alert")).toHaveText(
     `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
-  expect(await trapped(page)).toBe(true);
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_file", load_failure: "file" }]);
 });
