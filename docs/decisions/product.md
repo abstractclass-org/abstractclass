@@ -14707,3 +14707,23 @@ time after the key. Mistak's figures are costs only: its network was a random, u
   and dark, are the same. One Mistak shot varied from run to run in both builds, in the evaluation chart: Chromium
   repaints only the parts of the chart that the position's marker crosses. After one repaint of the whole page, every
   run of both builds gives the same file.
+
+### Mistak: Practice against Takumi (2026-12-11)
+
+Mistak has its Practice page (abscls-shfz.18.22), with the practice bot of the release engine-9b52e8d6e and its test
+network. Design 34, "Practice against Takumi", describes it. The choices, with the reason for each:
+
+- **The input is playtak's for a placement,** and not the Analysis board's. On the Analysis board, a click on the piece
+  just placed changes it, because a move there is a try. In a game, the bot answers at once, so a placed piece is final
+  and the piece is chosen before the click. The rule is one field of the input's rules (`final`), so one input serves
+  both boards.
+- **One komi for both sizes,** 0 at first. A size that does not take the komi gives 0 again. A komi kept for each size
+  would be a second setting that the card does not show.
+- **No words that the bot eases off.** Hedge School's bot searches less when it is far ahead. Takumi's two settings for
+  that are KataGo's defaults, 1.0, so it never does.
+- **The visits are a budget.** The release also ends a search after ten seconds. The engine repository took that away
+  later (abscls-shfz.53), and the trained network's release brings it.
+- **A game that the browser did not keep** gives no "Review the game". The page first took the pattern of the two other
+  sites, which take the game's id and do not read whether the browser kept the game. On Mistak, the game's end and
+  Abort say why the game is not in Your games.
+- **The header shows Practice first,** as on the two other sites.

@@ -105,6 +105,9 @@
   <p>{SITE_NAME} reviews the sizes, the opening and the komi that its engine learned. It refuses a record of another
     size, another opening or a komi outside that range, and says why: an engine gives no true values for a game that it
     did not learn.</p>
+  <p>The record of a game from <a href="/practice">Practice</a> has the same form. Its <code>Komi</code> tag gives the
+    komi that you set, in flats or half flats for Black. Below 0, as in <code>-1.5</code>, the komi takes flats from
+    Black's count. A game at komi 0 has no <code>Komi</code> tag.</p>
   <p>It also refuses a record with another number of stones or capstones. The <code>Flats</code> and <code>Caps</code>
     tags (and <code>Flats1</code>, <code>Caps1</code>, <code>Flats2</code> and <code>Caps2</code>, for one player each)
     can be left out. A tag that is there must give the size's own number: 21 stones and 1 capstone on 5 × 5, and 30 and

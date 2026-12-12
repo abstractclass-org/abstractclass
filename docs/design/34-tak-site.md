@@ -193,8 +193,7 @@ The engine repository's research and plan for Tak are in its `games/tak/docs/`:
     Before a network exists, the module runs the rules with a test network ("Before the network").
 12. **Practice against Takumi,** the site's bot, as Hedge School's and Cyanotype's (designs 24 and 25, design
     33): its settings, its stored games, a start from a set-up position, "Play the bot from here" and the points
-    bar. It waits for the engine's practice bot for Tak ("The engine request", item 9). Practice's settings add the
-    board's size.
+    bar. Practice's settings add the board's size ("Practice against Takumi", below).
 13. **The features that wait for the engine** each get an issue that depends on the engine's issue, as Cyanotype's
     did: the GPU (design 15, abscls-shfz.18.28), the area map (design 30, abscls-shfz.18.29), the threat (design 31,
     abscls-shfz.18.30), the opening book with the Openings page (design 32, abscls-shfz.18.31), the networks' choice
@@ -236,7 +235,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | The board editor (`/editor`) | With a change | A position in TPS, with stacks, for each trained size ("The board"). The engine's position check checks it (the request, item 5). |
 | Import (`/import`) | With a change | The arrival of a link alone: a playtak game's number, a record and a tool's game (item 10). An unfinished game is reviewed too (item 9). |
 | Tools (`/tools`), bookmarklet, userscript | With a change | "The tools for playtak's pages". |
-| Practice (`/practice`) | Blocked by the engine's practice bot for Tak | "Practice". |
+| Practice (`/practice`) | With a change | "Practice". |
 | Developers (`/developers`) | With a change | The shared sections (`packages/import/src/developers/`), with Tak's refusals and an empty partner list, as Cyanotype's. |
 | The engine measure (`/lab/measure`) | With a change | `packages/measure` with Tak's default settings and positions. Its numbers wait for a network. |
 | The board lab (`/lab/board`, Cyanotype's) | With a change | Tak's board drawn from fixed positions, for the board's work before the engine. |
@@ -297,7 +296,7 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 | One board kept in each browser | 21 | As it is | |
 | The komi on the board | 33 | With a change | The `Komi` tag, in half flats, in the trained range (item 8). |
 | A position's check | 21, 33 | With a change | The engine's check of a TPS (the request, item 5). |
-| Play the bot from here | 33 | Blocked by the engine's practice bot for Tak | With Practice. The bot starts from the board's TPS, as Cyanotype's bot starts from its position. |
+| Play the bot from here | 33 | With a change | The bot starts from the board's TPS, as Cyanotype's bot starts from its position, or from the record's moves. |
 
 ### The engine and its settings
 
@@ -325,15 +324,14 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 
 ### Practice
 
-Practice waits for the engine's practice bot for Tak ("The engine request", item 9). The site's part can then be
-built with the test network, as each other part is.
+"Practice against Takumi", below, gives the page.
 
 | Feature | Design | Carries over | Why, and the work |
 |---|---|---|---|
-| Practice against the bot, its forms and its worker | 24 | Blocked by the engine's practice bot for Tak | `packages/practice` holds the shared part. The bot's forms are the ones that the engine builds (one search thread, several threads, the GPU later). The settings add the board's size, and the komi is in half flats in the trained range (item 8). |
-| Practice's games stored on the site's server (D1) | 25 | Blocked by the engine's practice bot for Tak | With Practice. The site's own Pages Function and its two D1 databases, production and previews, as Cyanotype's (`docs/hosting.md`, "Cyanotype's practice games"). The databases are the owner's step. |
-| Practice from a set-up start | 24, 33 | Blocked by the engine's practice bot for Tak | With Practice. The bot starts from a TPS. The page checks the position first, as Cyanotype's does. |
-| Practice's points bar | 24 | Blocked by the engine's practice bot for Tak | With Practice. Its second lane shows the flat counts, with the komi. |
+| Practice against the bot, its forms and its worker | 24 | With a change | `packages/practice` holds the shared part. The bot has one search thread or several threads, and the GPU waits for its module (abscls-shfz.18.28). The settings add the board's size, and the komi is in half flats in each size's range (item 8). |
+| Practice's games stored on the site's server (D1) | 25 | Not built yet (abscls-shfz.18.49) | The site's own Pages Function and its two D1 databases, production and previews, as Cyanotype's (`docs/hosting.md`, "Cyanotype's practice games"). The databases are the owner's step. |
+| Practice from a set-up start | 24, 33 | With a change | The bot starts from a TPS. The rules check the position first, as on Cyanotype's page. |
+| Practice's points bar | 24 | With a change | One lane with the flat counts, with the komi. Tak has no area, so there is no second lane. |
 
 ### The site's frame
 
@@ -484,11 +482,76 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
     position leaves the address at once. The page counts its open and Analyze (`editor_open`, `editor_analyze`,
     Hedge School's design 17).
 
+## Practice against Takumi
+
+`/practice` is a game against the site's bot, as design 24 gives it. This section gives what Tak changes.
+
+### The card and the bot
+
+- **The size comes first on the card:** 6x6 or 5x5, and 6x6 at first. A start that the player brings sets the size, and
+  the card then shows the size in place of the choice.
+- **The komi** is in half flats, from -3 to 3 on 5x5 and from -5 to 5 on 6x6, and 0 at first on both. Below 0, it takes
+  flats from Black's count. The komi stays through a change of the size when the new size takes it. Otherwise it goes
+  back to 0. The card keeps one komi, not one for each size.
+- **White moves first,** so the buttons are White, Random and Black.
+- **The visits are a budget,** not a promise. They count the visits at the root of the search tree, those of the kept
+  tree too, and the moves already in flight on several threads can pass the number.
+- **The release engine-9b52e8d6e also has a budget of ten seconds for a search.** With many visits, the time ends the
+  search first. On one thread, the test network got 836 visits of 8,192 in that time. The engine repository took the
+  budget away after that release (abscls-shfz.53), and the trained network's release brings the change. A move at 8,192
+  visits then took 85 seconds on one thread and 49 on two, with the test network on a busy machine. Abort ends such a
+  search, because it ends the bot's worker.
+- **Takumi searches as much when it is far ahead,** so the page does not say that the bot eases off, as Hedge School's
+  can. The bot never resigns.
+- **A test network:** until the lock has a trained network, the card says that the bot's moves mean nothing yet.
+
+### The player's input
+
+On the Analysis board, a move can be tried and changed. In a game, a move is final. So Practice takes playtak's way of
+placing, which Tak's players know, and the rest of the input is the Analysis board's ("The board"). Mistak takes the
+method only, and copies no code.
+
+- **The reserve under the board** shows the player's flat, wall and capstone, each drawn as on the board with the
+  number left. The flat and the wall are the same stones and have one number. A click chooses the piece for the next
+  placement. With no piece chosen, a click on an empty square places a flat.
+- **A second click on the chosen flat** stands it up as a wall. One more click lays it down.
+- **A placed piece is final.** A click on it never changes it. On the player's next turn, the click begins a stack move.
+- **Escape, or a click outside the board,** puts back the piece chosen or the stack in hand.
+- **The right button** draws the player's notes and makes no move, as on every board of the site.
+- **The first two plies** each place one of the opponent's flats. The reserve shows that flat in the opponent's colour,
+  the wall and the capstone are off, and the status line names the opponent's flats.
+- **Two forms of the reserve** can be shown, for the choice between them: three pieces, or a flat and a capstone, where
+  only the second click gives the wall. A switch that this browser keeps (`mistak-reserve-look`) draws the second form.
+  The form that is not chosen goes out with its switch.
+- **The reserve's place** is one row directly under the board at each width, at least 44 pixels high for a finger. The
+  row keeps its height while the bot moves.
+
+### The end and the record
+
+- **The rules give the end:** a road, the flat count with the komi, equal flats, or 50 plies with no placement. The
+  page has no rules of its own.
+- **The record is PTN,** with the result's own form: `R-0`, `F-0`, `1-0` for a resignation, `1/2-1/2` for a draw, and
+  `*` for a game that the player aborts. The `Komi` tag is there when the komi is not 0, and the `TPS` tag when the
+  game has a set-up start.
+- **After the game,** "Review the game" opens the review in one click. A game from a set-up start opens on the Analysis
+  board instead ("Analyze the game"), and so does its row in Your games, because the review takes a game from the empty
+  board.
+- **When the browser does not keep the game,** the page says that the game is not in Your games, with the reason and
+  what helps. It then offers no review of a game that is not there.
+- **A takeback** takes back the bot's ply and the player's.
+
+### What the page leaves out
+
+The area lane and the board's layers are not there, because Tak has no area. The bot does not run on the GPU until the
+engine has Tak's GPU module (abscls-shfz.18.28). The page offers no size, opening or komi that the network does not
+learn. The page sends no game and asks for no consent until the site stores practice games (abscls-shfz.18.49).
+
 ## The sounds
 
 Two sounds, as on both sites (design 08): the move's sound, and the removal's sound for the move that changes the board
 most. In Tak, that is a move that covers an opponent's top piece, a flattening too. A placement and a stack move that
-covers only the mover's pieces play the move's sound. The settings and the clips are the shared ones.
+covers only the mover's pieces play the move's sound. The settings and the clips are the shared ones. Practice plays
+them. The review's and the Analysis board's sounds wait for their ticket (abscls-shfz.18.14).
 
 ## The tools for playtak's pages
 
@@ -1028,8 +1091,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
   (with abscls-shfz.18.20, its board editor's too), and
   `engine-line-image` the image of the engine's line in Mistak's review, after move 4: after move 9, the other sites'
   position, the test game's first candidate has too few visits for a line. Not on Mistak yet, each with the ticket
-  that it waits for: the engine notices of Practice (ticket 21), `site-failure`'s
-  removal of a practice game (ticket 21), and the home page's replay (ticket 17, the trained network).
+  that it waits for: `site-failure`'s removal of a practice game (abscls-shfz.18.49), and the home page's replay
+  (ticket 17, the trained network). The shared specs of Practice came with ticket 21.
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
   `/bookmarklet.js`, `/mistak.user.js` and `/mistak.meta.js`, and `src/routes/tools` is the tools page. The import
@@ -1039,7 +1102,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
   game of a player who plays it).
 - **The engine's rules** (ticket 9, abscls-shfz.18.11): Mistak ships Takumi's release engine-9b52e8d6e, with the CPU
   module, the test network, the GPU's library, the terms and the notices (`apps/mistak/engine.lock.json`, from
-  `npm run engine`). `engine.lock.exceptions.json` names the issues that bring the GPU module and Practice. The site
+  `npm run engine`). `engine.lock.exceptions.json` names the issue that brings the GPU module. The site
   speaks protocol 0.8.1, and the release's 0.8.2 adds only the move `pass`. `src/lib/board/described.ts` gives
   describe's fields. `input.ts` turns clicks, right clicks and the count keys into one of describe's legal moves, in
   PTN Ninja's flow ("The player's own move", above), and refuses a click that matches none with its reason.
@@ -1058,7 +1121,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
   import page and the Review tab's form run the check (`checkRecord`) before they keep a game
   (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of
   the test positions entered by clicks and by the keys) and `recordCheck.engine.test.ts`, with Mistak's case in
-  `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
+  `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module.
 - **The review and the Analysis board** (ticket 10, abscls-shfz.18.12): the shared review (`packages/review`) on
   Tak's board.
   - `src/lib/review/tak.ts` is Tak's game for the shared code: one move a turn, and the score as the flat margin, in
@@ -1132,7 +1195,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
     yet". When it ran before a new load, the snapshot did not open: the review started again. This bug was on main.
     The review snapshot's case in `mistak-review-file.spec.ts` checks both forms: it compares the move list as the
     file opens it, then it runs the removal and loads the snapshot again.
-  - Not built here, each with its ticket: the GPU (abscls-shfz.18.28), Practice (ticket 21), the move sounds (ticket
+  - Not built here, each with its ticket: the GPU (abscls-shfz.18.28), the move sounds (ticket
     12), and the annotated record in PTN with the links to ptn.ninja (ticket 11).
 - **The threat** (abscls-shfz.18.30, design 31, after the engine's `pass`, abscls-shfz.30): the switch in the
   engine header and the key x, in the review and on the Analysis board, as on the two other sites. The engine
@@ -1180,6 +1243,19 @@ This document is the plan. The engine's plan is in the engine repository's `game
     pixels.
     `layout.spec.ts` sweeps the editor with an unreached position and its reasons, and checks its field's font.
     `engine-failure.spec.ts` checks the editor's engine that does not start.
+- **Practice** (ticket 21, abscls-shfz.18.22): `apps/mistak/src/routes/practice` on `packages/practice`, with the
+  practice files of the release engine-9b52e8d6e in the lock.
+  - `src/lib/practice/takumi.ts` gives the bot's commands, the record, the results and the komi's rule.
+    `game.svelte.ts` is the game, `status.ts` the status line's words, `address.ts` a start that the address brings,
+    and `Reserve.svelte` and `PracticeBoard.svelte` the reserve and the board. `src/lib/sound.ts` chooses a move's
+    sound. The input's rule for a final piece is a field of `src/lib/board/input.ts` (`final`), so the Analysis board
+    stays as it was.
+  - The ways in: the header's first link, the home page's first button, "Play the bot from here" on the Analysis board,
+    and the address (`#size=`, `#position=` in TPS, `#record=` in PTN).
+  - The tests: unit and engine tests beside each file (whole games on both sizes and each kind of end), and
+    `apps/hedgeschool/tests/mistak-practice.spec.ts`. The shared specs `engine-failure`, `load-notice`,
+    `practice-stop`, `practice-points-bar`, `practice-komi-row` and `layout` open Mistak's Practice too.
+  - Not built: the stored games, with their Function, consent and Privacy text (abscls-shfz.18.49).
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

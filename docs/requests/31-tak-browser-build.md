@@ -97,6 +97,11 @@ bot. Items 1 to 9 ask for that new work. Each item names the engine's design tha
 
    It can come after the rules and the analysis module, and it runs with the test network first.
 
+   - **The visits alone end a search** (abscls-shfz.53). The bot of the release engine-9b52e8d6e also ends a search
+     after ten seconds, so a setting with many visits gives fewer on a slow machine. The bots of the other games have
+     no such budget. The engine repository took it away in its commit 9911a3d0. The trained network's release brings
+     the change to Mistak.
+
 ### Later, not asked now
 
 10. **Later:** the GPU module (request 06, request 26), the maps of heads C0 and C4 for the area map (design 06's

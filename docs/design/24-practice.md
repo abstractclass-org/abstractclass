@@ -485,7 +485,8 @@ How strong each setting plays against people is not measured yet.
   decides the player's outcome (`practiceOutcome`). The card takes the size's setting as a snippet, the komi's rule and
   the sides' names. When the size changes, the card drops the text typed in the komi's box, so that the box shows the
   komi that the game gets. The points bar takes its names, its unit and its numbers' form (`ScoreWords`). The events
-  take the board's size (`board_size`). Hedge School and Cyanotype give none of these.
+  take the board's size (`board_size`). Hedge School and Cyanotype give none of these. Mistak gives them all
+  (design 34, "Practice against Takumi").
 - **The files:** the release's practice files in `engine.lock.json`, which `npm run engine` (`scripts/engine.mjs`)
   puts in `static/engine/`: the libraries in the folder that the lock gives them (`dir`), and the bot's two modules
   and its evaluator each in a folder of its own.
