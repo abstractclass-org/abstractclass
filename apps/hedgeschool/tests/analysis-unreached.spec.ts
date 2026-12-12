@@ -5,12 +5,12 @@
 // ask the same. An engine that fails in the check gives no answer: the kept board opens, and a link does not. The
 // engine of the board is off: the check runs in a rules worker, the board's or one of its own. Run:
 // npm run test:layout -- tests/analysis-unreached.spec.ts --project=chromium, with BASE_URL.
-import { expect, test, type Page } from "./page-log.ts";
+import { expect, test } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { keepBefore } from "./keep-before.ts";
-import { boardMoves, keepBoard, loadAnalysisFile, savedBoard } from "./keep-board.ts";
+import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, savedBoard } from "./keep-board.ts";
 
 /** Blue has two edges, and no edge has been played. */
 const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
@@ -24,24 +24,6 @@ const KEPT_GONE = `The Analysis board cannot open your own analysis: no game can
 /** A set-up start that a game reaches: one edge played. */
 const REACHED = "A10-D10,D10-E13* Q10-T10 r2 0/0 1";
 const address = (parts: Record<string, string>) => `/analysis#${new URLSearchParams(parts)}`;
-
-/** Fails the page's first request to describe `start` with no moves, as a trap of the engine's module fails a request
- *  (@abstractclass/engine/channel.ts, its "error" reply): the engine says nothing about the start, and its worker goes
- *  on. */
-async function failFirstDescribe(page: Page, start: string) {
-  await page.addInitScript(start => {
-    const post = Worker.prototype.postMessage;
-    let failed = false;
-    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-      const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
-      if (failed || m?.request?.action !== "describe" || m.request.position !== start || m.request.moves?.length)
-        return Reflect.apply(post, this, args);
-      failed = true;
-      const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
-      setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));
-    };
-  }, start);
-}
 
 test.beforeEach(async ({ page }) => {
   await keepBefore(page, CONSENT_KEY, { games: "denied" });

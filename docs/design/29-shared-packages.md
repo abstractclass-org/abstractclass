@@ -372,7 +372,9 @@ edit in the same commit), so their changes still apply.
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
     import). The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
     check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`, `startProblem`) and the
-    words for a start that no game reaches (`unreached`). The review's Export menu
+    words for a start that no game reaches (`unreached`). Its `answeredStartProblem` is the check by the engine's answer
+    only, which each site's Analysis board takes: an engine that fails in the check throws, and refuses no start. The
+    review's Export menu
     (`exports.ts`) holds the review link's note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's
     exports (`deliverBoardExport`, `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load

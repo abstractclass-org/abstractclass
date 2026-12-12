@@ -1,5 +1,5 @@
-// The Analysis board kept in this browser, and an analysis file on the board's page, for the browser tests of what does
-// not open there.
+// The Analysis board kept in this browser, an analysis file on the board's page, and an engine that fails in a start's
+// check, for the browser tests of what does or does not open there, on each site.
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
@@ -8,9 +8,10 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { fileInput } from "./review-file.ts";
 
 /** Keeps `board` as this browser's Analysis board, as the page keeps it (@abstractclass/storage/db.ts). It writes from
- *  a static file of the site's origin, where none of the site's code opens the database meanwhile. */
-export async function keepBoard(page: Page, board: KeptBoard) {
-  await page.goto("/robots.txt");
+ *  a static file of the site's origin (`origin`, else the tests' base URL: Hedge School's), where none of the site's
+ *  code opens the database meanwhile. */
+export async function keepBoard(page: Page, board: KeptBoard, origin?: string) {
+  await page.goto(origin ? new URL("/robots.txt", origin).href : "/robots.txt");
   await page.evaluate(([name, stores, store, id, board]) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(name);
     open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
@@ -23,9 +24,10 @@ export async function keepBoard(page: Page, board: KeptBoard) {
     };
   }), [NAME, Object.values(STORES), STORES.branches, BOARD_ID, board] as const);
 }
-/** Loads an analysis file of `board`, with no results, on the board's page. */
-export async function loadAnalysisFile(page: Page, board: KeptBoard) {
-  const file = { format: "hedge-school-analysis", version: ANALYSIS_FILE_VERSION, exported: "", site: "x", board, analyses: [] };
+/** Loads an analysis file of `board`, with no results, on the board's page. `format`: the site's file format (its
+ *  analysisFile.ts). */
+export async function loadAnalysisFile(page: Page, board: KeptBoard, format = "hedge-school-analysis") {
+  const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x", board, analyses: [] };
   await fileInput(page).setInputFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
 }
 /** The board on screen, as its analysis file keeps it: every search asks from its start, at its komi. */
@@ -37,3 +39,26 @@ export async function savedBoard(page: Page): Promise<KeptBoard> {
 }
 /** The moves in the board's move list. */
 export const boardMoves = (page: Page) => page.locator("button.mv[data-path]");
+
+/** Fails the page's first request to describe `start` with no moves, as a trap of the engine's module fails a request
+ *  (@abstractclass/engine/channel.ts, its "error" reply): the engine says nothing about the start, and its worker goes
+ *  on. `start` is in the engine's form, as the site's check sends it. Each page of the tab fails its own first such
+ *  request, and then has `startTrapped` (trapped). */
+export async function failFirstDescribe(page: Page, start: string) {
+  await page.addInitScript(start => {
+    const post = Worker.prototype.postMessage;
+    let failed = false;
+    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+      const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
+      if (failed || m?.request?.action !== "describe" || m.request.position !== start || m.request.moves?.length)
+        return Reflect.apply(post, this, args);
+      failed = true;
+      (window as { startTrapped?: boolean }).startTrapped = true;
+      const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
+      setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));
+    };
+  }, start);
+}
+/** Whether the page on screen failed its request to describe the start (failFirstDescribe). */
+export const trapped = (page: Page) =>
+  page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);

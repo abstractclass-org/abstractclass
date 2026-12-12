@@ -50,7 +50,7 @@
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { checkRecord, checkStart, recordChecked, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
+  import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
@@ -220,20 +220,30 @@
       const g = await session.start(async pool => {
         const chosen = await opening, b = chosen.brought, rules = rulesBy(pool.rules);
         // A kept board whose set-up start no game reaches does not open, as a kept board that keptBoard refuses: a new
-        // board opens, and replaces it in the store at its first change.
+        // board opens, and replaces it in the store at its first change. An engine that fails in the check says nothing
+        // of the start (answeredStartProblem): the board opens, as before the check.
         let kept = chosen.kept;
         const keptSetUp = setUpStart(kept?.start);
-        const keptProblem = keptSetUp ? await startProblem(rules, keptSetUp, "its start") : null;
+        const keptProblem = keptSetUp
+          ? await answeredStartProblem(rules, keptSetUp, "its start").catch(() => null) : null;
         if (keptProblem) {
           keptGone = keptProblem;
           kept = null;
         }
         // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
-        // it", "this link: no game can reach its start".
+        // it", "this link: no game can reach its start". An engine that fails in a start's check says nothing of the
+        // start, and the board brought does not open either: the notice gives the failure, which counts as a link's or
+        // a file's, not as the rules' refusal.
         const broughtSetUp = setUpStart(b?.board.start);
-        const problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
-          : broughtSetUp ? await startProblem(rules, broughtSetUp, b.kind === "position" ? "it" : "its start") : null;
-        if (b && problem) refuse(problem, b.kind, true);
+        let problem: string | null = null, byRules = true;
+        try {
+          const what = b?.kind === "position" ? "it" : "its start";
+          problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
+            : broughtSetUp ? await answeredStartProblem(rules, broughtSetUp, what) : null;
+        } catch (e) {
+          [problem, byRules] = [errorText(e), false];
+        }
+        if (b && problem) refuse(problem, b.kind, byRules);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept ?? NEW_BOARD;

@@ -1046,11 +1046,14 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `takInput.svelte.ts` is the board's part of the view's move input, and `/lab/board` alone takes moves.
   `src/lib/review/recordCheck.ts` checks a record by the rules: the start's position check for a `TPS` tag, the
   reserve tags against the engine's reserve, each move against the legal moves, and each `*` against what its move
-  did. The marks `'` and `"` are read and not checked. When the rules end the game, their result counts, and the page
-  names the record's result beside it. The import page and the Review tab's form run the check (`checkRecord`) before
-  they keep a game (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts`
-  (each legal move of the test positions entered by clicks and by the keys) and `recordCheck.engine.test.ts`, with
-  Mistak's case in `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
+  did. The marks `'` and `"` are read and not checked. The Analysis board checks a link's, a file's and the kept
+  board's set-up start by the engine's answer only (`answeredStartProblem`, as on the other sites): an engine that
+  fails in the check gives no answer, so the kept board opens, and a link or a file does not, with the failure in its
+  notice. When the rules end the game, their result counts, and the page names the record's result beside it. The
+  import page and the Review tab's form run the check (`checkRecord`) before they keep a game
+  (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of
+  the test positions entered by clicks and by the keys) and `recordCheck.engine.test.ts`, with Mistak's case in
+  `apps/hedgeschool/tests/notices.spec.ts`. Not built: the GPU module and Practice.
 - **The review and the Analysis board** (ticket 10, abscls-shfz.18.12): the shared review (`packages/review`) on
   Tak's board.
   - `src/lib/review/tak.ts` is Tak's game for the shared code: one move a turn, and the score as the flat margin, in

@@ -52,7 +52,7 @@
   import { blueprints, type Blueprints, type ReviewData } from "#lib/review/blueprints.ts";
   import { blueprintsView } from "#lib/review/blueprintsView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { checkRecord, checkStart, recordProblem, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
+  import { answeredStartProblem, checkRecord, checkStart, recordProblem, rulesBy } from "#lib/review/recordCheck.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { startTags, type GameRecord } from "#lib/game/record.ts";
@@ -216,18 +216,28 @@
         const chosen = await opening, b = chosen.brought, rules = rulesBy(pool.rules);
         // A kept board whose start no game reaches (kept before protocol 0.8.0's check) does not open, as a kept board
         // beyond the komi's limit does not (keptBoard): a new board opens, and replaces it in the store at its first
-        // change.
+        // change. An engine that fails in the check says nothing of the start (answeredStartProblem): the board opens,
+        // as before the check.
         let kept = chosen.kept;
-        const keptProblem = kept?.start ? await startProblem(rules, kept.start, "its start") : null;
+        const keptProblem = kept?.start
+          ? await answeredStartProblem(rules, kept.start, "its start").catch(() => null) : null;
         if (keptProblem) {
           keptGone = keptProblem;
           kept = null;
         }
         // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
-        // it", "this link: no game can reach its start".
-        const problem = !b ? null : b.record ? await recordProblem(rules, b.record)
-          : b.board.start ? await startProblem(rules, b.board.start, b.kind === "position" ? "it" : "its start") : null;
-        if (b && problem) refuse(problem, b.kind, true);
+        // it", "this link: no game can reach its start". An engine that fails in a start's check says nothing of the
+        // start, and the board brought does not open either: the notice gives the failure, which counts as a link's or
+        // a file's, not as the rules' refusal.
+        let problem: string | null = null, byRules = true;
+        try {
+          const what = b?.kind === "position" ? "it" : "its start";
+          problem = !b ? null : b.record ? await recordProblem(rules, b.record)
+            : b.board.start ? await answeredStartProblem(rules, b.board.start, what) : null;
+        } catch (e) {
+          [problem, byRules] = [errorText(e), false];
+        }
+        if (b && problem) refuse(problem, b.kind, byRules);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept;

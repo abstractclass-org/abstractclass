@@ -1,0 +1,75 @@
+// Cyanotype's Analysis board when its engine fails in the check of a set-up start, as Hedge School's does
+// (analysis-unreached.spec.ts, its last two cases): a failure is no answer about the start. The board kept here opens,
+// as before the check, with no notice. A link or an analysis file does not open: the notice gives the failure, and
+// load_failed counts it as a link's or a file's, not as the rules' refusal ("rejected"). The failure is the engine
+// module's "error" reply to the start's describe, as a trap of the module gives it (keep-board.ts, failFirstDescribe).
+// The board's engine is off. The start is StampDuty's own (the lab's games, apps/cyanotype/src/lib/board/fixtures.json),
+// and its move one of the engine's legal moves there. The cases run on check:all's build of Cyanotype, which has a
+// made-up PostHog key (cyanotype-events.spec.ts). They skip, with a message, when the preview has no engine files. Run:
+// npx playwright test tests/cyanotype-start-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
+import { expect, test, type Page } from "./page-log.ts";
+import { readFileSync } from "node:fs";
+import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
+import { enginePosition, writePosition } from "../../cyanotype/src/lib/game/position.ts";
+import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
+import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
+import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+
+const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
+  { name: string; moves: string[]; position: SitePosition; legal: string[] }[];
+const middle = fixtures.find(f => f.name === "A middle game")!;
+/** A set-up start that a game reaches, and a legal move from it. */
+const MIDDLE = writePosition(middle.position), MOVE = middle.legal[0];
+/** A board of one move from MIDDLE. */
+const BOARD = { version: 2 as const, main: [MOVE], nodes: [[MOVE, -1]] as [string, number][], start: MIDDLE };
+const HERE = "Your own analysis is here instead.";
+
+lookLikeAVisitor();
+
+let sent: Sent[];
+test.beforeEach(async ({ page, context }) => {
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  sent = await answerPostHog(context);
+  await keepBeacons(context);
+  await page.addInitScript(([key, settings]) => localStorage.setItem(key, settings),
+                           [ENGINE_KEY, JSON.stringify({ ...LITE, on: false })]); // the board's engine off
+  await failFirstDescribe(page, enginePosition(MIDDLE));
+});
+
+/** The parameters of each load_failed that the pages of the tab sent so far. */
+const loadFailed = async (page: Page) => named(await withBeacons(page, sent), "load_failed");
+
+test("an engine that fails in the kept board's check says nothing of its start: the kept board opens", async ({ page }) => {
+  // Before, the failure read as the engine's answer: a new board opened, and replaced the kept one at its first change
+  await keepBoard(page, BOARD, CYANOTYPE);
+  await page.goto(new URL("/analysis", CYANOTYPE).href);
+  await expect(boardMoves(page)).toHaveCount(1, { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await trapped(page)).toBe(true);
+});
+
+test("an engine that fails in a link's check: the link does not open, and its notice gives the failure", async ({ page }) => {
+  await page.goto(boardLink(CYANOTYPE!, BOARD, 1));
+  await expect(page.getByRole("alert")).toHaveText(
+    `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
+  await expect(boardMoves(page)).toHaveCount(0);
+  expect(await trapped(page)).toBe(true);
+  // Counted as a link that does not load, not as one that the rules refuse
+  await expect.poll(() => loadFailed(page), { timeout: 30_000 })
+    .toEqual([{ load_source: "analysis_share_link", load_failure: "link" }]);
+});
+
+test("an engine that fails in an analysis file's check: the file does not open, and its notice gives the failure", async ({ page }) => {
+  await page.goto(new URL("/analysis", CYANOTYPE).href);
+  await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
+  await loadAnalysisFile(page, BOARD, "cyanotype-analysis");
+  await expect(page.getByRole("alert")).toHaveText(
+    `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
+  await expect(boardMoves(page)).toHaveCount(0);
+  expect(await trapped(page)).toBe(true);
+  await expect.poll(() => loadFailed(page), { timeout: 30_000 })
+    .toEqual([{ load_source: "analysis_file", load_failure: "file" }]);
+});

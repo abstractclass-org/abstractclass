@@ -229,7 +229,11 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
       (one kept before the check) gives way to a new board, with a notice, as a kept board with a komi does. A board
       brought in its place opens at once, and the notice then does not name a new board (design 24, item 15). When the
       board brought cannot open either, the kept board's notice comes first, then the refusal of the board brought, as
-      on Hedge School: the same case gives the same text on both sites.
+      on Hedge School: the same case gives the same text on both sites. Only the engine's answer on a start refuses
+      it: its check, or its refusal of a start that it cannot read (`answeredStartProblem`, the three sites' rule in
+      `packages/engine/src/startCheck.ts`). An engine that fails in the check (a worker that fails or ends, a trap of
+      its module) gives no answer. The kept board then opens, as before the check. A link or a file does not open: its
+      notice gives the failure, and the analytics count it as `link` or `file`, not `rejected`.
       describe_game gives no check: the site asks describe for it (`src/lib/review/recordCheck.ts`, `startChecked`).
     - Every position of the lab's games and of the review's test game (125 positions with legal moves) comes
       back from its notation as the same position, with the same legal moves (`position.engine.test.ts`, at

@@ -14361,3 +14361,32 @@ Cyanotype and Mistak checked all of them. Hedge School now does too (design 21, 
   that refuses too much. Two more cases fail the check's request as a trap of the engine's module does: the kept board
   opens, and a link does not. The case of the kept board failed on the first version of the check. `tests/keep-board.ts`
   holds the steps that it shares with `komi-limit.spec.ts`.
+
+### An engine that fails in a start's check leaves Cyanotype's and Mistak's kept board as it is (2026-12-12)
+
+abscls-qnpbm. Cyanotype's and Mistak's Analysis boards took any failure of the engine in a start's check as a refusal of
+the start (their `startProblem`). A rules worker that failed or ended, or a trap of the engine's module, in the kept
+board's check opened a new board, with "cannot open your own analysis: RuntimeError: unreachable. A new board is here
+instead." That new board replaced the player's board at its first change. Hedge School had the fix already (the entry
+above).
+
+- **One rule for the three sites:** `answeredStartProblem` in `packages/engine/src/startCheck.ts` (design 29, item 11).
+  Only the engine's answer about a start refuses it: its check, or its refusal (an `EngineError`). Any other failure
+  throws. Each site gives it the words of its own refusals. Hedge School's `check.ts` takes it in place of its own copy,
+  with no change of what it does.
+- **The kept board** opens as before the check, when the check throws. **A link or a file** does not open. Its notice
+  gives the failure, with the same words as before: "The Analysis board cannot load this link: RuntimeError:
+  unreachable. Your own analysis is here instead." The analytics count it as `link` or `file` (design 17), as on Hedge
+  School, and no longer as `rejected`.
+- **The words of each refusal by the engine stay** on both sites. So do Mistak's own refusals: a start that no game can
+  reach, reserve tags that are not the engine's reserve of the size, a move that the engine refuses, and a mark `*` on
+  a move that flattens no wall.
+- **A game record in the address** (the review's way to the board) is checked as before (`recordChecked` on both
+  sites). That check still takes any failure of the engine as its problem. This change leaves it as it is: it is not a
+  start's check, and its notice keeps the kept board.
+- **Cyanotype's reply with no check:** `checkGiven` throws a plain error for it. That is a failure of the engine, not
+  an answer, so it now throws through `answeredStartProblem` too.
+- **The tests:** `apps/hedgeschool/tests/cyanotype-start-failure.spec.ts` and `mistak-start-failure.spec.ts`, a case for
+  each way: the kept board, a link and a file. Each fails the first `describe` of the start as a trap of the module
+  does (`failFirstDescribe` in `tests/keep-board.ts`). All six cases failed on the builds before the fix: the kept
+  board's case by its notice and a board with no move, the link's and the file's by the count `rejected`.

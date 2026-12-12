@@ -69,15 +69,11 @@ const positionProblem = (d: DescribeReply, what?: Unreached): string | null =>
 export const startProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
   shared.startProblem(() => describeStart(rules, start), errorText, "its start");
 
-/** startProblem by the engine's own answer only: its check, or its refusal of a start that it cannot read (an
- *  EngineError). Any other failure (a worker that fails or ends, a trap of its module) says nothing of the start, and
- *  throws again. The Analysis board checks a link's, a file's and the kept board's start with it, by the rules worker
- *  of its pool: a failure of the engine must not take the player's own board away. */
+/** startProblem by the engine's own answer only (@abstractclass/engine/startCheck.ts, answeredStartProblem): any other
+ *  failure of the engine throws. The Analysis board checks a link's, a file's and the kept board's start with it, by
+ *  the rules worker of its pool. */
 export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
-  shared.startProblem(() => describeStart(rules, start), e => {
-    if (e instanceof EngineError) return errorText(e);
-    throw e;
-  }, "its start");
+  shared.answeredStartProblem(() => describeStart(rules, start), errorText, "its start");
 
 /** Whether a set-up position could occur in a game (protocol 0.5's check, design 21): what is wrong, or null. A
  *  position whose form the engine refuses gets that refusal. Null when the site has no engine. `what` names the
