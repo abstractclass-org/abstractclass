@@ -14385,7 +14385,7 @@ above).
   as before (`recordChecked` and `startProblem` on both sites). These checks still take any failure of the engine as
   their problem, and count it as `rejected`. Hedge School's checks of them (`checkMoves` and `checkPosition`) do the
   same. This change leaves them as they are on all three sites: the board kept here opens in their place, so a failure
-  takes no board away.
+  takes no board away. abscls-75zv4 takes them into the same rule.
 - **Cyanotype's reply with no check:** `checkGiven` throws a plain error for it. That is a failure of the engine, not
   an answer, so it now throws through `answeredStartProblem` too.
 - **The tests:** `apps/hedgeschool/tests/cyanotype-start-failure.spec.ts` and `mistak-start-failure.spec.ts`, a case for
