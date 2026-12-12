@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
 import { NotKept, gameStore, keepHelp, markReviewed, setGameSettings, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
@@ -104,4 +105,103 @@ test("a finished review's mark stays on its game, and a mark of a game no longer
   assert.deepEqual({ ...(await store.loadGame("w-ab"))?.game.reviewed, at: undefined }, { ...mark, at: undefined });
   await markReviewed("w-gone", done);
   assert.equal(await dbGet(STORES.games, "w-gone"), undefined);
+});
+
+// The records that a store has read stay parsed for the page's visit, by their whole text (gameStore's `parsed`): a
+// second read of the list parses none again. `parses` counts the site's parse calls.
+let parses = 0;
+const counted = gameStore<Words>({
+  parse: text => { parses++; if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
+  id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: "words:last-review:counted",
+});
+const kept = (id: string, record: string): StoredGame => ({ version: 1, id, record, added: "2026-12-01T10:00:00.000Z" });
+
+test("a second read of the stored games parses no record again, and a record that does not read is parsed each time",
+     async () => {
+  db.rows(STORES.games).clear();
+  db.rows(STORES.games).set("w-ab", kept("w-ab", "a b"));
+  db.rows(STORES.games).set("w-cd", kept("w-cd", "c d"));
+  db.rows(STORES.games).set("w-bad", kept("w-bad", "a !"));
+  parses = 0;
+  const first = await counted.listGames();
+  assert.equal(parses, 3);
+  const again = await counted.listGames();
+  assert.equal(parses, 4); // the bad record only: it is not kept
+  assert.deepEqual(again.map(g => g.record), first.map(g => g.record));
+  // The earlier results' removal (readGames) and a review's open (loadGame) take the parsed records too
+  counted.readGames([...db.rows(STORES.games)] as [string, unknown][]);
+  assert.equal((await counted.loadGame("w-ab"))?.record, first.find(g => g.game.id === "w-ab")?.record);
+  assert.equal(parses, 5);
+});
+
+test("a record with a new text under the same id parses again, as another tab can write it", async () => {
+  db.rows(STORES.games).clear();
+  db.rows(STORES.games).set("w-ab", kept("w-ab", "a b"));
+  await counted.listGames();
+  parses = 0;
+  db.rows(STORES.games).set("w-ab", kept("w-ab", "a  b"));
+  const [read] = await counted.listGames();
+  assert.equal(parses, 1);
+  assert.deepEqual(read.record, { moves: ["a", "", "b"] });
+  assert.deepEqual((await counted.loadGame("w-ab"))?.record, { moves: ["a", "", "b"] });
+  assert.equal(parses, 1);
+});
+
+test("a game deleted from the store leaves the parsed records: by deleteGame at once, by another tab at the next read",
+     async () => {
+  db.rows(STORES.games).clear();
+  db.rows(STORES.games).set("w-ab", kept("w-ab", "a b"));
+  db.rows(STORES.games).set("w-cd", kept("w-cd", "c d"));
+  await counted.listGames();
+  // deleteGame: the game's record goes at once. The same game kept again, with no read between, parses again.
+  await counted.deleteGame("w-ab");
+  db.rows(STORES.games).set("w-ab", kept("w-ab", "a b"));
+  parses = 0;
+  await counted.loadGame("w-ab");
+  assert.equal(parses, 1);
+  // Another tab's delete: the next read leaves it out of the parsed records
+  await counted.listGames();
+  db.rows(STORES.games).delete("w-cd");
+  await counted.listGames();
+  db.rows(STORES.games).set("w-cd", kept("w-cd", "c d"));
+  parses = 0;
+  await counted.listGames();
+  assert.equal(parses, 1);
+});
+
+// Two Tak records (PTN, Mistak's frame: @abstractclass/record's readRecord) with one move list and other tags: a 5x5
+// and a 6x6, and two komis. The key is the record's whole text, so each parses as its own record with its own size,
+// komi, start and id. Mistak's own parse is in apps/mistak, which a package does not import: this notation reads the
+// Size tag and takes every word as a move.
+const tak: Notation<null> = {
+  read: word => ({ name: word, mark: null, markAt: word.length }), mark: () => "", none: null,
+  ptn: { result: word => (["R-0", "0-R", "1/2-1/2", "*"].includes(word) ? word : null),
+         tagName: name => (name.toLowerCase() === "size" ? "Size" : name.toLowerCase() === "komi" ? "Komi" : name),
+         tagsProblem: tags => (tags.Size ? null : { tag: null, problem: "no size" }) },
+};
+type Tak = GameRecord<null>;
+const takStore = gameStore<Tak>({
+  parse: text => { parses++; return readRecord(text, tak); },
+  id: record => `t-${record.tags.Size}-${record.komi}-${record.moves.join("")}`,
+  start: record => `x${record.tags.Size}`, lastReviewKey: "tak:last-review:test",
+});
+
+test("two Tak records with one move list and other tags parse as two records, each with its own size and komi",
+     async () => {
+  db.rows(STORES.games).clear();
+  const moves = "\n\n1. a1 e5 2. b2 c3";
+  const texts = { five: `[Size "5"]${moves}`, six: `[Size "6"]${moves}`, komi: `[Size "6"]\n[Komi "2"]${moves}` };
+  const ids: string[] = [];
+  for (const text of Object.values(texts)) ids.push(await takStore.keepGame(text, readRecord(text, tak)));
+  assert.deepEqual(ids, ["t-5-0-a1e5b2c3", "t-6-0-a1e5b2c3", "t-6-2-a1e5b2c3"]);
+  parses = 0;
+  const list = await takStore.listGames(), again = await takStore.listGames();
+  assert.equal(parses, 3);
+  for (const read of [list, again]) {
+    const byId = new Map(read.map(g => [g.game.id, g]));
+    assert.deepEqual(ids.map(id => [byId.get(id)?.record.tags.Size, byId.get(id)?.record.komi, byId.get(id)?.start]),
+                     [["5", 0, "x5"], ["6", 0, "x6"], ["6", 2, "x6"]]);
+    assert.deepEqual(read.map(g => g.record.moves), [["a1", "e5", "b2", "c3"], ["a1", "e5", "b2", "c3"],
+                                                    ["a1", "e5", "b2", "c3"]]);
+  }
 });

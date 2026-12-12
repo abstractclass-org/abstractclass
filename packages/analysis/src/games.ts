@@ -145,6 +145,9 @@ const asStored = (key: string, value: StoredGame): StoredGame =>
  *  and its start (GameSite, start: null for the standard start). */
 export interface ReadGame<R> { game: StoredGame; record: R; start: string | null }
 
+/** A record that the store parsed, with its start and the id of the game that it came with (gameStore's `parsed`). */
+interface Parsed<R> { id: string; record: R; start: string | null }
+
 /** A site's store of games. */
 export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   /** The id of the last game reviewed in this browser, or null. Storage can be blocked, so a read or a write may fail,
@@ -155,15 +158,30 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   /** Stored games, each with its record read and its start (ReadGame). A game whose record or start does not read is
    *  left out: it cannot open. The list and the removal of earlier results (earlierResults.ts, ReadGames) read them
    *  so. */
-  const readGames = (entries: [string, unknown][]): ReadGame<R>[] =>
-    entries.flatMap(([key, value]) => {
+  const readGames = (entries: [string, unknown][]): ReadGame<R>[] => {
+    const now = new Map<string, Parsed<R>>();
+    const read = entries.flatMap(([key, value]) => {
       const game = asStored(key, value as StoredGame);
-      try { return [readGame(game)]; } catch { return []; }
+      try { return [readGame(game, now)]; } catch { return []; }
     });
-  /** A stored game with its record read and its start (ReadGame). Throws on a record that does not read. */
-  function readGame(game: StoredGame): ReadGame<R> {
-    const record = site.parse(game.record);
-    return { game, record, start: site.start(record) ?? null };
+    parsed = now;
+    return read;
+  };
+  /** The records that the last readGames read, parsed, by their whole text, for the page's visit: a list of 500 games
+   *  took 170 ms to parse at each opening of the Review tab (abscls-8tl1.120). The key is the text, not the game's id,
+   *  so that a record that another tab rewrites parses again. Only the last read's texts stay, and deleteGame takes its
+   *  game's out at once, so that a deleted game's record is not held. Its callers share a record: none changes one. */
+  let parsed = new Map<string, Parsed<R>>();
+  /** A stored game with its record read and its start (ReadGame), from the parsed records where they hold its text.
+   *  `keep` takes the parsed record (readGames). Throws on a record that does not read. */
+  function readGame(game: StoredGame, keep?: Map<string, Parsed<R>>): ReadGame<R> {
+    let read = parsed.get(game.record);
+    if (!read) {
+      const record = site.parse(game.record);
+      read = { id: game.id, record, start: site.start(record) ?? null };
+    }
+    keep?.set(game.record, read);
+    return { game, record: read.record, start: read.start };
   }
   /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is. */
   async function save(text: string, record: R): Promise<{ id: string; failure: StoreFailure | null }> {
@@ -212,6 +230,7 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
      *  game's review snapshot read, go at a later start, unless another game needs them (Hedge School's design 20). */
     async deleteGame(id: string) {
       await Promise.all([dbDelete(STORES.games, id), dbDelete(STORES.branches, id)]);
+      for (const [text, read] of parsed) if (read.id === id) parsed.delete(text);
       if (lastReview() === id) rememberReview(null);
       makeEarlierRemovalDue();
     },
