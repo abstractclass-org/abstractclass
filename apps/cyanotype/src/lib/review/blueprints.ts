@@ -15,10 +15,10 @@ import type { BoardNote } from "@abstractclass/review/notes.ts";
 import { moveName, moveText, moves, type BlueprintNumber, type Capture, type Move } from "../game/notation.ts";
 import { enginePosition } from "../game/position.ts";
 import { boardMove, playerOf, sitePosition, stepOf, type DescribeReply, type EngineStep, type GamePosition } from "../board/described.ts";
-import { hexKey, inFrame, parseHex } from "../board/hex.ts";
+import { hexKey } from "../board/hex.ts";
 import type { BlueprintInput } from "../board/blueprintInput.svelte.ts";
 import type { InputRules } from "../board/input.ts";
-import { footprintOf, starsOf, type Blueprint, type BoardMove, type Hand, type Kind, type SitePosition } from "../board/position.ts";
+import { editHand, footprintOf, starsOf, type Blueprint, type BoardMove, type Hand, type Kind, type SitePosition } from "../board/position.ts";
 import type { Display } from "./display.ts";
 import { mapWithView } from "./blueprintsMap.ts";
 
@@ -130,22 +130,11 @@ export function lineMovers(p: Position, n: number): Player[] {
   return movers;
 }
 
-/** A blueprint in its own frame (hex.ts, inFrame): its anchor cell at 0,0. */
-function inOwnFrame(b: Blueprint): Blueprint {
-  const keys = Object.keys(b), hexes = inFrame(keys.map(parseHex));
-  return Object.fromEntries(keys.map((key, k) => [hexKey(hexes[k]), b[key]]));
-}
-
 /** The mover's hand after an edit (design 33, item 5): the cell goes from `from` to `to`, both in the frames before the
- *  edit, then the blueprints go back to their own frames. Null when the hand has no cell at `from`. */
-export function handAfter(hand: Hand, { from, to }: Extract<Move, { kind: "edit" }>): Blueprint[] | null {
-  const kind = hand[from.blueprint - 1][hexKey([from.q, from.r])];
-  if (!kind) return null;
-  const next: Blueprint[] = hand.map(b => ({ ...b }));
-  delete next[from.blueprint - 1][hexKey([from.q, from.r])];
-  next[to.blueprint - 1][hexKey([to.q, to.r])] = kind;
-  return next.map(inOwnFrame);
-}
+ *  edit, then the blueprints go back to their own frames (editHand). Null when the hand has no cell at `from`. */
+export const handAfter = (hand: Hand, { from, to }: Extract<Move, { kind: "edit" }>): Blueprint[] | null =>
+  editHand(hand, { blueprint: from.blueprint, hex: [from.q, from.r] },
+           { blueprint: to.blueprint, hex: [to.q, to.r] }).hand;
 
 /** A set of cells as a key: each cell's hex and the first letter of its kind, in order. */
 const cellsKey = (cells: [string, Kind][]) => cells.map(([key, kind]) => key + kind[0]).sort().join(" ");

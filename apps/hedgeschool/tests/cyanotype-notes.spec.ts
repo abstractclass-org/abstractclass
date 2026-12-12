@@ -15,6 +15,7 @@ import { CYANOTYPE, MOVES, noReview, reviewTestGame } from "./cyanotype-review.t
 import { analysisAt, BRUSHES, field, hexSpot, hexUnder, marksOn, middleHex, notesOn, rightClick, rightDrag, spot }
   from "./cyanotype-notes.ts";
 import { tableBox, toMove } from "./move-header.ts";
+import { PRACTICE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 
 /** An init script: each message from the page's workers waits while `delaying` is on, and `flush` gives the waiting
  *  ones. A test then chooses when the engine's answers come, as a busy machine makes them late. `rules` counts the
@@ -245,7 +246,7 @@ test.describe("with the engine's files", () => {
     const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as { name: string; moves: string[] }[];
     const moves = fixtures.find(f => f.name === "A middle game")!.moves; // Red to move
     await page.setViewportSize({ width: 1376, height: 952 });
-    await keepBefore(page, "cyanotype:practice-game:1",
+    await keepBefore(page, PRACTICE_GAME_KEY,
       { version: 1, bot: { network: manifest.artifacts.find((a: { kind: string }) => a.kind === "model").id, visits: 32, variety: "low" },
         human: 1, name: "", seed: 1, moves, builds: [], started: new Date().toISOString() });
     await page.goto(new URL("/practice", CYANOTYPE).href);

@@ -24,7 +24,7 @@ import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
-import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 import { LITE } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -72,9 +72,9 @@ async function turn(page: Page): Promise<string> {
 }
 
 /** The game in progress, kept in this browser. */
-const keptGame = (page: Page) => page.evaluate(() =>
-  JSON.parse(localStorage.getItem("cyanotype:practice-game:1") ?? "null") as
-    { moves: string[]; start?: string; brought?: number } | null);
+const keptGame = (page: Page) => page.evaluate(key =>
+  JSON.parse(localStorage.getItem(key) ?? "null") as
+    { moves: string[]; start?: string; brought?: number } | null, PRACTICE_GAME_KEY);
 const keptMoves = async (page: Page) => (await keptGame(page))?.moves ?? null;
 /** The player's clicks, the same for each run (mulberry32). */
 const seeded = (s: number) => () => {
@@ -114,7 +114,7 @@ async function botManifest(page: Page): Promise<BotManifest> {
 /** Opens Practice with the card's choices kept: the bot at 32 visits with the preview's network, and `more`. */
 async function openWithChoices(page: Page, manifest: BotManifest, more: object = {}) {
   await page.setViewportSize({ width: 1376, height: 952 });
-  await keepBefore(page, "cyanotype:practice-choices:1",
+  await keepBefore(page, PRACTICE_CHOICES_KEY,
                    { bot: { network: modelOf(manifest), visits: 32, variety: "low" }, side: "random", name: "", ...more });
   await page.goto(at("/practice"));
 }
@@ -167,7 +167,7 @@ test("a kept game whose network the site does not ship gives way to the settings
   await botManifest(page);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
-  await keepBefore(page, "cyanotype:practice-game:1", {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
     version: 1, bot: { network: "no-such-network", visits: 32, variety: "low" }, human: 0, name: "", seed: 1,
     moves: ["1@-13,-1"], builds: [], started: new Date().toISOString(),
   });
@@ -192,10 +192,10 @@ test("a game kept after the page mounts, while the engine loads, does not open: 
   await page.goto(at("/practice"));
   const blue = page.getByRole("button", { name: "Play as Blue" });
   await expect(blue).toBeDisabled({ timeout: 60_000 }); // the settings card, before the rules are loaded
-  await page.evaluate(game => localStorage.setItem("cyanotype:practice-game:1", JSON.stringify(game)), {
+  await page.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)), [PRACTICE_GAME_KEY, {
     version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1, moves: [], builds: [],
     started: new Date().toISOString(),
-  });
+  }] as const);
   keptElsewhere();
   await expect(blue).toBeEnabled({ timeout: 120_000 }); // the rules are loaded, and the card stays
   await expect(page.locator(STATUS)).toHaveCount(0);
@@ -209,7 +209,7 @@ test("a game that another tab ends while the engine loads gives way to the setti
   const network = modelOf(await botManifest(page));
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
-  await keepBefore(page, "cyanotype:practice-game:1", {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
     version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1, moves: [], builds: [],
     started: new Date().toISOString(),
   });
@@ -218,7 +218,7 @@ test("a game that another tab ends while the engine loads gives way to the setti
   await page.route("**/engine/manifest.json", async route => { await ended; await route.continue(); });
   await page.goto(at("/practice"));
   await expect(page.locator(STATUS)).toBeVisible({ timeout: 60_000 }); // the game found, before the rules are loaded
-  await page.evaluate(() => localStorage.removeItem("cyanotype:practice-game:1"));
+  await page.evaluate(key => localStorage.removeItem(key), PRACTICE_GAME_KEY);
   endedElsewhere();
   await expect(page.getByRole("button", { name: "Play as Blue" })).toBeEnabled({ timeout: 120_000 });
   await expect(page.locator(STATUS)).toHaveCount(0);
@@ -237,7 +237,7 @@ test("the komi on Cyanotype's card, and a game at it: the player's head start in
   await expect(page.getByText("StampDuty ahead", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Play as Blue" }).click({ timeout: 60_000 });
   expect(await turn(page)).toMatch(/^Your turn/);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cyanotype:practice-game:1")!).komi)).toBe(-300);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).komi, PRACTICE_GAME_KEY)).toBe(-300);
   // The bot's line: where it runs (the first of its forms that this browser runs), then the komi
   await expect(page.getByText(/, on (the GPU|the CPU workers|one thread)\. You start 300 points ahead\./)).toBeVisible();
   await expect(page.getByLabel("Players and scores").first()).toContainText(/You\s*300\s*points/);
@@ -316,7 +316,7 @@ async function fromPosition(page: Page): Promise<string> {
   const network = modelOf(await botManifest(page));
   await page.setViewportSize({ width: 1376, height: 952 });
   await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
-  await keepBefore(page, "cyanotype:practice-choices:1", { bot: { network, visits: 8, variety: "low" }, side: "red", name: "" });
+  await keepBefore(page, PRACTICE_CHOICES_KEY, { bot: { network, visits: 8, variety: "low" }, side: "red", name: "" });
   return network;
 }
 
@@ -416,7 +416,7 @@ test("a kept game from a start that no game reaches stops before the bot plays, 
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
   // The page checks a start brought, not a game kept in this browser: the game checks its own start before the bot.
-  await keepBefore(page, "cyanotype:practice-game:1", {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
     version: 1, bot: { network, visits: 8, variety: "low" }, human: 1, name: "", seed: 1, moves: [], builds: [],
     started: new Date().toISOString(), start: UNREACHED,
   });
@@ -437,7 +437,7 @@ test("the standard start in the address brings nothing, and a kept start that th
   await expect(page.getByText(/^The game starts/)).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The game stops with the engine's refusal, not the page, and Abort ends it
-  await keepBefore(page, "cyanotype:practice-game:1", {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
     version: 1, bot: { network, visits: 8, variety: "low" }, human: 1, name: "", seed: 1, moves: [], builds: [],
     started: new Date().toISOString(), start: "no position",
   });
@@ -490,7 +490,7 @@ test("a game that ends goes into Your games and to the site, and its review open
   // The shortest game that the bot allows: 1 visit, the player Red, a Resign after the bot's first move. The visitor
   // declined the games' link (beforeEach), so the game goes with no number.
   await page.setViewportSize({ width: 1376, height: 952 });
-  await keepBefore(page, "cyanotype:practice-choices:1",
+  await keepBefore(page, PRACTICE_CHOICES_KEY,
                    { bot: { network: modelOf(manifest), visits: 1, variety: "low" }, side: "random", name: "Ann" });
   await page.goto(at("/practice"));
   await page.getByRole("button", { name: "Play as Red" }).click({ timeout: 60_000 });
@@ -530,7 +530,7 @@ test("a start brought, and a game that another tab ends while the engine loads: 
   const network = await fromPosition(page);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
-  await keepBefore(page, "cyanotype:practice-game:1", {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
     version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1, moves: middle.moves.slice(0, 1),
     builds: [], started: new Date().toISOString(),
   });
@@ -540,7 +540,7 @@ test("a start brought, and a game that another tab ends while the engine loads: 
   await page.goto(at(`/practice#${new URLSearchParams({ record: middle.moves.join(" ") })}`));
   const red = page.getByRole("button", { name: "Play as Red" });
   await expect(red).toBeDisabled({ timeout: 60_000 }); // the card, before the rules are loaded
-  await page.evaluate(() => localStorage.removeItem("cyanotype:practice-game:1"));
+  await page.evaluate(key => localStorage.removeItem(key), PRACTICE_GAME_KEY);
   endedElsewhere();
   await expect(red).toBeEnabled({ timeout: 120_000 });
   await expect(page.getByText("The game starts after the record's 9 moves.")).toBeVisible();

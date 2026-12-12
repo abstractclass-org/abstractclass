@@ -12,7 +12,7 @@ import { NETWORKS, networkName, offersNetwork } from "../analysis/engineSettings
 import type { GamePosition } from "../board/described.ts";
 import { startTags, writeRecord } from "../game/record.ts";
 import { startTurn } from "../game/position.ts";
-import { ENGINE_NAME, SITE_NAME } from "../site.ts";
+import { ENGINE_NAME, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, SITE_NAME } from "../site.ts";
 
 /** The networks that the site ships, the first one first: the settings card offers them (engineSettings.ts). */
 export { NETWORKS, networkName, offersNetwork };
@@ -22,8 +22,8 @@ export { NETWORKS, networkName, offersNetwork };
 export type KeptPractice = Kept<BotMode>;
 
 /** The player's choices on the settings card, and the game in progress, in this browser. */
-export const practiceChoices = choicesStore("cyanotype:practice-choices:1", NETWORKS[0].id, offersNetwork);
-export const keptGame = keptStore<BotMode>("cyanotype:practice-game:1");
+export const practiceChoices = choicesStore(PRACTICE_CHOICES_KEY, NETWORKS[0].id, offersNetwork);
+export const keptGame = keptStore<BotMode>(PRACTICE_GAME_KEY);
 
 /** Variety's half-life: GTP's default of 19 moves, as the engine's practice bot gives it for both games (its README,
  *  "The play settings"). */

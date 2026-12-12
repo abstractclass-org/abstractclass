@@ -6,8 +6,7 @@
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { countWithMover, LAST_COUNT } from "@abstractclass/analysis/turns.ts";
 import { hexKey, type Hex } from "../board/hex.ts";
-import type { Hand, HandHex, Kind, SitePosition } from "../board/position.ts";
-import { handAfter } from "../review/blueprints.ts";
+import { editHand, type Hand, type HandHex, type Kind, type SitePosition } from "../board/position.ts";
 
 /** Whether a hex of the board has a player's cell of a kind. */
 export function hasCell(p: SitePosition, hex: Hex, player: Player, kind: Kind): boolean {
@@ -42,8 +41,7 @@ export const removeAllCells = (p: SitePosition): SitePosition => ({ ...p, cells:
 export function moveHandCell(p: SitePosition, player: Player, from: HandHex, to: HandHex): SitePosition | null {
   const hand = p.blueprints[player];
   if (hand[to.blueprint - 1][hexKey(to.hex)]) return null;
-  const next = handAfter(hand, { kind: "edit", from: { blueprint: from.blueprint, q: from.hex[0], r: from.hex[1] },
-                                 to: { blueprint: to.blueprint, q: to.hex[0], r: to.hex[1] } });
+  const next = editHand(hand, from, to).hand;
   if (!next) return null;
   const blueprints: [Hand, Hand] = [...p.blueprints];
   blueprints[player] = next as unknown as Hand;

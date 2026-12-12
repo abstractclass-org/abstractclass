@@ -33,3 +33,7 @@ export const EDITOR_KEY = "cyanotype:editor:1";
 /** The key under which this browser keeps Practice's points bar settings, with the values of Hedge School's
  *  (@abstractclass/practice's `scoreStore`). */
 export const PRACTICE_DISPLAY_KEY = "cyanotype:practice-display:1";
+/** The key under which this browser keeps the player's choices on Practice's settings card (practice/stampduty.ts). */
+export const PRACTICE_CHOICES_KEY = "cyanotype:practice-choices:1";
+/** The key under which this browser keeps the practice game in progress (practice/stampduty.ts). */
+export const PRACTICE_GAME_KEY = "cyanotype:practice-game:1";

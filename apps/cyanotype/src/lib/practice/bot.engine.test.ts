@@ -6,6 +6,7 @@ import { fileOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { gtpText } from "@abstractclass/engine/gtp.ts";
 import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 import { hasJspi } from "@abstractclass/engine/library.ts";
+import { SPREAD } from "./spreadGame.ts";
 
 // The practice bot at 1 and 2 visits on a position of more views, where the bot before the engine's fix (abscls-csmy,
 // build engine-217be61f) answered "genmove returned null location or illegal move": its passes of one visit found no
@@ -18,11 +19,8 @@ import { hasJspi } from "@abstractclass/engine/library.ts";
 // Enclosure's sizes, the library's default, its evaluations are wrong, and it plays other moves or traps. It needs
 // JSPI, which Node 24.21 and later have with no flag: without it, its test is skipped.
 //
-// The position: a game against the bot (engine-70dfdc0f, 32 visits), in which Blue placed each move the legal
-// placement farthest to the left, until Blue's legal placements needed two views. Blue moves next.
-const SPREAD = ("1@-13,-1 1:0,0>2:-2,1 2@1,-3 1@-16,-1 1@-19,-1 1:0,1>2:2,-1 2@-1,-4 1@-22,-1 1@-25,-1 2@-5,-4 2@-7,0 " +
-  "1@-28,-1 1@-31,-1 2@-3,0 2@-8,-5 1@-34,-1 1@-37,-1 2@-12,-5 2@-12,2 1@-40,-1 1@-43,-1 2@-15,1 2@-19,2 1@-46,-1 " +
-  "1@-49,-1 1@-13,-2 2@-23,2 1@-52,-1 1@-55,-1 2@-27,2 2@-30,1 1@-58,-1 1@-61,-1 1:-2,2>2:0,2 2@-35,2 1@-64,-1").split(" ");
+// The position: the game SPREAD (spreadGame.ts), in which Blue's placements spread to the left until its legal
+// placements needed two views. Blue moves next.
 
 const app = join(import.meta.dirname, "..", "..", "..");
 const manifest: Manifest | null = hasEngine(app) ? JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8")) : null;

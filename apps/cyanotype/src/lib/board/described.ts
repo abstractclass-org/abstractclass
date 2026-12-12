@@ -4,9 +4,9 @@
 // board's lab (fixtures.ts) reads them from its data file, and Practice from the engine's rules worker.
 import type { CheckReason, PositionCheck } from "@abstractclass/engine/protocol.ts";
 import { parseMove } from "../game/notation.ts";
-import { anchorOf, hexKey, parseHex, type Hex } from "./hex.ts";
+import { hexKey, parseHex, type Hex } from "./hex.ts";
 import { handHexOf } from "./input.ts";
-import { footprintOf, type BoardMove, type Hand, type HandHex, type Kind, type Player, type SitePosition } from "./position.ts";
+import { editHand, footprintOf, type BoardMove, type Hand, type HandHex, type Kind, type Player, type SitePosition } from "./position.ts";
 
 /** A position of describe_game: the site's game state (`cells`, `blueprints`, `scores` and `moveCount`, the site's
  *  ply), the mover (`b` Blue, `r` Red) with the moves left in its turn, the result at the end, and what the move to it
@@ -59,13 +59,10 @@ export const stepOf = (move: string, before: Pick<GamePosition, "mover">, after:
 const minus = (h: Hex, d: Hex): Hex => [h[0] - d[0], h[1] - d[1]];
 
 /** An edit's two hexes in the frames after it. The string names them in the frames before it (design 33, item 5), and
- *  the two blueprints then go back to their frames: each moves by its anchor cell after the edit. */
+ *  the two blueprints then go back to their frames: each moves by its anchor cell after the edit (editHand). */
 function editAfter(hand: Hand, from: HandHex, to: HandHex): [Hex, Hex] {
-  const cells = hand.map(b => Object.keys(b).map(parseHex));
-  cells[from.blueprint - 1] = cells[from.blueprint - 1].filter(h => hexKey(h) !== hexKey(from.hex));
-  cells[to.blueprint - 1] = [...cells[to.blueprint - 1], to.hex];
-  const moved = (n: number): Hex => anchorOf(cells[n - 1]) ?? [0, 0];
-  return [minus(from.hex, moved(from.blueprint)), minus(to.hex, moved(to.blueprint))];
+  const { anchors } = editHand(hand, from, to);
+  return [minus(from.hex, anchors[from.blueprint - 1]), minus(to.hex, anchors[to.blueprint - 1])];
 }
 
 /** The board's move of a step. A placement's footprint is its blueprint's cells on its anchor hex, in the hand before
