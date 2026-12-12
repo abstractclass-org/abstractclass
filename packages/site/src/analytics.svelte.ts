@@ -19,6 +19,7 @@
 import { readLocalJson, readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 // A type only: the build drops it, so a build without PostHog's key holds none of its code.
 import type { PostHogClient } from "./posthog.ts";
+import { Leaving } from "./leaving.ts";
 
 export type Consent = "granted" | "denied";
 export type Purpose = "games";
@@ -65,6 +66,8 @@ export class Analytics {
    *  services start or in a build without the key. */
   #client: Promise<PostHogClient | null> | null = null;
   readonly #sent = new Set<string>();
+  /** The page's leave, which holds or drops the engine's reports (leaving.ts): none outside a browser. */
+  readonly #leaving = typeof window === "undefined" ? null : new Leaving(window);
 
   constructor(o: AnalyticsOptions) {
     this.#o = o;
@@ -123,10 +126,15 @@ export class Analytics {
    *  reliability report counts, and the error itself to PostHog's error tracking ("Error reports"), each with its
    *  `error_kind`. PostHog's client takes the page's uncaught errors by itself (posthog.ts), and both lose a game, a
    *  record and a name before they go (scrub.ts). A game that the rules refuse is not the site's fault: its page sends
-   *  only the event, with `error_kind` "rules". `params` go with both: a lost search worker's `rerun` ("worker"). */
+   *  only the event, with `error_kind` "rules". `params` go with both: a lost search worker's `rerun` ("worker"). A
+   *  failure that comes as the page goes sends neither: the browser stopped the engine's download (leaving.ts). */
   engineError = (error: unknown, kind: EngineErrorKind, params: EventParams = {}) => {
-    this.track("engine_error", { error_kind: kind, ...params });
-    this.#withClient(c => c.captureException(error, { error_kind: kind, ...params }));
+    const send = () => {
+      this.track("engine_error", { error_kind: kind, ...params });
+      this.#withClient(c => c.captureException(error, { error_kind: kind, ...params }));
+    };
+    if (this.#leaving) this.#leaving.report(send);
+    else send();
   };
 
   /** A failure that the site caught, not the engine's (Hedge School's design 17): the error itself to PostHog's error

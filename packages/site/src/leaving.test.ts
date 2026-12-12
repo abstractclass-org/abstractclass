@@ -1,0 +1,84 @@
+// Checks which engine reports go as a page leaves (leaving.ts). The browser tests check the pages on each site
+// (apps/hedgeschool/tests/engine-leave.spec.ts). Run: npm test.
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { HOLD_MS, Leaving } from "./leaving.ts";
+
+/** A page's events, a Leaving on them, and the reports that it sent, by name. */
+function setUp(t: TestContext) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const page = new EventTarget();
+  const leaving = new Leaving(page);
+  const sent: string[] = [];
+  const fire = (type: string) => page.dispatchEvent(new Event(type));
+  const report = (name: string) => leaving.report(() => sent.push(name));
+  return { fire, report, sent, tick: (ms: number) => t.mock.timers.tick(ms) };
+}
+
+test("a page that stays sends its report at once", t => {
+  const { fire, report, sent } = setUp(t);
+  fire("pageshow");
+  report("failed");
+  assert.deepEqual(sent, ["failed"]);
+});
+
+test("a page that has gone sends nothing (Chromium: the failure comes after pagehide)", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  tick(1500);
+  fire("pagehide");
+  report("cancelled");
+  tick(HOLD_MS * 2);
+  assert.deepEqual(sent, []);
+});
+
+test("a report after the leave's start waits, and the page's going drops it (WebKit: it comes before pagehide)", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  report("cancelled");
+  tick(1500);
+  assert.deepEqual(sent, []);
+  fire("pagehide");
+  tick(HOLD_MS * 2);
+  assert.deepEqual(sent, []);
+});
+
+test("a visitor who starts to leave and stays: the report goes once the hold ends", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  tick(2000);
+  report("failed"); // WebKit stopped the download for a link that started no page
+  tick(HOLD_MS - 2001);
+  assert.deepEqual(sent, []);
+  tick(1);
+  assert.deepEqual(sent, ["failed"]);
+});
+
+test("a failure long after a leave that did not happen goes at once", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  tick(HOLD_MS);
+  report("failed");
+  assert.deepEqual(sent, ["failed"]);
+});
+
+test("a page back from the back/forward cache reports again, at once", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  fire("pagehide");
+  report("cancelled");
+  fire("pageshow");
+  report("failed");
+  tick(HOLD_MS * 2);
+  assert.deepEqual(sent, ["failed"]);
+});
+
+test("each report waits on its own, and all go when the page stays", t => {
+  const { fire, report, sent, tick } = setUp(t);
+  fire("beforeunload");
+  report("first");
+  tick(HOLD_MS / 2);
+  report("second");
+  tick(HOLD_MS / 2);
+  assert.deepEqual(sent, ["first", "second"]);
+});

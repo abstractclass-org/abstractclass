@@ -14466,3 +14466,49 @@ With 100 games the first opening is now under 50 ms. With 500 games it stays ove
 - **Two costs outside the six items have their own issues.** With the CPU slowed 4 times, a step through the moves
   takes 190 to 260 ms of wall time (abscls-8tl1.138). The review view's update for each result of a review takes 64 ms
   of wall time on the long game, the median of each result's longest task (abscls-8tl1.139).
+
+### A page left while its engine downloads sends no engine failure (2026-12-12)
+
+abscls-o7arq. A visitor who left a page while its engine's files downloaded sent `engine_error` with `error_kind`
+"load" and an error report "TypeError: Failed to fetch". The browser stops the download as the page goes, and the
+page's catch took it for a failed engine. The reliability report counted a visitor who left early as an engine failure.
+It was seen on Cyanotype's Analysis board in 1 of 3 runs of a case of `tests/analytics.spec.ts`.
+
+**The order of the events, measured.** A page that waits on a fetch that never answers, in Playwright's headless
+Chromium (with the layout test's launch options) and headless WebKit on Windows. The next page answers after 1.5
+seconds, so that the start of the leave and the start of the next page are apart. The times are the page's
+milliseconds.
+
+| How the page goes | Chromium | WebKit |
+|---|---|---|
+| `page.goto`, a link, `location.href` | `beforeunload` 387, then at 1905: `pagehide`, the failed fetch, `visibilitychange`, `unload` | `beforeunload` 324, the failed fetch ("Load failed") 327, then at 1834: `pagehide`, `visibilitychange`, `unload` |
+| a reload | as a link | `beforeunload` 319, the failed fetch 322, `pagehide` 328 |
+| the tab closes | `beforeunload`, `pagehide`, `visibilitychange`, `unload`: no failed fetch | `beforeunload`, then nothing that the page could log |
+| a link to an answer with no content (204), or a download | `beforeunload` only: the fetch goes on, and fails only when the test fails it | `beforeunload` 449, the failed fetch 450: the page stays |
+| back to the page | no back/forward cache in Playwright's browsers: the page loads again | the same |
+
+So Chromium fails the fetch at the start of the next page, just after `pagehide`, and the page's code still runs then.
+WebKit fails it at the start of the leave, just after `beforeunload`. It does so for a link that opens no page too, and
+then the page stays with an engine that did not start: that is a real failure, which must go.
+
+**The rule** is in `packages/site/src/leaving.ts`, and `engineError` gives each report to it, so the pages do not
+change (design 17, "Error reports"). After `pagehide`, no report goes. Less than 10 seconds after `beforeunload`, the
+report waits: `pagehide` drops it, and the end of the 10 seconds sends it. `pageshow` clears both, so a page that comes
+back from the back/forward cache reports again. The 10 seconds cover the time that the next page takes to answer. Two
+cases still go wrong, and each is rare. In WebKit, a next page that answers after more than 10 seconds lets the report
+go. And a real failure in the 10 seconds after a leave that did not happen is lost when the visitor then leaves before
+the 10 seconds end.
+
+The reports of every kind of `engineError` follow the rule: `load`, `practice`, `gpu` and `worker`. A page that goes
+stops a practice bot's download and a worker's start in the same way. Practice's `engineError(e, "practice")` in
+`packages/practice/src/page.svelte.ts` has the same fault, by its code: its start fetches the manifest and the rules
+engine, and its catch reports the failed fetch. No browser case shows it.
+
+**The check.** `tests/engine-leave.spec.ts` opens each site's Analysis board, holds the engine's files, and leaves for
+the Privacy page once the download has started and PostHog's client has started. The beacons keep the events that the
+page sends as it goes. Its neighbour fails the download on a page that stays. On dev's build (9e80f470), the left page
+sent `engine_error` and `$exception` (both "load") in 9 of 9 runs in Chromium (3 on each site) and in 5 of 6 in WebKit.
+The neighbour passed each time. With the rule, both cases passed 18 of 18 times in Chromium and 18 of 18 in WebKit (3
+runs of each case on each site). The case of `tests/analytics.spec.ts` that saw the fault now also checks that no page
+sent an engine failure: it passed 10 of 10 times. The unit cases of the rule, with a page's events and a fake clock,
+are in `packages/site/src/leaving.test.ts`.

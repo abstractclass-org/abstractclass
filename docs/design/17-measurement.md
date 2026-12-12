@@ -155,6 +155,18 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    - A game that the page cannot make sends one `practice` report, and the settings card says so (design 24,
      item 14).
    - A practice game reports its first error, from the game itself.
+   - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
+     its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
+     engine's failure, and the reliability report must not count a visitor who left early. `engineError` reads the
+     page's events (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
+     - After `pagehide`, the page has gone: the report does not go. Chromium stops the download just after
+       `pagehide`.
+     - After `beforeunload`, the visitor started to leave: the report waits up to 10 seconds. If `pagehide` comes in
+       that time, the report does not go. Otherwise the visitor stayed, and the report goes. WebKit stops the
+       download just after `beforeunload`, before the next page starts. It also stops it for a link that opens no
+       page (a download, or an answer with no content). Then the page stays with an engine that did not start, and
+       that real failure goes after the wait.
+     - A page that comes back from the back/forward cache (`pageshow`) reports again at once.
 3. **The site's other caught failures** go by `siteError`, which sends the error report only, with its `error_kind`:
    `page` (a page that failed, which the site's error page shows in its place: SvelteKit gives the error to each
    site's `handleError`, which gives it to `pageError`), `image` (the review's image of a line that the site did not
@@ -406,7 +418,9 @@ Cyanotype's.
 - The error reports: `engineError` in `packages/site/src/analytics.svelte.ts`, the scrubbing in
   `packages/site/src/scrub.ts`, tested in `scrub.test.ts` beside it. The texts of the records that the page read:
   `packages/record/src/texts.ts`, with the check that the reader is the one code that reads a tag's value in
-  `texts.test.ts`. The check in a browser, on both sites: `tests/error-reports.spec.ts`.
+  `texts.test.ts`. The check in a browser, on both sites: `tests/error-reports.spec.ts`. The rule for a page that
+  goes: `packages/site/src/leaving.ts`, tested in `leaving.test.ts` beside it, and in Chromium and WebKit on each
+  site's Analysis board in `tests/engine-leave.spec.ts`.
 - The privacy page: `src/routes/privacy/+page.svelte`.
 - The reports in PostHog: [docs/posthog/](../posthog/README.md), the record of the dashboard and its insights.
 
@@ -431,3 +445,5 @@ Cyanotype's.
   to PostHog, and the explorations become PostHog insights.
 - [decisions/product.md](../decisions/product.md): "Error reports to PostHog, without the games" (2026-11-16).
 - [decisions/product.md](../decisions/product.md): "The six reports as PostHog insights" (2026-11-19).
+- [decisions/product.md](../decisions/product.md): "A page left while its engine downloads sends no engine failure"
+  (2026-12-12).

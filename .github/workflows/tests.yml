@@ -52,9 +52,9 @@ jobs:
   # 10.2 for the install of Chromium's system packages (usually about 1) and 3.5 for check:all. Its two live reviews
   # (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts) take 2 to 3 minutes each and stop at 12, so one
   # that stops there adds about 9: such a run takes about 64 minutes, and the limit leaves 11 over it. A job that
-  # reaches its limit ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The load
-  # notice's cases in WebKit run in the job test-webkit (abscls-xu4u), so a slow install of WebKit's system packages
-  # cannot stop the Chromium tests.
+  # reaches its limit ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The WebKit
+  # cases (the load notice's and engine-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install of
+  # WebKit's system packages cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -141,11 +141,12 @@ jobs:
           path: apps/hedgeschool/test-results/
           retention-days: 7
 
-  # The load notice's cases in WebKit, Safari's engine (the project webkit in playwright.config.ts), on both sites. A
-  # job of its own, with its own time limit: WebKit needs about 160 system packages that the runner's image does not
-  # hold, and apt fetches them in each run, once in 27.8 minutes on a slow mirror. The job runs only check:all's
-  # engine and build steps for the sites, so its builds are the ones that the parts test. The limit of 45 leaves about
-  # a quarter of an hour over that install, npm ci and the builds.
+  # The load notice's cases and those of a page left while its engine downloads (engine-leave.spec.ts) in WebKit,
+  # Safari's engine (the project webkit in playwright.config.ts), on the sites. A job of its own, with its own time
+  # limit: WebKit needs about 160 system packages that the runner's image does not hold, and apt fetches them in each
+  # run, once in 27.8 minutes on a slow mirror. The job runs only check:all's engine and build steps for the sites, so
+  # its builds are the ones that the parts test. The limit of 45 leaves about a quarter of an hour over that install,
+  # npm ci and the builds.
   test-webkit:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -183,7 +184,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-webkit-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps webkit
-      - name: The load notice's cases, in WebKit
+      - name: The WebKit cases (the load notice and a page left in its engine download)
         env:
           CYANOTYPE_BASE_URL: http://127.0.0.1:4174
           MISTAK_BASE_URL: http://127.0.0.1:4175

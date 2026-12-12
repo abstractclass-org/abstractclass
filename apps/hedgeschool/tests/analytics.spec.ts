@@ -160,6 +160,10 @@ test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, an
   await nextView("/about");
   const events = await withBeacons(page, sent);
   expect(events.filter(e => e.event === "$pageleave").map(e => e.properties.$pathname)).toContain("/editor");
+  // Each step leaves its page as soon as its page view has come, often while its engine downloads: no page sent an
+  // engine failure (packages/site/src/leaving.ts, abscls-o7arq).
+  expect(events.filter(e => e.event === "engine_error" || e.event === "$exception")
+    .map(e => `${e.event} of ${String(e.properties.$pathname)}`)).toEqual([]);
   // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other property of an
   // event holds a `#` either.
   for (const e of events) {
