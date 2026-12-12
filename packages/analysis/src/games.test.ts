@@ -111,10 +111,15 @@ test("a finished review's mark stays on its game, and a mark of a game no longer
 // second read of the list parses none again. `parses` counts the site's parse calls.
 let parses = 0;
 const counted = gameStore<Words>({
-  parse: text => { parses++; if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
+  parse: text => {
+    parses++;
+    if (text.includes("!")) throw new Error("not a record");
+    return { moves: text.split(" ") };
+  },
   id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: "words:last-review:counted",
 });
-const kept = (id: string, record: string): StoredGame => ({ version: 1, id, record, added: "2026-12-01T10:00:00.000Z" });
+const kept = (id: string, record: string): StoredGame =>
+  ({ version: 1, id, record, added: "2026-12-01T10:00:00.000Z" });
 
 test("a second read of the stored games parses no record again, and a record that does not read is parsed each time",
      async () => {

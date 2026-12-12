@@ -12,9 +12,10 @@
   // `light`, for a list with a menu in each row (GameList.svelte): a plain button with the trigger's look, name and
   // attributes stands in for the menu until its first use, so that a list of 500 games builds no menu that nobody
   // opens. The button's own click (a native button's click comes from a mouse, a tap, Enter and Space) puts the menu in
-  // its place, open: the swap comes after the click, so a tap never loses its click to an element that changed under
-  // it between its pointerdown and its click. The menu then puts the focus where it always does, and gives it back to
-  // its trigger as it closes.
+  // its place, open: the swap comes after the click, so a tap never loses its click to an element that changed under it
+  // between its pointerdown and its click. ArrowDown, which opens bits-ui's trigger too, does the same at its keydown:
+  // no click follows a key. The menu then puts the focus where it always does, and gives it back to its trigger as it
+  // closes.
   import { DropdownMenu } from "bits-ui";
   import Icon from "@abstractclass/site/Icon.svelte";
   import Toast from "@abstractclass/site/Toast.svelte";
@@ -29,6 +30,7 @@
   // The menu is in the page (`live`) from the start, or, light, from the first click of its stand-in (`woken`).
   let woken = $state(false), open = $state(false);
   const live = $derived(!light || woken);
+  const wake = () => { woken = true; open = true; };
   // The trigger's state, name and look, the same on the stand-in. The icon's tooltip names the button while it opens:
   // before, the box's title says why it does not.
   const off = $derived(busy || !ready);
@@ -82,7 +84,7 @@
          a bits-ui that changes them fails export-first-use.spec.ts's case of the row's tree and attributes. -->
     <button type="button" {...face} aria-haspopup="menu" aria-expanded="false" data-state="closed"
             data-disabled={off ? "" : undefined} data-dropdown-menu-trigger=""
-            onclick={() => { woken = true; open = true; }}>
+            onclick={wake} onkeydown={e => { if (e.key === "ArrowDown") { e.preventDefault(); wake(); } }}>
       {#if icon}<Icon name="export" />{:else}Export{/if}
     </button>
   {/if}

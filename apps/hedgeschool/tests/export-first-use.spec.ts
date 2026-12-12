@@ -1,8 +1,8 @@
 // The Export of a game's row in the Review tab's list, on the three sites (packages/review/src/GameList.svelte): a
-// plain button stands in for the menu until its first use (ExportMenu.svelte, `light`). Its first click, tap, Enter or
-// Space opens the menu at once, the menu's entry works, Escape gives the focus back to the button, and the button
-// reads as the menu's closed trigger. Each test keeps one reviewed game from the site's review file, with the engine
-// off, so its Export opens. A site's cases skip, with a message, when its preview is not given. Run:
+// plain button stands in for the menu until its first use (ExportMenu.svelte, `light`). Its first click, tap, Enter,
+// Space or ArrowDown opens the menu at once, the menu's entry works, Escape gives the focus back to the button, and the
+// button reads as the menu's closed trigger. Each test keeps one reviewed game from the site's review file, with the
+// engine off, so its Export opens. A site's cases skip, with a message, when its preview is not given. Run:
 // npx playwright test tests/export-first-use.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { expect, test, type BrowserContext, type Locator, type Page } from "./page-log.ts";
@@ -88,8 +88,10 @@ for (const site of SITES) {
       await saveReviewFile(page, entry => entry.click());
     });
 
-    test("Enter and Space after Tab open the menu at once, and Escape gives the focus back", async ({ page }) => {
-      for (const key of ["Enter", "Space"]) {
+    test("Enter, Space and ArrowDown after Tab open the menu at once, and Escape gives the focus back",
+         async ({ page }) => {
+      for (const [k, key] of ["Enter", "Space", "ArrowDown"].entries()) {
+        if (k > 0) await site.tab(page); // a new load: the stand-in again
         const button = await standIn(page);
         await firstRow(page).getByRole("link").focus();
         await page.keyboard.press("Tab");
@@ -100,7 +102,6 @@ for (const site of SITES) {
         await expect(menu(page), key).toHaveCount(0);
         await expect(button, key).toBeFocused();
         await expect(button, key).toHaveAttribute("aria-expanded", "false");
-        if (key === "Enter") await site.tab(page); // a new load: the stand-in again
       }
       // The menu, once in the page, opens by its key too, and its entry works
       await page.keyboard.press("Enter");
