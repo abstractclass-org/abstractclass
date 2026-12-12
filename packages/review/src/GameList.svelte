@@ -18,6 +18,7 @@
   // takes its row out at once: the dialog takes a double click's second click, so no other row moves under it.
   // `ondecide` takes each answer, for a site's analytics: a "no" is a delete that the question stopped, and an
   // "undecided", the second click of a double click, is no decision.
+  // Each row's Export is the menu's light form (ExportMenu.svelte, `light`): a plain button until its first use.
   import ExportMenu from "./ExportMenu.svelte";
   import ConfirmDialog, { type Answer } from "@abstractclass/site/ConfirmDialog.svelte";
 
@@ -46,7 +47,7 @@
         <li class="flex flex-wrap items-baseline gap-2.5">
           <a href={game.href} data-sveltekit-reload>{game.title}</a>
           <span class="text-sm text-muted">{game.detail}</span>
-          <span class="ml-auto flex items-center gap-1.5"><ExportMenu side="bottom" {...game.exports} />
+          <span class="ml-auto flex items-center gap-1.5"><ExportMenu side="bottom" light {...game.exports} />
             <button type="button" class="px-2 py-0 text-xs" aria-label="Delete {game.title}"
                     onclick={() => (deleting = { id: game.id, name: game.title })}>Delete</button></span>
         </li>
