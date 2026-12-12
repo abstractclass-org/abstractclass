@@ -54,10 +54,11 @@ const SITES: Site[] = [
   },
 ];
 
+/** The list's first row. */
+const firstRow = (page: Page) => page.getByRole("region", { name: "Review a game" }).locator("li").first();
 /** The first row's Export, once the list shows it, ready. It is still the stand-in: a menu's trigger has an id. */
 async function standIn(page: Page): Promise<Locator> {
-  const button = page.getByRole("region", { name: "Review a game" }).locator("li").first()
-    .getByRole("button", { name: "Export" });
+  const button = firstRow(page).getByRole("button", { name: "Export" });
   await expect(button).toBeEnabled({ timeout: 60_000 });
   expect(await button.evaluate(b => b.id), "the stand-in, before its first use").toBe("");
   return button;
@@ -90,7 +91,7 @@ for (const site of SITES) {
     test("Enter and Space after Tab open the menu at once, and Escape gives the focus back", async ({ page }) => {
       for (const key of ["Enter", "Space"]) {
         const button = await standIn(page);
-        await page.getByRole("region", { name: "Review a game" }).locator("li").first().getByRole("link").focus();
+        await firstRow(page).getByRole("link").focus();
         await page.keyboard.press("Tab");
         await expect(button, key).toBeFocused();
         await page.keyboard.press(key);
@@ -107,7 +108,7 @@ for (const site of SITES) {
     });
 
     test("the stand-in reads as the closed trigger: the row's tree and the button's attributes", async ({ page }) => {
-      const row = page.getByRole("region", { name: "Review a game" }).locator("li").first();
+      const row = firstRow(page);
       const button = await standIn(page);
       const before = { tree: await row.ariaSnapshot(), attributes: await attributes(button) };
       await button.click();
@@ -118,20 +119,15 @@ for (const site of SITES) {
       await page.mouse.move(0, 0);
       expect({ tree: await row.ariaSnapshot(), attributes: await attributes(button) }).toEqual(before);
     });
-  });
 
-  test.describe(`${site.name}, on a touch screen`, () => {
-    test.use({ hasTouch: true });
-    test.beforeEach(async ({ page, context }) => {
-      test.setTimeout(240_000);
-      await site.keep(page, context);
-      await site.tab(page);
-    });
+    test.describe("on a touch screen", () => {
+      test.use({ hasTouch: true });
 
-    test("a tap opens the menu at the first try, and its entry saves the review file", async ({ page }) => {
-      await (await standIn(page)).tap();
-      await expect(menu(page)).toBeVisible({ timeout: 5_000 });
-      await saveReviewFile(page, entry => entry.tap());
+      test("a tap opens the menu at the first try, and its entry saves the review file", async ({ page }) => {
+        await (await standIn(page)).tap();
+        await expect(menu(page)).toBeVisible({ timeout: 5_000 });
+        await saveReviewFile(page, entry => entry.tap());
+      });
     });
   });
 }

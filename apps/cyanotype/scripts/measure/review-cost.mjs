@@ -1,23 +1,30 @@
-// What parts of Cyanotype's review cost the page's main thread, on a production preview, off the GPU and with no search
-// of the engine: the stored reviews of the test game (apps/hedgeschool/tests/cyanotype-fixture.ts) answer in its place.
-// Two games: the test game to turn 20 (39 moves, STORED) and whole (120 moves, WHOLE_STORED), where the rules end
-// every game. Run it in apps/hedgeschool, with Cyanotype built with `npm run build -- --sourcemap`:
+// What parts of Cyanotype's review cost the page's main thread, on a production preview, off the GPU: the browser takes
+// the chromium project's launch options (playwright.config.ts: no WebGPU flag), and the page's engine settings are
+// LITE's (the GPU off) with 2 workers, or the engine off. No search of 32 visits or more reaches the engine: the stored
+// reviews of the test game (apps/hedgeschool/tests/cyanotype-fixture.ts) answer in its place. The engine's workers
+// still get every other message, such as the rules' checks (a search of 1 visit). Two games: the test game to turn 20
+// (39 moves, STORED) and whole (120 moves, WHOLE_STORED), where the rules end every game. Run it in apps/hedgeschool,
+// with Cyanotype built with `npm run build -- --sourcemap` (the maps serve --profile) and served by its preview:
 //
 //   CYANOTYPE_BASE_URL=http://127.0.0.1:4186 node ../cyanotype/scripts/measure/review-cost.mjs CASE [--runs 5]
-//     [--rate 1,4] [--game short,long] [--profile] [--json FILE]
+//     [--rate 1,4] [--game short,long] [--pace 150] [--profile] [--json FILE] [the case's own options]
 //
 // CASE:
 // - results: the review of a game with no stored result. A worker of this script answers each search with the stored
-//   result (and at 256 visits before 512, as the engine's slices do), one answer each PACE ms, so that each makes a
-//   batch of its own (analysis.svelte.ts, BATCH_MS). The page's rules worker is the real one.
+//   result (and at 256 visits before 512, as the engine's slices do), one answer each --pace ms (twice as long at a
+//   rate of 2 or more), so that each makes a batch of its own (analysis.svelte.ts, BATCH_MS).
 // - board: the analysis page with the game's line and its stored results, at 1024 visits: the engine's answers for the
-//   position on screen, a slice each, 30 of them.
+//   position on screen, a slice each, 30 of them. --debug prints, after 30 s, what the page's workers got and the
+//   page's text, then ends the script.
 // - calibrate: a fixed loop, to read what --rate does to the CPU and the wall time.
 // - start: the same review up to its first search: the time from the engine's manifest to the pool and to the search.
 // - again: a review snapshot (an earlier engine's review), then Review again: the heap after a garbage collection.
-// - games: the Review tab with GAMES kept games. With --reopen, its second opening: the tab, About, then the tab again.
+//   --heap also writes the heap's snapshot after the review, to open in the browser's tools.
+// - games: the Review tab with each count of --games (10,100,500) of kept games of 120 moves, in place of --game. With
+//   --reopen, its second opening: the tab, About, then the tab again.
 // - steps: STEPS steps through a done review, one each 500 ms: the work in the 200 ms of the win chance's transition.
 //   With --mistak, Mistak's stored review on MISTAK_BASE_URL: its bar has three parts (ShareBar.svelte, `draw`).
+//   --phone takes a phone's viewport (390 x 844), and --still turns every transition of the page off.
 //
 // The CPU time is the main thread's (a trace's `tdur`, thread ticks), the wall time the task's (`dur`). Each case runs
 // RUNS times at each rate, and prints each figure's median and range. Run it as a job of scripts/machine run: a busy
@@ -51,9 +58,9 @@ const ON_MISTAK = args.includes("--mistak"), SITE = ON_MISTAK ? process.env.MIST
 
 // The two games with their results. WHOLE_STORED holds no ownership, which a real result has: each
 // takes one of STORED's.
-const maps = readStored(STORED).analyses.map(([, a]) => a.ownership).filter(Boolean);
+const short = readStored(STORED).analyses, maps = short.map(([, a]) => a.ownership).filter(Boolean);
 const GAME = {
-  short: { record: testRecord(20), results: readStored(STORED).analyses.filter(([k]) => !readAnalysisKey(k).map) },
+  short: { record: testRecord(20), results: short.filter(([k]) => !readAnalysisKey(k).map) },
   long: { record: testRecord(Infinity),
     results: readStored(WHOLE_STORED).analyses.map(([k, a], i) => [k, { ...a, ownership: maps[i % maps.length] }]) },
 };
@@ -66,14 +73,13 @@ function replyOf(a) {
     rootInfo: { currentPlayer: "b", visits: a.visits, winrate: a.blueWin, scoreLead: a.lead,
       scoreSelfplay: a.margin, scoreStdev: a.spread },
     moveInfos: a.candidates.map((c, order) => ({ move: name(c.edge), order, visits: c.visits,
-      edgeVisits: c.visits, winrate: c.blueWin,
-      scoreLead: c.lead, scoreSelfplay: c.margin, scoreStdev: 0,
-        prior: c.prior, lcb: c.blueWin, utility: 0, pv: c.line.map(name),
+      edgeVisits: c.visits, winrate: c.blueWin, scoreLead: c.lead, scoreSelfplay: c.margin, scoreStdev: 0,
+      prior: c.prior, lcb: c.blueWin, utility: 0, pv: c.line.map(name),
       ...(c.lineVisits ? { pvVisits: c.lineVisits, pvEdgeVisits: c.lineVisits } : {}),
-        ...(c.twinOf !== undefined ? { isSymmetryOf: name(c.twinOf) } : {}) })),
+      ...(c.twinOf !== undefined ? { isSymmetryOf: name(c.twinOf) } : {}) })),
     ...(n ? { ownership: a.ownership.slice(0, n - 3).map(v => v / 100),
-              view: { q: a.ownership[n - 3], r: a.ownership[n - 2],
-                orientation: a.ownership[n - 1], radius: 33 } } : {}) };
+              view: { q: a.ownership[n - 3], r: a.ownership[n - 2], orientation: a.ownership[n - 1], radius: 33 } }
+          : {}) };
 }
 /** The replies by position, then by visits. */
 function replies(results) {
@@ -188,9 +194,9 @@ function tasksOf(trace) {
 // The parts that a profile names, each by the text of its line in the source
 const PARTS = {
   data: /const data = \$derived\(game\?\.data\(/,
-    review: /\? review\(blueprints, data|data && review\(blueprints, data/,
+  review: /\? review\(blueprints, data|data && review\(blueprints, data/,
   deeperPositions: /const deeperPositions = /, warmCache: /function warmCache\b/,
-    listGames: /(function|const) listGames\b/,
+  listGames: /(function|const) listGames\b/,
   readGames: /(function|const) readGames\b/, applyBatch: /applyBatch\(.*\{/,
 };
 const sourceMaps = new Map();
@@ -258,10 +264,16 @@ function perAnswer(trace, pace) {
     && t.at + t.wall < Math.min(at[i + 1] ?? Infinity, from + pace)));
   const cpu = each.map(t => sum(t.map(x => x.cpu))), most = k => each.map(t => Math.max(0, ...t.map(x => x[k])));
   return { cpuPerAnswer: median(cpu), cpuMost: Math.max(...cpu),
-    taskCpuMedian: median(most("cpu")), taskCpuMost: Math.max(...most("cpu")),
+           taskCpuMedian: median(most("cpu")), taskCpuMost: Math.max(...most("cpu")),
            taskWallMedian: median(most("wall")), taskWallMost: Math.max(...most("wall")),
-             over50: most("wall").filter(x => x > 50).length,
+           over50: most("wall").filter(x => x > 50).length,
            over50Cpu: most("cpu").filter(x => x > 50).length, cpuAll: sum(cpu) };
+}
+/** What a case of the engine's answers gives: their count, and the profile's parts or the work of each answer. */
+async function answersOf(p, seen, label, pace) {
+  const { answers, unknown } = await p.page.evaluate(() => window.__cost);
+  await p.page.context().close();
+  return { answers, unknown, ...(seen.profile ? await show(label, seen.profile) : perAnswer(seen.trace, pace)) };
 }
 
 const cases = {
@@ -293,9 +305,7 @@ const cases = {
       }
       await answered(p.page, 30);
     });
-    const { answers, unknown } = await p.page.evaluate(() => window.__cost);
-    await p.page.context().close();
-    return { answers, unknown, ...(seen.profile ? await show(label, seen.profile) : perAnswer(seen.trace, pace)) };
+    return answersOf(p, seen, label, pace);
   },
   async results(name, rate, label) {
     const p = await open({ on: true }, {}, [stored("cost", GAME[name].record)], []);
@@ -307,9 +317,7 @@ const cases = {
       await answered(p.page);
     });
     await reviewed(p.page); // the whole review ran
-    const { answers, unknown } = await p.page.evaluate(() => window.__cost);
-    await p.page.context().close();
-    return { answers, unknown, ...(seen.profile ? await show(label, seen.profile) : perAnswer(seen.trace, pace)) };
+    return answersOf(p, seen, label, pace);
   },
   async start(name, rate, label) {
     const p = await open({ on: true }, {}, [stored("cost", GAME[name].record)], []);
@@ -326,7 +334,7 @@ const cases = {
     const { tasks } = tasksOf(seen.trace);
     return { rulesWorker: t.workers[0], searchWorker: t.workers[1], firstSearch: t.first, manifest: t.manifest,
              manifestToPool: t.workers[1] - t.manifest, poolToSearch: t.first - t.workers[1],
-               longestTask: Math.max(...tasks.map(x => x.wall)) };
+             longestTask: Math.max(...tasks.map(x => x.wall)) };
   },
   async again(name, rate) {
     const file = JSON.parse(readFileSync(STORED, "utf8"));
@@ -391,7 +399,7 @@ const cases = {
     if (seen.profile) return show(label, seen.profile);
     const { tasks } = tasksOf(seen.trace);
     return { cpuAll: sum(tasks.map(t => t.cpu)), longestTask: Math.max(...tasks.map(t => t.wall)),
-      longestCpu: Math.max(...tasks.map(t => t.cpu)), toList: wall };
+             longestCpu: Math.max(...tasks.map(t => t.cpu)), toList: wall };
   },
   async steps(name, rate, label) {
     const phone = args.includes("--phone");
@@ -441,10 +449,10 @@ function framesOf(trace) {
     rest = steps.map(s => between(tasks, s + 60, s + 300).filter(t => t.wall > 0.2));
   const layouts = steps.map(s => between(of("Layout"), s + 60, s + 300).length);
   return { stepTask: median(first.map(t => Math.max(0, ...t.map(x => x.wall)))),
-    frames: median(rest.map(t => t.length)),
+           frames: median(rest.map(t => t.length)),
            frameCpu: median(rest.flat().map(t => t.cpu)), frameWall: median(rest.flat().map(t => t.wall)),
            frameMost: Math.max(0, ...rest.flat().map(t => t.wall)),
-             transitionCpu: median(rest.map(t => sum(t.map(x => x.cpu)))), layouts: median(layouts) };
+           transitionCpu: median(rest.map(t => sum(t.map(x => x.cpu)))), layouts: median(layouts) };
 }
 
 try {

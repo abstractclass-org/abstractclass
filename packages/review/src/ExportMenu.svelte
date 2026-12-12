@@ -29,9 +29,13 @@
   // The menu is in the page (`live`) from the start, or, light, from the first click of its stand-in (`woken`).
   let woken = $state(false), open = $state(false);
   const live = $derived(!light || woken);
-  // The trigger's classes, the same on the stand-in.
-  const trigger = $derived(["data-[state=open]:border-accent data-[state=open]:text-accent",
-                            icon ? "btn-icon" : "px-2 py-0 text-xs"]);
+  // The trigger's state, name and look, the same on the stand-in. The icon's tooltip names the button while it opens:
+  // before, the box's title says why it does not.
+  const off = $derived(busy || !ready);
+  const face = $derived({ disabled: off, "aria-label": icon ? "Export" : undefined,
+                          title: icon && ready ? "Export" : undefined,
+                          class: ["data-[state=open]:border-accent data-[state=open]:text-accent",
+                                  icon ? "btn-icon" : "px-2 py-0 text-xs"] });
 
   async function choose(kind: ExportKind, done: string) {
     busy = true;
@@ -58,9 +62,7 @@
   {#if !ready && why}<span class="sr-only">{why}</span>{/if}
   {#if live}
     <DropdownMenu.Root bind:open>
-      <!-- The icon's tooltip names the button while it opens: before, the box's title says why it does not. -->
-      <DropdownMenu.Trigger disabled={busy || !ready} aria-label={icon ? "Export" : undefined}
-                            title={icon && ready ? "Export" : undefined} class={trigger}>
+      <DropdownMenu.Trigger {...face}>
         {#if icon}<Icon name="export" />{:else}Export{/if}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -75,10 +77,11 @@
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   {:else}
-    <!-- The stand-in: the role, name and attributes of bits-ui's closed DropdownMenu.Trigger, with no menu. -->
-    <button type="button" disabled={busy || !ready} aria-label={icon ? "Export" : undefined}
-            title={icon && ready ? "Export" : undefined} class={trigger} aria-haspopup="menu" aria-expanded="false"
-            data-state="closed" data-disabled={busy || !ready ? "" : undefined} data-dropdown-menu-trigger=""
+    <!-- The stand-in: the role, name and attributes of bits-ui's closed DropdownMenu.Trigger, with no menu. They copy
+         its trigger's `props` in bits-ui 2.19.3 (dist/bits/menu/menu.svelte.js, DropdownMenuTriggerState) but its id:
+         a bits-ui that changes them fails export-first-use.spec.ts's case of the row's tree and attributes. -->
+    <button type="button" {...face} aria-haspopup="menu" aria-expanded="false" data-state="closed"
+            data-disabled={off ? "" : undefined} data-dropdown-menu-trigger=""
             onclick={() => { woken = true; open = true; }}>
       {#if icon}<Icon name="export" />{:else}Export{/if}
     </button>
