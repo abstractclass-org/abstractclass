@@ -157,7 +157,10 @@ engine does by itself.
      reach its start.", or "this file". The player's own analysis stays. The board kept in this browser gets it too,
      because it can come from a visit before the check. A new board then opens in its place, as for a kept board beyond
      the komi's limit (design 24, item 15): "cannot open your own analysis: no game can reach its start." The browser
-     keeps the old board until the first change on the new one, or until a link, a file or New brings another.
+     keeps the old board until the first change on the new one, or until a link, a file or New brings another. Only the
+     engine's answer on the start refuses it: its check, or its refusal of a start that it cannot read. An engine that
+     fails in the check (a worker that fails or ends, a trap of its module) gives no answer. The kept board then opens,
+     because its loss cannot be undone. A link or a file does not open, and its notice gives the engine's failure.
 10. **The board editor** (`/editor`, Lichess's board editor):
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.

@@ -14349,6 +14349,15 @@ Cyanotype and Mistak checked all of them. Hedge School now does too (design 21, 
   busy machine. A player does not see it. The board starts 9 workers from either start. A refused start waits for the
   rules worker, as every board does.
 - **The analytics** count a link or a file that the check refuses as `rejected` (design 17), as on Cyanotype.
+- **An engine that fails in the check gives no answer on the start.** Only the engine's check or its refusal of the
+  start (an `EngineError`) refuses it (`answeredStartProblem` in `src/lib/game/check.ts`). A worker that fails or ends,
+  or a trap of its module, does not. The kept board then opens, as it did before the check. The first version of the
+  check took the failure's text as a refusal. A new board opened, with "cannot open your own analysis: RuntimeError:
+  unreachable.", and replaced the kept board at its first change. A link or a file still does not open: its notice
+  gives the failure, and the analytics count it as `link` or `file`, not `rejected`. Cyanotype and Mistak take every
+  failure as a refusal (their `startProblem`).
 - **The tests:** `apps/hedgeschool/tests/analysis-unreached.spec.ts`, a case for each way, one for a link's board over
   a kept board that cannot open, and one for a set-up start that a game can reach. The last one guards against a check
-  that refuses too much. `tests/keep-board.ts` holds the steps that it shares with `komi-limit.spec.ts`.
+  that refuses too much. Two more cases fail the check's request as a trap of the engine's module does: the kept board
+  opens, and a link does not. The case of the kept board failed on the first version of the check. `tests/keep-board.ts`
+  holds the steps that it shares with `komi-limit.spec.ts`.
