@@ -14392,3 +14392,76 @@ above).
   each way: the kept board, a link and a file. Each fails the first `describe` of the start as a trap of the module
   does (`failFirstDescribe` in `tests/keep-board.ts`). All six cases failed on the builds before the fix: the kept
   board's case by its notice and a board with no move, the link's and the file's by the count `rejected`.
+
+### The Review tab's list keeps its parsed records and builds each row's Export menu at its first use (2026-12-13)
+
+abscls-8tl1.120. A review of Cyanotype's code (abscls-shfz.18.12) named six places where the review could waste the
+page's time. Each was measured before any fix, on Cyanotype's production build in headless Chromium, off the GPU. No
+engine search ran: a worker of the script answered each search from the test game's stored results. The games were
+the test game to turn 20 (39 moves) and the whole test game (120 moves, as long as a game of Blueprints can be). The
+figure is the main thread's CPU time from a trace, the median of 5 runs, at full speed and with the CPU slowed 4 times.
+On Windows the slowed CPU suspends the thread: the CPU time stays and the wall time grows 4.3 times, so the wall time
+is the figure to hold against a limit there. `apps/cyanotype/scripts/measure/review-cost.mjs` measures each part, and
+its header says how to run it.
+
+| Item | Its cost on the long game | Over a published limit |
+|---|---|---|
+| 1. The cache's warm-up before the engine's start | 12 ms of CPU. A trial of the other order moved the first search by less than the runs' noise | No: no task over 50 ms |
+| 2. The earlier review's snapshot, kept after Review again | 2.9 MB of heap that its release frees (0.4 MB on the short game) | No published limit |
+| 3. The review built again for each result | 1.8 ms a result on the review page, 1.4 ms on the Analysis board | No |
+| 4. The deeper positions, read from every result | 1.4 ms in a whole review | No |
+| 5. The Review tab's parse of every kept record, at each opening | 56 ms with 100 kept games, 232 ms with 500 | Yes: the Long Tasks API's 50 ms |
+| 6. ShareBar's measure in each frame of a transition | 3.0 ms a frame (Mistak's bar of three parts: 2.7 ms on the short game) | No: 16 ms a frame |
+
+Only item 5 passed a limit, so only item 5 changed. The other five stay as they are. Two changes in `packages/` fix it,
+and the three sites take them through `gameStore` and `GameList.svelte`, with no file of their own:
+
+- **The parsed records stay for the page's visit.** `gameStore` (`packages/analysis/src/games.ts`) keeps each record
+  that its last read of the list parsed, by the record's whole text. A later read takes the record from there and
+  parses only a new text. The key is the text, not the game's id, so a record that another tab rewrites parses again.
+  Only the last read's texts stay, and `deleteGame` takes its game's record out at once, so the cache holds no deleted
+  game. A record that does not read is never kept. The store, its schema and its version do not change. The callers
+  share one parsed record, and none of them changes it: each caller of `readGames` and `loadGame` on the three sites
+  was read for a write into a record.
+- **Each row's Export is a plain button until its first click.** Each row mounted bits-ui's menu (its root, trigger
+  and portal), about 90% of a row's cost, and most rows' menus never open. `ExportMenu.svelte`'s light form (`light`)
+  draws a plain button with the closed trigger's classes, name and attributes (`aria-haspopup="menu"`,
+  `aria-expanded="false"`, `data-state="closed"`, `data-dropdown-menu-trigger` and `data-disabled`). Its own click puts
+  the menu in its place, open. `GameList.svelte` gives `light` to every row. The review's bar and the Analysis board
+  keep the menu from the start: one menu on a page costs little.
+- **The click swaps the button, not the pointerdown.** A swap at pointerdown puts a mouse's mousedown and mouseup on
+  two elements, and the browser then gives the click to their common parent. In a trial, a bits-ui trigger that
+  mounted at pointerdown did not open on a mouse's click. The click comes last for a mouse, a tap, Enter and Space. The
+  time from the press to the first frame with the menu did not grow: 11.9 to 12.9 ms against 12.6 to 14.8 ms before
+  (the medians of 5 runs on each of the three sites).
+- **No change shows.** 24 screenshots of the Review tab with 3 kept games, closed and with its menu open, on the three
+  sites, at 1400 and 390 px wide, light and dark, are equal in every pixel before and after. The row's accessibility
+  tree and the button's attributes (all but bits-ui's id) are the same before and after the first use.
+  `apps/hedgeschool/tests/export-first-use.spec.ts` checks a click, a tap, Enter, Space, Escape and the attributes on
+  the three sites.
+
+The Review tab's longest task with kept games of 120 moves: the main thread's CPU time at full speed in ms, the median
+of 5 runs, before and after the two changes, measured in one job. "Again" is the tab, then About, then the tab, in the
+same visit:
+
+| Kept games | Opening | Before | After |
+|---|---|---|---|
+| 10 | First | 14.8 | 16.9 |
+| 100 | First | 51.9 | 26.1 |
+| 500 | First | 205.7 | 113.3 |
+| 10 | Again | 6.3 | 6.0 |
+| 100 | Again | 34.8 | 11.3 |
+| 500 | Again | 182.3 | 32.8 |
+
+With 100 games the first opening is now under 50 ms. With 500 games it stays over 50 ms.
+
+- **A summary kept with each game was not built.** The store would keep, beside each record, what its row shows, and
+  the list would parse no record. It saves the first opening's parse (57 to 89 ms with 500 games), but it keeps a
+  second copy of what the record says. A row that shows a new fact then needs a new summary for every game kept before,
+  and the change reaches each site's `store.ts` and `ReviewHome.svelte`.
+- **A light read of the record was not built.** The list would read the tags and count the move words, with no check
+  of each move. It saves about half of the parse at each first opening. But a record whose moves do not read would
+  then show in the list and fail as it opens, and two reads of one record must agree on its moves and its tags.
+- **Two costs outside the six items have their own issues.** With the CPU slowed 4 times, a step through the moves
+  takes 190 to 260 ms of wall time (abscls-8tl1.138). The review view's update for each result of a review takes 64 ms
+  of wall time on the long game, the median of each result's longest task (abscls-8tl1.139).

@@ -518,7 +518,10 @@ edit in the same commit), so their changes still apply.
   finished review (design 13), and the partner site that a game came from (`setGamePartner`, design 18). Each site's
   import keeps a game with `keepGame`, which throws why the browser did not keep it (`NotKept`: a full store, or
   blocked storage), and each failure line takes the line that helps for it (`keepHelp`). A shared review comes in
-  through `keepShare`, with each site's keep as a parameter. `reviewLock.ts`: one tab reviews a game
+  through `keepShare`, with each site's keep as a parameter. `gameStore` keeps each record that its last read of the
+  list parsed, by the record's whole text, in memory for the page's visit: a later opening of the Review tab parses
+  only a new text (decisions/product.md, "The Review tab's list keeps its parsed records and builds each row's Export
+  menu at its first use"). `reviewLock.ts`: one tab reviews a game
   at a time (design 11). `settings.ts`: the engine settings' general part, and a game's own network and depth, with
   each site's networks as a parameter
   (`ownSettingsOf`, design 09). Hedge School's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` and
@@ -552,7 +555,8 @@ edit in the same commit), so their changes still apply.
   the Analysis board's question before a line brought replaces the analysis kept in the browser. `src/GameList.svelte`:
   the Review tab's list of the player's games, with each game's Export and Delete and the line on what the browser
   keeps, with each site's rows (Hedge School's and Cyanotype's `src/lib/review/ReviewHome.svelte`), and the
-  question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). `src/pageMarks.ts`: the script in the
+  question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's Export is the menu's light
+  form: a plain button until its first click. `src/pageMarks.ts`: the script in the
   review page's head that marks the page before the first paint (design 22, "Its first paint"), with each site's key of
   the last review and Hedge School's older addresses (each site's `src/lib/review/pageMarks.ts`), and the variants
   `review-game` and `review-last` that read its marks (`src/review.css`). `src/ImportDialog.svelte`: the Analysis
@@ -560,7 +564,9 @@ edit in the same commit), so their changes still apply.
   check (`onimport`). `src/ExportMenu.svelte`
   and `src/exports.ts`: the Export menu, with each page's entries (design 13), and the entries that both sites' pages
   share: the Analysis board's, the review's link, the review file and the annotated record, and the review's menu with
-  "Save to …" for a partner's game (`reviewExports`, design 18). `src/NewMenu.svelte`: the
+  "Save to …" for a partner's game (`reviewExports`, design 18). Its light form (`light`), for a list with a menu in
+  each row, is a plain button with the closed trigger's look, name and attributes, and its own click puts the menu in
+  its place, open. `src/NewMenu.svelte`: the
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
   with several (`starts`, Mistak's 5x5 and 6x6). `src/PositionCheckStatus.svelte`: what the
   board editor says of its position, the engine's refusal, or whether a game can reach it with the engine's reasons,
