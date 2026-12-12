@@ -1,9 +1,10 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import type { PracticeLibrary } from "@abstractclass/engine/library.ts";
+import { fileOf, type Manifest } from "@abstractclass/engine/client.ts";
+import { hasJspi } from "@abstractclass/engine/library.ts";
+import { hasEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { gtpAnswer, gtpColor, practiceOutcome } from "@abstractclass/practice/practice.ts";
 import { resultAt } from "@abstractclass/analysis/result.ts";
@@ -16,23 +17,24 @@ import { ownResult, positionOf } from "../review/tak.ts";
 import { botCommands, NETWORKS, playedOf, practiceRecord, startOfGame, type KeptPractice } from "./takumi.ts";
 
 // Practice's games by the engine's rules and its practice bot, on the CPU in Node from the site's static/engine:
-// without its files, this is skipped. The bot runs the one-thread form at 1 visit: what it plays means nothing here,
-// as each test checks the game's flow and its ends, not the bot's play. The positions are made by hand.
-const manifestPath = join(APP, "static", "engine", "manifest.json");
-const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : null;
-const file = (kind: string): string | null => {
-  const found = manifest?.artifacts.find((a: { kind: string }) => a.kind === kind) as { url: string } | undefined;
-  return found ? join(APP, "static", found.url) : null;
-};
-const NEEDS_BOT = NEEDS_ENGINE || (file("practice-module") ? false : "no practice bot in static/engine (npm run engine)");
+// without its files, this is skipped. The bot runs as the page's CPU form runs it: the threaded bot on its CPU
+// evaluator, with two search threads (packages/engine's nodePracticeBot). It needs JSPI, which Node 24.21 and later
+// have with no flag: without it, the bot's tests are skipped. The bot plays at 1 visit: what it plays means nothing
+// here, as each test checks the game's flow and its ends, not the bot's play. The positions are made by hand.
+const manifest: Manifest | null = hasEngine(APP)
+  ? JSON.parse(readFileSync(join(APP, "static", "engine", "manifest.json"), "utf8")) : null;
+const file = (kind: Parameters<typeof fileOf>[1]) => manifest && fileOf(manifest, kind);
+const NEEDS_BOT = NEEDS_ENGINE
+  || (!file("practice-threaded-module") ? "no threaded bot in static/engine (npm run engine)"
+    : !hasJspi() ? "no JSPI in this Node (Node 24.21 and later have it)" : false);
 
-/** The practice bot, after `tak-start`: each command's answer, or the bot's refusal as an error. */
-async function startBot(): Promise<(line: string) => string> {
-  const library = await import(pathToFileURL(file("practice-library")!).href) as PracticeLibrary;
-  const bot = await library.createPracticeBot(await WebAssembly.compile(readFileSync(file("practice-module")!)));
-  bot.setModel(readFileSync(file("model")!));
-  const command = (line: string) => gtpAnswer(bot.command(line) as string);
-  command("tak-start 1");
+/** The practice bot, after `tak-start`: each command's answer, or the bot's refusal as an error. The test's end ends
+ *  the evaluator's workers: Node does not exit while they run. */
+async function startBot(t: TestContext): Promise<(line: string) => Promise<string>> {
+  const { bot, release } = await nodePracticeBot(APP, manifest!, { model: file("model")!, maxBatch: 2 });
+  t.after(release);
+  const command = async (line: string) => gtpAnswer(await bot.command(line));
+  await command("tak-start 1 2");
   return command;
 }
 
@@ -54,14 +56,14 @@ async function end(k: KeptPractice) {
 
 for (const size of [5, 6]) {
   test(`a whole game on ${size}x${size}: each of the bot's moves is legal, and the record passes the import's check`,
-       { skip: NEEDS_BOT }, async () => {
-    const bot = await startBot(), k = game({ start: emptyBoard(size), komi: 1.5 });
-    for (const line of botCommands(k.bot, size, k.komi)) bot(line);
+       { skip: NEEDS_BOT }, async t => {
+    const bot = await startBot(t), k = game({ start: emptyBoard(size), komi: 1.5 });
+    for (const line of botCommands(k.bot, size, k.komi)) await bot(line);
     let last = (await positions(k)).at(-1)!;
     while (!last.outcome && k.moves.length < 400) {
       const { setUp } = startOfGame(k);
       const { legal } = await rules!.describe(takQuery(setUp, size, k.moves, k.komi));
-      const move = bot(`genmove ${gtpColor(PLAYER_OF[last.mover])}`);
+      const move = await bot(`genmove ${gtpColor(PLAYER_OF[last.mover])}`);
       assert.ok(legal.includes(move), `ply ${k.moves.length + 1}: ${move}`);
       k.moves.push(move);
       last = (await positions(k)).at(-1)!;
@@ -76,39 +78,39 @@ for (const size of [5, 6]) {
   });
 }
 
-test("each of the first two plies places the opponent's flat, for the player and for the bot", { skip: NEEDS_BOT }, async () => {
-  const bot = await startBot(), k = game({ start: emptyBoard(6) });
-  for (const line of botCommands(k.bot, 6)) bot(line);
+test("each of the first two plies places the opponent's flat, for the player and for the bot", { skip: NEEDS_BOT }, async t => {
+  const bot = await startBot(t), k = game({ start: emptyBoard(6) });
+  for (const line of botCommands(k.bot, 6)) await bot(line);
   const { legal } = await rules!.describe(takQuery(undefined, 6, []));
   assert.ok(legal.every(move => /^[a-f][1-6]$/.test(move)), "flats only");
-  bot("play b a1");
-  const reply = bot("genmove w");
+  await bot("play b a1");
+  const reply = await bot("genmove w");
   k.moves.push("a1", reply);
   const [, first, second] = await positions(k);
   assert.deepEqual(first.stacks.a1, [["black", "flat"]]);
   assert.deepEqual(second.stacks[reply], [["white", "flat"]]);
 });
 
-test("a takeback in the first two plies gives the bot the start again", { skip: NEEDS_BOT }, async () => {
-  const bot = await startBot();
-  for (const line of botCommands(game({}).bot, 6)) bot(line);
-  bot("play b a1");
-  bot("genmove w");
-  bot("undo");
-  bot("undo");
-  assert.throws(() => bot("undo"));
-  assert.throws(() => bot("play b Sa1")); // a wall: the first ply places a flat alone
-  bot("play b a1");
+test("a takeback in the first two plies gives the bot the start again", { skip: NEEDS_BOT }, async t => {
+  const bot = await startBot(t);
+  for (const line of botCommands(game({}).bot, 6)) await bot(line);
+  await bot("play b a1");
+  await bot("genmove w");
+  await bot("undo");
+  await bot("undo");
+  await assert.rejects(bot("undo"));
+  await assert.rejects(bot("play b Sa1")); // a wall: the first ply places a flat alone
+  await bot("play b a1");
 });
 
-test("a game from a set-up start: the bot takes the position, then its moves", { skip: NEEDS_BOT }, async () => {
-  const bot = await startBot(), k = game({ start: "x5/x5/x5/2,2,x3/1,1,x3 1 3", moves: ["Ce5", "Sd5"] });
+test("a game from a set-up start: the bot takes the position, then its moves", { skip: NEEDS_BOT }, async t => {
+  const bot = await startBot(t), k = game({ start: "x5/x5/x5/2,2,x3/1,1,x3 1 3", moves: ["Ce5", "Sd5"] });
   const { setUp, size } = startOfGame(k), described = await positions(k);
-  for (const line of botCommands(k.bot, size)) bot(line);
-  bot(`tak-set-position ${setUp}`);
-  for (const [i, move] of k.moves.entries()) bot(`play ${gtpColor(PLAYER_OF[described[i].mover])} ${move}`);
+  for (const line of botCommands(k.bot, size)) await bot(line);
+  await bot(`tak-set-position ${setUp}`);
+  for (const [i, move] of k.moves.entries()) await bot(`play ${gtpColor(PLAYER_OF[described[i].mover])} ${move}`);
   const { legal } = await rules!.describe(takQuery(setUp, size, k.moves));
-  assert.ok(legal.includes(bot("genmove b")));
+  assert.ok(legal.includes(await bot("genmove b")));
 });
 
 test("a road ends the game, with its result in PTN and the player's outcome", { skip: NEEDS_ENGINE }, async () => {
