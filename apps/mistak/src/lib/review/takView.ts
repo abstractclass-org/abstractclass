@@ -93,11 +93,11 @@ export const takView: ViewGame<Tak> = {
     card: {
       of: (p, step) => {
         const r = step ? step.reserves : p.reserves;
-        const text = (k: 0 | 1): CardText => [r[k].stones, r[k].stones === 1 ? " stone, " : " stones, ", r[k].capstones,
-                                               r[k].capstones === 1 ? " capstone" : " capstones"];
+        const text = (k: 0 | 1): CardText => [r[k].stones, r[k].stones === 1 ? "\u00a0stone, " : "\u00a0stones, ", r[k].capstones,
+                                               r[k].capstones === 1 ? "\u00a0capstone" : "\u00a0capstones"];
         return [text(0), text(1)];
       },
-      widest: [21, " stones, ", 1, " capstone"],
+      widest: [30, "\u00a0stones, ", 0, "\u00a0capstones"],
     },
   },
   score: {

@@ -20,9 +20,13 @@
     p === 0 ? "items-start" : "items-end"];
   export const playerName = (p: Player) => ["flex items-baseline gap-1.5 min-w-0 max-w-full", p === 1 && "flex-row-reverse"];
   export const playerNumbers = (p: Player) => ["flex items-baseline gap-x-1 text-sm text-muted tabular-nums whitespace-nowrap",
-    "@max-[27.5rem]/bar:flex-col @max-[21.25rem]/gauge:flex-col", p === 1 && "@max-[27.5rem]/bar:items-end @max-[21.25rem]/gauge:items-end"];
+    "@max-[27.5rem]/bar:flex-col @max-[21.25rem]/gauge:flex-col", p === 1 && "text-right @max-[27.5rem]/bar:items-end @max-[21.25rem]/gauge:items-end"];
   /** The dot between the points and the second number, which the narrowest row leaves out. */
   export const NUMBER_DOT = "@max-[27.5rem]/bar:hidden @max-[21.25rem]/gauge:hidden";
+  /** A card's text in place of the second number (Tak's reserve, "30 stones, 1 capstone"): it breaks where its text
+   *  lets it, in each form of the row, when the card is narrower than the line. The rows' widths are set by Enclosure's
+   *  numbers, and Tak's text is longer. The text keeps each number with its word (takView.ts). */
+  export const TEXT_BREAKS = "whitespace-normal";
 </script>
 
 <script lang="ts">
@@ -46,7 +50,7 @@
     $props();
 </script>
 
-<div class={[playerBox(p), toMove && "bg-panel-2 shadow-[inset_0_-2px_0_var(--last)]"]}>
+<div class={[playerBox(p), toMove && "bg-panel-2 shadow-[inset_0_-2px_0_var(--last)]"]} data-player-card>
   <span class={playerName(p)}>
     <Swatch player={p} />
     <span class="font-semibold truncate">{name}</span>
@@ -58,7 +62,7 @@
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>
       {#if second.text}
-        <span title={second.title}>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
+        <span class={TEXT_BREAKS} title={second.title}>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
           class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}>{fmtScore(part)}</strong>{:else}{part}{/if}{/each}</span>
       {:else}
         <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}

@@ -4,11 +4,12 @@
   // cards'. The score's bar is a bone too (`bar`), or no bar.
   import PlayerCardSkeleton, { BONE } from "@abstractclass/review/PlayerCardSkeleton.svelte";
   import PlayerRow from "@abstractclass/review/PlayerRow.svelte";
+  import type { CardText } from "@abstractclass/review/game.ts";
 
   interface Props {
     gauge: boolean; // the score's gauge beside the board: no bar in the row
     names?: readonly [string, string]; // Blue's and Red's names
-    second: string; // the word of each card's second count, as the game's cards give it
+    second: string | CardText; // the word of each card's second count, or the widest text of the game's cards (Tak's)
     bar?: boolean; // the score's bar between the cards
   }
   let { gauge, names, second, bar = true }: Props = $props();

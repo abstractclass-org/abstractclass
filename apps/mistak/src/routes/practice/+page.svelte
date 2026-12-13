@@ -213,7 +213,7 @@
         </PlayerRow>
       {:else}
         {@const k = g?.kept ?? page.starting}
-        <PlayersSkeleton {gauge} names={k ? [nameOf(k, 0), nameOf(k, 1)] : undefined} second="stones, 1 capstone" bar={score.bar} />
+        <PlayersSkeleton {gauge} names={k ? [nameOf(k, 0), nameOf(k, 1)] : undefined} second={RESERVE.card!.widest} bar={score.bar} />
       {/if}
     {/snippet}
     {#snippet beside()}

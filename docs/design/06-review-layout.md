@@ -141,12 +141,14 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      them is long, and the row has one height. The narrowest row takes three lines (the points, then the area): below
      27.5rem with the bar, and 21.25rem with the gauge, where the tags would meet. These widths are the row's own
      (container queries), set by a game's widest numbers (scores in the thousands) so that the bar keeps its 6rem. A
-     game keeps one form throughout, so the board does not change size as the scores grow. The row's height is
-     measured, and the board and the side columns take it. Until it is measured, the page takes the height of the
-     lines that the row will have (`--strip`): three where the board, with a row of two lines, is 27.5rem wide or less
-     (21.25rem with the gauge), else two. So the board has its size in the first frame of the skeleton and of the
-     review. A row whose lines have other heights (another font) changes the board's size once it is measured, after
-     the first frame (a layout shift).
+     game keeps one form throughout, so the board does not change size as the scores grow. A tag's text in place of a
+     number (Tak's reserve, "30 stones, 1 capstone") is longer than the numbers that set these widths. It breaks after
+     its comma where the tag is narrower than the text, in each form of the row, and each number stays with its word.
+     The row's height is measured, and the board and the side columns take it. Until it is measured, the page takes the
+     height of the lines that the row will have (`--strip`): three where the board, with a row of two lines, is 27.5rem
+     wide or less (21.25rem with the gauge), else two. So the board has its size in the first frame of the skeleton and
+     of the review. A row whose lines have other heights (another font) changes the board's size once it is measured,
+     after the first frame (a layout shift).
    - **A vertical gauge beside the board** ("Side vertical gauge", as Lichess and chess.com draw it): Blue's share from
      the bottom, each side's percentage inside the gauge at its own end (Red's at the top, Blue's at the bottom), as the
      bar shows them at its ends. The percentages are small and written up the gauge, so the gauge is 1rem wide. A

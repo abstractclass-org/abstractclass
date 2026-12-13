@@ -138,6 +138,13 @@ function problems(page: Page): Promise<Problem[]> {
                             `(its tallest child: ${name(tallest.c)}, ${tallest.r.height.toFixed(1)})` });
       }
     }
+    // A player's card in the row above the board (PlayerCard.svelte) holds its text. Nothing clips a card, so a text
+    // wider than its card runs under the bar or into the other player's card (abscls-shfz.18.22: Tak's reserve,
+    // "30 stones, 1 capstone", at 320 and 390 pixels).
+    for (const card of document.querySelectorAll<HTMLElement>("[data-player-card]"))
+      if (card.offsetWidth > 0 && card.scrollWidth > card.clientWidth + 1)
+        out.push({ problem: `a player's card runs ${card.scrollWidth - card.clientWidth} pixels past its box ` +
+                            `(${card.scrollWidth} in ${card.clientWidth}): ${card.textContent?.replace(/\s+/g, " ").trim()}` });
     return out;
   });
 }
