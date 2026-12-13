@@ -6,6 +6,7 @@
 // CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { expectDangerStyle } from "./danger-style.ts";
 import { keepBefore } from "./keep-before.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { LITE, noReview, openReviewTab, reviewStoredFile } from "./cyanotype-review.ts";
@@ -53,9 +54,6 @@ const SITES: Site[] = [
   },
 ];
 
-// The danger fill (--danger, site.css) in each theme, as cyanotype-practice.spec.ts gives it.
-const DANGER_FILL = { light: "rgb(212, 58, 58)", dark: "rgb(226, 72, 69)" } as const;
-
 for (const site of SITES) {
   test(`${site.name}: the question's Delete has the danger fill and white text, in both themes`,
        async ({ page, context }) => {
@@ -66,11 +64,6 @@ for (const site of SITES) {
     await row.getByRole("button", { name: /^Delete / }).click();
     const action = page.getByRole("alertdialog", { name: "Delete this game?" }).getByRole("button", { name: "Delete" });
     await expect(action).toBeEnabled(); // after the double-click time: the fill is for an enabled button only
-    for (const theme of ["light", "dark"] as const) {
-      await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-      await expect(action, theme).toHaveCSS("background-color", DANGER_FILL[theme]);
-      await expect(action, theme).toHaveCSS("border-top-color", DANGER_FILL[theme]);
-      await expect(action, theme).toHaveCSS("color", "rgb(255, 255, 255)");
-    }
+    await expectDangerStyle(action);
   });
 }

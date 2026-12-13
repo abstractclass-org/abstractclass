@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, PRACTICE_DISPLAY_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
+import { PRACTICE_DISPLAY_KEY as CYANOTYPE_DISPLAY_KEY, PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY }
+  from "../../cyanotype/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 
@@ -41,7 +43,7 @@ const SITES: Site[] = [
     ready: page => expect(page.locator(".mv").first()).toBeVisible({ timeout: 120_000 }),
   },
   {
-    name: "Cyanotype", key: "cyanotype:practice-display:1", area: false,
+    name: "Cyanotype", key: CYANOTYPE_DISPLAY_KEY, area: false,
     // The board's test position "A middle game" (apps/cyanotype/src/lib/board/fixtures.json), Red to move
     open: async page => {
       test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
@@ -52,7 +54,7 @@ const SITES: Site[] = [
       const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
         { name: string; moves: string[] }[];
       await declineGames(page.context());
-      await keepBefore(page, "cyanotype:practice-game:1", {
+      await keepBefore(page, CYANOTYPE_GAME_KEY, {
         version: 1, bot: { network: manifest.artifacts.find((a: { kind: string }) => a.kind === "model").id, visits: 32, variety: "low" },
         human: 1, name: "", seed: 1, moves: fixtures.find(f => f.name === "A middle game")!.moves, builds: [],
         started: new Date().toISOString(),

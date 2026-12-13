@@ -45,6 +45,7 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { toMove } from "./move-header.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
+import { PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 
 /** Every 10 pixels, and the first width of each of the header's rows that is not on a step: 1,024, where Hedge
  *  School's links show. Each row is tightest at its first width, since the room grows with the window. */
@@ -743,7 +744,7 @@ async function problemsAtSizes(page: Page, own?: OwnRules): Promise<string[]> {
 test("layout of Cyanotype's /practice", async ({ page }) => {
   test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
   await page.goto(new URL("/practice", CYANOTYPE).href);
-  await page.evaluate(() => localStorage.removeItem("cyanotype:practice-game:1"));
+  await page.evaluate(key => localStorage.removeItem(key), CYANOTYPE_GAME_KEY);
   await page.reload();
   await expect(page.getByRole("button", { name: "Play as Blue" }).or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
   expect(await sweep(page, "Cyanotype's /practice")).toBe("");
@@ -764,7 +765,7 @@ async function cyanotypeBot(page: Page): Promise<string> {
 async function cyanotypePracticeGame(page: Page, model: string) {
   const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as { name: string; moves: string[] }[];
   const moves = fixtures.find(f => f.name === "A middle game")!.moves; // Red to move
-  await keepBefore(page, "cyanotype:practice-game:1",
+  await keepBefore(page, CYANOTYPE_GAME_KEY,
     { version: 1, bot: { network: model, visits: 32, variety: "low" }, human: 1, name: "", seed: 1, moves, builds: [],
       started: new Date().toISOString() });
   await page.goto(new URL("/practice", CYANOTYPE).href);

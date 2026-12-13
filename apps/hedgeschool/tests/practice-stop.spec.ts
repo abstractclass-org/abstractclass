@@ -25,7 +25,8 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
-import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY,
+  PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 
@@ -39,7 +40,7 @@ const SITES = [
     key: PRACTICE_GAME_KEY, choicesKey: PRACTICE_CHOICES_KEY, engineKey: ENGINE_KEY,
     moves: firstMoves("hedgefund-review.json", /^[A-T]\d+-[A-T]\d+$/, 6) },
   { site: "Cyanotype", base: () => CYANOTYPE!, bot: "StampDuty", starting: "StampDuty starts…",
-    key: "cyanotype:practice-game:1", choicesKey: "cyanotype:practice-choices:1", engineKey: CYANOTYPE_ENGINE_KEY,
+    key: CYANOTYPE_GAME_KEY, choicesKey: CYANOTYPE_CHOICES_KEY, engineKey: CYANOTYPE_ENGINE_KEY,
     moves: firstMoves("cyanotype-review.json", /^\d:-?\d+,-?\d+>\d:-?\d+,-?\d+$/, 3) },
 ];
 

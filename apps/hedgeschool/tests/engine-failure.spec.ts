@@ -12,7 +12,8 @@ import { armFault, failOnce, FAULT_MESSAGE } from "./engine-fault.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { chooseReviewFile, keepSettings, LITE } from "./cyanotype-review.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
-import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY }
+  from "../../cyanotype/src/lib/site.ts";
 import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -21,7 +22,7 @@ const MISTAK = process.env.MISTAK_BASE_URL;
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, engine: "The engine", key: PRACTICE_GAME_KEY,
     engineKey: ENGINE_KEY },
-  { site: "Cyanotype", base: () => CYANOTYPE!, engine: "StampDuty", key: "cyanotype:practice-game:1",
+  { site: "Cyanotype", base: () => CYANOTYPE!, engine: "StampDuty", key: CYANOTYPE_GAME_KEY,
     engineKey: CYANOTYPE_ENGINE_KEY },
   { site: "Mistak", base: () => MISTAK!, engine: "Takumi", key: "", engineKey: MISTAK_ENGINE_KEY },
 ];

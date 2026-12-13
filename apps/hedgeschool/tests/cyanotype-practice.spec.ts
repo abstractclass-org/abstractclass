@@ -26,6 +26,7 @@ import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
 import { ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 import { LITE } from "./cyanotype-review.ts";
+import { expectDangerStyle } from "./danger-style.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 
@@ -192,10 +193,9 @@ test("a game kept after the page mounts, while the engine loads, does not open: 
   await page.goto(at("/practice"));
   const blue = page.getByRole("button", { name: "Play as Blue" });
   await expect(blue).toBeDisabled({ timeout: 60_000 }); // the settings card, before the rules are loaded
-  await page.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)), [PRACTICE_GAME_KEY, {
-    version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1, moves: [], builds: [],
-    started: new Date().toISOString(),
-  }] as const);
+  await page.evaluate(({ key, game }) => localStorage.setItem(key, JSON.stringify(game)), { key: PRACTICE_GAME_KEY,
+    game: { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1, moves: [], builds: [],
+            started: new Date().toISOString() } });
   keptElsewhere();
   await expect(blue).toBeEnabled({ timeout: 120_000 }); // the rules are loaded, and the card stays
   await expect(page.locator(STATUS)).toHaveCount(0);
@@ -243,19 +243,6 @@ test("the komi on Cyanotype's card, and a game at it: the player's head start in
   await expect(page.getByLabel("Players and scores").first()).toContainText(/You\s*300\s*points/);
   expect(errors).toEqual([]);
 });
-
-// The danger fill (--danger, site.css) in each theme, the blunder's red: the fill of Hedge School's confirm button.
-const DANGER_FILL = { light: "rgb(212, 58, 58)", dark: "rgb(226, 72, 69)" } as const;
-
-/** Waits until a button has the confirm button's colours in each theme: the fill, the border and the white text. */
-async function expectDangerStyle(button: ReturnType<Page["locator"]>) {
-  for (const theme of ["light", "dark"] as const) {
-    await button.page().evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    await expect(button).toHaveCSS("background-color", DANGER_FILL[theme]);
-    await expect(button).toHaveCSS("border-top-color", DANGER_FILL[theme]);
-    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
-  }
-}
 
 test("the confirm button of Abort and Resign has the blunder's red on Cyanotype, in both themes", async ({ page }) => {
   const manifest = await botManifest(page);

@@ -14548,7 +14548,7 @@ abscls-8tl1.8.
 
 - **The fault:** Mistak's Delete in the Review tab's list had no red. Its question (`ConfirmDialog`, packages/site)
   takes `btn-danger`, which only `packages/practice/src/practice.css` defined, and Mistak has no Practice page, so its
-  style does not import that file. The site package also read three tokens of the view (`review.css`): the toast's
+  style does not import that file. The site package also read three styles of the view (`review.css`): the toast's
   failure took `text-blunder`, the switch's thumb `bg-on-badge`, and the toast's place on a phone the variant
   `one-column`. A site with no review would lose them.
 - **The place:** `site.css` now holds two tokens of its own, `--error` (an error's text) and `--danger` (the fill of a

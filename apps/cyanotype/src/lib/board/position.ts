@@ -34,20 +34,23 @@ export interface HandHex { blueprint: BlueprintNumber; hex: Hex }
 export const sameHandHex = (a: HandHex, b: HandHex): boolean => a.blueprint === b.blueprint && sameHex(a.hex, b.hex);
 
 /** An edit of a hand (design 33, item 5): its cell goes from `from` to `to`, both in the frames before the edit, and
- *  each blueprint then goes back to its own frame (hex.ts, inFrame): it moves by its anchor cell after the edit,
- *  `anchors[i]` for blueprint i + 1. `hand` is the hand after the edit, null when the hand has no cell at `from`. */
+ *  each blueprint then goes back to its own frame, with its anchor cell at 0,0 (hex.ts, inFrame): it moves by its
+ *  anchor cell after the edit, `anchors[i]` for blueprint i + 1. `hand` is the hand after the edit, null when the hand
+ *  has no cell at `from`. */
 export function editHand(hand: Hand, from: HandHex, to: HandHex): { hand: Blueprint[] | null; anchors: Hex[] } {
   const cells = hand.map(b => Object.keys(b).map(parseHex));
   cells[from.blueprint - 1] = cells[from.blueprint - 1].filter(h => hexKey(h) !== hexKey(from.hex));
   cells[to.blueprint - 1] = [...cells[to.blueprint - 1], to.hex];
-  const anchors = cells.map(c => anchorOf(c) ?? [0, 0] as const);
+  const anchors = cells.map((c): Hex => anchorOf(c) ?? [0, 0]);
   const kind = hand[from.blueprint - 1][hexKey(from.hex)];
   if (!kind) return { hand: null, anchors };
   const next: Blueprint[] = hand.map(b => ({ ...b }));
   delete next[from.blueprint - 1][hexKey(from.hex)];
   next[to.blueprint - 1][hexKey(to.hex)] = kind;
-  const inOwnFrame = (b: Blueprint, [aq, ar]: Hex): Blueprint => Object.fromEntries(Object.entries(b)
-    .map(([key, k]) => { const [q, r] = parseHex(key); return [hexKey([q - aq, r - ar]), k]; }));
+  const inOwnFrame = (b: Blueprint, [aq, ar]: Hex): Blueprint => {
+    const keys = Object.keys(b), hexes = shift(keys.map(parseHex), [-aq, -ar]);
+    return Object.fromEntries(keys.map((key, k) => [hexKey(hexes[k]), b[key]]));
+  };
   return { hand: next.map((b, i) => inOwnFrame(b, anchors[i])), anchors };
 }
 

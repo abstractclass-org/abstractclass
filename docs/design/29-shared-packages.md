@@ -243,16 +243,17 @@ edit in the same commit), so their changes still apply.
    (`one-column-layout`), the gleam of work in progress (`bar-glider`) and the step bar's dock (`.step-dock`). The
    general controls that the view uses (the main button, the danger button `btn-danger`, the icon button, the dialogs
    and the keys' lists) are in `@abstractclass/site`'s `site.css`, with the one-column variant on a screen
-   (`one-column`). `site.css` reads none of the view's tokens. Its controls take two tokens of their own: `--error`, the
-   colour of an error's text (a toast's failure), and `--danger`, the fill of `btn-danger`. `--error` has the value of
-   Blunder's ink, but it is not the view's `--blunder`: that token is the quality label's, and a site that shows no
-   review has no `review.css`. The view's `--blunder-fill` takes its value from `--danger`, so the label's fill and the
-   danger button's stay one colour. A site gives the board's colour (Tailwind's `board`, from `--board-bg`) and the
-   second number's line (`area`, from `--area`). The split happened on Blueprints' board, the first board of a second
-   game (Cyanotype, design 33, in place of a rehearsal game on Connect-4's board). The view's game interface
-   (`packages/review/src/game.ts`, `ViewGame`) extends the game interface (item 2), and its types (`ViewTypes`) extend
-   `GameTypes`. A site gives one object, and its pages give it to the view (the prop `view`). Hedge School's is
-   `src/lib/review/enclosureView.ts`. The seams:
+   (`one-column`). The site package reads none of the view's colour tokens. Of the view, it reads only the step bar's
+   height (`--step-dock`), which the bar sets on the page while it shows, with 0 when it is absent. Its controls take
+   two tokens of their own. `--error` is the colour of an error's text (a toast's failure). `--danger` is the fill of
+   `btn-danger`. `--error` has the value of Blunder's ink, but it is not the view's `--blunder`: that token is the
+   quality label's, and a site that shows no review has no `review.css`. The view's `--blunder-fill` takes its value
+   from `--danger`, so the label's fill and the danger button's stay one colour. A site gives the board's colour
+   (Tailwind's `board`, from `--board-bg`) and the second number's line (`area`, from `--area`). The split happened on
+   Blueprints' board, the first board of a second game (Cyanotype, design 33, in place of a rehearsal game on
+   Connect-4's board). The view's game interface (`packages/review/src/game.ts`, `ViewGame`) extends the game interface
+   (item 2), and its types (`ViewTypes`) extend `GameTypes`. A site gives one object, and its pages give it to the view
+   (the prop `view`). Hedge School's is `src/lib/review/enclosureView.ts`. The seams:
    - **The board** (`Board`): the site's component, with the view's props (`BoardProps`). They are the position, the
      move that led to it (`last`: the board draws what it did, Enclosure's cut or Blueprints' captured cells), the
      candidates (move, rank, note), the candidate pointed at from outside the board or else the pinned one
@@ -595,10 +596,10 @@ edit in the same commit), so their changes still apply.
   (`pageScroll.ts`). `sound.ts` and `SoundSettings.svelte`: the move sounds and their settings (design 08), which a
   game's view gives the view (`sounds`). `ConfirmDialog.svelte`: the question before an action that the player cannot
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
-  `btn-danger` from `site.css`. `download.ts`: a file that a page gives
-  the player to save. `addressHash.ts`: whether the part of an address after its `#` holds a game (`holdsGame`), for
-  the analytics' start and the error reports' scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`).
-  `release-check.mjs`: the checks of a deployed site that both sites share, moved from Hedge
+  `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
+  the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
+  scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `release-check.mjs`: the checks of a
+  deployed site that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
   and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). It runs in Node. It reads the
   engine's files with the engine package's `artifacts.ts`. It takes a failed request's reason from that package's
