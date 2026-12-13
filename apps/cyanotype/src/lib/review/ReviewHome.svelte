@@ -13,6 +13,7 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { readPasted } from "#lib/game/paste.ts";
@@ -106,7 +107,7 @@
     } catch (e) {
       problem = errorText(e);
       pasteHelp = keepHelp(e);
-      trackImportFailed("review", "pasted_record", "rejected");
+      trackImportFailed("review", "pasted_record", e instanceof EngineFailed ? "engine" : "rejected"); // design 17
       return;
     } finally {
       checking = false;

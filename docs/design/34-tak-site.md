@@ -1049,7 +1049,12 @@ This document is the plan. The engine's plan is in the engine repository's `game
   did. The marks `'` and `"` are read and not checked. The Analysis board checks a link's, a file's and the kept
   board's set-up start by the engine's answer only (`answeredStartProblem`, as on the other sites): an engine that
   fails in the check gives no answer, so the kept board opens, and a link or a file does not, with the failure in its
-  notice. When the rules end the game, their result counts, and the page names the record's result beside it. The
+  notice. A record and a position alone go by the engine's answer too (`answered`, as on the other sites), on the
+  Analysis board, the import page and the Review tab's form. An engine that fails in their check refuses nothing:
+  the page gives Takumi's line for the failure (`engineLine`), and the analytics count the import as `engine`.
+  Mistak's own refusals stay: a start that no game reaches, a reserve tag, a move that the engine refuses and a mark
+  `*` on a move that flattens no wall.
+  When the rules end the game, their result counts, and the page names the record's result beside it. The
   import page and the Review tab's form run the check (`checkRecord`) before they keep a game
   (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of
   the test positions entered by clicks and by the keys) and `recordCheck.engine.test.ts`, with Mistak's case in

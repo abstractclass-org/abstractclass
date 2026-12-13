@@ -1,11 +1,14 @@
 // Checks a game's moves with the engine's rules before the game is kept: the CPU module in a worker, without a
 // network (describe works before one loads). Finds which moves cut an enemy edge, so that the record carries the
 // cut mark (record.ts), and refuses a mark on a move that cuts nothing. Problems count edges from 1 as the record does,
-// and name the edge's turn as the record numbers it (moveTurn).
+// and name the edge's turn as the record numbers it (moveTurn). Only the engine's answer refuses a record or a position
+// (@abstractclass/engine's startCheck.ts, answered): a failure of the engine throws an EngineFailed, in the site's line
+// for the failure (inSiteWords), which the page shows. It is no refusal of the game.
 import { EngineError, loadManifest, moduleOf, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { checkProblem, positionQuery, unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
 import { illegalMoveProblem, moveName } from "@abstractclass/record/check.ts";
@@ -19,13 +22,18 @@ export interface Checked {
 
 /** Checks `record`'s moves, in a rules worker of its own. `given`: the engine's files, when the caller has them already.
  *  Without them, the check fetches them. `what` names a start that no game reaches in the problem's words
- *  (positionProblem). */
+ *  (positionProblem). An engine that fails throws (inOwnWorker). */
 export async function checkMoves(record: GameRecord, given?: Manifest, what?: Unreached): Promise<Checked> {
-  const manifest = given ?? await loadManifest();
+  const manifest = given ?? await manifestFor();
   if (!manifest || !moduleOf(manifest)) return { problem: null, cuts: null }; // no engine on this site: the review will check
   return inOwnWorker(rules => movesChecked(rules, record, what),
-                     problem => ({ problem: `The engine refused the game: ${problem}`, cuts: null }), manifest);
+                     e => ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null }), manifest)
+    .catch(failed);
 }
+/** Throws an engine's failure in a check in the site's words (inSiteWords). */
+const failed = (e: unknown): never => { throw inSiteWords(e); };
+/** The engine's files for a check: a manifest that does not load is an engine that did not start. */
+const manifestFor = (): Promise<Manifest | null> => loadManifest().catch(e => failed(new shared.EngineFailed("unstarted", e)));
 /** checkMoves by the rules of `rules`: the record's start, then its moves. */
 async function movesChecked(rules: EngineWorker, record: GameRecord, what?: Unreached): Promise<Checked> {
   const { moves, marked } = record;
@@ -76,10 +84,10 @@ export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, star
 
 /** Whether a set-up position could occur in a game (protocol 0.5's check, design 21): what is wrong, or null. A
  *  position whose form the engine refuses gets that refusal. Null when the site has no engine. `what` names the
- *  position in the problem's words (positionProblem). */
+ *  position in the problem's words (positionProblem). An engine that fails throws, as in checkMoves. */
 export async function checkPosition(position: string, what?: Unreached): Promise<string | null> {
-  const manifest = await loadManifest();
+  const manifest = await manifestFor();
   if (!manifest || !moduleOf(manifest)) return null;
   return inOwnWorker(async rules => positionProblem(await describeStart(rules, position), what),
-                     problem => `Hedge School cannot read the position: ${problem}`, manifest);
+                     e => `Hedge School cannot read the position: ${errorText(e)}`, manifest).catch(failed);
 }

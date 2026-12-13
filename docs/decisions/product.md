@@ -14568,3 +14568,46 @@ abscls-8tl1.8.
   every pixel, except Mistak's Delete: there the pixels differ in the button's box only (76 by 31), from the plain
   button's grey to the danger fill with white text. `tests/delete-danger.spec.ts` reads the button's colours on each
   site. On dev it fails on Mistak and passes on the other two sites.
+
+### An engine that fails in a record's or a position's check refuses nothing (2026-12-13)
+
+abscls-75zv4. When a game record or a position alone came to the Analysis board, the import page or the Review tab,
+each site checked it by the engine's rules and took any failure of the engine as the rules' refusal: a rules worker
+that failed or ended, or a trap of the engine's module. The page then said, for example, "The engine refused the game:
+RuntimeError: unreachable", and the analytics counted `import_failed` as `rejected`. The entry above left these checks
+as they were.
+
+- **One rule:** `answered` in `packages/engine/src/startCheck.ts`, which `answeredStartProblem` now uses too. Only the
+  engine's answer refuses (its check, or an `EngineError`). Any other failure throws an `EngineFailed`, with the fault
+  `unstarted` (the engine's files or its worker did not start) or `error`. `inOwnWorker` in `ownWorker.ts` takes the
+  rule, so each check that runs in a worker of its own takes it: Hedge School's `checkMoves` and `checkPosition`,
+  Cyanotype's and Mistak's `checkRecord`, `checkRecordMarks` and `checkStart`. Each site's `recordChecked` takes it
+  through `answered`. The board's checks of a record or a position alone (`recordProblem` and `answeredStartProblem`
+  on Cyanotype and Mistak) take it on the board's own rules.
+- **The words:** `inSiteWords` in `packages/site/src/engineLines.ts` gives an `EngineFailed` the shared failure line
+  (`engineLine`): "The engine has an error. Load the page again." on Hedge School, with StampDuty and Takumi in place
+  of "The engine" on Cyanotype and Mistak. Each site's check module throws it, so each page shows it in its own frame:
+  "The Analysis board cannot import this record: The engine has an error. Load the page again. Your own analysis is
+  here instead." The words come from `packages/`: a component of one failure line can show the same `engineLine`.
+- **The count:** `import_failed` counts the failure as `engine` (design 17), on the board, the import page and the
+  Review tab. The Import dialog counts no events, before and after this change. `load_failed` stays as the entry
+  above left it: a link's or a file's failure counts as `link` or `file`.
+- **What stays:** the kept board opens in the place of the record or the position, as before. Each refusal by the
+  engine's answer keeps each site's words. So do Mistak's own refusals: a set-up start that no game can reach, reserve
+  tags that are not the engine's reserve of the size, a move that the engine refuses, and a mark `*` on a move that
+  flattens no wall. A file of a review or a kept practice game is out of the change: the file shows the failure line,
+  and still counts `load_failed` as before.
+- **The tests:** `apps/hedgeschool/tests/check-failure.spec.ts`, `cyanotype-check-failure.spec.ts` and
+  `mistak-check-failure.spec.ts`, five cases on each site. A link to the board with a position, and one with a record,
+  the Import dialog, the import page and the Review tab's form each meet an engine whose first check traps
+  (`failFirstGame` and `failFirstDescribe` in `tests/keep-board.ts`). Each case checks the failure's words, and the
+  count `engine` where the page counts. Mistak's file has a case for each of its own refusals beside them, on the board
+  and in the Review tab's form, each with its words and the count `rejected`.
+
+On dev's builds the 15 cases of a failure failed, each on dev's words, for example "Hedge School could not import the
+game: The engine refused the game: RuntimeError: unreachable" and "Mistak cannot open this game: RuntimeError:
+unreachable.". Mistak's 8 cases of its own refusals passed there. The Import dialog's cases first failed the board's own
+description of its game, as the page opened, on dev's build too: their trap of the moves' check now starts after the
+board opens (`failNextGame`). On the branch's builds, 25 spec files passed 245 of 248 cases: the three cases of the
+Import dialog failed before that change. After it, the three new spec files and the four that share `keep-board.ts`
+passed 49 of 49 cases.

@@ -84,7 +84,15 @@
     }
     // Another site's link goes straight to the review: the page says that it imports the game while the rules check it.
     phase = sent.link ? { at: "keeping" } : { at: "checking", sent, record, source };
-    const checked = await checkRecordMarks(record);
+    let checked: Checked;
+    try {
+      checked = await checkRecordMarks(record);
+    } catch (e) { // an engine that failed in the check refused nothing: StampDuty's line for it (recordCheck.ts)
+      trackImportFailed("review", source, "engine");
+      phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(e)}`, keeping: false,
+                help: null };
+      return;
+    }
     if (checked.problem) {
       trackImportFailed("review", source, "rejected");
       phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(checked.problem)}`, keeping: false,

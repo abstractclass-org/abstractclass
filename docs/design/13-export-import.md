@@ -109,7 +109,10 @@ searching it again, and to share it as text that others can read.
      has the cut mark, but it cuts nothing." The turn is the record's (`moveTurn` in `src/lib/game/record.ts`): from
      the start's turn, one edge in turns 1 and 61, two in each other turn, and a pass ends its turn. A player finds the
      edge in the record by its turn's number. The commas set the turn apart, so that "Edge 4 in turn 3" cannot read as
-     the fourth edge of turn 3.
+     the fourth edge of turn 3. Only the engine's answer refuses a game (`answered` in
+     `packages/engine/src/startCheck.ts`). An engine that fails in the check (a worker that does not start, fails or
+     ends, a trap of its module) refuses nothing: the page gives the line "The engine has an error. Load the page
+     again." (`engineLine`), and the analytics count the import as `engine` (design 17).
 6. **Another engine:** the browser's store keys the results by the engine's build and network. An import keeps the
    file's mark when the site ships its network file, whatever the engine, and a mark of the site's engine stays over
    an earlier engine's. A file from an earlier engine therefore opens as a review snapshot of its review (design 20),

@@ -31,6 +31,7 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
@@ -172,7 +173,10 @@
         : position !== null ? await positionBoard(position, "it")
         : await packedBoard(p.get("packed") ?? "", p.get("at"), rules);
     } catch (e) {
-      const kept = await reached, failure = e instanceof BoardProblem ? e.failure : null;
+      // An engine that failed in a record's or a position's check (EngineFailed) refused nothing: its notice gives the
+      // failure's line (check.ts), and the import counts it as `engine` (design 17).
+      const kept = await reached;
+      const failure = e instanceof BoardProblem ? e.failure : e instanceof EngineFailed ? "engine" : null;
       if (brings) {
         refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", e),
                kept.gone);

@@ -9,9 +9,10 @@
 /** Where an imported game goes: the review, or the Analysis board. */
 export type ImportTo = "review" | "analysis";
 
-/** Why an import failed: the record cannot be read, the engine's rules (or the storage) refuse it, or the link is
- *  broken. */
-export type ImportFailure = "record" | "rejected" | "link";
+/** Why an import failed: the record cannot be read, the engine's rules (or the storage) refuse it, the link is broken,
+ *  or the engine failed in the record's or the position's check (its worker did not start, failed or ended, or a trap
+ *  of its module), which refuses nothing. */
+export type ImportFailure = "record" | "rejected" | "link" | "engine";
 
 /** How saved work came in, which also says where it goes: a review file, a review's share link and a partner's review
  *  to the review, an analysis file and an analysis's share link to the Analysis board. */

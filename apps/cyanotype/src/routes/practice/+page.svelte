@@ -52,7 +52,7 @@
   import { moveName } from "#lib/game/notation.ts";
   import { readPasted } from "#lib/game/paste.ts";
   import { setUpStart, startTurn } from "#lib/game/position.ts";
-  import { recordProblem, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
+  import { answeredStartProblem, recordProblem, rulesBy } from "#lib/review/recordCheck.ts";
   import { fmtMargin } from "#lib/review/blueprints.ts";
   import { resultOfScores, resultText } from "@abstractclass/review/game.ts";
   import { loadEngine } from "#lib/analysis/engineSettings.ts";
@@ -111,10 +111,11 @@
       if (!manifest?.artifacts.some(a => a.kind === "practice-module")) throw new Error("the manifest has no practice module");
       return manifest;
     }, async w => {
-      // The start brought, checked by the rules: a record's start and moves, or a start alone.
+      // The start brought, checked by the rules: a record's start and moves, or a start alone. Only the engine's answer
+      // refuses it (recordCheck.ts): an engine that fails throws, and the page stops as for any failure of its engine.
       if (!bringing) return;
       const r = rulesBy(w), problem = bringing.record ? await recordProblem(r, bringing.record)
-        : bringing.start ? await startProblem(r, bringing.start) : null;
+        : bringing.start ? await answeredStartProblem(r, bringing.start, "it") : null;
       if (problem) page.refuse(bringing.record ? "record" : "position", errorSentence(problem));
       else page.brought = { start: bringing.start, moves: bringing.record?.moves ?? [] };
     });

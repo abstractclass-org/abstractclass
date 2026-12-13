@@ -15,6 +15,7 @@
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { deliverExport, loadReviewFile, reviewExports, type ExportKind } from "#lib/game/reviewFile.ts";
@@ -100,7 +101,7 @@
     } catch (e) {
       problem = errorText(e);
       pasteHelp = keepHelp(e);
-      trackImportFailed("review", pasted.source, "rejected");
+      trackImportFailed("review", pasted.source, e instanceof EngineFailed ? "engine" : "rejected"); // design 17
       return;
     } finally {
       checking = false;

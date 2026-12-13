@@ -380,7 +380,11 @@ edit in the same commit), so their changes still apply.
     check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`, `startProblem`) and the
     words for a start that no game reaches (`unreached`). Its `answeredStartProblem` is the check by the engine's answer
     only, which each site's Analysis board takes for a link's, a file's and the kept board's start: an engine that
-    fails in the check throws, and refuses no start. The review's Export menu (`exports.ts`) holds the review link's
+    fails in the check throws, and refuses no start. Its `answered` is the same rule for any check: only the engine's
+    own answer (`EngineError`) refuses, and a failure (a worker that does not start, fails or ends, a trap of the
+    module) throws an `EngineFailed`. `inOwnWorker` takes it, and each site's check of a record and a position
+    alone takes it too. The site package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
+    the page counts the import as `engine` (design 17). The review's Export menu (`exports.ts`) holds the review link's
     note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's exports (`deliverBoardExport`,
     `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load

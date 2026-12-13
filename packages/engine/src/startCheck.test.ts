@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "./channel.ts";
-import { answeredStartProblem, checkGiven, startChecked, startProblem } from "./startCheck.ts";
+import { answered, answeredStartProblem, checkGiven, EngineFailed, startChecked, startProblem } from "./startCheck.ts";
 
 const REACHED = { player: "b", check: { possible: true, reasons: [] } };
 const UNREACHED = { player: "b", check: { possible: false, reasons: [{ code: "start", text: "No move has been played" }] } };
@@ -40,5 +40,21 @@ test("by the engine's answer only: its check or its refusal answers, and any oth
   assert.equal(await answeredStartProblem(refused, e => `the engine says: ${e.error}`, "it"),
                "the engine says: the board has 2 rows");
   // A trap of the engine's module, or a worker that fails or ends, says nothing of the start
-  await assert.rejects(answeredStartProblem(unread, refusal, "it"), { message: "the board has 2 rows" });
+  await assert.rejects(answeredStartProblem(unread, refusal, "it"),
+                       e => e instanceof EngineFailed && e.fault === "error" && e.message === "the board has 2 rows");
+});
+
+test("a check by the engine's answer only: an answer or a refusal answers, and any other failure throws EngineFailed",
+     async () => {
+  const words = (e: EngineError) => `refused: ${e.error}`;
+  assert.equal(await answered(async () => "legal", words), "legal");
+  assert.equal(await answered(async () => { throw new EngineError({ id: "1", error: "move 3: no such edge" }); }, words),
+               "refused: move 3: no such edge");
+  const trap = new Error("RuntimeError: unreachable");
+  await assert.rejects(answered(async () => { throw trap; }, words),
+                       e => e instanceof EngineFailed && e.fault === "error" && e.cause === trap
+                         && e.message === "RuntimeError: unreachable");
+  // A failure that is one already keeps its fault and its words
+  const unstarted = new EngineFailed("unstarted", trap, "The engine did not start. Load the page again.");
+  await assert.rejects(answered(async () => { throw unstarted; }, words), e => e === unstarted);
 });

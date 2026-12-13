@@ -18,6 +18,7 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
@@ -115,7 +116,7 @@
     } catch (e) {
       problem = errorText(e);
       pasteHelp = keepHelp(e);
-      trackImportFailed("review", pastedSource(sent), "rejected");
+      trackImportFailed("review", pastedSource(sent), e instanceof EngineFailed ? "engine" : "rejected"); // design 17
       return;
     } finally {
       busy = false;

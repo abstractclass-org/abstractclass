@@ -17,6 +17,7 @@
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
@@ -95,10 +96,12 @@
     openReview(id);
   }
 
-  /** An import that failed: the page says why, and the event names its source and why (design 17). */
+  /** An import that failed: the page says why, and the event names its source and why (design 17). An engine that
+   *  failed in the record's check refused nothing: its text is the failure's line (check.ts), and it counts as
+   *  `engine`. */
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
     phase = { at: "failed", load: false, problem: errorText(e), help: keepHelp(e) };
-    trackImportFailed("review", source, failure);
+    trackImportFailed("review", source, e instanceof EngineFailed ? "engine" : failure);
   }
 
   /** A tool's game, reviewed: kept first, as a link's is. */

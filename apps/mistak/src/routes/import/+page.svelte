@@ -87,7 +87,15 @@
     // A link goes straight to the review: the page says that it imports the game while the rules check it.
     const linked = sent.link || sent.id !== null;
     phase = linked ? { at: "keeping" } : { at: "checking", sent, brought, source };
-    const checked = await checkRecord(brought.game);
+    let checked: Checked;
+    try {
+      checked = await checkRecord(brought.game);
+    } catch (e) { // an engine that failed in the check refused nothing: Takumi's line for it (recordCheck.ts)
+      trackImportFailed("review", source, "engine");
+      phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(e)}`, keeping: false,
+                help: null };
+      return;
+    }
     if (checked.problem) {
       trackImportFailed("review", source, "rejected");
       phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(checked.problem)}`, keeping: false,

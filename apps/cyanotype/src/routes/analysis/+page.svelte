@@ -43,7 +43,7 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
-  import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, inSiteWords, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
@@ -52,7 +52,7 @@
   import { blueprints, type Blueprints, type ReviewData } from "#lib/review/blueprints.ts";
   import { blueprintsView } from "#lib/review/blueprintsView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { answeredStartProblem, checkRecord, checkStart, recordProblem, rulesBy, startProblem }
+  import { answeredStartProblem, checkRecord, checkStart, recordProblem, rulesBy }
     from "#lib/review/recordCheck.ts";
   import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
@@ -178,11 +178,11 @@
     }
   }
   /** A board brought that cannot open: the board kept here opens, and openingNotice says why. The failure counts by
-   *  why: a link or a file that does not read, a record that does not read, or a line that the engine's rules refuse
-   *  (`rules`). */
-  function refuse(problem: string, kind: Brought["kind"], rules = false) {
-    if (loaded) trackLoadFailed(loaded, rules ? "rejected" : kind === "file" ? "file" : "link");
-    if (imported) trackImportFailed("analysis", imported, rules ? "rejected" : kind === "record" ? "record" : "link");
+   *  why (`by`): a link or a file that does not read, a record that does not read, a line that the engine's rules
+   *  refuse (`rejected`), or an engine that failed in a record's or a position's check (`engine`). */
+  function refuse(problem: string, kind: Brought["kind"], by: "rejected" | "engine" | null = null) {
+    if (loaded) trackLoadFailed(loaded, by === "rejected" ? "rejected" : kind === "file" ? "file" : "link");
+    if (imported) trackImportFailed("analysis", imported, by ?? (kind === "record" ? "record" : "link"));
     const verb = kind === "link" || kind === "file" ? "load" : "open";
     refused = boardRefusal(verb, kind, problem);
   }
@@ -230,14 +230,18 @@
         // it", "this link: no game can reach its start". A link's or a file's start goes by the engine's answer only:
         // an engine that fails in its check refuses no start, but the board brought does not open either. The notice
         // gives the failure, which counts as a link's or a file's, not as the rules' refusal. A record and a position
-        // alone take any failure as their problem, as Hedge School's checks of them do (check.ts, checkMoves and
-        // checkPosition).
-        const setUp = b?.board.start;
-        let byRules = true;
-        const problem = !b ? null : b.record ? await recordProblem(rules, b.record)
-          : !setUp ? null : b.kind === "position" ? await startProblem(rules, setUp, "it")
-          : await answeredStartProblem(rules, setUp, "its start").catch(e => { byRules = false; return errorText(e); });
-        if (b && problem) refuse(problem, b.kind, byRules);
+        // alone go by the engine's answer too (recordCheck.ts), as on Hedge School: a failure's notice gives
+        // StampDuty's line for it, and counts as `engine`.
+        const setUp = b?.board.start, alone = b?.kind === "record" || b?.kind === "position";
+        let by: "rejected" | "engine" | null = "rejected";
+        const problem = !b ? null
+          : await (b.record ? recordProblem(rules, b.record)
+            : !setUp ? Promise.resolve(null) : answeredStartProblem(rules, setUp, alone ? "it" : "its start"))
+            .catch(e => {
+              by = alone ? "engine" : null;
+              return errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
+            });
+        if (b && problem) refuse(problem, b.kind, by);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept;
@@ -293,13 +297,14 @@
   let importing = $state(false);
   async function importPasted(position: string, pasted: string) {
     if (!pasted.trim()) {
-      const start = setUpStart(position), problem = start ? await checkStart(start) : null;
+      // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
+      const start = setUpStart(position), problem = start ? await checkStart(start).catch(e => e as Error) : null;
       if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
       importAddress(new URLSearchParams({ position: start ?? STANDARD_START, via: "pasted_position" }));
       return;
     }
     const read = readPasted(pasted, position || null);
-    const problem = await checkRecord(read.record, "their start");
+    const problem = await checkRecord(read.record, "their start").catch(e => e as Error);
     if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
     importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
                                         via: position ? "pasted_position" : "pasted_record" }));

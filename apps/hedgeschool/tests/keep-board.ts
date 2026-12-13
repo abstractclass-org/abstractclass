@@ -62,3 +62,23 @@ export async function failFirstDescribe(page: Page, start: string) {
 /** Whether the page on screen failed its request to describe the start (failFirstDescribe). */
 export const trapped = (page: Page) =>
   page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);
+/** Fails the page's first request to describe a game (describe_game), as failFirstDescribe fails a start's describe:
+ *  the check of a record from the usual start sends it first (the sites' record checks). Each page of the tab fails
+ *  its own first such request, and then has `startTrapped` (trapped). */
+export const failFirstGame = (page: Page) => page.addInitScript(failGame);
+/** Fails the page's next request to describe a game (describe_game), from now on, in the page on screen only: a
+ *  check that comes after the page's own start, such as the Import's check of moves on the Analysis board, whose
+ *  board describes its own game as it opens (failFirstGame would fail that one). */
+export const failNextGame = (page: Page) => page.evaluate(failGame);
+function failGame() {
+  const post = Worker.prototype.postMessage;
+  let failed = false;
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+    const m = args[0] as { id?: number; request?: { action?: string } };
+    if (failed || m?.request?.action !== "describe_game") return Reflect.apply(post, this, args);
+    failed = true;
+    (window as { startTrapped?: boolean }).startTrapped = true;
+    const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
+    setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));
+  };
+}

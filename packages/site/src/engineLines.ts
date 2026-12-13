@@ -2,13 +2,14 @@
 // Analysis board's. Each line is in strict Simplified Technical English, in the form of Practice's stop lines (Hedge
 // School's design 24, item 14): what failed, then what the player can do. The error's message is the code's, such as a
 // module's address or "RuntimeError: unreachable", and a player cannot act on it: it goes into the error report only.
+import { EngineFailed, type EngineFault } from "@abstractclass/engine/startCheck.ts";
 
-/** Why the engine failed:
+/** Why the engine failed (@abstractclass/engine's startCheck.ts):
  *  - "unstarted": it did not start. Its manifest, its module or its worker did not load, most often on an old page after
  *    a new deploy, or the network failed. A new load of the page gets the site's files again and starts new workers.
  *  - "error": it failed at a task after its start, such as a search that a WebAssembly trap ended. A new load of the
  *    page starts new workers, and the review goes on from the results that the browser keeps. */
-export type EngineFault = "unstarted" | "error";
+export type { EngineFault };
 
 /** The engine's name where the site gives none of its own (Hedge School's). */
 const THE_ENGINE = "The engine";
@@ -26,3 +27,10 @@ export function engineLine(fault: EngineFault, engine: string = THE_ENGINE): str
 export function unreadLine(game: { refused: boolean; error: string }, what: "game" | "board", engine?: string): string {
   return game.refused ? `The engine could not read this ${what}: ${game.error}` : engineLine("error", engine);
 }
+
+/** A check's error in the site's words: an engine that failed in the check of a record or a position (EngineFailed)
+ *  gets the line for its fault (engineLine) as its message, and keeps the engine's own error as its cause. Each site's
+ *  checks give their failures so, and a page that shows the error's text shows this line, never "refused". Any other
+ *  error comes back as it is. */
+export const inSiteWords = (e: unknown, engine?: string): unknown =>
+  e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine)) : e;

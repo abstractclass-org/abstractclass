@@ -1,11 +1,14 @@
 // Checks a check in a rules worker of its own (inOwnWorker): the worker ends after a check that passes, after one that
-// throws and after a start that throws, a browser that cannot make the worker gets the caller's words, and the manifest
-// that the caller gives is not fetched again. The browser's Worker and fetch are stand-ins here: the worker answers
+// throws and after a start that throws. Only the engine's refusal gets the caller's words: a worker that does not start
+// throws an EngineFailed "unstarted", and any other failure of the check one with "error". The manifest that the caller
+// gives is not fetched again. The browser's Worker and fetch are stand-ins here: the worker answers
 // each request as the engine's worker does (worker.ts), and the CPU module is an empty one. Run: npm test.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { EngineError } from "./channel.ts";
 import type { Artifact, Manifest } from "./client.ts";
 import { inOwnWorker } from "./ownWorker.ts";
+import { EngineFailed } from "./startCheck.ts";
 
 const file = (kind: Artifact["kind"], url: string): Artifact =>
   ({ id: kind, kind, interface: null, released: true, url, sha256: "", bytes: 0, download: 0 });
@@ -45,44 +48,57 @@ beforeEach(() => {
   makes = true;
 });
 
-const failed = (problem: string) => `failed: ${problem}`;
+const refused = (e: EngineError) => `refused: ${e.error}`;
+/** The EngineFailed that a call throws, with its fault and its cause's text. */
+const failure = (fault: EngineFailed["fault"], cause: string) => (e: unknown) => {
+  assert.ok(e instanceof EngineFailed);
+  assert.equal(e.fault, fault);
+  assert.equal(e.message, cause);
+  return true;
+};
 
 test("a check gets the rules of a worker of its own, which ends after it", async () => {
   const answer = await inOwnWorker(async rules => {
     const { reply } = await rules.describe<{ asked: string }>({ position: "a start", moves: [] });
     events.push("checked");
     return reply.asked;
-  }, failed);
+  }, refused);
   assert.equal(answer, "a start");
   assert.deepEqual(events, ["manifest", "start", "checked", "end"]);
 });
 
-test("the worker ends after a check that throws, whose error's text goes to the caller's words", async () => {
-  const answer = await inOwnWorker(async () => { throw new Error("the rules stopped"); }, failed);
-  assert.equal(answer, "failed: the rules stopped");
+test("the engine's refusal gets the caller's words, and the worker ends", async () => {
+  const answer = await inOwnWorker(async () => { throw new EngineError({ id: "1", error: "no such move" }); }, refused);
+  assert.equal(answer, "refused: no such move");
   assert.deepEqual(events, ["manifest", "start", "end"]);
 });
 
-test("the worker ends after a start that throws, and the check does not run", async () => {
+test("a check that fails otherwise throws its failure, with the fault error, and the worker ends", async () => {
+  await assert.rejects(inOwnWorker(async () => { throw new Error("RuntimeError: unreachable"); }, refused),
+                       failure("error", "RuntimeError: unreachable"));
+  assert.deepEqual(events, ["manifest", "start", "end"]);
+});
+
+test("the worker ends after a start that throws, the check does not run, and the failure is unstarted", async () => {
   protocol = "0.5.0";
-  const answer = await inOwnWorker(async () => "checked", failed);
-  assert.equal(answer, "failed: engine protocol 0.5.0: this site speaks 0.6.1");
+  await assert.rejects(inOwnWorker(async () => "checked", refused),
+                       failure("unstarted", "engine protocol 0.5.0: this site speaks 0.6.1"));
   assert.deepEqual(events, ["manifest", "start", "end"]);
 });
 
-test("a browser that cannot make the worker gets an answer in the caller's words, not a throw", async () => {
+test("a browser that cannot make the worker throws an unstarted failure", async () => {
   makes = false;
-  assert.equal(await inOwnWorker(async () => "checked", failed), "failed: this browser makes no Worker");
+  await assert.rejects(inOwnWorker(async () => "checked", refused), failure("unstarted", "this browser makes no Worker"));
   assert.deepEqual(events, ["manifest"]);
 });
 
 test("a manifest that the caller gives is not fetched again", async () => {
-  assert.equal(await inOwnWorker(async () => "checked", failed, MANIFEST), "checked");
+  assert.equal(await inOwnWorker(async () => "checked", refused, MANIFEST), "checked");
   assert.deepEqual(events, ["start", "end"]);
 });
 
-test("a site with no engine files starts no worker, and says so in the caller's words", async () => {
+test("a site with no engine files starts no worker, and its failure is unstarted", async () => {
   served = null;
-  assert.equal(await inOwnWorker(async () => "checked", failed), "failed: this site has no engine files");
+  await assert.rejects(inOwnWorker(async () => "checked", refused), failure("unstarted", "this site has no engine files"));
   assert.deepEqual(events, ["manifest"]);
 });

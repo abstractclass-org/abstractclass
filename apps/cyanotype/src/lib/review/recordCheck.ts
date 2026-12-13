@@ -3,12 +3,15 @@
 // game can reach (the engine's position check, protocol 0.8.0), the engine plays each move of the record
 // (describe_game) from its start, in the engine's form, and each capture mark must be what its move did
 // (checkCaptures). The review checks its game so too, from its analysis's moves. The board editor and a start alone
-// (a link, a file, the Import) take the start's check (startChecked).
+// (a link, a file, the Import) take the start's check (startChecked). Only the engine's answer refuses a record or a
+// position (@abstractclass/engine's startCheck.ts, answered): a failure of the engine throws an EngineFailed, in
+// StampDuty's line for the failure (inSiteWords), which the page shows. It is no refusal of the game.
 import { EngineError, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { positionQuery, unreached, type PositionCheck, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import type { DescribeReply, GamePosition, HexReason } from "#lib/board/described.ts";
 import { PLAYER_NAMES } from "#lib/board/position.ts";
 import { checkCaptures, type Checked } from "#lib/game/check.ts";
@@ -16,6 +19,7 @@ import { moveText } from "#lib/game/notation.ts";
 import { enginePosition, moveTurn, setUpStart } from "#lib/game/position.ts";
 import type { GameRecord } from "#lib/game/record.ts";
 import { illegalMoveProblem } from "@abstractclass/record/check.ts";
+import { ENGINE_NAME } from "#lib/site.ts";
 import { blueprints } from "./blueprints.ts";
 
 /** Every position of a game from its start: the engine's describe_game on the moves, one more position than moves.
@@ -47,9 +51,9 @@ export function engineProblem(e: unknown): string {
  *  reaches, a move that the engine refuses, which the site's words name with its number and turn as the record gives
  *  them (illegalMoveProblem), or a capture mark that the move does not confirm), and each move's capture
  *  mark, from what the engine's rules say that it did. No marks when the engine refuses the start or a move. `what`
- *  names the start in the problem's words (Unreached). */
+ *  names the start in the problem's words (Unreached). An engine that fails throws (failed). */
 export async function recordChecked(rules: Rules, record: GameRecord, what: Unreached = "its start"): Promise<Checked> {
-  try {
+  return shared.answered(async () => {
     const start = setUpStart(record.tags.Position);
     const problem = start ? unreached(await rules.checkOf(start), what) : null;
     if (problem) return { problem, captures: [] };
@@ -64,10 +68,11 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     }
     const did = record.moves.map((m, i) => blueprints.played(m, ps[i], ps[i + 1]).did);
     return checkCaptures(record, did.map(d => ({ captured: Object.keys(d.captured).length, points: d.points })));
-  } catch (e) {
-    return { problem: engineProblem(e), captures: [] };
-  }
+  }, e => ({ problem: engineProblem(e), captures: [] })).catch(failed);
 }
+
+/** Throws an engine's failure in a check (EngineFailed) in StampDuty's line for it (inSiteWords). */
+const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
 
 /** Whether an error is the engine's refusal of a move of the query's moves. */
 const refusesMove = (e: unknown): boolean => e instanceof EngineError && e.field === "moves";
@@ -114,14 +119,15 @@ export const answeredStartProblem = (rules: Rules, start: string, what: Unreache
   shared.answeredStartProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
 
 /** A record's check (recordProblem) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
- *  with no engine files cannot check, so this and the two checks below refuse, where Hedge School's checkMoves lets its
- *  review check the game later. */
+ *  with no engine files cannot check, so this and the two checks below throw that the engine did not start, where
+ *  Hedge School's checkMoves lets its review check the game later. An engine that fails throws (failed). */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<string | null> =>
-  inOwnWorker(r => recordProblem(rulesBy(r), record, what), problem => problem);
+  inOwnWorker(r => recordProblem(rulesBy(r), record, what), errorText).catch(failed);
 /** A record's check with each move's capture mark (recordChecked), in a rules worker of its own: the player's games
  *  keep the record with its marks (game/import.ts). `manifest`: the engine's files, when the caller has them. */
 export const checkRecordMarks = (record: GameRecord, manifest?: Manifest): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(rulesBy(r), record), problem => ({ problem, captures: [] }), manifest);
-/** A set-up start's check (startProblem) in a rules worker of its own. */
+  inOwnWorker(r => recordChecked(rulesBy(r), record), e => ({ problem: errorText(e), captures: [] }), manifest)
+    .catch(failed);
+/** A set-up start's check (answeredStartProblem) in a rules worker of its own. */
 export const checkStart = (start: string): Promise<string | null> =>
-  inOwnWorker(r => startProblem(rulesBy(r), start), problem => problem);
+  inOwnWorker(r => answeredStartProblem(rulesBy(r), start, "it"), errorText).catch(failed);

@@ -3,7 +3,9 @@
 // check, Takumi's protocol 0.8.1), the reserve tags must be the engine's reserve of the size, the engine plays each
 // move of the record (describe_game) from its start, and each flattening mark `*` must be what its move did. The marks
 // `'` and `"` are read and not checked: the reader drops them. A start alone (the lab board's TPS, a link's) takes the
-// start's check (startChecked).
+// start's check (startChecked). Only the engine's answer refuses a record or a position (@abstractclass/engine's
+// startCheck.ts, answered): a failure of the engine throws an EngineFailed, in Takumi's line for the failure
+// (inSiteWords), which the page shows. It is no refusal of the game. Mistak's own refusals stay refusals.
 //
 // The end of the game: when the rules end it, their result counts, as on Hedge School and Cyanotype, and the record's
 // `Result` tag does not refuse the record (Checked.outcome). The shared reader already refuses a `Result` tag that
@@ -13,9 +15,11 @@ import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import type { DescribeReply, GamePosition, Outcome, TakQuery, TakReason } from "#lib/board/described.ts";
 import { moveLabel, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
 import { setUpStart } from "#lib/game/tps.ts";
+import { ENGINE_NAME } from "#lib/site.ts";
 
 /** The engine's rules that the checks use: a page's rules worker, or a test's engine in Node. */
 export interface Rules {
@@ -54,9 +58,9 @@ const refusal = (problem: string): Checked => ({ problem, flattens: [], outcome:
 
 /** A record's check: a start that the engine refuses or that no game reaches, a reserve tag that is not the engine's
  *  reserve, a move that the engine refuses, or a mark `*` on a move that flattens no wall. `what` names the start in
- *  the problem's words (Unreached). */
+ *  the problem's words (Unreached). An engine that fails throws (failed). */
 export async function recordChecked(rules: Rules, record: GameRecord, what: Unreached = "its start"): Promise<Checked> {
-  try {
+  return shared.answered(async () => {
     const tps = startOf(record.tags), start = setUpStart(tps), size = tps.split("/").length;
     const first = await rules.describe(takQuery(start, size, []));
     const problem = start ? unreached(first.check, what) : null;
@@ -69,10 +73,11 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);
     if (wrong >= 0) return refusal(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
-  } catch (e) {
-    return refusal(engineProblem(e, i => moveLabel(record, i)));
-  }
+  }, e => refusal(engineProblem(e, i => moveLabel(record, i)))).catch(failed);
 }
+
+/** Throws an engine's failure in a check (EngineFailed) in Takumi's line for it (inSiteWords). */
+const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
 
 /** The engine's answer on a set-up start: its refusal, or its description with its check. */
 export type StartChecked = shared.StartChecked<DescribeReply>;
@@ -97,14 +102,15 @@ export const answeredStartProblem = (rules: Rules, start: string, what: Unreache
   shared.answeredStartProblem(describeStart(rules, start), engineProblem, what);
 
 /** A record's check (recordChecked) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
- *  with no engine files cannot check, so this and checkStart refuse. */
+ *  with no engine files cannot check, so this and checkStart throw that the engine did not start. An engine that
+ *  fails throws (failed). */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(rulesBy(r), record, what), refusal);
+  inOwnWorker(r => recordChecked(rulesBy(r), record, what), e => refusal(errorText(e))).catch(failed);
 
-/** What is wrong with a set-up start (startProblem) by the rules of a worker of its own: the Analysis board's Import
- *  checks a position before the page loads again with it. */
+/** What is wrong with a set-up start (answeredStartProblem) by the rules of a worker of its own: the Analysis board's
+ *  Import checks a position before the page loads again with it. */
 export const checkStart = (start: string): Promise<string | null> =>
-  inOwnWorker(r => startProblem(rulesBy(r), start, "it"), problem => problem);
+  inOwnWorker(r => answeredStartProblem(rulesBy(r), start, "it"), errorText).catch(failed);
 
 /** The end of a checked game as the page shows it: the rules' result when the rules end the game, else the record's.
  *  `differs` is the record's own result when the rules give another: the page names both. */
