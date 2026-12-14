@@ -201,6 +201,26 @@ test("the Review tab opens an analysis file on the board and a review file in it
   assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file", "failed review_file"]);
 });
 
+/** A file that the browser cannot read: one deleted or moved after the player chose it. */
+const unreadable = () => {
+  const file = new Blob(["{}"]);
+  file.text = () => Promise.reject(new DOMException("The requested file could not be read.", "NotReadableError"));
+  return file;
+};
+
+test("a file that the browser cannot read gives the board's notice and the tab's, and the tab counts it", async () => {
+  const kind = (text: string) => fileKind(text, "test-review", "test-analysis");
+  const never = async () => { throw new Error("no step runs"); };
+  assert.equal(await loadBoardFile(unreadable(), kind, never, () => { throw new Error("no step runs"); }),
+               "The Analysis board cannot load this file: the browser cannot read it. Load the file again.");
+  const failed: string[] = [];
+  assert.deepEqual(await loadReviewTabFile(unreadable(), "Test", kind,
+                                           { open: never, go: never, review: never, failed: s => { failed.push(s); } }),
+                   { text: "Test could not load this file: the browser cannot read it. Load the file again.", help: null });
+  // The tab does not know the file's kind: it counts it as every file that is not an analysis file
+  assert.deepEqual(failed, ["review_file"]);
+});
+
 test("the Analysis board's notice says what it cannot take, and why, as one sentence", () => {
   assert.equal(boardRefusal("open", "record", "move 3 is not legal"),
                "The Analysis board cannot open this record: move 3 is not legal.");

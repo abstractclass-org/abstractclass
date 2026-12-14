@@ -55,6 +55,16 @@ export function fileKind(text: string, review: string, analysis: string): "revie
 export const boardRefusal = (verb: "load" | "open" | "analyze" | "import", what: "file" | "link" | "record" | "position",
                              why: unknown) => `The Analysis board cannot ${verb} this ${what}: ${errorSentence(why)}`;
 
+/** The text of a file that the player chose. The browser cannot read a file deleted or moved after the choice: the read
+ *  then throws an Error in the site's words, which the board's notice and the Review tab's give. */
+async function chosenText(file: Blob): Promise<string> {
+  try {
+    return await file.text();
+  } catch {
+    throw new Error("the browser cannot read it. Load the file again.");
+  }
+}
+
 /** A file loaded on the Analysis board from the New menu (Hedge School's design 21), as both sites' boards load one.
  *  `kind` tells a review file, which the board refuses: it loads in the Review tab. `open` keeps an analysis file's
  *  results, and answers the board's address (each site's openAnalysisFile), or null after a cancel. `go` opens the
@@ -62,8 +72,8 @@ export const boardRefusal = (verb: "load" | "open" | "analyze" | "import", what:
 export async function loadBoardFile(file: Blob, kind: (text: string) => "review" | "analysis" | null,
                                     open: (text: string) => Promise<string | null>,
                                     go: (address: string) => void): Promise<string | null> {
-  const content = await file.text();
   try {
+    const content = await chosenText(file);
     if (kind(content) === "review") throw new Error("this is a review file: load it in the Review tab");
     // A file whose network the board cannot take alone asks first: a cancel keeps the board as it is.
     const address = await open(content);
@@ -97,9 +107,10 @@ export interface TabFileProblem { text: string; help: string | null }
  *  Answers the problem that the tab shows when a step fails (TabFileProblem), else null. */
 export async function loadReviewTabFile(file: Blob, site: string, kind: (text: string) => "review" | "analysis" | null,
                                         steps: ReviewTabSteps): Promise<TabFileProblem | null> {
-  const content = await file.text();
-  const analysis = kind(content) === "analysis";
+  let analysis = false; // a file that the browser cannot read counts as every file that is not an analysis file
   try {
+    const content = await chosenText(file);
+    analysis = kind(content) === "analysis";
     if (analysis) {
       const address = await steps.open(content);
       if (address) await steps.go(address);
