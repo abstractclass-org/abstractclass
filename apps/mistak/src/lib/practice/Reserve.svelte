@@ -6,7 +6,7 @@
   // one number. In the first two plies each player places one of the opponent's flats: the flat is the opponent's,
   // and the wall and the capstone are off. While the bot moves, the pieces keep their colours, so that nothing
   // flickers, and no piece shows as chosen.
-  import { placeable } from "../board/input.ts";
+  import { PIECES, placeable } from "../board/input.ts";
   import type { Reserve } from "../board/described.ts";
   import { pieceShape } from "../board/pieces.ts";
   import { PLAYER_NAMES, type Player } from "../board/position.ts";
@@ -26,7 +26,6 @@
   const NAMES: Record<StoneKind, string> = { flat: "Flat", wall: "Wall", capstone: "Capstone" };
   const opening = $derived(opens(ply));
   const chosen = $derived(on ? input.reserveChosen : null);
-  const PIECES = ["flat", "wall", "capstone"] as const;
   const ownerOf = (piece: StoneKind): Player => (opening && piece === "flat" ? (1 - player) as Player : player);
   const left = (piece: StoneKind) => {
     const reserve = reserves[ownerOf(piece)];

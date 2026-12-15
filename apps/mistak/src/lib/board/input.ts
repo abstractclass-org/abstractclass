@@ -243,7 +243,7 @@ export function choosePiece(state: InputState, legal: Legal, piece: StoneKind): 
 /** The piece that the reserve under Practice's board shows as chosen when the player has chosen none: the piece that a
  *  click on an empty square places (place), so the flat while the player has stones. Null when no piece can be placed,
  *  and while a stack is in hand: the next click then moves the stack. */
-export function defaultPiece(state: InputState, legal: Legal | null): StoneKind | null {
+function defaultPiece(state: InputState, legal: Legal | null): StoneKind | null {
   if (state.begun || !legal) return null;
   return placeable(legal, "flat") ? "flat" : placeable(legal, "capstone") ? "capstone" : null;
 }

@@ -27,10 +27,10 @@ export function turnStatus(input: Omit<InputView, "placed">, mover: Player): str
   if (refused === "opponent") return `${other}'s piece is on top of this stack. You cannot move it.`;
   if (refused === "nothing") return "No move starts on this square.";
   if (opens(rules.position.ply)) return `${Verb} an empty square to place one of ${other}'s flats.`;
-  const placing = chosen ?? (!placeable(legal, "flat") && placeable(legal, "capstone") ? "capstone" : "flat");
   if (chosen) {
-    return `${Verb} an empty square to place a ${placing}. ` + (chosen === "flat" && placeable(legal, "wall")
+    return `${Verb} an empty square to place a ${chosen}. ` + (chosen === "flat" && placeable(legal, "wall")
       ? `For a wall, ${verb} the chosen flat again.` : `To put it back, ${verb} outside the board.`);
   }
+  const placing = !placeable(legal, "flat") && placeable(legal, "capstone") ? "capstone" : "flat";
   return `${Verb} an empty square to place a ${placing}, or a stack that you control to move it.`;
 }

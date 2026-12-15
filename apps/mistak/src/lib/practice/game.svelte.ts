@@ -13,10 +13,10 @@ import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts
 import { gtpColor } from "@abstractclass/practice/practice.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { withKomi, type Player } from "@abstractclass/analysis/game.ts";
+import { NotKept } from "@abstractclass/analysis/games.ts";
 import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition } from "../board/described.ts";
 import type { InputRules } from "../board/input.ts";
 import { parseRecord } from "../game/record.ts";
-import { NotKept } from "@abstractclass/analysis/games.ts";
 import { keepGame } from "../game/store.ts";
 import { rulesBy, startProblem, takQuery } from "../review/recordCheck.ts";
 import { positionOf, type Position } from "../review/tak.ts";
@@ -28,6 +28,11 @@ import { botCommands, keptGame, playedOf, practiceRecord, resignedResult, startO
 function queryOf(k: KeptPractice) {
   const { setUp, size } = startOfGame(k);
   return takQuery(setUp, size, k.moves, k.komi);
+}
+
+/** The engine's positions of a kept game's moves, from its start. */
+async function describedOf(k: KeptPractice, rulesWorker: EngineWorker): Promise<GamePosition[]> {
+  return (await rulesWorker.describeGame<GamePosition>(queryOf(k))).reply.positions;
 }
 
 /** A game of Tak against Takumi: the practice's flow with the engine's positions and moves, each of the bot's moves
@@ -48,7 +53,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   protected keep(k: KeptPractice | null) { keptGame.keep(k); }
 
   /** A position from the rules, with the game's komi in Black's score (Hedge School's design 24). */
-  private positionOf(fields: GamePosition): Position { return withKomi(positionOf(fields), this.kept.komi ?? 0); }
+  private withGameKomi(fields: GamePosition): Position { return withKomi(positionOf(fields), this.kept.komi ?? 0); }
 
   /** The set-up start's check by the engine's rules, in the words of the card's notice (recordCheck.ts). */
   protected startProblem(start: string) { return startProblem(rulesBy(this.rulesWorker), start, "its start"); }
@@ -58,7 +63,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   protected async prepare() {
     const { setUp, size } = startOfGame(this.kept), { moves } = this.kept;
     await this.setUpBot(botCommands(this.kept.bot, size, this.kept.komi));
-    const described = await this.byRules();
+    const described = await describedOf(this.kept, this.rulesWorker);
     if (setUp) {
       await this.bot.command(`tak-set-position ${setUp}`);
       for (const [i, move] of moves.entries())
@@ -67,17 +72,12 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
     this.show(described);
   }
 
-  protected async fromRules() { this.show(await this.byRules()); }
-
-  /** The engine's positions of the moves kept, from the game's start. */
-  private async byRules(): Promise<GamePosition[]> {
-    return (await this.rulesWorker.describeGame<GamePosition>(queryOf(this.kept))).reply.positions;
-  }
+  protected async fromRules() { this.show(await describedOf(this.kept, this.rulesWorker)); }
 
   /** The game's positions and moves played, from the engine's positions of the moves kept. */
   private show(described: GamePosition[]) {
     this.described = described;
-    this.positions = described.map(f => this.positionOf(f));
+    this.positions = described.map(f => this.withGameKomi(f));
     this.played = this.kept.moves.map((m, i) => playedOf(m, described[i], described[i + 1]));
   }
 
@@ -109,11 +109,11 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   protected async add(name: string) {
     const from = this.kept.moves.length;
     this.kept.moves.push(name);
-    keptGame.keep(this.kept);
+    this.keep(this.kept);
     const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(queryOf(this.kept), from)).reply.positions;
     this.described = [...this.described, after];
     this.played = [...this.played, playedOf(name, before, after)];
-    this.positions = [...this.positions, this.positionOf(after)];
+    this.positions = [...this.positions, this.withGameKomi(after)];
   }
 
   /** The player's legal moves on the latest position. */
@@ -154,7 +154,7 @@ export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWork
   if (!kept.moves.length) return null;
   let described: GamePosition[];
   try {
-    described = (await rulesWorker.describeGame<GamePosition>(queryOf(kept))).reply.positions;
+    described = await describedOf(kept, rulesWorker);
   } catch {
     return null;
   }
