@@ -118,3 +118,9 @@
   --shape-white-hollow: var(--piece-white);
   --shape-black-hollow: var(--piece-black-line);
 }
+
+/* The board's colour as Tailwind's colour (`bg-board`), as on both sites: the shared parts fill the board's box with it
+   (packages/review's ReviewView, packages/practice's PracticeFrame). */
+@theme inline {
+  --color-board: var(--board-bg);
+}
