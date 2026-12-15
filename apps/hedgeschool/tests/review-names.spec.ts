@@ -1,0 +1,249 @@
+// The name slot of the candidates table (ReviewView.svelte, measureNames, `--name-em`; design 06, item 12) through a
+// review whose results come one at a time, on Hedge School and Mistak (Cyanotype's names are glyphs, which fitNames
+// measures). The review's searches are answered from the stored results of the test game (replay-results.ts), so
+// nothing searches. A page script sees each probe of measureNames (a hidden column of spans in the table's box) with a
+// MutationObserver, and keeps its names.
+// - Each probe holds only names that the view has not measured since its last full measure, so a result with only
+//   known names makes no probe. After each probe the page script makes a full measure, as a font's load does (a
+//   `loadingdone` event): the names that it holds were all measured before, and nameEm before it is the widest of
+//   every name, measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name.
+// - With the review done: a measure with only known names (the box shown again) makes no probe, and a font's load and a
+//   zoom (devicePixelRatio) make the view measure every name again.
+// A full measure (a font's load, the fonts' `ready`, a new font or size of the table, a zoom) starts the names that the
+// view knows again. Run it in the system's font and in CI's (HS_TEST_FONTS, page-log.ts). MISTAK_NAMES_GAME=<a PTN
+// file>,<its results as the measure script's capture case keeps them> adds a case: a review of that game of Mistak's.
+// Run: npx playwright test tests/review-names.spec.ts --project=chromium, with BASE_URL and MISTAK_BASE_URL.
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "./page-log.ts";
+import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { ENGINE_KEY } from "../src/lib/keys.ts";
+import { edgeName } from "../src/lib/engine/notation.ts";
+import { ENGINE_KEY as TAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { LITE } from "./cyanotype-review.ts";
+import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, readMistakReview } from "./mistak-review.ts";
+import { ownResults, replay, replies, type Names } from "./replay-results.ts";
+import { FIXTURE } from "./win-review.ts";
+
+interface Game { record: string; results: [string, unknown][] }
+/** A site's game: its label, and its record and results, read when a case runs (Mistak's need its repository). */
+interface Games { label: string; load: () => Game }
+interface Site { name: string; url: (path: string) => string; engineKey: string; names: Names; games: Games[] }
+
+const hedgeGame = (): Game => {
+  const file = JSON.parse(readFileSync(FIXTURE, "utf8"));
+  return { record: file.record, results: ownResults(file.analyses) };
+};
+const more = process.env.MISTAK_NAMES_GAME?.split(",");
+const takGames: Games[] = [
+  { label: "the 5x5 test game", load: () => ({ record: readFileSync(TEST_GAME, "utf8"),
+    results: ownResults(readMistakReview().analyses as [string, unknown][]) }) },
+  ...(more ? [{ label: more[0], load: () => ({ record: readFileSync(more[0], "utf8"),
+    results: ownResults(JSON.parse(readFileSync(more[1], "utf8"))) }) }] : []),
+];
+const SITES: Site[] = [
+  { name: "Hedge School", url: path => path, engineKey: ENGINE_KEY, names: { moveName: edgeName, view: false },
+    games: [{ label: "the test game", load: hedgeGame }] },
+  { name: "Mistak", url: atMistak, engineKey: TAK_ENGINE_KEY, names: { moveName: (m: string) => m, view: false },
+    games: takGames },
+];
+
+/** A probe that the page script saw: its names, the screen's pixels, and what made it (`new`: a result or the box's
+ *  width; `full`: a font's load, the script's own or the page's, or a new key). Its key is the view's: the table's
+ *  font and size, and the screen's pixels (devicePixelRatio, which a zoom changes). The review's first probe, before
+ *  any result, holds one empty name: the review has no name yet. */
+interface Probe { names: string[]; key: string; kind: "new" | "full" }
+/** A full measure after a probe: nameEm before it, the widest of every name measured in the page, the number of names
+ *  that the view measured, and those of them that no probe had measured before. */
+interface Check { before: number; fresh: number; names: number; missing: string[] }
+interface Watch { probes: Probe[]; checks: Check[]; problems: string[]; auto: boolean; check: () => Check | null }
+declare global { interface Window { __names?: Watch } }
+
+/** In the page (an init script): sees each probe of measureNames, and with `auto` makes a full measure after each
+ *  probe of new names. `problems`: each probe of new names that holds a name that the view had measured. */
+function watchNames(auto: boolean) {
+  const HIDDEN = "position: absolute; visibility: hidden; white-space: pre; display: flex; flex-direction: column; "
+    + "align-items: start";
+  const all = new Set<string>(); // every name that a probe measured
+  let known = new Set<string>(), box: Element | null = null, font = false, checking = false, queued = false;
+  const w: Watch = window.__names = { probes: [], checks: [], problems: [], auto, check: () => null };
+  const take = (records: MutationRecord[], kindOf: Probe["kind"]) => {
+    for (const r of records) for (const node of r.addedNodes) {
+      const div = node instanceof HTMLDivElement ? node : null;
+      if (!div || div.style.visibility !== "hidden" || div.style.flexDirection !== "column") continue;
+      box = r.target as Element;
+      let kind = kindOf;
+      const names = [...div.children].map(span => span.textContent ?? "");
+      // A new font or size of the table, or a zoom (new pixels), makes the view measure every name again
+      const table = box.querySelector("table"), style = table && getComputedStyle(table);
+      const key = `${style?.fontFamily} ${style?.fontSize} ${devicePixelRatio}`;
+      if (w.probes.length && w.probes.at(-1)!.key !== key) kind = "full";
+      w.probes.push({ names, key, kind });
+      if (kind === "full") known = new Set(names);
+      else {
+        const again = names.filter(n => known.has(n));
+        if (!names.length || again.length)
+          w.problems.push(`probe ${w.probes.length} (${key}): ${names.length} names, measured before: `
+            + JSON.stringify(again));
+        names.forEach(n => known.add(n));
+      }
+      names.forEach(n => all.add(n));
+      if (kind === "new" && w.auto && !queued) { queued = true; setTimeout(() => { queued = false; w.check(); }); }
+    }
+  };
+  const seen = new MutationObserver(records => take(records, font ? "full" : "new"));
+  seen.observe(document, { childList: true, subtree: true });
+  // A font's load in the page (`loadingdone`, or `ready`, which the view also takes): its full measure comes in the
+  // same task, before the observer's next call. This script runs before the view, so its listener runs before the
+  // view's. `ready` is often resolved when the view takes it: each promise that the view gets from it marks the load
+  // first, in the view's own chain.
+  const fontLoad = () => {
+    if (checking) return;
+    take(seen.takeRecords(), "new");
+    font = true;
+    setTimeout(() => { font = false; });
+  };
+  document.fonts.addEventListener("loadingdone", fontLoad);
+  const ready = Object.getOwnPropertyDescriptor(FontFaceSet.prototype, "ready")!.get!;
+  Object.defineProperty(document.fonts, "ready", {
+    get() { return (ready.call(this) as Promise<FontFaceSet>).then(fonts => { fontLoad(); return fonts; }); },
+  });
+  w.check = () => {
+    const table = box?.querySelector("table");
+    if (!box || !table) return null;
+    const before = parseFloat(table.style.getPropertyValue("--name-em")) || 0;
+    take(seen.takeRecords(), "new");
+    const from = w.probes.length, measured = new Set(all);
+    checking = true;
+    document.fonts.dispatchEvent(new Event("loadingdone"));
+    checking = false;
+    take(seen.takeRecords(), "full");
+    const names = w.probes.slice(from).flatMap(p => p.names);
+    const missing = names.filter(n => !measured.has(n));
+    // Every name, measured again as the view measures it: each in a span of its own, in the rows' two weights
+    const probe = document.createElement("div");
+    probe.style.cssText = HIDDEN;
+    const spans = [...all].map(text => Object.assign(document.createElement("span"), { textContent: text }));
+    probe.append(...spans);
+    box.append(probe);
+    const widest = Math.max(0, ...[400, 600].flatMap(weight => {
+      probe.style.fontWeight = String(weight);
+      return spans.map(span => span.getBoundingClientRect().width);
+    }));
+    probe.remove();
+    seen.takeRecords();
+    const fresh = Math.ceil(100 * widest / parseFloat(getComputedStyle(table).fontSize)) / 100;
+    const c = { before, fresh, names: names.length, missing };
+    w.checks.push(c);
+    return c;
+  };
+}
+
+/** Opens the site's review of `game` in a new page, its searches answered from the game's results each `pace` ms. */
+async function review(page: Page, site: Site, game: Game, pace: number, auto: boolean) {
+  await page.goto(site.url("/about"));
+  await page.evaluate(([key, settings]) => localStorage.setItem(key, settings),
+    [site.engineKey, JSON.stringify({ ...LITE, on: true, workers: 2 })]);
+  const stored = { version: 1, id: "names", record: game.record, added: new Date(1.79e12).toISOString() };
+  // A new page has no database yet: the open makes it, with the site's stores, as putResults does.
+  await page.evaluate(([name, stores, store, g]) => new Promise<void>((resolve, reject) => {
+    const o = indexedDB.open(name);
+    o.onupgradeneeded = () => { for (const s of stores) o.result.createObjectStore(s); };
+    o.onerror = () => reject(o.error);
+    o.onsuccess = () => {
+      try {
+        const tx = o.result.transaction(store, "readwrite");
+        tx.objectStore(store).put(g, g.id);
+        tx.oncomplete = () => { o.result.close(); resolve(); };
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      } catch (e) { reject(e); }
+    };
+  }), [NAME, Object.values(STORES), STORES.games, stored] as const);
+  await page.addInitScript(replay, { table: replies(game.results, site.names), pace });
+  await page.addInitScript(watchNames, auto);
+  await page.goto(site.url("/review#game=names"));
+  await page.getByText(/^Review done/).waitFor({ timeout: 5 * 60_000 });
+}
+
+const watched = (page: Page) => page.evaluate(() => {
+  const { probes, checks, problems } = window.__names!;
+  return { probes, checks, problems, answers: window.__cost?.answers ?? 0, unknown: window.__cost?.unknown ?? 0 };
+});
+const frames = (page: Page) =>
+  page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+test.describe.configure({ timeout: 10 * 60_000 });
+
+for (const site of SITES)
+  for (const game of site.games)
+    test(`${site.name}'s name slot through a review of ${game.label}: each name measured once, nameEm the widest`,
+      async ({ page }) => {
+        test.skip(site.name === "Mistak" && !MISTAK, NO_MISTAK);
+        await page.setViewportSize({ width: 1376, height: 952 });
+        await review(page, site, game.load(), 20, true);
+        await frames(page);
+        await page.evaluate(() => window.__names!.check());
+        const w = await watched(page);
+        const found: string[] = [...w.problems];
+        w.checks.forEach((c, i) => {
+          if (c.missing.length)
+            found.push(`check ${i}: names that no probe measured before: ${c.missing.join(", ")}`);
+          if (Math.abs(c.before - c.fresh) > 0.001)
+            found.push(`check ${i}: nameEm ${c.before}, the widest name ${c.fresh}`);
+        });
+        const own = w.probes.filter(p => p.kind === "new");
+        const most = Math.max(...w.checks.map(c => c.names)), newNames = own.reduce((n, p) => n + p.names.length, 0);
+        test.info().annotations.push({ type: "measured", description: `${site.name}, ${game.label}: `
+          + `${w.answers} answers (${w.unknown} with no stored result), ${own.length} probes of new names `
+          + `(${newNames} names), ${w.checks.length} full measures of up to ${most} names, `
+          + `nameEm ${[...new Set(w.checks.map(c => c.before))].join(", ")}, `
+          + `the probes' keys: ${JSON.stringify([...new Set(w.probes.map(p => p.key))])}` });
+        expect(w.checks.length, "the full measures").toBeGreaterThan(2);
+        expect(own.length, "the probes of new names, fewer than the answers").toBeLessThan(w.answers);
+        // A new name grows the slot: nameEm takes more than one width (each the widest name then, as the checks show).
+        // The first check can hold 0: the review's first probe has only an empty name.
+        const ems = [...new Set(w.checks.map(c => c.before).filter(em => em > 0))];
+        expect(ems.length, `the slot's widths: ${ems.join(", ")}`).toBeGreaterThan(1);
+        expect(found).toEqual([]);
+      });
+
+for (const site of SITES)
+  test(`${site.name}'s name slot after a review: known names make no probe, a font's load and a zoom measure all`,
+    async ({ page }) => {
+      test.skip(site.name === "Mistak" && !MISTAK, NO_MISTAK);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await review(page, site, site.games[0].load(), 5, false);
+      const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+      const showAgain = async () => {
+        await tab("Report").click();
+        await frames(page);
+        await tab("Analysis").click();
+        await frames(page);
+      };
+      await tab("Analysis").click();
+      await frames(page);
+      const count = async () => (await watched(page)).probes.length;
+      const first = await count();
+      expect(first, "the probes once the table shows").toBeGreaterThan(0);
+      // The box gets its width again: measureNames runs, and every name is known
+      await showAgain();
+      expect(await count(), "the probes after the box is shown again").toBe(first);
+      // A font's load: every name again
+      await page.evaluate(() => document.fonts.dispatchEvent(new Event("loadingdone")));
+      await frames(page);
+      const font = (await watched(page)).probes.slice(first);
+      expect(font.map(p => p.kind), "the probes of a font's load").toEqual(["full"]);
+      const every = new Set(font[0].names);
+      const shown = await page.locator("table [data-name]").evaluateAll(els => els.map(el => el.textContent ?? ""));
+      expect(shown.filter(n => !every.has(n)), "the table's names that the font's measure left out").toEqual([]);
+      // A zoom: the next measure takes every name again, at the new pixels
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setDeviceMetricsOverride",
+                     { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+      await showAgain();
+      const zoomed = (await watched(page)).probes.slice(first + 1);
+      expect(zoomed.map(p => [p.kind, p.key.endsWith(" 2")]), "the probes after the zoom").toEqual([["full", true]]);
+      expect(new Set(zoomed[0].names), "the names that the zoom's measure took").toEqual(every);
+      await showAgain();
+      expect(await count(), "the probes when the box is shown again at the new pixels").toBe(first + 2);
+      expect((await watched(page)).problems, "the probes' problems").toEqual([]);
+    });
