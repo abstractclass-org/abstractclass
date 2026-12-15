@@ -62,7 +62,7 @@
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>
       {#if second.text}
-        <span class={TEXT_BREAKS} title={second.title}>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
+        <span class={TEXT_BREAKS} title={second.title} data-card-text>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
           class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}>{fmtScore(part)}</strong>{:else}{part}{/if}{/each}</span>
       {:else}
         <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
