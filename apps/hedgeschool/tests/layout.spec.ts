@@ -797,14 +797,36 @@ test("layout of a practice game on Cyanotype", async ({ page }) => {
 });
 
 // Mistak's Practice (its design 34, "Practice against Takumi"), when MISTAK_BASE_URL gives its preview: the settings card,
-// with the board's size, and a game in progress, the player to move with a wall chosen. The game's own rules: the status
-// line shows its whole text, the reserve stays directly under the board, at least 44 pixels high, and its row cuts no
-// piece's number.
+// with the board's size, and a game in progress, the player to move with a wall chosen. The card's own rule: each of its
+// controls stays inside its border and shows its whole text, in the sweep and at 320 pixels on each size (the test
+// network's name, "takumi-test-b4c256h4-s0-d0 (4.5 MB)", once kept the card's column wider than the card at 320). The
+// game's own rules: the status line shows its whole text, the reserve stays directly under the board, at least 44 pixels
+// high, and its row cuts no piece's number.
+const insideCard: OwnRules = p => p.evaluate(() => {
+  const card = [...document.querySelectorAll("section")].find(s => s.querySelector("h1")?.textContent === "Practice against bot");
+  if (!card) return [];
+  const box = card.getBoundingClientRect(), style = getComputedStyle(card), out: string[] = [];
+  const left = box.left + parseFloat(style.borderLeftWidth), right = box.right - parseFloat(style.borderRightWidth);
+  for (const c of card.querySelectorAll<HTMLElement>("input, button")) {
+    const r = c.getBoundingClientRect(), name = c.getAttribute("aria-label") ?? c.textContent?.trim() ?? c.id;
+    if (r.width && (r.left < left - 1 || r.right > right + 1))
+      out.push(`${name} runs ${Math.round(Math.max(left - r.left, r.right - right))} pixels past the card's border`);
+    else if (c.scrollWidth > c.clientWidth + 1) out.push(`${name} cuts its text (${c.scrollWidth} in ${c.clientWidth})`);
+  }
+  return out;
+});
+
 test("layout of Mistak's /practice", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await page.goto(new URL("/practice", MISTAK).href);
   await expect(page.getByRole("button", { name: "Play as White" }).or(page.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
-  expect(await sweep(page, "Mistak's /practice")).toBe("");
+  expect(await sweep(page, "Mistak's /practice", insideCard)).toBe("");
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const size of ["6x6", "5x5"]) {
+    await page.getByRole("radio", { name: size }).click();
+    await settle(page);
+    expect(await insideCard(page), `320 pixels, ${size}`).toEqual([]);
+  }
 });
 
 test("layout of a practice game on Mistak", async ({ page }) => {

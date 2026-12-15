@@ -40,8 +40,10 @@
   const range = (n: number) => n.toLocaleString("en");
 </script>
 
+<!-- The card's one column is as wide as the card, so that a setting's text longer than a line (a network's name) wraps,
+     and no setting runs past the card. -->
 <main class="flex justify-center my-6 px-4">
-  <section class="w-full max-w-[34rem] grid gap-1 bg-panel border border-line rounded-lg px-5 pt-5 pb-6">
+  <section class="w-full max-w-[34rem] grid grid-cols-1 gap-1 bg-panel border border-line rounded-lg px-5 pt-5 pb-6">
     <h1 class="text-2xl font-bold">Practice against bot</h1>
     <p class="mb-2 text-sm text-muted">{@render intro()}</p>
     {@render notes?.()}
