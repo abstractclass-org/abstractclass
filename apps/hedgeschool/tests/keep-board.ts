@@ -44,38 +44,32 @@ export const boardMoves = (page: Page) => page.locator("button.mv[data-path]");
  *  (@abstractclass/engine/channel.ts, its "error" reply): the engine says nothing about the start, and its worker goes
  *  on. `start` is in the engine's form, as the site's check sends it. Each page of the tab fails its own first such
  *  request, and then has `startTrapped` (trapped). */
-export async function failFirstDescribe(page: Page, start: string) {
-  await page.addInitScript(start => {
-    const post = Worker.prototype.postMessage;
-    let failed = false;
-    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-      const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
-      if (failed || m?.request?.action !== "describe" || m.request.position !== start || m.request.moves?.length)
-        return Reflect.apply(post, this, args);
-      failed = true;
-      (window as { startTrapped?: boolean }).startTrapped = true;
-      const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
-      setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));
-    };
-  }, start);
-}
-/** Whether the page on screen failed its request to describe the start (failFirstDescribe). */
+export const failFirstDescribe = (page: Page, start: string) =>
+  page.addInitScript(failFirst, { action: "describe", start });
+/** Whether the page on screen failed the request of its last trap (failFirstDescribe, failFirstGame, failNextGame). */
 export const trapped = (page: Page) =>
   page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);
 /** Fails the page's first request to describe a game (describe_game), as failFirstDescribe fails a start's describe:
  *  the check of a record from the usual start sends it first (the sites' record checks). Each page of the tab fails
  *  its own first such request, and then has `startTrapped` (trapped). */
-export const failFirstGame = (page: Page) => page.addInitScript(failGame);
+export const failFirstGame = (page: Page) => page.addInitScript(failFirst, { action: "describe_game" });
 /** Fails the page's next request to describe a game (describe_game), from now on, in the page on screen only: a
  *  check that comes after the page's own start, such as the Import's check of moves on the Analysis board, whose
- *  board describes its own game as it opens (failFirstGame would fail that one). */
-export const failNextGame = (page: Page) => page.evaluate(failGame);
-function failGame() {
+ *  board describes its own game as it opens (failFirstGame would fail that one). `startTrapped` starts again, so that
+ *  trapped tells of this trap, not of an earlier one. */
+export const failNextGame = (page: Page) => page.evaluate(failFirst, { action: "describe_game" });
+/** In the page: fails the first request of `action` to a worker from now on (for a `start`, only a describe of that
+ *  start with no moves), with the engine's "error" reply. `startTrapped` is false until then, and true after. It runs
+ *  in the page, so it uses nothing from this module. */
+function failFirst({ action, start }: { action: string; start?: string }) {
   const post = Worker.prototype.postMessage;
   let failed = false;
+  (window as { startTrapped?: boolean }).startTrapped = false;
   Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-    const m = args[0] as { id?: number; request?: { action?: string } };
-    if (failed || m?.request?.action !== "describe_game") return Reflect.apply(post, this, args);
+    const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
+    const r = m?.request;
+    if (failed || r?.action !== action || (start !== undefined && (r.position !== start || r.moves?.length)))
+      return Reflect.apply(post, this, args);
     failed = true;
     (window as { startTrapped?: boolean }).startTrapped = true;
     const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };

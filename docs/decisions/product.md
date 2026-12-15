@@ -14597,12 +14597,18 @@ as they were.
   tags that are not the engine's reserve of the size, a move that the engine refuses, and a mark `*` on a move that
   flattens no wall. A file of a review or a kept practice game is out of the change: the file shows the failure line,
   and still counts `load_failed` as before.
+- **Practice:** Cyanotype's Practice checks a record or a start that the Analysis board's Play brings, on the page's
+  own rules worker (`recordProblem` and `answeredStartProblem`). An engine that fails in that check now stops the page,
+  as any failure of the page's engine does: the page shows "StampDuty did not start. Load the page again.", and sends
+  `engine_error` with the kind `practice` and the error's report. Before, the page took the failure as its refusal of
+  the start, and went on.
 - **The tests:** `apps/hedgeschool/tests/check-failure.spec.ts`, `cyanotype-check-failure.spec.ts` and
-  `mistak-check-failure.spec.ts`, five cases on each site. A link to the board with a position, and one with a record,
-  the Import dialog, the import page and the Review tab's form each meet an engine whose first check traps
-  (`failFirstGame` and `failFirstDescribe` in `tests/keep-board.ts`). Each case checks the failure's words, and the
-  count `engine` where the page counts. Mistak's file has a case for each of its own refusals beside them, on the board
-  and in the Review tab's form, each with its words and the count `rejected`.
+  `mistak-check-failure.spec.ts`, five cases on each site, and a sixth on Cyanotype for Practice's record brought. A
+  link to the board with a position, and one with a record, the Import dialog, the import page and the Review tab's
+  form each meet an engine whose first check traps (`failFirstGame` and `failFirstDescribe` in `tests/keep-board.ts`).
+  Each case checks the failure's words, and the count `engine` where the page counts. Mistak's file has a case for each
+  of its own refusals beside them, on the board and in the Review tab's form, each with its words and the count
+  `rejected`.
 
 On dev's builds the 15 cases of a failure failed, each on dev's words, for example "Hedge School could not import the
 game: The engine refused the game: RuntimeError: unreachable" and "Mistak cannot open this game: RuntimeError:

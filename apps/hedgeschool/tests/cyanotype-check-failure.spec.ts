@@ -4,7 +4,9 @@
 // (`rejected`). On the Analysis board the board kept here opens in its place. The failure is the engine module's
 // "error" reply, as a trap of the module gives it (keep-board.ts): to the position's describe, or to the record's
 // describe_game. The board's engine is off. The start is StampDuty's own (the lab's games,
-// apps/cyanotype/src/lib/board/fixtures.json). The Import's dialog counts no event, for a refusal as for a failure. The
+// apps/cyanotype/src/lib/board/fixtures.json). The Import's dialog counts no event, for a refusal as for a failure.
+// Practice checks a record brought on its own rules worker: a failure there stops the page with the line for an engine
+// that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). The
 // cases run on check:all's build of Cyanotype, which has a made-up PostHog key (cyanotype-events.spec.ts). They skip,
 // with a message, when the preview has no engine files. Run:
 // npx playwright test tests/cyanotype-check-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
@@ -105,4 +107,15 @@ test("the Review tab's paste that the engine fails to check: StampDuty's line, a
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+});
+
+test("Practice's record brought that the engine fails to check: the page stops as for any failure of its engine", async ({ page }) => {
+  // Before, the page took the failure as its refusal: "Practice cannot start from this record: RuntimeError: unreachable."
+  await failFirstGame(page);
+  await page.goto(at(`/practice#${new URLSearchParams({ record: RECORD })}`));
+  await expect(page.getByRole("alert")).toHaveText("StampDuty did not start. Load the page again.", { timeout: 120_000 });
+  expect(await trapped(page)).toBe(true);
+  await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
+                    { timeout: 30_000 }).toEqual(["practice"]);
+  expect(await importFailed(page)).toEqual([]);
 });

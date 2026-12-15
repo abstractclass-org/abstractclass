@@ -13,19 +13,26 @@ import { answered, EngineFailed } from "./startCheck.ts";
  *  loads the manifest itself, and gives it. */
 export async function inOwnWorker<T>(check: (rules: EngineWorker) => Promise<T>, refusal: (e: EngineError) => T,
                                      given?: Manifest): Promise<T> {
+  const rules = await started(given);
+  try {
+    return await answered(() => check(rules), refusal);
+  } finally {
+    rules.terminate();
+  }
+}
+
+/** A rules worker of its own, started on `given` or on the site's engine files. A worker that does not start ends, and
+ *  its failure throws as an EngineFailed with the fault "unstarted" (a site with no engine files too). */
+async function started(given?: Manifest): Promise<EngineWorker> {
   let rules: EngineWorker | null = null;
   try {
-    try {
-      const manifest = given ?? await loadManifest();
-      if (!manifest) throw new Error("this site has no engine files");
-      rules = new EngineWorker();
-      await rules.init(manifest);
-    } catch (e) {
-      throw new EngineFailed("unstarted", e);
-    }
-    const started = rules;
-    return await answered(() => check(started), refusal);
-  } finally {
+    const manifest = given ?? await loadManifest();
+    if (!manifest) throw new Error("this site has no engine files");
+    rules = new EngineWorker();
+    await rules.init(manifest);
+    return rules;
+  } catch (e) {
     rules?.terminate();
+    throw new EngineFailed("unstarted", e);
   }
 }

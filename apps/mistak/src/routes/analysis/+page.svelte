@@ -238,14 +238,14 @@
         // alone go by the engine's answer too (recordCheck.ts), as on Hedge School: a failure's notice gives Takumi's
         // line for it, and counts as `engine`.
         const setUp = setUpStart(b?.board.start), alone = b?.kind === "record" || b?.kind === "position";
-        let by: "rejected" | "engine" | null = "rejected";
-        const problem = !b ? null
-          : await (b.record ? recordChecked(rules, b.record).then(c => c.problem)
-            : !setUp ? Promise.resolve(null) : answeredStartProblem(rules, setUp, alone ? "it" : "its start"))
-            .catch(e => {
-              by = alone ? "engine" : null;
-              return errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
-            });
+        let problem: string | null = null, by: "rejected" | "engine" | null = "rejected";
+        try {
+          problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
+            : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
+        } catch (e) {
+          problem = errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
+          by = alone ? "engine" : null;
+        }
         if (b && problem) refuse(problem, b.kind, by);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);

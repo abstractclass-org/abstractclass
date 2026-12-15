@@ -233,14 +233,14 @@
         // alone go by the engine's answer too (recordCheck.ts), as on Hedge School: a failure's notice gives
         // StampDuty's line for it, and counts as `engine`.
         const setUp = b?.board.start, alone = b?.kind === "record" || b?.kind === "position";
-        let by: "rejected" | "engine" | null = "rejected";
-        const problem = !b ? null
-          : await (b.record ? recordProblem(rules, b.record)
-            : !setUp ? Promise.resolve(null) : answeredStartProblem(rules, setUp, alone ? "it" : "its start"))
-            .catch(e => {
-              by = alone ? "engine" : null;
-              return errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
-            });
+        let problem: string | null = null, by: "rejected" | "engine" | null = "rejected";
+        try {
+          problem = !b ? null : b.record ? await recordProblem(rules, b.record)
+            : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
+        } catch (e) {
+          problem = errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
+          by = alone ? "engine" : null;
+        }
         if (b && problem) refuse(problem, b.kind, by);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
         notice = openingNotice(!!brought);
@@ -298,13 +298,13 @@
   async function importPasted(position: string, pasted: string) {
     if (!pasted.trim()) {
       // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
-      const start = setUpStart(position), problem = start ? await checkStart(start).catch(e => e as Error) : null;
+      const start = setUpStart(position), problem = start ? await checkStart(start).catch(errorText) : null;
       if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
       importAddress(new URLSearchParams({ position: start ?? STANDARD_START, via: "pasted_position" }));
       return;
     }
     const read = readPasted(pasted, position || null);
-    const problem = await checkRecord(read.record, "their start").catch(e => e as Error);
+    const problem = await checkRecord(read.record, "their start").catch(errorText);
     if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
     importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
                                         via: position ? "pasted_position" : "pasted_record" }));
