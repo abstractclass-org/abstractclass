@@ -54,12 +54,12 @@ import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { SourceMap } from "node:module";
-import { readAnalysisKey } from "@abstractclass/analysis/cache.ts";
 import { STORES, NAME } from "@abstractclass/storage/db.ts";
 import config from "../../../hedgeschool/playwright.config.ts";
 import { CYANOTYPE, LITE, STORED, WHOLE_STORED, keptResults, putResults, readStored, testRecord }
   from "../../../hedgeschool/tests/cyanotype-review.ts";
 import { earlierReview, loadReviewFile } from "../../../hedgeschool/tests/review-file.ts";
+import { ownResults, replay, replies as repliesOf } from "../../../hedgeschool/tests/replay-results.ts";
 import { moveName } from "../../src/lib/game/notation.ts";
 import { DISPLAY_KEY, ENGINE_KEY } from "../../src/lib/site.ts";
 import { edgeName } from "../../../hedgeschool/src/lib/engine/notation.ts";
@@ -77,7 +77,6 @@ const RUN_DIR = option("out", ".");
 
 // Each site: its preview, its keys of the settings, its moves' names, whether its ownership ends with the map's
 // place (Cyanotype's hex view), and its games with their results.
-const ownResults = analyses => analyses.filter(([k]) => !readAnalysisKey(k).map);
 const RESULTS = option("results", "");
 /** Cyanotype's two games. WHOLE_STORED holds no ownership, which a real result has: each takes one of STORED's. */
 function cyanotypeGames() {
@@ -108,33 +107,8 @@ site.settings = { ...LITE, workers: Number(option("workers", "2")) };
 const GAME = site.games();
 const names = option("game", Object.keys(GAME).join(",")).split(",");
 
-/** A stored result as the engine's reply that gave it (reply.ts, toAnalysis, the other way). */
-function replyOf(a) {
-  const name = m => (m === null ? "pass" : site.moveName(m)), n = a.ownership?.length;
-  const draw = v => (v.draw === undefined ? {} : { drawChance: v.draw });
-  return { id: "a", isDuringSearch: false,
-    rootInfo: { currentPlayer: "b", visits: a.visits, winrate: a.blueWin, scoreLead: a.lead,
-      scoreSelfplay: a.margin, scoreStdev: a.spread, ...draw(a) },
-    moveInfos: a.candidates.map((c, order) => ({ move: name(c.edge), order, visits: c.visits,
-      edgeVisits: c.visits, winrate: c.blueWin, scoreLead: c.lead, scoreSelfplay: c.margin, scoreStdev: 0,
-      prior: c.prior, lcb: c.blueWin, utility: 0, pv: c.line.map(name), ...draw(c),
-      ...(c.lineVisits ? { pvVisits: c.lineVisits, pvEdgeVisits: c.lineVisits } : {}),
-      ...(c.twinOf !== undefined ? { isSymmetryOf: name(c.twinOf) } : {}) })),
-    ...(n && site.view ? { ownership: a.ownership.slice(0, n - 3).map(v => v / 100),
-              view: { q: a.ownership[n - 3], r: a.ownership[n - 2], orientation: a.ownership[n - 1], radius: 33 } }
-      : n ? { ownership: a.ownership.map(v => v / 100) } : {}) };
-}
-/** The replies by position (its moves alone, as the search asks for them: a key's set-up start and komi are not in a
- *  search's moves), then by visits. */
-function replies(results) {
-  const out = {};
-  for (const [key, a] of results) {
-    const { moves, visits } = readAnalysisKey(key);
-    const played = moves.split(" ").filter(m => m && !m.startsWith("@") && !m.startsWith("komi="));
-    (out[played.join(" ")] ??= {})[visits] = replyOf(a);
-  }
-  return out;
-}
+/** The replies by position, then by visits (replay-results.ts), with the site's names of its moves. */
+const replies = results => repliesOf(results, site);
 /** The machine's load (scripts/machine status, at the path that MACHINE gives): its CPU and its jobs' lines. */
 function load() {
   try {
@@ -144,47 +118,6 @@ function load() {
   } catch (e) { return `machine status failed: ${e.message.split("\n")[0]}`; }
 }
 
-/** In the page: the search workers' searches go to one worker that answers from `table`, one answer each `pace` ms. */
-function replay({ table, pace }) {
-  const Real = window.Worker, t = window.__cost = { workers: [], first: 0, answers: 0, unknown: 0, seen: [] };
-  const code = `const table = ${JSON.stringify(table)}, queue = []; let timer = null;
-    const next = () => { const m = queue.shift(); if (!m) { timer = null; return; }
-      postMessage(m); timer = setTimeout(next, ${pace}); };
-    const put = m => { queue.push(m); timer ??= setTimeout(next, ${pace}); };
-    onmessage = ({ data: { w, m } }) => {
-      const q = m.request, at = table[(q.moves ?? []).join(" ")], deep = at && (at[q.maxVisits] ?? at[512] ?? at[32]);
-      const of = visits => ({ ...deep, rootInfo: { ...deep.rootInfo, visits } });
-      if (!deep) {
-        put({ w, data: { type: "reply", id: m.id, reply: { id: "a", error: "no stored result" }, ms: 1, memory: 1 } });
-        return;
-      }
-      if (q.slice) for (let v = q.slice.visits; v < q.maxVisits; v += q.slice.visits)
-        put({ w, data: { type: "partial", id: m.id, reply: of(v), ms: 1 } });
-      put({ w, data: { type: "reply", id: m.id, reply: of(q.maxVisits), ms: 1, memory: 1 } });
-    };`;
-  let stub = null;
-  const all = [];
-  window.Worker = class extends Real {
-    constructor(url, options) { super(url, options); this.n = all.push(this) - 1; t.workers.push(performance.now()); }
-    postMessage(m, ...rest) {
-      if (t.seen.length < 60)
-        t.seen.push(`${this.n} ${m?.type} ${m?.request?.action ?? ""} ${m?.request?.maxVisits ?? ""}`);
-      // The rules' checks (a search of 1 visit, such as the line's check) go to the engine, as do all but searches
-      if (!(m?.request?.maxVisits >= 32)) { if (m?.type !== "stop") super.postMessage(m, ...rest); return; }
-      t.first ||= performance.now();
-      if (!stub) {
-        stub = new Real(URL.createObjectURL(new Blob([code])));
-        stub.onmessage = ({ data }) => {
-          t.answers++;
-          if (data.data.reply.error) t.unknown++;
-          performance.mark("answer");
-          all[data.w].dispatchEvent(new MessageEvent("message", { data: data.data }));
-        };
-      }
-      stub.postMessage({ w: this.n, m });
-    }
-  };
-}
 
 const browser = await chromium.launch(config.projects.find(p => p.name === "chromium").use.launchOptions);
 const out = [];
