@@ -243,7 +243,12 @@ function tasksOf(trace) {
   const on = trace.filter(e => `${e.pid} ${e.tid}` === main);
   // The thread's other events (in its tasks: Layout, Paint, FunctionCall and the rest), by their start
   const inner = on.filter(e => e.ph === "X" && !/RunTask$/.test(e.name)).map(ms).sort((a, b) => a.at - b.at);
-  return { tasks: events.map(ms).sort((a, b) => a.at - b.at), events: inner,
+  // Chromium writes each task twice, one inside the other (RunTask, and in it ThreadControllerImpl::RunTask): each
+  // task once, the outer one
+  let end = -Infinity;
+  const tasks = events.map(ms).sort((a, b) => a.at - b.at || b.wall - a.wall)
+    .filter(t => t.at >= end && (end = t.at + t.wall, true));
+  return { tasks, events: inner,
            marks: on.filter(e => e.cat?.includes("blink.user_timing"))
              .map(e => ({ name: e.name, at: e.ts / 1000 })).sort((a, b) => a.at - b.at),
            of: name => inner.filter(e => e.name === name) };
