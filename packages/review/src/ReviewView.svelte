@@ -1269,9 +1269,11 @@
   });
   // The review's names are measured when the table comes, when they change (a search on the Analysis board) or change
   // their form, when the box gets a width (a hidden tab's box has none), and when the fonts load. A name's width in em
-  // does not change with the box's width.
+  // does not change with the box's width. In glyphs, measureNames measures nothing, so the effect does not read the
+  // names: nothing else reads them, and they are not made at each result.
   $effect(() => {
-    void reviewNames; void glyphs; void table;
+    void glyphs; void table;
+    if (!glyphs) void reviewNames;
     untrack(measureNames);
   });
   $effect(() => {
