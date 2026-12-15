@@ -114,11 +114,12 @@
       <p class="mb-1 text-xs text-muted">{nameHelp}</p>
       <input id="name" class="w-full max-w-72 px-2 py-1" maxlength="40" placeholder="You" autocomplete="off" bind:value={choices.name} />
     </div>
-    <!-- The side starts the game, as on Lichess: Random in the middle, larger. A row wider than the card (Mistak's White
-         and Black, in a wide font at 320 pixels) puts its last side on a second line. -->
+    <!-- The side starts the game, as on Lichess: Random in the middle, larger. The row may take 1rem of the card's
+         padding on each side. A row wider than that (Mistak's White and Black, in a wide font at 320 pixels) puts its
+         last side on a second line, inside the card's border. -->
     <div class="mt-3 pt-4 border-t border-line">
       <p class="mb-3 text-sm font-medium text-center">{ready ? "Choose your side to start" : "Loading the rules…"}</p>
-      <div class="flex flex-wrap justify-center items-end gap-4">
+      <div class="-mx-4 flex flex-wrap justify-center items-end gap-4">
         {#each [["blue", 0, names[0]], ["random", "either", "Random"], ["red", 1, names[1]]] as const as [side, dot, label] (side)}
           <button type="button" disabled={!ready || visitsWrong || komiWrong} onclick={() => onside(side)}
                   class={["grid justify-items-center gap-1.5 rounded-lg", side === "random" ? "px-5 py-4" : "px-4 py-3",
