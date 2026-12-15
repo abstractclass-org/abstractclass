@@ -2,14 +2,8 @@
 // workers send their searches to one worker of the page script, which answers each from a table of replies. The
 // review-names spec and the measure script (apps/cyanotype/scripts/measure/review-cost.mjs) use it.
 import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import type { Analysis } from "../../../packages/analysis/src/model.ts";
 
-/** A stored result, as the review file and the store keep it (packages/analysis's Analysis). */
-interface Stored {
-  visits: number; blueWin: number; lead?: number; margin?: number; spread?: number; draw?: number;
-  ownership?: number[];
-  candidates: { edge: unknown; visits: number; blueWin: number; lead?: number; margin?: number; prior?: number;
-                draw?: number; line: unknown[]; lineVisits?: number[]; twinOf?: unknown }[];
-}
 /** A site's names of its moves (null: a pass), and whether its ownership ends with the map's place (Cyanotype's hex
  *  view: its last three values). */
 export interface Names { moveName: (move: never) => string; view: boolean }
@@ -18,7 +12,7 @@ export interface Names { moveName: (move: never) => string; view: boolean }
 export const ownResults = (analyses: [string, unknown][]) => analyses.filter(([k]) => !readAnalysisKey(k).map);
 
 /** A stored result as the engine's reply that gave it (reply.ts, toAnalysis, the other way). */
-export function replyOf(a: Stored, { moveName, view }: Names) {
+export function replyOf(a: Analysis<unknown>, { moveName, view }: Names) {
   const name = (m: unknown) => (m === null ? "pass" : moveName(m as never)), n = a.ownership?.length;
   const draw = (v: { draw?: number }) => (v.draw === undefined ? {} : { drawChance: v.draw });
   return { id: "a", isDuringSearch: false,
@@ -26,7 +20,7 @@ export function replyOf(a: Stored, { moveName, view }: Names) {
       scoreSelfplay: a.margin, scoreStdev: a.spread, ...draw(a) },
     moveInfos: a.candidates.map((c, order) => ({ move: name(c.edge), order, visits: c.visits,
       edgeVisits: c.visits, winrate: c.blueWin, scoreLead: c.lead, scoreSelfplay: c.margin, scoreStdev: 0,
-      prior: c.prior, lcb: c.blueWin, utility: 0, pv: c.line.map(name), ...draw(c),
+      prior: c.prior, lcb: c.blueWin, utility: 0, pv: (c.line ?? []).map(name), ...draw(c),
       ...(c.lineVisits ? { pvVisits: c.lineVisits, pvEdgeVisits: c.lineVisits } : {}),
       ...(c.twinOf !== undefined ? { isSymmetryOf: name(c.twinOf) } : {}) })),
     ...(n && view ? { ownership: a.ownership!.slice(0, n - 3).map(v => v / 100),
@@ -41,7 +35,7 @@ export function replies(results: [string, unknown][], names: Names) {
   for (const [key, a] of results) {
     const { moves, visits } = readAnalysisKey(key);
     const played = moves.split(" ").filter(m => m && !m.startsWith("@") && !m.startsWith("komi="));
-    (out[played.join(" ")] ??= {})[visits] = replyOf(a as Stored, names);
+    (out[played.join(" ")] ??= {})[visits] = replyOf(a as Analysis<unknown>, names);
   }
   return out;
 }

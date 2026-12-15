@@ -55,7 +55,7 @@ interface Probe { names: string[]; key: string; kind: "new" | "full" }
 /** A full measure after a probe: nameEm before it, the widest of every name measured in the page, the number of names
  *  that the view measured, and those of them that no probe had measured before. */
 interface Check { before: number; fresh: number; names: number; missing: string[] }
-interface Watch { probes: Probe[]; checks: Check[]; problems: string[]; auto: boolean; check: () => Check | null }
+interface Watch { probes: Probe[]; checks: Check[]; problems: string[]; check: () => Check | null }
 declare global { interface Window { __names?: Watch } }
 
 /** In the page (an init script): sees each probe of measureNames, and with `auto` makes a full measure after each
@@ -65,7 +65,7 @@ function watchNames(auto: boolean) {
     + "align-items: start";
   const all = new Set<string>(); // every name that a probe measured
   let known = new Set<string>(), box: Element | null = null, font = false, checking = false, queued = false;
-  const w: Watch = window.__names = { probes: [], checks: [], problems: [], auto, check: () => null };
+  const w: Watch = window.__names = { probes: [], checks: [], problems: [], check: () => null };
   const take = (records: MutationRecord[], kindOf: Probe["kind"]) => {
     for (const r of records) for (const node of r.addedNodes) {
       const div = node instanceof HTMLDivElement ? node : null;
@@ -87,7 +87,7 @@ function watchNames(auto: boolean) {
         names.forEach(n => known.add(n));
       }
       names.forEach(n => all.add(n));
-      if (kind === "new" && w.auto && !queued) { queued = true; setTimeout(() => { queued = false; w.check(); }); }
+      if (kind === "new" && auto && !queued) { queued = true; setTimeout(() => { queued = false; w.check(); }); }
     }
   };
   const seen = new MutationObserver(records => take(records, font ? "full" : "new"));
