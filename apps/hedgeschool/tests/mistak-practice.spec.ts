@@ -11,6 +11,7 @@ import { keepBefore } from "./keep-before.ts";
 import { THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
+import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
 import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
 
 /** A position that no game reaches: White has a capstone more than the 5x5 board gives. */
@@ -20,6 +21,7 @@ test("from a set-up start, the player's road ends the game, and the Analysis boa
   await practiceGameOn(page, { start: "x5/x5/x5/2,2,2,2,x/1,1,1,1,x 1 5", moves: [] });
   await square(page, "e1").click();
   await expect(status(page)).toHaveText("The game is over. White won by a road.");
+  await expect(reserve(page).locator('[aria-pressed="true"]')).toHaveCount(0); // no piece shows as chosen
   await expect(page.getByRole("link", { name: "Review the game" })).toHaveCount(0);
   const analyze = page.getByRole("link", { name: "Analyze the game" });
   const record = new URLSearchParams(new URL((await analyze.getAttribute("href"))!, page.url()).hash.slice(1)).get("record")!;
@@ -39,6 +41,7 @@ test("a 6x6 game from the start: each first ply places the opponent's flat, a ta
   const first = "Click an empty square to place one of Black's flats.";
   await expect(status(page)).toHaveText(first, { timeout: 120_000 });
   await expect(reservePiece(page, "Black's flat")).toBeEnabled();
+  await expect(reservePiece(page, "Black's flat")).toHaveAttribute("aria-pressed", "true"); // a new game's first ply
   await expect(reservePiece(page, "Capstone")).toBeDisabled();
   const opened = async () => {
     await playersTurn(page);
@@ -176,6 +179,44 @@ test("the flat shows as chosen on each of the player's turns: at the first ply, 
   await playersTurn(page);
   await expect(chosen).toHaveCount(1);
   await expect(flat).toHaveAttribute("aria-pressed", "true");
+  // A position looked back at shows no piece as chosen, and the latest position the flat again
+  await moves(page).first().click();
+  await expect(status(page)).toHaveText(/^You look at move /);
+  await expect(chosen).toHaveCount(0);
+  await moves(page).last().click();
+  await playersTurn(page);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the second ply: the player who moves second places one of White's flats, chosen at once", async ({ page }) => {
+  await practiceGameOn(page, { human: 1, moves: ["a1"] });
+  await expect(status(page)).toHaveText("Click an empty square to place one of White's flats.");
+  await expect(reservePiece(page, "White's flat")).toHaveAttribute("aria-pressed", "true");
+  await expect(reserve(page).locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(reservePiece(page, "Wall")).toBeDisabled();
+  await expect(reservePiece(page, "Capstone")).toBeDisabled();
+});
+
+test("a long search: no piece shows as chosen while Takumi thinks, and Abort during the search ends the game", async ({ page }) => {
+  // Takumi (Black) to move, at the most visits that the card takes: its search runs for seconds
+  await keepPractice(page, { moves: ["a1", "e5", "c3"], visits: MAX_VISITS });
+  await keepBefore(page, PRACTICE_CHOICES_KEY, { bot: { network: await mistakBot(page), visits: 1, variety: "low" }, side: "blue", name: "" });
+  await page.goto(atMistak("/practice"));
+  await expect(status(page)).toHaveText(/^Takumi thinks/, { timeout: 120_000 });
+  await expect(reserve(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(reservePiece(page, "Flat")).toBeDisabled();
+  await page.waitForTimeout(1_000);
+  await expect(status(page)).toHaveText(/^Takumi thinks/); // still searching
+  await page.getByRole("button", { name: "Abort", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort", exact: true }).click();
+  const white = page.getByRole("button", { name: "Play as White" });
+  await expect(white).toBeEnabled({ timeout: 60_000 });
+  expect(await page.evaluate(key => localStorage.getItem(key), PRACTICE_GAME_KEY)).toBeNull();
+  // The search that Abort cut leaves no move behind, and the next game starts with the player's turn
+  await white.click();
+  await playersTurn(page);
+  await expect(moves(page)).toHaveCount(0);
+  await expect(reservePiece(page, "Black's flat")).toHaveAttribute("aria-pressed", "true");
 });
 
 test.describe("by touch, on a phone", () => {
@@ -192,6 +233,7 @@ test.describe("by touch, on a phone", () => {
     // White's flat on c3, in hand: a tap on its own square puts it back
     await square(page, "c3").tap();
     await expect(status(page)).toHaveText("You carry 1 piece. Tap a marked square to drop it, or c3 to stop.");
+    await expect(reserve(page).locator('[aria-pressed="true"]')).toHaveCount(0); // a stack in hand: no piece
     await square(page, "c3").tap();
     await playersTurn(page);
     await wall.tap();
