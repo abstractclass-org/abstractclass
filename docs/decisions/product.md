@@ -14729,10 +14729,16 @@ network. Design 34, "Practice against Takumi", describes it. The choices, with t
 - **The header shows Practice first,** as on the two other sites.
 - **The reserve shows three pieces:** the flat, the wall and the capstone. A second form showed a flat and a capstone,
   as playtak does, with the wall by a second click on the flat. The look of the two forms chose the three pieces,
-  because with them a wall is clear to place. In the second form, it is not clear how to place a wall.
+  because with them a wall is clear to place. In the second form, it is not clear how to place a wall. The source is
+  the owner's answer to the look, typed in tak-coord's pane wC:p3N (session ad5ff5c5-574c-4720-97cb-c9f9029521a2) at
+  `09:28 CST` on 2026-12-15, and recorded in the issue's comment 0a5f84ec. The words, verbatim: "1. I think a is better.
+  It's more clear. For b it's unclear how to place a wall. I think by default the flat should be selected, though, to
+  make it more clear. It matches the behavior anyway (placing without selecting puts a flat)." Form "a" is the three
+  pieces, and form "b" the flat and the capstone.
 - **A failure of the engine in the check of a start brought stops the page,** and refuses nothing. A position alone
   first went by the plain start check, which takes every failure as a refusal. The rule of the three sites
   (abscls-75zv4) takes only the engine's answer, as Cyanotype's Practice does.
-- **The flat shows as chosen** at the start of each of the player's turns. A click on an empty square with no piece
-  chosen places a flat, so the reserve shows what a click does. A click on the flat shown as chosen stands it up, as a
+- **The flat shows as chosen** at the start of each of the player's turns, from the same answer ("by default the flat
+  should be selected"). A click on an empty square with no piece chosen places a flat, so the reserve shows what a
+  click does. A click on the flat shown as chosen stands it up, as a
   click on a chosen flat does.
