@@ -14727,3 +14727,9 @@ network. Design 34, "Practice against Takumi", describes it. The choices, with t
   sites, which take the game's id and do not read whether the browser kept the game. On Mistak, the game's end and
   Abort say why the game is not in Your games.
 - **The header shows Practice first,** as on the two other sites.
+- **The reserve shows three pieces:** the flat, the wall and the capstone. A second form showed a flat and a capstone,
+  as playtak does, with the wall by a second click on the flat. The look of the two forms chose the three pieces,
+  because with them a wall is clear to place. In the second form, it is not clear how to place a wall.
+- **The flat shows as chosen** at the start of each of the player's turns. A click on an empty square with no piece
+  chosen places a flat, so the reserve shows what a click does. A click on the flat shown as chosen stands it up, as a
+  click on a chosen flat does.

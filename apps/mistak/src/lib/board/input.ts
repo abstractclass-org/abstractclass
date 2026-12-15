@@ -240,12 +240,25 @@ export function choosePiece(state: InputState, legal: Legal, piece: StoneKind): 
   return { state: { ...state, begun: null, refused: null, chosen: state.chosen === piece ? null : piece }, move: null };
 }
 
+/** The piece that the reserve under Practice's board shows as chosen when the player has chosen none: the piece that a
+ *  click on an empty square places (place), so the flat while the player has stones. Null when no piece can be placed,
+ *  and while a stack is in hand: the next click then moves the stack. */
+export function defaultPiece(state: InputState, legal: Legal | null): StoneKind | null {
+  if (state.begun || !legal) return null;
+  return placeable(legal, "flat") ? "flat" : placeable(legal, "capstone") ? "capstone" : null;
+}
+
+/** The piece that the reserve shows as chosen: the piece chosen, else the default (defaultPiece). */
+export const reserveChosen = (state: InputState, legal: Legal | null): StoneKind | null =>
+  state.chosen ?? defaultPiece(state, legal);
+
 /** A click on a piece of the reserve under Practice's board: it chooses the piece. A click on the chosen flat stands it
  *  up as a wall, and a click on the chosen wall lays it flat again, as on playtak. A click on the chosen capstone puts it
- *  back. Null when the click does nothing. */
+ *  back. The flat shown as chosen by default (defaultPiece) is the chosen flat. Null when the click does nothing. */
 export function clickReserve(state: InputState, legal: Legal, piece: StoneKind): Click | null {
   const turned: StoneKind = piece === "flat" ? "wall" : piece === "wall" ? "flat" : piece;
-  return choosePiece(state, legal, state.chosen === piece ? turned : piece);
+  const chosen = reserveChosen(state, legal);
+  return choosePiece({ ...state, chosen }, legal, chosen === piece ? turned : piece);
 }
 
 /** The squares that the next click can go to, as the board marks them: the squares of a legal path of the carried

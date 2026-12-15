@@ -512,17 +512,18 @@ placing, which Tak's players know, and the rest of the input is the Analysis boa
 method only, and copies no code.
 
 - **The reserve under the board** shows the player's flat, wall and capstone, each drawn as on the board with the
-  number left. The flat and the wall are the same stones and have one number. A click chooses the piece for the next
-  placement. With no piece chosen, a click on an empty square places a flat.
-- **A second click on the chosen flat** stands it up as a wall. One more click lays it down.
+  number left. The flat and the wall are the same stones and have one number. All three pieces show, so the way to
+  place a wall is clear. A click chooses the piece for the next placement.
+- **The flat shows as chosen** at the start of each of the player's turns, because a click on an empty square with no
+  piece chosen places a flat. With no flat stone left, the capstone shows as chosen. No piece shows as chosen while a
+  stack is in hand, on the bot's turn, at the game's end, or on a position looked back at. The keys and a screen reader
+  get the same state: the piece shown as chosen is the pressed button.
+- **A click on the chosen flat** stands it up as a wall. One more click lays it down.
 - **A placed piece is final.** A click on it never changes it. On the player's next turn, the click begins a stack move.
 - **Escape, or a click outside the board,** puts back the piece chosen or the stack in hand.
 - **The right button** draws the player's notes and makes no move, as on every board of the site.
 - **The first two plies** each place one of the opponent's flats. The reserve shows that flat in the opponent's colour,
   the wall and the capstone are off, and the status line names the opponent's flats.
-- **Two forms of the reserve** can be shown, for the choice between them: three pieces, or a flat and a capstone, where
-  only the second click gives the wall. A switch that this browser keeps (`mistak-reserve-look`) draws the second form.
-  The form that is not chosen goes out with its switch.
 - **The reserve's place** is one row directly under the board at each width, at least 44 pixels high for a finger. The
   row keeps its height while the bot moves.
 

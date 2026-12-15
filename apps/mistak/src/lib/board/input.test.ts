@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { positionOf } from "./position.ts";
-import { carriedOf, choosePiece, clickReserve, clickSquare, countKey, firstStatus, IDLE, inputStatus, legalOf, shownOf, targetsOf,
+import { carriedOf, choosePiece, clickReserve, clickSquare, countKey, firstStatus, IDLE, inputStatus, legalOf, reserveChosen, shownOf, targetsOf,
          type Click, type InputRules, type InputState } from "./input.ts";
 
 // The board's input (input.ts) on a hand-made position of 5x5: White's stack of 3 at c3 (White on top), Black's wall at
@@ -199,21 +199,33 @@ test("in Practice a chosen piece stays chosen at a click on an occupied square",
   assert.equal(clickSquare(state, rules, legal, sq("c3")).state.begun?.count, 3);
 });
 
-test("the reserve: a click chooses a piece, and a second click turns the flat and the wall, and puts the capstone back", () => {
+test("the reserve: the flat is chosen at first, a click chooses a piece, and a second click turns the flat and the wall, and puts the capstone back", () => {
   const chosen = (...clicks: ("flat" | "wall" | "capstone")[]) =>
-    clicks.reduce<InputState>((state, piece) => clickReserve(state, legal, piece)?.state ?? state, IDLE).chosen;
-  assert.equal(chosen("flat"), "flat");
-  assert.equal(chosen("flat", "flat"), "wall");
-  assert.equal(chosen("flat", "flat", "flat"), "flat");
+    reserveChosen(clicks.reduce<InputState>((state, piece) => clickReserve(state, legal, piece)?.state ?? state, IDLE), legal);
+  assert.equal(chosen(), "flat", "the piece that a click on an empty square places");
+  assert.equal(chosen("flat"), "wall", "the flat shown as chosen stands up at the first click");
+  assert.equal(chosen("flat", "flat"), "flat");
   assert.equal(chosen("wall"), "wall");
   assert.equal(chosen("wall", "wall"), "flat");
   assert.equal(chosen("capstone"), "capstone");
-  assert.equal(chosen("capstone", "capstone"), null);
+  assert.equal(chosen("capstone", "capstone"), "flat", "the capstone goes back, and the flat shows as chosen");
   assert.equal(chosen("wall", "capstone", "flat"), "flat", "another piece is chosen at once");
-  // A stack in hand goes back, as at a choice on the Analysis board
-  assert.deepEqual(clickReserve(steps("c3", "d3").state, legal, "wall")!.state, { ...IDLE, chosen: "wall" });
-  // Where only a flat is legal, as in the first two plies, the chosen flat does not stand up
+  // A placement, Escape (reset) and a new position give the state IDLE again: the flat shows as chosen
+  assert.equal(reserveChosen(clickSquare({ ...IDLE, chosen: "wall" }, FINAL, legal, sq("a1")).state, legal), "flat");
+  // A stack in hand: no piece shows as chosen, and a click on the reserve chooses that piece, and the stack goes back
+  const inHand = steps("c3", "d3").state;
+  assert.equal(reserveChosen(inHand, legal), null);
+  assert.deepEqual(clickReserve(inHand, legal, "wall")!.state, { ...IDLE, chosen: "wall" });
+  assert.deepEqual(clickReserve(inHand, legal, "flat")!.state, { ...IDLE, chosen: "flat" });
+  // Where only a flat is legal, as in the first two plies, the flat shows as chosen and does not stand up
   const opening = legalOf({ position: positionOf("x5/x5/x5/x5/x5 1 1"), legal: ["a1", "b1"] });
+  assert.equal(reserveChosen(IDLE, opening), "flat");
   assert.equal(clickReserve(IDLE, opening, "wall"), null);
+  assert.equal(clickReserve(IDLE, opening, "flat"), null);
   assert.equal(clickReserve({ ...IDLE, chosen: "flat" }, opening, "flat"), null);
+  // With no flat stone left the capstone, and with no piece to place none
+  const capOnly = legalOf({ position: positionOf("x5/x5/x5/x5/x5 1 3"), legal: ["Ca1", "Cb1"] });
+  assert.equal(reserveChosen(IDLE, capOnly), "capstone");
+  assert.equal(reserveChosen(IDLE, legalOf({ position: positionOf("x5/x5/x5/x5/x5 1 3"), legal: [] })), null);
+  assert.equal(reserveChosen(IDLE, null), null);
 });

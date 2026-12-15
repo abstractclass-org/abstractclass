@@ -98,19 +98,26 @@ test("the player's input: the reserve, the keys, the way back, a placed piece th
   const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall"), capstone = reservePiece(page, "Capstone");
   const chosen = reserve(page).locator('[aria-pressed="true"]');
   await expect(flat).toHaveAccessibleName("Flat, 19 left"); // 21 stones, and 2 of White's are on the board
-  // A click chooses the flat, and a second click on it stands it up
+  // The flat shows as chosen: a click on it stands it up, and a click on the chosen wall lays it flat again
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
   await flat.click();
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await expect(status(page)).toHaveText("Click an empty square to place a wall. To put it back, click outside the board.");
+  await wall.click();
   await expect(flat).toHaveAttribute("aria-pressed", "true");
   await expect(status(page)).toHaveText("Click an empty square to place a flat. For a wall, click the chosen flat again.");
   await flat.click();
   await expect(wall).toHaveAttribute("aria-pressed", "true");
+  // Escape puts the wall back: the flat shows as chosen again
   await page.keyboard.press("Escape");
-  await expect(chosen).toHaveCount(0);
+  await expect(chosen).toHaveCount(1);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
   // A click outside the board puts the piece back, and so does one after a key
   await page.keyboard.press("c");
   await expect(capstone).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("heading", { name: "Practice", exact: true }).click();
-  await expect(chosen).toHaveCount(0);
+  await expect(chosen).toHaveCount(1);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
   // The right button draws the player's notes, and moves nothing
   const at = async (name: string) => {
     const box = (await square(page, name).boundingBox())!;
@@ -136,16 +143,51 @@ test("the player's input: the reserve, the keys, the way back, a placed piece th
   await expect(moves(page)).toHaveCount(6);
 });
 
+test("the flat shows as chosen on each of the player's turns: at the first ply, after a wall, and after a takeback", async ({ page }) => {
+  await practiceGameOn(page, { moves: [] });
+  const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall");
+  const chosen = reserve(page).locator('[aria-pressed="true"]');
+  const empty = page.getByRole("gridcell", { name: /: empty$/ }).first();
+  // The first ply places one of Black's flats, and the reserve shows it as chosen
+  await expect(reservePiece(page, "Black's flat")).toHaveAttribute("aria-pressed", "true");
+  await expect(chosen).toHaveCount(1);
+  await square(page, "a1").click();
+  await playersTurn(page);
+  await expect(moves(page)).toHaveCount(2);
+  // A wall placed: on the player's next turn the flat is chosen again
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+  await flat.click();
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await empty.click();
+  await expect(moves(page)).toHaveCount(4, { timeout: 60_000 });
+  await expect(moves(page).nth(2)).toHaveText(/^S[a-e][1-5]$/);
+  await playersTurn(page);
+  await expect(chosen).toHaveCount(1);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+  // A click on an empty square places a flat
+  await empty.click();
+  await expect(moves(page)).toHaveCount(6, { timeout: 60_000 });
+  await expect(moves(page).nth(4)).toHaveText(/^[a-e][1-5]$/);
+  await playersTurn(page);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+  // After a takeback, the flat is chosen
+  await page.getByRole("button", { name: "Take back" }).click();
+  await expect(moves(page)).toHaveCount(4);
+  await playersTurn(page);
+  await expect(chosen).toHaveCount(1);
+  await expect(flat).toHaveAttribute("aria-pressed", "true");
+});
+
 test.describe("by touch, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("the reserve, a stack in hand and its way back, and a piece placed", async ({ page }) => {
     await practiceGameOn(page);
     const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall");
     expect((await flat.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await flat.tap();
-    await expect(status(page)).toHaveText("Tap an empty square to place a flat. For a wall, tap the chosen flat again.");
+    await expect(flat).toHaveAttribute("aria-pressed", "true");
     await flat.tap();
     await expect(wall).toHaveAttribute("aria-pressed", "true");
+    await expect(status(page)).toHaveText("Tap an empty square to place a wall. To put it back, tap outside the board.");
     await page.keyboard.press("Escape");
     // White's flat on c3, in hand: a tap on its own square puts it back
     await square(page, "c3").tap();
