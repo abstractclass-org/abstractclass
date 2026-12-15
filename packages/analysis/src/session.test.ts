@@ -286,17 +286,169 @@ test("the first network failing to load after another was chosen is no error: th
   p.end();
 });
 
-test("a failure of the network chosen shows", async () => {
-  const { page: p, pools } = page();
+test("a failure of the network chosen shows: the analysis goes back to the network that it used before", async () => {
+  const { page: p, pools, errors } = page();
   const review = startReview(p);
   await turns();
+  const g = review.made(), [first] = pools;
+  first.load();
+  await turns();
+  assert.equal(await review.answered, g);
+  const swept = first.searches.length; // the review's sweep and the position on screen, on n1
+  assert.equal(swept, g.passCount + 1);
+  for (const end of first.searches) end(); // n1's results, in the store
+  await turns();
+  assert.equal(g.analysis.filter(Boolean).length, g.passCount);
+  const before = first.searches.length; // the label stage's searches too, which wait
+  p.choose("n2");
+  const next = pools[1];
+  assert.deepEqual([p.session.network, g.engineReady, g.analysis.filter(Boolean).length], ["n2", false, 0]);
+  next.fail(new Error("n2 did not load"));
+  await turns();
+  // The error shows and goes in the report once. The old pool and its network are the analysis's again, the settings
+  // name n1 again, and the GPU's control stays with the old pool.
+  assert.match(p.session.error, /n2 did not load/);
+  assert.deepEqual(errors, [["n2 did not load", "load", undefined]]);
+  assert.deepEqual([p.session.wentBack, p.session.pool, p.session.network, p.settings.network],
+                   [true, asPool(first), "n1", "n1"]);
+  assert.deepEqual([next.terminated, first.terminated, typeof first.onGpuLost], [true, false, "function"]);
+  // The analysis sweeps again on the old pool: the results of n1's sweep and of the position on screen come from the
+  // store, and only the label stage's searches, which had not ended, run again.
+  assert.equal(g.engineReady, true);
+  assert.equal(g.analysis.filter(Boolean).length, g.passCount);
+  assert.equal(first.searches.length, before + (before - swept));
+  p.end();
+});
+
+test("a failure of the network chosen while the first network loads: the first pool's start sweeps, with the GPU",
+     async () => {
+  const { page: p, pools, errors } = page();
+  const review = startReview(p);
+  await turns();
+  const g = review.made();
   p.choose("n2");
   const [first, next] = pools;
   next.fail(new Error("n2 did not load"));
   await turns();
   assert.match(p.session.error, /n2 did not load/);
+  assert.deepEqual([p.session.wentBack, p.session.network, p.settings.network], [true, "n1", "n1"]);
+  assert.equal(review.started(), 0); // the start waits for n1
   first.load();
-  assert.notEqual(await review.answered, null);
+  await turns();
+  assert.equal(await review.answered, g);
+  assert.equal(review.started(), 1);
+  assert.deepEqual([g.engineReady, first.searches.length, typeof first.onGpuLost], [true, g.passCount + 1, "function"]);
+  assert.deepEqual([p.session.pool, p.session.network], [asPool(first), "n1"]);
+  assert.equal(errors.length, 1);
+  p.end();
+});
+
+test("a failure of the network chosen before the page's start work ends: the page's own sweep searches", async () => {
+  // The first network loads and the start answers, then the player chooses n2, which fails before the page's sweep: the
+  // page's start work still comes before the results, and the page's sweep searches once.
+  const { page: p, pools } = page();
+  let sweep!: () => void;
+  const swept = new Promise<void>(resolve => (sweep = resolve));
+  let made: Analysis | null = null;
+  const answered = p.session.start(pool => (made = new GameAnalysis(words, pool, MOVES, "g")), async g => {
+    await g.start();
+    p.show(g);
+  }).then(async g => {
+    await swept;
+    if (g) void p.session.sweep(g);
+    return g;
+  });
+  await turns();
+  const [first] = pools;
+  first.load();
+  await turns();
+  p.choose("n2");
+  pools[1].fail(new Error("n2 did not load"));
+  await turns();
+  assert.deepEqual([p.session.network, made!.engineReady, first.searches.length], ["n1", false, 0]);
+  assert.equal(typeof first.onGpuLost, "function");
+  sweep();
+  await turns();
+  assert.equal(await answered, made);
+  assert.deepEqual([made!.engineReady, first.searches.length], [true, made!.passCount + 1]);
+  p.end();
+});
+
+test("a network chosen again while the chosen one loads wins over its failure", async () => {
+  for (const lastLoads of [true, false]) {
+    const at = `the last network ${lastLoads ? "loads" : "fails too"}`;
+    const { page: p, pools, errors } = page();
+    const review = startReview(p);
+    await turns();
+    const g = review.made(), [first] = pools;
+    first.load();
+    await turns();
+    assert.equal(await review.answered, g, at);
+    p.choose("n2");
+    p.choose("n3");
+    const [, second, third] = pools;
+    second.fail(new Error("n2 did not load"));
+    await turns();
+    // No error and nothing goes back: n3 still loads
+    assert.deepEqual([p.session.error, p.session.wentBack, p.session.network, p.settings.network, errors.length],
+                     ["", false, "n3", "n3", 0], at);
+    if (lastLoads) third.load();
+    else third.fail(new Error("n3 did not load"));
+    await turns();
+    const back = lastLoads ? "n3" : "n1";
+    assert.deepEqual([p.session.network, p.settings.network, p.session.pool],
+                     [back, back, asPool(lastLoads ? third : first)], at);
+    assert.deepEqual([p.session.wentBack, errors.length, g.engineReady], [!lastLoads, lastLoads ? 0 : 1, true], at);
+    p.end();
+  }
+});
+
+test("no earlier network: a failure of the first network ends the start, and nothing goes back", async () => {
+  const { page: p, pools, errors } = page();
+  const review = startReview(p);
+  await turns();
+  pools[0].fail(new Error("n1 did not load"));
+  await assert.rejects(review.answered, /n1 did not load/); // the page shows the engine's failure line
+  assert.deepEqual([p.session.error, p.session.wentBack, p.session.network, p.settings.network, errors.length],
+                   ["", false, "n1", "n1", 0]);
+  p.end();
+});
+
+test("a failure of the network chosen once the old network failed too: nothing to go back to", async () => {
+  const { page: p, pools } = page();
+  const review = startReview(p);
+  await turns();
+  const g = review.made();
+  p.choose("n2");
+  const [first, next] = pools;
+  first.fail(new Error("n1 did not load")); // no error: n2 loads
+  await turns();
+  assert.equal(await review.answered, g);
+  next.fail(new Error("n2 did not load"));
+  await turns();
+  assert.match(p.session.error, /n2 did not load/);
+  assert.deepEqual([p.session.wentBack, p.session.network, p.settings.network, g.engineReady],
+                   [false, "n2", "n2", false]);
+  assert.deepEqual([first.searches.length, next.searches.length], [0, 0]);
+  p.end();
+});
+
+test("a failure of the network chosen after the session ended starts nothing", async () => {
+  const { page: p, pools } = page();
+  const review = startReview(p);
+  await turns();
+  const g = review.made(), [first] = pools;
+  first.load();
+  await turns();
+  assert.equal(await review.answered, g);
+  const swept = first.searches.length;
+  p.choose("n2");
+  p.session.end(); // the page closed, or another tab took the game
+  pools[1].fail(new Error("n2 did not load"));
+  await turns();
+  assert.deepEqual([p.session.wentBack, p.session.network, p.settings.network, g.engineReady],
+                   [false, "n2", "n2", false]);
+  assert.equal(first.searches.length, swept);
   p.end();
 });
 

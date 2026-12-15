@@ -87,6 +87,14 @@ export function changeOwn(own: OwnSettings, s: EngineSettings, change: Partial<E
   const next = { ...withOwn(s, own), ...change };
   return { ...own, settings: gameSettings(next), depthPerMove: { review: next.review, customReview: next.customReview } };
 }
+/** A review page's choice of network (EngineSession's `choice`): the browser's network, and the game's own settings. */
+export interface ReviewChoice { network: string; own: OwnSettings | null }
+/** The game's own settings once the choice `back` is put back (EngineSession's `choice`): `own`, the settings now,
+ *  with `back`'s network, when both are of one kind, so that a change of the depth per move made since stays; else
+ *  `back`'s. The browser's settings `s` give the rest, as in changeOwn. */
+export const ownBack = (back: OwnSettings | null, own: OwnSettings | null, s: EngineSettings): OwnSettings | null =>
+  back && own?.from === back.from ? changeOwn(own, s, { network: back.settings.network }) : back;
+
 /** The settings that the Analysis board searches with: the browser's `s`, with the board's own network when it has one
  *  (kept.ts, KeptBoard's `network`: an analysis file's, Hedge School's design 21). The board keeps no depth of its own:
  *  a network chosen on it is its own, and the rest of a change is the browser's, so the settings kept in the browser

@@ -30,7 +30,7 @@
   import { loadEngine, networkName, reviewVisits, saveEngine, type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { OPENINGS_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardOfRecord } from "#lib/game/board.ts";
   import { readPasted } from "#lib/game/paste.ts";
@@ -94,9 +94,12 @@
   // position's part of the book did not load: the boards work while the book fails (item 11).
   const waits = $derived(!!place?.showsBook && place.at.state !== "failed");
   const session = new EngineSession({ settings: () => (waits ? { ...engine, on: false } : engine), game: () => game,
-                                      position: () => current, tracker: { track, engineError, networkName } });
+                                      position: () => current, tracker: { track, engineError, networkName },
+                                      // The network in use, put back when the one chosen does not load
+                                      choice: { get: () => engine.network, set: n => (engine.network = n) } });
   // The engine's failure shows as the site's line: the error goes in the report only
-  const failure = $derived(error || (session.error && engineLine("unstarted")));
+  const lines = $derived(sessionLines(session));
+  const failure = $derived(error || lines.failure);
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (design 21).
@@ -323,6 +326,7 @@
   <p class="{MESSAGE} text-blunder">{unreadLine(game, "board")}</p>
 {:else if R && game && start}
   {@const g = game}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
   {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>

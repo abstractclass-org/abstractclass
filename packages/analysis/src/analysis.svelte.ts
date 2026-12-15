@@ -215,7 +215,8 @@ export class GameAnalysis<G extends GameTypes> {
   private wallsUnsupported = $state(false);
   private era = 0; // another network starts a new era: results from an earlier one are dropped
   private pool: EnginePool;
-  private stalePool = false; // the pool still has the old network: from dropAnalysis until usePool gives the next pool
+  // The pool still has the old network: from dropAnalysis until usePool gives the next pool, or keepPool keeps this one
+  private stalePool = false;
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
   private nextOrder = 0;
@@ -1007,8 +1008,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  deep is skipped. Call after start() and once the pool has a network, and again to take the work up after a change
    *  (the engine on again, another label budget, another network). The variation moves evaluated on request are searched
    *  too. On the board, it makes the engine ready (ready), and no stage runs. After dropAnalysis, it does nothing until
-   *  usePool gives the next pool. The batch with the label stage's last result comes without its timer: the review's
-   *  last step, or Review done, waits for it. */
+   *  usePool gives the next pool, or keepPool keeps this one. The batch with the label stage's last result comes
+   *  without its timer: the review's last step, or Review done, waits for it. */
   async sweep() {
     if (this.stalePool) return;
     if (this.board) { this.ready(); return; }
@@ -1072,7 +1073,7 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Drops the analysis before another network takes over: every result came from the old one. The searches and the
    *  run of the stages stop, and results that still arrive from them are dropped. The engine is not ready again until
-   *  usePool() and sweep(). */
+   *  usePool() or keepPool(), and sweep(). */
   dropAnalysis() {
     this.era++;
     this.passes++;
@@ -1107,6 +1108,12 @@ export class GameAnalysis<G extends GameTypes> {
     this.pool = pool;
     this.stalePool = false;
     old.terminate();
+  }
+
+  /** Takes the work up again on the pool in use, after dropAnalysis: the next pool did not load its network, so this
+   *  pool's network is the analysis's again. The engine is ready again after sweep(). */
+  keepPool() {
+    this.stalePool = false;
   }
 
   /** Searches the position deeper, in slices, showing the results as they come, to the focus settings' visits or time

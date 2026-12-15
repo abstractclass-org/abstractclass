@@ -21,6 +21,22 @@ export function engineLine(fault: EngineFault, engine: string = THE_ENGINE): str
     : `${engine} has an error. Load the page again.`;
 }
 
+/** The line for a network that the player selected and that did not load, while the engine (`engine`, as engineLine's)
+ *  continues with the network that it used before. */
+export function networkBackLine(engine: string = THE_ENGINE): string {
+  return `${engine} did not load the network that you selected. It continues with the network that it used before.`;
+}
+
+/** A page's lines for its engine session's error (@abstractclass/analysis's EngineSession): `failure` in the place of
+ *  the analysis when no network is left to continue with, else `back` above the analysis when it went back to the
+ *  network that it used before. Each is empty when it does not apply. */
+export function sessionLines(session: { error: string; wentBack: boolean },
+                             engine?: string): { failure: string; back: string } {
+  if (!session.error) return { failure: "", back: "" };
+  return session.wentBack ? { failure: "", back: networkBackLine(engine) }
+    : { failure: engineLine("unstarted", engine), back: "" };
+}
+
 /** The line in the place of the review for a game that the engine did not read (GameAnalysis's error): the rules'
  *  reason when they refused it (`refused`), which can say what is wrong with the record, else the engine's error line.
  *  `what` is the thing read: the review's "game", or the Analysis board's "board". */

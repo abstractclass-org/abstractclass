@@ -32,7 +32,7 @@
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
@@ -77,7 +77,15 @@
   const budget = $derived(reviewVisits(engine)); // "Evaluate quality" searches to the review's depth
   // The engine, with the review's settings, and the GPU worker as the review has it (session.svelte.ts).
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current,
-                                      tracker: { track, engineError, networkName } });
+                                      tracker: { track, engineError, networkName },
+                                      choice: { get: () => ({ network: engine.network, own }), set: putBack } });
+  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
+   *  the board's own, kept with its tree, or the browser's (changeEngine). */
+  function putBack(c: { network: string; own: string | null }) {
+    engine.network = c.network;
+    own = c.own;
+    if (c.own) void game?.setBoardNetwork(c.own);
+  }
   /** A change in the engine settings: a network chosen is the board's own, kept with its tree, when the board has
    *  one (withBoardNetwork). The rest is the browser's. */
   function changeEngine(change: Partial<EngineSettings>) {
@@ -89,7 +97,8 @@
     Object.assign(engine, rest);
   }
   // The engine's failure shows as the site's line: the error goes in the report only
-  const failure = $derived(error || (session.error && engineLine("unstarted")));
+  const lines = $derived(sessionLines(session));
+  const failure = $derived(error || lines.failure);
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (design 21).
@@ -358,6 +367,7 @@
   <p class="{MESSAGE} text-blunder">{unreadLine(game, "board")}</p>
 {:else if R && game && start}
   {@const g = game}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
   {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
   <ReviewView view={enclosureView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}

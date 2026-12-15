@@ -35,15 +35,15 @@
   import { holdReview } from "@abstractclass/analysis/reviewLock.ts";
   import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { engineLine, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import { ownResult, tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { changeOwn, loadEngine, networkName, offersNetwork, ownSettings, reviewVisits, saveEngine, withOwn,
-           type EngineSettings, type OwnSettings } from "#lib/analysis/engineSettings.ts";
+  import { changeOwn, loadEngine, networkName, offersNetwork, ownBack, ownSettings, reviewVisits, saveEngine, withOwn,
+           type EngineSettings, type OwnSettings, type ReviewChoice } from "#lib/analysis/engineSettings.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { trackExport } from "#lib/game/sources.ts";
@@ -93,9 +93,19 @@
   // keep the GPU off (engineSettings.ts), so the session starts no GPU worker.
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current,
                                       frozen: () => !!snapshot, tracker: { track, engineError, networkName },
-                                      dropped: () => bar.reset() });
+                                      dropped: () => bar.reset(), choice: { get: heldChoice, set: putBack } });
   // The engine's failure shows as the site's line: the error goes in the report only
-  const failure = $derived(error || (session.error && engineLine("unstarted", ENGINE_NAME)));
+  const lines = $derived(sessionLines(session, ENGINE_NAME));
+  const failure = $derived(error || lines.failure);
+  /** The choice of network as the settings hold it, which putBack puts back (EngineSession's `choice`). */
+  function heldChoice(): ReviewChoice { return { network: engine.network, own }; }
+  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
+   *  the game's own settings, stored again when the game stores them, and the browser's. */
+  function putBack(c: ReviewChoice) {
+    own = ownBack(c.own, own, engine);
+    engine.network = c.network;
+    if (own?.from === "stored" && kept) void setGameSettings(kept.id, own.settings);
+  }
   function changeEngine(change: Partial<EngineSettings>) {
     const { network, review, customReview, ...rest } = change;
     if (own?.from === "mark" && network !== undefined && offersNetwork(network)) own = null;
@@ -391,6 +401,7 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-blunder" role="alert">{unreadLine(game, "game", ENGINE_NAME)}</p>
 {:else if R}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
   <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} game={game ?? undefined}
               snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}

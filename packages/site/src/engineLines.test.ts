@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { engineLine, inSiteWords, unreadLine } from "./engineLines.ts";
+import { engineLine, inSiteWords, sessionLines, unreadLine } from "./engineLines.ts";
 
 test("an engine's failure says what failed, then what the player can do, with the site's name for its engine", () => {
   assert.equal(engineLine("unstarted"), "The engine did not start. Load the page again.");
@@ -31,4 +31,12 @@ test("an engine's failure in a check takes the line for its fault, and keeps its
                "The engine did not start. Load the page again.");
   // Any other error stays as it is
   assert.equal(inSiteWords(trap), trap);
+});
+
+test("a network selected that did not load: the line above the analysis, or the failure when nothing goes on", () => {
+  assert.deepEqual(sessionLines({ error: "", wentBack: false }), { failure: "", back: "" });
+  assert.deepEqual(sessionLines({ error: "no network", wentBack: true }, "Takumi"), { failure: "",
+    back: "Takumi did not load the network that you selected. It continues with the network that it used before." });
+  assert.deepEqual(sessionLines({ error: "no network", wentBack: false }),
+                   { failure: "The engine did not start. Load the page again.", back: "" });
 });

@@ -1,6 +1,7 @@
 // A page for the session's tests (session.test.ts): what the review's page (Hedge School's src/routes/review) gives its
 // EngineSession, as state that the test changes: the settings, the page's analysis, and whether it shows a review snapshot
-// (design 20). The session's effects run in a root of their own, as a component's do, and each change runs them at once.
+// (design 20), and its choice of network, which the session puts back when the network chosen does not load. The
+// session's effects run in a root of their own, as a component's do, and each change runs them at once.
 import { flushSync } from "svelte";
 import { EngineSession, type SessionOptions } from "../session.svelte.ts";
 import type { GameAnalysis } from "../analysis.svelte.ts";
@@ -12,17 +13,19 @@ export class TestPage {
                                       workers: 2, gpu: "off" });
   game = $state.raw<GameAnalysis<Words> | null>(null);
   snapshot = $state(false);
-  readonly session: EngineSession<Words>;
+  readonly session: EngineSession<Words, string>;
   readonly end: () => void;
 
   /** A page whose settings name the network `network`, and whose session makes its pools with `pool`, and reports to
    *  `tracker` if given. */
   constructor(network: string, pool: SessionOptions<Words>["pool"], tracker?: SessionOptions<Words>["tracker"]) {
     this.settings.network = network;
-    let session!: EngineSession<Words>;
+    let session!: EngineSession<Words, string>;
     this.end = $effect.root(() => {
       session = new EngineSession({ settings: () => this.settings, game: () => this.game, position: () => [],
-                                    frozen: () => this.snapshot, pool, ...(tracker ? { tracker } : {}) });
+                                    frozen: () => this.snapshot, pool, ...(tracker ? { tracker } : {}),
+                                    choice: { get: () => this.settings.network,
+                                              set: n => (this.settings.network = n) } });
     });
     this.session = session;
     flushSync();

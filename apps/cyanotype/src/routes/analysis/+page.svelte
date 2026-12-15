@@ -43,7 +43,7 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
-  import { engineLine, inSiteWords, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, sessionLines, inSiteWords, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
@@ -87,7 +87,15 @@
   const settings = $derived(withBoardNetwork(engine, own));
   const budget = $derived(reviewVisits(engine)); // "Evaluate quality" searches to the review's depth
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current,
-                                      tracker: { track, engineError, networkName } });
+                                      tracker: { track, engineError, networkName },
+                                      choice: { get: () => ({ network: engine.network, own }), set: putBack } });
+  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
+   *  the board's own, kept with its tree, or the browser's (changeEngine). */
+  function putBack(c: { network: string; own: string | null }) {
+    engine.network = c.network;
+    own = c.own;
+    if (c.own) void game?.setBoardNetwork(c.own);
+  }
   /** A change in the engine settings: a network chosen is the board's own, kept with its tree, when the board has
    *  one (withBoardNetwork). The rest is the browser's. */
   function changeEngine(change: Partial<EngineSettings>) {
@@ -99,7 +107,8 @@
     Object.assign(engine, rest);
   }
   // The engine's failure shows as the site's line: the error goes in the report only
-  const failure = $derived(error || (session.error && engineLine("unstarted", ENGINE_NAME)));
+  const lines = $derived(sessionLines(session, ENGINE_NAME));
+  const failure = $derived(error || lines.failure);
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (Hedge School's design 21).
@@ -357,6 +366,7 @@
   <p class="{MESSAGE} text-blunder" role="alert">{unreadLine(game, "board", ENGINE_NAME)}</p>
 {:else if R && game && start}
   {@const g = game}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
   {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
