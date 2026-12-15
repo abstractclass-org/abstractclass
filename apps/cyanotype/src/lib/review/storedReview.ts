@@ -9,7 +9,7 @@
 import type { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
 import * as shared from "@abstractclass/analysis/storedReview.ts";
 import { cannotReview } from "@abstractclass/engine/errors.ts";
-import { checkCaptures } from "../game/check.ts";
+import { checkCaptures, effectOf } from "../game/check.ts";
 import type { GameRecord } from "../game/record.ts";
 import { SITE_NAME } from "../site.ts";
 import type { Blueprints } from "./blueprints.ts";
@@ -17,8 +17,7 @@ import type { Blueprints } from "./blueprints.ts";
 /** The capture marks of `record` against what each move of the game's analysis did (checkCaptures, design 33, item 6),
  *  as Cyanotype's step after the rules: why the site cannot review the game, or null. */
 export const captureMarksStep = (record: GameRecord): shared.StoredStep<Blueprints> => async g => {
-  const effects = g.played.map(m => ({ captured: Object.keys(m.did.captured).length, points: m.did.points }));
-  const problem = checkCaptures(record, effects).problem;
+  const problem = checkCaptures(record, g.played.map(m => effectOf(m.did))).problem;
   return problem && cannotReview(SITE_NAME, problem);
 };
 

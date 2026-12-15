@@ -14,7 +14,7 @@ import * as shared from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import type { DescribeReply, GamePosition, HexReason } from "#lib/board/described.ts";
 import { PLAYER_NAMES } from "#lib/board/position.ts";
-import { checkCaptures, type Checked } from "#lib/game/check.ts";
+import { checkCaptures, effectOf, type Checked } from "#lib/game/check.ts";
 import { moveText } from "#lib/game/notation.ts";
 import { enginePosition, moveTurn, setUpStart } from "#lib/game/position.ts";
 import type { GameRecord } from "#lib/game/record.ts";
@@ -66,8 +66,7 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
       const move = moveText(record.moves[i], record.marked[i] ?? null);
       return { problem: illegalMoveProblem("Move", i, move, moveTurn(record.tags.Position, i)), captures: [] };
     }
-    const did = record.moves.map((m, i) => blueprints.played(m, ps[i], ps[i + 1]).did);
-    return checkCaptures(record, did.map(d => ({ captured: Object.keys(d.captured).length, points: d.points })));
+    return checkCaptures(record, record.moves.map((m, i) => effectOf(blueprints.played(m, ps[i], ps[i + 1]).did)));
   }, e => ({ problem: engineProblem(e), captures: [] })).catch(failed);
 }
 

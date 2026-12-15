@@ -10,6 +10,11 @@ import type { GameRecord } from "./record.ts";
 /** What a move did, from the engine: the opponent cells that it captured, and the points that it scored. */
 export interface Effect { captured: number; points: number }
 
+/** A move's effect from what the engine says that it did (describe_game's step): the number of the opponent cells that
+ *  it captured, and its points. */
+export const effectOf = (did: { captured: Record<string, unknown>; points: number }): Effect =>
+  ({ captured: Object.keys(did.captured).length, points: did.points });
+
 export interface Checked {
   problem: string | null; // what is wrong, or null when every mark is right
   captures: (Capture | null)[]; // by move: its capture mark, for the record (markCaptures)

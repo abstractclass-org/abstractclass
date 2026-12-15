@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { markCaptures, parseRecord, RecordError, setUpProblem, withStart, writeRecord } from "./record.ts";
 import { STANDARD_START } from "./position.ts";
-import { checkCaptures, type Effect } from "./check.ts";
+import { checkCaptures, effectOf, type Effect } from "./check.ts";
 
 const GAME = `[Event "Casual"]\n[Blue "ann"]\n[Red "bob"]\n\n` +
   `1. 2@-6,-2 { [%clk 0:00:58] } 2. 1:0,0>3:1,-1?! 2@5,-2x+24 { [%eval 0.42 -30 120] } ` +
@@ -100,4 +100,10 @@ test("a capture mark that the move's effects do not confirm is refused", () => {
                "Move 2 (2@-6,-2x), in turn 13, has the mark x, but the move captures no opponent cells.");
   assert.equal(problem("1. 2@-6,-2", [scores]), null); // no mark: the record gets one
   assert.throws(() => checkCaptures(parseRecord("1. 2@-6,-2"), []), /0 effects for 1 moves/);
+});
+
+test("a move's effect from what the engine says that it did: the cells that it captured, and its points", () => {
+  const captured = { "0,1": [1, "wall"], "1,1": [1, "room"] };
+  assert.deepEqual(effectOf({ captured, points: 24 }), { captured: 2, points: 24 });
+  assert.deepEqual(effectOf({ captured: {}, points: 0 }), { captured: 0, points: 0 });
 });
