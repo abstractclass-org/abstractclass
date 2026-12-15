@@ -33,6 +33,9 @@ const allSteps = [
   // No cycle among the @abstractclass dependencies of packages/ and apps/, and no import of an @abstractclass package
   // that the importer's package.json does not list (design 29, "The packages' order").
   { name: "package-deps", cwd: root, command: "node scripts/package-deps.mjs" },
+  // No package takes a class, a variant or a property that only the CSS of a package outside its dependencies defines
+  // (design 29, "The packages' order"): a site that does not import that CSS shows it without its style.
+  { name: "package-css", cwd: root, command: "node scripts/package-css.mjs" },
   // Each spec file takes its test from tests/page-log.ts, which keeps the page log of a failing case.
   { name: "spec-page-log", cwd: root, command: "node scripts/spec-page-log.mjs" },
   // Each block of the owner's steps in the documents names its own URL, clicks and values, and sends the reader to no

@@ -1,0 +1,186 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { check, definitions, withoutComments } from "./package-css.mjs";
+
+const script = join(import.meta.dirname, "package-css.mjs");
+
+/** A repository in a folder of its own, removed after the test. `manifests` maps a folder (`packages/a`, `apps/x`) to
+ *  its package.json, and `files` maps a path from the root to its text. */
+function repository(t, manifests, files = {}) {
+  const root = mkdtempSync(join(tmpdir(), "package-css-"));
+  t.after(() => rmSync(root, { recursive: true }));
+  mkdirSync(join(root, "packages"), { recursive: true });
+  for (const [folder, manifest] of Object.entries(manifests)) {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, "package.json"), JSON.stringify(manifest));
+  }
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+const pkg = (name, ...deps) =>
+  ({ name: `@abstractclass/${name}`, dependencies: Object.fromEntries(deps.map(d => [`@abstractclass/${d}`, "*"])) });
+
+/** A shared package (site), a view that depends on it (review), and one that depends on the view (practice). */
+const PACKAGES = {
+  "packages/site": pkg("site"),
+  "packages/review": pkg("review", "site"),
+  "packages/practice": pkg("practice", "review", "site"),
+};
+const SITE_CSS = [
+  "@custom-variant dark (&:where([data-theme=\"dark\"], [data-theme=\"dark\"] *));",
+  ":root { --danger: #d43a3a; }",
+  "@theme inline {",
+  "  --color-*: initial;",
+  "  --color-white: #fff;",
+  "  --color-panel: var(--panel);",
+  "  --font-mono: \"Fira Code\";",
+  "  --font-mono--font-feature-settings: \"liga\" 0;",
+  "}",
+  "@custom-variant desktop (@media (hover: hover));",
+  "@utility raised { background: var(--panel); }",
+  "@utility kbd { display: inline-block; }",
+].join("\n");
+const REVIEW_CSS = [
+  ":root, [data-theme=\"light\"] {",
+  "  --blunder: #c62b2f;",
+  "  --blunder-fill: var(--danger);",
+  "}",
+  "@theme inline { --color-blunder: var(--blunder); }",
+  "@custom-variant one-column (@media (max-width: 799px));",
+  "@utility btn-danger { background: var(--danger); }",
+  "@layer components { .bar-glider::after { content: \"\"; } }",
+].join("\n");
+const CSS = { "packages/site/src/site.css": SITE_CSS, "packages/review/src/review.css": REVIEW_CSS };
+
+test("the names that a package's CSS defines, without its comments", () => {
+  const { names, unread } = definitions([
+    "/* @utility not-this { } */",
+    "@utility btn-danger {",
+    "  background: var(--danger);",
+    "}",
+    "@utility tab-* { --tab: --value(integer); }",
+    "@custom-variant one-column (@media (max-width: 799px));",
+    ":root { --danger: #d43a3a; }",
+    "@theme inline { --color-*: initial; --color-blunder: var(--blunder); --font-mono: x; --radius-card: 4px; }",
+    ".step-dock, .bar-glider::after { padding: 0.375rem 1rem; }",
+  ].join("\n"));
+  assert.deepEqual(names.map(n => n.key).sort(), [
+    "class:bar-glider", "class:step-dock", "colour:blunder", "font:mono", "utility:btn-danger", "utility:tab-*",
+    "var:--color-blunder", "var:--danger", "var:--font-mono", "var:--radius-card", "var:--tab", "variant:one-column",
+  ]);
+  assert.deepEqual(names.find(n => n.key === "utility:btn-danger").line, 2);
+  assert.deepEqual(unread, [{ name: "--radius-card", line: 8 }]);
+});
+
+test("comments are blanked in place, and a string or a URL is kept", () => {
+  const text = 'const a = "x // y"; // btn-danger\n/* raised\n */ <!-- kbd --> const u = "https://a.b/c";';
+  const out = withoutComments(text);
+  assert.equal(out.split("\n").length, 3);
+  assert.match(out, /"x \/\/ y";\s+\n/);
+  assert.doesNotMatch(out, /btn-danger|raised|kbd/);
+  assert.match(out, /"https:\/\/a\.b\/c"/);
+});
+
+test("a made-up package that takes another package's utility, variant, colour or property fails", t => {
+  const root = repository(t, PACKAGES, {
+    ...CSS,
+    "packages/site/src/Dialog.svelte": [
+      "<script lang=\"ts\">",
+      "  // btn-danger in a comment is no use",
+      "  const tone = getComputedStyle(document.body).getPropertyValue(\"--blunder\");",
+      "</script>",
+      "<button class=\"btn-danger\">Delete</button>",
+      "<p class=\"one-column:fixed hover:text-blunder/50\">Failed</p>",
+      "<div style=\"background: var(--blunder-fill)\" class={[\"bar-glider\", open && \"x\"]}></div>",
+    ].join("\n"),
+    "packages/site/src/Dialog.test.ts": "const c = \"btn-danger\";", // a test: no site shows it
+  });
+  const { refused } = check(root);
+  assert.deepEqual(refused.map(({ file, line, text, name, user, where }) =>
+    [file, line, text, name, user, where.map(w => `${w.owner} ${w.at}`).join()]), [
+    ["packages/site/src/Dialog.svelte", 3, "--blunder", "the property --blunder", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:2"],
+    ["packages/site/src/Dialog.svelte", 5, "btn-danger", "the class btn-danger", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:7"],
+    ["packages/site/src/Dialog.svelte", 6, "hover:text-blunder/50", "the colour blunder", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:5"],
+    ["packages/site/src/Dialog.svelte", 6, "one-column:fixed", "the variant one-column:", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:6"],
+    ["packages/site/src/Dialog.svelte", 7, "--blunder-fill", "the property --blunder-fill", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:3"],
+    ["packages/site/src/Dialog.svelte", 7, "bar-glider", "the class bar-glider", "@abstractclass/site",
+     "@abstractclass/review packages/review/src/review.css:8"],
+  ]);
+});
+
+test("a name from a package's own CSS or from a dependency passes, through a dependency's dependency too", t => {
+  const root = repository(t, PACKAGES, {
+    ...CSS,
+    "packages/review/src/Bar.svelte":
+      "<div class=\"bar-glider raised desktop:bg-panel one-column:hidden text-blunder\"" +
+      " style=\"color: var(--danger)\">",
+    "packages/practice/src/Stop.svelte": "<button class=\"btn-danger raised text-blunder\">Stop</button>",
+    "packages/practice/src/practice.css": ".stop { @apply btn-danger; @variant one-column { color: var(--blunder); } }",
+  });
+  assert.deepEqual(check(root).refused, []);
+});
+
+test("Tailwind's own utilities and variants pass, also where a package's CSS gives them again", t => {
+  const root = repository(t, { ...PACKAGES, "packages/engine": pkg("engine") }, {
+    ...CSS,
+    "packages/engine/src/View.svelte": [
+      "<div class=\"bg-white text-sm sm:flex dark:bg-black font-mono hover:underline\">",
+      "  <kbd>Esc</kbd> {raised.length} {@const kbd = 1}",
+      "</div>",
+    ].join("\n"),
+    "packages/engine/src/notes.ts": "export const kinds = { raised: 1 }; const x = obj.raised; raised(2);",
+  });
+  assert.deepEqual(check(root).refused, []);
+});
+
+test("a name that only the apps give a package must be in APP_NAMES, and an app that lacks it is named", t => {
+  const root = repository(t, {
+    ...PACKAGES,
+    "apps/one": { name: "one", dependencies: { "@abstractclass/review": "*" } },
+    "apps/two": { name: "two", dependencies: { "@abstractclass/review": "*" } },
+    "apps/three": { name: "three", dependencies: { "@abstractclass/site": "*" } },
+  }, {
+    ...CSS,
+    "apps/one/src/app.css":
+      ":root { --accent: #6f5aa8; --board-bg: #f3ead7; }\n@theme inline { --color-tile: var(--board-bg); }",
+    "apps/two/src/app.css": ":root { --board-bg: #dcc9a3; }",
+    "apps/three/src/app.css": ":root { --accent: #6f5aa8; }",
+    "packages/review/src/Board.svelte": "<div class=\"bg-tile\" style=\"color: var(--accent)\"></div>",
+  });
+  const { refused, fromApps } = check(root);
+  assert.deepEqual(refused, []);
+  assert.deepEqual(fromApps.map(({ key, listed, places, definedBy, lacking }) =>
+    [key, listed, places.map(p => `${p.file}:${p.line} ${p.text}`).join(), definedBy.join(), lacking.join()]), [
+    ["colour:tile", false, "packages/review/src/Board.svelte:1 bg-tile", "apps/one", "apps/two"],
+    ["var:--accent", true, "packages/review/src/Board.svelte:1 --accent", "apps/one,apps/three", "apps/two"],
+  ]);
+});
+
+test("the script exits 1 and names the package, the file, the line, the name and its package; else 0", t => {
+  const bad = repository(t, PACKAGES, { ...CSS, "packages/site/src/Delete.svelte": "<button class=\"btn-danger\">" });
+  const failed = spawnSync(process.execPath, [script, bad], { encoding: "utf8" });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stdout, /^packages\/site\/src\/Delete\.svelte:1: @abstractclass\/site takes btn-danger, /m);
+  assert.match(failed.stdout, /which only @abstractclass\/review defines \(packages\/review\/src\/review\.css:7\)/);
+  const good = repository(t, PACKAGES,
+                          { ...CSS, "packages/review/src/Delete.svelte": "<button class=\"btn-danger\">" });
+  const passed = spawnSync(process.execPath, [script, good], { encoding: "utf8" });
+  assert.equal(passed.status, 0, passed.stdout);
+  const unread = repository(t, PACKAGES, { "packages/site/src/site.css": "@theme { --radius-card: 4px; }" });
+  const refused = spawnSync(process.execPath, [script, unread], { encoding: "utf8" });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /site\.css:1: the theme defines --radius-card, in a namespace that this check does not/);
+});
