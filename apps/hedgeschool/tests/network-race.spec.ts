@@ -4,12 +4,14 @@
 // from the browser's cache, or the first network first. On the review: review_open and review_done once each, and on
 // Review again on a review snapshot the line that says why the game is reviewed again, with no second review_open (the
 // snapshot counted the open). That line shows only for the network of the game's last review: there the game's network
-// changes on the snapshot, and the case chooses the last review's network again after the click. On the Analysis board: analysis_open and its import_game once each. A count of the
-// analysis requests to the engine's workers finds no request sent twice. The events come from PostHog's requests and
-// beacons, on check:all's build with its made-up PostHog key (tests/posthog.ts). Cyanotype and Mistak ship one network
-// each (their engine.lock.json), and every way to another network checks that the site ships it (settingsStore,
-// ownSettingsOf, addressNetwork): their pages cannot reach the race, and packages/analysis/src/session.test.ts holds
-// their case. The games are the first turns of the layout test's game, and the engine runs on the CPU. Run:
+// changes on the snapshot, and the case chooses the last review's network again after the click. On the Analysis
+// board: analysis_open and its import_game once each. A count of the analysis requests to the engine's workers finds no
+// request sent twice. The events come from PostHog's requests and beacons, on check:all's build with its made-up
+// PostHog key (tests/posthog.ts). Cyanotype and Mistak ship one network each (their engine.lock.json, so their
+// manifest), a pool loads no network that the manifest lacks (EnginePool.start), and every way to another network
+// checks that the site ships it (settingsStore, ownSettingsOf, addressNetwork): their pages cannot reach the race, and
+// packages/analysis/src/session.test.ts holds their case. The games are the first turns of the layout test's game, and
+// the engine runs on the CPU. Run:
 // npm run test:layout -- --project=chromium tests/network-race.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
@@ -59,7 +61,8 @@ const AGAIN_LINE = /^We updated .+ after this game's last review, so the engine 
 lookLikeAVisitor();
 
 /** A network's file held until `release` runs. `asked` says whether the page asked for it. */
-async function hold(page: Page, id: string) {
+type Held = { asked: () => boolean; release: () => void };
+async function hold(page: Page, id: string): Promise<Held> {
   let release!: () => void, asked = false;
   const released = new Promise<void>(resolve => (release = resolve));
   await page.route(new RegExp(`/engine/${id}/model[^/]*$`), async route => {
@@ -111,6 +114,9 @@ test.beforeEach(async ({ page, context }) => {
 
 /** The site's parameters of each event named `name` that the pages in the tab of `page` sent so far. */
 const events = async (page: Page, name: string) => named(await withBeacons(page, sent), name);
+/** Waits until the pages in the tab of `page` sent the event `name` once. */
+const sentOnce = (page: Page, name: string) => () =>
+  expect.poll(async () => (await events(page, name)).length, { timeout: 60_000 }).toBe(1);
 
 /** Leaves the page for the About page, and waits for its page leave: PostHog's client sends the events that it holds
  *  as the page goes. */
@@ -123,8 +129,7 @@ async function leave(page: Page) {
 
 /** Lets the two networks load in the order of the case. `started` waits until the page's start has answered, once
  *  the first network loaded. The page says that the network loads until the chosen network's pool takes over. */
-async function loadInOrder(page: Page, first: Awaited<ReturnType<typeof hold>>, chosen: Awaited<ReturnType<typeof hold>>,
-                           chosenFirst: boolean, started: () => Promise<void>) {
+async function loadInOrder(page: Page, first: Held, chosen: Held, chosenFirst: boolean, started: () => Promise<void>) {
   await expect.poll(first.asked, { message: "the page asks for the first network", timeout: 60_000 }).toBe(true);
   await expect.poll(chosen.asked, { message: "the page asks for the chosen network", timeout: 60_000 }).toBe(true);
   const loads = page.getByText(NETWORK_WORDS);
@@ -157,8 +162,7 @@ for (const chosenFirst of [true, false]) {
     const first = await hold(page, FIRST), chosen = await hold(page, CHOSEN);
     await openReviewFile(page, NEW_GAME, { engine: ENGINE });
     await chooseNetwork(page);
-    await loadInOrder(page, first, chosen, chosenFirst,
-                      () => expect.poll(async () => (await events(page, "review_open")).length, { timeout: 60_000 }).toBe(1));
+    await loadInOrder(page, first, chosen, chosenFirst, sentOnce(page, "review_open"));
     await expect(page.getByText(/^Review done:/)).toBeVisible({ timeout: 240_000 });
     await eachSearchedOnce(page, MOVES);
     await leave(page);
@@ -192,8 +196,7 @@ for (const chosenFirst of [true, false]) {
     await page.goto("/analysis#" + new URLSearchParams({ record: RECORD, via: "pasted_record" }));
     await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
     await chooseNetwork(page);
-    await loadInOrder(page, first, chosen, chosenFirst,
-                      () => expect.poll(async () => (await events(page, "analysis_open")).length, { timeout: 60_000 }).toBe(1));
+    await loadInOrder(page, first, chosen, chosenFirst, sentOnce(page, "analysis_open"));
     await page.waitForTimeout(3000); // a second search of the position on screen would start meanwhile
     await eachSearchedOnce(page);
     await leave(page);

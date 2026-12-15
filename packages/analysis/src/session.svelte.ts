@@ -41,7 +41,8 @@ export class EngineSession<G extends GameTypes> {
   network = ""; // the network of the pool in use, or of the pool that loads to replace it
   #rules?: EngineWorker; // the next pool's rules worker, started before the pool (startRules)
   #analysis: GameAnalysis<G> | null = null; // the analysis that start() made, once the page shows it
-  #unswept: GameAnalysis<G> | null = null; // the analysis that start() answered, until its first sweep (sweep)
+  // The analysis of start() once the page shows it, until its first sweep (sweep) or another network's pool (#useNetwork)
+  #unswept: GameAnalysis<G> | null = null;
   #tookOver: (() => void) | null = null; // ends start()'s wait once another network's pool takes its analysis over
   #ended = false;
   readonly #o: Required<SessionOptions<G>>;
@@ -132,14 +133,13 @@ export class EngineSession<G extends GameTypes> {
    *  ends. A network chosen before that waits for the analysis, and then applies to it (#useNetwork). Answers the
    *  analysis once the network is loaded. The pool then releases its engines when idle, and the GPU joins it, unless
    *  the rules refused the analysis. When another network was chosen meanwhile, the next pool takes over once it
-   *  loads, whichever network loads first: the start answers the analysis once the page shows it, with the GPU left
-   *  for the next pool. When the next pool takes over first, the start answers then, though the first network's
-   *  download goes on, so that the page's start work comes before the next pool's results. A failure of the first
-   *  network is then no error. The page does its own work after the start
-   *  once, with the analysis that the start answers, then its first sweep with sweep(), which the next pool's own sweep
-   *  replaces. The start answers null when the session ended, or when the analysis did not show because `make` or
-   *  `onRules` failed while another network was chosen. The pool takes the rules worker that startRules started, if no
-   *  pool took it before. Once the session has ended, it starts none and answers null. Call after load(). */
+   *  loads, with the GPU, and the start answers the analysis once the page shows it, whichever network loads first.
+   *  When the next pool takes over first, the start answers then, though the first network's download goes on, so that
+   *  the page's start work comes before the next pool's results. A failure of the first network is then no error. The
+   *  page does its start work once, with the analysis that the start answers, then calls sweep(g), not g.sweep(). The
+   *  pool takes the rules worker that startRules started, if no pool took it before. Once the session has ended, it
+   *  starts none. It answers null when the session ended, or when the analysis did not show because `make` or `onRules`
+   *  failed while another network was chosen. Call after load(). */
   async start(make: (pool: EnginePool) => GameAnalysis<G> | Promise<GameAnalysis<G>>,
               onRules: (g: GameAnalysis<G>, pool: EnginePool) => Promise<void>): Promise<GameAnalysis<G> | null> {
     if (this.#ended) return null;
@@ -160,7 +160,8 @@ export class EngineSession<G extends GameTypes> {
         made.setReview(this.#budget);
         await onRules(made, first);
         before?.terminate();
-        g = this.#analysis = made;
+        // The page's sweep, unless a pool of another network takes the analysis meanwhile (#useNetwork)
+        g = this.#analysis = this.#unswept = made;
         if (made.rulesReady) void this.#useNetwork(this.#network); // a network chosen meanwhile, if any
       })()));
       started.catch(() => {}); // after a takeover, the first pool's end does not matter
@@ -173,12 +174,10 @@ export class EngineSession<G extends GameTypes> {
     }
     if (this.#tookOver === tookOver) this.#tookOver = null;
     if (!g) return null;
-    const ownPool = this.pool === first && this.network === network; // else the next pool sweeps it (#useNetwork)
     if (this.pool === first && g.rulesReady) {
       first.releaseWhenIdle(); // an idle tab keeps no engine but the rules' (pool.ts, IDLE_RELEASE_MS)
-      if (ownPool) this.#controlGpu(first); // else the next pool gets it (#useNetwork)
+      if (this.#unswept === g) this.#controlGpu(first); // else the next pool gets it (#useNetwork)
     }
-    if (ownPool) this.#unswept = g;
     return g;
   }
 

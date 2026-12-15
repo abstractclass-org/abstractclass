@@ -213,6 +213,41 @@ test("the network chosen loads while the first still loads: the start answers as
   p.end();
 });
 
+test("another network chosen, then the first again, while the first loads: only the last pool sweeps", async () => {
+  // A third pool loads the first network again, and sweeps the analysis once it takes over. The first pool's start
+  // answers on the settings' network, but the page's sweep must not search too, even when it comes after the takeover
+  // (the Analysis board waits for its own reads between the two).
+  const { page: p, pools } = page();
+  let sweep!: () => void;
+  const swept = new Promise<void>(resolve => (sweep = resolve));
+  let made: Analysis | null = null;
+  const answered = p.session.start(pool => (made = new GameAnalysis(words, pool, MOVES, "g")), async g => {
+    await g.start();
+    p.show(g);
+  }).then(async g => {
+    await swept;
+    if (g) void p.session.sweep(g);
+    return g;
+  });
+  await turns();
+  p.choose("n2");
+  await turns();
+  p.choose("n1");
+  await turns();
+  const [first, , last] = pools;
+  first.load();
+  await turns();
+  last.load();
+  await turns();
+  sweep(); // the page's sweep, after the third pool's
+  await turns();
+  assert.equal(await answered, made);
+  assert.deepEqual([first.searches.length, last.searches.length], [0, made!.passCount + 1]);
+  assert.deepEqual([p.session.pool, p.session.network], [asPool(last), "n1"]);
+  assert.deepEqual([first.onGpuLost, typeof last.onGpuLost], [null, "function"]); // the GPU joins the last pool alone
+  p.end();
+});
+
 test("a network chosen while the first network loads: the GPU's control goes to the next pool alone", async () => {
   const { page: p, pools } = page();
   const review = startReview(p);

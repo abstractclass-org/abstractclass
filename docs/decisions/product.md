@@ -14634,13 +14634,15 @@ page's sweep then did nothing (the analysis waits for the next pool), and the ne
   first pool's end does not stop its network's download, which the page fetches, and the start waited for it before.
   The next pool can review a short game before that download ends: the page then counted the review as done before
   it opened (`review_open` with `done_before`, and no `review_done`). The page does its start work once with that
-  analysis, then calls `session.sweep(g)` in place of `g.sweep()`. That call sweeps only the analysis that the start
-  answered with its own pool, and only once. When another network's pool took over or loads for it, that pool sweeps
-  it (`#useNetwork`), and the call does nothing. So no page sweeps twice, and a start that answers on its own network
-  runs its sweep as before.
+  analysis, then calls `session.sweep(g)` in place of `g.sweep()`. That call sweeps the analysis once, and only when no
+  pool of another network took it over or loads for it. Such a pool sweeps it (`#useNetwork`), and the call does
+  nothing. This holds too when the player chooses another network, then the first network again while it loads: a
+  third pool loads the first network, and that pool alone sweeps and gets the GPU. So no page sweeps twice, and a start
+  with no other network chosen runs its sweep as before.
 - **The pages:** the review and the Analysis board of Hedge School, Cyanotype and Mistak, and Hedge School's Openings
   page. Each line of start work after the start stays where it was, and runs once in both orders.
-- **Cyanotype and Mistak:** each ships one network (its `engine.lock.json`). Every way to another network checks that
+- **Cyanotype and Mistak:** each ships one network (its `engine.lock.json`), and its manifest holds that network alone.
+  A pool loads no network that the manifest lacks (`EnginePool.start`). Every way to another network checks that
   the site ships it: the stored settings (`settingsStore`), a game's own settings (`ownSettingsOf` in
   `packages/analysis/src/settings.ts`), an analysis file's network in the board's address (`addressNetwork` in
   `packages/analysis/src/files.ts`) and a kept board's network (`keptShipped`). A file of another network asks for one
@@ -14660,6 +14662,9 @@ page's sweep then did nothing (the analysis waits for the next pool), and the ne
 The results, on the CPU, with Hedge School's build of check:all's settings. On the branch's build, the six browser
 cases pass. On dev's build (`690393b8`), the three cases where the chosen network loads first fail, and the three where
 the first network loads first pass. The review sent neither `review_open` nor `review_done`, Review again showed no
-line, and the Analysis board sent no `analysis_open`. The unit tests of the session pass (9 of 9). Their case where the
-chosen network loads while the first network still loads failed before the start answered at the takeover: the start
-did not answer until the first network loaded.
+line, and the Analysis board sent no `analysis_open`. The unit tests of the session pass (10 of 10). Their case where
+the chosen network loads while the first network still loads failed before the start answered at the takeover: the
+start did not answer until the first network loaded. Their case of another network, then the first network again,
+failed while the start took the page's sweep by the network's name alone: the page's sweep came after the third pool's,
+and the third pool ran 9 searches in place of 5. On dev, the start answers the analysis in that order too, and the page
+sweeps it (read in the code, not run).
