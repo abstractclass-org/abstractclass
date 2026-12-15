@@ -7,6 +7,7 @@ import { givenStart, readPasted } from "../game/paste.ts";
 import { startOf, type GameRecord } from "../game/record.ts";
 import { setUpStart } from "../game/tps.ts";
 import { SIZES } from "../review/tak.ts";
+import { PRACTICE_RULES } from "./takumi.ts";
 
 /** What an address gives. `size`: the name of the start's size, which the settings card then has. `start`: the start in
  *  TPS, a size's empty board too, so that the moves go on the board of their own size. Null for no set-up start and no
@@ -18,7 +19,7 @@ export interface Unread { what: "record" | "position"; reason: string }
 /** Reads the address's part after the `#`. `size`: the name of the size that the card has, for moves alone. */
 export function readAddress(hash: string, size: string | undefined): Given | Unread {
   const p = new URLSearchParams(hash), text = p.get("record"), position = p.get("position");
-  const board = SIZES.find(s => s.name === p.get("size")) ?? SIZES.find(s => s.name === size) ?? SIZES[0];
+  const board = SIZES.find(s => s.name === p.get("size")) ?? SIZES.find(s => s.name === size) ?? PRACTICE_RULES.sizes![0];
   try {
     const record = text === null ? null : readPasted(text, position, Number(board.name.split("x")[0])).record;
     const start = record ? startOf(record.tags) : position ? givenStart(position) : board.start;

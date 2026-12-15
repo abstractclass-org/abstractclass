@@ -58,7 +58,7 @@
   import EmptyBoard from "#lib/review/EmptyBoard.svelte";
   import { cardKomi } from "#lib/review/komiCard.ts";
   import { answeredStartProblem, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
-  import { fmtMargin, numberOf, SIZES } from "#lib/review/tak.ts";
+  import { fmtMargin, numberOf } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
@@ -189,7 +189,7 @@
         <p class="py-1.5 text-sm"><span class="font-medium">Board size</span> <span class="text-muted">{broughtSize}, from the position.</span></p>
       {:else}
         <SettingChoice label="Board size" help="" options={page.gameRules!.sizes!.map(s => [s.name, s.name])}
-                       get={() => page.choices.size ?? SIZES[0].name} set={chooseSize} />
+                       get={() => page.choices.size ?? page.gameRules!.sizes![0].name} set={chooseSize} />
       {/if}
     {/snippet}
   </PracticeCard>
