@@ -62,7 +62,7 @@
   {#if !m || m.status === "loading"}
     <p>Loading…</p>
   {:else if m.status === "error"}
-    <p class="text-blunder" role="alert">The measure cannot run here: {m.error}.</p>
+    <p class="text-error" role="alert">The measure cannot run here: {m.error}.</p>
   {:else}
     {#if m.status === "ready"}
       <p data-testid="measure-estimate">The measure takes approximately <strong>{minutes(m.estimate)}</strong> on this
