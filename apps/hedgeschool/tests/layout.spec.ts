@@ -808,7 +808,7 @@ const insideCard: OwnRules = p => p.evaluate(() => {
   const box = card.getBoundingClientRect(), style = getComputedStyle(card), out: string[] = [];
   const left = box.left + parseFloat(style.borderLeftWidth), right = box.right - parseFloat(style.borderRightWidth);
   for (const c of card.querySelectorAll<HTMLElement>("input, button")) {
-    const r = c.getBoundingClientRect(), name = c.getAttribute("aria-label") ?? c.textContent?.trim() ?? c.id;
+    const r = c.getBoundingClientRect(), name = c.getAttribute("aria-label") || c.textContent?.trim() || `#${c.id}`;
     if (r.width && (r.left < left - 1 || r.right > right + 1))
       out.push(`${name} runs ${Math.round(Math.max(left - r.left, r.right - right))} pixels past the card's border`);
     else if (c.scrollWidth > c.clientWidth + 1) out.push(`${name} cuts its text (${c.scrollWidth} in ${c.clientWidth})`);
