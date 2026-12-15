@@ -14668,3 +14668,42 @@ start did not answer until the first network loaded. Their case of another netwo
 failed while the start took the page's sweep by the network's name alone: the page's sweep came after the third pool's,
 and the third pool ran 9 searches in place of 5. On dev, the start answers the analysis in that order too, and the page
 sweeps it (read in the code, not run).
+
+### The review's names: only new names are measured, and the step at 4x needs no fix yet (2026-12-16)
+
+abscls-8tl1.138 and abscls-8tl1.139. abscls-8tl1.120's measure found two costs over a limit on Cyanotype's review
+page with the CPU slowed 4 times: a step through the moves (190 and 260 ms of wall time, against RAIL's 100 ms) and
+each engine result's longest task (38 and 64 ms, against the 50 ms of a long task). A second measure, on the
+production builds of Hedge School, Cyanotype and Mistak with CPU profiles mapped to the source, found these points.
+Its review found three faults in `apps/cyanotype/scripts/measure/review-cost.mjs` and fixed them: each main-thread
+task was counted twice, a result's window ended at the replay's pace, and a step's frames were counted from a fixed
+time after the key. Mistak's figures are costs only: its network was a random, untrained placeholder.
+
+- **4x on this machine.** The slowed CPU suspends the thread, and other threads take the core and its caches. Page
+  work then takes about 6 times its wall time at full speed, not 4. So a figure at 4x here is harsher than a device
+  with a CPU 4 times slower.
+- **The step.** The 190 and 260 ms did not come back. With the training paused, the step's own task took 59 to 70 ms
+  of wall time (14 to 16 ms of CPU) on Cyanotype, and the paint came 80 to 94 ms after the key (102 ms on Mistak). The
+  own task is the step's own layout from the page's root (about 35% of it) and Svelte's update (about 60%). A cache
+  of the names' widths in `fitNames` gives back about 1 ms of CPU a step, so it is not built. abscls-8tl1.145 measures
+  the own task alone, a containment of the move list, and INP with a trusted key.
+- **The result: only new names are measured.** At each result `measureNames` (`packages/review/src/ReviewView.svelte`)
+  measured every name of the review again: 8,970 names for the 368 answers of Hedge School's test game, and 16,462
+  for the 285 of a 6x6 game on Mistak. It now measures only the names that it has not measured, 688 and 599, with the
+  same `nameEm` at the end. The width of a name does not depend on the other names, and `nameEm` only grows, so the
+  widest of the new names and the old `nameEm` is the widest of all. The set of measured names has a key: the table's
+  computed font family and font size, and `devicePixelRatio`. A change of the key, a late font and a new form of the
+  names clear the set. An answer with no new name forces no layout. In glyphs (Cyanotype) the names' effect no longer
+  makes `resultNames` and `reviewNames` at each result: nothing read them there.
+- **What the change gains.** It removes the probes' forced layouts, and `apps/hedgeschool/tests/review-names.spec.ts`
+  proves it by its counts (it fails on the code before the change). An A/B measure at 4x, with the old and new builds
+  in turn, found the CPU per answer the same within the noise, under a loaded machine (WSL's load about 31, every
+  thread of the machine's queue held). The CPU per answer was not measured on a quiet machine: abscls-8tl1.145 can
+  measure it.
+- **The rows stay as they are.** Each row's groups as a `$derived` would save nothing: Svelte already makes each
+  `{@const}` in an each block a derived, and `moveRows` makes new rows at every result. abscls-8tl1.146 measures what
+  rows that keep their identity would give.
+- **No pixel changes.** Shots of the three sites' review page, the old build against the new, at 1400 and 390 px, light
+  and dark, are the same. One Mistak shot varied from run to run in both builds, in the evaluation chart: Chromium
+  repaints only the parts of the chart that the position's marker crosses. After one repaint of the whole page, every
+  run of both builds gives the same file.
