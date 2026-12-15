@@ -177,6 +177,61 @@ test("a name that only the apps give a package must be in APP_NAMES, and an app 
   ]);
 });
 
+/** The environment of a Git call or of the script in a made-up repository: no variable that names another repository
+ *  (a Git hook sets GIT_DIR), and `extra`. */
+const env = (extra = {}) => ({ ...Object.fromEntries(Object.entries(process.env)
+  .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name))), ...extra });
+const git = (root, ...args) => {
+  const run = spawnSync("git", args, { cwd: root, env: env(), encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+};
+
+/** A made-up repository whose app keeps a saved build in runs/ (which .gitignore names): the build's CSS defines
+ *  -mt-1, which a package takes and no package defines, and the app's own CSS, new and not committed, gives
+ *  --accent. */
+const SAVED_BUILD = {
+  manifests: { ...PACKAGES, "apps/one": { name: "one", dependencies: { "@abstractclass/review": "*" } } },
+  files: {
+    ...CSS,
+    ".gitignore": "/apps/one/runs/\n",
+    "apps/one/src/app.css": ":root { --accent: #6f5aa8; }",
+    "packages/review/src/Chart.svelte": "<p class=\"-mt-1\" style=\"color: var(--accent)\">Chart</p>",
+  },
+};
+const BUILD_CSS = "apps/one/runs/rv-before/one/_app/immutable/assets/0.css";
+const READ_ALL = "package-css: read every file, also those that Git ignores: ";
+const fromApps = result => result.fromApps.map(f => `${f.key} ${f.definedBy.join()}`);
+
+test("in a Git work tree, a file that Git ignores does not count, and a new file that it does not ignore does", t => {
+  const without = repository(t, SAVED_BUILD.manifests, SAVED_BUILD.files);
+  const saved = repository(t, SAVED_BUILD.manifests,
+                           { ...SAVED_BUILD.files, [BUILD_CSS]: ".-mt-1{margin-top:calc(var(--spacing)*-1)}" });
+  git(without, "init", "-q");
+  git(saved, "init", "-q");
+  const result = check(without);
+  assert.deepEqual(fromApps(result), ["var:--accent apps/one"]);
+  assert.equal(result.readAll, null);
+  assert.deepEqual(check(saved), result);
+});
+
+test("outside a work tree or with no Git, the check reads every file and says why on one line", t => {
+  const saved = repository(t, SAVED_BUILD.manifests,
+                           { ...SAVED_BUILD.files, [BUILD_CSS]: ".-mt-1{margin-top:calc(var(--spacing)*-1)}" });
+  const run = extra => spawnSync(process.execPath, [script, saved], { encoding: "utf8", env: env(extra) });
+  // Git looks for a repository no higher than the made-up one's folder.
+  const outside = run({ GIT_CEILING_DIRECTORIES: dirname(saved) });
+  assert.equal(outside.status, 1, outside.stdout);
+  assert.match(outside.stdout, new RegExp(`^${READ_ALL}git check-ignore exited 128: `, "m"));
+  assert.match(outside.stdout, /^packages\/review\/src\/Chart\.svelte:1: @abstractclass\/review takes -mt-1, /m);
+  assert.match(outside.stdout, /which no package defines and only the apps' CSS gives \(apps\/one\)/);
+  git(saved, "init", "-q");
+  const noPath = Object.fromEntries(Object.keys(process.env).filter(k => /^path$/i.test(k)).map(k => [k, ""]));
+  const noGit = run(noPath);
+  assert.equal(noGit.status, 1, noGit.stdout);
+  assert.match(noGit.stdout, new RegExp(`^${READ_ALL}Git did not run \\(ENOENT\\)$`, "m"));
+  assert.match(noGit.stdout, /takes -mt-1, the class -mt-1, which no package defines/);
+});
+
 test("the script exits 1 and names the package, the file, the line, the name and its package; else 0", t => {
   const bad = repository(t, PACKAGES, { ...CSS, "packages/site/src/Delete.svelte": "<button class=\"btn-danger\">" });
   const failed = spawnSync(process.execPath, [script, bad], { encoding: "utf8" });

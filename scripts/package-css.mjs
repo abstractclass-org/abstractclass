@@ -14,6 +14,11 @@
 // devDependency does not count: it serves the package's tests, and an app does not get its CSS through it. The check
 // reads a name only where the code writes it whole: a class that the code computes (`var(--${label})`) it cannot see.
 //
+// In a Git work tree the check reads only the files that Git does not ignore (gitKept): the files of a checkout, and a
+// new file before its commit. A worktree's saved builds (apps/*/runs/) hold compiled CSS with Tailwind's utilities,
+// which no app's own CSS defines (abscls-nksyf). Outside a work tree, or when Git does not run, it reads every file and
+// says why on one line.
+//
 // Tailwind's own utilities and variants are no package's names: this check never refuses them. Where a package's CSS
 // defines a name that Tailwind also gives (the dark: variant, the white and black colours, the mono font), the name
 // stays Tailwind's (TAILWIND_NAMES).
@@ -28,6 +33,7 @@
 // It prints each name that it refuses, with its file and line, and exits 1 when there is one. ROOT is the repository's
 // root (the default: this script's). npm run check:all runs it (scripts/check-all.mjs).
 // Tests: node --test "scripts/*.test.mjs"
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { codeFiles } from "./package-imports.mjs";
@@ -211,6 +217,30 @@ function cssFiles(dir) {
   });
 }
 
+/** The environment of the Git call, without the variables that name a repository (a Git hook sets GIT_DIR): Git finds
+ *  the repository from the root. */
+const gitEnv = () => Object.fromEntries(Object.entries(process.env)
+  .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name)));
+
+/** The files of `paths` (under `root`) that Git does not ignore, from one `git check-ignore` call at the root: the
+ *  files that a checkout holds, and an untracked file that Git does not ignore. A tracked file is never ignored.
+ *  - `kept`: the set of the paths to read;
+ *  - `readAll`: null, or why the check reads every path (not a work tree, or Git did not run). */
+export function gitKept(root, paths) {
+  const rel = path => relative(root, path).replaceAll("\\", "/");
+  const run = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
+    cwd: root, env: gitEnv(), encoding: "utf8", input: paths.map(p => `${rel(p)}\0`).join(""),
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const all = readAll => ({ kept: new Set(paths), readAll });
+  if (run.error) return all(`Git did not run (${run.error.code ?? run.error.message})`);
+  // Exit 1: no path is ignored. 128: a fatal error, such as a root that is not in a work tree.
+  if (run.status !== 0 && run.status !== 1)
+    return all(`git check-ignore exited ${run.status}: ${run.stderr.trim().split("\n")[0] || "no message"}`);
+  const ignored = new Set(run.stdout.split("\0"));
+  return { kept: new Set(paths.filter(p => !ignored.has(rel(p)))), readAll: null };
+}
+
 /** A test's file: no site shows its classes. */
 const isTest = file => /\.(?:test|spec)\.[mc]?[jt]s$/.test(file) || /\/(?:tests?|__tests__)\//.test(file);
 
@@ -229,18 +259,26 @@ function described(key) {
  *  - `unread`: each name of a package's theme in a namespace that the check does not read;
  *  - `fromApps`: each name that packages take and that only apps define, with the places that take it, the apps that
  *    define it, the apps that use a package that takes it and lack it, and whether APP_NAMES lists it;
- *  - `files`: the number of files that it read for names taken. */
+ *  - `files`: the number of files that it read for names taken;
+ *  - `readAll`: null, or why it read the files that Git ignores too (gitKept). */
 export function check(root) {
   const packages = manifests(root, "packages"), apps = manifests(root, "apps");
   const graph = new Map([...packages, ...apps].map(({ manifest }) => [manifest.name, listed(manifest)]));
   const reaches = reach(graph);
   const rel = path => relative(root, path).replaceAll("\\", "/");
 
+  // The files of each folder: the CSS of the packages and the apps, and the packages' code, but not their tests. Git
+  // drops the files that it ignores, all with one call.
+  const css = new Map([...packages, ...apps].map(({ folder }) => [folder, cssFiles(join(root, folder))]));
+  const code = new Map(packages.map(({ folder }) => [folder, codeFiles(join(root, folder))]));
+  const { kept, readAll } = gitKept(root, [...css.values(), ...code.values()].flat());
+  const read = paths => paths.filter(p => kept.has(p));
+
   // Where each name is defined: in the packages, and apart from them in the apps.
   const definers = new Map(), appDefiners = new Map();
   /** Puts each name that the CSS of `folder` defines in `owners`, and gives the theme's names that the check does not
    *  read. */
-  const collect = (owners, { folder, manifest }) => cssFiles(join(root, folder)).flatMap(path => {
+  const collect = (owners, { folder, manifest }) => read(css.get(folder)).flatMap(path => {
     const found = definitions(readFileSync(path, "utf8"));
     for (const { key, line } of found.names) {
       if (!owners.has(key)) owners.set(key, []);
@@ -259,7 +297,7 @@ export function check(root) {
   let files = 0;
   for (const { folder, manifest } of packages) {
     const own = reaches.get(manifest.name);
-    const paths = [...codeFiles(join(root, folder)), ...cssFiles(join(root, folder))].filter(p => !isTest(rel(p)));
+    const paths = read([...code.get(folder), ...css.get(folder)]).filter(p => !isTest(rel(p)));
     for (const path of paths) {
       files++;
       const file = rel(path), css = file.endsWith(".css"), text = withoutComments(readFileSync(path, "utf8"), css);
@@ -281,12 +319,13 @@ export function check(root) {
              definedBy: apps.filter(a => definedBy.has(a.manifest.name)).map(a => a.folder), lacking };
   }).sort((a, b) => a.key.localeCompare(b.key));
   refused.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.text.localeCompare(b.text));
-  return { refused, unread, fromApps, files };
+  return { refused, unread, fromApps, files, readAll };
 }
 
 if (import.meta.main) {
   const root = process.argv[2] ?? join(import.meta.dirname, "..");
-  const { refused, unread, fromApps, files } = check(root);
+  const { refused, unread, fromApps, files, readAll } = check(root);
+  if (readAll) console.log(`package-css: read every file, also those that Git ignores: ${readAll}`);
   for (const { file, line, text, name, user, where } of refused) {
     const owners = [...new Set(where.map(w => w.owner))];
     console.log(`${file}:${line}: ${user} takes ${text}, ${name}, which only ${owners.join(" and ")} defines ` +
