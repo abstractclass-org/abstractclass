@@ -217,9 +217,15 @@ function cssFiles(dir) {
   });
 }
 
-/** The environment of the Git call, without the variables that name a repository (a Git hook sets GIT_DIR): Git finds
- *  the repository from the root. */
-const gitEnv = () => Object.fromEntries(Object.entries(process.env)
+/** `path` from `root`, with forward slashes, as Git and the messages give it. */
+const fromRoot = (root, path) => relative(root, path).replaceAll("\\", "/");
+
+/** The first line of a message from Git or Node: the check reports why it reads every file on one line. */
+const firstLine = text => text.trim().split(/\r?\n/)[0] || "no message";
+
+/** The environment of a Git call, without the variables that name a repository (a Git hook sets GIT_DIR): Git finds
+ *  the repository from the folder that it runs in. The tests' Git calls use it too. */
+export const gitEnv = () => Object.fromEntries(Object.entries(process.env)
   .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name)));
 
 /** The files of `paths` (under `root`) that Git does not ignore, from one `git check-ignore` call at the root: the
@@ -227,18 +233,21 @@ const gitEnv = () => Object.fromEntries(Object.entries(process.env)
  *  - `kept`: the set of the paths to read;
  *  - `readAll`: null, or why the check reads every path (not a work tree, or Git did not run). */
 export function gitKept(root, paths) {
-  const rel = path => relative(root, path).replaceAll("\\", "/");
+  const names = paths.map(path => fromRoot(root, path));
   const run = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
-    cwd: root, env: gitEnv(), encoding: "utf8", input: paths.map(p => `${rel(p)}\0`).join(""),
+    cwd: root, env: gitEnv(), encoding: "utf8", input: names.map(name => `${name}\0`).join(""),
     maxBuffer: 64 * 1024 * 1024,
   });
   const all = readAll => ({ kept: new Set(paths), readAll });
-  if (run.error) return all(`Git did not run (${run.error.code ?? run.error.message})`);
-  // Exit 1: no path is ignored. 128: a fatal error, such as a root that is not in a work tree.
-  if (run.status !== 0 && run.status !== 1)
-    return all(`git check-ignore exited ${run.status}: ${run.stderr.trim().split("\n")[0] || "no message"}`);
+  // No status: Git did not start (ENOENT: no Git on the PATH), or a signal ended it.
+  if (run.status === null)
+    return all(run.signal ? `git check-ignore ended by ${run.signal}`
+                          : `Git did not run (${run.error.code ?? firstLine(run.error.message)})`);
+  // Exit 1: no path is ignored. 128: a fatal error, such as a root that is not in a work tree. Git then stops before it
+  // reads a long list of paths, and Node gives an error too (EOF or EPIPE): Git's status and message say why.
+  if (run.status > 1) return all(`git check-ignore exited ${run.status}: ${firstLine(run.stderr)}`);
   const ignored = new Set(run.stdout.split("\0"));
-  return { kept: new Set(paths.filter(p => !ignored.has(rel(p)))), readAll: null };
+  return { kept: new Set(paths.filter((_, i) => !ignored.has(names[i]))), readAll: null };
 }
 
 /** A test's file: no site shows its classes. */
@@ -265,20 +274,20 @@ export function check(root) {
   const packages = manifests(root, "packages"), apps = manifests(root, "apps");
   const graph = new Map([...packages, ...apps].map(({ manifest }) => [manifest.name, listed(manifest)]));
   const reaches = reach(graph);
-  const rel = path => relative(root, path).replaceAll("\\", "/");
+  const rel = path => fromRoot(root, path);
 
   // The files of each folder: the CSS of the packages and the apps, and the packages' code, but not their tests. Git
   // drops the files that it ignores, all with one call.
-  const css = new Map([...packages, ...apps].map(({ folder }) => [folder, cssFiles(join(root, folder))]));
-  const code = new Map(packages.map(({ folder }) => [folder, codeFiles(join(root, folder))]));
-  const { kept, readAll } = gitKept(root, [...css.values(), ...code.values()].flat());
+  const cssOf = new Map([...packages, ...apps].map(({ folder }) => [folder, cssFiles(join(root, folder))]));
+  const codeOf = new Map(packages.map(({ folder }) => [folder, codeFiles(join(root, folder))]));
+  const { kept, readAll } = gitKept(root, [...cssOf.values(), ...codeOf.values()].flat());
   const read = paths => paths.filter(p => kept.has(p));
 
   // Where each name is defined: in the packages, and apart from them in the apps.
   const definers = new Map(), appDefiners = new Map();
   /** Puts each name that the CSS of `folder` defines in `owners`, and gives the theme's names that the check does not
    *  read. */
-  const collect = (owners, { folder, manifest }) => read(css.get(folder)).flatMap(path => {
+  const collect = (owners, { folder, manifest }) => read(cssOf.get(folder)).flatMap(path => {
     const found = definitions(readFileSync(path, "utf8"));
     for (const { key, line } of found.names) {
       if (!owners.has(key)) owners.set(key, []);
@@ -297,7 +306,7 @@ export function check(root) {
   let files = 0;
   for (const { folder, manifest } of packages) {
     const own = reaches.get(manifest.name);
-    const paths = read([...code.get(folder), ...css.get(folder)]).filter(p => !isTest(rel(p)));
+    const paths = read([...codeOf.get(folder), ...cssOf.get(folder)]).filter(p => !isTest(rel(p)));
     for (const path of paths) {
       files++;
       const file = rel(path), css = file.endsWith(".css"), text = withoutComments(readFileSync(path, "utf8"), css);

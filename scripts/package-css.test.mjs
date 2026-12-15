@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, definitions, withoutComments } from "./package-css.mjs";
+import { check, definitions, gitEnv, gitKept, withoutComments } from "./package-css.mjs";
 
 const script = join(import.meta.dirname, "package-css.mjs");
 
@@ -177,46 +177,61 @@ test("a name that only the apps give a package must be in APP_NAMES, and an app 
   ]);
 });
 
-/** The environment of a Git call or of the script in a made-up repository: no variable that names another repository
- *  (a Git hook sets GIT_DIR), and `extra`. */
-const env = (extra = {}) => ({ ...Object.fromEntries(Object.entries(process.env)
-  .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name))), ...extra });
+/** The environment of a Git call or of the script in a made-up repository: the script's own (gitEnv: no variable that
+ *  names another repository), and `extra`. */
+const env = (extra = {}) => ({ ...gitEnv(), ...extra });
 const git = (root, ...args) => {
   const run = spawnSync("git", args, { cwd: root, env: env(), encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
 };
 
-/** A made-up repository whose app keeps a saved build in runs/ (which .gitignore names): the build's CSS defines
- *  -mt-1, which a package takes and no package defines, and the app's own CSS, new and not committed, gives
- *  --accent. */
-const SAVED_BUILD = {
-  manifests: { ...PACKAGES, "apps/one": { name: "one", dependencies: { "@abstractclass/review": "*" } } },
-  files: {
+/** A made-up repository with an app, one, and the files `extra`: the app's own CSS, new and not committed, gives
+ *  --accent, and runs/ is in .gitignore. The names have a space and a letter outside ASCII, which Git must match. */
+const appRepository = (t, extra = {}) => repository(t,
+  { ...PACKAGES, "apps/one": { name: "one", dependencies: { "@abstractclass/review": "*" } } }, {
     ...CSS,
     ".gitignore": "/apps/one/runs/\n",
-    "apps/one/src/app.css": ":root { --accent: #6f5aa8; }",
+    "apps/one/src/app ü.css": ":root { --accent: #6f5aa8; }",
     "packages/review/src/Chart.svelte": "<p class=\"-mt-1\" style=\"color: var(--accent)\">Chart</p>",
-  },
-};
-const BUILD_CSS = "apps/one/runs/rv-before/one/_app/immutable/assets/0.css";
+    ...extra,
+  });
+/** A saved build in runs/: its CSS defines -mt-1, which a package takes and no package defines. */
+const BUILD_CSS = "apps/one/runs/rv before ü/one/_app/immutable/assets/0.css";
+const BUILD = { [BUILD_CSS]: ".-mt-1{margin-top:calc(var(--spacing)*-1)}" };
 const READ_ALL = "package-css: read every file, also those that Git ignores: ";
 const fromApps = result => result.fromApps.map(f => `${f.key} ${f.definedBy.join()}`);
 
 test("in a Git work tree, a file that Git ignores does not count, and a new file that it does not ignore does", t => {
-  const without = repository(t, SAVED_BUILD.manifests, SAVED_BUILD.files);
-  const saved = repository(t, SAVED_BUILD.manifests,
-                           { ...SAVED_BUILD.files, [BUILD_CSS]: ".-mt-1{margin-top:calc(var(--spacing)*-1)}" });
+  const without = appRepository(t), saved = appRepository(t, BUILD);
   git(without, "init", "-q");
   git(saved, "init", "-q");
   const result = check(without);
   assert.deepEqual(fromApps(result), ["var:--accent apps/one"]);
   assert.equal(result.readAll, null);
   assert.deepEqual(check(saved), result);
+  // A file that Git tracks counts in an ignored folder too, as a checkout holds it.
+  git(saved, "add", "-f", BUILD_CSS);
+  assert.deepEqual(fromApps(check(saved)), ["class:-mt-1 apps/one", "var:--accent apps/one"]);
+});
+
+test("outside a work tree, Git's reason stands also when Git stops before it reads a long list of paths", t => {
+  const root = repository(t, {}), ceiling = process.env.GIT_CEILING_DIRECTORIES;
+  t.after(() => {
+    if (ceiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+    else process.env.GIT_CEILING_DIRECTORIES = ceiling;
+  });
+  process.env.GIT_CEILING_DIRECTORIES = dirname(root);
+  // More than a pipe holds (a clean export of the repository gives 1,453 paths, about 90 KB): Git stops before it reads
+  // them all, and Node gives EOF or EPIPE too.
+  const paths = Array.from({ length: 10000 },
+                           (_, i) => join(root, `apps/one/runs/rv-before/one/_app/immutable/${i}.css`));
+  const { kept, readAll } = gitKept(root, paths);
+  assert.equal(kept.size, paths.length);
+  assert.match(readAll, /^git check-ignore exited 128: \S/);
 });
 
 test("outside a work tree or with no Git, the check reads every file and says why on one line", t => {
-  const saved = repository(t, SAVED_BUILD.manifests,
-                           { ...SAVED_BUILD.files, [BUILD_CSS]: ".-mt-1{margin-top:calc(var(--spacing)*-1)}" });
+  const saved = appRepository(t, BUILD);
   const run = extra => spawnSync(process.execPath, [script, saved], { encoding: "utf8", env: env(extra) });
   // Git looks for a repository no higher than the made-up one's folder.
   const outside = run({ GIT_CEILING_DIRECTORIES: dirname(saved) });
