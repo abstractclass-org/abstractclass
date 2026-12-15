@@ -8,7 +8,8 @@
 //   `loadingdone` event): the names that it holds were all measured before, and nameEm before it is the widest of
 //   every name, measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name.
 // - With the review done: a measure with only known names (the box shown again) makes no probe, and a font's load and a
-//   zoom (devicePixelRatio) make the view measure every name again.
+//   zoom (devicePixelRatio) make the view measure every name again, also when they come while the box has no width (a
+//   name is known only after a measure that ran).
 // A full measure (a font's load, the fonts' `ready`, a new font or size of the table, a zoom) starts the names that the
 // view knows again. Run it in the system's font and in CI's (HS_TEST_FONTS, page-log.ts). MISTAK_NAMES_GAME=<a PTN
 // file>,<its results as the measure script's capture case keeps them> adds a case: a review of that game of Mistak's.
@@ -227,23 +228,42 @@ for (const site of SITES)
       // The box gets its width again: measureNames runs, and every name is known
       await showAgain();
       expect(await count(), "the probes after the box is shown again").toBe(first);
-      // A font's load: every name again
-      await page.evaluate(() => document.fonts.dispatchEvent(new Event("loadingdone")));
+      // A font's load (the page script's full measure): every name again. Each was measured before, and nameEm was the
+      // widest of them all.
+      const check = await page.evaluate(() => window.__names!.check());
       await frames(page);
       const font = (await watched(page)).probes.slice(first);
       expect(font.map(p => p.kind), "the probes of a font's load").toEqual(["full"]);
+      expect(check?.missing, "the names that the font's measure took and no probe had measured").toEqual([]);
+      expect(Math.abs(check!.before - check!.fresh), `nameEm ${check?.before}, the widest name ${check?.fresh}`)
+        .toBeLessThanOrEqual(0.001);
       const every = new Set(font[0].names);
       const shown = await page.locator("table [data-name]").evaluateAll(els => els.map(el => el.textContent ?? ""));
       expect(shown.filter(n => !every.has(n)), "the table's names that the font's measure left out").toEqual([]);
       // A zoom: the next measure takes every name again, at the new pixels
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setDeviceMetricsOverride",
-                     { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+      const zoom = (deviceScaleFactor: number) =>
+        cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor, mobile: false });
+      await zoom(2);
       await showAgain();
       const zoomed = (await watched(page)).probes.slice(first + 1);
       expect(zoomed.map(p => [p.kind, p.key.endsWith(" 2")]), "the probes after the zoom").toEqual([["full", true]]);
       expect(new Set(zoomed[0].names), "the names that the zoom's measure took").toEqual(every);
       await showAgain();
       expect(await count(), "the probes when the box is shown again at the new pixels").toBe(first + 2);
+      // A zoom back and a font's load while the box has no width (the Report shown): the view measures nothing then,
+      // so it takes no name as measured, and the box measures every name when it is shown. (A view that has not
+      // measured yet starts its names again at its first measure, so the review's own start does not show this.)
+      await tab("Report").click();
+      await zoom(1);
+      await page.evaluate(() => document.fonts.dispatchEvent(new Event("loadingdone")));
+      await frames(page);
+      expect(await count(), "the probes of a font's load in a box with no width").toBe(first + 2);
+      await tab("Analysis").click();
+      await frames(page);
+      const shownAgain = (await watched(page)).probes.slice(first + 2);
+      expect(shownAgain.map(p => [p.kind, p.key.endsWith(" 1")]), "the probes when the box is shown")
+        .toEqual([["full", true]]);
+      expect(new Set(shownAgain[0].names), "the names that the box's measure took").toEqual(every);
       expect((await watched(page)).problems, "the probes' problems").toEqual([]);
     });
