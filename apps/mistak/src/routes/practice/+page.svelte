@@ -57,7 +57,7 @@
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
   import EmptyBoard from "#lib/review/EmptyBoard.svelte";
   import { cardKomi } from "#lib/review/komiCard.ts";
-  import { recordChecked, rulesBy, startProblem } from "#lib/review/recordCheck.ts";
+  import { answeredStartProblem, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
   import { fmtMargin, numberOf, SIZES } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
   import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
@@ -108,10 +108,12 @@
       if (!manifest?.artifacts.some(a => a.kind === "practice-module")) throw new Error("the manifest has no practice module");
       return manifest;
     }, async w => {
-      // The start brought, checked by the rules: a record's start and moves, or a start alone.
+      // The start brought, checked by the rules: a record's start and moves, or a start alone. Only the engine's answer
+      // refuses it (recordCheck.ts): an engine that fails throws, and the page stops as for any failure of its engine.
       if (!bringing) return;
       const rules = rulesBy(w), { start, record } = bringing;
-      const problem = record ? (await recordChecked(rules, record)).problem : await startProblem(rules, start);
+      const problem = record ? (await recordChecked(rules, record)).problem
+        : await answeredStartProblem(rules, start, "it");
       if (problem) page.refuse(record ? "record" : "position", errorSentence(problem));
       else page.brought = { start, moves: record?.moves ?? [] };
     });

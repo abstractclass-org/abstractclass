@@ -6,7 +6,9 @@
 // describe_game. Mistak's own refusals stay refusals, with their words, on the Analysis board and in the Review tab's
 // form: a set-up start that no game reaches, a reserve tag that is not the size's, a move that the rules refuse and a
 // mark * on a move that flattens no wall. The board's engine is off. The Import's dialog counts no event, for a refusal
-// as for a failure. The cases run on check:all's build of Mistak, which has a made-up PostHog key
+// as for a failure. Practice checks a record or a position brought on its own rules worker: a failure there stops the
+// page with the line for an engine that did not start, as any failure of the page's engine does (@abstractclass/
+// practice's PracticePage.mount). The cases run on check:all's build of Mistak, which has a made-up PostHog key
 // (cyanotype-events.spec.ts). They skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-check-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
@@ -113,6 +115,23 @@ test("the Review tab's record that the engine fails to check: Takumi's line, and
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
 });
+
+for (const [what, brought, trap] of [
+  ["record", { record: THREE_MOVES }, (page: Page) => failFirstGame(page)],
+  ["position", { position: REACHED_6 }, (page: Page) => failFirstDescribe(page, REACHED_6)],
+] as const) {
+  test(`Practice's ${what} brought that the engine fails to check: the page stops as for any failure of its engine`,
+       async ({ page }) => {
+    // Before, a position's failure was the page's refusal: "Practice cannot start from this position: ..."
+    await trap(page);
+    await page.goto(atMistak(`/practice#${new URLSearchParams(brought)}`));
+    await expect(page.getByRole("alert")).toHaveText("Takumi did not start. Load the page again.", { timeout: 120_000 });
+    expect(await trapped(page)).toBe(true);
+    await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
+                      { timeout: 30_000 }).toEqual(["practice"]);
+    expect(await importFailed(page)).toEqual([]);
+  });
+}
 
 for (const { kind, record, problem } of REFUSALS) {
   test.describe(`Mistak's refusal of ${kind} stays a refusal`, () => {

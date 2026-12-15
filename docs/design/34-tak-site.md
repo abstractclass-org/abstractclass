@@ -490,6 +490,9 @@ Tak's board is the site's own part, as Blueprints' hexes are Cyanotype's.
 
 - **The size comes first on the card:** 6x6 or 5x5, and 6x6 at first. A start that the player brings sets the size, and
   the card then shows the size in place of the choice.
+- **A start that the player brings** goes by the engine's answer, as on the Analysis board: a record's start and
+  moves, or a position alone. Mistak's own refusals stop the start with their words. An engine that fails in the check
+  refuses nothing: the page stops with Takumi's line, as for any failure of its engine.
 - **The komi** is in half flats, from -3 to 3 on 5x5 and from -5 to 5 on 6x6, and 0 at first on both. Below 0, it takes
   flats from Black's count. The komi stays through a change of the size when the new size takes it. Otherwise it goes
   back to 0. The card keeps one komi, not one for each size.
