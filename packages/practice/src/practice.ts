@@ -318,6 +318,10 @@ export function gtpAnswer(response: string): string {
   return gtpText(response, r => new Error(r.startsWith("?") ? r.slice(1).trim() : `not a GTP response: ${r}`));
 }
 
+/** A network on the settings card: its name, and its download's size in megabytes (`mb`, the engine's `megabytes`):
+ *  "HedgeFund 0.2 Lite (6.5 MB)". A no-break space keeps the size's number with its unit where the name wraps. */
+export const networkLabel = (name: string, mb: string): string => `${name} (${mb}\u00a0MB)`;
+
 /** The bot's name in a record and on the board, from its network's name: "HedgeFund 0.2 Lite, 64 visits, Low
  *  variety". */
 export const botLabel = (network: string, bot: BotSettings) =>

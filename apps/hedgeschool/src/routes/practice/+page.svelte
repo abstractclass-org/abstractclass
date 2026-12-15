@@ -31,7 +31,7 @@
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import ReplaceGame from "@abstractclass/practice/ReplaceGame.svelte";
   import { PracticePage, seconds } from "@abstractclass/practice/page.svelte.ts";
-  import { gaugeWidth, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
+  import { gaugeWidth, networkLabel, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { MOVE_HERE, TURN_NUMBER, moveButton, turnRow } from "@abstractclass/review/moveList.ts";
   import { loadManifest } from "@abstractclass/engine/client.ts";
@@ -143,7 +143,7 @@
 <!-- The settings card (Lichess's "Play with the computer", @abstractclass/practice): the bot, the player's name, then the
      side, which starts the game. -->
 {#snippet settingsCard()}
-  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, `${networkName(n.id)} (${networkMB(n.id)} MB)`])}
+  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(networkName(n.id), networkMB(n.id))])}
                 networkHelp="The larger network plays stronger, and takes longer." bot={BOT_NAME} ready={page.ready} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against the engine, in your browser, with no clock: the bot searches each move to the visits
       you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}

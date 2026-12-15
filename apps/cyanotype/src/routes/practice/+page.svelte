@@ -60,7 +60,7 @@
   import { sendPractice } from "#lib/practice/send.ts";
   import { NETWORKS, botName, keptGame, networkName, offersNetwork, practiceChoices, type KeptPractice }
     from "#lib/practice/stampduty.ts";
-  import { gaugeWidth, komiLine, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
+  import { gaugeWidth, komiLine, networkLabel, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
@@ -177,7 +177,7 @@
 {#if page.failed}
   <main class="max-w-160 mx-auto my-6 px-4"><p class="text-blunder" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
 {:else if page.phase === "settings"}
-  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, `${n.name} (${megabytes(n.bytes)} MB)`])}
+  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="The network that {ENGINE_NAME} plays with."
                 nameHelp={'The name above the board. Without a name, the page shows "You".'}
                 bot={ENGINE_NAME} ready={page.ready} onside={side => page.newGame(side)}>

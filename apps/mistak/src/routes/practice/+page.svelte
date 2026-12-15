@@ -43,7 +43,7 @@
   import { BOT_WHERE } from "@abstractclass/practice/botForms.ts";
   import { practiceDisplay } from "@abstractclass/practice/moveSounds.svelte.ts";
   import { PracticePage, seconds } from "@abstractclass/practice/page.svelte.ts";
-  import { gaugeWidth, komiLine, komiTaken, stoppedLine, upright, type ScoreWords } from "@abstractclass/practice/practice.ts";
+  import { gaugeWidth, komiLine, komiTaken, networkLabel, stoppedLine, upright, type ScoreWords } from "@abstractclass/practice/practice.ts";
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import { PLAYER_NAMES } from "#lib/board/position.ts";
   import { TakInput } from "#lib/board/takInput.svelte.ts";
@@ -175,7 +175,7 @@
 {#if page.failed}
   <main class="max-w-160 mx-auto my-6 px-4"><p class="text-blunder" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
 {:else if page.phase === "settings"}
-  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, `${n.name} (${megabytes(n.bytes)} MB)`])}
+  <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="{ENGINE_NAME} runs with a test network that has no training. Its moves mean nothing yet."
                 bot={ENGINE_NAME} ready={page.ready} komiRule={page.komiRule} names={PLAYER_NAMES} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against {ENGINE_NAME}, the engine, in your browser, with no clock: it searches each move to

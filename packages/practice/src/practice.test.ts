@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {
   botLabel, broughtLine, choicesStore, gtpAnswer, HEAD_START, keptStore, komiHelp, komiLine, komiSide, komiTaken, newPractice,
   nextStart, gaugeWidth, practiceFrom, practiceHref, practiceOutcome, resignResult, scoreResult, scoreStore, scoreTitle,
-  settingsCommands, stoppedLine, takebackCount,
+  networkLabel, settingsCommands, stoppedLine, takebackCount,
   turnsOf, UNMADE_LINE, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
 } from "./practice.ts";
 import { numberedRows } from "@abstractclass/analysis/model.ts";
@@ -17,6 +17,11 @@ globalThis.localStorage = {
   getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v),
   removeItem: (k: string) => void stored.delete(k),
 } as Storage;
+
+test("a network's label keeps its size's number with its unit, where the name wraps", () => {
+  assert.equal(networkLabel("HedgeFund 0.2 Lite", "6.5"), "HedgeFund 0.2 Lite (6.5\u00a0MB)");
+  assert.equal(networkLabel("takumi-test-b4c256h4-s0-d0", "4.5").split(" ").at(-1), "(4.5\u00a0MB)");
+});
 
 test("the visits: any whole number from 1 to 8,192, and the slider's doubling at or below it", () => {
   for (const v of [1, 64, 3000, 8192]) assert.equal(visitsTaken(v), true, String(v));
