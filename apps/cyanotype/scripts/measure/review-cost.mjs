@@ -337,16 +337,18 @@ async function answered(page, most = Infinity) {
     last = n;
   }
 }
-/** The work of each answer: the tasks from its mark to the next one's, at most `pace` ms. */
+/** The work of each answer: the tasks that end from its mark to the next answer's (the last answer's: to `pace` ms
+ *  after it), so that a task that ends late, when the main thread falls behind the answers, still counts. `over50`
+ *  counts the answers whose longest task passes 50 ms of wall, `tasksOver50` the tasks. */
 function perAnswer(trace, pace) {
   const { tasks, marks } = tasksOf(trace), at = marks.filter(m => m.name === "answer").map(m => m.at);
   const each = at.map((from, i) => tasks.filter(t => t.at + t.wall >= from
-    && t.at + t.wall < Math.min(at[i + 1] ?? Infinity, from + pace)));
+    && t.at + t.wall < (at[i + 1] ?? from + pace)));
   const cpu = each.map(t => sum(t.map(x => x.cpu))), most = k => each.map(t => Math.max(0, ...t.map(x => x[k])));
   return { cpuPerAnswer: median(cpu), cpuMost: Math.max(...cpu),
            taskCpuMedian: median(most("cpu")), taskCpuMost: Math.max(...most("cpu")),
            taskWallMedian: median(most("wall")), taskWallMost: Math.max(...most("wall")),
-           over50: most("wall").filter(x => x > 50).length,
+           over50: most("wall").filter(x => x > 50).length, tasksOver50: each.flat().filter(t => t.wall > 50).length,
            over50Cpu: most("cpu").filter(x => x > 50).length, cpuAll: sum(cpu) };
 }
 /** What a case of the engine's answers gives: their count, and the profile's parts or the work of each answer. */
