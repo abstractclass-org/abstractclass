@@ -275,13 +275,13 @@
         current = at;
         game = g;
       });
-      if (!g) return; // another network took over
+      if (!g) return; // the session ended, or the analysis did not show
       // The board opened, and an import or a load when a line came with it (design 17).
       const chosen = await opening;
       track("analysis_open", { edges: range(g.mainNames.length, EDGE_RANGES) });
       if (chosen.imported) trackImport("analysis", chosen.imported, g.mainNames.length);
       if (chosen.loaded) trackLoad(chosen.loaded, g.mainNames.length);
-      await g.sweep(); // the board's sweep makes the engine ready, unless another network loads (GameAnalysis.sweep)
+      await session.sweep(g); // makes the engine ready, unless another network's pool does (EngineSession.sweep)
     } catch (e) {
       error = engineLine("unstarted");
       engineError(e, "load");

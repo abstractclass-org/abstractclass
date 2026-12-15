@@ -111,18 +111,22 @@ async function openSnapshot(p: InstanceType<typeof TestPage>): Promise<Analysis>
 }
 
 /** The review's start, as the review's page runs it (startReview): the analysis shows once the rules work and `shown`
- *  settles (the page's reads of the store), and the stages start once the session answers it. */
+ *  settles (the page's reads of the store). The page's start work (`started` counts it) and its first sweep run once
+ *  the session answers the analysis. */
 function startReview(p: InstanceType<typeof TestPage>, shown = Promise.resolve()) {
-  let made: Analysis | null = null;
+  let made: Analysis | null = null, started = 0;
   const answered = p.session.start(pool => (made = new GameAnalysis(words, pool, MOVES, "g")), async g => {
     await g.start();
     await shown;
     p.show(g);
   }).then(g => {
-    void g?.sweep();
+    if (g) {
+      started++;
+      void p.session.sweep(g);
+    }
     return g;
   });
-  return { answered, made: () => made! };
+  return { answered, made: () => made!, started: () => started };
 }
 
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
@@ -147,7 +151,9 @@ test("a network chosen while the review starts its pool searches the review, and
       pool.load();
       await turns();
     }
-    await review.answered;
+    // The page's start work runs once, whichever network loads first: the session answers the analysis shown.
+    assert.equal(await review.answered, g, at);
+    assert.equal(review.started(), 1, at);
     // The review snapshot's analysis searches nothing. The review's searches every position, and the position on screen, with
     // n2 alone.
     assert.deepEqual([shown?.engineReady ?? false, g.engineReady], [false, true], at);
@@ -158,6 +164,53 @@ test("a network chosen while the review starts its pool searches the review, and
     assert.deepEqual(written(), new Set([sha("n2")]), at);
     p.end();
   }
+});
+
+test("a network chosen after the review shows, while the first network loads: the start work runs once", async () => {
+  // Either network can load first: the chosen one, for example, from the browser's cache. The page's start work runs
+  // once, with the analysis shown, and the next pool's sweep alone searches the positions.
+  for (const firstLoads of [true, false]) {
+    const at = `the ${firstLoads ? "first" : "next"} pool loaded first`;
+    const { page: p, pools } = page();
+    const review = startReview(p);
+    await turns();
+    const g = review.made();
+    p.choose("n2");
+    await turns();
+    const [first, next] = pools;
+    for (const pool of firstLoads ? [first, next] : [next, first]) {
+      pool.load();
+      await turns();
+    }
+    assert.equal(await review.answered, g, at);
+    assert.equal(review.started(), 1, at);
+    assert.deepEqual([first.searches.length, next.searches.length], [0, g.passCount + 1], at);
+    assert.deepEqual([p.session.pool, p.session.network, g.engineReady], [asPool(next), "n2", true], at);
+    p.end();
+  }
+});
+
+test("the network chosen loads while the first still loads: the start answers as the next pool takes over", async () => {
+  // The first network's download goes on after its pool ends. The page's start work must not wait for it: the next
+  // pool's sweep could end the review first, and the page would count the review as done before it opened.
+  const { page: p, pools } = page();
+  const review = startReview(p);
+  await turns();
+  const g = review.made();
+  p.choose("n2");
+  await turns();
+  const [first, next] = pools;
+  next.load();
+  await turns();
+  assert.equal(review.started(), 1); // the first network still loads
+  assert.equal(await review.answered, g);
+  assert.deepEqual([first.terminated, first.searches.length, next.searches.length], [true, 0, g.passCount + 1]);
+  assert.equal(g.analysis.filter(Boolean).length, 0); // no search has ended: the start work came first
+  first.load();
+  await turns();
+  assert.equal(review.started(), 1);
+  assert.deepEqual([p.session.pool, p.session.network, first.released], [asPool(next), "n2", false]);
+  p.end();
 });
 
 test("a network chosen while the first network loads: the GPU's control goes to the next pool alone", async () => {
@@ -221,15 +274,17 @@ test("the first network failing before the review shows, with another chosen, is
   const [first] = pools;
   first.fail(new Error("n1 did not load"));
   await turns();
-  assert.equal(await review.answered, null); // no error: the page's own work waits for the analysis
+  assert.equal(review.started(), 0); // no error: the start waits for the analysis
   show();
   await turns();
   const g = review.made(), next = pools[1];
   assert.equal(p.game, g);
+  assert.equal(await review.answered, g); // the page's start work runs, with the analysis shown
   next.load();
   await turns();
   assert.deepEqual([p.session.error, p.session.network, g.engineReady], ["", "n2", true]);
   assert.deepEqual([first.searches.length, next.searches.length], [0, g.passCount + 1]);
+  assert.equal(review.started(), 1);
   p.end();
 });
 

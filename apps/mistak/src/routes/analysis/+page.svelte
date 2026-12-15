@@ -271,7 +271,7 @@
       track("analysis_open", { edges: range(g.mainNames.length, EDGE_RANGES) });
       if (brought && imported) trackImport("analysis", imported, g.mainNames.length);
       if (brought && loaded) trackLoad(loaded, g.mainNames.length);
-      await g.sweep(); // the board's sweep makes the engine ready
+      await session.sweep(g); // makes the engine ready, unless another network's pool does (EngineSession.sweep)
     } catch (e) {
       error = engineLine("unstarted", ENGINE_NAME);
       engineError(e, "load");

@@ -41,6 +41,8 @@ export class EngineSession<G extends GameTypes> {
   network = ""; // the network of the pool in use, or of the pool that loads to replace it
   #rules?: EngineWorker; // the next pool's rules worker, started before the pool (startRules)
   #analysis: GameAnalysis<G> | null = null; // the analysis that start() made, once the page shows it
+  #unswept: GameAnalysis<G> | null = null; // the analysis that start() answered, until its first sweep (sweep)
+  #tookOver: (() => void) | null = null; // ends start()'s wait once another network's pool takes its analysis over
   #ended = false;
   readonly #o: Required<SessionOptions<G>>;
   // The settings that start work when they change, each a value of its own: a change of another setting starts none.
@@ -130,19 +132,28 @@ export class EngineSession<G extends GameTypes> {
    *  ends. A network chosen before that waits for the analysis, and then applies to it (#useNetwork). Answers the
    *  analysis once the network is loaded. The pool then releases its engines when idle, and the GPU joins it, unless
    *  the rules refused the analysis. When another network was chosen meanwhile, the next pool takes over once it
-   *  loads: the start answers the analysis, with the GPU left for the next pool, or null when the next pool took over
-   *  already (its sweep runs). A failure of the first network is then no error. When it fails before the page shows the
-   *  analysis, the start answers null too. The pool takes the rules worker that startRules started, if no pool took it
-   *  before. Once the session has ended, it starts none and answers null. Call after load(). */
+   *  loads, whichever network loads first: the start answers the analysis once the page shows it, with the GPU left
+   *  for the next pool. When the next pool takes over first, the start answers then, though the first network's
+   *  download goes on, so that the page's start work comes before the next pool's results. A failure of the first
+   *  network is then no error. The page does its own work after the start
+   *  once, with the analysis that the start answers, then its first sweep with sweep(), which the next pool's own sweep
+   *  replaces. The start answers null when the session ended, or when the analysis did not show because `make` or
+   *  `onRules` failed while another network was chosen. The pool takes the rules worker that startRules started, if no
+   *  pool took it before. Once the session has ended, it starts none and answers null. Call after load(). */
   async start(make: (pool: EnginePool) => GameAnalysis<G> | Promise<GameAnalysis<G>>,
               onRules: (g: GameAnalysis<G>, pool: EnginePool) => Promise<void>): Promise<GameAnalysis<G> | null> {
     if (this.#ended) return null;
     const before = this.pool, first = this.pool = this.#newPool(this.takeRules());
     const network = this.network = this.#network;
     let g = null as GameAnalysis<G> | null; // the analysis, once the page shows it
-    this.#analysis = null; // a network chosen meanwhile waits for the analysis made here
+    let shown: Promise<void> | undefined; // the work up to the analysis shown, once the rules work
+    this.#analysis = this.#unswept = null; // a network chosen meanwhile waits for the analysis made here
+    // The first network's download goes on after the next pool ends its pool: the start does not wait for it
+    let tookOver!: () => void;
+    const takenOver = new Promise<void>(resolve => (tookOver = resolve));
+    this.#tookOver = tookOver;
     try {
-      await first.start(this.manifest!, network, async () => {
+      const started = first.start(this.manifest!, network, () => (shown = (async () => {
         const s = this.#o.settings(), made = await make(first);
         made.setPaused(!s.on);
         made.setDepth(s.visits, s.seconds);
@@ -151,18 +162,33 @@ export class EngineSession<G extends GameTypes> {
         before?.terminate();
         g = this.#analysis = made;
         if (made.rulesReady) void this.#useNetwork(this.#network); // a network chosen meanwhile, if any
-      });
+      })()));
+      started.catch(() => {}); // after a takeover, the first pool's end does not matter
+      await Promise.race([started, takenOver]);
     } catch (e) {
       before?.terminate();
       // Else another network took over, takes over, or waits for the analysis.
       if (this.pool === first && this.network === network && this.#network === network) throw e;
+      await shown?.catch(() => {}); // the first network failed, or the next pool ended it: the analysis still shows
     }
-    if (this.pool !== first || !g) return null;
-    if (g.rulesReady) {
+    if (this.#tookOver === tookOver) this.#tookOver = null;
+    if (!g) return null;
+    const ownPool = this.pool === first && this.network === network; // else the next pool sweeps it (#useNetwork)
+    if (this.pool === first && g.rulesReady) {
       first.releaseWhenIdle(); // an idle tab keeps no engine but the rules' (pool.ts, IDLE_RELEASE_MS)
-      if (this.network === network) this.#controlGpu(first); // else the next pool gets it (#useNetwork)
+      if (ownPool) this.#controlGpu(first); // else the next pool gets it (#useNetwork)
     }
+    if (ownPool) this.#unswept = g;
     return g;
+  }
+
+  /** The first sweep of the analysis that start() answered (GameAnalysis.sweep): the page calls it after its own start
+   *  work. It does nothing when the pool of another network took the analysis over or loads for it, since that pool
+   *  sweeps it (#useNetwork), and nothing on a second call: GameAnalysis does not merge two sweeps' searches. */
+  async sweep(g: GameAnalysis<G>) {
+    if (g !== this.#unswept) return;
+    this.#unswept = null;
+    await g.sweep();
   }
 
   /** Another network: a new pool loads it for the analysis that start() made, while the old pool still answers the
@@ -174,6 +200,7 @@ export class EngineSession<G extends GameTypes> {
     const g = this.#analysis;
     if (this.#ended || this.#o.frozen() || !this.pool || !this.manifest || !g || id === this.network) return;
     this.network = id;
+    this.#unswept = null; // this pool sweeps the analysis once it loads
     g.dropAnalysis();
     this.#o.dropped();
     const next = this.#newPool();
@@ -188,6 +215,8 @@ export class EngineSession<G extends GameTypes> {
     next.releaseWhenIdle();
     this.pool = next;
     g.usePool(next);
+    this.#tookOver?.(); // start() answers now, with the first network still loading
+    this.#tookOver = null;
     this.#controlGpu(next);
     await g.sweep(); // the board's: ready again (GameAnalysis.sweep)
   }

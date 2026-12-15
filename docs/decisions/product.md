@@ -14617,3 +14617,49 @@ description of its game, as the page opened, on dev's build too: their trap of t
 board opens (`failNextGame`). On the branch's builds, 25 spec files passed 245 of 248 cases: the three cases of the
 Import dialog failed before that change. After it, the three new spec files and the four that share `keep-board.ts`
 passed 49 of 49 cases.
+
+### A network that loads before the first network: the page's start work runs once (2026-12-15)
+
+abscls-pthl. The entry "A network chosen while the review starts its pool" (2026-10-20) left one order open. When the
+player chooses another network while the first network loads, and the next pool loads first, the next pool ends the
+first pool and sweeps the analysis. The session's start (`EngineSession.start`) then answered null, and each page
+skipped its start work. On the review: no `review_open`, no `review_done` (its time stayed 0), and no line that says
+why the game is reviewed again. On the Analysis board: no `analysis_open`, and no `import_game` or `load_game`. The
+Openings page lost its `openings_open` the same way. The other order worked: the start answered the analysis, the
+page's sweep then did nothing (the analysis waits for the next pool), and the next pool swept it.
+
+- **One rule in `packages/analysis`:** the start answers the analysis once the page shows it, whichever network loads
+  first. It answers null only when the session ended, or when the analysis did not show (`make` or `onRules` failed
+  while another network was chosen). When the next pool takes over first, the start answers at the takeover. The
+  first pool's end does not stop its network's download, which the page fetches, and the start waited for it before.
+  The next pool can review a short game before that download ends: the page then counted the review as done before
+  it opened (`review_open` with `done_before`, and no `review_done`). The page does its start work once with that
+  analysis, then calls `session.sweep(g)` in place of `g.sweep()`. That call sweeps only the analysis that the start
+  answered with its own pool, and only once. When another network's pool took over or loads for it, that pool sweeps
+  it (`#useNetwork`), and the call does nothing. So no page sweeps twice, and a start that answers on its own network
+  runs its sweep as before.
+- **The pages:** the review and the Analysis board of Hedge School, Cyanotype and Mistak, and Hedge School's Openings
+  page. Each line of start work after the start stays where it was, and runs once in both orders.
+- **Cyanotype and Mistak:** each ships one network (its `engine.lock.json`). Every way to another network checks that
+  the site ships it: the stored settings (`settingsStore`), a game's own settings (`ownSettingsOf` in
+  `packages/analysis/src/settings.ts`), an analysis file's network in the board's address (`addressNetwork` in
+  `packages/analysis/src/files.ts`) and a kept board's network (`keptShipped`). A file of another network asks for one
+  of the site's networks. So their pages cannot reach the race, and the unit test of the rule stands for them.
+- **The tests:** `packages/analysis/src/session.test.ts` runs the start in both orders, with the page's work after it:
+  the start answers the analysis, the work runs once, and each position is searched once. The browser cases are in
+  `apps/hedgeschool/tests/network-race.spec.ts`, on the CPU. They hold each network's file and let the two go in each
+  order: the review's first start, Review again on a review snapshot, and the Analysis board's import. They read the
+  events from PostHog's requests and beacons, and count each analysis request that the page posts to the engine's
+  workers, by its request (the map stage's searches, which run again after they give way, are left out).
+- **The line on Review again names the last review's network:** the line that says why the game is reviewed again
+  shows only when the review's network is the network of the game's last review (`reviewAgainWhy` in
+  `packages/analysis/src/games.ts`). A network that the player chooses explains the new review by itself. The start
+  work reads the network that the next pool loads, in both orders. So the case changes the game's network on the
+  review snapshot, and chooses the last review's network again while the first network loads.
+
+The results, on the CPU, with Hedge School's build of check:all's settings. On the branch's build, the six browser
+cases pass. On dev's build (`690393b8`), the three cases where the chosen network loads first fail, and the three where
+the first network loads first pass. The review sent neither `review_open` nor `review_done`, Review again showed no
+line, and the Analysis board sent no `analysis_open`. The unit tests of the session pass (9 of 9). Their case where the
+chosen network loads while the first network still loads failed before the start answered at the takeover: the start
+did not answer until the first network loaded.

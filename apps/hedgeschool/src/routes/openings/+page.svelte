@@ -303,9 +303,9 @@
         await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard());
         start = current = known(at) ? at : [];
       });
-      if (!g) return; // another network took over
+      if (!g) return; // the session ended, or the analysis did not show
       track("openings_open", { openings_from: (await opening).from });
-      await g.sweep();
+      await session.sweep(g); // none when another network's pool sweeps it (EngineSession.sweep)
     } catch (e) {
       error = engineLine("unstarted");
       engineError(e, "load");

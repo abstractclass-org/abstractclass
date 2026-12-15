@@ -47,7 +47,8 @@ noise.
      new sweep would skip that position. A network chosen before the review's analysis shows waits for that analysis,
      and then applies to it at once: on a review snapshot's Review again (design 20), or while the rules load. Until
      then, the session names the network of the results that the analysis holds, so the game's mark names it too. The
-     GPU joins only the pool of the network chosen.
+     GPU joins only the pool of the network chosen. Whichever network loads first, the page does its start work once
+     (the open's event, the reason for a review again), and only the pool of the network chosen sweeps.
    - A pool of workers runs the most urgent work first: the position on screen, then the moves that the player asked
      to evaluate (design 07), then the label stage and the Greats' confirmations, then the sweep. A search in slices
      gives way: when the position on screen finds no free worker, the pool stops a search of the map stage (design 30),
@@ -150,6 +151,8 @@ noise.
 - [decisions/product.md](../decisions/product.md), "A review in a hidden tab" (2026-10-19).
 - [decisions/product.md](../decisions/product.md), "The passes end with the old network" (2026-10-20).
 - [decisions/product.md](../decisions/product.md), "A network chosen while the review starts its pool" (2026-10-20).
+- [decisions/product.md](../decisions/product.md), "A network that loads before the first network: the page's start
+  work runs once" (2026-12-15).
 - [decisions/product.md](../decisions/product.md), "A hidden tab's review: the key moments and the time limit without
   timers of the page" (2026-10-20).
 - [decisions/product.md](../decisions/product.md), "A search's budget is met only by a result in the store"

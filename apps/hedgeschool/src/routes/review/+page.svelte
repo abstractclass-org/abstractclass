@@ -302,7 +302,7 @@
       performance.mark("review:shown");
       game = g;
     });
-    if (!g) return; // another pool took over
+    if (!g) return; // the session ended, or the analysis did not show
     if (!g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; } // the rules refused the game: the page shows why
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || reviewDone; // done from the store: nothing has searched yet
@@ -310,7 +310,7 @@
     again = why && want ? againFor(why, want, chosen) : null;
     startedAt = performance.now();
     if (!chosen) track("review_open", { ...reviewParams(), done_before: doneBefore }); // a review snapshot counted the open
-    await g.sweep();
+    await session.sweep(g); // none when the next network's pool sweeps it (EngineSession.sweep)
   }
 
   /** Opens the game's last review, by an earlier engine or network file, as it was (design 20): the engine's rules

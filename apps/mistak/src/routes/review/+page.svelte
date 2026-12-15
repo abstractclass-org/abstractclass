@@ -292,7 +292,7 @@
       preloaded = true;
       game = g;
     });
-    if (!g) return; // another pool took over
+    if (!g) return; // the session ended, or the analysis did not show
     // The rules, or the record's flattening marks, refused the game: the page shows why
     if (error || !g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; }
     const want = reviewMark(manifest, session.network, budget);
@@ -301,7 +301,7 @@
     again = why && want ? againFor(why, want, chosen) : null;
     startedAt = performance.now();
     if (!chosen) track("review_open", { ...reviewParams(), done_before: doneBefore }); // a review snapshot counted the open
-    await g.sweep();
+    await session.sweep(g); // none when the next network's pool sweeps it (EngineSession.sweep)
   }
 
   /** Opens the game's last review, by an earlier engine or network file, as it was (Hedge School's design 20): the
