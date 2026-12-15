@@ -53,7 +53,7 @@ for (const site of SITES) {
 
     test("the Analysis board: a file that the browser cannot read shows the notice", async ({ page }) => {
       await page.goto(at("/analysis"));
-      await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 180_000 });
+      await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
       await chooseUnreadable(page);
       await expect(page.getByRole("alert")).toHaveText(`The Analysis board cannot load this file: ${WHY}`,
                                                        { timeout: 60_000 });

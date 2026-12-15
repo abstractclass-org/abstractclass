@@ -23,7 +23,7 @@ for (const site of SITES) {
     test("an address of #via=x is refused as a link that does not load, and leaves the address", async ({ page }) => {
       await page.goto(at("/analysis#via=x"));
       await expect(page.getByRole("alert")).toHaveText("The Analysis board cannot load this link: the link is from another " +
-        "version of this site. Your own analysis is here instead.", { timeout: 180_000 });
+        "version of this site. Your own analysis is here instead.", { timeout: 120_000 });
       await expect(page).toHaveURL(url => url.pathname === "/analysis" && !url.hash);
     });
   });

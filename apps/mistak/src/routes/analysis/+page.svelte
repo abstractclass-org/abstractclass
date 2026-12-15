@@ -148,9 +148,9 @@
    *  names: analysisFile.ts), and the board keeps it as its own. */
   async function chooseBoard(kept: KeptBoard | null, network: string | null): Promise<{ kept: KeptBoard | null; at: string[]; brought?: Brought }> {
     const at = readLocal(BOARD_AT_KEY), keptAt = at ? at.split(" ") : [];
+    if (!holdsGame(location.hash)) { startAnalytics(); return { kept, at: keptAt }; }
     const p = new URLSearchParams(location.hash.slice(1)), text = p.get("record"), packed = p.get("packed");
     const position = p.get("position");
-    if (!holdsGame(location.hash)) { startAnalytics(); return { kept, at: keptAt }; } // as Hedge School's board
     await replaceState("/analysis", {}); // async: the address changes only once it resolves
     startAnalytics();
     const via = p.get("via"), brings = text !== null || position !== null; // moves or a start, not saved work

@@ -211,7 +211,7 @@ const unreadable = () => {
 test("a file that the browser cannot read gives the board's notice and the tab's, and the tab counts it", async () => {
   const kind = (text: string) => fileKind(text, "test-review", "test-analysis");
   const never = async () => { throw new Error("no step runs"); };
-  assert.equal(await loadBoardFile(unreadable(), kind, never, () => { throw new Error("no step runs"); }),
+  assert.equal(await loadBoardFile(unreadable(), kind, never, never),
                "The Analysis board cannot load this file: the browser cannot read it. Load the file again.");
   const failed: string[] = [];
   assert.deepEqual(await loadReviewTabFile(unreadable(), "Test", kind,
