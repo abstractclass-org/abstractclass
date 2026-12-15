@@ -590,13 +590,16 @@ function stepsOf({ tasks, marks, events }) {
 }
 /** The step's own task: the task that its mark falls in (an empty task at the mark if the trace has none). */
 const ownTask = (tasks, s) => tasks.find(t => t.at <= s && s <= t.at + t.wall) ?? { at: s, wall: 0, cpu: 0 };
-/** The frames of the 300 ms after each step, but the step's own work (its first 60 ms, 4 times as long when slowed). */
+/** The frames of the 240 ms after each step's own task, at each rate: the win chance's transition of 200 ms runs in
+ *  them. `stepTask` is abscls-8tl1.120's figure: the longest task that starts from 20 ms before the step to 60 ms
+ *  after it. */
 function framesOf({ tasks, marks, of }) {
   const steps = marks.filter(m => m.name === "step").map(m => m.at);
   const between = (list, a, b) => list.filter(t => t.at >= a && t.at < b);
+  const after = s => { const own = ownTask(tasks, s); return own.at + own.wall; };
   const first = steps.map(s => between(tasks, s - 20, s + 60)),
-    rest = steps.map(s => between(tasks, s + 60, s + 300).filter(t => t.wall > 0.2));
-  const layouts = steps.map(s => between(of("Layout"), s + 60, s + 300).length);
+    rest = steps.map(s => between(tasks, after(s), after(s) + 240).filter(t => t.wall > 0.2));
+  const layouts = steps.map(s => between(of("Layout"), after(s), after(s) + 240).length);
   return { stepTask: median(first.map(t => Math.max(0, ...t.map(x => x.wall)))),
            frames: median(rest.map(t => t.length)),
            frameCpu: median(rest.flat().map(t => t.cpu)), frameWall: median(rest.flat().map(t => t.wall)),
