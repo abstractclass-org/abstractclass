@@ -133,6 +133,14 @@ test("a name from a package's own CSS or from a dependency passes, through a dep
   assert.deepEqual(check(root).refused, []);
 });
 
+test("a devDependency gives no names: an app does not get its CSS through it", t => {
+  const site = { ...pkg("site"), devDependencies: { "@abstractclass/review": "*" } };
+  const root = repository(t, { ...PACKAGES, "packages/site": site },
+                          { ...CSS, "packages/site/src/Delete.svelte": "<button class=\"btn-danger\">" });
+  assert.deepEqual(check(root).refused.map(r => `${r.file}:${r.line} ${r.text}`),
+                   ["packages/site/src/Delete.svelte:1 btn-danger"]);
+});
+
 test("Tailwind's own utilities and variants pass, also where a package's CSS gives them again", t => {
   const root = repository(t, { ...PACKAGES, "packages/engine": pkg("engine") }, {
     ...CSS,
