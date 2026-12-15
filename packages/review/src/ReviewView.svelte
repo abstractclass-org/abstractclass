@@ -1168,7 +1168,7 @@
   /** Makes `nameEm` (`--name-em`) as wide as `width` px at least, in em of the table's font, rounded up to 0.01 em. It
    *  only grows, so that the slot keeps its width in the review, and starts again when the names change their form. */
   function growNameEm(width: number) {
-    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; }
+    if (nameEmOf !== glyphs) { nameEmOf = glyphs; nameEm = 0; measured.clear(); }
     const em = Math.ceil(100 * width / parseFloat(getComputedStyle(table!).fontSize)) / 100;
     if (em > nameEm) nameEm = em;
   }
@@ -1185,19 +1185,31 @@
     if (analysis) for (const c of distinctCandidates(analysis)) names.add(view.moveName(c.edge));
     return [...names].join("\n");
   });
+  // The names that nameEm holds (measureNames), each by its text, and what a name's width in em depends on: the
+  // table's font and size and the screen's pixels (devicePixelRatio, which a zoom changes). A change of these clears
+  // the set, as do a font that loads (fontsLoaded) and a new form of the names (growNameEm).
+  const measured = new Set<string>();
+  let measuredIn = "";
   /** Measures the review's widest name (`reviewNames`) for the name slot (`--name-em`, Hedge School's `nameText`,
    *  enclosureView.ts), so that the table's names keep one size from position to position: each name in the rows'
    *  weights, the first row's semibold and the others' regular (Segoe UI's semibold is the narrower, DejaVu Sans' the
-   *  wider), with a hidden probe in the table's box, as measureColumns measures its texts. In glyphs, a name
-   *  is a drawing (`glyphs.Label`) that the probe cannot make from its text: fitNames measures the names that the
-   *  table shows instead. */
+   *  wider), with a hidden probe in the table's box, as measureColumns measures its texts. It measures only the names
+   *  that it has not measured (`measured`): nameEm only grows, and each name is in a box of its own, so the widest of
+   *  the new names and nameEm is the widest of all. A result with no new name makes no probe and no layout. A new text
+   *  is a new name, also for a move whose name changes its form (Mistak's notation). In glyphs, a name is a drawing
+   *  (`glyphs.Label`) that the probe cannot make from its text: fitNames measures the names that the table shows
+   *  instead. */
   function measureNames() {
-    if (!tableBox || !table || glyphs || !tableBox.clientWidth) return; // a hidden tab's box measures nothing
+    if (!tableBox || !table || glyphs) return;
+    const { fontFamily, fontSize } = getComputedStyle(table), key = `${fontFamily} ${fontSize} ${devicePixelRatio}`;
+    if (key !== measuredIn || nameEmOf !== glyphs) { measured.clear(); measuredIn = key; }
+    const names = reviewNames.split("\n").filter(text => !measured.has(text));
+    if (!names.length || !tableBox.clientWidth) return; // a hidden tab's box measures nothing
     // Each name a box of its own, as in its cell: in one line, a name's last letter can be shaped with the next name's
     // first (a kerning pair)
     const probe = document.createElement("div");
     probe.style.cssText = `${HIDDEN}; display: flex; flex-direction: column; align-items: start`;
-    const spans = reviewNames.split("\n").map(text => Object.assign(document.createElement("span"), { textContent: text }));
+    const spans = names.map(text => Object.assign(document.createElement("span"), { textContent: text }));
     probe.append(...spans);
     tableBox.append(probe);
     const widest = Math.max(0, ...[400, 600].flatMap(weight => {
@@ -1206,6 +1218,7 @@
     }));
     probe.remove();
     growNameEm(widest);
+    for (const text of names) measured.add(text);
   }
   /** Measures the table's names. A name's full width is its content's width at its cell's font size. Closed, a name is
    *  as large as its cell allows where the game asks for it (`fitName`, nameSize.ts): its full size, or smaller where
@@ -1275,7 +1288,7 @@
       measureColumns(); if (hadNoWidth) measureNames(); fitNames();
     });
     sized.observe(tableBox);
-    const fontsLoaded = () => { measureColumns(); measureNames(); fitNames(); };
+    const fontsLoaded = () => { measured.clear(); measureColumns(); measureNames(); fitNames(); };
     void document.fonts?.ready.then(fontsLoaded);
     document.fonts?.addEventListener("loadingdone", fontsLoaded);
     return () => { sized.disconnect(); document.fonts?.removeEventListener("loadingdone", fontsLoaded); };
