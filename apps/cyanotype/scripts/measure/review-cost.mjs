@@ -77,29 +77,34 @@ const RUN_DIR = option("out", ".");
 
 // Each site: its preview, its keys of the settings, its moves' names, whether its ownership ends with the map's
 // place (Cyanotype's hex view), and its games with their results.
-const short = readStored(STORED).analyses, maps = short.map(([, a]) => a.ownership).filter(Boolean);
 const ownResults = analyses => analyses.filter(([k]) => !readAnalysisKey(k).map);
+const RESULTS = option("results", "");
+/** Cyanotype's two games. WHOLE_STORED holds no ownership, which a real result has: each takes one of STORED's. */
+function cyanotypeGames() {
+  const short = readStored(STORED).analyses, maps = short.map(([, a]) => a.ownership).filter(Boolean);
+  return { short: { record: testRecord(20), results: ownResults(short) },
+    long: { record: testRecord(Infinity), results: readStored(WHOLE_STORED).analyses
+      .map(([k, a], i) => [k, { ...a, ownership: maps[i % maps.length] }]) } };
+}
+/** Hedge School's game: the stored review of its test game. */
+function hedgeGame() {
+  const file = JSON.parse(readFileSync(new URL("../../../hedgeschool/tests/fixtures/hedgefund-review.json",
+    import.meta.url), "utf8"));
+  return { record: file.record, results: ownResults(file.analyses) };
+}
 /** Mistak's game: a PTN file (--ptn) and the results that the capture case kept of its review (--results). */
 const takGame = () => ({ record: readFileSync(option("ptn", ""), "utf8"),
-  results: existsSync(option("results", "-"))
-    ? ownResults(JSON.parse(readFileSync(option("results", ""), "utf8"))) : [] });
-/** Hedge School's game: the stored review of its test game (run in apps/hedgeschool, as the header says). */
-const hedgeFile = () => JSON.parse(readFileSync("tests/fixtures/hedgefund-review.json", "utf8"));
+  results: existsSync(RESULTS) ? ownResults(JSON.parse(readFileSync(RESULTS, "utf8"))) : [] });
 const SITES = {
-  cyanotype: { url: CYANOTYPE, engine: ENGINE_KEY, display: DISPLAY_KEY, settings: { ...LITE, workers: 2 },
-    moveName, view: true, games: () => ({
-      short: { record: testRecord(20), results: ownResults(short) },
-      long: { record: testRecord(Infinity), results: readStored(WHOLE_STORED).analyses
-        .map(([k, a], i) => [k, { ...a, ownership: maps[i % maps.length] }]) } }) },
-  hedgeschool: { url: process.env.BASE_URL, engine: hedge.ENGINE_KEY, display: hedge.DISPLAY_KEY,
-    settings: { review: "lite", visits: 512, gpu: "off", workers: 2 }, moveName: edgeName, view: false,
-    games: () => ({ game: { record: hedgeFile().record, results: ownResults(hedgeFile().analyses) } }) },
-  mistak: { url: process.env.MISTAK_BASE_URL, engine: tak.ENGINE_KEY, display: tak.DISPLAY_KEY,
-    settings: { review: "lite", visits: 512, gpu: "off", workers: 2 }, moveName: m => m, view: false,
-    games: () => ({ game: takGame() }) },
+  cyanotype: { url: CYANOTYPE, engine: ENGINE_KEY, display: DISPLAY_KEY, moveName, view: true, games: cyanotypeGames },
+  hedgeschool: { url: process.env.BASE_URL, engine: hedge.ENGINE_KEY, display: hedge.DISPLAY_KEY, moveName: edgeName,
+    view: false, games: () => ({ game: hedgeGame() }) },
+  mistak: { url: process.env.MISTAK_BASE_URL, engine: tak.ENGINE_KEY, display: tak.DISPLAY_KEY, moveName: m => m,
+    view: false, games: () => ({ game: takGame() }) },
 };
 const site = SITES[SITE_NAME], SITE = site.url;
-if (option("workers", "")) site.settings.workers = Number(option("workers", "")); // the engine's search workers
+// Each site's engine settings: LITE's (the GPU off), with 2 search workers or --workers
+site.settings = { ...LITE, workers: Number(option("workers", "2")) };
 const GAME = site.games();
 const names = option("game", Object.keys(GAME).join(",")).split(",");
 
@@ -124,8 +129,9 @@ function replyOf(a) {
 function replies(results) {
   const out = {};
   for (const [key, a] of results) {
-    const moves = readAnalysisKey(key).moves.split(" ").filter(m => m && !m.startsWith("@") && !m.startsWith("komi="));
-    (out[moves.join(" ")] ??= {})[readAnalysisKey(key).visits] = replyOf(a);
+    const { moves, visits } = readAnalysisKey(key);
+    const played = moves.split(" ").filter(m => m && !m.startsWith("@") && !m.startsWith("komi="));
+    (out[played.join(" ")] ??= {})[visits] = replyOf(a);
   }
   return out;
 }
@@ -233,12 +239,22 @@ function tasksOf(trace) {
   const by = new Map(mains.map(k => [k, []]));
   for (const e of trace) if (e.ph === "X" && /RunTask$/.test(e.name)) by.get(`${e.pid} ${e.tid}`)?.push(e);
   const [main, events] = [...by].sort((a, b) => sum(b[1].map(e => e.dur)) - sum(a[1].map(e => e.dur)))[0];
-  const ms = e => ({ at: e.ts / 1000, wall: (e.dur ?? 0) / 1000, cpu: (e.tdur ?? 0) / 1000 });
+  const ms = e => ({ name: e.name, at: e.ts / 1000, wall: (e.dur ?? 0) / 1000, cpu: (e.tdur ?? 0) / 1000 });
   const on = trace.filter(e => `${e.pid} ${e.tid}` === main);
-  return { tasks: events.map(ms).sort((a, b) => a.at - b.at),
+  // The thread's other events (in its tasks: Layout, Paint, FunctionCall and the rest), by their start
+  const inner = on.filter(e => e.ph === "X" && !/RunTask$/.test(e.name)).map(ms).sort((a, b) => a.at - b.at);
+  return { tasks: events.map(ms).sort((a, b) => a.at - b.at), events: inner,
            marks: on.filter(e => e.cat?.includes("blink.user_timing"))
              .map(e => ({ name: e.name, at: e.ts / 1000 })).sort((a, b) => a.at - b.at),
-           of: name => on.filter(e => e.ph === "X" && e.name === name).map(ms) };
+           of: name => inner.filter(e => e.name === name) };
+}
+/** The events of `events` (by their start) that start in task `t`. */
+function inside(t, events) {
+  let lo = 0, hi = events.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (events[mid].at < t.at) lo = mid + 1; else hi = mid; }
+  const out = [];
+  for (let i = lo; i < events.length && events[i].at < t.at + t.wall; i++) out.push(events[i]);
+  return out;
 }
 
 // The parts that a profile names, each by the text of its line in the source
@@ -281,7 +297,7 @@ async function inclusive({ nodes, samples, timeDeltas }) {
 const show = async (label, profile) => {
   const list = await inclusive(profile), file = `${RUN_DIR}/${option("json", "cost")}-${label.replaceAll(/\W+/g, "-")}`;
   mkdirSync(RUN_DIR, { recursive: true });
-  // The mapped list: [place, time with what it calls, own time] in ms; and the raw profile, for the browser's tools
+  // The mapped list ([place, time with what it calls, own time] in ms), and the raw profile for the browser's tools
   writeFileSync(`${file}.profile.json`, JSON.stringify(list));
   writeFileSync(`${file}.cpuprofile`, JSON.stringify(profile));
   const parts = Object.fromEntries(Object.keys(PARTS).map(k => [k, 0]));
@@ -520,7 +536,7 @@ const cases = {
     const seen = await watch(p, () => p.page.evaluate(async n => {
       for (let i = 0; i < n; i++) {
         performance.mark("step");
-        const key = i % 28 < 14 ? "ArrowRight" : "ArrowLeft"; // Mistak's game has 15 plies: forward, then back
+        const key = i % 28 < 14 ? "ArrowRight" : "ArrowLeft"; // 14 steps forward, then 14 back
         document.body.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true }));
         await new Promise(r => setTimeout(r, 500));
       }
@@ -528,7 +544,8 @@ const cases = {
     const transitions = await p.page.evaluate(() => window.__widths);
     await p.page.context().close();
     if (seen.profile) return show(label, seen.profile);
-    return { transitions, ...framesOf(seen.trace), ...stepsOf(seen.trace) };
+    const main = tasksOf(seen.trace);
+    return { transitions, ...framesOf(main), ...stepsOf(main) };
   },
   async capture(name, rate, label) {
     // A review with the site's own engine on the CPU (its settings: the GPU off), then its kept results to --results:
@@ -539,46 +556,43 @@ const cases = {
     await p.page.getByText(/^Review done/).waitFor({ timeout: 40 * 60_000 });
     const results = await keptResults(p.page, true);
     await p.page.context().close();
-    writeFileSync(option("results", `${label}.json`), JSON.stringify(results));
+    writeFileSync(RESULTS || `${label}.json`, JSON.stringify(results));
     return { results: results.length, minutes: (Date.now() - from) / 60_000 };
   },
 };
 /** Each step's own task (the task that the step's mark falls in), the events in it by name, the time to the end of the
  *  first frame after it (its paint), and the tasks of the 500 ms after the step: each a median over the steps. */
-function stepsOf(trace) {
-  const { tasks, marks } = tasksOf(trace), steps = marks.filter(m => m.name === "step").map(m => m.at);
-  const mark = trace.find(e => e.cat?.includes("blink.user_timing") && e.name === "step"),
-    main = `${mark?.pid} ${mark?.tid}`;
-  const events = trace.filter(e => e.ph === "X" && `${e.pid} ${e.tid}` === main && !/RunTask$/.test(e.name))
-    .map(e => ({ name: e.name, at: e.ts / 1000, wall: (e.dur ?? 0) / 1000, cpu: (e.tdur ?? 0) / 1000 }));
-  const inside = (t, list) => list.filter(e => e.at >= t.at && e.at < t.at + t.wall);
+function stepsOf({ tasks, marks, events }) {
+  const steps = marks.filter(m => m.name === "step").map(m => m.at);
   const per = steps.map(s => {
-    const own = tasks.find(t => t.at <= s && s <= t.at + t.wall) ?? { at: s, wall: 0, cpu: 0 };
-    const byName = {};
-    for (const e of inside(own, events)) (byName[e.name] ??= { wall: 0, cpu: 0 }).wall += e.wall;
+    const own = ownTask(tasks, s);
+    const byName = {}; // the wall time of the events in the own task, by name
+    for (const e of inside(own, events)) byName[e.name] = (byName[e.name] ?? 0) + e.wall;
     const after = tasks.filter(t => t.at >= own.at + own.wall && t.at < s + 500);
     const frame = after.find(t => inside(t, events).some(e => e.name === "Paint" || e.name === "PrePaint"));
-    const window = tasks.filter(t => t.at + t.wall > s && t.at < s + 500);
+    const next500 = tasks.filter(t => t.at + t.wall > s && t.at < s + 500);
     return { own, byName, toPaint: frame ? frame.at + frame.wall - s : NaN, frameWall: frame?.wall ?? 0,
-             frameCpu: frame?.cpu ?? 0, window };
+             frameCpu: frame?.cpu ?? 0, next500 };
   });
   console.log(`  each step's own task, wall/CPU ms: ${per.map(p => `${p.own.wall.toFixed(0)}/${p.own.cpu.toFixed(0)}`)
     .join(" ")}`);
   const names = new Map();
-  for (const p of per) for (const [n, v] of Object.entries(p.byName)) names.set(n, (names.get(n) ?? 0) + v.wall);
+  for (const p of per) for (const [n, wall] of Object.entries(p.byName)) names.set(n, (names.get(n) ?? 0) + wall);
   const top = [...names].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n]) => n);
   return { ownWall: median(per.map(p => p.own.wall)), ownCpu: median(per.map(p => p.own.cpu)),
            ownWallMost: Math.max(...per.map(p => p.own.wall)), ownCpuMost: Math.max(...per.map(p => p.own.cpu)),
            toPaint: median(per.map(p => p.toPaint).filter(Number.isFinite)),
            paintFrameWall: median(per.map(p => p.frameWall)), paintFrameCpu: median(per.map(p => p.frameCpu)),
-           tasks500: median(per.map(p => p.window.length)),
-           wall500: median(per.map(p => sum(p.window.map(t => t.wall)))),
-           cpu500: median(per.map(p => sum(p.window.map(t => t.cpu)))),
-           ...Object.fromEntries(top.map(n => [`in ${n}`, median(per.map(p => p.byName[n]?.wall ?? 0))])) };
+           tasks500: median(per.map(p => p.next500.length)),
+           wall500: median(per.map(p => sum(p.next500.map(t => t.wall)))),
+           cpu500: median(per.map(p => sum(p.next500.map(t => t.cpu)))),
+           ...Object.fromEntries(top.map(n => [`in ${n}`, median(per.map(p => p.byName[n] ?? 0))])) };
 }
+/** The step's own task: the task that its mark falls in (an empty task at the mark if the trace has none). */
+const ownTask = (tasks, s) => tasks.find(t => t.at <= s && s <= t.at + t.wall) ?? { at: s, wall: 0, cpu: 0 };
 /** The frames of the 300 ms after each step, but the step's own work (its first 60 ms, 4 times as long when slowed). */
-function framesOf(trace) {
-  const { tasks, marks, of } = tasksOf(trace), steps = marks.filter(m => m.name === "step").map(m => m.at);
+function framesOf({ tasks, marks, of }) {
+  const steps = marks.filter(m => m.name === "step").map(m => m.at);
   const between = (list, a, b) => list.filter(t => t.at >= a && t.at < b);
   const first = steps.map(s => between(tasks, s - 20, s + 60)),
     rest = steps.map(s => between(tasks, s + 60, s + 300).filter(t => t.wall > 0.2));
