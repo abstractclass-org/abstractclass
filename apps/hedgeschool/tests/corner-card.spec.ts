@@ -1,4 +1,4 @@
-// The consent banner on a phone (packages/site's CornerCard, Hedge School's design 25), on both sites, while the
+// The consent banner on a phone (packages/site's CornerCard, Hedge School's design 25), on the three sites, while the
 // visitor has not answered it. Below 640 pixels the card spans the window's foot and covers up to 426 px of it, with
 // its margin. While it shows, the page keeps room at its end as tall as the part that it covers (site.css), so that
 // every line can scroll above it, and a new line on the Review tab that says why a load failed (the review file's and
@@ -7,9 +7,11 @@
 // page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
 // the rest. With the banner answered, the room goes and a failure line does not move the page. From 640 pixels the card
 // is narrower than the window and the page keeps no room. A touch screen, as a phone: the document scrolls (site.css).
-// The review file and the keeps fail with the browser's site data blocked (not-kept.ts). Mistak shows no banner.
-// Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview. Run: npx playwright test tests/corner-card.spec.ts
-// --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
+// The review file and the keeps fail with the browser's site data blocked (not-kept.ts). Mistak shows the banner in a
+// build that stores practice games (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps
+// the same room: on its start and in a game. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and
+// Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test tests/corner-card.spec.ts --project=chromium, with
+// BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { reviewLink } from "../../../packages/analysis/src/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -19,6 +21,11 @@ import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share
 import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
 import { blockStorage } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
+import { MISTAK, MISTAK_REVIEW, THREE_MOVES, atMistak, openMistakReview, readMistakReview } from "./mistak-review.ts";
+import { practiceGameOn } from "./mistak-practice.ts";
+import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
+import { encodeShare } from "../../mistak/src/lib/game/share.ts";
+import { parseRecord as readPtn } from "../../mistak/src/lib/game/record.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
 /** A review that ran with a CPU module and a network that neither site has: the arrival keeps its game first. */
@@ -26,20 +33,27 @@ const RUN = { module: "0".repeat(64), model: "0".repeat(64), visits: 1024 };
 const sent = <G extends { tags: Record<string, string> }>(game: G) => ({ ...game, tags: { ...game.tags, Blue: "Ann", Red: "Bo" } });
 const RECORD = "1. D10-G10 2. N11-Q10 L10-N11 *";
 
-/** A site as these tests use it: its name, an address on it, and its pages with a failure line after a failed keep,
- *  each by its address and the button that keeps the game. The addresses come in the case: Cyanotype's need its
- *  preview (toolLink). The partner's arrival (PartnerArrival) fails its keep only after a partner's link, which no
- *  preview has: its refusal of a sender that is not a partner stands in, at the same place on the page, with no
- *  button. */
+/** Mistak's shared review of its test game (as mistak-keep-failure.spec.ts makes it): the link holds no engine results,
+ *  and names a network and an engine that the site lacks. */
+const mistakShared = () => {
+  const { tags, moves } = readPtn(readMistakReview().record);
+  return encodeShare({ module: "00000000", model: "00000000", visits: 512, tags, moves, branches: [] });
+};
+
+/** A site as these tests use it: its name, an address on it, the review file that its Review tab loads, the label of
+ *  its paste, and its pages with a failure line after a failed keep, each by its address and the button that keeps
+ *  the game. The addresses come in the case: Cyanotype's need its preview (toolLink). The partner's arrival
+ *  (PartnerArrival) fails its keep only after a partner's link, which no preview has: its refusal of a sender that is
+ *  not a partner stands in, at the same place on the page, with no button. Mistak has no partner site. */
 const SITES = [
-  { name: "Hedge School", at: (path: string) => path,
+  { name: "Hedge School", at: (path: string) => path, file: FIXTURE, paste: "A game record",
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD })}`,
                            button: "Review the game" },
       "the shared review's arrival": { path: () => reviewLink("", RUN, sent(parseRecord(RECORD)), [], ENCLOSURE_CODE),
                                        button: "Review it" },
     } },
-  { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href,
+  { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href, file: FIXTURE, paste: "A game record",
     arrivals: {
       "the import page": { path: () => toolLink({ at: 5 }), button: "Review the game" },
       "the shared review's arrival": { path: () => blueprintsLink("", sent(readBlueprints(testRecord(2))), [], RUN),
@@ -47,8 +61,18 @@ const SITES = [
       "the partner's arrival": { path: () => `/review#${new URLSearchParams({ from: "https://www.enclosuregame.com" })}`,
                                  button: null },
     } },
+  { name: "Mistak", at: atMistak, file: MISTAK_REVIEW, paste: "A link to a game, or a game record",
+    arrivals: {
+      "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
+                                                                         site: "playtak.com", record: THREE_MOVES })}`,
+                           button: "Review the game" },
+      "the shared review's arrival": { path: () => `/review#packed=${mistakShared()}`, button: "Review it" },
+    } },
 ] as const;
-const skipNoSite = (name: string) => test.skip(name === "Cyanotype" && !CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+type Site = (typeof SITES)[number];
+const PREVIEWS: Record<string, string | undefined> = { Cyanotype: CYANOTYPE, Mistak: MISTAK };
+const skipNoSite = (name: string) =>
+  test.skip(name in PREVIEWS && !PREVIEWS[name], `${name.toUpperCase()}_BASE_URL gives no ${name} preview`);
 
 /** The phones of the tests, by their width: a small one, a common Android phone and a common iPhone. */
 const PHONES = { 320: 640, 360: 740, 390: 844 } as const;
@@ -103,19 +127,44 @@ async function tapLoadFile(page: Page, at: (path: string) => string) {
   return chooser;
 }
 
-/** Loads the review file on the Review tab, with the card, and the load fails: the storage is blocked. */
-async function failFile(page: Page, at: (path: string) => string) {
+/** The step bar's height (--step-dock), when one is fixed at the window's foot: else 0. */
+const dock = (page: Page) => page.evaluate(() =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--step-dock")) || 0);
+
+/** While the card shows, the room at the end of the page's area is as tall as the card's cover, less the step bar's
+ *  own room when a bar is at the window's foot (a game in progress), and the page's content (its footer last) ends
+ *  above the card once the page scrolls to its end. The content is what the page scrolls: a part fixed to the window,
+ *  as the step bar under the card, is not. */
+async function endAboveCard(page: Page) {
+  await expect(card(page)).toBeVisible({ timeout: 60_000 });
+  // Once the card stops changing its height: its text wraps again when the page's scroll bar comes
+  await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - (await cardCover(page) - await dock(page))))
+    .toBeLessThan(0.5);
+  const cover = await cardCover(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const last = await page.evaluate(() => {
+    const area = document.getElementById("page")!;
+    const fixed = (e: Element | null): boolean =>
+      !!e && e !== area && (getComputedStyle(e).position === "fixed" || fixed(e.parentElement));
+    return Math.max(...[...area.querySelectorAll("*")].filter(e => !fixed(e))
+      .map(e => e.getBoundingClientRect()).filter(r => r.height > 0).map(r => r.bottom));
+  });
+  expect(last).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight) - cover + 0.5);
+}
+
+/** Loads the site's review file on the Review tab, with the card, and the load fails: the storage is blocked. */
+async function failFile(page: Page, { at, file }: Site) {
   await blockStorage(page);
-  await (await tapLoadFile(page, at)).setFiles(FIXTURE);
+  await (await tapLoadFile(page, at)).setFiles(file);
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
 }
 
 /** Opens the Review tab, with the card, and reviews a paste that is not a game record: the player taps Review just
  *  above the card. */
-async function failPaste(page: Page, at: (path: string) => string) {
+async function failPaste(page: Page, { at, paste }: Site) {
   await page.goto(at("/review"));
   await expect(card(page)).toBeVisible({ timeout: 60_000 });
-  await page.locator("textarea#record").fill("this is not a game record");
+  await page.getByLabel(paste, { exact: true }).fill("this is not a game record");
   await pressAboveCard(page, page.getByRole("button", { name: "Review", exact: true }));
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
 }
@@ -130,12 +179,12 @@ for (const site of SITES) {
         test.use({ viewport: phone(width) });
 
         test("the review file's failure line and its help line scroll clear of the card", async ({ page }) => {
-          await failFile(page, site.at);
+          await failFile(page, site);
           await expect.poll(() => underCard(page)).toBe(0);
         });
 
         test("the paste's failure line scrolls clear of the card", async ({ page }) => {
-          await failPaste(page, site.at);
+          await failPaste(page, site);
           await expect.poll(() => underCard(page)).toBe(0);
         });
 
@@ -151,19 +200,7 @@ for (const site of SITES) {
       test("while the card shows, the page's end scrolls above it; once answered, the room goes and a failure line does not move the page",
            async ({ page }) => {
         await page.goto(site.at("/review"));
-        await expect(card(page)).toBeVisible({ timeout: 60_000 });
-        // The room at the end of the page's area is as tall as the card's cover (once the card stops changing its
-        // height: its text wraps again when the page's scroll bar comes)
-        await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - await cardCover(page))).toBeLessThan(0.5);
-        const cover = await cardCover(page);
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        // The page's content (its footer last), above the card at the page's end
-        const last = await page.evaluate(() => {
-          const range = document.createRange();
-          range.selectNodeContents(document.getElementById("page")!);
-          return range.getBoundingClientRect().bottom;
-        });
-        expect(last).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight) - cover + 0.5);
+        await endAboveCard(page);
         await card(page).getByRole("button", { name: "Decline" }).click();
         await expect(card(page)).toHaveCount(0);
         // Once answered, no room
@@ -184,7 +221,7 @@ for (const site of SITES) {
 
       test("for a player who asks for reduced motion, the failure line is clear of the card at once", async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await failFile(page, site.at);
+        await failFile(page, site);
         expect(await underCard(page)).toBe(0);
       });
     });
@@ -217,22 +254,53 @@ for (const site of SITES) {
     test.beforeEach(() => skipNoSite(site.name));
 
     test("the review file's failure line is clear of the card, and the page keeps no room for it", async ({ page }) => {
-      await failFile(page, site.at);
+      await failFile(page, site);
       await expect.poll(() => underCard(page)).toBe(0);
       expect(await room(page, "content")).toBe("none");
     });
   });
 }
 
-test.describe("Hedge School, the review in one column on a phone", () => {
-  test.use({ hasTouch: true, viewport: phone(360) });
+/** The sites whose review these cases open, each with the way it opens a game's review with the engine off. */
+const REVIEWS = [
+  { name: "Hedge School", open: (page: Page) => openReviewFile(page, FIXTURE, { engine: { on: false } }) },
+  { name: "Mistak", open: openMistakReview },
+] as const;
 
-  test("the step bar keeps its own room, and the card's room is the rest of its cover", async ({ page }) => {
-    await openReviewFile(page, FIXTURE, { engine: { on: false } });
-    await expect(card(page)).toBeVisible({ timeout: 60_000 });
-    const dock = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--step-dock")));
-    await expect.poll(dock).toBeGreaterThan(0);
-    await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - (await cardCover(page) - await dock())))
-      .toBeLessThan(0.5);
+for (const { name, open } of REVIEWS) {
+  test.describe(`${name}, the review in one column on a phone`, () => {
+    test.use({ hasTouch: true, viewport: phone(360) });
+    test.beforeEach(() => skipNoSite(name));
+
+    test("the step bar keeps its own room, and the card's room is the rest of its cover", async ({ page }) => {
+      await open(page);
+      await expect(card(page)).toBeVisible({ timeout: 60_000 });
+      await expect.poll(() => dock(page)).toBeGreaterThan(0);
+      await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - (await cardCover(page) - await dock(page))))
+        .toBeLessThan(0.5);
+    });
   });
+}
+
+test.describe("Mistak, Practice on a phone", () => {
+  test.use({ hasTouch: true });
+  test.beforeEach(() => skipNoSite("Mistak"));
+
+  for (const width of [320, 360, 390] as const) {
+    test.describe(`${width} px wide`, () => {
+      test.use({ viewport: phone(width) });
+
+      test("Practice's start: while the card shows, the page's end scrolls above it", async ({ page }) => {
+        await page.goto(atMistak("/practice"));
+        await endAboveCard(page);
+      });
+
+      test("a game in progress: while the card shows, the step bar keeps its own room and the page's end scrolls above the card",
+           async ({ page }) => {
+        await practiceGameOn(page);
+        await expect.poll(() => dock(page)).toBeGreaterThan(0);
+        await endAboveCard(page);
+      });
+    });
+  }
 });

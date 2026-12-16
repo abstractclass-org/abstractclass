@@ -22,6 +22,7 @@
   import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
+  import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
   import { parseRecord, playerNames, startOf, type GameRecord } from "#lib/game/record.ts";
   import { setUpStart } from "#lib/game/tps.ts";
   import { PRACTICE_EVENT } from "#lib/practice/takumi.ts";
@@ -224,9 +225,9 @@
                 aria-describedby="game-hint" aria-invalid={problem !== ""}
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--blunder) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={EXAMPLE}></textarea>
-      {#if problem}<p class="mt-1.5 text-sm font-medium [overflow-wrap:anywhere]" role="alert">{problem}</p>
+      {#if problem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-sm font-medium [overflow-wrap:anywhere]" role="alert">{problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
-        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}{/if}
+        {#if pasteHelp}<p class="mt-1 text-sm">{pasteHelp}</p>{/if}</div>{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!text.trim() || busy}>{busy ? (asks ? "Getting the game…" : "Checking…") : "Review"}</button>
         <span id="game-hint" class="flex-1 min-w-56 text-xs text-muted">Paste a link to a finished game on playtak.com, a
@@ -248,8 +249,8 @@
         from a different browser. You can also drop the file on this page. The review opens immediately, with the results
         of the engine in the file.</span>
     </div>
-    {#if fileProblem}<p class="mt-1.5 text-sm font-medium" role="alert">{fileProblem.text}</p>
-      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}{/if}
+    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-sm font-medium" role="alert">{fileProblem.text}</p>
+      {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 
   <GameList games={rows} {kept} site={SITE_NAME} ondelete={removeGame}

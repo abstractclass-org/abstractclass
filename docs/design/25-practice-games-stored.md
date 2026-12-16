@@ -161,8 +161,9 @@ Lichess and chess.com keep every game played on them:
   tab's paste and review file. The scroll is smooth, and instant for a player who asks for reduced motion. The pages
   that tell of a failed keep (the import page, and the arrivals of a shared review and of a partner's game) show their
   line near the page's top, clear of the card. When the visitor answers, the card goes, and its room with it. A failure
-  line then does not move the page. The check in a browser: `tests/corner-card.spec.ts`, on Hedge School and Cyanotype.
-  Mistak shows no banner.
+  line then does not move the page. Mistak shows the card in a build that stores practice games
+  (`MISTAK_STORE_PRACTICE_GAMES`), as Cyanotype does, with the same room and the same scroll. The check in a browser:
+  `tests/corner-card.spec.ts`, on the three sites.
 - **Tests:** `src/lib/practice/stored.test.ts` checks the stored game, and the Function on the real schema in Node's
   own SQLite, behind the part of D1's binding that the Function uses.
 
