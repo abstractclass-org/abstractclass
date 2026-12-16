@@ -1,13 +1,14 @@
 // Checks a record's way into the player's games (import.ts): the list keeps no game that the review refuses (a set-up
 // start, a record that the engine's rules refuse), keeps the others with their capture marks, and keeps a shared
 // review's game at its komi, with the sender's variations and the sender's network and depth (Hedge School's designs
-// 09 and 13). The import page's keep takes the answer of a check that ran already (keepChecked), and a full store keeps
-// nothing and says so. The engine's check is the test's own: recordCheck.engine.test.ts checks the engine's. Run:
-// npm test.
+// 09 and 13). The import page's keep takes the answer of a check that ran already (keepChecked), and a game that a
+// full store refuses stays in the tab's memory. The engine's check is the test's own: recordCheck.engine.test.ts checks
+// the engine's. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbGet } from "@abstractclass/storage/db.ts";
+import { STORES, dbDelete, dbGet } from "@abstractclass/storage/db.ts";
+import { gameTabOnly } from "@abstractclass/analysis/games.ts";
 import type { KeptBranches } from "@abstractclass/analysis/kept.ts";
 import type { Checked } from "./check.ts";
 import { importRecord, importShare, keepChecked } from "./import.ts";
@@ -71,13 +72,19 @@ test("keepChecked keeps a record with the answer of the import page's check, and
   await assert.rejects(keepChecked(setUp, parseRecord(setUp), { problem: null, captures: [null] }),
                        /starts from another position.*Analysis board/);
   assert.equal((await listGames()).length, 1);
-  // A full store: the browser keeps nothing, and the error says that its storage is full
+  // A full store: the browser keeps nothing, and this tab holds the game (@abstractclass/storage/db.ts), so that its
+  // review opens. The list joins it until the tab closes (here: until the test deletes it)
   const other = '[Blue "Ann"]\n[Red "Ben"]\n\n1. 2@-6,-2 2. pass pass *\n';
   db.full();
+  let held: string;
   try {
-    await assert.rejects(keepChecked(other, parseRecord(other), { problem: null, captures: [null, null, null] }),
-                         { message: "This browser's storage for the site is full." });
+    held = await keepChecked(other, parseRecord(other), { problem: null, captures: [null, null, null] });
   } finally { db.full(false); }
+  assert.equal(db.rows(STORES.games).size, 1);
+  assert.equal(gameTabOnly(held), "full");
+  assert.equal((await loadGame(held))!.record.moves.length, 3);
+  assert.equal((await listGames()).length, 2);
+  await dbDelete(STORES.games, held);
   assert.equal((await listGames()).length, 1);
 });
 

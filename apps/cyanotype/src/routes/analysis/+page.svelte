@@ -23,6 +23,7 @@
   // The page counts its events as Hedge School's board does (its design 17): the board's open, a line brought (an
   // import, or a load of saved work) and its failure, the engine's errors, the settings changed, the features used and
   // the exports. The analytics start once a line brought has left the address.
+  import { assignPage, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
@@ -315,8 +316,7 @@
                                         via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {
-    history.replaceState(null, "", `/analysis#${hash}`);
-    location.reload();
+    void openPage(`/analysis#${hash}`);
   }
 
   /** An analysis file loaded from the New menu: its results go to this browser's store, and its lines to the board's
@@ -326,8 +326,7 @@
     notice = "";
     const problem = await loadBoardFile(file, fileKind, text => openAnalysisFile(text, session.manifest, networkChoice.ask),
                                         address => { // `/analysis#packed=…`
-                                          history.replaceState(null, "", address);
-                                          location.reload();
+                                          void openPage(address);
                                         });
     if (problem) {
       notice = problem;
@@ -373,7 +372,7 @@
     {#snippet tools(unit)}
       <!-- Practice from the position on screen, as Lichess's "Continue from here": not a new board, so beside New, not
            in it. A robot's head, as on Hedge School's board. -->
-      <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && location.assign(practiceHref)}
+      <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && assignPage(practiceHref)}
               aria-label="Play the bot from here" title="Play the bot from here"><Icon name="bot" /></button>
       <!-- New (Hedge School's design 21): the standard start, the board editor from the position on screen, a
            position or moves imported, or an analysis file. -->

@@ -4,8 +4,9 @@
 // take back their last turn, resign or abort. The flow keeps the stored game's fields too (Hedge School's design 25):
 // the game's id, where the bot runs, each move's time and each takeback. Each site gives its game's own parts: what the
 // game keeps, its start, the rules of a position, how it reads a move, and what its end does (each site keeps the game
-// in Your games, by saveWith). A game that the browser does not keep has no id in Your games, and the page hears why
-// (onNotKept): it then offers no review, and says why.
+// in Your games, by saveWith). A game that the browser refuses to keep is in the tab's memory: it has its id, and the
+// page hears it (onKept) and says that the game lasts until the tab closes. A game that the browser does not keep
+// after a fault has no id in Your games, and the page hears why (onNotKept): it then offers no review, and says why.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
@@ -46,6 +47,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   stop = $state<PracticeStop | null>(null); // why the game stopped, once it has failed
   onFail: (error: unknown) => void = () => {}; // the page's report of the error that stops the game (PracticePage)
   onNotKept: (why: NotKept) => void = () => {}; // the page hears why the browser did not keep the game (PracticePage)
+  onKept: (id: string | null) => void = () => {}; // the page hears the id of the game kept, or null (PracticePage)
   savedId = $state<string | null>(null); // the game's id in Your games, once the browser has kept it there
   rules = $state.raw<R | null>(null); // the rules of the player's move, from the player's turn
   resigned = $state(false); // the player resigned: the bot won
@@ -92,9 +94,12 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected async aborted(): Promise<string | null> { return null; }
 
   /** For finished() and aborted(): keeps the game in Your games by the site's `keep`, which answers its id or throws
-   *  NotKept. Answers the id, or null when the browser did not keep the game: the page then hears why (onNotKept). */
+   *  NotKept. Answers the id, or null when the browser did not keep the game: the page then hears why (onNotKept).
+   *  The page hears the answer too (onKept). */
   protected async saveWith(keep: () => Promise<string>): Promise<string | null> {
-    return (this.savedId = await keptOrTold(keep, this.onNotKept));
+    const id = (this.savedId = await keptOrTold(keep, this.onNotKept));
+    this.onKept(id);
+    return id;
   }
   /** The bot's move for `player`. */
   protected botMove(player: Player): Promise<string> { return this.bot.command(`genmove ${gtpColor(player)}`); }

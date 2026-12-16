@@ -14,7 +14,8 @@ import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
 import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
-import type { NotKept } from "@abstractclass/analysis/games.ts";
+import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
+import type { StoreFailure } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
 import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
          type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
@@ -41,8 +42,8 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
   ended?(game: G, outcome: PracticeOutcome): void; // the site's part of a game's end, after its event
   // The game in progress, when a start brought replaces it, into Your games: a game that the browser does not keep
-  // throws why (NotKept), which the page says (notKept)
-  setAside?(kept: K, rules: EngineWorker): Promise<unknown>;
+  // throws why (NotKept), which the page says (notKept). Answers the game's id in Your games, or null for no moves.
+  setAside?(kept: K, rules: EngineWorker): Promise<string | null>;
   settings?(): void; // the site's part as the page goes back to the settings card
   forward?(move: G["played"][number]): void; // a step forward, through `move`
 }
@@ -79,6 +80,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // Why the browser did not keep the last game in Your games, until the next game: at the game's end (GameEnd), and on
   // the settings card after Abort or a game set aside (PracticeNotice). The game then offers no review.
   notKept = $state.raw<NotKept | null>(null);
+  // Why the browser refused to keep the last game, which this tab alone holds (games.ts, gameTabOnly), until the next
+  // game: at the game's end (GameEnd) and on the settings card (PracticeNotice). The game's review works in this tab.
+  tabOnly = $state<StoreFailure | null>(null);
   // The next game's start, from the Analysis board's Play: a set-up start (null: the standard start), and a record's
   // moves from it.
   brought = $state.raw<Brought | null>(null);
@@ -185,6 +189,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.starting = kept;
     this.abortedId = null;
     this.notKept = null;
+    this.tabOnly = null;
     this.viewAt = null;
     this.notesAt = {};
     // A bot that starts in no form fails the game's start with its error: the game stops as on a later failure, with
@@ -195,6 +200,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       const g = (this.game = this.site.create(kept, this.rules, bot));
       g.onFail = e => this.site.engineError(e, "practice");
       g.onNotKept = this.tellNotKept;
+      g.onKept = this.tellKept;
       await g.start(this.gameRules); // it reports its own errors (onFail)
       if (g.status !== "failed" && g.mode)
         this.site.track("practice_start", { ...this.params(g, g.mode), practice_from: from });
@@ -256,7 +262,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const kept = this.site.kept.load();
     if (fromBrought) {
       const rules = this.rules;
-      if (kept && rules && this.site.setAside) await keptOrTold(() => this.site.setAside!(kept, rules), this.tellNotKept);
+      if (kept && rules && this.site.setAside)
+        this.tellKept(await keptOrTold(() => this.site.setAside!(kept, rules), this.tellNotKept));
       this.site.kept.keep(null);
     } else if (kept) { // a game that another tab ended leaves the start brought
       this.brought = null;
@@ -266,6 +273,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** The browser did not keep the last game in Your games: the page says why (notKept). */
   private tellNotKept = (why: NotKept) => { this.notKept = why; };
+  /** The last game's id in Your games, or null: the page says when this tab alone holds it (tabOnly). */
+  private tellKept = (id: string | null) => { if (id) this.tabOnly = gameTabOnly(id); };
 
   /** A takeback, from the latest position: the board shows it after. */
   takeback() {

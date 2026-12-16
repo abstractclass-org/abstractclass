@@ -16,6 +16,7 @@
   // School's does (its design 17): the review's import once the game is kept, by its source, and the board's by the
   // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
   // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
+  import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
@@ -145,7 +146,7 @@
       + `${Math.ceil(at / 2)}.`;
   }
   /** A link with a game opened in this tab: a change of the `#` alone loads nothing. */
-  const linkedAgain = () => { if (holdsGame(location.hash)) location.reload(); };
+  const linkedAgain = () => { if (holdsGame(location.hash)) reloadPage(); };
 </script>
 
 <svelte:window onhashchange={linkedAgain} />

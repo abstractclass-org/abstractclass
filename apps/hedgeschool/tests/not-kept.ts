@@ -1,25 +1,32 @@
-// A browser that does not keep a game (@abstractclass/analysis/games.ts, NotKept), for the browser tests of each
-// failed keep: its two setups (blocked site data, and a store that is full), and what each page shows then, the reason
-// and the line that helps (keepHelp). The texts are the ones that the pages show, written here again, so that a change
-// of the words fails the tests.
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+// A browser that refuses to keep a game (@abstractclass/storage/db.ts), for the browser tests of each refused keep: its
+// two setups (blocked site data, and a store that is full), and what each page shows then. The tab's memory holds the
+// game, so its review opens, with the line that says that this tab alone holds it, why, and how to keep games
+// (@abstractclass/analysis/games.ts, tabOnlyLines). The texts are the ones that the pages show, written here again, so
+// that a change of the words fails the tests.
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./page-log.ts";
 import { NAME, STORES, type StoreFailure } from "../../../packages/storage/src/db.ts";
 
-/** For each reason that the browser did not keep a game (@abstractclass/storage/db.ts, StoreFailure): the cases'
- *  title, why, as the pages say it, and the line that helps. */
+/** For each reason that the browser refused a game (@abstractclass/storage/db.ts, StoreFailure): the cases' title,
+ *  why, as the pages say it, and the line that tells how to keep games. */
 export const NOT_KEPT = {
   blocked: {
     title: "a browser that keeps no site data",
     why: "This browser does not let the site keep games (a private window, or blocked site data).",
-    help: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
-      + "Then try again.",
+    keep: "To keep your games, open this site in a window that is not private. Make sure that the browser's settings let "
+      + "the site keep data.",
   },
   full: {
     title: "a full store",
     why: "This browser's storage for the site is full.",
-    help: "Make space on this device, or delete the data of other sites in the browser's settings. Then try again.",
+    keep: "To keep your games, make space on this device, or delete the data of other sites in the browser's settings.",
   },
-} as const satisfies Record<StoreFailure, { title: string; why: string; help: string }>;
+} as const satisfies Record<StoreFailure, { title: string; why: string; keep: string }>;
+
+/** The line of a game that this tab alone holds (TabOnlyLine.svelte), for the refusal `failure`: of "this game", or
+ *  of "your last game" (`last`, Practice's card). */
+export const tabOnlyText = (failure: StoreFailure, last = false) => `${NOT_KEPT[failure].why} You can review `
+  + `${last ? "your last game" : "this game"} until you close this tab or load the page again. ${NOT_KEPT[failure].keep}`;
 
 export const STORE_FAILURES = Object.keys(NOT_KEPT) as StoreFailure[];
 
@@ -28,6 +35,13 @@ export const STORE_FAILURES = Object.keys(NOT_KEPT) as StoreFailure[];
  *  refuses. */
 export const blockStorage = (target: Page | BrowserContext) => target.addInitScript(() => {
   IDBFactory.prototype.open = () => { throw new DOMException("blocked", "SecurityError"); };
+});
+
+/** A fault of the store, not a refusal: each write fails for another reason than space (UnknownError), in each page of
+ *  `target` from its next load. The site keeps nothing in the tab's memory then, and the page says why the browser did
+ *  not keep the game, with the line that helps (@abstractclass/analysis/games.ts, NotKept and keepHelp). */
+export const faultWrites = (target: Page | BrowserContext) => target.addInitScript(() => {
+  IDBObjectStore.prototype.put = () => { throw new DOMException("fault", "UnknownError"); };
 });
 
 /** A full store: the quota of the origin of the page's address is used up, so that Chromium
@@ -71,14 +85,42 @@ export async function expectNothingKept(page: Page) {
   expect(keys).toEqual(Object.fromEntries(Object.values(STORES).map(store => [store, []])));
 }
 
-/** The page says that the browser did not keep the game for the reason `failure`: its alert holds `before` (the page's
- *  own words, "" for none), then the reason, and nothing more. The line that helps is in one element of the page,
- *  which holds it alone. */
-export async function expectNotKept(page: Page, failure: StoreFailure, before = "") {
-  const { why, help } = NOT_KEPT[failure];
-  await expect(page.getByRole("alert")).toHaveText(before + why, { timeout: 60_000 });
-  // Found by its text anywhere in an element (a second element that holds it fails), then compared whole
-  const line = page.getByText(help);
-  await expect(line).toHaveText(help);
+/** The page shows the line of a game that this tab alone holds, for the refusal `failure`, once, as a status. */
+export async function expectTabOnly(page: Page, failure: StoreFailure, last = false) {
+  const line = page.locator("[data-tab-only]");
+  await expect(line).toHaveText(tabOnlyText(failure, last), { timeout: 60_000 });
+  await expect(line).toHaveAttribute("role", "status");
   await expect(line).toBeVisible();
+}
+
+/** The review of a game that this tab alone holds is open: its address names the game, the line says so (expectTabOnly),
+ *  and the site's database holds nothing (expectNothingKept). Answers the game's id. */
+export async function expectTabReview(page: Page, failure: StoreFailure): Promise<string> {
+  await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
+  await expectTabOnly(page, failure);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  if (failure === "blocked") return new URL(page.url()).hash.slice(6);
+  await expectNothingKept(page);
+  return new URL(page.url()).hash.slice(6);
+}
+
+/** The page loaded again: the tab's memory is gone, and the review says that this browser has no game `id`, why, and
+ *  that a game stays only until its tab closes or the page loads again. `tail`: the site's own next step. */
+export const missingText = (id: string, failure: StoreFailure, tail = "") => `This browser has no game ${id}. `
+  + `${NOT_KEPT[failure].why} The site keeps a game only until you close its tab or load the page again.${tail}`;
+
+/** Runs `leave`, which takes the tab from the view on screen to another with no load of the page (the tab keeps its
+ *  memory), and checks that each engine worker of the view left ends: the view's own end (onDestroy) ends them, as a
+ *  load of the page did. Answers how many workers ran before and after, which the case notes for the report. */
+export async function expectWorkersEnd(page: Page, leave: () => Promise<void>) {
+  const before = page.workers();
+  expect(before.length).toBeGreaterThan(0);
+  const ended = before.map(w => new Promise<void>(done => w.once("close", () => done())));
+  await leave();
+  await Promise.all(ended);
+  const after = page.workers();
+  expect(after.filter(w => before.includes(w))).toEqual([]);
+  const counts = { before: before.length, after: after.length };
+  test.info().annotations.push({ type: "workers", description: JSON.stringify(counts) });
+  return counts;
 }

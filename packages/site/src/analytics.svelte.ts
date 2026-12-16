@@ -16,7 +16,12 @@
 // The consent has one purpose (Hedge School's design 25), in a build that stores practice games: the random number
 // that links this browser's practice games, where the site stores them. The banner's Accept and Decline set it, and
 // the privacy page's switch. A build that stores no practice games asks for no consent.
+//
+// A browser that refuses the site's store (@abstractclass/storage/db.ts, onRefusal) sends the event store_refused once
+// in a page's life, with why (`store_failure`): the count of the browsers that keep no data. A site that asks for
+// consent sends it only once the visitor has chosen.
 import { readLocalJson, readLocal, writeLocal } from "@abstractclass/storage/local.ts";
+import { onRefusal, type StoreFailure } from "@abstractclass/storage/db.ts";
 // A type only: the build drops it, so a build without PostHog's key holds none of its code.
 import type { PostHogClient } from "./posthog.ts";
 import { Leaving } from "./leaving.ts";
@@ -66,6 +71,8 @@ export class Analytics {
    *  services start or in a build without the key. */
   #client: Promise<PostHogClient | null> | null = null;
   readonly #sent = new Set<string>();
+  /** Why the browser refused the site's store, once it did, until the event store_refused goes. */
+  #refusal: StoreFailure | null = null;
   /** The page's leave, which holds or drops the engine's reports (leaving.ts). Outside a browser no event comes, and
    *  each report goes at once. */
   readonly #leaving = new Leaving(typeof window === "undefined" ? new EventTarget() : window);
@@ -81,6 +88,7 @@ export class Analytics {
       const key = o.games.consent;
       window.addEventListener("storage", e => {
         if (e.key === key || e.key === null) Object.assign(this.consent, this.#readChoices()); // null: storage cleared
+        this.#sendRefusal();
       });
     }
   }
@@ -111,7 +119,18 @@ export class Analytics {
       // A client whose file did not load, or that did not start: the page counts nothing.
       this.#client = posthog.load().then(m => m.startPostHog(posthog.key, properties)).catch(() => null);
     }
+    onRefusal(why => {
+      this.#refusal = why;
+      this.#sendRefusal();
+    });
   };
+
+  /** The event store_refused, once in the page's life, when the browser refused the site's store: after the visitor's
+   *  choice, where the site asks for consent. Its one property says why: "blocked" or "full". */
+  #sendRefusal() {
+    if (!this.#refusal || !this.consentChosen()) return;
+    this.trackOnce("store_refused", "store_refused", { store_failure: this.#refusal });
+  }
 
   /** Calls PostHog's client once it has started, in the order of the calls. Nothing in a build without it, before the
    *  services start, or where it did not start. */
@@ -165,6 +184,7 @@ export class Analytics {
     if (!this.#o.games) return;
     this.consent[purpose] = choice;
     writeLocal(this.#o.games.consent, JSON.stringify(this.consent));
+    this.#sendRefusal();
   };
 
   /** A switch on the privacy page: the choice for its purpose, and "denied" for each purpose not chosen yet, as its

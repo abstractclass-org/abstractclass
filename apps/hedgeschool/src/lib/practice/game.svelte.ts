@@ -3,7 +3,8 @@
 // say. Each move goes to the bot too, so that the two play the same game. The game's moves and settings are kept in
 // this browser after each move (hedgefund.ts, keptGame), so that a reload, or a new build, continues it from its moves.
 // The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts). A game that
-// the browser does not keep in Your games offers no review, and the page says why (the practice's saveWith).
+// the browser refuses to keep has its review in this tab, and a game that a fault keeps out of Your games offers no
+// review: the page says why (the practice's saveWith).
 import { boardPosition, rulesOf, type DescribeReply, type GamePosition } from "#lib/engine/position.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { parseEdge } from "#lib/engine/notation.ts";

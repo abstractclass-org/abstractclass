@@ -12,6 +12,7 @@
   // on screen). The position leaves the address at once. The position being made is kept in this browser, so that a
   // reload keeps it. The page counts its open and Analyze, as the two other sites' editors do (Hedge School's design 17).
   // The analytics start once the position has left the address.
+  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, tick } from "svelte";
   import Board from "#lib/board/Board.svelte";
   import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
@@ -133,7 +134,7 @@
   }
   function analyze() {
     track("editor_analyze");
-    location.assign(`/analysis#${new URLSearchParams({ position: tps, via: "editor" })}`);
+    assignPage(`/analysis#${new URLSearchParams({ position: tps, via: "editor" })}`);
   }
 
   const TOOLS: [Tool, string][] = [["flat", "Flat"], ["wall", "Wall"], ["capstone", "Capstone"], ["take", "Take off"]];

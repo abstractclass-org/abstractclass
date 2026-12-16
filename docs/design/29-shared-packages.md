@@ -42,7 +42,7 @@ edit in the same commit), so their changes still apply.
    | Package | Folder | What it holds | From Hedge School's `src/lib/` |
    |---|---|---|---|
    | `@abstractclass/engine` | `packages/engine` | The engine in the browser: the protocol's general part, the client, the worker channel, the CPU and GPU workers, the engine's library, the artifacts and the manifest, the pool, and the error text | `engine/` (but `notation.ts`, `position.ts` and `analysis.ts`), `analysis/pool.ts`, `errors.ts` |
-   | `@abstractclass/storage` | `packages/storage` | The browser's store (IndexedDB), local and session storage, persistent storage, and a store in memory for the tests | `storage/` |
+   | `@abstractclass/storage` | `packages/storage` | The browser's store (IndexedDB), local and session storage, persistent storage, a store in memory for the tests, and the tab's memory of what a browser refuses to keep ([design 04](04-product-shape.md), item 1) | `storage/` |
    | `@abstractclass/analysis` | `packages/analysis` | The game interface, the review's model and its labels, the move tree, the analysis reply as the review reads it, the cache, the analysis of a game, the engine session, the GPU control, the engine settings' general part, the kept tree's shape, and the tests' loader of runes | `review/model.ts`, `review/labels.ts`, `review/tree.ts`, `engine/analysis.ts`, `analysis/` (but `engineSettings.ts`, `settingChanges.ts` and `NewMenu.svelte`), `testing/svelteModules.ts` |
 
    A fourth package, `@abstractclass/record` (`packages/record`), holds the game record's frame, with each game's

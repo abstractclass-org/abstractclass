@@ -11,16 +11,22 @@
 	// address's place, for Back, Forward and a reload, and the top of a page opened anew. A link to a place in a page
 	// (`#`) scrolls to it on its own. The page left is the navigation's own `from`: on Back and Forward, the address
 	// has changed already.
+	//
+	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
+	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
+	// (keepTab), so that the memory stays.
 	import { onMount, type Snippet } from 'svelte';
-	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { setSiteOrigin } from './origin.ts';
 	import { startTheme } from './theme.svelte.ts';
+	import { keepTab, pageMount, useRouter } from './tabPage.svelte.ts';
 
 	let { header, children, origin, themeKey, placesKey }: {
 		header: Snippet; children: Snippet; origin: string; themeKey: string; placesKey: string;
 	} = $props();
 
 	setSiteOrigin(() => origin);
+	useRouter({ goto, replaceState });
 	onMount(() => startTheme(themeKey));
 
 	let area: HTMLElement;
@@ -40,7 +46,7 @@
 	});
 </script>
 
-<svelte:window onpagehide={() => keepPlace(location)} />
+<svelte:window onpagehide={() => keepPlace(location)} onclickcapture={keepTab} />
 
 <div class="desktop:flex desktop:flex-col desktop:h-full print:block print:h-auto">
 <!-- The header: one row, --site-header high (site.css), from which pages size their boards. The height is a minimum,
@@ -55,6 +61,6 @@
      (`100cqw`), which leaves out its scroll bar's room, where `100vw` would count that room in. -->
 <div id="page" bind:this={area} tabindex="-1"
      class="@container/page outline-none desktop:flex-1 desktop:min-h-0 desktop:overflow-y-auto desktop:[scrollbar-gutter:stable] print:overflow-visible">
-	{@render children()}
+	{#key pageMount()}{@render children()}{/key}
 </div>
 </div>

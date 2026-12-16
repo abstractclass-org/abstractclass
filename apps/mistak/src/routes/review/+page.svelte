@@ -38,6 +38,10 @@
   import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
+  import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
+  import { gameTabOnly, missingGame } from "@abstractclass/analysis/games.ts";
+  import { refusedAtOpen, type StoreFailure } from "@abstractclass/storage/db.ts";
+  import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import { ownResult, tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
@@ -79,6 +83,8 @@
   // A partner's page that sends a review that it kept: its origin, and the link's save page.
   let fromPartner = $state.raw<{ from: string; save: string | null } | null>(null);
   let error = $state("");
+  // Why the browser refused to keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
+  let tabOnly = $state<StoreFailure | null>(null);
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
@@ -203,7 +209,7 @@
   const otherGame = () => {
     if (shown === undefined) return;
     const hash = addressHash();
-    if (gameIn(hash) !== shown || hash.has("packed") || hash.has("from")) location.reload();
+    if (gameIn(hash) !== shown || hash.has("packed") || hash.has("from")) reloadPage();
   };
   afterNavigate(otherGame);
   onMount(() => {
@@ -219,7 +225,7 @@
   async function reviewHere() {
     if (!kept) return;
     (await holdReview(kept.id, true, () => {}))?.();
-    location.reload();
+    reloadPage();
   }
 
   onMount(async () => {
@@ -271,9 +277,11 @@
     if (!stored) {
       // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted.
       track("game_missing");
-      throw new Error(`This browser has no game ${id}.`);
+      throw new Error(missingGame(id, await refusedAtOpen()));
     }
-    rememberReview(id);
+    // A game that this tab alone holds is no last review: a later visit would not find it
+    tabOnly = gameTabOnly(id);
+    if (!tabOnly) rememberReview(id);
     kept = { id, text: stored.game.record, record: stored.record, start: startOf(stored.record.tags),
              partner: stored.game.partner };
     markBefore = stored.game.reviewed;
@@ -398,7 +406,13 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-blunder" role="alert">{unreadLine(game, "game", ENGINE_NAME)}</p>
 {:else if R}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
+  <!-- The review's lines over it, in this order: the game that this tab alone holds, then the network put back -->
+  {#if tabOnly || lines.back}
+    <div class="{MESSAGE} mb-0 flex flex-col gap-2">
+      {#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
+      {#if lines.back}<p class="text-blunder" role="alert">{lines.back}</p>{/if}
+    </div>
+  {/if}
   <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} game={game ?? undefined}
               snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}

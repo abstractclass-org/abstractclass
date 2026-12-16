@@ -482,3 +482,43 @@ public repository and the history rewrites.
 - **Checked:** every page with a footer on the three sites, light and dark, at 1,400 and 390 pixels, against the
   footers before the change, built at one commit: the footer's pixels are equal on all 116 pairs. Two pairs differed
   only on the home page's replay board, which differs between two shots of one build too.
+
+### A tab holds what the browser refuses to keep (2026-12-16)
+
+- **What:** when the browser refuses its store (blocked site data, a private window) or a write to it (a full store),
+  `@abstractclass/storage` keeps the value in the tab's memory, and the reads join the memory and the store. A game that
+  the tab holds opens its review on the three sites, from Practice's Review the game, a paste, a review file and a
+  shared link. A line above the review says that the tab alone holds it, and how to keep games (design 04, item 1).
+  Before, each of these ended at an error, and Practice offered a review that did not open.
+- **Only a refusal:** the store's open that fails, `QuotaExceededError` or `NS_ERROR_DOM_QUOTA_REACHED`. Any other
+  failed write stays the error that it was. A browser whose store opens keeps its path: nothing in the store is deleted,
+  cleared or moved. No store holds the network files, so the tab's memory never holds them.
+- **No reload in a tab that holds games:** a reload would lose them. Each `location.reload` and `location.assign` that
+  loads the site's own page goes through `@abstractclass/site/tabPage.svelte.ts`. In a tab that holds nothing, each one
+  is the browser's reload or load as before. In a tab that holds games, the router opens the address, and the page
+  mounts again (`pageMount` in SiteFrame). The page's components end as on a reload, with their engine workers, and the
+  new page starts fresh. The replaced loads, each with the reason that it keeps:
+  - the review page's load of another game in the address, and of a game that arrives again: the review starts fresh;
+  - the review page's "Review here": the review starts again with the game's lock held;
+  - the import page's review of a game (`openReview`) and Mistak's import page with a game in its link: a change of the
+    `#` alone loads nothing;
+  - the analysis page's import of a position or of an analysis file, and the editor's and the analysis page's links to
+    another page: the page reads its address at its start;
+  - a click on a link that the router leaves to the browser (`data-sveltekit-reload`), in a tab that holds games.
+- **What a mount keeps that a reload clears:** the module state of the page. The analysis cache's results in memory
+  (`memory`, `absent`, `movesIds`) are keyed by the search, the network, the position and the visits, and the engine is
+  reproducible, so a kept result equals a fresh one. The engine client's compiled modules and checked networks
+  (`compiled`, `checkedFiles`) are keyed by their address. The GPU adapter's name, the sound's audio context, the
+  theme's key and the scrub bar's text widths hold nothing of a game. So nothing of the game before reaches the next
+  review. The browser test `tab-remount.spec.ts` reviews a game, opens another one by its address, and checks on each
+  site that the first review's workers end and the next review's start.
+- **Measured:** the tab's heap with the largest review file (`hedgefund-review.json`, 1.4 MB) on Hedge School, after a
+  garbage collection, median of 3. Dev, the store open: 3.39 MB before the import and 12.89 MB with its review. Dev,
+  the store blocked: 3.35 MB before, and 3.61 MB after, with no review. The branch, the store open: 3.39 MB before
+  and 12.86 MB with its review. The branch, the store blocked: 3.36 MB before and 15.53 MB with its review. The tab
+  holds the review's games and results in memory, about 2.7 MB more than a store that opens.
+- **Checked:** unit tests of the refusal at the open, at a write (a full store), of a read that joins the memory and
+  the store, and of a fault that is no refusal. The touched browser specs on dev's build: the 35 cases of a browser
+  that refuses fail, and the 35 cases of a fault (`corner-card.spec.ts`) pass. On the branch, all of them pass.
+- **Measurement:** the event `store_refused` (design 17), with `store_failure` (blocked or full), counts the browsers
+  that cannot keep data.

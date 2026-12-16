@@ -13,7 +13,7 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
 const stored: { record: string } = JSON.parse(readFileSync(STORED, "utf8"));
@@ -55,18 +55,18 @@ test("a review file with an illegal move: the page says why, as for a pasted rec
   await expectNothingKept(page);
 });
 
-test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
+test("a review file in a browser that cannot keep games: its review opens with its labels, which this tab alone holds", async ({ page }) => {
   await blockStorage(page);
   await page.goto(new URL("/review", CYANOTYPE).href);
   await loadReviewFile(page, STORED);
-  await expectNotKept(page, "blocked", NOT_LOADED);
-  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+  await expectTabReview(page, "blocked");
+  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
 });
 
-test("a review file in a browser whose storage for the site is full: the page says so, and what to do", async ({ page }) => {
+test("a review file in a browser whose storage for the site is full: its review opens with its labels, in this tab", async ({ page }) => {
   await page.goto(new URL("/review", CYANOTYPE).href);
   await fillStorage(page);
   await loadReviewFile(page, STORED);
-  await expectNotKept(page, "full", NOT_LOADED);
-  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+  await expectTabReview(page, "full");
+  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
 });

@@ -1,9 +1,16 @@
 // The site's store in the browser (IndexedDB): analyses (@abstractclass/analysis/cache.ts), the player's games
 // (@abstractclass/analysis/games.ts), and the variations a player adds to a game's review
 // (@abstractclass/analysis/analysis.svelte.ts). A player's data lives here until a server exists
-// (docs/design/04-product-shape.md). Storage can fail (a private window, blocked site data, a full store): then every
-// call answers as if the store were empty, and the site still works. A write that the player waits for (dbKeep) also
-// says why it failed.
+// (docs/design/04-product-shape.md, item 1). When the browser refuses the store, the tab keeps the data in memory
+// (`tab`), so that the site works as usual until the tab closes or the page loads again:
+// - The store does not open (blocked site data, an older private window): every call reads and writes the memory.
+// - A write that the browser refuses for space (a full store) goes to the memory. A read then joins the store's records
+//   and the memory's, by key: a key in both gives the memory's value, the newer one, once. A later write that the store
+//   keeps takes the key out of the memory.
+// The memory never deletes, clears or changes a record of the store, and never moves a record into it. Any other failed
+// write (a value that the browser cannot copy, an error of the browser) keeps nothing and says why, as a refusal did
+// before the memory: it is a fault, not a refusal. A write that the player waits for (dbKeep) says why the browser did
+// not keep it, and tabOnly tells whether the memory holds it.
 //
 // Versions: 1 had the analyses. 2 adds the games. 3 adds the variations (`branches`). An upgrade only adds stores, so data is never
 // lost.
@@ -14,9 +21,10 @@ const VERSION = 3;
 export const STORES = { analysis: "analysis", games: "games", branches: "branches" } as const;
 let db: Promise<IDBDatabase | StoreFailure> | null = null;
 
-/** Opens the store once: the database, or why the browser opens none (StoreFailure). */
+/** Opens the store once: the database, or why the browser opens none (StoreFailure). A store that does not open is a
+ *  refusal: the tab's memory takes its place (`refused`). */
 function openDb(): Promise<IDBDatabase | StoreFailure> {
-  db ??= new Promise(resolve => {
+  db ??= new Promise<IDBDatabase | StoreFailure>(resolve => {
     try {
       const req = indexedDB.open(NAME, VERSION);
       req.onupgradeneeded = () => {
@@ -29,8 +37,50 @@ function openDb(): Promise<IDBDatabase | StoreFailure> {
     } catch (e) {
       resolve(failure(e));
     }
+  }).then(d => {
+    if (typeof d === "string") refused(d);
+    return d;
   });
   return db;
+}
+
+/** The tab's memory in the store's place: for each store, the records that the browser refused in this page's visit,
+ *  each with whether the store holds an older value of its key (`stored`, known for dbKeep's records alone). Its values
+ *  are copies, as the store's are: a read gives a new copy. */
+const tab = new Map<string, Map<string, { value: unknown; stored: boolean }>>();
+const tabRows = (store: string) => tab.get(store) ?? tab.set(store, new Map()).get(store)!;
+/** Why the memory holds records: the browser's first refusal in this page's visit, or null. */
+let refusal: StoreFailure | null = null;
+const listeners = new Set<(why: StoreFailure) => void>();
+function refused(why: StoreFailure) {
+  if (refusal) return;
+  refusal = why;
+  for (const listen of listeners) listen(why);
+}
+
+/** Hears the browser's first refusal of the store in this page's visit, at once when it came already: the site's
+ *  analytics count it (store_refused). Answers the call that stops it. */
+export function onRefusal(listen: (why: StoreFailure) => void): () => void {
+  listeners.add(listen);
+  if (refusal) listen(refusal);
+  return () => listeners.delete(listen);
+}
+
+/** Whether the tab's memory holds a record: a load of the page would lose it (@abstractclass/site/tabPage.svelte.ts). */
+export const holdsTabOnly = () => [...tab.values()].some(rows => rows.size > 0);
+
+/** Why the record `key` of `store` is in this tab alone, when the browser refused it and the store has no older value
+ *  of it, else null. */
+export function tabOnly(store: string, key: string): StoreFailure | null {
+  const row = tab.get(store)?.get(key);
+  return row && !row.stored ? refusal : null;
+}
+
+/** Why the store did not open in this page's visit (StoreFailure), or null when it opened. A record that the memory
+ *  held before a load of the page is gone then. */
+export async function refusedAtOpen(): Promise<StoreFailure | null> {
+  const d = await openDb();
+  return typeof d === "string" ? d : null;
 }
 
 /** Why the store did not keep a value: the browser's storage for the site is full ("full"), or the browser opens no
@@ -41,7 +91,9 @@ export type StoreFailure = "full" | "blocked";
  *  QuotaExceededError: the name in Chromium, Firefox and WebKit, also where it is now its own subclass of DOMException.
  *  Every other error (SecurityError or InvalidStateError when the browser opens no store, UnknownError) is "blocked". */
 const failure = (error: unknown): StoreFailure =>
-  error instanceof DOMException && error.name === "QuotaExceededError" ? "full" : "blocked";
+  error instanceof DOMException && QUOTA_NAMES.includes(error.name) ? "full" : "blocked";
+/** The names of the browser's error for a write refused for space: QuotaExceededError, and an older Firefox's own. */
+const QUOTA_NAMES = ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"];
 
 /** Runs requests in one transaction, on `store` and the stores `also`: `body` sends them, and the getter it gives reads
  *  their results once the transaction completes. Answers the results, or why storage failed (StoreFailure). A value
@@ -49,9 +101,9 @@ const failure = (error: unknown): StoreFailure =>
  *  console shows the error: the fault is in the code, not in the storage. */
 async function attempt<T>(store: string, mode: IDBTransactionMode,
                           body: (s: IDBObjectStore, tx: IDBTransaction) => () => T,
-                          also: string[] = []): Promise<{ value: T } | { failure: StoreFailure }> {
+                          also: string[] = []): Promise<{ value: T } | { failure: StoreFailure; atOpen?: boolean }> {
   const d = await openDb();
-  if (typeof d === "string") return { failure: d };
+  if (typeof d === "string") return { failure: d, atOpen: true };
   return new Promise(resolve => {
     try {
       const tx = d.transaction([store, ...also], mode);
@@ -81,19 +133,45 @@ const one = <T>(request: (s: IDBObjectStore) => IDBRequest) => (s: IDBObjectStor
   return () => req.result as T;
 };
 
-export const dbGet = <T>(store: string, key: string) => run<T | undefined>(store, "readonly", one(s => s.get(key)), undefined);
+/** The records of `store` that the tab's memory holds, as [key, copy of the value], in key order. */
+function tabEntries<T>(store: string, wanted: (key: string) => boolean = () => true): [string, T][] {
+  return [...(tab.get(store) ?? [])].filter(([key]) => wanted(key)).sort(byKey)
+    .map(([key, row]): [string, T] => [key, structuredClone(row.value) as T]);
+}
+const byKey = (a: [string, unknown], b: [string, unknown]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+/** The store's entries joined with the memory's (tabEntries), in key order: a key in both gives the memory's value
+ *  once. The store's entries as they are when the memory holds none of `store`. */
+function joined<T>(stored: [string, T][], store: string, wanted?: (key: string) => boolean): [string, T][] {
+  const held = tabEntries<T>(store, wanted);
+  if (!held.length) return stored;
+  return [...new Map([...stored, ...held])].sort(byKey);
+}
+/** A copy of the memory's value of `key` in `store`, or undefined when it holds none. */
+const tabValue = <T>(store: string, key: string): T | undefined => {
+  const row = tab.get(store)?.get(key);
+  return row && (structuredClone(row.value) as T);
+};
+
+export const dbGet = async <T>(store: string, key: string): Promise<T | undefined> =>
+  tab.get(store)?.has(key) ? tabValue<T>(store, key) : run<T | undefined>(store, "readonly", one(s => s.get(key)), undefined);
 /** A store's keys and values, in key order: its keys and its values read in one transaction, which both give in key
- *  order. None when storage fails. */
-export const dbEntries = <T>(store: string) => run<[string, T][]>(store, "readonly", s => {
+ *  order, joined with the tab's memory. None when storage fails and the memory holds none. */
+export const dbEntries = async <T>(store: string) => joined(await run<[string, T][]>(store, "readonly", s => {
   const keys = s.getAllKeys(), values = s.getAll();
   return () => keys.result.map((k, i): [string, T] => [String(k), values.result[i] as T]);
-}, []);
-/** A store's keys, without its values. None when storage fails. */
-export const dbKeys = (store: string) => run<IDBValidKey[]>(store, "readonly", one(s => s.getAllKeys()), []);
-/** The keys and values of a store whose key `wanted` takes, in key order: the other values are not read. None when
- *  storage fails. */
-export const dbEntriesWhere = <T>(store: string, wanted: (key: string) => boolean) =>
-  run<[string, T][]>(store, "readonly", s => {
+}, []), store);
+/** A store's keys, without its values, with the keys that the tab's memory holds: each key once. None when storage
+ *  fails and the memory holds none. */
+export async function dbKeys(store: string): Promise<IDBValidKey[]> {
+  const stored = await run<IDBValidKey[]>(store, "readonly", one(s => s.getAllKeys()), []);
+  const held = [...(tab.get(store)?.keys() ?? [])];
+  if (!held.length) return stored;
+  return [...new Set([...stored.map(String), ...held])].sort();
+}
+/** The keys and values of a store whose key `wanted` takes, in key order, joined with the tab's memory: the other
+ *  values are not read. None when storage fails and the memory holds none. */
+export const dbEntriesWhere = async <T>(store: string, wanted: (key: string) => boolean) =>
+  joined(await run<[string, T][]>(store, "readonly", s => {
     const out: [string, T][] = [];
     const req = s.openKeyCursor();
     req.onsuccess = () => {
@@ -103,28 +181,64 @@ export const dbEntriesWhere = <T>(store: string, wanted: (key: string) => boolea
       if (wanted(key)) { const get = s.get(c.key); get.onsuccess = () => out.push([key, get.result as T]); }
       c.continue();
     };
-    return () => out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  }, []);
+    return () => out.sort(byKey);
+  }, []), store, wanted);
 /** Several values of a store, read in one transaction: undefined where a key has none, and for every key when storage
- *  fails. */
+ *  fails. The tab's memory gives the values that it holds. */
 export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | undefined)[]> {
   if (!keys.length) return [];
-  return run(store, "readonly", s => {
+  const stored = await run(store, "readonly", s => {
     const reqs = keys.map(k => s.get(k));
     return () => reqs.map(r => r.result as T | undefined);
-  }, keys.map(() => undefined));
+  }, keys.map((): T | undefined => undefined));
+  const rows = tab.get(store);
+  return rows?.size ? keys.map((k, i) => (rows.has(k) ? tabValue<T>(store, k) : stored[i])) : stored;
 }
+
+/** Keeps `entries` in the tab's memory after the browser's refusal `why`, each with whether the store holds an older
+ *  value of its key (`stored`). Answers `why`, or "blocked" with nothing kept when the browser cannot copy a value (a
+ *  fault in the code, which the console shows). */
+function keepInTab(store: string, entries: [string, unknown][], why: StoreFailure, stored = () => false): StoreFailure {
+  let copies: [string, unknown][];
+  try {
+    copies = entries.map(([key, value]) => [key, structuredClone(value)]);
+  } catch (e) {
+    console.error("storage: a value the browser cannot copy", e);
+    return "blocked";
+  }
+  const rows = tabRows(store);
+  for (const [key, value] of copies) rows.set(key, { value, stored: rows.get(key)?.stored ?? stored() });
+  refused(why);
+  return why;
+}
+/** Whether an outcome of attempt is a refusal, which the tab's memory takes: the store did not open, or a write was
+ *  refused for space. */
+const isRefusal = (outcome: { failure: StoreFailure; atOpen?: boolean }) => !!outcome.atOpen || outcome.failure === "full";
+/** Takes `keys` out of the tab's memory: the store kept their newer values. */
+function forget(store: string, keys: string[]) {
+  const rows = tab.get(store);
+  if (rows?.size) for (const key of keys) rows.delete(key);
+}
+
 /** Puts a value. Answers null when the browser kept it, else why not (StoreFailure): the player's games say why
- *  (@abstractclass/analysis/games.ts, keepGame). */
+ *  (@abstractclass/analysis/games.ts, keepGame). After a refusal the tab's memory holds it (tabOnly). */
 export const dbKeep = async (store: string, key: string, value: unknown): Promise<StoreFailure | null> => {
   const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
-  return "value" in outcome ? null : outcome.failure;
+  if ("value" in outcome) { forget(store, [key]); return null; }
+  if (!isRefusal(outcome)) return outcome.failure;
+  // Whether the store holds an older value: a game kept before stays kept when a later change of it is refused.
+  const before = !outcome.atOpen && !tab.get(store)?.has(key)
+    && (await run<unknown>(store, "readonly", one(s => s.get(key)), undefined)) !== undefined;
+  return keepInTab(store, [[key, value]], outcome.failure, () => before);
 };
 /** Puts a value, as dbKeep does. Answers whether the browser kept it. */
 export const dbPut = async (store: string, key: string, value: unknown) => (await dbKeep(store, key, value)) === null;
-/** Removes a key's value. Answers whether the browser removed it. */
-export const dbDelete = async (store: string, key: string) =>
-  (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;
+/** Removes a key's value, from the store and from the tab's memory. Answers whether the browser removed it, or the
+ *  memory held it. */
+export async function dbDelete(store: string, key: string) {
+  const held = !!tab.get(store)?.delete(key);
+  return (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false || held;
+}
 /** Removes the values of a store whose key `wanted` takes, in one transaction that reads the keys and removes them.
  *  Answers whether the browser removed them: false when storage fails, and when the read of the keys fails. */
 export const dbDeleteWhere = (store: string, wanted: (key: string) => boolean) =>
@@ -132,9 +246,10 @@ export const dbDeleteWhere = (store: string, wanted: (key: string) => boolean) =
 /** Reads every entry of the stores `read` (by store, in key order) and the keys of `store`, then removes the keys of
  *  `store` that `choose` takes from them. One transaction reads and removes, so that no write comes between. Answers
  *  whether the browser removed them: false when storage fails, and when `choose` throws. */
-export const dbReadThenDelete = (store: string, read: string[],
-                                 choose: (keys: string[], entries: Record<string, [string, unknown][]>) => Iterable<string>) =>
-  run<boolean>(store, "readwrite", (s, tx) => {
+export async function dbReadThenDelete(store: string, read: string[],
+                                       choose: (keys: string[], entries: Record<string, [string, unknown][]>) => Iterable<string>) {
+  const inTab = [store, ...read].some(name => tab.get(name)?.size);
+  if (!inTab) return run<boolean>(store, "readwrite", (s, tx) => {
     const entries: Record<string, [string, unknown][]> = {};
     for (const name of read) {
       const r = tx.objectStore(name), keys = r.getAllKeys(), values = r.getAll();
@@ -145,11 +260,40 @@ export const dbReadThenDelete = (store: string, read: string[],
     req.onsuccess = () => { for (const key of choose(req.result.map(String), entries)) s.delete(key); };
     return () => true;
   }, false, read);
-/** Puts several values in one transaction. Answers how many the browser kept: all, or none when storage fails. */
+  // The tab's memory holds records: `choose` reads the store's records joined with the memory's, and the keys chosen
+  // go from both. The memory's go once the store's transaction completes, or at once when the store did not open.
+  const fromTab: string[] = [];
+  const pick = (stored: string[], entries: Record<string, [string, unknown][]>) => {
+    for (const name of read) entries[name] = joined(entries[name] ?? [], name);
+    const held = tab.get(store) ?? new Map();
+    const chosen = [...choose([...new Set([...stored, ...held.keys()])].sort(), entries)];
+    fromTab.push(...chosen.filter(key => held.has(key)));
+    return chosen.filter(key => stored.includes(key));
+  };
+  const endInTab = () => { forget(store, fromTab); return true; };
+  if (await refusedAtOpen()) {
+    try { pick([], {}); } catch { return false; }
+    return endInTab();
+  }
+  return run<boolean>(store, "readwrite", (s, tx) => {
+    const entries: Record<string, [string, unknown][]> = {};
+    for (const name of read) {
+      const r = tx.objectStore(name), keys = r.getAllKeys(), values = r.getAll();
+      values.onsuccess = () => { entries[name] = keys.result.map((k, i) => [String(k), values.result[i]]); };
+    }
+    const req = s.getAllKeys();
+    req.onsuccess = () => { for (const key of pick(req.result.map(String), entries)) s.delete(key); };
+    return endInTab;
+  }, false, read);
+}
+/** Puts several values in one transaction. Answers how many the browser kept: all, or none when storage fails. After a
+ *  refusal the tab's memory holds them all, and the answer counts them. */
 export async function dbPutMany(store: string, entries: [string, unknown][]): Promise<number> {
   if (!entries.length) return 0;
-  return run(store, "readwrite", s => {
+  const outcome = await attempt(store, "readwrite", s => {
     for (const [key, value] of entries) s.put(value, key);
     return () => entries.length;
-  }, 0);
+  });
+  if ("value" in outcome) { forget(store, entries.map(([key]) => key)); return outcome.value; }
+  return isRefusal(outcome) && keepInTab(store, entries, outcome.failure) === outcome.failure ? entries.length : 0;
 }

@@ -19,7 +19,7 @@ import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { BOARD_AT_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { blockStorage, expectNotKept, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectTabReview, fillStorage } from "./not-kept.ts";
 
 const PLAYERS = "StampDuty, 4 visits against StampDuty, 64 visits";
 /** The moves of a record up to `at`, as the board keeps the position on screen (its path's key). */
@@ -165,22 +165,19 @@ test.describe("with the engine's files", () => {
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
   });
 
-  test("a game that this browser cannot keep: the page says why and what to do, and offers no tools",
+  test("a game that this browser cannot keep: its review opens, which this tab alone holds",
        async ({ page, context }) => {
     await declineGames(context);
     // Blocked site data: the browser opens no database (the engine's check runs in its worker, as before)
     await blockStorage(page);
     await page.goto(toolLink({ at: 5 }));
     await page.getByRole("button", { name: "Review the game" }).click({ timeout: 120_000 });
-    // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts,
-    // keepHelp): newer tools do not help a browser that keeps none
-    await expectNotKept(page, "blocked", "Cyanotype could not import the game: ");
-    await expect(page.getByText("The newest bookmarklet and userscript")).toHaveCount(0);
-    await expect(page).toHaveURL(url => url.pathname === "/import" && !url.hash);
+    // A game that this tab alone holds is no last review (local storage keeps it for a later visit)
+    await expectTabReview(page, "blocked");
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
   });
 
-  test("a game that this browser cannot keep, its storage for the site full: the page says why and what to do",
+  test("a game that this browser cannot keep, its storage for the site full: its review opens, in this tab",
        async ({ page, context }) => {
     await declineGames(context);
     await page.goto(toolLink({ at: 5 }));
@@ -190,9 +187,7 @@ test.describe("with the engine's files", () => {
     // The site's quota is used up once its page has loaded, as a player's browser has the site's database already
     await fillStorage(page);
     await review.click();
-    await expectNotKept(page, "full", "Cyanotype could not import the game: ");
-    await expect(page.getByText("The newest bookmarklet and userscript")).toHaveCount(0);
-    await expect(page).toHaveURL(url => url.pathname === "/import" && !url.hash);
+    await expectTabReview(page, "full");
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
   });
 

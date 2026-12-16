@@ -13,7 +13,13 @@ come first, and the look. The site is static, and the engine runs in the visitor
 
 1. **Static now, a server later.** A player's history (reviews, puzzle attempts, lesson progress) lives in the
    browser's storage. Its data is designed so that a small server (accounts, puzzle attempts from many solvers) can
-   be added later without rework. Until then, puzzle difficulty is predicted, not rated from attempts.
+   be added later without rework. Until then, puzzle difficulty is predicted, not rated from attempts. A browser can
+   refuse to keep the site's data: its settings block site data, a private window has no store, or the store is
+   full. Then the tab holds the player's games and their reviews in its memory, and every page of the site works
+   with them, until the tab closes or the page loads again (`@abstractclass/storage`, `db.ts`). The site says so where
+   such a game shows, with how to keep games. A store that opens keeps all that it holds: the site deletes nothing in it
+   and moves nothing out of it. No store holds the engine's network files for the tab. A write that fails for another
+   reason (a fault of the store) keeps nothing in the tab, and the page says that the browser did not keep the game.
 2. **Explanations from templates over engine facts.** The guided review writes short sentences built only from
    checked facts: labels, points lost, the better edge, its line, and tags. No free-form text from a language model.
 3. **Desktop first, phone usable.** The design aims at a wide screen. On a phone the columns stack, and reading a
@@ -26,6 +32,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
 1. **Storage:** a server costs money and needs operation, and nothing in the first milestone needs it. Designing for
    it now keeps the later step small. Lichess's dashboard and "from my games" work from stored history, and the
    browser can hold one player's history.
+   A player who cannot keep data still gets a review of each game: the review needs the game only while the tab is
+   open. Lichess's analysis board works the same way with no account.
 2. **Explanations:** a language model without tools gets about a fifth of its chess claims wrong (Hebbar et al., in
    [design 01](01-analysis-tool.md), principle 11). Text from facts is always correct. Lichess writes such text
    ("Inaccuracy. e6 was best.") in its move list.

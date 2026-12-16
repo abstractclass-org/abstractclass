@@ -7,11 +7,11 @@
 // page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
 // the rest. With the banner answered, the room goes and a failure line does not move the page. From 640 pixels the card
 // is narrower than the window and the page keeps no room. A touch screen, as a phone: the document scrolls (site.css).
-// The review file and the keeps fail with the browser's site data blocked (not-kept.ts). Mistak shows the banner in a
-// build that stores practice games (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps
-// the same room: on its start and in a game. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and
-// Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test tests/corner-card.spec.ts --project=chromium, with
-// BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+// The review file and the keeps fail with a fault of the browser's store: each write fails (not-kept.ts,
+// faultWrites). Mistak shows the banner in a build that stores practice games (MISTAK_STORE_PRACTICE_GAMES), as
+// check:all's and CI's do, and its Practice keeps the same room: on its start and in a game. Cyanotype's cases skip
+// when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test
+// tests/corner-card.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { reviewLink } from "../../../packages/analysis/src/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -19,7 +19,7 @@ import { ENCLOSURE_CODE } from "../src/lib/game/share.ts";
 import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/record.ts";
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
 import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
-import { blockStorage } from "./not-kept.ts";
+import { faultWrites } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { MISTAK, MISTAK_REVIEW, THREE_MOVES, atMistak, openMistakReview, readMistakReview } from "./mistak-review.ts";
 import { practiceGameOn } from "./mistak-practice.ts";
@@ -152,9 +152,10 @@ async function endAboveCard(page: Page) {
   expect(last).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight) - cover + 0.5);
 }
 
-/** Loads the site's review file on the Review tab, with the card, and the load fails: the storage is blocked. */
+/** Loads the site's review file on the Review tab, with the card, and the load fails: each write of the store
+ *  fails. */
 async function failFile(page: Page, { at, file }: Site) {
-  await blockStorage(page);
+  await faultWrites(page);
   await (await tapLoadFile(page, at)).setFiles(file);
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
 }
@@ -231,7 +232,7 @@ for (const site of SITES) {
         test.use({ viewport: phone(width) });
         for (const [name, { path, button }] of Object.entries(site.arrivals)) {
           test(`${name}: the failure line and its help line are clear of the card`, async ({ page }) => {
-            await blockStorage(page);
+            await faultWrites(page);
             await page.goto(site.at(path()));
             // Once the button takes a click (the import page's check of the record), from code: it may be under the
             // card

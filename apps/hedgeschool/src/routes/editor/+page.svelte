@@ -9,6 +9,7 @@
   // `#position=`, from the board's Import (the position on screen) or another page. The position leaves the address at
   // once, then the analytics start (design 22). The position being made is kept in this browser, so that a reload keeps
   // it.
+  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount } from "svelte";
   import Board, { type PointClick } from "#lib/board/Board.svelte";
   import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
@@ -185,7 +186,7 @@
   }
   function analyze() {
     track("editor_analyze");
-    location.assign(`/analysis#${new URLSearchParams({ position: notation, via: "editor" })}`);
+    assignPage(`/analysis#${new URLSearchParams({ position: notation, via: "editor" })}`);
   }
 
   const TOOLS: [Tool, string][] = [[0, "Blue edges"], [1, "Red edges"], ["mark", "Marks"]];

@@ -1,6 +1,7 @@
 // Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot: a
 // game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and a
-// browser that does not keep the game. The bot plays at 1 visit, and no case depends on what it plays. Whole games, the
+// browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to the
+// review (not-kept.ts, expectWorkersEnd). The bot plays at 1 visit, and no case depends on what it plays. Whole games, the
 // ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What each site's
 // Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored on the site
 // (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's number after
@@ -8,7 +9,7 @@
 // has no database. Each other case declines the games' link before the page loads: the card would cover the board. Run:
 // npx playwright test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { BROWSER_NUMBER_KEY, CONSENT_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
+import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../../mistak/src/lib/site.ts";
 import { rightClick, rightDrag } from "./cyanotype-notes.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -17,7 +18,8 @@ import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mista
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
-import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectTabOnly, expectTabReview, expectWorkersEnd, failAfterLoad, failBeforeLoad }
+  from "./not-kept.ts";
 
 // The consent card's own cases have the tag @consent.
 test.beforeEach(async ({ context }, info) => {
@@ -303,26 +305,35 @@ test("the card's komi: half flats, each size's range, and a size that does not t
 });
 
 for (const failure of STORE_FAILURES) {
-  test(`${NOT_KEPT[failure].title}: a game's end and Abort say why the game is not in Your games`, async ({ page }) => {
+  test(`${NOT_KEPT[failure].title}: a game's end and Abort keep the game in this tab, and its review opens`,
+       async ({ page }) => {
+    test.setTimeout(300_000);
     await keepPractice(page);
+    // The review runs on the CPU at Lite, with one worker
+    await keepBefore(page, ENGINE_KEY, { on: true, review: "lite", gpu: "off", workers: 1 });
     await failBeforeLoad(failure, page);
     await page.goto(atMistak("/practice"));
-    const why = "Your last game is not in Your games. ";
     await playersTurn(page);
     await failAfterLoad(failure, page);
     const end = async (what: "Resign" | "Abort") => {
       await page.getByRole("button", { name: what, exact: true }).click();
       await page.getByRole("alertdialog", { name: what }).getByRole("button", { name: what }).click();
-      await expectNotKept(page, failure, why);
     };
-    await end("Resign");
-    await expect(status(page)).toHaveText("You resigned. Takumi wins.");
-    await expect(page.getByRole("link", { name: "Review the game" })).toHaveCount(0);
-    await page.reload(); // the game kept before the load, again
-    await playersTurn(page);
     await end("Abort");
     await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
-    await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+    await expectTabOnly(page, failure, true);
+    await expect(page.getByText(/^The game you aborted is in/)).toBeVisible();
+    await page.reload(); // the game kept before the load, again: its moves are in local storage
+    await playersTurn(page);
+    await end("Resign");
+    await expect(status(page)).toHaveText("You resigned. Takumi wins.");
+    await expectTabOnly(page, failure);
+    // The review opens with no load of the page: Takumi's workers end, and the review shows its labels
+    await expectWorkersEnd(page, async () => {
+      await page.getByRole("link", { name: "Review the game" }).click();
+      await expectTabReview(page, failure);
+    });
+    await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
   });
 }
 

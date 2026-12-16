@@ -5,8 +5,9 @@
 // must be in the rules' legal moves. The game's moves and settings are kept in this browser after each move
 // (takumi.ts, keptGame), so that a reload, or a new build, continues it from its moves. A game that ends goes into the
 // player's games (game/store.ts), and to the site, as on the two other sites (Hedge School's design 25): the practice's
-// flow keeps each move's time and each takeback for the stored game (send.ts). One that the browser does not keep in
-// the player's games offers no review, and the page says why (@abstractclass/practice/game.svelte.ts, saveWith).
+// flow keeps each move's time and each takeback for the stored game (send.ts). One that the browser refuses to keep in
+// the player's games has its review in this tab, and one that a fault keeps out offers no review: the page says why
+// (@abstractclass/practice/game.svelte.ts, saveWith).
 // A game from a standard start goes to the bot as its moves (`tak-set-game`), and one from a set-up start as its position
 // (`tak-set-position`) with its moves after it as `play`. The turns, the takeback, Resign and Abort are the practice's
 // (@abstractclass/practice/game.svelte.ts).

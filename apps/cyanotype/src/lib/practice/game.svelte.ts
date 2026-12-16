@@ -12,8 +12,8 @@
 // "A set-up start's view"). A board editor's set-up start goes to the bot as its own position
 // (`blueprints-set-position`), and its moves after it as `play`. The moves brought are the game's start: a takeback
 // stops at them. The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts).
-// A game that the browser does not keep in the player's games offers no review, and the page says why (the practice's
-// saveWith).
+// A game that the browser refuses to keep has its review in this tab, and a game that a fault keeps out of the player's
+// games offers no review: the page says why (the practice's saveWith).
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { refusal } from "@abstractclass/practice/bot.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";

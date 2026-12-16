@@ -1,14 +1,15 @@
-// A game that the browser does not keep, on each of Hedge School's ways in that keep a game, other than the review file
-// (review-file.spec.ts): the Review tab's paste (ReviewHome.svelte), and the arrival step (Arrival.svelte, design 22)
-// on the import page, for a tool's game, and on the review, for a shared review (`#packed=`) and for a review that a
-// partner kept (`#from=`). Each says why, then the line that helps (keepHelp, @abstractclass/analysis/games.ts), for
-// blocked site data and for a full store (not-kept.ts). The game is the layout test's
+// A game that the browser refuses to keep, on each of Hedge School's ways in that keep a game, other than the review
+// file (review-file.spec.ts): the Review tab's paste (ReviewHome.svelte), and the arrival step (Arrival.svelte, design
+// 22) on the import page, for a tool's game, and on the review, for a shared review (`#packed=`) and for a review that
+// a partner kept (`#from=`). The tab's memory holds the game, so its review opens, with the line that says that this
+// tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. A load of the page
+// then loses it: the review says why. The game is the layout test's
 // (tests/fixtures/hedgefund-review.json), with the engine's search off. Each test opens a fresh browser context, so its
 // store starts empty. Run: npx playwright test tests/keep-failure.spec.ts --project=chromium.
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { fileInput } from "./review-file.ts";
-import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectTabReview, failAfterLoad, failBeforeLoad, missingText } from "./not-kept.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -35,18 +36,22 @@ test.beforeEach(({ context }) => context.addInitScript(([consent, engine]) => {
 
 for (const failure of STORE_FAILURES) {
   test.describe(NOT_KEPT[failure].title, () => {
-    test("the Review tab's paste says why, and what to do", async ({ page }) => {
+    test("the Review tab's paste opens the review, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await page.goto("/review");
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
       await failAfterLoad(failure, page);
       await page.getByLabel("A game record").fill(text);
       await page.getByRole("button", { name: "Review", exact: true }).click();
-      await expectNotKept(page, failure);
-      await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+      const id = await expectTabReview(page, failure);
+      // A load of the page loses the tab's memory: the review says that this browser has no game, and why
+      await page.reload();
+      await expect(page.getByText(/^This browser has no game/)).toHaveText(
+        failure === "blocked" ? missingText(id, failure, " Import it in the Review tab.")
+          : `This browser has no game ${id}. Import it in the Review tab.`, { timeout: 60_000 });
     });
 
-    test("the import page's review of a tool's game says why, and what to do", async ({ page }) => {
+    test("the import page's review of a tool's game opens, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await page.goto("/import#" + new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "meaf.us",
                                                          record: text }));
@@ -54,21 +59,19 @@ for (const failure of STORE_FAILURES) {
       await expect(review).toBeVisible({ timeout: 60_000 });
       await failAfterLoad(failure, page);
       await review.click();
-      await expectNotKept(page, failure, "Hedge School could not import the game: ");
-      await expect(page).toHaveURL(url => url.pathname === "/import" && !url.hash);
+      await expectTabReview(page, failure);
     });
 
-    test("a shared review that the browser does not keep: the page says why, and what to do", async ({ page }) => {
+    test("a shared review that the browser refuses opens, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await page.goto(`/review#packed=${packed}`);
       await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
       await failAfterLoad(failure, page);
       await page.getByRole("button", { name: "Review it" }).click();
-      await expectNotKept(page, failure, "Hedge School could not load the review: ");
-      await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+      await expectTabReview(page, failure);
     });
 
-    test("a review that the partner kept, which the browser does not keep: the page says why, and what to do",
+    test("a review that the partner kept, which the browser refuses, opens, which this tab alone holds",
          async ({ page, context, baseURL }) => {
       await failBeforeLoad(failure, context); // the partner's page opens the review in a new tab
       // The partner's page (design 18): it opens the review with window.open, and sends the review file when the review
@@ -92,8 +95,7 @@ for (const failure of STORE_FAILURES) {
           open(address);
         }, [file, review] as const),
       ]);
-      await expectNotKept(arrival, failure, "Hedge School could not load the review: ");
-      await expect(arrival).toHaveURL(url => url.pathname === "/review" && !url.hash);
+      await expectTabReview(arrival, failure);
     });
   });
 }

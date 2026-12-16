@@ -9,6 +9,7 @@
   // phone (Hedge School's design 06, item 4).
   import { DropdownMenu } from "bits-ui";
   import Icon from "@abstractclass/site/Icon.svelte";
+  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
   let { site, editor, onstart, starts = [], importer, onload }:
     { site: string; editor?: string; onstart?: () => void; starts?: { size: string; onselect: () => void }[];
       importer?: { open: () => void; hint: string }; onload: (file: File) => void } = $props();
@@ -33,7 +34,7 @@
         </DropdownMenu.Item>
       {/each}
       {#if editor}
-        <DropdownMenu.Item class="menu-item" onSelect={() => location.assign(editor)}>
+        <DropdownMenu.Item class="menu-item" onSelect={() => assignPage(editor)}>
           Board editor<span class="block text-xs text-muted">Set up a position, from the one on screen.</span>
         </DropdownMenu.Item>
       {/if}

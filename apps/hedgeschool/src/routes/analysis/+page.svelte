@@ -8,6 +8,7 @@
   // player asks to evaluate: no pass runs over the line (GameAnalysis's board form). The tree is the player's: its first line is the
   // main line, which "Make main line" changes. One board in each browser, kept as the player leaves it. The engine
   // settings are the review's (docs/design/09-engine-settings.md), and the GPU worker joins as it does there.
+  import { assignPage, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
@@ -313,8 +314,7 @@
     importAddress(String(new URLSearchParams({ position: STANDARD_START, via: "new" })));
   }
   function importAddress(hash: string) {
-    history.replaceState(null, "", `/analysis#${hash}`);
-    location.reload();
+    void openPage(`/analysis#${hash}`);
   }
   /** The Import's position and moves (ImportDialog), checked: a problem throws, and the dialog shows it. */
   async function importPasted(position: string, pasted: string) {
@@ -374,7 +374,7 @@
       {#snippet tools(unit)}
         <!-- Practice from the position on screen (design 24), as Lichess's "Continue from here": not a new board, so
              beside New, not in it. A robot's head, since the forward triangle is the step forward (design 06, item 4). -->
-        <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && location.assign(practiceHref)}
+        <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && assignPage(practiceHref)}
                 aria-label="Play the bot from here" title="Play the bot from here"><Icon name="bot" /></button>
         <NewMenu site={SITE_NAME} editor={editorHref} onstart={newBoard} onload={loadFile}
                  importer={{ open: () => (importing = true), hint: "A game record, finished or not, a list of edges, or a position." }} />

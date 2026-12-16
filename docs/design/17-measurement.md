@@ -62,12 +62,13 @@ The events use the site's words (design 22), each for one thing:
 | Event | When | Parameters | The decision it serves |
 |---|---|---|---|
 | `import_game` | a game imported from outside Hedge School, to the review (kept, then reviewed) or to the Analysis board | `import_to` (review, analysis), `import_source` (pasted_record, pasted_constellation, pasted_position, site_link, bookmarklet, userscript, strategyjam_bookmarklet, strategyjam_userscript, older_tool), `edges` | which ways in to keep and improve, and the funnel's second step |
-| `import_failed` | an import refused | `import_to`, `import_source`, `import_failure` (record: not read, rejected: the rules or the storage refused it, link: broken, engine: the engine failed in its check) | what breaks imports |
+| `import_failed` | an import refused | `import_to`, `import_source`, `import_failure` (record: not read, rejected: the rules refused it, or a fault of the storage did not keep it, link: broken, engine: the engine failed in its check) | what breaks imports |
 | `load_saved` | saved work loaded: a review or an analysis, from a file, a share link or a partner site | `load_source` (review_file, analysis_file, review_share_link, analysis_share_link, partner_review), `edges` (its game's), `with_results` (a review file, a partner's review), `with_branches` (a review's share link) | which saved work comes back, and the funnel's second step |
-| `load_failed` | a load refused | `load_source`, `load_failure` (file, link: not read, rejected: the rules or the storage refused its game) | what breaks loads |
+| `load_failed` | a load refused | `load_source`, `load_failure` (file, link: not read, rejected: the rules refused its game, or a fault of the storage did not keep it) | what breaks loads |
 | `tool_out_of_date` | the import page or the review asks to update a tool (Arrival) | `stale_tool` (bookmarklet, userscript, older) | how many players still need the new tools, and, on the review, when `/review#tool=` can go (design 22) |
 | `review_share_open` | a review's share link opened, before its load | `network_found`, `same_engine` | whether shared reviews arrive whole |
 | `game_missing` | a review's address in a browser without the game | none | whether players send review addresses, which do not work in another browser |
+| `store_refused` | the browser refuses to keep the site's data, once in each load of a page: the store does not open, or it is full (design 04, item 1). The tab then holds the games, so their imports and loads count as kept. Where the site asks for consent, it goes after the visitor's answer | `store_failure` (blocked, full) | how many browsers cannot keep a player's games, and whether the site needs another place for them |
 | `review_open` | the review starts, with the engine loaded, or a review snapshot opens (design 20) | `network`, `depth`, `depth_on_screen`, `time_limit`, `workers`, `gpu_mode`, `cores`, `edges`, `own_settings`, `done_before`, `practice_game` (a game against the practice bot) | the funnel's second step, and the settings in use |
 | `analysis_open` | the Analysis board opens, with the engine's rules (design 21). A line brought with it is an `import_game` or a `load_saved` too | `edges` (the main line's) | how many players use the board |
 | `openings_open` | Openings opens (design 32), with the engine's rules | `openings_from` (page: its own address, from the header's tab or a bookmark; review, analysis: "Study in Openings" in the book's table there; link: another link with a record) | how many players study the book, and from where: whether the table's way in is used, and the first view is worth its work |
@@ -348,6 +349,7 @@ How games come in, to the review and to the Analysis board, what fails, and what
 | Share links | Trends | `review_share_open` | count | `network_found`, `same_engine` |
 | Old tools | Trends | `tool_out_of_date` | count | `stale_tool`, `$pathname` |
 | Missing games | Trends | `game_missing` | count | none |
+| Browsers that keep nothing | Trends | `store_refused` | count, and visitors | `store_failure`, `$host` |
 | Exports | Trends | `export` | count, and visitors | `export_kind`, `$pathname` |
 
 Each site's events carry its host (`$host`): a breakdown or a filter on it parts Hedge School's events from

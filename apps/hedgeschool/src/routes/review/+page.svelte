@@ -56,6 +56,10 @@
   import { EARLY_ACCESS, SITE_VERSION } from "#lib/edition.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
+  import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
+  import { gameTabOnly, missingGame } from "@abstractclass/analysis/games.ts";
+  import { refusedAtOpen, type StoreFailure } from "@abstractclass/storage/db.ts";
+  import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
 
   const MESSAGE = "box-content max-w-[1100px] mx-auto my-8 px-4";
 
@@ -82,6 +86,8 @@
   const siteLink = $derived(kept && gamePage(kept.record.tags));
   const moveCount = $derived(kept?.record.moves.length ?? 0);
   let error = $state("");
+  // Why the browser refused to keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
+  let tabOnly = $state<StoreFailure | null>(null);
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree (the analysis's tree.ts)
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
@@ -198,9 +204,11 @@
   // arrival step takes (reviewArrives). A link pasted in the address bar over the open page brings one. Cyanotype's
   // review does the same. A record gets the Review tab, as on a fresh load. A change of the `#` alone is the
   // browser's own navigation, with no router's: it fires `hashchange`. The page reloads only once it has chosen what
-  // it shows (`shown`). Before that, it loads the address's game. The arrival step leaves `shown` undefined.
+  // it shows (`shown`). Before that, it loads the address's game. The arrival step leaves `shown` undefined. A tab that
+  // holds games that the browser refused mounts the page again in place of the reload (reloadPage): this page's engine
+  // ends as on a reload (onDestroy), and the new page starts fresh.
   const otherGame = () => {
-    if (shown !== undefined && (gameInAddress() !== shown || reviewArrives(location.hash))) location.reload();
+    if (shown !== undefined && (gameInAddress() !== shown || reviewArrives(location.hash))) reloadPage();
   };
   afterNavigate(otherGame);
   onMount(() => {
@@ -223,9 +231,11 @@
     if (!stored) {
       // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted.
       track("game_missing");
-      throw new Error(`This browser has no game ${id}. Import it in the Review tab.`);
+      throw new Error(`${missingGame(id, await refusedAtOpen())} Import it in the Review tab.`);
     }
-    rememberReview(id);
+    // A game that this tab alone holds is no last review: a later visit would not find it
+    tabOnly = gameTabOnly(id);
+    if (!tabOnly) rememberReview(id);
     kept = { id, text: stored.game.record, record: stored.record, partner: stored.game.partner };
     markBefore = stored.game.reviewed;
     own = ownSettings(stored.game); // a network the site no longer ships: the browser's
@@ -240,7 +250,7 @@
   async function reviewHere() {
     if (!kept) return;
     (await holdReview(kept.id, true, () => {}))?.();
-    location.reload();
+    reloadPage();
   }
 
   let arriving = $state(false); // the address holds a way in that the review takes first (Arrival)
@@ -405,7 +415,13 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-blunder">{unreadLine(game, "game")}</p>
 {:else if R}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
+  <!-- The review's lines over it, in this order: the game that this tab alone holds, then the network put back -->
+  {#if tabOnly || lines.back}
+    <div class="{MESSAGE} mb-0 flex flex-col gap-2">
+      {#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
+      {#if lines.back}<p class="text-blunder" role="alert">{lines.back}</p>{/if}
+    </div>
+  {/if}
   <ReviewView view={enclosureView} {R} progress={bar.progress} {deeperPositions} {again} snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }} {siteLink}
               game={game ?? undefined}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}

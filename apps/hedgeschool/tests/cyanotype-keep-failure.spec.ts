@@ -1,7 +1,7 @@
-// A game that the browser does not keep, on Cyanotype's ways in that keep a game, as keep-failure.spec.ts checks Hedge
-// School's, on its preview (CYANOTYPE_BASE_URL): the Review tab's paste (ReviewHome.svelte) and a shared review
-// (`#packed=`, SharedArrival.svelte). Each says why, then the line that helps (keepHelp,
-// @abstractclass/analysis/games.ts), for blocked site data and for a full store (not-kept.ts). The review file's cases
+// A game that the browser refuses to keep, on Cyanotype's ways in that keep a game, as keep-failure.spec.ts checks
+// Hedge School's, on its preview (CYANOTYPE_BASE_URL): the Review tab's paste (ReviewHome.svelte) and a shared review
+// (`#packed=`, SharedArrival.svelte). The tab's memory holds the game, so its review opens, with the line that says
+// that this tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. The review file's cases
 // are in cyanotype-review-file.spec.ts, and the import page's in cyanotype-import.spec.ts. A review that a partner
 // kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page refuses the
 // link before it asks for the review (cyanotype-import.spec.ts checks that refusal). Only the partners' test build
@@ -12,7 +12,7 @@ import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, LITE, noReview, openReviewTab, testRecord } from "./cyanotype-review.ts";
-import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectTabReview, failAfterLoad, failBeforeLoad, missingText } from "./not-kept.ts";
 import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -31,25 +31,26 @@ test.beforeEach(async ({ page, context }) => {
 
 for (const failure of STORE_FAILURES) {
   test.describe(NOT_KEPT[failure].title, () => {
-    test("the Review tab's paste says why, and what to do", async ({ page }) => {
+    test("the Review tab's paste opens the review, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await openReviewTab(page);
       await failAfterLoad(failure, page);
       await page.getByLabel("A game record").fill(testRecord());
       await page.getByRole("button", { name: "Review", exact: true }).click();
-      await expectNotKept(page, failure);
-      await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+      const id = await expectTabReview(page, failure);
+      // A load of the page loses the tab's memory: the review says that this browser has no game, and why
+      await page.reload();
+      await expect(page.getByText(/^This browser has no game/)).toHaveText(
+        failure === "blocked" ? missingText(id, failure) : `This browser has no game ${id}.`, { timeout: 60_000 });
     });
 
-    test("a shared review that the browser does not keep: the page says why, and what to do", async ({ page }) => {
+    test("a shared review that the browser refuses opens, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
       await page.goto(new URL(`/review#packed=${packed}`, CYANOTYPE).href);
       await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
       await failAfterLoad(failure, page);
       await page.getByRole("button", { name: "Review it" }).click();
-      // The import's own words, as the paste says them (SharedArrival.svelte)
-      await expectNotKept(page, failure);
-      await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+      await expectTabReview(page, failure);
     });
   });
 }

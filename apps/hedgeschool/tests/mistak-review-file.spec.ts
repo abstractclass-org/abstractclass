@@ -30,7 +30,7 @@ import { shareNote } from "../../../packages/review/src/exports.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -259,23 +259,22 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await expectNothingKept(page);
   });
 
-  test("a review file in a browser that cannot keep games: the page says so in the paste's words, and what to do", async ({ page }) => {
+  test("a review file in a browser that cannot keep games: its review opens with its labels, which this tab alone holds", async ({ page }) => {
     // Blocked site data: the browser opens no database. The engine's check, in its worker, passes before the store refuses.
     await blockStorage(page);
     await page.goto(atMistak("/review"));
     await loadReviewFile(page, MISTAK_REVIEW);
-    // The reason, then the line that says how to let the browser keep games (@abstractclass/analysis/games.ts, keepHelp)
-    await expectNotKept(page, "blocked", "Mistak could not load this file: ");
-    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+    await expectTabReview(page, "blocked");
+    await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
   });
 
-  test("a review file in a browser whose storage for the site is full: the page says so, and what to do",
+  test("a review file in a browser whose storage for the site is full: its review opens with its labels, in this tab",
        async ({ page }) => {
     await page.goto(atMistak("/review"));
     await fillStorage(page);
     await loadReviewFile(page, MISTAK_REVIEW);
-    await expectNotKept(page, "full", "Mistak could not load this file: ");
-    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+    await expectTabReview(page, "full");
+    await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
   });
 });
 
