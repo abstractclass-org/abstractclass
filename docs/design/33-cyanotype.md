@@ -1778,8 +1778,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   the links are 10 pixels in place of 18: the row then needs 858 pixels in DejaVu Sans, in a box of 868 at 900. From
   940 the box is 908. Below 640 pixels "Support Us" goes into the site's menu too. Below 400 pixels the header's sides
   and gaps narrow, as on Hedge School (`SiteFrame.svelte` of `packages/site`).
-  `src/lib/SiteFooter.svelte`: the footer's links (How reviews work, For developers, Privacy and Notices) and its
-  credit, on `SiteFooter.svelte` of `packages/site`.
+  `src/lib/SiteFooter.svelte`: the footer's links (How reviews work, Tools on a phone, For developers, Privacy and
+  Notices) and its credit, on `SiteFooter.svelte` of `packages/site`.
   `src/routes/developers/+page.svelte`: the page for developers, on the shared sections ("Partner sites", item 9).
   `src/app.css`: the accent (Hedge School's lavender) and the board's colour tokens, after the shared style and the
   view's (`@abstractclass/review/review.css`).

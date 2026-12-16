@@ -11,8 +11,9 @@
   // it fills the window. The version names the build's commit: footerCommit in releaseLock.ts reads it after "version".
   //
   // The credit is text, and a link after it when the game's home is on another site. It is not a snippet: the text
-  // before the link stays one text node with the name, the version and the copyright, as each site's own footer had
-  // it. A snippet starts a second text node, and Chromium then places the line's glyphs a fraction of a pixel apart.
+  // before the link, with the space before the link, stays one text node with the name, the version and the
+  // copyright, as each site's own footer had it. So the space is not in the {#if} block. A snippet starts a second
+  // text node, and Chromium then places the line's glyphs a fraction of a pixel apart.
 
   let { links, name, version, copyright, credit, creditLink }:
     { links: FooterLink[]; name: string; version: string; copyright: string; credit: string;
