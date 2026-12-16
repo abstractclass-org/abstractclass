@@ -5,10 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
+import { NotKept } from "@abstractclass/analysis/games.ts";
 import { PracticeBot } from "./bot.ts";
 import type { KeptPractice, PracticeRules } from "./practice.ts";
 
-const { PracticeGame } = await import("./game.svelte.ts");
+const { PracticeGame, keptOrTold } = await import("./game.svelte.ts");
 
 const LENGTH = 6; // the moves of a whole game
 interface WordPosition { player: Player; over: boolean; scores: [number, number] }
@@ -44,7 +45,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   protected undid() {}
   protected async humanRules() { return `${this.kept.moves.length} moves`; }
   protected async finished() { this.ended++; }
-  protected async aborted() { return this.setAside; }
+  protected async aborted(): Promise<string | null> { return this.setAside; }
 }
 
 /** A bot that answers `genmove` with `words`, in order, and each other command with nothing. With `hold`, a `genmove`
@@ -160,6 +161,47 @@ test("Abort ends the game at any time, and answers the site's id of the game", a
   assert.equal(bot.terminated, true);
   assert.equal(game.ended, 0); // an aborted game has no end
   assert.equal(game.kepts.at(-1), null);
+});
+
+/** The test game that keeps its end in Your games, as each site's game does (saveWith): `store` is the site's keep. */
+class KeptWordGame extends WordGame {
+  store: () => Promise<string> = async () => "kept-id";
+  told: NotKept[] = []; // what the page heard (onNotKept)
+  constructor(k: KeptPractice, bot: ReturnType<typeof fakeBot>) {
+    super(k, null!, bot as unknown as PracticeBot);
+    this.onNotKept = why => this.told.push(why);
+  }
+  protected async finished() { await this.saveWith(() => this.store()); }
+  protected async aborted() { return this.saveWith(() => this.store()); }
+}
+
+test("a game's end goes into Your games: the game has its id, and the page hears nothing", async () => {
+  const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
+  await game.start();
+  await game.resign();
+  assert.equal(game.savedId, "kept-id");
+  assert.deepEqual(game.told, []);
+});
+
+test("a game that the browser did not keep has no id, at its end and at Abort, and the page hears why", async () => {
+  for (const end of ["resign", "abort"] as const) {
+    const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
+    game.store = async () => { throw new NotKept("full"); };
+    await game.start();
+    if (end === "resign") await game.resign();
+    else assert.equal(await game.abort(), null);
+    assert.equal(game.savedId, null);
+    assert.deepEqual(game.told.map(why => why.storeFailure), ["full"]);
+  }
+});
+
+test("keptOrTold: the keep's answer, or null and why for a game not kept. Another error goes on", async () => {
+  const told: NotKept[] = [];
+  assert.equal(await keptOrTold(async () => "id", why => told.push(why)), "id");
+  assert.equal(await keptOrTold(async () => { throw new NotKept("blocked"); }, why => told.push(why)), null);
+  assert.deepEqual(told.map(why => why.storeFailure), ["blocked"]);
+  await assert.rejects(keptOrTold(async () => { throw new Error("no rules"); }, why => told.push(why)), /no rules/);
+  assert.equal(told.length, 1);
 });
 
 test("a bot that refuses stops the game with its message", async () => {

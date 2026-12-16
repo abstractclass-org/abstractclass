@@ -24,7 +24,6 @@
   import { BONE } from "@abstractclass/review/PlayerCardSkeleton.svelte";
   import { MOVE_HERE, TURN_NUMBER, moveButton, turnRow } from "@abstractclass/review/moveList.ts";
   import { resultOfScores, resultText } from "@abstractclass/review/game.ts";
-  import { keepHelp, type NotKept } from "@abstractclass/analysis/games.ts";
   import { numberedRows } from "@abstractclass/analysis/model.ts";
   import type { Player } from "@abstractclass/analysis/game.ts";
   import { loadManifest, megabytes } from "@abstractclass/engine/client.ts";
@@ -65,20 +64,16 @@
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
 
   let settingsOpen = $state(false); // the display settings, in the side column's place
-  // Why the browser did not keep the last game, until the next game: the page says it at the game's end, and on the card
-  // after Abort or a game set aside.
-  let notKept = $state.raw<NotKept | null>(null);
-  const tellNotKept = (why: NotKept) => { notKept = why; };
 
   // The page's flow, with Mistak's game. A game's end goes to the site too (Hedge School's design 25).
   const page = new PracticePage<KeptPractice, PracticeGame>({
     game: "tak", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
     boardSize: k => { const { size } = startOfGame(k); return `${size}x${size}`; },
     offers: offersNetwork, // the site ships only its lock's networks, so a new build can drop a kept game's network
-    create: (kept, rules, bot) => { notKept = null; return new PracticeGame(kept, rules, bot, tellNotKept); },
+    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot),
     track, trackOnce, engineError,
     ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
-    setAside: (kept, rules) => saveUnfinished(kept, rules, tellNotKept),
+    setAside: saveUnfinished,
     settings: () => { settingsOpen = false; },
     forward: played => hear(played),
   });
@@ -183,7 +178,6 @@
     {#snippet intro()}A game against {ENGINE_NAME}, the engine, in your browser, with no clock: it searches each move to
       the visits you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}
-      {@render unkept()}
       <PracticeNotice {page} place="card" />
     {/snippet}
     {#snippet settings()}
@@ -257,7 +251,6 @@
           {/snippet}
         </PracticeMoves>
         <GameEnd {page} />
-        {#if g?.status === "over"}{@render unkept()}{/if}
         {#if page.confirming && g}
           <ConfirmEnd what={page.confirming} words={{ resign: `Resign? ${ENGINE_NAME} wins, and the game goes into Your games.`,
                                                        abort: "Abort the game? It goes into Your games, unfinished." }}
@@ -290,15 +283,6 @@
               second={left && { value: left[p], word: RESERVE.word, title: RESERVE.title, text: RESERVE.card?.of(pos)?.[p] }}
               komi={p === 1 ? cardKomi(g.kept.komi ?? 0) : null}
               toMove={g.status !== "over" && shown === page.last && g.mover === p} />
-{/snippet}
-
-<!-- A game that the browser did not keep: why, then the line that helps (@abstractclass/analysis/games.ts, keepHelp), in
-     strict Simplified Technical English. -->
-{#snippet unkept()}
-  {#if notKept}
-    <p class="mt-3 text-sm text-blunder" role="alert">Your last game is not in Your games. {notKept.message}</p>
-    <p class="mt-1 mb-2 text-sm">{keepHelp(notKept)}</p>
-  {/if}
 {/snippet}
 
 <!-- A start brought while a game is in progress: the player chooses, once the rules have checked the start. -->

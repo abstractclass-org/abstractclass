@@ -12,6 +12,8 @@
 // "A set-up start's view"). A board editor's set-up start goes to the bot as its own position
 // (`blueprints-set-position`), and its moves after it as `play`. The moves brought are the game's start: a takeback
 // stops at them. The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts).
+// A game that the browser does not keep in the player's games offers no review, and the page says why (the practice's
+// saveWith).
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { refusal } from "@abstractclass/practice/bot.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";
@@ -24,7 +26,7 @@ import type { BoardMove, Player, SitePosition } from "../board/position.ts";
 import { moveText } from "../game/notation.ts";
 import { enginePosition } from "../game/position.ts";
 import { parseRecord } from "../game/record.ts";
-import { saveGame } from "../game/store.ts";
+import { keepGame } from "../game/store.ts";
 import { rulesBy, startProblem } from "../review/recordCheck.ts";
 import { ENGINE_NAME } from "../site.ts";
 import { botCommands, endResult, keptGame, practiceRecord, type KeptPractice } from "./stampduty.ts";
@@ -46,7 +48,6 @@ function playedOf(name: string, before: GamePosition, after: GamePosition): Play
  *  moves (`rules`) are on the latest position where the player moved last: they stay through the bot's turn, so that
  *  the board's view, which fits their anchor hexes, does not change at each turn. */
 export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMove, InputRules> {
-  savedId = $state<string | null>(null); // the game's id in the player's games (game/store.ts), once it is there
   private described = $state.raw<GamePosition[]>([]); // the engine's positions, each with what the move to it did
   // The game's result once the rules have ended it: `b+N`, `r+N` or `0`, from the scores with the komi by the one rule
   // for a draw (stampduty.ts, endResult). Not the rules' own result, which leaves the komi out.
@@ -128,10 +129,11 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
     return storedGame(this.kept, this.record({ ...this.kept, name: "" }), this.recordResult(), outcome, browser);
   }
 
-  /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id. */
-  private async save(): Promise<string> {
+  /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id, or
+   *  null when the browser did not keep it: the page then offers no review, and says why. */
+  private async save(): Promise<string | null> {
     const text = this.record();
-    return (this.savedId = (await saveGame(text, parseRecord(text))).id);
+    return this.saveWith(() => keepGame(text, parseRecord(text)));
   }
 
   /** The game is over, by the rules or by Resign: it goes into the player's games. */
@@ -173,7 +175,8 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
 /** Keeps a game in the player's games from its moves alone, unfinished: a start brought to the page replaces it before
  *  its bot has started (Hedge School's saveUnfinished). Nothing for a game with no moves. The game set aside goes to
  *  the site as set aside (Hedge School's design 25). A kept start that the engine cannot read keeps nothing: the game
- *  is dropped, as it was before the player's games. */
+ *  is dropped, as it was before the player's games. A game that the browser does not keep throws why (NotKept), which
+ *  the page says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
   let played: PlayedMove[];
@@ -187,5 +190,5 @@ export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWork
   const texts = played.map(m => m.text), movers = played.map(m => m.player);
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, texts, movers, "*"), "*", "set_aside", browserNumber()));
   const text = practiceRecord(kept, texts, movers, "*");
-  return (await saveGame(text, parseRecord(text))).id;
+  return keepGame(text, parseRecord(text));
 }

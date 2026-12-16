@@ -2,7 +2,8 @@
 // edges come from the analysis module's rules worker, as on the Analysis board: the board draws what the site's rules
 // say. Each move goes to the bot too, so that the two play the same game. The game's moves and settings are kept in
 // this browser after each move (hedgefund.ts, keptGame), so that a reload, or a new build, continues it from its moves.
-// The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts).
+// The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts). A game that
+// the browser does not keep in Your games offers no review, and the page says why (the practice's saveWith).
 import { boardPosition, rulesOf, type DescribeReply, type GamePosition } from "#lib/engine/position.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
@@ -10,7 +11,7 @@ import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EdgeRules } from "#lib/board/edgeInput.svelte.ts";
 import { startProblem } from "#lib/game/check.ts";
 import { parseRecord } from "#lib/game/record.ts";
-import { saveGame } from "#lib/game/store.ts";
+import { keepGame } from "#lib/game/store.ts";
 import type { Move, Player, Position } from "#lib/review/enclosure.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { botCommands, gtpColor, keptGame, practiceRecord, resignResult, scoreResult, type KeptPractice, type PracticeOutcome } from "./hedgefund.ts";
@@ -25,8 +26,6 @@ const moveOf = (before: Position, name: string, after: GamePosition): Move =>
  *  Enclosure's positions and edges, each move's time and each takeback kept for the stored game, and the game's end in
  *  Your games. */
 export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRules> {
-  savedId = $state<string | null>(null); // the game's id in Your games (game/store.ts), once it is there
-
   get mover(): Player | null { return (this.position?.player as Player | undefined) ?? null; }
   protected get over(): boolean { return !this.position || !!this.position.over; }
   protected keep(k: KeptPractice | null) { keptGame.keep(k); }
@@ -76,10 +75,11 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
     return storedGame(this.kept, this.record({ ...this.kept, name: "" }), this.result(), outcome, browser);
   }
 
-  /** Keeps the game in Your games: at its end, or unfinished when the player aborts it. Answers its id. */
-  private async save(): Promise<string> {
+  /** Keeps the game in Your games: at its end, or unfinished when the player aborts it. Answers its id, or null when
+   *  the browser did not keep it: the page then offers no review, and says why. */
+  private async save(): Promise<string | null> {
     const text = this.record();
-    return (this.savedId = (await saveGame(text, parseRecord(text))).id);
+    return this.saveWith(() => keepGame(text, parseRecord(text)));
   }
 
   /** The game is over: it goes into Your games. */
@@ -105,12 +105,13 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
 }
 
 /** Keeps a game in Your games from its moves alone, unfinished: a record brought to the page replaces it before its bot
- *  has started. Nothing for a game with no moves. The game set aside goes to the site as set aside (design 25). */
+ *  has started. Nothing for a game with no moves. The game set aside goes to the site as set aside (design 25). A game
+ *  that the browser does not keep throws why (NotKept), which the page says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
   const described = (await rulesWorker.describeGame<GamePosition>(positionQuery(kept.start ?? null, kept.moves))).reply.positions;
   const movers: Player[] = kept.moves.map((_, i) => (described[i].mover === "b" ? 0 : 1)), cuts = described.slice(1).map(p => p.cuts !== null);
   const text = practiceRecord(kept, movers, cuts, "*");
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, movers, cuts, "*"), "*", "set_aside", browserNumber()));
-  return (await saveGame(text, parseRecord(text))).id;
+  return keepGame(text, parseRecord(text));
 }

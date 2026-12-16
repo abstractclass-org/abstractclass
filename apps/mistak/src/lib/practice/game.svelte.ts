@@ -5,16 +5,16 @@
 // must be in the rules' legal moves. The game's moves and settings are kept in this browser after each move
 // (takumi.ts, keptGame), so that a reload, or a new build, continues it from its moves. A game that ends goes into the
 // player's games (game/store.ts), and to the site, as on the two other sites (Hedge School's design 25): the practice's
-// flow keeps each move's time and each takeback for the stored game (send.ts).
+// flow keeps each move's time and each takeback for the stored game (send.ts). One that the browser does not keep in
+// the player's games offers no review, and the page says why (@abstractclass/practice/game.svelte.ts, saveWith).
 // A game from a standard start goes to the bot as its moves (`tak-set-game`), and one from a set-up start as its position
 // (`tak-set-position`) with its moves after it as `play`. The turns, the takeback, Resign and Abort are the practice's
 // (@abstractclass/practice/game.svelte.ts).
-import { refusal, type PracticeBot } from "@abstractclass/practice/bot.ts";
+import { refusal } from "@abstractclass/practice/bot.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";
 import { gtpColor, type PracticeOutcome } from "@abstractclass/practice/practice.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { withKomi, type Player } from "@abstractclass/analysis/game.ts";
-import { NotKept } from "@abstractclass/analysis/games.ts";
 import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition } from "../board/described.ts";
 import type { InputRules } from "../board/input.ts";
 import { parseRecord } from "../game/record.ts";
@@ -42,11 +42,6 @@ async function describedOf(k: KeptPractice, rulesWorker: EngineWorker): Promise<
 /** A game of Tak against Takumi: the practice's flow with the engine's positions and moves, each of the bot's moves
  *  checked against the rules' legal moves. */
 export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, InputRules> {
-  savedId = $state<string | null>(null); // the game's id in the player's games (game/store.ts), once it is there
-  /** `onnotkept`: the browser did not keep the game in the player's games, and why. */
-  constructor(kept: KeptPractice, rulesWorker: EngineWorker, bot: PracticeBot, private onnotkept: (why: NotKept) => void) {
-    super(kept, rulesWorker, bot);
-  }
   private described = $state.raw<GamePosition[]>([]); // the engine's positions, each with what the move to it did
   /** PTN's result once the rules have ended the game, with the komi (`R-0`, `0-F`, `1/2-1/2`), else null. */
   result = $derived(this.described.at(-1)?.outcome?.result ?? null);
@@ -108,7 +103,8 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id, or null
    *  when the browser did not keep it: the page then offers no review, and says why. */
   private async save(): Promise<string | null> {
-    return (this.savedId = await keptOrTold(this.record(), this.onnotkept));
+    const text = this.record();
+    return this.saveWith(() => keepGame(text, parseRecord(text)));
   }
 
   /** The game is over, by the rules or by Resign: it goes into the player's games. */
@@ -147,24 +143,12 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   }
 }
 
-/** Keeps a game's record in the player's games. Answers its id, or null when the browser did not keep it: `onnotkept`
- *  gets why (@abstractclass/analysis/games.ts, NotKept). */
-async function keptOrTold(text: string, onnotkept: (why: NotKept) => void): Promise<string | null> {
-  try {
-    return await keepGame(text, parseRecord(text));
-  } catch (e) {
-    if (!(e instanceof NotKept)) throw e;
-    onnotkept(e);
-    return null;
-  }
-}
-
 /** Keeps a game in the player's games from its moves alone, unfinished: a start brought to the page replaces it before
  *  its bot has started (Hedge School's saveUnfinished). The game set aside goes to the site as set aside (Hedge
- *  School's design 25). Nothing for a game with no moves, or with a start or moves that the engine cannot read: that
- *  game is dropped. */
-export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker,
-                                     onnotkept: (why: NotKept) => void): Promise<string | null> {
+ *  School's design 25), whether or not the browser keeps it. Nothing for a game with no moves, or with a start or moves
+ *  that the engine cannot read: that game is dropped. A game that the browser does not keep throws why (NotKept), which
+ *  the page says. */
+export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
   let described: GamePosition[];
   try {
@@ -174,5 +158,6 @@ export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWork
   }
   const flattened = described.slice(1).map(p => !!p.flattened);
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, flattened, "*"), "*", "set_aside", browserNumber()));
-  return keptOrTold(practiceRecord(kept, flattened, "*"), onnotkept);
+  const text = practiceRecord(kept, flattened, "*");
+  return keepGame(text, parseRecord(text));
 }

@@ -14,7 +14,8 @@ import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
 import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
-import type { PracticeGame, PracticeStatus, PracticeStop } from "./game.svelte.ts";
+import type { NotKept } from "@abstractclass/analysis/games.ts";
+import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
 import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
          type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
@@ -39,7 +40,9 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   trackOnce(key: string, name: string, params?: EventParams): void;
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
   ended?(game: G, outcome: PracticeOutcome): void; // the site's part of a game's end, after its event
-  setAside?(kept: K, rules: EngineWorker): Promise<unknown>; // the game in progress, when a start brought replaces it
+  // The game in progress, when a start brought replaces it, into Your games: a game that the browser does not keep
+  // throws why (NotKept), which the page says (notKept)
+  setAside?(kept: K, rules: EngineWorker): Promise<unknown>;
   settings?(): void; // the site's part as the page goes back to the settings card
   forward?(move: G["played"][number]): void; // a step forward, through `move`
 }
@@ -73,6 +76,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   ready = $state(false); // the rules are loaded: a game can start
   confirming = $state<"abort" | "resign" | null>(null); // Abort or Resign, waiting for its confirmation
   abortedId = $state<string | null>(null); // the last game was aborted, and the site keeps it under this id
+  // Why the browser did not keep the last game in Your games, until the next game: at the game's end (GameEnd), and on
+  // the settings card after Abort or a game set aside (PracticeNotice). The game then offers no review.
+  notKept = $state.raw<NotKept | null>(null);
   // The next game's start, from the Analysis board's Play: a set-up start (null: the standard start), and a record's
   // moves from it.
   brought = $state.raw<Brought | null>(null);
@@ -178,6 +184,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.phase = "game";
     this.starting = kept;
     this.abortedId = null;
+    this.notKept = null;
     this.viewAt = null;
     this.notesAt = {};
     // A bot that starts in no form fails the game's start with its error: the game stops as on a later failure, with
@@ -187,6 +194,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     try {
       const g = (this.game = this.site.create(kept, this.rules, bot));
       g.onFail = e => this.site.engineError(e, "practice");
+      g.onNotKept = this.tellNotKept;
       await g.start(this.gameRules); // it reports its own errors (onFail)
       if (g.status !== "failed" && g.mode)
         this.site.track("practice_start", { ...this.params(g, g.mode), practice_from: from });
@@ -247,13 +255,17 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.replacing = false;
     const kept = this.site.kept.load();
     if (fromBrought) {
-      if (kept && this.rules) await this.site.setAside?.(kept, this.rules);
+      const rules = this.rules;
+      if (kept && rules && this.site.setAside) await keptOrTold(() => this.site.setAside!(kept, rules), this.tellNotKept);
       this.site.kept.keep(null);
     } else if (kept) { // a game that another tab ended leaves the start brought
       this.brought = null;
       await this.play(kept, "resumed");
     }
   }
+
+  /** The browser did not keep the last game in Your games: the page says why (notKept). */
+  private tellNotKept = (why: NotKept) => { this.notKept = why; };
 
   /** A takeback, from the latest position: the board shows it after. */
   takeback() {

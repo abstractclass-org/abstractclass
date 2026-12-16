@@ -159,7 +159,10 @@ How strong each setting plays against people is not measured yet.
 10. **A game that ends goes into Your games** in the Review tab, kept at once, and its review is one click away.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the
     Analysis board ("Analyze the game"), from Practice and from Your games, as the Review tab reviews games from the
-    standard start only. Its id in Your games covers its start with its moves.
+    standard start only. Its id in Your games covers its start with its moves. When the browser does not keep the
+    game (blocked site data, or a full store), the page offers no review of a game that is not there. It says that the
+    game is not in Your games, with the reason and the line that helps (`keepHelp`), at the game's end and on the card
+    until the next game: after Abort and after a game set aside too.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the
@@ -468,10 +471,14 @@ How strong each setting plays against people is not measured yet.
   the move list's frame, which keeps the position shown in view, and its skeleton while the bot starts. The page gives
   the list's rows, and a game whose notation gives one number to two turns makes them with the review's helper
   (`numberedRows` in `packages/analysis/src/model.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on
-  the card or beside the game (the page could not make the last game, a start refused, a game aborted, the next game's
-  start, a kept game whose network the site no longer has). `PracticeSettings.svelte` and
-  `moveSounds.svelte.ts`: the panel of the display settings, and the settings that Practice shares with the review, with
-  the sound of a move. `GameEnd.svelte`: the buttons after a game's end. The frame and the move list go to one column by
+  the card or beside the game (the browser did not keep the last game, the page could not make the last game, a start
+  refused, a game aborted, the next game's start, a kept game whose network the site no longer has).
+  `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and the settings that
+  Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a game's end, and the
+  line of a game that the browser did not keep. `NotKeptLine.svelte`: that line, which both show. Each site's game keeps
+  its end in Your games through the practice's game (`saveWith`, with the site's `keepGame`), which tells the page
+  why the browser did not keep it (`NotKept`). The page keeps it until the next game (`notKept`), and a game set aside
+  that the browser does not keep tells it too. The frame and the move list go to one column by
   the review's query (`ONE_COLUMN`, the `one-column-layout` variant in `packages/review/src/review.css`).
   `ReplaceGame.svelte`: the question when a start comes while a game is in progress, with each site's words.
 - **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
