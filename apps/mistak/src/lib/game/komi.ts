@@ -11,6 +11,9 @@ const KOMI_LIMIT: Record<number, number> = { 5: 3, 6: 5 };
 /** The sizes that the network learns. */
 export const TRAINED_SIZES = Object.keys(KOMI_LIMIT).map(Number);
 
+/** The komi limit of a size, in flats, or none for a size that the network does not learn. */
+export const sizeKomiLimit = (size: number): number | undefined => KOMI_LIMIT[size];
+
 /** The practice bot's komi cap, in flats, one for each trained size: the engine's Rules::MAX_USER_KOMI for Tak. The
  *  engine step checks the bot against it (scripts/engine.mjs). Each size's own limit is smaller (KOMI_LIMIT), and the
  *  site checks it. */

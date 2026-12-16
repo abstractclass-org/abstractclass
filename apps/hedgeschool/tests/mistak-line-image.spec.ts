@@ -9,6 +9,10 @@
 import { expectThemedImages, type ImageChecks } from "./line-image.ts";
 import { expect, test } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** Where the board's colour shows in Mistak's image: the middle of b5, which neither line here reaches. The board
  *  starts after the rows' numbers, so the default place, the image's top left corner, is outside it. */

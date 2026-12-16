@@ -13,6 +13,10 @@ import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, readMistakRevi
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../../mistak/src/lib/game/share.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 const record = parseRecord(readMistakReview().record);
 // The link holds no engine results. A network and an engine that the site lacks: the review uses the browser's.

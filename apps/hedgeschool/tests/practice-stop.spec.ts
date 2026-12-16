@@ -9,8 +9,7 @@
 // fails before the page sends its first request, which waited for good before (the engine's channel.ts).
 // A game kept from an earlier visit, whose bot does not start, has its moves from the rules alone, and Abort keeps them:
 // in Your games, unfinished, and in the stored game, which names no form (Hedge School's design 25). The stored game
-// goes from a build that stores practice games, as check:all's and CI's do. Mistak sends no game yet
-// (abscls-shfz.18.49): its case checks that none goes.
+// goes from a build that stores practice games, as check:all's and CI's do, on each of the three sites.
 // A game that stops after its start, for each of the four faults (bot.ts, BotFault, and the page's): the bot refuses a
 // command, the bot's worker throws as it runs a command, the bot's worker fails as a whole, or the page's rules engine
 // throws. No game makes the engine fail by itself, so the page's Worker gives the fault to one request, once in the tab,
@@ -23,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -53,7 +53,7 @@ const SITES = [
   { site: "Mistak", base: () => MISTAK!, bot: "Takumi", starting: "Takumi starts…", key: MISTAK_GAME_KEY,
     choicesKey: MISTAK_CHOICES_KEY, engineKey: MISTAK_ENGINE_KEY,
     moves: firstMoves("mistak-review.json", /^[a-e][1-5]$/, 4),
-    names: ["White", "Black"], turn: /^(Click|Tap) an empty square/, stores: false,
+    names: ["White", "Black"], turn: /^(Click|Tap) an empty square/, stores: true,
     more: { start: "x5/x5/x5/x5/x5 1 1" } },
 ];
 
@@ -90,9 +90,10 @@ async function practiceBot(page: Page, base: string): Promise<{ library: string;
 }
 
 /** A page of the site whose consent banner does not cover it: the visitor's Decline of the practice games' link,
- *  Cyanotype's and Hedge School's, before any page loads. Its uncaught errors go into `errors`. */
+ *  Cyanotype's, Hedge School's and Mistak's, before any page loads. Its uncaught errors go into `errors`. */
 async function sitePage(page: Page, errors: string[]) {
   await declineGames(page.context());
+  await declineMistakGames(page.context());
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   page.on("pageerror", e => errors.push(String(e)));
 }

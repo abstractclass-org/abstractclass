@@ -2,17 +2,27 @@
 // game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and a
 // browser that does not keep the game. The bot plays at 1 visit, and no case depends on what it plays. Whole games, the
 // ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What each site's
-// Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. Run:
+// Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored on the site
+// (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's number after
+// the card's Accept, with none after its Decline, deleted from the Privacy page, and a game that waits while the site
+// has no database. Each other case declines the games' link before the page loads: the card would cover the board. Run:
 // npx playwright test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
-import { expect, test } from "./page-log.ts";
-import { PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../../mistak/src/lib/site.ts";
+import { expect, test, type Page } from "./page-log.ts";
+import { BROWSER_NUMBER_KEY, CONSENT_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
+  from "../../mistak/src/lib/site.ts";
 import { rightClick, rightDrag } from "./cyanotype-notes.ts";
 import { keepBefore } from "./keep-before.ts";
-import { THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
 import { NOT_KEPT, STORE_FAILURES, expectNotKept, failAfterLoad, failBeforeLoad } from "./not-kept.ts";
+
+// The consent card's own cases have the tag @consent.
+test.beforeEach(async ({ context }, info) => {
+  if (!info.tags.includes("@consent")) await declineMistakGames(context);
+});
 
 /** A position that no game reaches: White has a capstone more than the 5x5 board gives. */
 const UNREACHABLE = "x5/x5/x2,1C,x2/x2,1C,x2/2,1,x3 1 3";
@@ -315,3 +325,91 @@ for (const failure of STORE_FAILURES) {
     await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
   });
 }
+
+test.describe("the games stored on the site", () => {
+  /** Answers the site's store with `status`, and gives the games that the page sends. */
+  async function siteStore(page: Page, status = 201) {
+    const sent: Record<string, unknown>[] = [];
+    await page.route("**/api/practice-games", async r => {
+      if (r.request().method() === "POST") sent.push(JSON.parse(r.request().postData()!));
+      await r.fulfill(status === 201 ? { status, contentType: "application/json", body: '{"added":true}' }
+                                     : { status, body: "" });
+    });
+    return sent;
+  }
+  /** Resigns the game in progress (practiceGameOn's: the player White, four plies). */
+  async function resign(page: Page) {
+    await page.getByRole("button", { name: "Resign" }).click();
+    await page.getByRole("alertdialog", { name: "Resign" }).getByRole("button", { name: "Resign" }).click();
+    await expect(status(page)).toHaveText("You resigned. Takumi wins.");
+  }
+  const kept = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
+  const card = (page: Page) => page.getByRole("region", { name: "Help Mistak get better" });
+
+  test("Accept on the card: a game that ends goes to the site with the browser's number", { tag: "@consent" },
+       async ({ page }) => {
+    const sent = await siteStore(page);
+    await practiceGameOn(page);
+    await card(page).getByRole("button", { name: "Accept" }).click();
+    await expect(card(page)).toHaveCount(0);
+    expect(JSON.parse((await kept(page, CONSENT_KEY))!)).toEqual({ games: "granted" });
+    await resign(page);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    const number = await kept(page, BROWSER_NUMBER_KEY);
+    expect(number).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[0]).toMatchObject({ version: 1, browser: number, side: "white", outcome: "resigned", result: "0-1",
+                                    brought: 0, bot: { visits: 1, variety: "low" } });
+    expect(String(sent[0].record)).toMatch(/\[Size "5"\][^]*1\. a1 e5\n2\. c3 c2/);
+    await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+  });
+
+  test("Decline on the card: a game that ends goes with no number", { tag: "@consent" }, async ({ page }) => {
+    const sent = await siteStore(page);
+    await practiceGameOn(page, { human: 1, moves: ["a1", "e5", "c3"] });
+    await card(page).getByRole("button", { name: "Decline" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await resign(page);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    expect(sent[0]).toMatchObject({ browser: null, side: "black", outcome: "resigned", result: "1-0" });
+    expect(await kept(page, BROWSER_NUMBER_KEY)).toBeNull();
+  });
+
+  test("the Privacy page deletes the games sent with the browser's number, and forgets the number", async ({ page }) => {
+    test.skip(!MISTAK, NO_MISTAK);
+    const number = "3f2e1d0c-9b8a-4765-8432-10fedcba9876";
+    await keepBefore(page, CONSENT_KEY, { games: "granted" });
+    await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [BROWSER_NUMBER_KEY, number]);
+    const deletes: unknown[] = [];
+    await page.route("**/api/practice-games", async r => {
+      deletes.push(JSON.parse(r.request().postData()!));
+      await r.fulfill({ status: 200, contentType: "application/json", body: '{"deleted":3}' });
+    });
+    await page.goto(atMistak("/privacy"));
+    await expect(page.getByRole("heading", { name: "Your games against Takumi" })).toBeVisible();
+    await page.getByRole("button", { name: "Delete my practice games" }).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Deleted 3 games." })).toBeVisible();
+    expect(deletes).toEqual([{ browser: number }]);
+    expect(await kept(page, BROWSER_NUMBER_KEY)).toBeNull();
+    await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
+  });
+
+  test("while the site has no database (503), the game waits in the browser, and no line tells of an error", async ({ page }) => {
+    const sent = await siteStore(page, 503);
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    await practiceGameOn(page);
+    await resign(page);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    await expect(page.getByRole("link", { name: "Review the game" })).toBeVisible(); // the game is in Your games
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText(/did not|could not/i)).toHaveCount(0);
+    const waiting = () => kept(page, PRACTICE_OUTBOX_KEY).then(t => (JSON.parse(t ?? "[]") as { browser: unknown }[]));
+    expect(await waiting()).toEqual([expect.objectContaining({ browser: null, outcome: "resigned" })]);
+    // A later visit sends it again, and it still waits
+    await page.goto(atMistak("/about"));
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
+    expect(await waiting()).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+});

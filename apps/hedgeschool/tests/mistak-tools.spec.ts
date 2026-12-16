@@ -10,6 +10,10 @@
 // npm run test:layout -- tests/mistak-tools.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 const BASE = process.env.MISTAK_BASE_URL;
 test.skip(BASE === undefined, "MISTAK_BASE_URL gives no Mistak preview");

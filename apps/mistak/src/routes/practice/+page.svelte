@@ -6,8 +6,8 @@
   // row with each player's flats and reserve and the points bar, the board with the player's reserve under it
   // (PracticeBoard.svelte), and a side column with the bot's line, the move list and the step bar with the status line.
   // The player's notes on the board, by position, for the visit. One game in progress, kept in this browser and resumed.
-  // A game that ends goes into Your games, and a game set aside by a start brought goes there too, unfinished. The page
-  // sends no game to the site (abscls-shfz.18.49). The rules run in the engine's worker, and the bot in its own, on the
+  // A game that ends goes into Your games, and to the site in a build that stores practice games (Hedge School's design
+  // 25), and a game set aside by a start brought goes into both too, unfinished. The rules run in the engine's worker, and the bot in its own, on the
   // CPU (analysis/engineSettings.ts). The page counts a game's start and end, the engine's errors and the features used,
   // as Hedge School's does (its design 17).
   // Its ways in from a position are the Analysis board's "Play the bot from here" (practice/address.ts). The start
@@ -50,6 +50,7 @@
   import { loadEngine } from "#lib/analysis/engineSettings.ts";
   import { readAddress } from "#lib/practice/address.ts";
   import { PracticeGame, saveUnfinished } from "#lib/practice/game.svelte.ts";
+  import { sendPractice } from "#lib/practice/send.ts";
   import PracticeBoard, { ONE_COLUMN_HEIGHT } from "#lib/practice/PracticeBoard.svelte";
   import { turnStatus } from "#lib/practice/status.ts";
   import { botName, keptGame, NETWORKS, networkName, offersNetwork, practiceChoices, startOfGame, type KeptPractice }
@@ -60,7 +61,7 @@
   import { answeredStartProblem, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
   import { fmtMargin, numberOf } from "#lib/review/tak.ts";
   import { takView } from "#lib/review/takView.ts";
-  import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
+  import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
 
   let settingsOpen = $state(false); // the display settings, in the side column's place
@@ -69,13 +70,14 @@
   let notKept = $state.raw<NotKept | null>(null);
   const tellNotKept = (why: NotKept) => { notKept = why; };
 
-  // The page's flow, with Mistak's game.
+  // The page's flow, with Mistak's game. A game's end goes to the site too (Hedge School's design 25).
   const page = new PracticePage<KeptPractice, PracticeGame>({
     game: "tak", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
     boardSize: k => { const { size } = startOfGame(k); return `${size}x${size}`; },
     offers: offersNetwork, // the site ships only its lock's networks, so a new build can drop a kept game's network
     create: (kept, rules, bot) => { notKept = null; return new PracticeGame(kept, rules, bot, tellNotKept); },
     track, trackOnce, engineError,
+    ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
     setAside: (kept, rules) => saveUnfinished(kept, rules, tellNotKept),
     settings: () => { settingsOpen = false; },
     forward: played => hear(played),

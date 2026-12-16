@@ -17,6 +17,10 @@ import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, keepEngineAt, keepEngineOff } from "./mistak-review.ts";
 import { NAME } from "../../../packages/storage/src/db.ts";
 import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** Mistak's one network. */
 const NETWORK = MISTAK_LOCK.artifacts.find(a => a.kind === "model")!;

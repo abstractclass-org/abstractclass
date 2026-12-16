@@ -7,6 +7,7 @@
 // MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
@@ -30,7 +31,7 @@ const SITES = [
   },
   {
     site: "Mistak", practice: MISTAK ? new URL("/practice", MISTAK).href : undefined,
-    keepChoices: async () => {}, // it asks nothing
+    keepChoices: (page: Page) => declineMistakGames(page.context()),
   },
 ];
 

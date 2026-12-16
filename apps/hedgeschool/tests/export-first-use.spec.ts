@@ -11,6 +11,7 @@ import { keepBefore } from "./keep-before.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { LITE, noReview, openReviewTab, reviewStoredFile } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, openMistakReview, reviewTab } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
 import { CONSENT_KEY, ENGINE_KEY as HEDGE_SCHOOL_ENGINE } from "../src/lib/keys.ts";
 
@@ -48,6 +49,7 @@ const SITES: Site[] = [
     name: "Mistak",
     keep: async page => {
       test.skip(!MISTAK, NO_MISTAK);
+      await declineMistakGames(page.context()); // the consent banner would cover the page (mistak-consent.ts)
       await openMistakReview(page);
     },
     tab: page => reviewTab(page),

@@ -184,6 +184,7 @@ from that file, not from the project's settings.
 | `CYANOTYPE_EDITION` | variable | `early` (section 9) |
 | `CYANOTYPE_STORE_PRACTICE_GAMES` | variable | `on` (section 9, "Cyanotype's practice games") |
 | `MISTAK_EDITION` | variable | `early` (section 10) |
+| `MISTAK_STORE_PRACTICE_GAMES` | variable | `on` (section 10, "Mistak's practice games") |
 | `POSTHOG_KEY` | variable | PostHog's project token (section 4) |
 | `CF_ANALYTICS_TOKEN` | variable | Cloudflare Web Analytics' token (section 5) |
 
@@ -227,7 +228,8 @@ put them behind a sign-in (Cloudflare Access).
 **The repository's variables** are these seven: `CF_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CYANOTYPE_EDITION`,
 `CYANOTYPE_STORE_PRACTICE_GAMES`, `HEDGESCHOOL_EDITION`, `HEDGESCHOOL_STORE_PRACTICE_GAMES` and `POSTHOG_KEY`
 (`https://github.com/abstractclass-org/abstractclass/settings/variables/actions`, or `gh variable list`). Mistak's
-`MISTAK_EDITION` is the eighth, once the owner sets it (section 10, step 2).
+`MISTAK_EDITION` is the eighth, once the owner sets it (section 10, step 2), and its
+`MISTAK_STORE_PRACTICE_GAMES` the ninth, once the owner sets it (section 10, "Mistak's practice games", step 4).
 
 ## 4. PostHog
 
@@ -621,7 +623,8 @@ builds the site, as Cyanotype's job does: the packages' checks and tests, the en
 engine file), then the site's type check, unit tests and build. Then it uploads `build/` with Wrangler, to a preview
 at `<branch>.<the project's pages.dev address>`. A failed step deploys nothing. The job uses the site's secret
 `CLOUDFLARE_API_TOKEN` and the repository variables of section 3: the shared `CLOUDFLARE_ACCOUNT_ID`, `POSTHOG_KEY`
-and `CF_ANALYTICS_TOKEN`, and Mistak's own edition, `MISTAK_EDITION`.
+and `CF_ANALYTICS_TOKEN`, Mistak's own edition, `MISTAK_EDITION`, and its practice games' storage,
+`MISTAK_STORE_PRACTICE_GAMES` ("Mistak's practice games", below).
 
 - **The early access:** the build takes `MISTAK_EDITION` as its `VITE_EDITION`, from the first deploy. With `early`,
   the header shows "Early Access" beside the name, and it leads to the About page's section on the early access.
@@ -634,6 +637,8 @@ and `CF_ANALYTICS_TOKEN`, and Mistak's own edition, `MISTAK_EDITION`.
   for the build's hashed files. `static/robots.txt` names its sitemap.
 - **Its 404 page,** `404.html`, from the build (`vite.config.ts`).
 - **Its Functions,** on their paths only (`static/_routes.json`):
+  - `/api/practice-games` keeps the practice games against Takumi in Mistak's own D1 databases ("Mistak's practice
+    games", below).
   - `/relay/` passes PostHog's requests on to PostHog, as Hedge School's does (section 4). Previews have no PostHog
     key, so their pages send nothing to it.
   - `/api/playtak/ptn/<number>` (`functions/api/playtak/[[path]].ts`) gives the PTN of a finished playtak game, because
@@ -675,6 +680,66 @@ address" on each push to a branch other than `main`, and deploys nothing.
 
 The launch comes later, when the owner says to launch the site (abscls-shfz.18.19): the domain
 `mistak.abstractclass.org`, then the launch commit, which removes the job's `if:` ("The launch switch", below).
+
+### Mistak's practice games
+
+The games against Takumi go to a D1 database when they end, as the two other sites' games do (section 7, Hedge
+School's design 25, and [design 34](design/34-tak-site.md), "Practice against Takumi"). Production and the previews
+each have their own, apart from the other sites': Tak's games never mix with Enclosure's or Blueprints'. The schema is
+the file `apps/mistak/migrations/0001_practice_games.sql`: Cyanotype's two tables, with the player's side as `white` or
+`black`. The Function (`apps/mistak/functions/api/practice-games.ts`) is the sites' shared one
+(`@abstractclass/practice/storedFunction.ts`), with Tak's check (`src/lib/practice/stored.ts`): PTN's moves, and a komi
+in half flats within the limit of the record's size, the same limit as the Practice card's.
+
+- **Without `MISTAK_STORE_PRACTICE_GAMES`** (or with a value other than `on`), the build sends no game: Mistak keeps
+  each game in the player's games only, asks for no consent, and its Privacy page says nothing of stored games.
+- **With the variable and no binding,** the Function answers 503, and each game waits in the player's browser (50 at
+  most) and goes on a later visit. The player sees no error. `release-check.mjs` writes its line of the Function as
+  WAIT, which does not fail the run, while the deployed build has the variable off, and as FAIL once it has it on.
+
+**The owner's steps, once.** They start after the merge of abscls-shfz.18.49 into `dev`, which adds the migration and
+the Function, and once the Pages project `mistak` exists and the variable `MISTAK_EDITION` is set.
+
+1. **Create the two databases.** Go to **D1 SQL database** ([the page](https://dash.cloudflare.com/?to=/:account/workers/d1)),
+   select **Create Database**, and give the name `mistak-games`. Leave the location as Cloudflare chooses it. Then
+   create a second one, `mistak-games-preview`.
+2. **Make the tables in each.** On **D1 SQL database** ([the page](https://dash.cloudflare.com/?to=/:account/workers/d1)),
+   open `mistak-games` and select **Console**. Paste the whole of the file
+   `apps/mistak/migrations/0001_practice_games.sql`
+   ([its text](https://github.com/abstractclass-org/abstractclass/raw/dev/apps/mistak/migrations/0001_practice_games.sql)),
+   and run it. Do the same in `mistak-games-preview`. Each database then lists the tables `practice_games` and
+   `deleted_browsers`.
+3. **Bind them to the project.** Go to **Workers & Pages**
+   ([the page](https://dash.cloudflare.com/?to=/:account/workers-and-pages)), select `mistak`, then
+   **Settings → Bindings**. With the environment selector at the top right on **Production**: **Add → D1 database**,
+   the variable name `GAMES`, the database `mistak-games`, and **Save**. Then with the selector on **Preview**:
+   **Add → D1 database**, the variable name `GAMES`, the database `mistak-games-preview`, and **Save**. The name
+   `GAMES` is the one that the Function reads, in both environments. Until Mistak's launch, only the previews use
+   their binding.
+4. **Turn the sending on:** in GitHub, the repository's **Settings → Secrets and variables → Actions → Variables →
+   New repository variable**
+   ([the page](https://github.com/abstractclass-org/abstractclass/settings/variables/actions/new)), with the name
+   `MISTAK_STORE_PRACTICE_GAMES` and the value `on`, then **Add variable**. The job `mistak` gives it to the build as
+   `VITE_STORE_PRACTICE_GAMES`, for production and for the previews. The other sites' variables
+   (`HEDGESCHOOL_STORE_PRACTICE_GAMES`, `CYANOTYPE_STORE_PRACTICE_GAMES`) do not change Mistak's build.
+5. **Deploy again:** run the workflow **Deploy** on `dev`
+   ([the page](https://github.com/abstractclass-org/abstractclass/actions/workflows/deploy.yml): **Run workflow**, the
+   branch `dev`, then **Run workflow**). Wait until the run's job `mistak` shows a pass. A binding and a variable take
+   effect from the next deployment.
+6. **Check on the preview:** in a terminal, in the folder `apps/mistak` of a checkout of `dev`, run `git fetch`, then
+   `node scripts/release-check.mjs https://dev.mistak.pages.dev`, with the project's address of section 10, step 1,
+   after `dev.`. Make sure that the line of the Function says PASS (`/api/practice-games` answers 400 to a request
+   that is not JSON), and that the last line says `release-check: PASS`. Then open `https://dev.mistak.pages.dev/practice`
+   (the same address). If the banner "Help Mistak get better" shows, select **Accept** or **Decline**. Choose
+   **Play as Black**, wait for Takumi's first move, then select **Resign** and confirm with **Resign**. On
+   **D1 SQL database** ([the page](https://dash.cloudflare.com/?to=/:account/workers/d1)), open
+   `mistak-games-preview`, select **Console**, and run
+   `SELECT id, browser, side, outcome, moves, received FROM practice_games;`. The game is there, with the side `black`
+   and the outcome `resigned`.
+
+A later change to the schema is a new file in `apps/mistak/migrations/`, run the same way in both databases, preview
+first. Its comments are block comments (`/* … */`) only: the Console joins a pasted file into one line, where a line
+comment (`--`) hides the rest of the file.
 
 ## The launch switch
 

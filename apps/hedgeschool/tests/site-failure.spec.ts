@@ -3,16 +3,16 @@
 // shows the site's line in strict Simplified Technical English (what failed, then what the player can do), and the
 // error's message goes into the error report only (design 17, "Error reports": siteError), with no engine_error event.
 // The page never shows the message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the
-// export run on the Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off. Mistak
-// keeps no practice games until its Practice (abscls-shfz.18.22), so it has no delete case.
+// export run on the Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off.
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
-import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { BROWSER_NUMBER_KEY as MISTAK_NUMBER_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
@@ -22,9 +22,9 @@ const SITES = [
     record: "1. D10-G10 2. N11-Q10 L10-N11 *", number: BROWSER_NUMBER_KEY },
   { site: "Cyanotype", missing: !CYANOTYPE, base: () => CYANOTYPE!, engineKey: CYANOTYPE_ENGINE_KEY,
     record: CYANOTYPE ? testRecord() : "", number: "cyanotype:browser-number:1" },
-  // Mistak's record, our own moves by hand. Mistak keeps no practice games (abscls-shfz.18.22): no delete case.
+  // Mistak's record, our own moves by hand.
   { site: "Mistak", missing: !MISTAK, base: () => MISTAK!, engineKey: MISTAK_ENGINE_KEY,
-    record: '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. Cc3 Sd4\n3. Sc4 Cd3\n', number: null },
+    record: '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. Cc3 Sd4\n3. Sc4 Cd3\n', number: MISTAK_NUMBER_KEY },
 ];
 
 const IMAGE_FAILED = "The site did not make the image. Try again.";
@@ -63,6 +63,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       sent = await answerPostHog(context);
       page = await context.newPage();
       await declineGames(context);
+      if (site === "Mistak") await declineMistakGames(context);
       await keepBefore(page, CONSENT_KEY, { games: "denied" });
       await keepBefore(page, engineKey, { on: false, gpu: "off" });
       await page.setViewportSize({ width: 1376, height: 952 });

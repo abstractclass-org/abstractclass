@@ -12,6 +12,10 @@ import { expect, test, type Page } from "./page-log.ts";
 import { encodeShare } from "../../mistak/src/lib/game/share.ts";
 import { parseRecord, playerNames } from "../../mistak/src/lib/game/record.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 const { record: text } = readMistakReview();
 const record = parseRecord(text);

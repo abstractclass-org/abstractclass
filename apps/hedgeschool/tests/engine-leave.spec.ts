@@ -7,6 +7,7 @@
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { HOLD_MS } from "@abstractclass/site/leaving.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
@@ -56,6 +57,7 @@ for (const { site, base, engine, engineKey } of SITES) {
       await keepBeacons(context);
       page = await context.newPage();
       await declineGames(context);
+      if (site === "Mistak") await declineMistakGames(context);
       await keepBefore(page, CONSENT_KEY, { games: "denied" });
       await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off" });
     });

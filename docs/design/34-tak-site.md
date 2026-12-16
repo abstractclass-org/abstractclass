@@ -329,7 +329,7 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 | Feature | Design | Carries over | Why, and the work |
 |---|---|---|---|
 | Practice against the bot, its forms and its worker | 24 | With a change | `packages/practice` holds the shared part. The bot has one search thread or several threads, and the GPU waits for its module (abscls-shfz.18.28). The settings add the board's size, and the komi is in half flats in each size's range (item 8). |
-| Practice's games stored on the site's server (D1) | 25 | Not built yet (abscls-shfz.18.49) | The site's own Pages Function and its two D1 databases, production and previews, as Cyanotype's (`docs/hosting.md`, "Cyanotype's practice games"). The databases are the owner's step. |
+| Practice's games stored on the site's server (D1) | 25 | As it is, in a build with `MISTAK_STORE_PRACTICE_GAMES` | The site's own Pages Function (`functions/api/practice-games.ts`, the shared `storedFunction.ts` with Tak's check in `src/lib/practice/stored.ts`) and its two D1 databases, production and previews, as Cyanotype's (`docs/hosting.md`, "Mistak's practice games"). The side is `white` or `black`. The databases, their bindings and the variable are the owner's steps. |
 | Practice from a set-up start | 24, 33 | With a change | The bot starts from a TPS. The rules check the position first, as on Cyanotype's page. |
 | Practice's points bar | 24 | With a change | One lane with the flat counts, with the komi. Tak has no area, so there is no second lane. |
 
@@ -342,7 +342,7 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 | The early access and its build switch | 11 | As it is | `edition.ts` and `SiteName.svelte`, with the site's own repository variable. |
 | Search engines and link previews | 23 | With a change | A preview image of Tak's board. |
 | The logo and the colour | 12 | With a change | A logo of the site's own: a stack of flat stones under a capstone, each stone moved sideways and the lowest one drifting off into a mist, in cream on a dark pine tile (`#24443d`, `#efe8d8`). The flat stones of a drawing have one size. No art of Tak's, which belongs to its rights holder ("The rights"). The About page does not show or explain the logo, as Cyanotype's does not (design 33, "The logo", item 3). |
-| The analytics, with PostHog and no consent | 17 | As it is | The shared analytics. The account's one Web Analytics site, `abstractclass.org`, takes every subdomain's beacon, so the site uses the shared `CF_ANALYTICS_TOKEN` and needs no Cloudflare step of its own (`docs/hosting.md`, sections 5 and 9). |
+| The analytics, with PostHog, and the consent of the practice games' link | 17, 25 | As it is: a build that stores practice games asks with the shared card, "Help Mistak get better", and one that stores none asks nothing | The shared analytics. The account's one Web Analytics site, `abstractclass.org`, takes every subdomain's beacon, so the site uses the shared `CF_ANALYTICS_TOKEN` and needs no Cloudflare step of its own (`docs/hosting.md`, sections 5 and 9). |
 | Support Us | 22 | As it is | `packages/site`, as on both sites, with the site's name. |
 | The error page, the notices of a page that does not load | | As it is | `packages/site`. |
 | The check of a deployed site | | As it is | `@abstractclass/site/release-check.mjs`, with the site's addresses, its menu and the check of Practice's Function (`docs/hosting.md`, "Deploy, check and roll back"). |
@@ -548,7 +548,28 @@ method only, and copies no code.
 
 The area lane and the board's layers are not there, because Tak has no area. The bot does not run on the GPU until the
 engine has Tak's GPU module (abscls-shfz.18.28). The page offers no size, opening or komi that the network does not
-learn. The page sends no game and asks for no consent until the site stores practice games (abscls-shfz.18.49).
+learn.
+
+### The stored games
+
+A game that ends goes to the site's store, as on the two other sites (design 25), in a build that stores practice games
+(`VITE_STORE_PRACTICE_GAMES`, from the repository variable `MISTAK_STORE_PRACTICE_GAMES`). It goes in every case: with
+the browser's random number after the card's Accept, and without it after Decline or before an answer. A game set
+aside by a start brought goes too, as `set_aside`. The stored record has no name that the player typed. The side is
+`white` or `black` (PTN's Player1 is White). The Function keeps a game only with PTN's moves, and with a komi in half
+flats within the limit of the record's size, the same table as the card's (`src/lib/game/komi.ts`, `KOMI_LIMIT`).
+
+- **The card** is the sites' shared one (`ConsentBanner`), with the title "Help Mistak get better". Its words, its
+  place on a phone and its buttons are the package's.
+- **The Privacy page,** in such a build, says that the games against Takumi go to the site's store when they end. It
+  has the shared notice of the stored games (`StoredGamesNotice`) and the shared choices (`GamesChoices`), with "Delete
+  my practice games". In every build, the page names the practice game in progress among what the browser keeps.
+- **Before the databases:** without the variable, Practice works whole and the games stay in the browser. With the
+  variable and no binding, the Function answers 503, and the games wait in the browser's queue, 50 at most, until a
+  later visit. No player sees an error in either case. `release-check.mjs` writes the 503 as WAIT while the deployed
+  build stores no games, and as FAIL once it does.
+- **The network** of the preview, `takumi-test-b4c256h4-s0-d0`, is random and untrained. The games stored with it
+  measure nothing of the bot's strength.
 
 ## The sounds
 
@@ -1089,13 +1110,13 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `error-reports` in `apps/hedgeschool/tests` open Mistak too, for what its pages have. check:all also builds Mistak
   once without PostHog's key, and its step `mistak-no-posthog` checks that build. With ticket 10, `error-reports` has
   Mistak's engine that fails to load and its search worker that fails, `site-failure` its image that the browser does
-  not make and its export that the clipboard refuses, and `analytics` its import events. `analytics` also checks that
-  Mistak asks for no consent, since it stores no practice games: it shows no consent banner and no choices, and sets
-  no cookie. With abscls-shfz.18.40, `engine-failure` has the engine notices of Mistak's review and Analysis board
-  (with abscls-shfz.18.20, its board editor's too), and
+  not make and its export that the clipboard refuses, and `analytics` its import events. With abscls-shfz.18.49,
+  `analytics` checks Mistak's consent card as Cyanotype's (the games' link only, the Privacy page's choice, no cookie),
+  and `site-failure` its removal of the practice games that the site's store refuses. With abscls-shfz.18.40,
+  `engine-failure` has the engine notices of Mistak's review and Analysis board (with abscls-shfz.18.20, its board
+  editor's too), and
   `engine-line-image` the image of the engine's line in Mistak's review, after move 4: after move 9, the other sites'
-  position, the test game's first candidate has too few visits for a line. Not on Mistak yet, each with the ticket
-  that it waits for: `site-failure`'s removal of a practice game (abscls-shfz.18.49), and the home page's replay
+  position, the test game's first candidate has too few visits for a line. Not on Mistak yet: the home page's replay
   (ticket 17, the trained network). The shared specs of Practice came with ticket 21.
 - **The tools for playtak's pages** (ticket 20, abscls-shfz.18.21): `apps/mistak/src/lib/import/playtakPage.ts` reads
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
@@ -1259,7 +1280,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - The tests: unit and engine tests beside each file (whole games on both sizes and each kind of end), and
     `apps/hedgeschool/tests/mistak-practice.spec.ts`. The shared specs `engine-failure`, `load-notice`,
     `practice-stop`, `practice-points-bar`, `practice-komi-row` and `layout` open Mistak's Practice too.
-  - Not built: the stored games, with their Function, consent and Privacy text (abscls-shfz.18.49).
+  - The stored games (abscls-shfz.18.49), with their Function, consent and Privacy text ("The stored games", above).
+    `mistak-practice.spec.ts` checks a game sent with the number after Accept and without it after Decline, the
+    delete on the Privacy page, and a game that waits while the site answers 503. The specs that open Mistak's pages
+    decline the games' link first (`tests/mistak-consent.ts`), as Cyanotype's do.
 - **The rest** of "The tickets proposed" is not built.
 
 ## Log

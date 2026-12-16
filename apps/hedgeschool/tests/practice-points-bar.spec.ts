@@ -20,6 +20,7 @@ import { PRACTICE_DISPLAY_KEY as CYANOTYPE_DISPLAY_KEY, PRACTICE_GAME_KEY as CYA
 import { PRACTICE_DISPLAY_KEY as MISTAK_DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
 import { atMistak } from "./mistak-review.ts";
 import { keepPractice, playersTurn } from "./mistak-practice.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 
@@ -77,6 +78,7 @@ const SITES: Site[] = [
     players: ["White", "Black"],
     // A 5x5 position made by hand, after four plies, White to move
     open: async page => {
+      await declineMistakGames(page.context()); // the consent banner would cover the page (mistak-consent.ts)
       await keepPractice(page);
       await page.goto(atMistak("/practice"));
     },

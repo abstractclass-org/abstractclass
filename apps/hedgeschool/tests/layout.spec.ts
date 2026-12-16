@@ -44,6 +44,7 @@ import { REFUSED, SPREAD_BOARD, expectNoSearch, noReview, reviewStoredFile, stor
   from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 import { toMove } from "./move-header.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -641,6 +642,8 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
     test.skip(base === undefined, NO_PREVIEW[site]);
     await page.addInitScript(answerConsent);
     await declineGames(page.context());
+    // Mistak's card shows its logo too, which the count of the logo's fills below would take.
+    if (site === "Mistak") await declineMistakGames(page.context());
     await page.route(/ko-fi\.com/, route => route.abort());
     const found: ProblemAt[] = [];
     for (const [width, height] of [[1280, 900], [390, 844]]) {
@@ -834,6 +837,7 @@ test("layout of Mistak's /practice", async ({ page }) => {
 });
 
 test("layout of a practice game on Mistak", async ({ page }) => {
+  await declineMistakGames(page.context()); // the consent card would cover the reserve
   await practiceGameOn(page);
   await reservePiece(page, "Wall").click();
   const own = (p: Page) => p.evaluate(() => {

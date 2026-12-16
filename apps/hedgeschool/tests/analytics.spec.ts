@@ -2,8 +2,7 @@
 // (scripts/check-all.mjs). The pages send PostHog's requests to the site's own path (design 27, item 6), whose
 // Function the previews do not run. No request reaches PostHog: tests/posthog.ts answers the path and PostHog's
 // addresses in PostHog's place, and keeps what the pages sent. That a build without the key holds none of PostHog's
-// code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key. Mistak's
-// consent banner waits for its practice games (abscls-shfz.18.22).
+// code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key.
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
@@ -174,7 +173,7 @@ test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, an
   }
 });
 
-test("Mistak, a build with PostHog's key: its page views carry internal: true after ?internal=on, it asks for nothing, and keeps nothing for PostHog", async ({ context }) => {
+test("Mistak, a build with PostHog's key: its page views carry internal: true after ?internal=on, it asks for the games' link only, and keeps nothing for PostHog", async ({ context }) => {
   test.skip(MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
   const at = (path: string) => new URL(path, MISTAK).href;
   const sent = await answerPostHog(context);
@@ -192,20 +191,29 @@ test("Mistak, a build with PostHog's key: its page views carry internal: true af
   expect([...new Set(sent.map(e => e.origin))]).toEqual([new URL(MISTAK!).origin]);
   expect([...new Set(sent.map(e => e.path))]).toEqual([`${POSTHOG_PATH}/e/`]);
 
-  // Mistak stores no practice games: no consent banner and no choice on the privacy page. Nothing of PostHog's in the
-  // browser, and no cookie.
+  // The consent, in a build that stores practice games (check:all's): the banner asks for the games' link only, as the
+  // two other sites' do, and the privacy page holds the same choice. Nothing of PostHog's in the browser, and no cookie.
   await page.goto(at("/privacy"));
   await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
   await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/privacy");
-  await expect(page.getByRole("region", { name: /get better/ })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Your choices" })).toHaveCount(0);
+  const banner = page.getByRole("region", { name: "Help Mistak get better" });
+  await expect(banner.getByRole("listitem")).toHaveCount(1);
+  await expect(banner.getByRole("listitem")).toContainText("A random ID in this browser groups your games against bots");
+  await expect(banner).not.toContainText(/cookie|Google|PostHog/i);
+  await expect(page.getByRole("heading", { name: "Your choices" })).toBeVisible();
+  const link = page.getByRole("switch", { name: /Group my games/ });
+  await expect(link).not.toBeChecked();
+  await banner.getByRole("button", { name: "Decline" }).click();
+  await expect(banner).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("mistak:consent:1"))).toBe(JSON.stringify({ games: "denied" }));
   const { cookies, keys } = await kept(page);
   expect(cookies).toBe("");
   expect(keys.filter(k => /(^|_)ph_|posthog/i.test(k))).toEqual([]);
 });
 
 // A game that a link brings to Mistak travels in its address's `#` part (its import page: `#record=`, `#playtak=`). An
-// event that kept that part would send the game to PostHog. The record is written by hand for this test.
+// event that kept that part would send the game to PostHog. The record is written by hand for this test. The beacons keep
+// the events that a page sends as it goes (tests/posthog.ts).
 const MISTAK_RECORD = `[Player1 "Ann Example"]\n[Player2 "Bob Example"]\n[Size "6"]\n[Komi "2"]\n\n`
   + "1. a1 f6\n2. c3 d4 *\n";
 
@@ -213,6 +221,7 @@ test("Mistak, a build with PostHog's key: without the flag, no `internal`, and n
   test.skip(MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
   const at = (path: string) => new URL(path, MISTAK).href;
   const sent = await answerPostHog(context);
+  await keepBeacons(context);
   const page = await context.newPage();
   await page.goto(at(`/import#${new URLSearchParams({ record: MISTAK_RECORD })}`));
   // A link's game goes straight to its review, whose address names the game kept in this browser (`#game=`).
@@ -221,11 +230,17 @@ test("Mistak, a build with PostHog's key: without the flag, no `internal`, and n
   await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/review");
   expect(views()[0].properties).toMatchObject({ $current_url: at("/import"), $pathname: "/import" });
   for (const e of views()) expect(e.properties.internal, `the page view of ${e.properties.$pathname}`).toBeUndefined();
-  // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other text of an
+  // A page with no game after them: every event of the pages before it has come. The page leaves come by the beacons
+  // alone, so the one of the review shows that the beacons are here.
+  await page.goto(at("/about"));
+  await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/about");
+  const events = await withBeacons(page, sent);
+  expect(events.filter(e => e.event === "$pageleave").map(e => e.properties.$pathname)).toContain("/review");
+  // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other property of an
   // event holds a `#` either.
-  for (const e of sent) {
+  for (const e of events) {
     for (const [name, value] of Object.entries(e.properties)) {
-      if (typeof value === "string") expect(value, `${e.event}'s ${name}`).not.toContain("#");
+      expect(JSON.stringify(value), `${e.event}'s ${name}`).not.toContain("#");
     }
   }
 });

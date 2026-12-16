@@ -23,6 +23,10 @@ import { keptResults, putResults } from "./cyanotype-review.ts";
 import { fileInput } from "./review-file.ts";
 import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, expectNoSearch, keepEngineAt, keepEngineOff, readMistakReview,
          reviewTab } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 const STORED = readMistakReview();
 /** Mistak's one network. */

@@ -11,6 +11,10 @@ import { boardLink } from "../../mistak/src/lib/game/board.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** A set-up start that a game reaches, on 6x6: each player's flat from the opening, White to move at move 2. */
 const REACHED_6 = "x6/x6/x6/x6/x6/2,1,x4 1 2";

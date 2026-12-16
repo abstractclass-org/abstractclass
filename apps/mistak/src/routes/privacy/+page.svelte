@@ -1,16 +1,23 @@
 <script lang="ts">
   // What the site keeps, and where (Hedge School's design 11), in Cyanotype's words: what the browser keeps, the visits
-  // and what PostHog receives (design 34, "The site's frame": the shared analytics, with no consent). Its visit counts
+  // and what PostHog receives (design 34, "The site's frame"), and in a build that stores practice games, the games
+  // against Takumi and the switch of the consent's one purpose, the games' link, with the sites' parts
+  // (@abstractclass/practice: StoredGamesNotice.svelte, GamesChoices.svelte). A build that stores none asks for no
+  // consent, and says nothing of them. Its visit counts
   // set no cookies. Its Support Us opens Ko-fi's tip panel, so the page has the sites' part on Ko-fi
   // (@abstractclass/site/KofiPrivacy.svelte). The page says what the site does now. The request to api.playtak.com is
   // the Function's (src/lib/import/playtakProxy.ts), for a playtak game. The request to url.ptn.ninja is the page's own
   // (src/lib/import/shortLink.ts), for a short PTN Ninja link. The review keeps its games in the browser
-  // (src/lib/game/store.ts), and a link that shares a review holds its game (src/lib/game/share.ts). The work that adds
-  // a stored game adds its part here: Practice's stored games (design 34, "The pages").
+  // (src/lib/game/store.ts), and a link that shares a review holds its game (src/lib/game/share.ts).
   import { PROSE } from "@abstractclass/site/prose.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import KofiPrivacy from "@abstractclass/site/KofiPrivacy.svelte";
-  import { SITE_NAME } from "#lib/site.ts";
+  import { STORES_PRACTICE_GAMES } from "@abstractclass/site/edition.ts";
+  import StoredGamesNotice from "@abstractclass/practice/StoredGamesNotice.svelte";
+  import GamesChoices from "@abstractclass/practice/GamesChoices.svelte";
+  import { analytics } from "#lib/analytics.svelte.ts";
+  import { deletePractice } from "#lib/practice/send.ts";
+  import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
 </script>
 
@@ -18,13 +25,21 @@
 
 <main class={PROSE}>
   <h1>Privacy</h1>
-  <p>{SITE_NAME} has no accounts and no server of its own. The engine runs in your browser, so your games and their
-    reviews stay on your computer.</p>
+  {#if STORES_PRACTICE_GAMES}
+    <p>{SITE_NAME} has no accounts. The engine runs in your browser, so the games that you review, and their reviews,
+      stay on your computer. Your games against {ENGINE_NAME} go to the site's own database when they end
+      (<a href="#practice-games">below</a>).</p>
+  {:else}
+    <p>{SITE_NAME} has no accounts and no server of its own. The engine runs in your browser, so your games and their
+      reviews stay on your computer.</p>
+  {/if}
 
   <h2>What your browser keeps</h2>
   <p>Your browser keeps the games that you review, with their reviews and analyses, and your practice games against
-    the bot. It also keeps your settings and your choices, such as the theme. They stay in this browser on this computer. To delete them, clear this site's data
-    in your browser's settings.</p>
+    the bot. It also keeps the practice game in progress, your settings and your choices, such as the theme. They stay
+    in this browser on this computer. To delete them, clear this site's data in your browser's settings.</p>
+
+  {#if STORES_PRACTICE_GAMES}<StoredGamesNotice bot={ENGINE_NAME} />{/if}
 
   <h2>Games that you import</h2>
   <ul>
@@ -71,6 +86,8 @@
     report holds the error's name and message and the places in the site's code where the error occurred. It also
     holds the page's address without the part after the <code>#</code>, and the same data about your browser as a
     visit.</p>
+
+  <GamesChoices {analytics} site={SITE_NAME} bot={ENGINE_NAME} ondelete={deletePractice} />
 
   <KofiPrivacy />
 </main>

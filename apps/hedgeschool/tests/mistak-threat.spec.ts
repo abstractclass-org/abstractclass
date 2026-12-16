@@ -11,6 +11,10 @@ import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, expectNoSearch, keepEngineOff, openMistakReview, threatNote,
          threatTriangles as triangles, withStoredThreat } from "./mistak-review.ts";
 import { EARLIER_REVIEWED, earlierReview } from "./review-file.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 // Black to move at ply 7, on 5x5: White's flats a2 to d2 are one move from a road at e2 (the engine's test,
 // apps/mistak/src/lib/review/threat.engine.test.ts, checks this position in Node). The test network's policy is near

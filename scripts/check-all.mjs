@@ -99,7 +99,7 @@ const allSteps = [
   { name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build" },
   {
     name: "mistak-build", cwd: mistak, command: "npm run build",
-    env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
+    env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
   { name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build" },
 ];

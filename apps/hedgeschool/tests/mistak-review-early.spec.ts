@@ -16,6 +16,10 @@ import { keepBefore } from "./keep-before.ts";
 import { fileInput } from "./review-file.ts";
 import { LAST_REVIEW_KEY } from "../../mistak/src/lib/site.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 type Hold = { release: () => void; held: () => number };
 

@@ -14742,3 +14742,27 @@ network. Design 34, "Practice against Takumi", describes it. The choices, with t
   should be selected"). A click on an empty square with no piece chosen places a flat, so the reserve shows what a
   click does. A click on the flat shown as chosen stands it up, as a
   click on a chosen flat does.
+
+### Mistak stores its practice games (2026-12-16)
+
+Mistak's Practice sends each game that ends to the site's own store, as Hedge School and Cyanotype do (design 25, and
+design 34, "The stored games"). The store starts now, with the consent card and the Privacy page's section, and not
+only once Takumi's network is trained. The source is the owner's answer to item 1 of tak-coord's open questions, "Should
+Mistak store practice games now, with the consent card, or only once its network is trained? I recommend now.", typed
+in tak-coord's pane wC:p3Y (session b39f326e-9aad-42ca-8530-cee5bc04c92c) at `16:42 CST` on 2026-12-15, and recorded
+by tak-coord in the comment 332b41aa of abscls-shfz.18.49. The words, verbatim: "1. now".
+
+- **One Function for the three sites.** Mistak's Function is the shared `practiceGamesFunction`, with Tak's check: the
+  PTN move, the sides `white` and `black`, and a komi in half flats within the limit of the record's size. The limit
+  is the card's own table (`KOMI_LIMIT` in `src/lib/game/komi.ts`), so the card and the server cannot disagree. The
+  Function then takes the reader of a start into its bundle, which is small.
+- **Cyanotype's table.** The schema is Cyanotype's, with the column `moves`. The side is the player's colour in PTN:
+  Player1 is White.
+- **A build switch, as on the other sites.** `MISTAK_STORE_PRACTICE_GAMES` turns the sending on, after the owner makes
+  the databases and binds them (`docs/hosting.md`, "Mistak's practice games"). Without it, Mistak asks for no consent.
+  check:all and CI build Mistak with the sending on, as the other two sites, so that the browser tests see the card.
+- **The release check waits for the databases.** Until the deployed build stores games, the 503 of a deployment
+  with no database is a WAIT line that does not fail the run. The check reads the deployed build's Privacy page, which
+  shows the section of the stored games only in a build that stores them. Once the build stores them, a 503 fails.
+- **Games with the untrained network count for nothing.** The previews' network, `takumi-test-b4c256h4-s0-d0`, is
+  random. Its games show that the store works, and measure nothing of the bot's strength.

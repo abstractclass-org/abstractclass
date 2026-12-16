@@ -255,10 +255,13 @@ jobs:
         working-directory: .
       # The build's edition: Mistak's own repository variable, MISTAK_EDITION (docs/hosting.md, section 3). Its
       # analytics: the shared POSTHOG_KEY and CF_ANALYTICS_TOKEN, as for both sites' builds. Only the live site has
-      # them: previews are not counted.
+      # them: previews are not counted. Its practice games' storage: the repository variable
+      # MISTAK_STORE_PRACTICE_GAMES, which the owner sets to `on` once Mistak's databases are bound (docs/hosting.md,
+      # "Mistak's practice games").
       - run: npm run engine -- --deploy && npm run check && npm test && npm run build
         env:
           VITE_EDITION: ${{ vars.MISTAK_EDITION }}
+          VITE_STORE_PRACTICE_GAMES: ${{ vars.MISTAK_STORE_PRACTICE_GAMES }}
           VITE_POSTHOG_KEY: ${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           VITE_CF_ANALYTICS_TOKEN: ${{ github.ref_name == 'main' && vars.CF_ANALYTICS_TOKEN || '' }}
 

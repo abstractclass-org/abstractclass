@@ -33,6 +33,10 @@ import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type Review
 import { blockStorage, expectNotKept, expectNothingKept, fillStorage } from "./not-kept.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+
+// The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
+test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** The moves in the move list, the variations' too (a variation's move has no class `mv`). */
 const listed = (page: Page) => page.locator(".movelist [data-path]");

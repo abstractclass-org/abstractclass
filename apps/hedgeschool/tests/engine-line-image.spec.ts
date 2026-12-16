@@ -17,6 +17,7 @@ import { toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { openReviewFile } from "./review-file.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
@@ -44,7 +45,10 @@ const MISTAK_SITE: Site = {
   name: "Mistak", file: "mistak", move: "move", skipped: async () => (MISTAK ? "" : NO_MISTAK),
   // After move 9 of Mistak's test game, the first candidate has too few visits for a line (packages/analysis's
   // model.ts, trustedLine). After move 4, its line holds 9 edges.
-  open: page => openMistakReview(page), at: 4,
+  open: async page => {
+    await declineMistakGames(page.context()); // the consent banner would cover the page (mistak-consent.ts)
+    await openMistakReview(page);
+  }, at: 4,
 };
 
 /** The edges of the engine's line under the table. */
