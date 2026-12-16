@@ -1,10 +1,10 @@
 // A practice game against Takumi as the site stores it (docs/design/34-tak-site.md, "Practice against Takumi"; Hedge
 // School's design 25): the stored game and its check are the practice's (@abstractclass/practice/stored.ts). Mistak's
-// part is Tak's: a move's name as the bot and the rules write it (game/notation.ts, the short form), the players' words
-// White and Black, the komi in half flats within its size's limit (game/komi.ts), and a record's moves, which the server
-// keeps beside the game (functions/api/practice-games.ts). The sender and the Function take the same object (TAK), so
-// that the two cannot differ. The server's bundle takes this module, the shared one and game/komi.ts with its reader of
-// a start: not the record's reader.
+// part is Tak's: a move's name as the bot and the rules write it (game/notation.ts, the short form), the players'
+// words White and Black, the komi in half flats within its size's limit (game/komi.ts), and a record's moves, which the
+// server keeps beside the game (functions/api/practice-games.ts). The sender and the Function take the same object
+// (TAK), so that the two cannot differ. The server's bundle takes this module, the shared one and game/komi.ts with its
+// reader of a start: not the record's reader.
 import { recordMoves, storedProblem as gameProblem, type StoredRules } from "@abstractclass/practice/stored.ts";
 import { sizeKomiLimit } from "../game/komi.ts";
 

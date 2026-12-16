@@ -225,11 +225,11 @@ Worker: the free plan's daily request limit would apply, and `_headers` does not
 unlisted (`noindex`, design 23), while the live address is indexed. **Preview access** in the project's settings can
 put them behind a sign-in (Cloudflare Access).
 
-**The repository's variables** are these seven: `CF_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CYANOTYPE_EDITION`,
-`CYANOTYPE_STORE_PRACTICE_GAMES`, `HEDGESCHOOL_EDITION`, `HEDGESCHOOL_STORE_PRACTICE_GAMES` and `POSTHOG_KEY`
-(`https://github.com/abstractclass-org/abstractclass/settings/variables/actions`, or `gh variable list`). Mistak's
-`MISTAK_EDITION` is the eighth, once the owner sets it (section 10, step 2), and its
-`MISTAK_STORE_PRACTICE_GAMES` the ninth, once the owner sets it (section 10, "Mistak's practice games", step 4).
+**The repository's variables** are these eight: `CF_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CYANOTYPE_EDITION`,
+`CYANOTYPE_STORE_PRACTICE_GAMES`, `HEDGESCHOOL_EDITION`, `HEDGESCHOOL_STORE_PRACTICE_GAMES`, `MISTAK_EDITION` and
+`POSTHOG_KEY` (`https://github.com/abstractclass-org/abstractclass/settings/variables/actions`, or
+`gh variable list`). Mistak's `MISTAK_STORE_PRACTICE_GAMES` is the ninth, once the owner sets it (section 10,
+"Mistak's practice games", step 4).
 
 ## 4. PostHog
 
@@ -707,8 +707,9 @@ the Function, and once the Pages project `mistak` exists and the variable `MISTA
    open `mistak-games` and select **Console**. Paste the whole of the file
    `apps/mistak/migrations/0001_practice_games.sql`
    ([its text](https://github.com/abstractclass-org/abstractclass/raw/dev/apps/mistak/migrations/0001_practice_games.sql)),
-   and run it. Do the same in `mistak-games-preview`. Each database then lists the tables `practice_games` and
-   `deleted_browsers`.
+   and run it. Do the same in `mistak-games-preview`. The file holds four statements, in this order: the table
+   `practice_games`, its two indexes, and the table `deleted_browsers`. Each database then lists the tables
+   `practice_games` and `deleted_browsers`.
 3. **Bind them to the project.** Go to **Workers & Pages**
    ([the page](https://dash.cloudflare.com/?to=/:account/workers-and-pages)), select `mistak`, then
    **Settings → Bindings**. With the environment selector at the top right on **Production**: **Add → D1 database**,
@@ -727,15 +728,28 @@ the Function, and once the Pages project `mistak` exists and the variable `MISTA
    branch `dev`, then **Run workflow**). Wait until the run's job `mistak` shows a pass. A binding and a variable take
    effect from the next deployment.
 6. **Check on the preview:** in a terminal, in the folder `apps/mistak` of a checkout of `dev`, run `git fetch`, then
-   `node scripts/release-check.mjs https://dev.mistak.pages.dev`, with the project's address of section 10, step 1,
-   after `dev.`. Make sure that the line of the Function says PASS (`/api/practice-games` answers 400 to a request
-   that is not JSON), and that the last line says `release-check: PASS`. Then open `https://dev.mistak.pages.dev/practice`
-   (the same address). If the banner "Help Mistak get better" shows, select **Accept** or **Decline**. Choose
-   **Play as Black**, wait for Takumi's first move, then select **Resign** and confirm with **Resign**. On
+   `node scripts/release-check.mjs https://dev.mistak.pages.dev`. Make sure that the line of the Function says PASS
+   (`/api/practice-games` answers 400 to a request that is not JSON), and that the last line says
+   `release-check: PASS`. Then open `https://dev.mistak.pages.dev/practice`. If the banner "Help Mistak get better"
+   shows, select **Accept** or **Decline**. Under "Choose your side to start", select **Black** (the button "Play as
+   Black"), wait for Takumi's first move, then select **Resign** and confirm with **Resign**. On
    **D1 SQL database** ([the page](https://dash.cloudflare.com/?to=/:account/workers/d1)), open
    `mistak-games-preview`, select **Console**, and run
    `SELECT id, browser, side, outcome, moves, received FROM practice_games;`. The game is there, with the side `black`
    and the outcome `resigned`.
+
+**Through Cloudflare's API** (its MCP server), steps 1, 2, 3 and the query of step 6 do the same, in this form:
+
+- Step 1: create each database by its name only, and keep the id that each answer gives.
+- Step 2: read the file from a checkout of `dev`, and send its whole text as one query to each database. The query
+  runs the file's four statements in their order.
+- Step 3: in the Pages project `mistak`, the dashboard's **Production** is the deployment configuration `production`,
+  and **Preview** is `preview`. Give each the D1 binding `GAMES` with its database's id: `mistak-games` in
+  `production`, `mistak-games-preview` in `preview`. Read the project's configuration before and after the change,
+  and make sure that the change removed no other binding or variable.
+- Step 6: run the `SELECT` as a query of `mistak-games-preview`.
+
+Steps 4 and 5 are GitHub's, and step 6's game needs a browser: Cloudflare's API does not do them.
 
 A later change to the schema is a new file in `apps/mistak/migrations/`, run the same way in both databases, preview
 first. Its comments are block comments (`/* … */`) only: the Console joins a pasted file into one line, where a line

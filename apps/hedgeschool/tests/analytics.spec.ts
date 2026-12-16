@@ -192,7 +192,8 @@ test("Mistak, a build with PostHog's key: its page views carry internal: true af
   expect([...new Set(sent.map(e => e.path))]).toEqual([`${POSTHOG_PATH}/e/`]);
 
   // The consent, in a build that stores practice games (check:all's): the banner asks for the games' link only, as the
-  // two other sites' do, and the privacy page holds the same choice. Nothing of PostHog's in the browser, and no cookie.
+  // two other sites' do, and the privacy page holds the same choice. Nothing of PostHog's in the browser, and no
+  // cookie.
   await page.goto(at("/privacy"));
   await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
   await expect.poll(() => views().map(e => e.properties.$pathname), { timeout: 15_000 }).toContain("/privacy");
@@ -212,8 +213,8 @@ test("Mistak, a build with PostHog's key: its page views carry internal: true af
 });
 
 // A game that a link brings to Mistak travels in its address's `#` part (its import page: `#record=`, `#playtak=`). An
-// event that kept that part would send the game to PostHog. The record is written by hand for this test. The beacons keep
-// the events that a page sends as it goes (tests/posthog.ts).
+// event that kept that part would send the game to PostHog. The record is written by hand for this test. The beacons
+// keep the events that a page sends as it goes (tests/posthog.ts).
 const MISTAK_RECORD = `[Player1 "Ann Example"]\n[Player2 "Bob Example"]\n[Size "6"]\n[Komi "2"]\n\n`
   + "1. a1 f6\n2. c3 d4 *\n";
 

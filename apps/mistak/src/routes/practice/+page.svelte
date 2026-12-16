@@ -7,8 +7,8 @@
   // (PracticeBoard.svelte), and a side column with the bot's line, the move list and the step bar with the status line.
   // The player's notes on the board, by position, for the visit. One game in progress, kept in this browser and resumed.
   // A game that ends goes into Your games, and to the site in a build that stores practice games (Hedge School's design
-  // 25), and a game set aside by a start brought goes into both too, unfinished. The rules run in the engine's worker, and the bot in its own, on the
-  // CPU (analysis/engineSettings.ts). The page counts a game's start and end, the engine's errors and the features used,
+  // 25), and a game set aside by a start brought goes into both too, unfinished. The rules run in the engine's worker,
+  // and the bot in its own, on the CPU (analysis/engineSettings.ts). The page counts a game's start and end, the engine's errors and the features used,
   // as Hedge School's does (its design 17).
   // Its ways in from a position are the Analysis board's "Play the bot from here" (practice/address.ts). The start
   // leaves the address at once, then the analytics start. The engine's rules check it as the Analysis board checks a
