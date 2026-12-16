@@ -1778,7 +1778,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   the links are 10 pixels in place of 18: the row then needs 858 pixels in DejaVu Sans, in a box of 868 at 900. From
   940 the box is 908. Below 640 pixels "Support Us" goes into the site's menu too. Below 400 pixels the header's sides
   and gaps narrow, as on Hedge School (`SiteFrame.svelte` of `packages/site`).
-  `src/lib/SiteFooter.svelte`: the footer, with How reviews work, For developers, Privacy and Notices.
+  `src/lib/SiteFooter.svelte`: the footer's links (How reviews work, For developers, Privacy and Notices) and its
+  credit, on `SiteFooter.svelte` of `packages/site`.
   `src/routes/developers/+page.svelte`: the page for developers, on the shared sections ("Partner sites", item 9).
   `src/app.css`: the accent (Hedge School's lavender) and the board's colour tokens, after the shared style and the
   view's (`@abstractclass/review/review.css`).
@@ -1868,9 +1869,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   phone. `Replay.svelte`: the home page's board as a
   replay of scenes (design 22), with each site's frames and board. `edition.ts` and `SiteName.svelte`: the early
   access's build switch, and the site's name in the header with its "Early Access" link ("Decision", item 11), with
-  each site's logo and name. The two footers (`src/lib/SiteFooter.svelte`)
-  have the same markup, with each site's links and the game's credit. They are still each site's own, and move into
-  the package in a later change (item 4).
+  each site's logo and name. `SiteFooter.svelte`: the footer of every site. Each site's `src/lib/SiteFooter.svelte`
+  gives it the site's links and the game's credit, as text and a link to the game's home where it has one (item 4).
 - `apps/cyanotype/engine.lock.json`: the engine's files and the networks' sizes ("The engine's files"), which
   `npm run engine` fetches into `static/engine/` (not in Git). It has every kind of Hedge School's lock, so it has no
   exceptions file beside it for the check `engine-kinds` (`scripts/engine-kinds.mjs`, "The gaps from Hedge School").

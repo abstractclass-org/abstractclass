@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 export type EngineLock = { artifacts: { id: string; kind: string; file: string; bytes: number; sha256: string }[] };
 
 /** The commit that the home page's footer names: the 7 characters after "version" (the footer's rule, each site's
- *  vite.config.ts and SiteFooter.svelte). None when the page has no footer, or when its build had no commit. */
+ *  vite.config.ts and this package's SiteFooter.svelte). None when the page has no footer, or when its build had no
+ *  commit. */
 export function footerCommit(html: string): string | undefined {
   return html.match(/version ([0-9a-f]{7})\b/)?.[1];
 }
