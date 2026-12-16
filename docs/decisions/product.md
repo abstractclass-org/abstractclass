@@ -14766,3 +14766,29 @@ by tak-coord in the comment 332b41aa of abscls-shfz.18.49. The words, verbatim: 
   shows the section of the stored games only in a build that stores them. Once the build stores them, a 503 fails.
 - **Games with the untrained network count for nothing.** The previews' network, `takumi-test-b4c256h4-s0-d0`, is
   random. Its games show that the store works, and measure nothing of the bot's strength.
+
+### The player cards' widths are in the font's digits, and the card rule checks every card (2026-12-16)
+
+abscls-hy5yu. In DejaVu Sans, Linux's common font, Hedge School's card "HedgeFund, 1 visit", Blue, "5,492 points ·
+156 area" ran 16 pixels past its box (182 in 166) in a review snapshot at a width of 490 pixels, and 6 to 13 pixels at
+500 to 510 and 900 to 1920 pixels. The review at its end showed the same fault. Windows' Segoe UI showed none.
+
+- **The cause.** Below a row's width, each card's numbers go into a column (PlayerCard's container queries). The
+  widths were 27.5rem with the score's bar and 21.25rem with the gauge, set from Segoe UI's numbers. DejaVu Sans's
+  digits are 18% wider (1ch is 9.54 pixels, against 8.09 in Segoe UI), so its widest numbers, "6,026 points · 157
+  area", are 176 pixels, against 150. In a row of 440 to 489 pixels, a card was narrower than its numbers. A rule in
+  rem cannot follow the font's digits.
+- **The fix: the widths are in ch.** A card holds 18.8ch and its padding (the numbers are 18.5ch in both fonts). With
+  the bar the width is 8.5rem + 37.6ch: the bar's 6rem, the two gaps, the two cards' padding and two cards. With the
+  gauge it is 2.5rem + 37.6ch. In Segoe UI the bar's width stays 27.5rem (440 pixels) and the gauge's goes from 340 to
+  344 pixels. In DejaVu Sans the bar's width is 495 pixels. `--wrap-at` in ReviewView, which sets the row's height
+  (`--strip`), takes the same widths, so the skeleton's row keeps the cards' height.
+- **The measure,** in headless Chromium, both fonts, at the layout sweep's sizes (360 to 1920 by 10, and 1024, at
+  heights 700, 860 and 1000), on Hedge School's review, snapshot and practice game, Cyanotype's review and Analysis
+  board, and Mistak's review, Analysis board and practice game. Before: 119 sizes with a card past its box, all in
+  DejaVu Sans on Hedge School's review and snapshot. After: none. In Segoe UI no card, row or board moved at any size.
+  In DejaVu Sans the cards go into their column form at rows of 440 to 494 pixels (widths 490 to 540 and some widths
+  from 800 to 1410, by page), and the board moves down by the row's second line there (22 pixels).
+- **The card rule checks every card.** The layout sweep's rule checked only the cards with a text second (Tak's
+  reserve, abscls-shfz.18.22). It now checks every `[data-player-card]` on the three sites. On dev's build in DejaVu
+  Sans it fails the case "layout of the area map's note in a review snapshot" with the issue's card.

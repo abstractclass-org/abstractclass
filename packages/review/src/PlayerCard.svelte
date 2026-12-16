@@ -13,6 +13,12 @@
   // the second number). The row's container is `bar` with the win bar or the points' bar between the players, `gauge`
   // without. The review's layout sets the row's height before it measures it, from these widths and lines
   // (ReviewView.svelte, --strip): change them together.
+  //
+  // The narrow form's widths hold two cards with a game's widest numbers on one line: Enclosure's "6,026 points ·
+  // 157 area", 18.5ch in the font's digits (149.8 pixels in Segoe UI, 176.45 in DejaVu Sans, abscls-hy5yu). Each card
+  // takes 18.8ch and its padding (0.75rem), and the row its gaps (1rem) and, with the bar, the bar's 6rem: 8.5rem +
+  // 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the gauge. In ch, the widths grow with the font's
+  // digits, as the numbers do. In rem, they held Segoe UI's numbers, and DejaVu Sans's ran past their cards.
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_minmax(6rem,1fr)_auto]"];
@@ -20,9 +26,10 @@
     p === 0 ? "items-start" : "items-end"];
   export const playerName = (p: Player) => ["flex items-baseline gap-1.5 min-w-0 max-w-full", p === 1 && "flex-row-reverse"];
   export const playerNumbers = (p: Player) => ["flex items-baseline gap-x-1 text-sm text-muted tabular-nums whitespace-nowrap",
-    "@max-[27.5rem]/bar:flex-col @max-[21.25rem]/gauge:flex-col", p === 1 && "text-right @max-[27.5rem]/bar:items-end @max-[21.25rem]/gauge:items-end"];
+    "@max-[calc(8.5rem+37.6ch)]/bar:flex-col @max-[calc(2.5rem+37.6ch)]/gauge:flex-col",
+    p === 1 && "text-right @max-[calc(8.5rem+37.6ch)]/bar:items-end @max-[calc(2.5rem+37.6ch)]/gauge:items-end"];
   /** The dot between the points and the second number, which the narrowest row leaves out. */
-  export const NUMBER_DOT = "@max-[27.5rem]/bar:hidden @max-[21.25rem]/gauge:hidden";
+  export const NUMBER_DOT = "@max-[calc(8.5rem+37.6ch)]/bar:hidden @max-[calc(2.5rem+37.6ch)]/gauge:hidden";
   /** A card's text in place of the second number (Tak's reserve, "30 stones, 1 capstone"): it breaks where its text
    *  lets it, in each form of the row, when the card is narrower than the line. The rows' widths are set by Enclosure's
    *  numbers, and Tak's text is longer. The text keeps each number with its word (takView.ts). */
@@ -32,8 +39,8 @@
 <script lang="ts">
   // A player's name, side and score, in the row above the board, facing the other player: the name, then the numbers
   // under it (design 06). In the narrowest row, three lines: the points, then the second number. The widths are the
-  // row's own (container queries), set by the widest numbers of a game (points in thousands): with the bar, where it
-  // keeps its 6rem; with the gauge, where the two tags meet.
+  // row's own (container queries), set by the widest numbers of a game (points in thousands) in the font's digits (ch):
+  // with the bar, where it keeps its 6rem; with the gauge, where the two tags meet.
   import Swatch from "@abstractclass/site/Swatch.svelte";
 
   interface Props {

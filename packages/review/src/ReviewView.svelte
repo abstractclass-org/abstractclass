@@ -3429,8 +3429,10 @@
        --board-2. A measured row of other lines' heights (another font) changes the board's size after its first frame
        (a layout shift). The clamp is a step: the third line's height (1.375rem) where the board is --wrap-at wide or
        less (0.005 pixels, less than a layout unit, keeps the width of --wrap-at itself on that side), else none. The
-       difference times 10,000 reaches one end of the clamp or the other, except within 0.0022 pixels of the step. */
-    --wrap-at: 27.5rem;
+       difference times 10,000 reaches one end of the clamp or the other, except within 0.0022 pixels of the step.
+       --wrap-at is in the font's digits (ch), as PlayerCard's widths are. A ch resolves in each element that takes
+       these sizes (the page and its columns), which keep the row's font and its size. */
+    --wrap-at: calc(8.5rem + 37.6ch);
     --strip-2: 3.3125rem;
     --tall-2: calc(100vh - var(--site-header) - var(--strip-2) - 2rem);
     --board-2: min(calc(var(--tall-2) - var(--chart-gap) - var(--chart-min)), var(--broad));
@@ -3462,7 +3464,7 @@
     margin: 1rem auto;
     padding: 0 1rem;
   }
-  .review.gauge-mode { --gauge-w: 1.375rem; --wrap-at: 21.25rem; } /* the gauge (w-4) and its margin (mr-1.5) */
+  .review.gauge-mode { --gauge-w: 1.375rem; --wrap-at: calc(2.5rem + 37.6ch); } /* the gauge (w-4) and its margin (mr-1.5) */
   .review.wide {
     --others: calc(var(--summary-min) + var(--side-min) + 2 * var(--gap));
     grid-template-columns: minmax(var(--summary-min), var(--summary-max)) calc(var(--board) + var(--gauge-w))
