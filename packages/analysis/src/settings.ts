@@ -87,13 +87,24 @@ export function changeOwn(own: OwnSettings, s: EngineSettings, change: Partial<E
   const next = { ...withOwn(s, own), ...change };
   return { ...own, settings: gameSettings(next), depthPerMove: { review: next.review, customReview: next.customReview } };
 }
-/** A review page's choice of network (EngineSession's `choice`): the browser's network, and the game's own settings. */
-export interface ReviewChoice { network: string; own: OwnSettings | null }
-/** The game's own settings once the choice `back` is put back (EngineSession's `choice`): `own`, the settings now,
- *  with `back`'s network, when both are of one kind, so that a change of the depth per move made since stays; else
- *  `back`'s. The browser's settings `s` give the rest, as in changeOwn. */
-export const ownBack = (back: OwnSettings | null, own: OwnSettings | null, s: EngineSettings): OwnSettings | null =>
-  back && own?.from === back.from ? changeOwn(own, s, { network: back.settings.network }) : back;
+/** A review page's `choice` (EngineSession's): it holds the browser's network and the game's own settings as they are
+ *  now, and answers what puts them back after the network chosen did not load. The game's own settings go back as the
+ *  settings now with the held network when both are of one kind, so that a change of the depth per move made since
+ *  stays, else as held. The game stores them again when it stores its own (`store`: games.ts, setGameSettings). */
+export function reviewChoice(page: { engine: EngineSettings; own: () => OwnSettings | null;
+                                     setOwn: (own: OwnSettings | null) => void; store: (s: GameSettings) => void }) {
+  return () => {
+    const network = page.engine.network, held = page.own();
+    return () => {
+      const now = page.own();
+      const own = held && now?.from === held.from ? changeOwn(now, page.engine, { network: held.settings.network })
+        : held;
+      page.setOwn(own);
+      page.engine.network = network;
+      if (own?.from === "stored") page.store(own.settings);
+    };
+  };
+}
 
 /** The settings that the Analysis board searches with: the browser's `s`, with the board's own network when it has one
  *  (kept.ts, KeptBoard's `network`: an analysis file's, Hedge School's design 21). The board keeps no depth of its own:
@@ -101,6 +112,21 @@ export const ownBack = (back: OwnSettings | null, own: OwnSettings | null, s: En
  *  keep their network for every other page. */
 export const withBoardNetwork = (s: EngineSettings, network: string | null): EngineSettings =>
   (network ? { ...s, network } : s);
+/** The Analysis board's `choice` (EngineSession's): it holds the browser's network and the board's own network
+ *  (withBoardNetwork) as they are now, and answers what puts them back after the network chosen did not load. The
+ *  board's own network, or none, goes back into its tree too (`keep`: GameAnalysis.setBoardNetwork): the page's start
+ *  work can give the board a network of its own that fails to load, and a reload must not load it again. */
+export function boardChoice(page: { engine: EngineSettings; own: () => string | null;
+                                    setOwn: (own: string | null) => void; keep: (network: string | null) => void }) {
+  return () => {
+    const network = page.engine.network, held = page.own();
+    return () => {
+      page.engine.network = network;
+      page.setOwn(held);
+      page.keep(held);
+    };
+  };
+}
 
 /** A site's games' own settings, from its networks: those that its settings and Practice offer (`offers`), and those
  *  that it ships (`ships`), which also hold the earlier networks that its engine lock keeps off the menus.

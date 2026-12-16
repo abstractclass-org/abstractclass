@@ -31,8 +31,8 @@
   import { EnginePool } from "@abstractclass/engine/pool.ts";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
-  import { changeOwn, loadEngine, networkName, offersNetwork, ownBack, ownSettings, reviewVisits, saveEngine, withOwn,
-           type EngineSettings, type OwnSettings, type ReviewChoice } from "#lib/analysis/engineSettings.ts";
+  import { changeOwn, loadEngine, networkName, offersNetwork, ownSettings, reviewChoice, reviewVisits, saveEngine,
+           withOwn, type EngineSettings, type OwnSettings } from "#lib/analysis/engineSettings.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { modelOf, moduleOf } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
@@ -96,19 +96,16 @@
   // The engine and the GPU worker (session.svelte.ts). A review snapshot searches nothing: the settings wait for Review again.
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current, frozen: () => !!snapshot,
                                       tracker: { track, engineError, networkName },
-                                      dropped: () => bar.reset(), choice: { get: heldChoice, set: putBack } });
+                                      dropped: () => bar.reset(),
+                                      // The network in use and the game's own settings, put back when the one chosen
+                                      // does not load
+                                      choice: reviewChoice({
+                                        engine, own: () => own, setOwn: o => (own = o),
+                                        store: s => { if (kept) void setGameSettings(kept.id, s); },
+                                      }) });
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
-  /** The choice of network as the settings hold it, which putBack puts back (EngineSession's `choice`). */
-  function heldChoice(): ReviewChoice { return { network: engine.network, own }; }
-  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
-   *  the game's own settings, stored again when the game stores them, and the browser's. */
-  function putBack(c: ReviewChoice) {
-    own = ownBack(c.own, own, engine);
-    engine.network = c.network;
-    if (own?.from === "stored" && kept) void setGameSettings(kept.id, own.settings);
-  }
   function changeEngine(change: Partial<EngineSettings>) {
     const { network, review, customReview, ...rest } = change;
     if (own?.from === "mark" && network !== undefined && offersNetwork(network)) own = null;

@@ -26,7 +26,7 @@
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
   import { modelOf, type EngineWorker } from "@abstractclass/engine/client.ts";
-  import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
+  import { boardChoice, loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
@@ -78,14 +78,10 @@
   // The engine, with the review's settings, and the GPU worker as the review has it (session.svelte.ts).
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current,
                                       tracker: { track, engineError, networkName },
-                                      choice: { get: () => ({ network: engine.network, own }), set: putBack } });
-  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
-   *  the board's own, kept with its tree, or the browser's (changeEngine). */
-  function putBack(c: { network: string; own: string | null }) {
-    engine.network = c.network;
-    own = c.own;
-    if (c.own) void game?.setBoardNetwork(c.own);
-  }
+                                      // The network in use, put back when the one chosen does not load: the board's own,
+                                      // kept with its tree, or the browser's (changeEngine)
+                                      choice: boardChoice({ engine, own: () => own, setOwn: n => (own = n),
+                                                            keep: n => void game?.setBoardNetwork(n) }) });
   /** A change in the engine settings: a network chosen is the board's own, kept with its tree, when the board has
    *  one (withBoardNetwork). The rest is the browser's. */
   function changeEngine(change: Partial<EngineSettings>) {

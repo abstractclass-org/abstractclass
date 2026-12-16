@@ -872,10 +872,12 @@ export class GameAnalysis<G extends GameTypes> {
              ...(this.komi ? { komi: this.komi } : {}), ...(this.boardNetwork ? { network: this.boardNetwork } : {}) };
   }
 
-  /** Board: its own network, `id`, chosen in the engine settings (KeptBoard's `network`), kept with its tree. */
-  async setBoardNetwork(id: string) {
-    if (!this.board || id === this.boardNetwork) return;
-    this.boardNetwork = id;
+  /** Board: its own network, `id`, chosen in the engine settings (KeptBoard's `network`), kept with its tree, or none
+   *  (null), as a network chosen that did not load leaves it (settings.ts, boardChoice). */
+  async setBoardNetwork(id: string | null) {
+    const network = id ?? undefined;
+    if (!this.board || network === this.boardNetwork) return;
+    this.boardNetwork = network;
     await this.keepBranches();
   }
 

@@ -49,10 +49,11 @@ noise.
      then, the session names the network of the results that the analysis holds, so the game's mark names it too. The
      GPU joins only the pool of the network chosen. Whichever network loads first, the page does its start work once
      (the open's event, the reason for a review again), and only the pool of the network chosen sweeps. When the
-     next pool cannot load the network chosen, the analysis goes back to the old pool and its network, with its GPU,
-     and sweeps again: the cache gives back the old network's results. The settings name that network again, and a
-     line above the analysis says that the network did not load. A later choice wins over the failure. With no old
-     network that loaded, the engine's failure line shows in place of the analysis, as before.
+     next pool cannot load the network chosen, the analysis goes back to the old pool, its network and its GPU. It
+     sweeps again, and the cache gives back the old network's results. The settings name that network again, and a
+     line above the analysis says that the network did not load. When the player chooses another network while the
+     failed one loads, that choice applies, and the failure changes nothing. With no old network that loaded, the
+     engine's failure line shows in place of the analysis, as before.
    - A pool of workers runs the most urgent work first: the position on screen, then the moves that the player asked
      to evaluate (design 07), then the label stage and the Greats' confirmations, then the sweep. A search in slices
      gives way: when the position on screen finds no free worker, the pool stops a search of the map stage (design 30),

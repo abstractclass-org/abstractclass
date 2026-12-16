@@ -13,19 +13,21 @@ export class TestPage {
                                       workers: 2, gpu: "off" });
   game = $state.raw<GameAnalysis<Words> | null>(null);
   snapshot = $state(false);
-  readonly session: EngineSession<Words, string>;
+  readonly session: EngineSession<Words>;
   readonly end: () => void;
 
   /** A page whose settings name the network `network`, and whose session makes its pools with `pool`, and reports to
    *  `tracker` if given. */
   constructor(network: string, pool: SessionOptions<Words>["pool"], tracker?: SessionOptions<Words>["tracker"]) {
     this.settings.network = network;
-    let session!: EngineSession<Words, string>;
+    let session!: EngineSession<Words>;
     this.end = $effect.root(() => {
       session = new EngineSession({ settings: () => this.settings, game: () => this.game, position: () => [],
                                     frozen: () => this.snapshot, pool, ...(tracker ? { tracker } : {}),
-                                    choice: { get: () => this.settings.network,
-                                              set: n => (this.settings.network = n) } });
+                                    choice: () => {
+                                      const held = this.settings.network;
+                                      return () => (this.settings.network = held);
+                                    } });
     });
     this.session = session;
     flushSync();

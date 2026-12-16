@@ -54,7 +54,7 @@
   import { loadDisplay } from "#lib/review/display.ts";
   import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy }
     from "#lib/review/recordCheck.ts";
-  import { loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
+  import { boardChoice, loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { takeRecord, type GameRecord } from "#lib/game/record.ts";
   import { emptyBoard, setUpStart } from "#lib/game/tps.ts";
@@ -92,14 +92,10 @@
   const budget = $derived(reviewVisits(engine)); // "Evaluate quality" searches to the review's depth
   const session = new EngineSession({ settings: () => settings, game: () => game, position: () => current,
                                       tracker: { track, engineError, networkName },
-                                      choice: { get: () => ({ network: engine.network, own }), set: putBack } });
-  /** The settings name the network in use again, after the network chosen did not load (EngineSession's `choice`):
-   *  the board's own, kept with its tree, or the browser's (changeEngine). */
-  function putBack(c: { network: string; own: string | null }) {
-    engine.network = c.network;
-    own = c.own;
-    if (c.own) void game?.setBoardNetwork(c.own);
-  }
+                                      // The network in use, put back when the one chosen does not load: the board's own,
+                                      // kept with its tree, or the browser's (changeEngine)
+                                      choice: boardChoice({ engine, own: () => own, setOwn: n => (own = n),
+                                                            keep: n => void game?.setBoardNetwork(n) }) });
   /** A change in the engine settings: a network chosen is the board's own, kept with its tree, when the board has
    *  one (withBoardNetwork). The rest is the browser's. */
   function changeEngine(change: Partial<EngineSettings>) {

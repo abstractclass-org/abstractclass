@@ -14,7 +14,7 @@ import { GpuControl, gpuDownloadMB, type GpuStatus, type Tracker } from "./gpu.s
 import { EngineWorker, loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 
-export interface SessionOptions<G extends GameTypes, C = unknown> {
+export interface SessionOptions<G extends GameTypes> {
   /** The settings that the analysis runs with. */
   settings: () => EngineSettings;
   /** The page's analysis, once it has one. */
@@ -25,11 +25,12 @@ export interface SessionOptions<G extends GameTypes, C = unknown> {
   frozen?: () => boolean;
   /** Runs when the analysis drops its results for another network: the page's own state of them starts again. */
   dropped?: () => void;
-  /** The page's choice of network as its settings hold it (`get`), and the same choice put back (`set`). When the
-   *  network chosen does not load, the analysis goes back to the network in use (#useNetwork), and the settings go back
-   *  to the choice that named it: the menu, the game's mark and the results then name one network, and a reload does
-   *  not load the network that failed. None by default: the settings stay. */
-  choice?: { get: () => C; set: (choice: C) => void };
+  /** Holds the page's choice of network as its settings hold it now, and answers what puts that choice back
+   *  (settings.ts, reviewChoice and boardChoice). When the network chosen does not load, the analysis goes back to the
+   *  network in use (#useNetwork), and the settings go back to the choice that named it: the menu, the game's mark and
+   *  the results then name one network, and a reload does not load the network that failed. None by default: the
+   *  settings stay. */
+  choice?: () => () => void;
   /** The site's analytics (design 17), for a network that did not load and the GPU's test. None by default: no event,
    *  and a network named by its id. */
   tracker?: Tracker;
@@ -38,7 +39,7 @@ export interface SessionOptions<G extends GameTypes, C = unknown> {
   pool?: (size: number, rules?: EngineWorker) => EnginePool;
 }
 
-export class EngineSession<G extends GameTypes, C = unknown> {
+export class EngineSession<G extends GameTypes> {
   manifest = $state.raw<Manifest | null>(null);
   gpu = $state<GpuControl | null>(null); // the GPU worker's control for the pool in use
   error = $state(""); // why another network could not load
@@ -48,7 +49,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
   network = ""; // the network of the pool in use, or of the pool that loads to replace it
   #poolNetwork = ""; // the network of the pool in use
   #poolState: "loading" | "loaded" | "failed" = "loading"; // the load of the pool in use's network
-  #inUse?: C; // the page's choice that named the network of the pool in use (SessionOptions's `choice`)
+  #putBack = () => {}; // puts back the page's choice that named the pool in use's network (SessionOptions's `choice`)
   #gpuPool: EnginePool | null = null; // the pool that the GPU worker's control is for
   #rules?: EngineWorker; // the next pool's rules worker, started before the pool (startRules)
   #analysis: GameAnalysis<G> | null = null; // the analysis that start() made, once the page shows it
@@ -57,15 +58,15 @@ export class EngineSession<G extends GameTypes, C = unknown> {
   #pageSweeps: GameAnalysis<G> | null = null; // the analysis of start() once the page shows it, until its sweep call
   #tookOver: (() => void) | null = null; // ends start()'s wait once another network's pool takes its analysis over
   #ended = false;
-  readonly #o: Required<Omit<SessionOptions<G, C>, "choice">> & Pick<SessionOptions<G, C>, "choice">;
+  readonly #o: Required<SessionOptions<G>>;
   // The settings that start work when they change, each a value of its own: a change of another setting starts none.
   #budget = $derived.by(() => reviewVisits(this.#o.settings()));
   #workers = $derived.by(() => this.#o.settings().workers);
   #network = $derived.by(() => this.#o.settings().network);
   #gpuMode = $derived.by(() => this.#o.settings().gpu);
 
-  constructor(options: SessionOptions<G, C>) {
-    this.#o = { frozen: () => false, dropped: () => {},
+  constructor(options: SessionOptions<G>) {
+    this.#o = { frozen: () => false, dropped: () => {}, choice: () => () => {},
                 tracker: { track: () => {}, engineError: () => {}, networkName: id => id },
                 pool: (size, rules) => new EnginePool(size, rules), ...options };
     const { game, settings, position, frozen } = this.#o;
@@ -158,7 +159,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
     const before = this.pool, first = this.pool = this.#newPool(this.takeRules());
     const network = this.network = this.#poolNetwork = this.#network;
     this.#poolState = "loading";
-    this.#inUse = this.#o.choice?.get();
+    this.#putBack = this.#o.choice();
     let g = null as GameAnalysis<G> | null; // the analysis, once the page shows it
     let shown: Promise<void> | undefined; // the work up to the analysis shown, once the rules work
     this.#analysis = this.#unswept = null; // a network chosen meanwhile waits for the analysis made here
@@ -176,7 +177,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
         before?.terminate();
         // The page's sweep, unless a pool of another network takes the analysis meanwhile (#useNetwork)
         g = this.#analysis = this.#unswept = this.#pageSweeps = made;
-        if (this.#network === network) this.#inUse = this.#o.choice?.get(); // as the page's start work left it
+        if (this.#network === network) this.#putBack = this.#o.choice(); // as the page's start work left it
         if (made.rulesReady) void this.#useNetwork(this.#network); // a network chosen meanwhile, if any
       })()));
       // After a takeover, the first pool's end does not matter
@@ -194,7 +195,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
     if (this.pool === first && g.rulesReady) {
       first.releaseWhenIdle(); // an idle tab keeps no engine but the rules' (pool.ts, IDLE_RELEASE_MS)
       // Else the next pool gets it (#useNetwork), or got it as the analysis went back to this pool (#goBack)
-      if (this.#unswept === g && this.#gpuPool !== first) this.#controlGpu(first);
+      if (this.#unswept === g) this.#controlGpu(first);
     }
     return g;
   }
@@ -219,7 +220,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
   async #useNetwork(id: string) {
     const g = this.#analysis;
     if (this.#ended || this.#o.frozen() || !this.pool || !this.manifest || !g || id === this.network) return;
-    const chosen = this.#o.choice?.get();
+    const putBack = this.#o.choice();
     this.network = id;
     this.error = "";
     this.wentBack = false;
@@ -242,7 +243,7 @@ export class EngineSession<G extends GameTypes, C = unknown> {
     this.pool = next;
     this.#poolNetwork = id;
     this.#poolState = "loaded";
-    this.#inUse = chosen;
+    this.#putBack = putBack;
     g.usePool(next);
     this.#tookOver?.(); // start() answers now, with the first network still loading
     this.#tookOver = null;
@@ -258,9 +259,9 @@ export class EngineSession<G extends GameTypes, C = unknown> {
   async #goBack(g: GameAnalysis<G>) {
     this.network = this.#poolNetwork;
     this.wentBack = true;
-    if (this.#o.choice) this.#o.choice.set(this.#inUse as C);
+    this.#putBack();
     g.keepPool();
-    if (this.#poolState === "loaded" && this.#gpuPool !== this.pool) this.#controlGpu(this.pool!);
+    if (this.#poolState === "loaded") this.#controlGpu(this.pool!);
     if (this.#pageSweeps === g) { this.#unswept = g; return; }
     await g.sweep();
   }
@@ -275,8 +276,9 @@ export class EngineSession<G extends GameTypes, C = unknown> {
   }
 
   /** The GPU worker (design 15), one control for each pool: Off, On, or Auto, which keeps the GPU where its first-use
-   *  test found it faster than a worker. */
+   *  test found it faster than a worker. Nothing changes for the pool that has the control already. */
   #controlGpu(p: EnginePool) {
+    if (p === this.#gpuPool) return;
     this.gpu?.end();
     this.#gpuPool = p;
     this.gpu = this.manifest ? new GpuControl(p, this.manifest, this.network, this.#o.tracker) : null;

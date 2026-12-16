@@ -9,6 +9,8 @@ import type { EnginePool, TaskEnd, Work } from "@abstractclass/engine/pool.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { reply, wordRules, words, type Words } from "./testing/game.ts";
 import { readAnalysisKey } from "./cache.ts";
+import { boardChoice, changeOwn, reviewChoice, type EngineSettings, type OwnSettings } from "./settings.ts";
+import type { GameSettings } from "./games.ts";
 import { STORES } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -450,6 +452,55 @@ test("a failure of the network chosen after the session ended starts nothing", a
                    [false, "n2", "n2", false]);
   assert.equal(first.searches.length, swept);
   p.end();
+});
+
+// The pages' choice that the session puts back (settings.ts, reviewChoice and boardChoice), as the pages wire it.
+const BROWSER: EngineSettings = { on: true, visits: 1024, seconds: null, review: "lite", customReview: 512,
+                                  network: "n1", workers: 2, gpu: "off" };
+
+test("the review's choice put back: the game's own settings and the browser's network, with a change made since",
+     () => {
+  const engine = { ...BROWSER };
+  // A game with the settings it came with: the network chosen is the game's, and the game stores it
+  let own: OwnSettings | null = { settings: { network: "n1", visits: 512 }, from: "stored" };
+  const stored: GameSettings[] = [];
+  const hold = reviewChoice({ engine, own: () => own, setOwn: o => (own = o), store: s => stored.push(s) });
+  let putBack = hold();
+  own = changeOwn(own, engine, { network: "n2" }); // the player chooses n2 (the page's changeEngine)
+  own = changeOwn(own, engine, { review: "standard" }); // then a Standard review, while n2 loads
+  engine.visits = 2048; // and a deeper search of the position, in the browser's settings
+  putBack();
+  assert.deepEqual(own, { settings: { network: "n1", visits: 1024 }, from: "stored",
+                          depthPerMove: { review: "standard", customReview: 512 } });
+  assert.deepEqual(stored, [{ network: "n1", visits: 1024 }]);
+  assert.deepEqual([engine.network, engine.visits], ["n1", 2048]);
+  // A game whose own settings are its mark's: a network of the menu gave it the browser's settings, and the mark's
+  // come back, with nothing stored
+  const mark: OwnSettings = { settings: { network: "old", visits: 512 }, from: "mark" };
+  own = mark;
+  putBack = hold();
+  own = null;
+  engine.network = "n2";
+  putBack();
+  assert.deepEqual([own, engine.network, stored.length], [mark, "n1", 1]);
+});
+
+test("the board's choice put back: its own network, into its tree too, or none", () => {
+  const engine = { ...BROWSER };
+  let own: string | null = "file"; // an analysis file's network
+  const kept: (string | null)[] = [];
+  const hold = boardChoice({ engine, own: () => own, setOwn: n => (own = n), keep: n => kept.push(n) });
+  let putBack = hold();
+  own = "n2"; // the player chooses n2: the board's own (the page's changeEngine)
+  putBack();
+  assert.deepEqual([own, engine.network, kept], ["file", "n1", ["file"]]);
+  // A board with no network of its own, which the start work gave one: the browser's network goes back, and the tree
+  // keeps none
+  own = null;
+  putBack = hold();
+  own = "n2";
+  putBack();
+  assert.deepEqual([own, engine.network, kept], [null, "n1", ["file", null]]);
 });
 
 test("the first network failing before the review shows, with another chosen, is no error: the other takes over", async () => {

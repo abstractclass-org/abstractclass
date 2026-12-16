@@ -96,7 +96,10 @@
   const session = new EngineSession({ settings: () => (waits ? { ...engine, on: false } : engine), game: () => game,
                                       position: () => current, tracker: { track, engineError, networkName },
                                       // The network in use, put back when the one chosen does not load
-                                      choice: { get: () => engine.network, set: n => (engine.network = n) } });
+                                      choice: () => {
+                                        const held = engine.network;
+                                        return () => (engine.network = held);
+                                      } });
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
