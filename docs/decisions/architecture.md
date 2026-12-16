@@ -470,3 +470,15 @@ public repository and the history rewrites.
 - **Checked:** new tests of a made-up game of two moves a number: its rows, a start with the second player to move,
   each move's label, and the annotated record's numbers. Hedge School's and Cyanotype's move lists are compared on a
   page in the report of abscls-shfz.18.10.
+
+### One footer in the site's package (2026-12-16)
+
+- **What:** `@abstractclass/site` holds the footer (`SiteFooter.svelte`, abscls-8tl1.140). Each site's
+  `src/lib/SiteFooter.svelte` passes its own links, its name, version and copyright, and its credit. No page changed.
+- **The credit is a string and an optional link, not a snippet.** A snippet split the footer's line into two text
+  nodes. Chromium then drew two glyphs a subpixel apart, on 8 of 116 page shots (Cyanotype at 1,400 pixels). With a
+  string, the text before the link stays one text node, as before. A space before the link stays outside its
+  `{#if}` block for the same reason.
+- **Checked:** every page with a footer on the three sites, light and dark, at 1,400 and 390 pixels, against the
+  footers before the change, built at one commit: the footer's pixels are equal on all 116 pairs. Two pairs differed
+  only on the home page's replay board, which differs between two shots of one build too.
