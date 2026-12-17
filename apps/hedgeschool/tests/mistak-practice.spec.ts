@@ -1,13 +1,14 @@
-// Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot: a
-// game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and a
-// browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to the
-// review (not-kept.ts, expectWorkersEnd). The bot plays at 1 visit, and no case depends on what it plays. Whole games, the
-// ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What each site's
-// Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored on the site
-// (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's number after
-// the card's Accept, with none after its Decline, deleted from the Privacy page, and a game that waits while the site
-// has no database. Each other case declines the games' link before the page loads: the card would cover the board. Run:
-// npx playwright test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
+// Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot:
+// a game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and
+// a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
+// the review (not-kept.ts, expectWorkersEnd). The bot plays at 1 visit, and no case depends on what it plays. Whole
+// games, the ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What
+// each site's Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored
+// on the site (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's
+// number after the card's Accept, also when the browser keeps no site data (its review then opens from the tab), with
+// none after its Decline, deleted from the Privacy page, and a game that waits while the site has no database. Each
+// other case declines the games' link before the page loads: the card would cover the board. Run: npx playwright test
+// tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../../mistak/src/lib/site.ts";
@@ -18,8 +19,8 @@ import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mista
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
-import { NOT_KEPT, STORE_FAILURES, expectTabOnly, expectTabReview, expectWorkersEnd, failAfterLoad, failBeforeLoad }
-  from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, blockStorage, expectTabOnly, expectTabReview, expectWorkersEnd, failAfterLoad,
+         failBeforeLoad } from "./not-kept.ts";
 
 // The consent card's own cases have the tag @consent.
 test.beforeEach(async ({ context }, info) => {
@@ -372,6 +373,24 @@ test.describe("the games stored on the site", () => {
                                     brought: 0, bot: { visits: 1, variety: "low" } });
     expect(String(sent[0].record)).toMatch(/\[Size "5"\][^]*1\. a1 e5\n2\. c3 c2/);
     await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+  });
+
+  test("blocked site data: Accept on the card, a game that ends goes to the site, and its review opens in this tab",
+       { tag: "@consent" }, async ({ page }) => {
+    const sent = await siteStore(page);
+    await blockStorage(page); // the browser opens no database: the tab holds the game
+    await practiceGameOn(page);
+    await card(page).getByRole("button", { name: "Accept" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await resign(page);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+    const number = await kept(page, BROWSER_NUMBER_KEY);
+    expect(number).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "0-1" });
+    await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+    await expectTabOnly(page, "blocked");
+    await page.getByRole("link", { name: "Review the game" }).click();
+    await expectTabReview(page, "blocked");
   });
 
   test("Decline on the card: a game that ends goes with no number", { tag: "@consent" }, async ({ page }) => {

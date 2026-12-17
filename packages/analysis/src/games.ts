@@ -33,7 +33,8 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
 };
 
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
- *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical English. */
+ *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical
+ *  English. */
 const KEEP_GAMES: Record<StoreFailure, string> = {
   blocked: "To keep your games, open this site in a window that is not private. Make sure that the browser's settings "
     + "let the site keep data.",

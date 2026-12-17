@@ -2,11 +2,12 @@
 // School's, on its preview (MISTAK_BASE_URL): the Review tab's paste of a PTN record (ReviewHome.svelte), the import
 // page's review of a tool's game (routes/import/+page.svelte) and a shared review (`#packed=`, SharedArrival.svelte).
 // The tab's memory holds the game, so its review opens, with the line that says that this tab alone holds it
-// (not-kept.ts, expectTabReview), for blocked site data and for a full store. The review file's cases are in mistak-review-file.spec.ts. A review that a partner
-// kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Mistak has no partner site, so the page refuses the link
-// before it asks for the review. Only a local build with VITE_PARTNER_TEST=1 takes a partner's page, and the suite does
-// not run on it. The engine is off. The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
-// npx playwright test tests/mistak-keep-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
+// (not-kept.ts, expectTabReview), for blocked site data and for a full store. The review file's cases are in
+// mistak-review-file.spec.ts. A review that a partner kept (`#from=`, PartnerArrival.svelte) cannot reach the keep:
+// Mistak has no partner site, so the page refuses the link before it asks for the review. Only a local build with
+// VITE_PARTNER_TEST=1 takes a partner's page, and the suite does not run on it. The engine is off. The cases skip, with
+// a message, when MISTAK_BASE_URL gives no preview. Run: npx playwright test tests/mistak-keep-failure.spec.ts
+// --project=chromium, with MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { NOT_KEPT, STORE_FAILURES, expectTabReview, failAfterLoad, failBeforeLoad, missingText } from "./not-kept.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";

@@ -1,12 +1,12 @@
 // A practice game that the browser refuses to keep in Your games (@abstractclass/storage/db.ts): the tab's memory holds
-// it, on Hedge School and Cyanotype, for each reason (not-kept.ts): blocked site data, and a store that is full. Its end
-// by Resign offers "Review the game", with the line that says that this tab alone holds the game. The settings card
-// after "New game" says it of the last game, until the next game. A game that Abort ends is in Your games, and the
-// card says it with the line. "Review the game" opens the review with no load of the page: Practice's engine workers
-// end, and the review shows the game with its labels. Mistak's Practice has the same cases (mistak-practice.spec.ts).
-// The bot runs on the CPU at 1 visit, and plays first. The review runs on the CPU at Lite, with one worker. The cases
-// skip when a preview has no practice bot, and fail in CI. Run: npm run test:layout --
-// tests/practice-not-kept.spec.ts --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
+// it, on Hedge School and Cyanotype, for each reason (not-kept.ts): blocked site data, and a store that is full. Its
+// end by Resign offers "Review the game", with the line that says that this tab alone holds the game. The settings card
+// after "New game" says it of the last game, until the next game. A game that Abort ends is in Your games, and the card
+// says it with the line. "Review the game" opens the review with no load of the page: Practice's engine workers end,
+// and the review shows the game with its labels. Mistak's Practice has the same cases (mistak-practice.spec.ts). The
+// bot runs on the CPU at 1 visit, and plays first. The review runs on the CPU at Lite, with one worker. The cases skip
+// when a preview has no practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts
+// --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -24,7 +24,6 @@ const SITES = [
     engineKey: ENGINE_KEY },
   { site: "Cyanotype", base: () => CYANOTYPE!, choicesKey: CYANOTYPE_CHOICES_KEY, engineKey: CYANOTYPE_ENGINE_KEY },
 ];
-
 
 /** The first network in the site's manifest. The case skips when the site has no practice bot. */
 async function practiceNetwork(page: Page, base: string): Promise<string> {

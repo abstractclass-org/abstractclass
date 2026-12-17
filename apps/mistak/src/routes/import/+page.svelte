@@ -16,7 +16,7 @@
   // School's does (its design 17): the review's import once the game is kept, by its source, and the board's by the
   // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
   // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
-  import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { openPage, reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
@@ -126,9 +126,10 @@
       trackImportFailed("review", source, "rejected");
     }
   }
-  /** The Analysis board, by its own address: the board counts the import, by the source that the address names. */
+  /** The Analysis board, by its own address in this page's place: the board counts the import, by the source that the
+   *  address names. A tab that holds games that the browser refused keeps them (openPage). */
   const analyzeChosen = (sent: FetchHash, brought: Brought, source: ImportSource) =>
-    location.replace(analysisAddress({ record: brought.text, at: sent.at }, brought.game.moves.length, source));
+    void openPage(analysisAddress({ record: brought.text, at: sent.at }, brought.game.moves.length, source));
   // What each choice does, in strict Simplified Technical English: the player follows it.
   const REVIEW_TEXT = `The engine examines all the moves of the game. It gives a quality label to each move. ${SITE_NAME} `
     + "keeps the game in this browser.";

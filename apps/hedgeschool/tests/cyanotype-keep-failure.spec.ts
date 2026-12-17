@@ -1,13 +1,13 @@
 // A game that the browser refuses to keep, on Cyanotype's ways in that keep a game, as keep-failure.spec.ts checks
 // Hedge School's, on its preview (CYANOTYPE_BASE_URL): the Review tab's paste (ReviewHome.svelte) and a shared review
 // (`#packed=`, SharedArrival.svelte). The tab's memory holds the game, so its review opens, with the line that says
-// that this tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. The review file's cases
-// are in cyanotype-review-file.spec.ts, and the import page's in cyanotype-import.spec.ts. A review that a partner
-// kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page refuses the
-// link before it asks for the review (cyanotype-import.spec.ts checks that refusal). Only the partners' test build
-// (VITE_PARTNER_TEST=1) takes a partner's page, and the suite does not run on it. The game is the review's test game
-// (cyanotype-review.ts), with the engine off. The cases skip, with a message, when the preview has no engine files.
-// Run: npx playwright test tests/cyanotype-keep-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
+// that this tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. The review
+// file's cases are in cyanotype-review-file.spec.ts, and the import page's in cyanotype-import.spec.ts. A review that a
+// partner kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page
+// refuses the link before it asks for the review (cyanotype-import.spec.ts checks that refusal). Only the partners'
+// test build (VITE_PARTNER_TEST=1) takes a partner's page, and the suite does not run on it. The game is the review's
+// test game (cyanotype-review.ts), with the engine off. The cases skip, with a message, when the preview has no engine
+// files. Run: npx playwright test tests/cyanotype-keep-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";

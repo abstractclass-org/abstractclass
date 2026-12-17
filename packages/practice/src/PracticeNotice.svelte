@@ -1,10 +1,9 @@
 <script lang="ts">
   // What a Practice page tells the player about a start or a game, in one of two places: on the settings card, or beside
   // the game in progress. The card gives each line that holds: this tab alone holds the last game (TabOnlyLine), the
-  // browser did not keep the last game (NotKeptLine), the
-  // page could not make the last game, the page refused a start brought, the game aborted, the start of the next game,
-  // and a kept game whose network the site no longer has. Beside a game, only the refusal shows, as the game in
-  // progress goes on.
+  // browser did not keep the last game (NotKeptLine), the page could not make the last game, the page refused a start
+  // brought, the game aborted, the start of the next game, and a kept game whose network the site no longer has.
+  // Beside a game, only the refusal shows, as the game in progress goes on.
   import type { NotKept } from "@abstractclass/analysis/games.ts";
   import type { StoreFailure } from "@abstractclass/storage/db.ts";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";

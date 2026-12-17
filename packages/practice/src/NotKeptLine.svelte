@@ -1,8 +1,8 @@
 <script lang="ts">
   // A practice game that the browser did not keep in Your games (PracticePage, notKept): why, then the line that helps
-  // (@abstractclass/analysis/games.ts, keepHelp). The page shows it at the game's end (GameEnd) and on the settings card
-  // (PracticeNotice), until the next game. Text that a player follows: strict Simplified Technical English. Its red is
-  // site.css's error text.
+  // (@abstractclass/analysis/games.ts, keepHelp). The page shows it at the game's end (GameEnd) and on the settings
+  // card (PracticeNotice), until the next game. Text that a player follows: strict Simplified Technical English. Its
+  // red is site.css's error text.
   import { keepHelp, type NotKept } from "@abstractclass/analysis/games.ts";
 
   let { why }: { why: NotKept | null } = $props();

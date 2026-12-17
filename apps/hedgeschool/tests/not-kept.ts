@@ -93,15 +93,15 @@ export async function expectTabOnly(page: Page, failure: StoreFailure, last = fa
   await expect(line).toBeVisible();
 }
 
-/** The review of a game that this tab alone holds is open: its address names the game, the line says so (expectTabOnly),
- *  and the site's database holds nothing (expectNothingKept). Answers the game's id. */
+/** The review of a game that this tab alone holds is open: its address names the game, the line says so
+ *  (expectTabOnly), and with a full store the site's database holds nothing (expectNothingKept). Answers the game's
+ *  id. */
 export async function expectTabReview(page: Page, failure: StoreFailure): Promise<string> {
   await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
   await expectTabOnly(page, failure);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  if (failure === "blocked") return new URL(page.url()).hash.slice(6);
-  await expectNothingKept(page);
-  return new URL(page.url()).hash.slice(6);
+  if (failure === "full") await expectNothingKept(page); // with blocked site data, no database opens to read
+  return new URL(page.url()).hash.slice("#game=".length);
 }
 
 /** The page loaded again: the tab's memory is gone, and the review says that this browser has no game `id`, why, and

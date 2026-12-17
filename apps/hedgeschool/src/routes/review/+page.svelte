@@ -58,7 +58,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
   import { gameTabOnly, missingGame } from "@abstractclass/analysis/games.ts";
-  import { refusedAtOpen, type StoreFailure } from "@abstractclass/storage/db.ts";
+  import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
 
   const MESSAGE = "box-content max-w-[1100px] mx-auto my-8 px-4";
@@ -87,7 +87,7 @@
   const moveCount = $derived(kept?.record.moves.length ?? 0);
   let error = $state("");
   // Why the browser refused to keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
-  let tabOnly = $state<StoreFailure | null>(null);
+  const tabOnly = $derived(kept && gameTabOnly(kept.id));
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree (the analysis's tree.ts)
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
@@ -234,8 +234,7 @@
       throw new Error(`${missingGame(id, await refusedAtOpen())} Import it in the Review tab.`);
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
-    tabOnly = gameTabOnly(id);
-    if (!tabOnly) rememberReview(id);
+    if (!gameTabOnly(id)) rememberReview(id);
     kept = { id, text: stored.game.record, record: stored.record, partner: stored.game.partner };
     markBefore = stored.game.reviewed;
     own = ownSettings(stored.game); // a network the site no longer ships: the browser's

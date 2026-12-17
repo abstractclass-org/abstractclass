@@ -4,7 +4,8 @@
 // - A load of the page (reloadPage) mounts the page again in place (SiteFrame keys the page by pageMount). The page's
 //   own code ends as on a load: its onDestroy ends its engine's workers and its review, and the new mount starts fresh.
 // - A way to another page (openPage, assignPage, and a link that the router would leave to the browser, keepTab) goes
-//   through the router, which keeps the memory. The page left ends as above.
+//   through the router, which keeps the memory. The page left ends as above. A link to the same page with no `#`, which
+//   the browser would load, goes through the router, then mounts the page again.
 // While the memory holds nothing, each call is the browser's own load, as before the memory. The router's calls come
 // from SiteFrame (useRouter), so that a package that uses these needs no SvelteKit of its own.
 import { holdsTabOnly } from '@abstractclass/storage/db.ts';
@@ -17,7 +18,8 @@ export type Router = {
 let router: Router | null = null;
 /** SiteFrame gives the router, as it mounts. */
 export const useRouter = (r: Router) => void (router = r);
-const routed = () => holdsTabOnly() && !!router;
+/** The router, while the tab's memory holds a record and SiteFrame has given it, else null: the browser's own load. */
+const routed = () => (holdsTabOnly() ? router : null);
 
 let mount = $state(0);
 
@@ -34,35 +36,43 @@ const otherPage = (url: URL) => url.origin !== location.origin || url.pathname !
 
 /** Opens the address `url` in this page's place in the history, then loads it, as a reload of the new address does. */
 export async function openPage(url: string) {
-	if (!routed()) {
+	const r = routed();
+	if (!r) {
 		history.replaceState(null, '', url);
 		location.reload();
 		return;
 	}
 	const to = new URL(url, location.href);
-	if (otherPage(to)) return void (await router!.goto(to, { replace: true }));
-	await router!.replaceState(to, {});
+	if (otherPage(to)) return void (await r.goto(to, { replace: true }));
+	await r.replaceState(to, {});
 	mount++;
 }
 
 /** Goes to the address `url`, as location.assign does: through the router to another page while the tab's memory
  *  holds a record. A change of the `#` alone is the browser's own, which loads nothing. */
 export function assignPage(url: string) {
-	const to = new URL(url, location.href);
-	if (routed() && otherPage(to)) void router!.goto(to);
+	const to = new URL(url, location.href), r = routed();
+	if (r && otherPage(to)) void r.goto(to);
 	else location.assign(to);
 }
 
 /** A click on a link of the site that the router leaves to the browser (data-sveltekit-reload): while the tab's memory
- *  holds a record, the router takes a link to another page of the site. A link to a file of the site (a script, a
- *  feed), a link to another tab and a click with a key held stay the browser's. */
+ *  holds a record, the router takes each link that the browser would load. A link to another page opens it. A link to
+ *  this page with no `#` (such as `/review` on the review) mounts the page again, as its load did. A link to a place in
+ *  this page (`#`) loads nothing, so it stays the browser's. A link to a file of the site (a script, a feed), a link to
+ *  another tab and a click with a key held stay the browser's too. */
 export function keepTab(event: MouseEvent) {
 	if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	const link = (event.target as Element | null)?.closest?.('a[href][data-sveltekit-reload]');
-	if (!(link instanceof HTMLAnchorElement) || !routed()) return;
+	const r = routed();
+	if (!(link instanceof HTMLAnchorElement) || !r) return;
 	if (link.target || link.hasAttribute('download') || link.getAttribute('data-sveltekit-reload') === 'off') return;
 	const to = new URL(link.href);
-	if (to.origin !== location.origin || /\.[a-z0-9]+$/i.test(to.pathname) || !otherPage(to)) return;
+	if (to.origin !== location.origin || /\.[a-z0-9]+$/i.test(to.pathname)) return;
+	const samePage = !otherPage(to);
+	if (samePage && to.hash) return;
 	event.preventDefault();
-	void router!.goto(to);
+	// The page that the navigation reaches may mount again on its own (the review's otherGame): then once only
+	const at = mount;
+	void r.goto(to).then(() => { if (samePage && mount === at) mount++; });
 }

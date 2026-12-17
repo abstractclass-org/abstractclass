@@ -498,13 +498,15 @@ public repository and the history rewrites.
   is the browser's reload or load as before. In a tab that holds games, the router opens the address, and the page
   mounts again (`pageMount` in SiteFrame). The page's components end as on a reload, with their engine workers, and the
   new page starts fresh. The replaced loads, each with the reason that it keeps:
-  - the review page's load of another game in the address, and of a game that arrives again: the review starts fresh;
-  - the review page's "Review here": the review starts again with the game's lock held;
-  - the import page's review of a game (`openReview`) and Mistak's import page with a game in its link: a change of the
-    `#` alone loads nothing;
-  - the analysis page's import of a position or of an analysis file, and the editor's and the analysis page's links to
-    another page: the page reads its address at its start;
-  - a click on a link that the router leaves to the browser (`data-sveltekit-reload`), in a tab that holds games.
+  - The review page's load of another game in the address, and of a game that arrives again: the review starts fresh.
+  - The review page's "Review here": the review starts again with the game's lock held.
+  - The import page's review of a game (`openReview`) and Mistak's import page with a game in its link: a change of the
+    `#` alone loads nothing.
+  - The analysis page's import of a position or of an analysis file, the editor's and the analysis page's links to
+    another page, and Mistak's import of a game to the Analysis board: the page reads its address at its start.
+  - A click on a link that the router leaves to the browser (`data-sveltekit-reload`), in a tab that holds games:
+    Practice's engine workers end when the review opens. A link to the same page with no `#` (the Review tab's link on
+    a missing game's line) mounts the page again, as its load did.
 - **What a mount keeps that a reload clears:** the module state of the page. The analysis cache's results in memory
   (`memory`, `absent`, `movesIds`) are keyed by the search, the network, the position and the visits, and the engine is
   reproducible, so a kept result equals a fresh one. The engine client's compiled modules and checked networks
