@@ -3430,8 +3430,9 @@
        (a layout shift). The clamp is a step: the third line's height (1.375rem) where the board is --wrap-at wide or
        less (0.005 pixels, less than a layout unit, keeps the width of --wrap-at itself on that side), else none. The
        difference times 10,000 reaches one end of the clamp or the other, except within 0.0022 pixels of the step.
-       --wrap-at is in the font's digits (ch), as PlayerCard's widths are. A ch resolves in each element that takes
-       these sizes (the page and its columns), which keep the row's font and its size. */
+       --wrap-at is in the font's digits (ch), as PlayerCard's widths are. Each element that takes these sizes (the
+       page and its columns) resolves the ch in its own font. These elements have the same font and font size as the
+       row's box, where PlayerCard's widths resolve their ch. */
     --wrap-at: calc(8.5rem + 37.6ch);
     --strip-2: 3.3125rem;
     --tall-2: calc(100vh - var(--site-header) - var(--strip-2) - 2rem);

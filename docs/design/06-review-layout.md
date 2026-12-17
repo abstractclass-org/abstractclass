@@ -142,11 +142,12 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      8.5rem + 37.6ch with the bar, and 2.5rem + 37.6ch with the gauge, where the tags would meet. These widths are the
      row's own (container queries), set by a game's widest numbers (scores in the thousands) so that the bar keeps its
      6rem. Each tag holds 18.8ch and its padding ("6,026 points · 157 area" is 18.5ch, in the font's digits). The
-     widths are in ch so that they grow with the font, as the numbers do: 27.5rem with the bar in Windows' Segoe UI,
-     and 30.9rem in DejaVu Sans, Linux's common font, where the numbers are 18% wider. A
-     game keeps one form throughout, so the board does not change size as the scores grow. A tag's text in place of a
-     number (Tak's reserve, "30 stones, 1 capstone") is longer than the numbers that set these widths. It breaks after
-     its comma where the tag is narrower than the text, in each form of the row, and each number stays with its word.
+     widths are in ch so that they grow with the font, as the numbers do: 27.5rem with the bar and 21.5rem with the
+     gauge in Windows' Segoe UI, and 30.9rem and 24.9rem in DejaVu Sans, Linux's common font, where the numbers are 18%
+     wider. A game keeps one form throughout, so the board does not change size as the scores grow. A tag's text in
+     place of a number (Tak's reserve, "30 stones, 1 capstone") is longer than the numbers that set these widths. It
+     breaks after its comma where the tag is narrower than the text, in each form of the row, and each number stays with
+     its word.
      The row's height is measured, and the board and the side columns take it. Until it is measured, the page takes the
      height of the lines that the row will have (`--strip`): three where the board, with a row of two lines, is as
      wide as the narrow form's width or less, else two. So the board has its size in the first frame of the skeleton and

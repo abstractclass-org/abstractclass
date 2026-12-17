@@ -12,13 +12,14 @@
   // numbers, so that the cards are narrow and the bar between them long. The narrowest row takes three (the points, then
   // the second number). The row's container is `bar` with the win bar or the points' bar between the players, `gauge`
   // without. The review's layout sets the row's height before it measures it, from these widths and lines
-  // (ReviewView.svelte, --strip): change them together.
+  // (ReviewView.svelte, --wrap-at and --strip): change them together.
   //
   // The narrow form's widths hold two cards with a game's widest numbers on one line: Enclosure's "6,026 points ·
-  // 157 area", 18.5ch in the font's digits (149.8 pixels in Segoe UI, 176.45 in DejaVu Sans, abscls-hy5yu). Each card
-  // takes 18.8ch and its padding (0.75rem), and the row its gaps (1rem) and, with the bar, the bar's 6rem: 8.5rem +
-  // 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the gauge. In ch, the widths grow with the font's
-  // digits, as the numbers do. In rem, they held Segoe UI's numbers, and DejaVu Sans's ran past their cards.
+  // 157 area", 18.5ch, where 1ch is a digit's width in the row's font (149.8 pixels in Segoe UI, 176.45 in DejaVu
+  // Sans, abscls-hy5yu). Each card takes 18.8ch and its padding (0.75rem). The row adds its two gaps (0.5rem each)
+  // and, with the bar, the bar's 6rem: 8.5rem + 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the
+  // gauge (21.5rem in Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held
+  // Segoe UI's numbers, and DejaVu Sans's ran past their cards.
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_minmax(6rem,1fr)_auto]"];

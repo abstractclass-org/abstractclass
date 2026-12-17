@@ -14780,15 +14780,24 @@ abscls-hy5yu. In DejaVu Sans, Linux's common font, Hedge School's card "HedgeFun
   rem cannot follow the font's digits.
 - **The fix: the widths are in ch.** A card holds 18.8ch and its padding (the numbers are 18.5ch in both fonts). With
   the bar the width is 8.5rem + 37.6ch: the bar's 6rem, the two gaps, the two cards' padding and two cards. With the
-  gauge it is 2.5rem + 37.6ch. In Segoe UI the bar's width stays 27.5rem (440 pixels) and the gauge's goes from 340 to
-  344 pixels. In DejaVu Sans the bar's width is 495 pixels. `--wrap-at` in ReviewView, which sets the row's height
-  (`--strip`), takes the same widths, so the skeleton's row keeps the cards' height.
+  gauge it is 2.5rem + 37.6ch. In Segoe UI the bar's width is 440.03 pixels, against 27.5rem (440), and the gauge's
+  goes from 340 to 344 pixels. In DejaVu Sans the bar's width is 495 pixels and the gauge's 399. `--wrap-at` in
+  ReviewView, which sets the row's height (`--strip`), takes the same widths, so the skeleton's row keeps the cards'
+  height.
 - **The measure,** in headless Chromium, both fonts, at the layout sweep's sizes (360 to 1920 by 10, and 1024, at
   heights 700, 860 and 1000), on Hedge School's review, snapshot and practice game, Cyanotype's review and Analysis
   board, and Mistak's review, Analysis board and practice game. Before: 119 sizes with a card past its box, all in
-  DejaVu Sans on Hedge School's review and snapshot. After: none. In Segoe UI no card, row or board moved at any size.
-  In DejaVu Sans the cards go into their column form at rows of 440 to 494 pixels (widths 490 to 540 and some widths
-  from 800 to 1410, by page), and the board moves down by the row's second line there (22 pixels).
+  DejaVu Sans on Hedge School's review and snapshot. After: none. In Segoe UI no card, row or board moved at the
+  sweep's sizes. In DejaVu Sans the cards go into their column form at rows of 440 to 494 pixels (widths 490 to 540
+  and some widths from 800 to 1410, by page), and the board moves down by the row's third line there (22 pixels).
+- **The measure of each width, and of the gauge.** The measure above took the bar, at widths 10 pixels apart. A second
+  measure took Hedge School's review at its end, with the bar and with the gauge, both fonts, at the sweep's sizes and
+  at each width from 360 to 560 pixels. With the bar it gives the same bands. In Segoe UI, one width changes: at 487
+  pixels the row is 440 pixels wide, and the cards take their column form, where their numbers fit on one line. With
+  the gauge, before: a card past its box in DejaVu Sans at widths 409 to 445 and 820 to 840 (up to 20 pixels, 21 of
+  the sweep's sizes). After: none. In DejaVu Sans the cards go into their column form at rows of 340 to 398 pixels
+  (widths 409 to 467 and 820 to 870). In Segoe UI they do so at rows of 340 to 344 pixels (widths 409 to 413), where
+  their numbers fit on one line. At each of these widths, the board moves down 22 pixels and keeps its size.
 - **The card rule checks every card.** The layout sweep's rule checked only the cards with a text second (Tak's
   reserve, abscls-shfz.18.22). It now checks every `[data-player-card]` on the three sites. On dev's build in DejaVu
   Sans it fails the case "layout of the area map's note in a review snapshot" with the issue's card.
