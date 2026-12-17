@@ -26,7 +26,7 @@
   import { openReview } from "@abstractclass/import/openReview.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { heldGame, keepHelp } from "@abstractclass/analysis/games.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { keepChecked } from "#lib/game/import.ts";
   import { gamePartner } from "#lib/game/partners.ts";
@@ -124,6 +124,8 @@
       phase = { at: "failed", keeping: true, help: keepHelp(e),
                 message: `${SITE_NAME} could not import the game: ${errorSentence(e)}` };
       trackImportFailed("review", source, "rejected");
+      const held = heldGame(e); // a fault: the tab's memory holds the game
+      if (held) openReview(held);
     }
   }
   /** The Analysis board, by its own address in this page's place: the board counts the import, by the source that the

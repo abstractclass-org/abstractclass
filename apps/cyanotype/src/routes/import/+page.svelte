@@ -25,10 +25,11 @@
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
+  import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openReview } from "@abstractclass/import/openReview.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { heldGame, keepHelp } from "@abstractclass/analysis/games.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import type { Checked } from "#lib/game/check.ts";
   import { keepChecked } from "#lib/game/import.ts";
@@ -120,11 +121,14 @@
       phase = { at: "failed", keeping: true, help: keepHelp(e),
                 message: `${SITE_NAME} could not import the game: ${errorSentence(e)}` };
       trackImportFailed("review", source, "rejected");
+      const held = heldGame(e); // a fault: the tab's memory holds the game
+      if (held) openReview(held);
     }
   }
-  /** The Analysis board, by its own address: the board counts the import, by the source that the address names. */
+  /** The Analysis board, by its own address: the board counts the import, by the source that the address names. A tab
+   *  that holds games that the browser did not keep keeps them (openPage). */
   const analyzeChosen = (sent: ImportHash, record: GameRecord, source: ImportSource) =>
-    location.replace(analysisAddress(sent, record.moves.length, source));
+    void openPage(analysisAddress(sent, record.moves.length, source));
   // What each choice does, in strict Simplified Technical English: the player follows it.
   const REVIEW_TEXT = `The engine examines all the moves of the game. It gives a quality label to each move. ${SITE_NAME} `
     + "keeps the game in this browser.";

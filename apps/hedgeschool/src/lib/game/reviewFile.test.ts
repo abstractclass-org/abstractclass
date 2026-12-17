@@ -14,6 +14,7 @@ import type { MoveCheck } from "./import.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { parseRecord } from "./record.ts";
 import { STORES, dbDelete, dbPutMany } from "@abstractclass/storage/db.ts";
+import { gameTabOnly, heldGame } from "@abstractclass/analysis/games.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
 const store = memoryDb(); // the import's store
@@ -236,15 +237,26 @@ test("a file's game of other rules or from a set-up start is refused in the revi
   assert.deepEqual(sizes(), before); // no game, no variations, no results
 });
 
-test("a browser that cannot keep the file's game says so, in the paste's words, and keeps nothing", async () => {
+test("a fault of the store says so, in the paste's words, and the tab holds the file's game with its review", async () => {
   const file = withBoth('[Blue "Blocked"]\n\n1. D10-G10 *'), before = sizes();
+  const keys = Object.values(STORES).map(name => new Set(store.rows(name).keys()));
   store.hold();
   const load = importWith(accepts, file);
   const puts = store.puts(STORES.games).length;
   while (store.puts(STORES.games).length === puts) await new Promise(resolve => setTimeout(resolve));
-  store.release(false); // the browser keeps nothing
-  await assert.rejects(load, { message: "This browser does not let the site keep games (a private window, or blocked site data)." });
-  assert.deepEqual(sizes(), before); // no game, no variations, no results
+  store.release(false); // the game's write fails: a fault, not a refusal
+  const e = await load.then(() => assert.fail("kept"), (x: unknown) => x);
+  assert.equal((e as Error).message, "This browser does not let the site keep games (a private window, or blocked site data).");
+  const id = heldGame(e)!;
+  assert.deepEqual(gameTabOnly(id), { why: "blocked", fault: true });
+  assert.equal(store.rows(STORES.games).size, before[Object.values(STORES).indexOf(STORES.games)]); // the store has no game
+  assert.deepEqual((await loadGame(id))!.record.moves, ["D10-G10"]); // the tab's memory has it, for its review
+  // The next tests' store: without this game's rows
+  for (const [i, name] of Object.values(STORES).entries())
+    for (const key of [...store.rows(name).keys()]) if (!keys[i].has(key)) await dbDelete(name, String(key));
+  await dbDelete(STORES.games, id);
+  assert.equal(gameTabOnly(id), null);
+  assert.deepEqual(sizes(), before);
 });
 
 test("a game from a set-up start exports its results, keyed by its start, and its file reads back with them", async () => {

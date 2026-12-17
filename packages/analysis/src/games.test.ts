@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, keepHelp, markReviewed, setGameSettings, tabOnlyLines, type StoredGame }
-  from "./games.ts";
+import { NotKept, gameStore, gameTabOnly, heldGame, keepHelp, keepThen, markReviewed, setGameSettings, tabOnlyLines,
+         type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -31,16 +31,18 @@ test("a game that a full store refuses: the tab holds it, keepGame gives its id,
   db.full();
   try {
     assert.equal(await store.keepGame("f u l l", { moves: ["f", "u", "l", "l"] }), "w-full");
-    assert.equal(gameTabOnly("w-full"), "full");
+    assert.deepEqual(gameTabOnly("w-full"), { why: "full", fault: false });
     assert.equal(gameTabOnly("w-kept"), null);
     assert.deepEqual(await store.saveGame("f u l l", { moves: ["f", "u", "l", "l"] }), { id: "w-full", kept: true });
     // A game kept already needs no write
     assert.equal(await store.keepGame("k e p t", { moves: ["k", "e", "p", "t"] }), "w-kept");
-    assert.deepEqual(tabOnlyLines("full"), {
+    const { line, help, why, until } = tabOnlyLines("full");
+    assert.deepEqual({ line, help }, {
       line: "This browser's storage for the site is full. You can review this game until you close this tab or load the "
         + "page again.",
       help: "To keep your games, make space on this device, or delete the data of other sites in the browser's settings.",
     });
+    assert.equal(`${why} ${until}`, line); // a fault's page shows them apart: why as its error, then until when
     assert.match(tabOnlyLines("full", true).line, /You can review your last game until/);
   } finally { db.full(false); }
   assert.equal(db.rows(STORES.games).has("w-full"), false); // the store itself holds nothing of it
@@ -51,7 +53,8 @@ test("a game that a full store refuses: the tab holds it, keepGame gives its id,
   assert.equal(gameTabOnly("w-full"), null);
 });
 
-test("a write that fails for another reason than space: keepGame throws why, in the import's words", async () => {
+test("a write that fails for another reason than space: keepGame throws why, in the import's words, and the tab holds "
+     + "the game", async () => {
   db.hold();
   const failed = store.keepGame("f a u l t", { moves: ["f", "a", "u", "l", "t"] }).catch((e: unknown) => e);
   while (!db.puts(STORES.games).includes("w-fault")) await new Promise(step => setTimeout(step));
@@ -61,7 +64,18 @@ test("a write that fails for another reason than space: keepGame throws why, in 
   assert.equal(e.message, "This browser does not let the site keep games (a private window, or blocked site data).");
   assert.equal(keepHelp(e), "Open this site in a window that is not private. Make sure that the browser's settings let the "
     + "site keep data. Then try again.");
+  // The tab's memory holds the game, as after a refusal, and the error names it
+  assert.equal(heldGame(e), "w-fault");
+  assert.deepEqual(gameTabOnly("w-fault"), { why: "blocked", fault: true });
+  assert.equal((await store.loadGame("w-fault"))?.game.record, "f a u l t");
+  // What a way in keeps with the game goes on for the held game, then the fault is thrown
+  let rest: string | null = null;
+  const after = await keepThen(async () => { throw e; }, async id => { rest = id; }).catch((x: unknown) => x);
+  assert.equal(rest, "w-fault");
+  assert.equal(after, e);
+  await store.deleteGame("w-fault");
   assert.equal(gameTabOnly("w-fault"), null);
+  assert.equal(heldGame(new Error("Move 2 is illegal.")), null);
   // A record that the rules refuse is no store's failure: its page keeps its own next line
   assert.equal(keepHelp(new Error("Move 2 is illegal.")), null);
 });

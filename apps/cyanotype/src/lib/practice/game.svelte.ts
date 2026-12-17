@@ -12,8 +12,8 @@
 // "A set-up start's view"). A board editor's set-up start goes to the bot as its own position
 // (`blueprints-set-position`), and its moves after it as `play`. The moves brought are the game's start: a takeback
 // stops at them. The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts).
-// A game that the browser refuses to keep has its review in this tab, and a game that a fault keeps out of the player's
-// games offers no review: the page says why (the practice's saveWith).
+// A game that the browser refuses to keep has its review in this tab. A game that a fault keeps out of the player's
+// games has its review in this tab too, and the page says why (the practice's saveWith).
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { refusal } from "@abstractclass/practice/bot.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";
@@ -130,7 +130,7 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
   }
 
   /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id, or
-   *  null when the browser did not keep it: the page then offers no review, and says why. */
+   *  null when nothing holds it: the page then offers no review. The page says why the browser did not keep it. */
   private async save(): Promise<string | null> {
     const text = this.record();
     return this.saveWith(() => keepGame(text, parseRecord(text)));

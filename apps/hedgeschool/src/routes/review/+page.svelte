@@ -86,7 +86,7 @@
   const siteLink = $derived(kept && gamePage(kept.record.tags));
   const moveCount = $derived(kept?.record.moves.length ?? 0);
   let error = $state("");
-  // Why the browser refused to keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
+  // Why the browser did not keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
   const tabOnly = $derived(kept && gameTabOnly(kept.id));
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree (the analysis's tree.ts)
   const engine = $state(loadEngine());

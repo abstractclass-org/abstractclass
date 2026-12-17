@@ -3,15 +3,19 @@
 // end by Resign offers "Review the game", with the line that says that this tab alone holds the game. The settings card
 // after "New game" says it of the last game, until the next game. A game that Abort ends is in Your games, and the card
 // says it with the line. "Review the game" opens the review with no load of the page: Practice's engine workers end,
-// and the review shows the game with its labels. Mistak's Practice has the same cases (mistak-practice.spec.ts). The
+// and the review shows the game with its labels. A fault of the store (not-kept.ts, faultWrites) keeps the game in the
+// tab's memory too: the game's end and the card say the fault as before, then until when the player can review the
+// game, and "Review the game" opens its review with the fault's line. No store_refused goes for a fault, which is no
+// refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The
 // bot runs on the CPU at 1 visit, and plays first. The review runs on the CPU at Lite, with one worker. The cases skip
 // when a preview has no practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts
 // --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { NOT_KEPT, STORE_FAILURES, expectTabOnly, expectTabReview, expectWorkersEnd, failAfterLoad, failBeforeLoad }
-  from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, expectWorkersEnd,
+         failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY }
   from "../../cyanotype/src/lib/site.ts";
@@ -98,5 +102,50 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
         expect(errors).toEqual([]);
       });
     }
+
+    test.describe("a fault of the store", () => {
+      lookLikeAVisitor();
+      test("the game's end says the fault as before, and offers its review, which this tab alone holds",
+           async ({ page, context }) => {
+        test.setTimeout(300_000);
+        const errors: string[] = [];
+        page.on("pageerror", e => errors.push(String(e)));
+        const sent = await answerPostHog(context);
+        await keepBeacons(context);
+        await context.route("**/api/practice-games", r => r.fulfill({ status: 201, contentType: "application/json",
+                                                                      body: "{}" }));
+        await declineGames(context);
+        await keepBefore(page, CONSENT_KEY, { games: "denied" });
+        const network = await practiceNetwork(page, base());
+        await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off", workers: 1 });
+        await keepBefore(page, choicesKey, { bot: { network, visits: 1, variety: "low" }, side: "red", name: "" });
+        await faultWrites(page);
+        await page.goto(new URL("/practice", base()).href);
+        const red = page.getByRole("button", { name: "Play as Red" });
+        const turn = page.getByRole("status").filter({ hasText: /Your turn:/ });
+        const play = async () => {
+          await expect(red).toBeEnabled({ timeout: 120_000 });
+          await red.click();
+          await expect(turn).toBeVisible({ timeout: 120_000 });
+        };
+        await play();
+        // Resign: the fault's line and its help, then until when, and the game's review
+        await end(page, "Resign");
+        await expect(page.getByRole("status").filter({ hasText: /You resigned/ })).toBeVisible();
+        await expectFaultEnd(page);
+        const review = page.getByRole("link", { name: "Review the game" });
+        await expect(review).toBeVisible();
+        // The card for a new game says it of the last game
+        await page.getByRole("button", { name: "New game" }).click();
+        await expectFaultEnd(page);
+        await play();
+        await end(page, "Resign");
+        await review.click();
+        await expectFaultReview(page);
+        const all = await withBeacons(page, sent);
+        expect(named(all, "store_refused")).toEqual([]); // a fault is no refusal
+        expect(errors).toEqual([]);
+      });
+    });
   });
 }

@@ -19,7 +19,10 @@ come first, and the look. The site is static, and the engine runs in the visitor
    with them, until the tab closes or the page loads again (`@abstractclass/storage`, `db.ts`). The site says so where
    such a game shows, with how to keep games. A store that opens keeps all that it holds: the site deletes nothing in it
    and moves nothing out of it. No store holds the engine's network files for the tab. A write that fails for another
-   reason (a fault of the store) keeps nothing in the tab, and the page says that the browser did not keep the game.
+   reason (a fault of the store) keeps the game in the tab too, so that the player can still review it. The page says
+   the fault as an error, with the line that helps, as before, and then until when the tab holds the game. A fault
+   sends no `store_refused`: it is no refusal. A value that the browser cannot copy keeps nothing: the fault is in
+   the code, and the console shows it.
 2. **Explanations from templates over engine facts.** The guided review writes short sentences built only from
    checked facts: labels, points lost, the better edge, its line, and tags. No free-form text from a language model.
 3. **Desktop first, phone usable.** The design aims at a wide screen. On a phone the columns stack, and reading a

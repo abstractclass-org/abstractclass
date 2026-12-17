@@ -18,7 +18,7 @@ test("blocked storage: a write says so, and the tab's memory holds it for this v
   assert.equal(await dbKeep(STORES.games, "a", { moves: ["x"] }), "blocked");
   assert.equal(await dbPut(STORES.games, "b", 2), false);
   assert.deepEqual(await dbGet(STORES.games, "a"), { moves: ["x"] });
-  assert.equal(tabOnly(STORES.games, "a"), "blocked");
+  assert.deepEqual(tabOnly(STORES.games, "a"), { why: "blocked", fault: false });
   assert.equal(tabOnly(STORES.games, "none"), null);
   assert.equal(holdsTabOnly(), true);
   assert.deepEqual(await dbEntries(STORES.games), [["a", { moves: ["x"] }], ["b", 2]]);

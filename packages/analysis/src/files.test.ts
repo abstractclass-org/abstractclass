@@ -164,7 +164,7 @@ test("the Review tab opens an analysis file on the board and a review file in it
   const kind = (text: string) => fileKind(text, "test-review", "test-analysis");
   /** What each step did, in its order. */
   const done: string[] = [];
-  const load = (data: unknown, fail?: "open" | "go" | "review" | "full") =>
+  const load = (data: unknown, fail?: "open" | "go" | "review" | "full" | "fault") =>
     loadReviewTabFile(new Blob([JSON.stringify(data)]), "Test", kind, {
       open: async text => {
         if (fail === "open") throw new Error("the file has no board");
@@ -177,9 +177,11 @@ test("the Review tab opens an analysis file on the board and a review file in it
       review: async () => {
         if (fail === "review") throw new Error("This is not a Test review file.");
         if (fail === "full") throw new NotKept("full");
+        if (fail === "fault") throw new NotKept("blocked", "g-held"); // a fault: the tab's memory holds the game
         done.push("review");
       },
       failed: source => { done.push(`failed ${source}`); },
+      held: id => { done.push(`held ${id}`); },
     });
   assert.equal(await load({ format: "test-analysis" }), null);
   assert.equal(await load({ format: "test-analysis", cancel: true }), null);
@@ -199,6 +201,14 @@ test("the Review tab opens an analysis file on the board and a review file in it
                      help: "Make space on this device, or delete the data of other sites in the browser's settings. "
                        + "Then try again." });
   assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file", "failed review_file"]);
+  done.length = 0;
+  // A fault of the store: the problem and its event as before, then the review of the game that the tab holds
+  assert.deepEqual(await load({ format: "test-review" }, "fault"),
+                   { text: "Test could not load this file: This browser does not let the site keep games (a private "
+                       + "window, or blocked site data).",
+                     help: "Open this site in a window that is not private. Make sure that the browser's settings let "
+                       + "the site keep data. Then try again." });
+  assert.deepEqual(done, ["failed review_file", "held g-held"]);
 });
 
 /** A file that the browser cannot read: one deleted or moved after the player chose it. */
@@ -215,7 +225,8 @@ test("a file that the browser cannot read gives the board's notice and the tab's
                "The Analysis board cannot load this file: the browser cannot read it. Load the file again.");
   const failed: string[] = [];
   assert.deepEqual(await loadReviewTabFile(unreadable(), "Test", kind,
-                                           { open: never, go: never, review: never, failed: s => { failed.push(s); } }),
+                                           { open: never, go: never, review: never, failed: s => { failed.push(s); },
+                                             held: never }),
                    { text: "Test could not load this file: the browser cannot read it. Load the file again.", help: null });
   // The tab does not know the file's kind: it counts it as every file that is not an analysis file
   assert.deepEqual(failed, ["review_file"]);

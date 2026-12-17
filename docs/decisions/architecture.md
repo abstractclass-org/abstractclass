@@ -524,3 +524,32 @@ public repository and the history rewrites.
   that refuses fail, and the 35 cases of a fault (`corner-card.spec.ts`) pass. On the branch, all of them pass.
 - **Measurement:** the event `store_refused` (design 17), with `store_failure` (blocked or full), counts the browsers
   that cannot keep data.
+
+### A fault of the store keeps the game in its tab too (2026-12-17)
+
+- **What:** a write that fails for another reason than a refusal (`UnknownError`, a constraint, any other) keeps the
+  value in the tab's memory too, so the game's review opens. Before, the game ended at its error, with no review, on
+  every path: Practice's end, an import, a shared link, a review file and a partner's review.
+- **The fault stays reported as before.** Each path keeps its error line (`NotKept`, with `keepHelp`) and its event:
+  `import_failed` or `load_failed` with `rejected` or `file`, once. Then the held game's review opens (`heldGame`).
+  Practice sends no event for a fault, as before. A fault sends no `store_refused`: it is no refusal. The site sends no
+  error report to PostHog for a storage fault, before or now (`capture_console_errors` is off).
+- **What the player sees:** at Practice's end and on the card, in this order: the buttons, the fault's error line
+  ("Your last game is not in Your games." with the reason) and its help line, and then the line that says until when
+  the player can review the game. On the review of such a game: the reason as an error, then until when the tab holds
+  the game, with how to keep games.
+- **An import keeps its event and its line.** `keepGame` throws `NotKept` with the held game's id, and each failure
+  path reads it. The success event in place of the failure's would hide the fault from the funnel.
+- **`keepThen`:** an import's later writes (the variations, the settings, the review's results) run for the held game
+  before the fault goes on, so its review opens whole. A partner's save page (`setGamePartner`) comes after the import
+  and is skipped on a fault.
+- **A value that the browser cannot copy keeps nothing:** a `DataCloneError` is a fault in the code. The memory cannot
+  copy the value either, so the page keeps the error and the console shows it once.
+- **The Analysis board's way in keeps the tab's games:** the arrival step and Cyanotype's import page open the board
+  with `openPage`, which takes the import page's place in the history as `location.replace` did. In a tab that holds
+  games, the router opens it, and Back shows the tab's game.
+- **Back to a game's review through the router:** the review's `#game=` comes from `location.assign`, which makes an
+  entry of the history with no state. SvelteKit reads Back to such an entry as a change of the `#` alone: the address
+  changed, and the Analysis board stayed. While the tab holds a record, each such entry now gets the router's state
+  as its `hashchange` comes (`keepEntries`, `packages/site/src/tabPage.svelte.ts`), so Back opens the review. Back
+  between two games of the review stays the review's own `hashchange`.

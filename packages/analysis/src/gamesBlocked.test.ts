@@ -12,10 +12,11 @@ test("blocked storage: keepGame gives the game's id, the game opens from the tab
   const store = gameStore<{ moves: string[] }>({ parse: text => ({ moves: text.split(" ") }),
                                                  id: r => r.moves.join(""), start: () => null, lastReviewKey: "words" });
   assert.equal(await store.keepGame("a b", { moves: ["a", "b"] }), "ab");
-  assert.equal(gameTabOnly("ab"), "blocked");
+  assert.deepEqual(gameTabOnly("ab"), { why: "blocked", fault: false });
   assert.deepEqual((await store.loadGame("ab"))?.record, { moves: ["a", "b"] });
   assert.deepEqual((await store.listGames()).map(g => g.game.id), ["ab"]);
-  assert.deepEqual(tabOnlyLines("blocked"), {
+  const { line, help } = tabOnlyLines("blocked");
+  assert.deepEqual({ line, help }, {
     line: "This browser does not let the site keep games (a private window, or blocked site data). You can review this "
       + "game until you close this tab or load the page again.",
     help: "To keep your games, open this site in a window that is not private. Make sure that the browser's settings let "

@@ -163,9 +163,11 @@ How strong each setting plays against people is not measured yet.
     game (blocked site data, or a full store), this tab holds it ([design 04](04-product-shape.md), item 1). The
     game's end offers its review as for any game, and its review opens with no load of the page. The game's end, and
     the card until the next game (after Abort and after a game set aside too), say that the player can review the game
-    until the tab closes or the page loads again, with the reason and how to keep games. A game that a fault of the
-    store keeps out of Your games (a write that fails for another reason than space) has no review: the page says
-    why, with the line that helps (`keepHelp`).
+    until the tab closes or the page loads again, with the reason and how to keep games. A fault of the store (a
+    write that fails for another reason than space) keeps the game in this tab too, and its review opens. The game's
+    end and the card show, in this order: the buttons, the fault's error line with the line that helps (`keepHelp`),
+    and then the line that says until when the player can review the game. The review of such a game shows the
+    fault as an error, then until when the tab holds it.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the
@@ -479,16 +481,16 @@ How strong each setting plays against people is not measured yet.
   first that this tab alone holds the last game, when it does (`TabOnlyLine.svelte`, from `@abstractclass/review`).
   `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and the settings that
   Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a game's end, and the
-  line of a game that this tab alone holds, or that the browser did not keep. `NotKeptLine.svelte`: the line of a fault,
-  which both show. Each site's game keeps its end in Your games through the practice's game (`saveWith`, with the
-  site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this tab alone holds it,
-  `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next game (`tabOnly`,
-  `notKept`), and a game set aside tells it too. The links of the game's end load the next page in a browser that
-  keeps the site's data. In a tab that holds games alone, the router opens them, so that the tab keeps them
+  line of a game that this tab alone holds, after a refusal or a fault. `NotKeptLine.svelte`: the error line of a fault,
+  which both show above the tab's line. Each site's game keeps its end in Your games through the practice's game
+  (`saveWith`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
+  tab alone holds it, `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next
+  game (`tabOnly`, `notKept`), and a game set aside tells it too. The links of the game's end load the next page in a
+  browser that keeps the site's data. In a tab that holds games alone, the router opens them, so that the tab keeps them
   (`@abstractclass/site/tabPage.svelte.ts`). Practice's own end (`onDestroy`) ends its rules worker and its bot, as a
-  load of the page did. The frame and the move list go to one column by
-  the review's query (`ONE_COLUMN`, the `one-column-layout` variant in `packages/review/src/review.css`).
-  `ReplaceGame.svelte`: the question when a start comes while a game is in progress, with each site's words.
+  load of the page did. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
+  `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start
+  comes while a game is in progress, with each site's words.
 - **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
   board sizes or its own komi gives one object, `PracticeRules` (`practice.ts`): its sizes, and the komi's rule at a
   start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The site gives it to

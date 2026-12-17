@@ -38,11 +38,60 @@ export const blockStorage = (target: Page | BrowserContext) => target.addInitScr
 });
 
 /** A fault of the store, not a refusal: each write fails for another reason than space (UnknownError), in each page of
- *  `target` from its next load. The site keeps nothing in the tab's memory then, and the page says why the browser did
- *  not keep the game, with the line that helps (@abstractclass/analysis/games.ts, NotKept and keepHelp). */
+ *  `target` from its next load. The page says why the browser did not keep the game, with the line that helps
+ *  (@abstractclass/analysis/games.ts, NotKept and keepHelp), as a fault always did. The tab's memory holds the game,
+ *  and its review opens with the fault's line (expectFaultReview). */
 export const faultWrites = (target: Page | BrowserContext) => target.addInitScript(() => {
   IDBObjectStore.prototype.put = () => { throw new DOMException("fault", "UnknownError"); };
 });
+
+/** A fault in the code: each write gives a value that the browser cannot copy (DataCloneError), in each page of
+ *  `target` from its next load. Nothing holds the game, not even the tab's memory: the page says why the browser did not
+ *  keep it, with the line that helps, and opens no review. */
+export const uncopyableWrites = (target: Page | BrowserContext) => target.addInitScript(() => {
+  IDBObjectStore.prototype.put = () => { throw new DOMException("uncopyable", "DataCloneError"); };
+});
+
+/** What a page says of a game that the tab's memory holds after a fault (faultWrites): why the browser did not keep it,
+ *  as an error (TabOnlyLine.svelte), then until when the player can review it ("this game", or "your last game":
+ *  `last`), and how to keep games. */
+export const FAULT = {
+  why: NOT_KEPT.blocked.why,
+  until: (last = false) => `You can review ${last ? "your last game" : "this game"} until you close this tab or load `
+    + "the page again.",
+  keep: NOT_KEPT.blocked.keep,
+  /** Practice's line of its last game after a fault (NotKeptLine.svelte), and its help (games.ts, keepHelp). */
+  practice: `Your last game is not in Your games. ${NOT_KEPT.blocked.why}`,
+  help: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep data. "
+    + "Then try again.",
+};
+
+/** The review of a game that the tab's memory holds after a fault is open: its address names the game, the fault's
+ *  line comes first, as the one error on the page, then the line that says until when, and how to keep games. Answers
+ *  the game's id. */
+export async function expectFaultReview(page: Page): Promise<string> {
+  await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
+  const line = page.locator("[data-tab-only][data-fault]");
+  await expect(line.getByRole("alert")).toHaveText(FAULT.why, { timeout: 60_000 });
+  await expect(line.getByRole("status")).toHaveText(`${FAULT.until()} ${FAULT.keep}`);
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  return new URL(page.url()).hash.slice("#game=".length);
+}
+
+/** Practice's lines of its last game after a fault, at the game's end and on the settings card: the fault's line
+ *  (NotKeptLine) and its help, then the line that says until when the player can review it (TabOnlyLine, `told`),
+ *  in the words of the last game, as the fault's line says it. */
+export async function expectFaultEnd(page: Page) {
+  const fault = page.getByRole("alert").filter({ hasText: FAULT.practice });
+  await expect(fault).toHaveText(FAULT.practice, { timeout: 60_000 });
+  await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
+  const until = page.locator("[data-tab-only]");
+  await expect(until).toHaveText(FAULT.until(true));
+  await expect(until).toHaveAttribute("role", "status");
+  // The fault's line, then until when
+  const [a, b] = [await fault.boundingBox(), await until.boundingBox()];
+  expect(a!.y).toBeLessThan(b!.y);
+}
 
 /** A full store: the quota of the origin of the page's address is used up, so that Chromium
  *  itself refuses each write (its transaction aborts with QuotaExceededError). It sets the quota of the browser context

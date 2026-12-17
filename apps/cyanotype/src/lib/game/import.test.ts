@@ -81,7 +81,7 @@ test("keepChecked keeps a record with the answer of the import page's check, and
     held = await keepChecked(other, parseRecord(other), { problem: null, captures: [null, null, null] });
   } finally { db.full(false); }
   assert.equal(db.rows(STORES.games).size, 1);
-  assert.equal(gameTabOnly(held), "full");
+  assert.deepEqual(gameTabOnly(held), { why: "full", fault: false });
   assert.equal((await loadGame(held))!.record.moves.length, 3);
   assert.equal((await listGames()).length, 2);
   await dbDelete(STORES.games, held);

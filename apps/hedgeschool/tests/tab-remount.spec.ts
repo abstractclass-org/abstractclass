@@ -7,17 +7,23 @@
 // with one worker), and Cyanotype's review takes minutes on the CPU (cyanotype-review.ts, LIVE_WAIT). The
 // Review tab with no game between them mounts the page again too. On Cyanotype and Mistak, a missing game's line
 // links to the Review tab (`/review`, with no `#`), which the browser would load: the page mounts again, and the tab
-// keeps its games. The review runs on the CPU at Lite, with one worker. Run: npx playwright test
+// keeps its games. A tool's game that goes to the Analysis board, from Hedge School's arrival and from Cyanotype's
+// import page, keeps the tab's games too: the board opens in the import page's place in the history, as the browser's
+// load of its address did, and Back shows the tab's game. No page of a site links to the import page: the case adds
+// a link of the site to the page (data-sveltekit-reload), as the bookmarklet's address in this tab, which the router
+// takes as it takes the site's own links. The review runs on the CPU at Lite, with one worker. Run: npx playwright test
 // tests/tab-remount.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
 import { fileInput } from "./review-file.ts";
 import { blockStorage, expectTabReview, expectWorkersEnd } from "./not-kept.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { CYANOTYPE, LITE, noReview, openReviewTab, testRecord } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, openReviewTab, testRecord, toolLink } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, keepEngineAt, reviewTab } from "./mistak-review.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
-import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { BOARD_AT_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { BOARD_AT_KEY as CYANOTYPE_BOARD_AT_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
+  from "../../cyanotype/src/lib/site.ts";
+import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
 
 /** The review's engine settings: the CPU at Lite, with one worker. */
 const CPU_LITE = { on: true, review: "lite", gpu: "off", workers: 1 } as const;
@@ -109,5 +115,73 @@ for (const { site, start, tab, label, games, missingLink } of SITES) {
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
     await page.evaluate(id => { location.hash = `#game=${id}`; }, a);
     await expectTabReview(page, "blocked");
+  });
+}
+
+/** Each site's tool game at its first move: the import page's address, the board's key for its position, and the
+ *  position. */
+const MEAF = '[Blue "Ann"]\n[Red "Bo"]\n\n1. D10-E13 2. Q10-R8 O11-Q10 *\n';
+const TOOL_GAMES: Record<string, () => { address: string; key: string; at: string }> = {
+  "Hedge School": () => ({
+    address: "/import#" + new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", at: "1", record: MEAF }),
+    key: BOARD_AT_KEY,
+    at: "D10-E13",
+  }),
+  Cyanotype: () => {
+    const url = new URL(toolLink({ at: 1 }));
+    return { address: url.pathname + url.hash, key: CYANOTYPE_BOARD_AT_KEY,
+             at: parseCyanotype(new URLSearchParams(url.hash.slice(1)).get("record")!).moves.slice(0, 1).join(" ") };
+  },
+};
+
+for (const { site, start, tab, label, games } of SITES.filter(s => s.site in TOOL_GAMES)) {
+  test(`${site}: a tool's game on the Analysis board keeps the tab's games, and Back shows the tab's game`,
+       async ({ page }) => {
+    test.setTimeout(240_000);
+    test.skip(site === "Cyanotype" && !CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+    const skip = await start(page);
+    test.skip(!!skip, skip);
+    await blockStorage(page);
+    await tab(page);
+    await page.getByLabel(label, { exact: true }).fill(games[0]);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    const a = await expectTabReview(page, "blocked");
+    // The tool's game, by a link of the site: the router opens the import page, and the tab keeps A
+    const tool = TOOL_GAMES[site]();
+    await page.evaluate(address => {
+      const link = Object.assign(document.createElement("a"), { href: address, textContent: "The tool's game" });
+      link.setAttribute("data-sveltekit-reload", "");
+      document.body.append(link);
+    }, tool.address);
+    await page.getByRole("link", { name: "The tool's game" }).click();
+    await expect(page).toHaveURL(url => url.pathname === "/import", { timeout: 60_000 });
+    await page.getByRole("button", { name: "Analyze on the board" }).click({ timeout: 120_000 });
+    await page.waitForURL(url => url.pathname === "/analysis" && !url.hash, { timeout: 60_000 });
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), tool.key), { timeout: 120_000 }).toBe(tool.at);
+    // The board took the import page's place: Back shows A, from the tab's memory
+    await page.goBack();
+    await expect(page).toHaveURL(url => url.pathname === "/review" && url.hash === `#game=${a}`, { timeout: 60_000 });
+    expect(await expectTabReview(page, "blocked")).toBe(a);
+  });
+}
+
+// The review's `#game=` comes from location.assign, which makes an entry of the history with no state. The router
+// read Back to it as a change of the `#` alone, so the address changed and the other page stayed. The entry gets the
+// router's state (tabPage.svelte.ts, keepEntries): Back from a page that a link of the header opened shows A's review.
+for (const { site, start, tab, label, games } of SITES) {
+  test(`${site}: Back from a page that a link of the header opened shows the tab's game`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const skip = await start(page);
+    test.skip(!!skip, skip);
+    await blockStorage(page);
+    await tab(page);
+    await page.getByLabel(label, { exact: true }).fill(games[0]);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    const a = await expectTabReview(page, "blocked");
+    await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === "/about", { timeout: 60_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(url => url.pathname === "/review" && url.hash === `#game=${a}`, { timeout: 60_000 });
+    expect(await expectTabReview(page, "blocked")).toBe(a);
   });
 }

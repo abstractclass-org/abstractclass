@@ -7,8 +7,10 @@
 // site's import keeps a game here (keepGame). When the browser refuses its store, the tab's memory holds the game
 // (db.ts): the game opens and its review works until the tab closes, and each page that shows it says so (gameTabOnly,
 // tabOnlyLines). A game that the browser does not keep for another reason, a fault, throws why (NotKept), in the same
-// words on each site, so that its page can show the line that helps (keepHelp).
-import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreFailure } from "@abstractclass/storage/db.ts";
+// words on each site, so that its page can show the line that helps (keepHelp) and report the failure as before. The
+// tab's memory holds that game too (NotKept's `held`), and its page then opens its review.
+import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreFailure,
+         type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { modelOf, moduleOf, searchModules, type Manifest } from "@abstractclass/engine/client.ts";
@@ -41,18 +43,18 @@ const KEEP_GAMES: Record<StoreFailure, string> = {
   full: "To keep your games, make space on this device, or delete the data of other sites in the browser's settings.",
 };
 
-/** Why the game `id` is in this tab alone, when the browser refused to keep it (db.ts, tabOnly), else null. */
-export const gameTabOnly = (id: string): StoreFailure | null => tabOnly(STORES.games, id);
+/** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
+ *  else null. */
+export const gameTabOnly = (id: string): TabOnly | null => tabOnly(STORES.games, id);
 
-/** What a page says of a game in this tab alone, for the refusal `why`: the line (why, then until when the player can
- *  review it), and the line that tells how to keep games. `last`: the practice card's words, of the last game. The
- *  review, the practice game's end and the practice card show them (@abstractclass/review/TabOnlyLine.svelte). Text
- *  that a player follows: strict Simplified Technical English. */
-export const tabOnlyLines = (why: StoreFailure, last = false) => ({
-  line: `${NOT_KEPT[why].why} You can review ${last ? "your last game" : "this game"} until you close this tab or load `
-    + "the page again.",
-  help: KEEP_GAMES[why],
-});
+/** What a page says of a game in this tab alone, for the failure `why`: why the browser did not keep it, until when the
+ *  player can review it, and how to keep games. `line` is the first two. `last`: the practice card's words, of the last
+ *  game. The review, the practice game's end and the practice card show them
+ *  (@abstractclass/review/TabOnlyLine.svelte). Text that a player follows: strict Simplified Technical English. */
+export function tabOnlyLines(why: StoreFailure, last = false) {
+  const until = `You can review ${last ? "your last game" : "this game"} until you close this tab or load the page again.`;
+  return { why: NOT_KEPT[why].why, until, line: `${NOT_KEPT[why].why} ${until}`, help: KEEP_GAMES[why] };
+}
 
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the store did not open in this visit
  *  (db.ts, refusedAtOpen), when it did not: a game that the tab's memory held before the page loaded again is gone, and
@@ -60,15 +62,22 @@ export const tabOnlyLines = (why: StoreFailure, last = false) => ({
 export const missingGame = (id: string, refused: StoreFailure | null) => `This browser has no game ${id}.`
   + (refused ? ` ${NOT_KEPT[refused].why} The site keeps a game only until you close its tab or load the page again.` : "");
 
-/** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. */
+/** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. `held`: the
+ *  game's id when the tab's memory holds it after a fault (gameTabOnly), so that its page can open its review, else
+ *  null. */
 export class NotKept extends Error {
   readonly storeFailure: StoreFailure;
-  constructor(storeFailure: StoreFailure) {
+  readonly held: string | null;
+  constructor(storeFailure: StoreFailure, held: string | null = null) {
     super(NOT_KEPT[storeFailure].why);
     this.storeFailure = storeFailure;
+    this.held = held;
     this.name = "NotKept";
   }
 }
+
+/** The id of the game that the tab's memory holds after the error `e` (NotKept's `held`), else null. */
+export const heldGame = (e: unknown): string | null => (e instanceof NotKept ? e.held : null);
 
 /** The line that helps after the error `e`, when it is a NotKept error, else null (the record was refused, or another
  *  step failed): the page then shows its own next line. */
@@ -235,12 +244,15 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     },
 
     /** Keeps an imported game, as saveGame does. Returns its id, also when the browser refused the game and the tab's
-     *  memory holds it (gameTabOnly). Throws a NotKept error that says why the browser did not keep it after a fault:
-     *  each site's import (game/import.ts) keeps its games here. */
+     *  memory holds it (gameTabOnly). Throws a NotKept error that says why the browser did not keep it after a fault,
+     *  with the game's id when the tab's memory holds it (`held`): each site's import (game/import.ts) keeps its games
+     *  here. */
     async keepGame(text: string, record: R): Promise<string> {
       const { id, failure } = await save(text, record);
-      if (failure && !gameTabOnly(id)) throw new NotKept(failure);
-      return id;
+      if (!failure) return id;
+      const tab = gameTabOnly(id);
+      if (tab && !tab.fault) return id;
+      throw new NotKept(failure, tab && id);
     },
 
     /** A stored game, as readGames reads it: its record read and its start (ReadGame). Throws on a record that does
@@ -275,10 +287,28 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
  *  network). The review is not in the link: the review page searches again. Returns the game's id. */
 export async function keepShare(shared: SharedReview, network: string | null,
                                 keep: () => Promise<string>): Promise<string> {
-  const id = await keep();
-  if (shared.branches.length)
-    await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
-                                                   { version: 2, nodes: shared.branches }));
-  if (network) await setGameSettings(id, { network, visits: shared.visits });
-  return id;
+  return keepThen(keep, async id => {
+    if (shared.branches.length)
+      await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
+                                                     { version: 2, nodes: shared.branches }));
+    if (network) await setGameSettings(id, { network, visits: shared.visits });
+    return id;
+  });
+}
+
+/** Keeps a game by `keep` (a site's keepGame), then runs `rest` with its id: what a way in keeps with the game. After
+ *  a fault whose game the tab's memory holds (NotKept's `held`), `rest` runs for that game too, and the fault is
+ *  thrown after it, so that the page says it and opens the game's review whole. */
+export async function keepThen<T>(keep: () => Promise<string>, rest: (id: string) => Promise<T>): Promise<T> {
+  let fault: NotKept | null = null, id: string;
+  try {
+    id = await keep();
+  } catch (e) {
+    if (!(e instanceof NotKept && e.held)) throw e;
+    fault = e;
+    id = e.held;
+  }
+  const result = await rest(id);
+  if (fault) throw fault;
+  return result;
 }

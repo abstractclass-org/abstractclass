@@ -8,7 +8,7 @@
 // Mistak's src/lib/game/reviewFile.ts take it.
 import { atShape, makeEarlierRemovalDue, ofModels } from "./cache.ts";
 import { belongs, readSiteFile, shippedModels } from "./files.ts";
-import { markReviewed, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
+import { keepThen, markReviewed, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
 import { mergeBranches, positionKeys, type KeptBranches } from "./kept.ts";
 import { STORES, dbEntriesWhere, dbGet, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
 import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
@@ -102,10 +102,14 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
    *  which opens as it was (Hedge School's design 20). A mark of this site's search stays over an earlier engine's.
    *  The mark keeps the search that the file's review names: an older file's review names none. The mark comes before
    *  the results: a removal of earlier results in another tab (Hedge School's earlierResults.ts) that runs between
-   *  them then finds none of them, rather than results that no mark needs yet. `manifest` goes to the site's keep. */
+   *  them then finds none of them, rather than results that no mark needs yet. `manifest` goes to the site's keep. A
+   *  game that the tab's memory holds after a fault gets them all there, then throws the fault (games.ts, keepThen). */
   async function importReview(file: ReviewFile, models: Set<string> | null, modules: string[] | null = null,
                               manifest?: Manifest) {
-    const id = await site.keep(file.record, site.parse(file.record), manifest);
+    const keep = () => site.keep(file.record, site.parse(file.record), manifest);
+    return keepThen(keep, id => keepReview(id, file, models, modules));
+  }
+  async function keepReview(id: string, file: ReviewFile, models: Set<string> | null, modules: string[] | null) {
     if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
     const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
     const ours = (module?: string) => !!module && !!modules?.includes(module);

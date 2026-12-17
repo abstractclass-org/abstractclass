@@ -19,7 +19,7 @@
 	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { setSiteOrigin } from './origin.ts';
 	import { startTheme } from './theme.svelte.ts';
-	import { keepTab, pageMount, useRouter } from './tabPage.svelte.ts';
+	import { keepEntries, keepTab, pageMount, useRouter } from './tabPage.svelte.ts';
 
 	let { header, children, origin, themeKey, placesKey }: {
 		header: Snippet; children: Snippet; origin: string; themeKey: string; placesKey: string;
@@ -28,6 +28,7 @@
 	setSiteOrigin(() => origin);
 	useRouter({ goto, replaceState });
 	onMount(() => startTheme(themeKey));
+	onMount(keepEntries);
 
 	let area: HTMLElement;
 	const where = (url: URL | Location) => url.pathname + url.search + url.hash;

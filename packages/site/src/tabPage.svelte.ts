@@ -6,6 +6,8 @@
 // - A way to another page (openPage, assignPage, and a link that the router would leave to the browser, keepTab) goes
 //   through the router, which keeps the memory. The page left ends as above. A link to the same page with no `#`, which
 //   the browser would load, goes through the router, then mounts the page again.
+// - An entry of the history that a change of the `#` by location.assign makes (such as the review's `#game=`) gets
+//   the router's state (keepEntries), so that Back to it from another page opens its page.
 // While the memory holds nothing, each call is the browser's own load, as before the memory. The router's calls come
 // from SiteFrame (useRouter), so that a package that uses these needs no SvelteKit of its own.
 import { holdsTabOnly } from '@abstractclass/storage/db.ts';
@@ -22,6 +24,19 @@ export const useRouter = (r: Router) => void (router = r);
 const routed = () => (holdsTabOnly() ? router : null);
 
 let mount = $state(0);
+
+/** Gives the router's state to each entry of the history that a change of the `#` by location.assign makes while the
+ *  tab's memory holds a record (such as the review's `#game=`). The router reads an entry with no state as a change of
+ *  the `#` alone: Back to it from another page would change the address and keep that page. With the state, Back opens
+ *  the entry's page, as the browser's load of it would. SiteFrame starts it as it mounts. Returns its end. */
+export function keepEntries() {
+	const give = () => {
+		const r = routed();
+		if (r && history.state === null) void r.replaceState(new URL(location.href), {});
+	};
+	addEventListener('hashchange', give);
+	return () => removeEventListener('hashchange', give);
+}
 
 /** The number of the page's mount: SiteFrame mounts the page again when it changes. */
 export const pageMount = () => mount;

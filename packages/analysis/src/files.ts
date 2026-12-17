@@ -10,7 +10,7 @@
 import { atShape, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
-import { keepHelp } from "./games.ts";
+import { heldGame, keepHelp } from "./games.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere, dbPutMany } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
@@ -95,6 +95,8 @@ export interface ReviewTabSteps {
   review: (text: string) => Promise<void>;
   /** Counts a load that failed, by its source. */
   failed: (source: "analysis_file" | "review_file") => void;
+  /** Opens the review of the game `id`, which the tab's memory holds after a fault (games.ts, heldGame). */
+  held: (id: string) => void;
 }
 
 /** What the Review tab shows after a file that it did not load: the problem, in the error's own words, and the line
@@ -103,7 +105,8 @@ export interface TabFileProblem { text: string; help: string | null }
 
 /** A file loaded in the Review tab, as the sites' Review tabs load one. `kind` tells an analysis file, which opens on
  *  the Analysis board, and the board counts the load. A file whose network the board cannot take alone asks first: a
- *  cancel stays in the tab. Every other file goes to the review file's reader, which says what is wrong with it.
+ *  cancel stays in the tab. Every other file goes to the review file's reader, which says what is wrong with it. A
+ *  review file whose game the tab's memory holds after a fault counts as a failed load, then opens (`held`).
  *  Answers the problem that the tab shows when a step fails (TabFileProblem), else null. */
 export async function loadReviewTabFile(file: Blob, site: string, kind: (text: string) => "review" | "analysis" | null,
                                         steps: ReviewTabSteps): Promise<TabFileProblem | null> {
@@ -120,6 +123,8 @@ export async function loadReviewTabFile(file: Blob, site: string, kind: (text: s
     return null;
   } catch (e) {
     steps.failed(analysis ? "analysis_file" : "review_file");
+    const held = heldGame(e);
+    if (held) steps.held(held);
     return { text: `${site} could not load this file: ${errorText(e)}`, help: keepHelp(e) };
   }
 }

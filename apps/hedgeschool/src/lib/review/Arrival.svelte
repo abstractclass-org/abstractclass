@@ -18,11 +18,12 @@
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { heldGame, keepHelp } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
+  import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openReview } from "@abstractclass/import/openReview.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
@@ -98,10 +99,12 @@
 
   /** An import that failed: the page says why, and the event names its source and why (design 17). An engine that
    *  failed in the record's check refused nothing: its text is the failure's line (check.ts), and it counts as
-   *  `engine`. */
+   *  `engine`. A game that the tab's memory holds after a fault then opens in the review (heldGame). */
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
     phase = { at: "failed", load: false, problem: errorText(e), help: keepHelp(e) };
     trackImportFailed("review", source, e instanceof EngineFailed ? "engine" : failure);
+    const held = heldGame(e);
+    if (held) openReview(held);
   }
 
   /** A tool's game, reviewed: kept first, as a link's is. */
@@ -111,9 +114,10 @@
   }
 
   /** A tool's game, on the Analysis board, by the board's own address: the board checks the record, asks before it
-   *  replaces the player's board, and counts the import (design 21). Back then leads to the page before this one. */
+   *  replaces the player's board, and counts the import (design 21). Back then leads to the page before this one. A tab
+   *  that holds games that the browser did not keep keeps them (openPage). */
   function analyzeChosen(sent: ImportHash, record: GameRecord, source: ImportSource) {
-    location.replace(analysisAddress(sent, record.moves.length, source));
+    void openPage(analysisAddress(sent, record.moves.length, source));
   }
 
   async function readShared(text: string) {
@@ -140,6 +144,8 @@
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
       trackLoadFailed("review_share_link", "rejected");
+      const held = heldGame(e);
+      if (held) openReview(held);
     }
   }
 
@@ -157,6 +163,8 @@
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
       trackLoadFailed("partner_review", "rejected");
+      const held = heldGame(e);
+      if (held) openReview(held);
     }
   }
 </script>

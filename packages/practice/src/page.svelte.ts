@@ -15,7 +15,7 @@ import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
 import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
-import type { StoreFailure } from "@abstractclass/storage/db.ts";
+import type { TabOnly } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
 import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
          type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
@@ -78,11 +78,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   confirming = $state<"abort" | "resign" | null>(null); // Abort or Resign, waiting for its confirmation
   abortedId = $state<string | null>(null); // the last game was aborted, and the site keeps it under this id
   // Why the browser did not keep the last game in Your games, until the next game: at the game's end (GameEnd), and on
-  // the settings card after Abort or a game set aside (PracticeNotice). The game then offers no review.
+  // the settings card after Abort or a game set aside (PracticeNotice). When nothing holds the game (tabOnly is null),
+  // the game offers no review.
   notKept = $state.raw<NotKept | null>(null);
-  // Why the browser refused to keep the last game, which this tab alone holds (games.ts, gameTabOnly), until the next
-  // game: at the game's end (GameEnd) and on the settings card (PracticeNotice). The game's review works in this tab.
-  tabOnly = $state<StoreFailure | null>(null);
+  // Why the browser did not keep the last game, which this tab alone holds (games.ts, gameTabOnly: a refusal, or a
+  // fault), until the next game: at the game's end (GameEnd) and on the settings card (PracticeNotice). The game's
+  // review works in this tab.
+  tabOnly = $state.raw<TabOnly | null>(null);
   // The next game's start, from the Analysis board's Play: a set-up start (null: the standard start), and a record's
   // moves from it.
   brought = $state.raw<Brought | null>(null);

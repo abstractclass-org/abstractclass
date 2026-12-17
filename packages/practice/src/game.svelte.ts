@@ -6,7 +6,8 @@
 // game keeps, its start, the rules of a position, how it reads a move, and what its end does (each site keeps the game
 // in Your games, by saveWith). A game that the browser refuses to keep is in the tab's memory: it has its id, and the
 // page hears it (onKept) and says that the game lasts until the tab closes. A game that the browser does not keep
-// after a fault has no id in Your games, and the page hears why (onNotKept): it then offers no review, and says why.
+// after a fault is in the tab's memory too: the page hears why (onNotKept), then its id (onKept), and offers its review.
+// A game that the browser cannot copy has no id, and the page offers no review.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
@@ -25,15 +26,16 @@ export type PracticeStatus = "starting" | "human" | "playing" | "bot" | "over" |
 export type PracticeStop = "unstarted" | BotFault | "page";
 
 /** Keeps a game in Your games by the site's `keep` (each site's keepGame, @abstractclass/analysis/games.ts). Answers
- *  what `keep` answers, or null when the browser did not keep the game: `tell` then gets why (NotKept). Another error
- *  goes on to the caller. */
-export async function keptOrTold<T>(keep: () => Promise<T>, tell: (why: NotKept) => void): Promise<T | null> {
+ *  what `keep` answers. When the browser did not keep the game, `tell` gets why (NotKept), and the answer is the id of
+ *  the game that the tab's memory holds after a fault (NotKept's `held`), or null. Another error goes on to the
+ *  caller. */
+export async function keptOrTold<T>(keep: () => Promise<T>, tell: (why: NotKept) => void): Promise<T | string | null> {
   try {
     return await keep();
   } catch (e) {
     if (!(e instanceof NotKept)) throw e;
     tell(e);
-    return null;
+    return e.held;
   }
 }
 
@@ -94,8 +96,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected async aborted(): Promise<string | null> { return null; }
 
   /** For finished() and aborted(): keeps the game in Your games by the site's `keep`, which answers its id or throws
-   *  NotKept. Answers the id, or null when the browser did not keep the game: the page then hears why (onNotKept).
-   *  The page hears the answer too (onKept). */
+   *  NotKept. Answers the id, also of a game that the tab's memory holds after a fault, or null when nothing holds the
+   *  game. When the browser did not keep it, the page hears why (onNotKept). The page hears the answer too (onKept). */
   protected async saveWith(keep: () => Promise<string>): Promise<string | null> {
     const id = (this.savedId = await keptOrTold(keep, this.onNotKept));
     this.onKept(id);

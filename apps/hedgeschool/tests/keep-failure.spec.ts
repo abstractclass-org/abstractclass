@@ -3,13 +3,18 @@
 // 22) on the import page, for a tool's game, and on the review, for a shared review (`#packed=`) and for a review that
 // a partner kept (`#from=`). The tab's memory holds the game, so its review opens, with the line that says that this
 // tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. A load of the page
-// then loses it: the review says why. The game is the layout test's
+// then loses it: the review says why. A fault of the store (each write fails for another reason, not-kept.ts,
+// faultWrites) keeps the game in the tab's memory too, on these ways and the review file's: the page reports the
+// fault as it always did (the same event, import_failed or load_failed, once, and no store_refused, which counts
+// refusals alone), then the review opens with the fault's line (expectFaultReview). The game is the layout test's
 // (tests/fixtures/hedgefund-review.json), with the engine's search off. Each test opens a fresh browser context, so its
 // store starts empty. Run: npx playwright test tests/keep-failure.spec.ts --project=chromium.
 import { readFileSync } from "node:fs";
-import { expect, test } from "./page-log.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import { fileInput } from "./review-file.ts";
-import { NOT_KEPT, STORE_FAILURES, expectTabReview, failAfterLoad, failBeforeLoad, missingText } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectTabReview, failAfterLoad, failBeforeLoad,
+         faultWrites, missingText } from "./not-kept.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -99,3 +104,98 @@ for (const failure of STORE_FAILURES) {
     });
   });
 }
+
+test.describe("a fault of the store", () => {
+  lookLikeAVisitor();
+  let sent: Sent[];
+  test.beforeEach(async ({ context }) => {
+    sent = await answerPostHog(context);
+    await keepBeacons(context);
+  });
+
+  /** The way in's report, as before the tab's memory: its one event `event` with `failure` (design 17), no event of
+   *  a way in that kept its game, and no store_refused, which counts the browser's refusals alone. */
+  async function expectReported(page: Page, event: "import_failed" | "load_failed", failure: string) {
+    const field = event === "import_failed" ? "import_failure" : "load_failure";
+    await expect.poll(async () => named(await withBeacons(page, sent), event).map(e => e[field]), { timeout: 30_000 })
+      .toEqual([failure]);
+    const all = await withBeacons(page, sent);
+    expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
+  }
+
+  test("the Review tab's paste: the fault as before, then the review with the fault's line", async ({ page }) => {
+    await faultWrites(page);
+    await page.goto("/review");
+    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+    await page.getByLabel("A game record").fill(text);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    const id = await expectFaultReview(page);
+    await expectReported(page, "import_failed", "rejected");
+    // A load of the page loses the tab's memory: the store opened, so the review gives no refusal
+    await page.reload();
+    await expect(page.getByText(/^This browser has no game/))
+      .toHaveText(`This browser has no game ${id}. Import it in the Review tab.`, { timeout: 60_000 });
+  });
+
+  test("the Review tab's review file: the fault as before, then the review with the fault's line", async ({ page }) => {
+    await faultWrites(page);
+    await page.goto("/review");
+    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+    await fileInput(page).setInputFiles(FIXTURE);
+    await expectFaultReview(page);
+    await expectReported(page, "load_failed", "file");
+  });
+
+  test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {
+    await faultWrites(page);
+    const tool = { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "meaf.us", record: text };
+    await page.goto("/import#" + new URLSearchParams(tool));
+    const review = page.getByRole("button", { name: "Review the game" });
+    await expect(review).toBeVisible({ timeout: 60_000 });
+    await review.click();
+    await expectFaultReview(page);
+    await expectReported(page, "import_failed", "rejected");
+  });
+
+  test("a shared review: the fault as before, then its review", async ({ page }) => {
+    await faultWrites(page);
+    await page.goto(`/review#packed=${packed}`);
+    await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Review it" }).click();
+    await expectFaultReview(page);
+    await expectReported(page, "load_failed", "rejected");
+  });
+
+  test("a review that the partner kept: the fault as before, then its review", async ({ page, context, baseURL }) => {
+    await faultWrites(context); // the partner's page opens the review in a new tab
+    await context.route(`${PARTNER}/**`, route =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html><title>The partner's page</title>" }));
+    await page.goto(`${PARTNER}/kept`);
+    const review = new URL("/review#" + new URLSearchParams({ from: PARTNER }), baseURL).href;
+    const [arrival] = await Promise.all([
+      context.waitForEvent("page"),
+      page.evaluate(([file, address]) => {
+        addEventListener("message", event => {
+          if (event.data?.type === "hedge-school:ready") {
+            (event.source as Window).postMessage({ type: "hedge-school:review", protocol: 1, review: file },
+                                                  event.origin);
+          }
+        });
+        open(address);
+      }, [file, review] as const),
+    ]);
+    await expectFaultReview(arrival);
+    await expectReported(arrival, "load_failed", "rejected");
+  });
+
+  test("the control: a refusal sends store_refused once, with why", async ({ page }) => {
+    await blockStorage(page);
+    await page.goto("/review");
+    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+    await page.getByLabel("A game record").fill(text);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expectTabReview(page, "blocked");
+    await expect.poll(async () => named(await withBeacons(page, sent), "store_refused"), { timeout: 30_000 })
+      .toEqual([{ store_failure: "blocked" }]);
+  });
+});

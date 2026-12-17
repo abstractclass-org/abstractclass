@@ -6,8 +6,8 @@
 // (takumi.ts, keptGame), so that a reload, or a new build, continues it from its moves. A game that ends goes into the
 // player's games (game/store.ts), and to the site, as on the two other sites (Hedge School's design 25): the practice's
 // flow keeps each move's time and each takeback for the stored game (send.ts). One that the browser refuses to keep in
-// the player's games has its review in this tab, and one that a fault keeps out offers no review: the page says why
-// (@abstractclass/practice/game.svelte.ts, saveWith).
+// the player's games has its review in this tab. One that a fault keeps out has its review in this tab too, and the
+// page says why (@abstractclass/practice/game.svelte.ts, saveWith).
 // A game from a standard start goes to the bot as its moves (`tak-set-game`), and one from a set-up start as its position
 // (`tak-set-position`) with its moves after it as `play`. The turns, the takeback, Resign and Abort are the practice's
 // (@abstractclass/practice/game.svelte.ts).
@@ -102,7 +102,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   }
 
   /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id, or null
-   *  when the browser did not keep it: the page then offers no review, and says why. */
+   *  when nothing holds it: the page then offers no review. The page says why the browser did not keep it. */
   private async save(): Promise<string | null> {
     const text = this.record();
     return this.saveWith(() => keepGame(text, parseRecord(text)));

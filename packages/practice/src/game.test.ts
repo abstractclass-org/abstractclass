@@ -195,13 +195,27 @@ test("a game that the browser did not keep has no id, at its end and at Abort, a
   }
 });
 
-test("keptOrTold: the keep's answer, or null and why for a game not kept. Another error goes on", async () => {
+test("a game that the tab's memory holds after a fault has its id, at its end and at Abort, and the page hears why",
+     async () => {
+  for (const end of ["resign", "abort"] as const) {
+    const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
+    game.store = async () => { throw new NotKept("blocked", "held-id"); };
+    await game.start();
+    if (end === "resign") await game.resign();
+    else assert.equal(await game.abort(), "held-id");
+    assert.equal(game.savedId, "held-id"); // its review opens: "Review the game"
+    assert.deepEqual(game.told.map(why => why.storeFailure), ["blocked"]);
+  }
+});
+
+test("keptOrTold: the keep's answer, or why for a game not kept and the id that the tab holds. Another error goes on", async () => {
   const told: NotKept[] = [];
   assert.equal(await keptOrTold(async () => "id", why => told.push(why)), "id");
   assert.equal(await keptOrTold(async () => { throw new NotKept("blocked"); }, why => told.push(why)), null);
-  assert.deepEqual(told.map(why => why.storeFailure), ["blocked"]);
+  assert.equal(await keptOrTold(async () => { throw new NotKept("blocked", "held"); }, why => told.push(why)), "held");
+  assert.deepEqual(told.map(why => why.storeFailure), ["blocked", "blocked"]);
   await assert.rejects(keptOrTold(async () => { throw new Error("no rules"); }, why => told.push(why)), /no rules/);
-  assert.equal(told.length, 1);
+  assert.equal(told.length, 2);
 });
 
 test("a bot that refuses stops the game with its message", async () => {

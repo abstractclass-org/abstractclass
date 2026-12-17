@@ -1,7 +1,7 @@
 // Checks the tab's memory after a write that the browser refuses for space (a full store): the memory holds the write,
 // a read joins the store's records and the memory's with no key twice, a later write that the store keeps takes the key
-// out of the memory, and a write that fails in another way stays the fault that it is. A browser whose store keeps
-// every write leaves the memory empty. Its own file, because db.ts opens the store once in a run. Run: npm test.
+// out of the memory, and a write that fails in another way stays the fault that it is, held in the memory too. A
+// browser whose store keeps every write leaves the memory empty. Its own file, because db.ts opens the store once in a run. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STORES, dbDelete, dbDeleteWhere, dbEntries, dbEntriesWhere, dbGet, dbGetMany, dbKeep, dbKeys, dbPutMany,
@@ -26,7 +26,7 @@ test("a full store: a new game is held in the tab, and the games kept before sta
   assert.equal(await dbKeep(STORES.games, "new", { n: 3 }), "full");
   assert.deepEqual(heard, ["full"]);
   assert.equal(holdsTabOnly(), true);
-  assert.equal(tabOnly(STORES.games, "new"), "full");
+  assert.deepEqual(tabOnly(STORES.games, "new"), { why: "full", fault: false });
   assert.equal(tabOnly(STORES.games, "old"), null);
   assert.deepEqual(await dbGet(STORES.games, "new"), { n: 3 });
   assert.deepEqual(await dbGet(STORES.games, "old"), { n: 1 });
@@ -49,15 +49,39 @@ test("a read joins the store's records and the memory's: in key order, each key 
   assert.deepEqual(heard, ["full"]); // the first refusal alone
 });
 
-test("a write that fails for another reason stays a fault: nothing goes to the memory", async () => {
+test("a write that fails for another reason stays a fault, and the memory holds it with no refusal", async () => {
   db.full(false);
-  db.hold();
-  const kept = dbKeep(STORES.games, "fault", 1);
-  while (!db.puts(STORES.games).includes("fault")) await new Promise(step => setTimeout(step)); // its write is held
-  db.release(false); // the transaction fails with no error of space
-  assert.equal(await kept, "blocked");
-  assert.equal(await dbGet(STORES.games, "fault"), undefined);
+  const errors: unknown[][] = [], log = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  try {
+    db.hold();
+    const kept = dbKeep(STORES.games, "fault", { n: 5 });
+    while (!db.puts(STORES.games).includes("fault")) await new Promise(step => setTimeout(step)); // its write is held
+    db.release(false); // the transaction fails with no error of space
+    assert.equal(await kept, "blocked"); // the fault, as before the memory
+    assert.deepEqual(tabOnly(STORES.games, "fault"), { why: "blocked", fault: true });
+    assert.deepEqual(await dbGet(STORES.games, "fault"), { n: 5 });
+    assert.equal(db.rows(STORES.games).has("fault"), false);
+    // Several values in one write: the memory holds them all, and the answer counts them
+    db.hold();
+    const many = dbPutMany(STORES.analysis, [["f1", 1], ["f2", 2]]);
+    while (!db.puts(STORES.analysis).includes("f2")) await new Promise(step => setTimeout(step));
+    db.release(false);
+    assert.equal(await many, 2);
+    assert.deepEqual(tabOnly(STORES.analysis, "f1"), { why: "blocked", fault: true });
+    // A value that the browser cannot copy: nothing holds it, and the console says so once
+    assert.equal(await dbKeep(STORES.games, "uncopyable", { f: () => 1 }), "blocked");
+    assert.equal(tabOnly(STORES.games, "uncopyable"), null);
+    assert.equal(await dbGet(STORES.games, "uncopyable"), undefined);
+    assert.equal(errors.length, 1);
+  } finally { console.error = log; }
+  assert.deepEqual(heard, ["full"]); // a fault is no refusal: store_refused is not sent for it
+  // A later write that the store keeps takes the fault's keys out of the memory
+  assert.equal(await dbKeep(STORES.games, "fault", { n: 6 }), null);
   assert.equal(tabOnly(STORES.games, "fault"), null);
+  assert.equal(await dbPutMany(STORES.analysis, [["f1", 1], ["f2", 2]]), 2);
+  assert.equal(await dbDeleteWhere(STORES.analysis, k => k.startsWith("f")), true);
+  assert.equal(await dbDelete(STORES.games, "fault"), true);
 });
 
 test("a later write that the store keeps takes the key out of the memory", async () => {

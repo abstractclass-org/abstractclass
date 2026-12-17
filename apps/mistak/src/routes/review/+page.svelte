@@ -83,7 +83,7 @@
   // A partner's page that sends a review that it kept: its origin, and the link's save page.
   let fromPartner = $state.raw<{ from: string; save: string | null } | null>(null);
   let error = $state("");
-  // Why the browser refused to keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
+  // Why the browser did not keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
   const tabOnly = $derived(kept && gameTabOnly(kept.id));
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree
   const engine = $state(loadEngine());

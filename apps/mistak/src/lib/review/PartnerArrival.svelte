@@ -9,7 +9,7 @@
   import { onMount } from "svelte";
   import { loadManifest } from "@abstractclass/engine/client.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { heldGame, keepHelp } from "@abstractclass/analysis/games.ts";
   import { openReview } from "@abstractclass/import/openReview.ts";
   import { receiveKeptReview } from "#lib/game/partners.ts";
   import { parseRecord } from "#lib/game/record.ts";
@@ -36,6 +36,8 @@
       phase = { at: "failed", message: `${SITE_NAME} could not load the review: ${errorSentence(e)}`,
                 help: keepHelp(e) };
       trackLoadFailed("partner_review", "rejected");
+      const held = heldGame(e); // a fault: the tab's memory holds the game
+      if (held) openReview(held);
     }
   });
 </script>

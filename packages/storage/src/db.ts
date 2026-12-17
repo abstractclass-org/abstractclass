@@ -7,10 +7,12 @@
 // - A write that the browser refuses for space (a full store) goes to the memory. A read then joins the store's records
 //   and the memory's, by key: a key in both gives the memory's value, the newer one, once. A later write that the store
 //   keeps takes the key out of the memory.
-// The memory never deletes, clears or changes a record of the store, and never moves a record into it. Any other failed
-// write (a value that the browser cannot copy, an error of the browser) keeps nothing and says why, as a refusal did
-// before the memory: it is a fault, not a refusal. A write that the player waits for (dbKeep) says why the browser did
-// not keep it, and tabOnly tells whether the memory holds it.
+// - A write that fails in another way (an error of the browser, such as UnknownError) is a fault, not a refusal: it
+//   still fails and says why, as before the memory, and the memory holds its values too, marked as a fault. A fault
+//   is no refusal of the store (onRefusal hears none).
+// The memory never deletes, clears or changes a record of the store, and never moves a record into it. A value that the
+// browser cannot copy keeps nothing, in the store or in the memory, and the console shows the error: the fault is in the
+// code. tabOnly tells whether the memory holds a record, and why.
 //
 // Versions: 1 had the analyses. 2 adds the games. 3 adds the variations (`branches`). An upgrade only adds stores, so data is never
 // lost.
@@ -44,12 +46,12 @@ function openDb(): Promise<IDBDatabase | StoreFailure> {
   return db;
 }
 
-/** The tab's memory in the store's place: for each store, the records that the browser refused in this page's visit,
- *  each with whether the store holds an older value of its key (`stored`, known for dbKeep's records alone). Its values
- *  are copies, as the store's are: a read gives a new copy. */
-const tab = new Map<string, Map<string, { value: unknown; stored: boolean }>>();
+/** The tab's memory in the store's place: for each store, the records that the browser did not keep in this page's
+ *  visit, each with why (TabOnly) and with whether the store holds an older value of its key (`stored`, known for
+ *  dbKeep's records alone). Its values are copies, as the store's are: a read gives a new copy. */
+const tab = new Map<string, Map<string, TabOnly & { value: unknown; stored: boolean }>>();
 const tabRows = (store: string) => tab.get(store) ?? tab.set(store, new Map()).get(store)!;
-/** Why the memory holds records: the browser's first refusal in this page's visit, or null. */
+/** The browser's first refusal in this page's visit, or null. */
 let refusal: StoreFailure | null = null;
 const listeners = new Set<(why: StoreFailure) => void>();
 function refused(why: StoreFailure) {
@@ -70,11 +72,15 @@ export function onRefusal(listen: (why: StoreFailure) => void): () => void {
  *  (@abstractclass/site/tabPage.svelte.ts). */
 export const holdsTabOnly = () => [...tab.values()].some(rows => rows.size > 0);
 
-/** Why the record `key` of `store` is in this tab alone, when the browser refused it and the store has no older value
- *  of it, else null. */
-export function tabOnly(store: string, key: string): StoreFailure | null {
+/** Why a record is in the tab's memory alone: why the browser did not keep it (`why`), and whether that was a fault
+ *  (`fault`, a write that failed for another reason than a refusal) or the browser's refusal. */
+export interface TabOnly { why: StoreFailure; fault: boolean }
+
+/** Why the record `key` of `store` is in this tab alone, when the browser did not keep it and the store has no older
+ *  value of it, else null. */
+export function tabOnly(store: string, key: string): TabOnly | null {
   const row = tab.get(store)?.get(key);
-  return row && !row.stored ? refusal : null;
+  return row && !row.stored ? { why: row.why, fault: row.fault } : null;
 }
 
 /** Why the store did not open in this page's visit (StoreFailure), or null when it opened. A record that the memory
@@ -96,13 +102,17 @@ const QUOTA_NAMES = ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"];
 const failure = (error: unknown): StoreFailure =>
   error instanceof DOMException && QUOTA_NAMES.includes(error.name) ? "full" : "blocked";
 
+/** Why a call of attempt failed: StoreFailure, whether the store did not open (`atOpen`), and whether the browser could
+ *  not copy a value (`uncopyable`). */
+type Failed = { failure: StoreFailure; atOpen?: boolean; uncopyable?: boolean };
+
 /** Runs requests in one transaction, on `store` and the stores `also`: `body` sends them, and the getter it gives reads
- *  their results once the transaction completes. Answers the results, or why storage failed (StoreFailure). A value
- *  that the browser cannot copy (a Svelte state proxy: give $state.raw or $state.snapshot) fails as "blocked", and the
- *  console shows the error: the fault is in the code, not in the storage. */
+ *  their results once the transaction completes. Answers the results, or why storage failed (Failed). A value that the
+ *  browser cannot copy (a Svelte state proxy: give $state.raw or $state.snapshot) fails as "blocked", and the console
+ *  shows the error: the fault is in the code, not in the storage. */
 async function attempt<T>(store: string, mode: IDBTransactionMode,
                           body: (s: IDBObjectStore, tx: IDBTransaction) => () => T,
-                          also: string[] = []): Promise<{ value: T } | { failure: StoreFailure; atOpen?: boolean }> {
+                          also: string[] = []): Promise<{ value: T } | Failed> {
   const d = await openDb();
   if (typeof d === "string") return { failure: d, atOpen: true };
   return new Promise(resolve => {
@@ -115,9 +125,9 @@ async function attempt<T>(store: string, mode: IDBTransactionMode,
       tx.onerror = event => resolve({ failure: failure(tx.error ?? (event.target as IDBRequest).error) });
       tx.onabort = () => resolve({ failure: failure(tx.error) });
     } catch (e) {
-      if (e instanceof DOMException && e.name === "DataCloneError")
-        console.error("storage: a value the browser cannot copy", e);
-      resolve({ failure: failure(e) });
+      const uncopyable = e instanceof DOMException && e.name === "DataCloneError";
+      if (uncopyable) console.error("storage: a value the browser cannot copy", e);
+      resolve({ failure: failure(e), uncopyable });
     }
   });
 }
@@ -196,10 +206,12 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
   return rows?.size ? keys.map((k, i) => (rows.has(k) ? tabValue<T>(store, k) : stored[i])) : stored;
 }
 
-/** Keeps `entries` in the tab's memory after the browser's refusal `why`, each with whether the store holds an older
- *  value of its key (`stored`). Answers `why`, or "blocked" with nothing kept when the browser cannot copy a value (a
- *  fault in the code, which the console shows). */
-function keepInTab(store: string, entries: [string, unknown][], why: StoreFailure, stored = false): StoreFailure {
+/** Keeps `entries` in the tab's memory after the failure `why`: the browser's refusal, or a fault (`fault`). Each
+ *  entry notes whether the store holds an older value of its key (`stored`). A refusal goes to its listeners
+ *  (onRefusal), and a fault does not. Answers `why`, or "blocked" with nothing kept when the browser cannot copy a value
+ *  (a fault in the code, which the console shows). */
+function keepInTab(store: string, entries: [string, unknown][], why: StoreFailure,
+                   { stored = false, fault = false } = {}): StoreFailure {
   let copies: [string, unknown][];
   try {
     copies = entries.map(([key, value]) => [key, structuredClone(value)]);
@@ -208,13 +220,13 @@ function keepInTab(store: string, entries: [string, unknown][], why: StoreFailur
     return "blocked";
   }
   const rows = tabRows(store);
-  for (const [key, value] of copies) rows.set(key, { value, stored: rows.get(key)?.stored ?? stored });
-  refused(why);
+  for (const [key, value] of copies) rows.set(key, { value, why, fault, stored: rows.get(key)?.stored ?? stored });
+  if (!fault) refused(why);
   return why;
 }
 /** Whether an outcome of attempt is a refusal, which the tab's memory takes: the store did not open, or a write was
  *  refused for space. */
-const isRefusal = (outcome: { failure: StoreFailure; atOpen?: boolean }) => !!outcome.atOpen || outcome.failure === "full";
+const isRefusal = (outcome: Failed) => !!outcome.atOpen || outcome.failure === "full";
 /** Takes `keys` out of the tab's memory: the store kept their newer values. */
 function forget(store: string, keys: string[]) {
   const rows = tab.get(store);
@@ -222,15 +234,16 @@ function forget(store: string, keys: string[]) {
 }
 
 /** Puts a value. Answers null when the browser kept it, else why not (StoreFailure): the player's games say why
- *  (@abstractclass/analysis/games.ts, keepGame). After a refusal the tab's memory holds it (tabOnly). */
+ *  (@abstractclass/analysis/games.ts, keepGame). After a refusal or a fault the tab's memory holds it (tabOnly), unless
+ *  the browser cannot copy it. */
 export const dbKeep = async (store: string, key: string, value: unknown): Promise<StoreFailure | null> => {
   const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
   if ("value" in outcome) { forget(store, [key]); return null; }
-  if (!isRefusal(outcome)) return outcome.failure;
-  // Whether the store holds an older value: a game kept before stays kept when a later change of it is refused.
-  const before = !outcome.atOpen && !tab.get(store)?.has(key)
+  if (outcome.uncopyable) return outcome.failure; // the memory cannot copy it either, and the console showed why
+  // Whether the store holds an older value: a game kept before stays kept when a later change of it fails.
+  const stored = !outcome.atOpen && !tab.get(store)?.has(key)
     && (await run<unknown>(store, "readonly", one(s => s.get(key)), undefined)) !== undefined;
-  return keepInTab(store, [[key, value]], outcome.failure, before);
+  return keepInTab(store, [[key, value]], outcome.failure, { stored, fault: !isRefusal(outcome) });
 };
 /** Puts a value, as dbKeep does. Answers whether the browser kept it. */
 export const dbPut = async (store: string, key: string, value: unknown) => (await dbKeep(store, key, value)) === null;
@@ -289,7 +302,8 @@ export async function dbReadThenDelete(store: string, read: string[],
   }, false, read);
 }
 /** Puts several values in one transaction. Answers how many the browser kept: all, or none when storage fails. After a
- *  refusal the tab's memory holds them all, and the answer counts them. */
+ *  refusal or a fault the tab's memory holds them all, and the answer counts them, unless the browser cannot copy one
+ *  of them. */
 export async function dbPutMany(store: string, entries: [string, unknown][]): Promise<number> {
   if (!entries.length) return 0;
   const outcome = await attempt(store, "readwrite", s => {
@@ -297,5 +311,7 @@ export async function dbPutMany(store: string, entries: [string, unknown][]): Pr
     return () => entries.length;
   });
   if ("value" in outcome) { forget(store, entries.map(([key]) => key)); return outcome.value; }
-  return isRefusal(outcome) && keepInTab(store, entries, outcome.failure) === outcome.failure ? entries.length : 0;
+  if (outcome.uncopyable) return 0;
+  const fault = !isRefusal(outcome);
+  return keepInTab(store, entries, outcome.failure, { fault }) === outcome.failure ? entries.length : 0;
 }

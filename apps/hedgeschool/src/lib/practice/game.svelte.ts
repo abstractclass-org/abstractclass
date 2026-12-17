@@ -3,8 +3,8 @@
 // say. Each move goes to the bot too, so that the two play the same game. The game's moves and settings are kept in
 // this browser after each move (hedgefund.ts, keptGame), so that a reload, or a new build, continues it from its moves.
 // The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts). A game that
-// the browser refuses to keep has its review in this tab, and a game that a fault keeps out of Your games offers no
-// review: the page says why (the practice's saveWith).
+// the browser refuses to keep has its review in this tab. A game that a fault keeps out of Your games has its review in
+// this tab too, and the page says why (the practice's saveWith).
 import { boardPosition, rulesOf, type DescribeReply, type GamePosition } from "#lib/engine/position.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
@@ -77,7 +77,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
   }
 
   /** Keeps the game in Your games: at its end, or unfinished when the player aborts it. Answers its id, or null when
-   *  the browser did not keep it: the page then offers no review, and says why. */
+   *  nothing holds it: the page then offers no review. The page says why the browser did not keep it. */
   private async save(): Promise<string | null> {
     const text = this.record();
     return this.saveWith(() => keepGame(text, parseRecord(text)));
