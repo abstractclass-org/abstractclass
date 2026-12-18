@@ -3,15 +3,16 @@
 // (@abstractclass/site/tabPage.svelte.ts, reloadPage). On each site: the review of game A, then game B by its address
 // (the `#`, as the Review tab's list and an address pasted bring it). A's engine workers end, as a load of the page
 // ended them, and B's review starts with its own. Then no more workers run than A's review had: one engine runs. Each
-// review's engine is busy as the page changes: its rules' worker and its engine's worker run (a review on the CPU
-// with one worker), and Cyanotype's review takes minutes on the CPU (cyanotype-review.ts, LIVE_WAIT). The
-// Review tab with no game between them mounts the page again too. On Cyanotype and Mistak, a missing game's line
-// links to the Review tab (`/review`, with no `#`), which the browser would load: the page mounts again, and the tab
-// keeps its games. A tool's game that goes to the Analysis board, from Hedge School's arrival and from Cyanotype's
-// import page, keeps the tab's games too: the board opens in the import page's place in the history, as the browser's
-// load of its address did, and Back shows the tab's game. No page of a site links to the import page: the case adds
-// a link of the site to the page (data-sveltekit-reload), as the bookmarklet's address in this tab, which the router
-// takes as it takes the site's own links. The review runs on the CPU at Lite, with one worker. Run: npx playwright test
+// review's engine is busy as the page changes: its rules' worker and its engine's worker run (a review on the CPU with
+// one worker), and Cyanotype's review takes minutes on the CPU (cyanotype-review.ts, LIVE_WAIT). The Review tab with no
+// game between them mounts the page again too. On Cyanotype and Mistak, a missing game's line links to the Review tab
+// (`/review`, with no `#`), which the browser would load: the page mounts again, and the tab keeps its games. A tool's
+// game that goes to the Analysis board, from Hedge School's arrival and from Cyanotype's import page, keeps the tab's
+// games too: the board opens in the import page's place in the history, as the browser's load of its address did, and
+// Back shows the tab's game. No page of a site links to the import page: the case adds a link of the site to the page
+// (data-sveltekit-reload), as the bookmarklet's address in this tab, which the router takes as it takes the site's own
+// links. Back and Forward between two of the tab's games, the Review tab and a page of the header show each entry's
+// page and game, from the tab's memory. The review runs on the CPU at Lite, with one worker. Run: npx playwright test
 // tests/tab-remount.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -183,5 +184,51 @@ for (const { site, start, tab, label, games } of SITES) {
     await page.goBack();
     await expect(page).toHaveURL(url => url.pathname === "/review" && url.hash === `#game=${a}`, { timeout: 60_000 });
     expect(await expectTabReview(page, "blocked")).toBe(a);
+  });
+}
+
+// Back and Forward through the tab's own entries: two games of the review, the Review tab between them, and a page
+// of the header. Each entry shows its page and game from the tab's memory, as a load of each address did.
+for (const { site, start, tab, label, games } of SITES) {
+  test(`${site}: Back and Forward between the tab's games and a page of the header`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const skip = await start(page);
+    test.skip(!!skip, skip);
+    await blockStorage(page);
+    await tab(page);
+    const paste = async (record: string) => {
+      await page.getByLabel(label, { exact: true }).fill(record);
+      await page.getByRole("button", { name: "Review", exact: true }).click();
+      return expectTabReview(page, "blocked");
+    };
+    const home = async () => {
+      await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash, { timeout: 60_000 });
+      await expect(page.getByLabel(label, { exact: true })).toBeVisible({ timeout: 60_000 });
+    };
+    const at = async (id: string) => {
+      await expect(page).toHaveURL(url => url.pathname === "/review" && url.hash === `#game=${id}`,
+                                   { timeout: 60_000 });
+      expect(await expectTabReview(page, "blocked")).toBe(id);
+    };
+    const about = () => expect(page).toHaveURL(url => url.pathname === "/about", { timeout: 60_000 });
+    const b = await paste(games[1]);
+    await page.evaluate(() => { location.hash = ""; });
+    await home();
+    const a = await paste(games[0]);
+    await page.goBack();
+    await home();
+    await page.goBack();
+    await at(b);
+    await page.goForward();
+    await home();
+    await page.goForward();
+    await at(a);
+    await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
+    await about();
+    await page.goBack();
+    await at(a);
+    await page.goForward();
+    await about();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 }

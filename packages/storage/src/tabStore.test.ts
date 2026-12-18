@@ -1,7 +1,8 @@
 // Checks the tab's memory after a write that the browser refuses for space (a full store): the memory holds the write,
 // a read joins the store's records and the memory's with no key twice, a later write that the store keeps takes the key
 // out of the memory, and a write that fails in another way stays the fault that it is, held in the memory too. A
-// browser whose store keeps every write leaves the memory empty. Its own file, because db.ts opens the store once in a run. Run: npm test.
+// browser whose store keeps every write leaves the memory empty. Its own file, because db.ts opens the store once in a
+// run. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STORES, dbDelete, dbDeleteWhere, dbEntries, dbEntriesWhere, dbGet, dbGetMany, dbKeep, dbKeys, dbPutMany,

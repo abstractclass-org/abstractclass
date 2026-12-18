@@ -10,9 +10,9 @@
 // The review file and the keeps fail with a fault that keeps nothing: each write gives a value that the browser cannot
 // copy (not-kept.ts, uncopyableWrites). Mistak shows the banner in a build that stores practice games
 // (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps the same room: on its start and in
-// a game. Cyanotype's cases skip
-// when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test
-// tests/corner-card.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+// a game. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives
+// none. Run: npx playwright test tests/corner-card.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
+// MISTAK_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { reviewLink } from "../../../packages/analysis/src/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";

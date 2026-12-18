@@ -5,7 +5,8 @@
 	// its card (`last`: the words of the last game). After the browser's refusal it is a status, in the text's own
 	// colour: the game works, so the line is no error. After a fault (a write that failed for another reason) why the
 	// browser did not keep the game comes first, as the error that it is (site.css's error text), then the rest. When
-	// the page said the fault and its help already (`told`: Practice's NotKeptLine), only until when shows.
+	// the page said the fault and its help already (`told`: Practice's NotKeptLine), only until when shows, in the
+	// words of the last game.
 	import type { TabOnly } from '@abstractclass/storage/db.ts';
 	import { tabOnlyLines } from '@abstractclass/analysis/games.ts';
 
@@ -15,7 +16,7 @@
 		told = false,
 		class: cls = ''
 	}: { why: TabOnly; last?: boolean; told?: boolean; class?: string } = $props();
-	const words = $derived(tabOnlyLines(why.why, last));
+	const words = $derived(tabOnlyLines(why.why, last || told));
 </script>
 
 {#if told}

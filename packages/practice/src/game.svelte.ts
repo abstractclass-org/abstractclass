@@ -6,8 +6,8 @@
 // game keeps, its start, the rules of a position, how it reads a move, and what its end does (each site keeps the game
 // in Your games, by saveWith). A game that the browser refuses to keep is in the tab's memory: it has its id, and the
 // page hears it (onKept) and says that the game lasts until the tab closes. A game that the browser does not keep
-// after a fault is in the tab's memory too: the page hears why (onNotKept), then its id (onKept), and offers its review.
-// A game that the browser cannot copy has no id, and the page offers no review.
+// after a fault is in the tab's memory too: the page hears why (onNotKept), then its id (onKept), and offers its
+// review. A game that the browser cannot copy has no id, and the page offers no review.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";

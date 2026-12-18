@@ -23,10 +23,15 @@ export const NOT_KEPT = {
   },
 } as const satisfies Record<StoreFailure, { title: string; why: string; keep: string }>;
 
+/** Until when the player can review a game that this tab alone holds: "this game", or "your last game" (`last`,
+ *  Practice's card). */
+const untilText = (last = false) => `You can review ${last ? "your last game" : "this game"} until you close this tab `
+  + "or load the page again.";
+
 /** The line of a game that this tab alone holds (TabOnlyLine.svelte), for the refusal `failure`: of "this game", or
  *  of "your last game" (`last`, Practice's card). */
-export const tabOnlyText = (failure: StoreFailure, last = false) => `${NOT_KEPT[failure].why} You can review `
-  + `${last ? "your last game" : "this game"} until you close this tab or load the page again. ${NOT_KEPT[failure].keep}`;
+export const tabOnlyText = (failure: StoreFailure, last = false) =>
+  `${NOT_KEPT[failure].why} ${untilText(last)} ${NOT_KEPT[failure].keep}`;
 
 export const STORE_FAILURES = Object.keys(NOT_KEPT) as StoreFailure[];
 
@@ -46,8 +51,8 @@ export const faultWrites = (target: Page | BrowserContext) => target.addInitScri
 });
 
 /** A fault in the code: each write gives a value that the browser cannot copy (DataCloneError), in each page of
- *  `target` from its next load. Nothing holds the game, not even the tab's memory: the page says why the browser did not
- *  keep it, with the line that helps, and opens no review. */
+ *  `target` from its next load. Nothing holds the game, not even the tab's memory: the page says why the browser did
+ *  not keep it, with the line that helps, and opens no review. */
 export const uncopyableWrites = (target: Page | BrowserContext) => target.addInitScript(() => {
   IDBObjectStore.prototype.put = () => { throw new DOMException("uncopyable", "DataCloneError"); };
 });
@@ -57,8 +62,7 @@ export const uncopyableWrites = (target: Page | BrowserContext) => target.addIni
  *  `last`), and how to keep games. */
 export const FAULT = {
   why: NOT_KEPT.blocked.why,
-  until: (last = false) => `You can review ${last ? "your last game" : "this game"} until you close this tab or load `
-    + "the page again.",
+  until: untilText,
   keep: NOT_KEPT.blocked.keep,
   /** Practice's line of its last game after a fault (NotKeptLine.svelte), and its help (games.ts, keepHelp). */
   practice: `Your last game is not in Your games. ${NOT_KEPT.blocked.why}`,
@@ -70,12 +74,12 @@ export const FAULT = {
  *  line comes first, as the one error on the page, then the line that says until when, and how to keep games. Answers
  *  the game's id. */
 export async function expectFaultReview(page: Page): Promise<string> {
-  await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
+  const id = await reviewAddress(page);
   const line = page.locator("[data-tab-only][data-fault]");
   await expect(line.getByRole("alert")).toHaveText(FAULT.why, { timeout: 60_000 });
   await expect(line.getByRole("status")).toHaveText(`${FAULT.until()} ${FAULT.keep}`);
   await expect(page.getByRole("alert")).toHaveCount(1);
-  return new URL(page.url()).hash.slice("#game=".length);
+  return id;
 }
 
 /** Practice's lines of its last game after a fault, at the game's end and on the settings card: the fault's line
@@ -146,10 +150,16 @@ export async function expectTabOnly(page: Page, failure: StoreFailure, last = fa
  *  (expectTabOnly), and with a full store the site's database holds nothing (expectNothingKept). Answers the game's
  *  id. */
 export async function expectTabReview(page: Page, failure: StoreFailure): Promise<string> {
-  await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
+  const id = await reviewAddress(page);
   await expectTabOnly(page, failure);
   await expect(page.getByRole("alert")).toHaveCount(0);
   if (failure === "full") await expectNothingKept(page); // with blocked site data, no database opens to read
+  return id;
+}
+
+/** The review's address names a game: answers its id. */
+async function reviewAddress(page: Page): Promise<string> {
+  await expect(page).toHaveURL(url => url.pathname === "/review" && /^#game=./.test(url.hash), { timeout: 60_000 });
   return new URL(page.url()).hash.slice("#game=".length);
 }
 

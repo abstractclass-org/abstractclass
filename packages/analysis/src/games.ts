@@ -7,7 +7,7 @@
 // site's import keeps a game here (keepGame). When the browser refuses its store, the tab's memory holds the game
 // (db.ts): the game opens and its review works until the tab closes, and each page that shows it says so (gameTabOnly,
 // tabOnlyLines). A game that the browser does not keep for another reason, a fault, throws why (NotKept), in the same
-// words on each site, so that its page can show the line that helps (keepHelp) and report the failure as before. The
+// words on each site, so that its page can show the line that helps (keepHelp) and report the failure. The
 // tab's memory holds that game too (NotKept's `held`), and its page then opens its review.
 import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreFailure,
          type TabOnly } from "@abstractclass/storage/db.ts";
@@ -252,7 +252,7 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
       if (!failure) return id;
       const tab = gameTabOnly(id);
       if (tab && !tab.fault) return id;
-      throw new NotKept(failure, tab && id);
+      throw new NotKept(failure, tab ? id : null);
     },
 
     /** A stored game, as readGames reads it: its record read and its start (ReadGame). Throws on a record that does

@@ -8,11 +8,11 @@
 //   and the memory's, by key: a key in both gives the memory's value, the newer one, once. A later write that the store
 //   keeps takes the key out of the memory.
 // - A write that fails in another way (an error of the browser, such as UnknownError) is a fault, not a refusal: it
-//   still fails and says why, as before the memory, and the memory holds its values too, marked as a fault. A fault
-//   is no refusal of the store (onRefusal hears none).
-// The memory never deletes, clears or changes a record of the store, and never moves a record into it. A value that the
-// browser cannot copy keeps nothing, in the store or in the memory, and the console shows the error: the fault is in the
-// code. tabOnly tells whether the memory holds a record, and why.
+//   still fails and says why (dbKeep answers it), and the memory holds its values too, marked as a fault. A fault is
+//   no refusal of the store (onRefusal hears none).
+// The memory never deletes, clears or changes a record of the store, and never moves a record into it. A value that
+// the browser cannot copy keeps nothing, in the store or in the memory, and the console shows the error: the fault is
+// in the code. tabOnly tells whether the memory holds a record, and why.
 //
 // Versions: 1 had the analyses. 2 adds the games. 3 adds the variations (`branches`). An upgrade only adds stores, so data is never
 // lost.
@@ -208,8 +208,8 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
 
 /** Keeps `entries` in the tab's memory after the failure `why`: the browser's refusal, or a fault (`fault`). Each
  *  entry notes whether the store holds an older value of its key (`stored`). A refusal goes to its listeners
- *  (onRefusal), and a fault does not. Answers `why`, or "blocked" with nothing kept when the browser cannot copy a value
- *  (a fault in the code, which the console shows). */
+ *  (onRefusal), and a fault does not. Answers `why`, or "blocked" with nothing kept when the browser cannot copy a
+ *  value (a fault in the code, which the console shows). */
 function keepInTab(store: string, entries: [string, unknown][], why: StoreFailure,
                    { stored = false, fault = false } = {}): StoreFailure {
   let copies: [string, unknown][];

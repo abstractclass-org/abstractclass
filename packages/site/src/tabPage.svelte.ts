@@ -31,8 +31,9 @@ let mount = $state(0);
  *  the entry's page, as the browser's load of it would. SiteFrame starts it as it mounts. Returns its end. */
 export function keepEntries() {
 	const give = () => {
+		if (history.state !== null) return;
 		const r = routed();
-		if (r && history.state === null) void r.replaceState(new URL(location.href), {});
+		if (r) void r.replaceState(new URL(location.href), {});
 	};
 	addEventListener('hashchange', give);
 	return () => removeEventListener('hashchange', give);

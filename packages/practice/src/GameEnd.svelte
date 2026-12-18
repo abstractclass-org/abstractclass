@@ -33,7 +33,6 @@
   </div>
   <NotKeptLine why={page.notKept} />
   {#if page.tabOnly}
-    <TabOnlyLine why={page.tabOnly} told={!!page.notKept} last={!!page.notKept}
-                 class={page.notKept ? "mb-2" : "mt-3 mb-2"} />
+    <TabOnlyLine why={page.tabOnly} told={!!page.notKept} class={page.notKept ? "mb-2" : "mt-3 mb-2"} />
   {/if}
 {/if}

@@ -6,10 +6,10 @@
 // and the review shows the game with its labels. A fault of the store (not-kept.ts, faultWrites) keeps the game in the
 // tab's memory too: the game's end and the card say the fault as before, then until when the player can review the
 // game, and "Review the game" opens its review with the fault's line. No store_refused goes for a fault, which is no
-// refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The
-// bot runs on the CPU at 1 visit, and plays first. The review runs on the CPU at Lite, with one worker. The cases skip
-// when a preview has no practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts
-// --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
+// refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The bot runs on the CPU at 1 visit, and
+// plays first. The review runs on the CPU at Lite, with one worker. The cases skip when a preview has no practice bot,
+// and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with BASE_URL and
+// CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
