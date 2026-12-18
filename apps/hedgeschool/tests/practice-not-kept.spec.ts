@@ -5,7 +5,8 @@
 // says it with the line. "Review the game" opens the review with no load of the page: Practice's engine workers end,
 // and the review shows the game with its labels. A fault of the store (not-kept.ts, faultWrites) keeps the game in the
 // tab's memory too: the game's end and the card say the fault as before, then until when the player can review the
-// game, and "Review the game" opens its review with the fault's line. No store_refused goes for a fault, which is no
+// game, and "Review the game" opens its review with the fault's line. After Abort, the card has no line that says that
+// the game is in Your games: the fault's line says that it is not. No store_refused goes for a fault, which is no
 // refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The bot runs on the CPU at 1 visit, and
 // plays first. The review runs on the CPU at Lite, with one worker. The cases skip when a preview has no practice bot,
 // and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with BASE_URL and
@@ -144,6 +145,14 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
         await expectFaultReview(page);
         const all = await withBeacons(page, sent);
         expect(named(all, "store_refused")).toEqual([]); // a fault is no refusal
+        // Abort, after a load of the page, so that the tab holds no game of the same moves: the card says the fault,
+        // then until when, and has no line that says that the game is in Your games
+        await page.goto(new URL("/practice", base()).href);
+        await play();
+        await end(page, "Abort");
+        await expect(red).toBeVisible();
+        await expectFaultEnd(page);
+        await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
         expect(errors).toEqual([]);
       });
     });

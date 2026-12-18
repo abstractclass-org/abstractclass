@@ -166,8 +166,9 @@ How strong each setting plays against people is not measured yet.
     until the tab closes or the page loads again, with the reason and how to keep games. A fault of the store (a
     write that fails for another reason than space) keeps the game in this tab too, and its review opens. The game's
     end and the card show, in this order: the buttons, the fault's error line with the line that helps (`keepHelp`),
-    and then the line that says until when the player can review the game. The review of such a game shows the
-    fault as an error, then until when the tab holds it.
+    and then the line that says until when the player can review the game. After Abort, the card does not say that
+    the game is in Your games, as it does after Abort without a fault: the fault's line says that it is not. The
+    review of such a game shows the fault as an error, then until when the tab holds it.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the

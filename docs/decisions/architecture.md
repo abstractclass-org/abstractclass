@@ -536,8 +536,9 @@ public repository and the history rewrites.
   error report to PostHog for a storage fault, before or now (`capture_console_errors` is off).
 - **What the player sees:** at Practice's end and on the card, in this order: the buttons, the fault's error line
   ("Your last game is not in Your games." with the reason) and its help line, and then the line that says until when
-  the player can review the game. On the review of such a game: the reason as an error, then until when the tab holds
-  the game, with how to keep games.
+  the player can review the game. After Abort, the card has no line that says that the game is in Your games, which
+  would contradict the fault's line (`PracticeNotice.svelte`). Without a fault, that line shows as it did. On the
+  review of such a game: the reason as an error, then until when the tab holds the game, with how to keep games.
 - **An import keeps its event and its line.** `keepGame` throws `NotKept` with the held game's id, and each failure
   path reads it. The success event in place of the failure's would hide the fault from the funnel.
 - **`keepThen`:** an import's later writes (the variations, the settings, the review's results) run for the held game

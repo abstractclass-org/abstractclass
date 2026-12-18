@@ -1,7 +1,8 @@
 // Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot:
 // a game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and
 // a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
-// the review (not-kept.ts, expectWorkersEnd). The bot plays at 1 visit, and no case depends on what it plays. Whole
+// the review (not-kept.ts, expectWorkersEnd). After a fault of the store, Abort's card says the fault and has no line
+// that says that the game is in Your games. The bot plays at 1 visit, and no case depends on what it plays. Whole
 // games, the ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What
 // each site's Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored
 // on the site (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's
@@ -338,6 +339,19 @@ for (const failure of STORE_FAILURES) {
     await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
   });
 }
+
+test("a fault of the store: Abort's card says the fault, then until when, and no line of a game in Your games",
+     async ({ page }) => {
+  await keepPractice(page);
+  await faultWrites(page); // each write fails for another reason than space: the tab holds the game
+  await page.goto(atMistak("/practice"));
+  await playersTurn(page);
+  await page.getByRole("button", { name: "Abort", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort" }).click();
+  await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
+  await expectFaultEnd(page);
+  await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+});
 
 test.describe("the games stored on the site", () => {
   /** Answers the site's store with `status`, and gives the games that the page sends. */
