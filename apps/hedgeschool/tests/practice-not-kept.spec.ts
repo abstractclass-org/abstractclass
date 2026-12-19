@@ -8,9 +8,9 @@
 // game, and "Review the game" opens its review with the fault's line. After Abort, the card has no line that says that
 // the game is in Your games: the fault's line says that it is not. No store_refused goes for a fault, which is no
 // refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The bot runs on the CPU at 1 visit, and
-// plays first. The review runs on the CPU at its smallest depth, with one worker. The cases skip when a preview has no
-// practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with
-// BASE_URL and CYANOTYPE_BASE_URL.
+// plays first. The review runs on the CPU with one worker: at its smallest depth, and at Lite after a fault, where the
+// case does not wait for its end. The cases skip when a preview has no practice bot, and fail in CI. Run: npm run
+// test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with BASE_URL and CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
