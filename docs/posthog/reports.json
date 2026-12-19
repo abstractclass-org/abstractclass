@@ -1675,6 +1675,90 @@
      }
     },
     {
+     "name": "Browsers that refuse to keep games by reason and site",
+     "report": 6,
+     "row": "Browsers that keep nothing",
+     "description": "Browsers that refuse to keep the site's data (store_refused), by the reason and the site, once in each load of a page. The reason is blocked (the store does not open) or full (no space is left). The player's games then stay in the tab only. Count is the page loads, and Visitors the browsers. Many visitors here mean that the site needs another place for the games.",
+     "id": 15706865,
+     "short_id": "d6II0oOL",
+     "url": "https://us.posthog.com/project/721449/insights/d6II0oOL",
+     "tile": {
+      "id": 17837051,
+      "layout_sm": {
+       "x": 0,
+       "y": 64,
+       "w": 6,
+       "h": 5
+      }
+     },
+     "query": {
+      "kind": "InsightVizNode",
+      "source": {
+       "breakdownFilter": {
+        "breakdown_type": "event",
+        "breakdowns": [
+         {
+          "property": "store_failure",
+          "type": "event"
+         },
+         {
+          "property": "$host",
+          "type": "event"
+         }
+        ]
+       },
+       "dateRange": {
+        "date_from": "-30d",
+        "excludeIncompletePeriods": false,
+        "explicitDate": false
+       },
+       "filterTestAccounts": true,
+       "interval": "day",
+       "kind": "TrendsQuery",
+       "properties": [],
+       "series": [
+        {
+         "custom_name": "Count",
+         "event": "store_refused",
+         "kind": "EventsNode",
+         "math": "total",
+         "name": "store_refused"
+        },
+        {
+         "custom_name": "Visitors",
+         "event": "store_refused",
+         "kind": "EventsNode",
+         "math": "dau",
+         "name": "store_refused"
+        }
+       ],
+       "trendsFilter": {
+        "aggregationAxisFormat": "numeric",
+        "annotationsStyle": "markers",
+        "display": "ActionsTable",
+        "excludeBoxPlotOutliers": true,
+        "hideWeekends": false,
+        "legendPosition": "bottom",
+        "metricColorByDirection": false,
+        "metricShowChange": true,
+        "metricSummary": "total",
+        "resultCustomizationBy": "value",
+        "showAlertThresholdLines": false,
+        "showAnnotations": true,
+        "showLegend": false,
+        "showMultipleYAxes": false,
+        "showPercentStackView": false,
+        "showValuesOnSeries": false,
+        "smoothingIntervals": 1,
+        "stackBreakdownValues": false,
+        "yAxisScaleType": "linear",
+        "yAxisStartAtZero": true
+       },
+       "version": 4
+      }
+     }
+    },
+    {
      "name": "Exports by kind and page",
      "report": 6,
      "row": "Exports",
