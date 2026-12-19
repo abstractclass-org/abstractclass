@@ -8,9 +8,9 @@
 // game, and "Review the game" opens its review with the fault's line. After Abort, the card has no line that says that
 // the game is in Your games: the fault's line says that it is not. No store_refused goes for a fault, which is no
 // refusal. Mistak's Practice has the same cases (mistak-practice.spec.ts). The bot runs on the CPU at 1 visit, and
-// plays first. The review runs on the CPU at Lite, with one worker. The cases skip when a preview has no practice bot,
-// and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with BASE_URL and
-// CYANOTYPE_BASE_URL.
+// plays first. The review runs on the CPU at its smallest depth, with one worker. The cases skip when a preview has no
+// practice bot, and fail in CI. Run: npm run test:layout -- tests/practice-not-kept.spec.ts --project=chromium, with
+// BASE_URL and CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -22,6 +22,9 @@ import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_C
   from "../../cyanotype/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
+/** The fewest visits that the review and the position on screen take (DEPTHS in @abstractclass/analysis): the cases
+ *  check that the review opens from the tab's memory and ends, not its depth. */
+const SMALLEST = 256;
 
 /** Each site: its keys, and the side that the bot plays first against. */
 const SITES = [
@@ -62,7 +65,8 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
         await declineGames(page.context());
         await keepBefore(page, CONSENT_KEY, { games: "denied" });
         const network = await practiceNetwork(page, base());
-        await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off", workers: 1 });
+        await keepBefore(page, engineKey, { on: true, visits: SMALLEST, review: "custom", customReview: SMALLEST,
+                                            gpu: "off", workers: 1 });
         await keepBefore(page, choicesKey, { bot: { network, visits: 1, variety: "low" }, side: "red", name: "" });
         await failBeforeLoad(failure, page);
         await page.goto(new URL("/practice", base()).href);
@@ -99,7 +103,8 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
           await review.click();
           await expectTabReview(page, failure);
         });
-        await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+        // The page names the review's depth: the setting is in use
+        await expect(page.getByText(`Review done: ${SMALLEST} visits a move.`)).toBeVisible({ timeout: 120_000 });
         expect(errors).toEqual([]);
       });
     }
