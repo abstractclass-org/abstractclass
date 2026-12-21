@@ -1,7 +1,7 @@
 // The link preview picture (design 33, "The logo"): 1,200 × 630 pixels, Open Graph's size, in the form of Hedge
 // School's (its scripts/social-card.html, design 23): a corner of a board on the left, and on the right the logo, the
 // site's name, what it is for and its address, in the site's dark theme. The cells are drawn as the board draws them:
-// a star cell's six-point star and a wall's stripes (cellMarks.ts), in the board's white. Drawn as SVG here, and to
+// each kind's mark from MARKS (cellMarks.ts), in the board's white. Drawn as SVG here, and to
 // static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
 import { CELL_SIZE, MARKS } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";

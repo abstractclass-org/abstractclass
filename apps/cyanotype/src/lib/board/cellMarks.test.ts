@@ -71,29 +71,32 @@ test("the marks: a star cell's star and a wall's stripes, and a Normal cell none
 // MARKS for the time of a drawing, and find those marks in what is drawn.
 const TEST_MARKS = { plain: "M1 0Z", star: "M2 0Z", wall: "M3 0Z" } satisfies Record<Kind, string>;
 const KINDS = Object.keys(TEST_MARKS) as Kind[];
+/** Draws with TEST_MARKS in MARKS, which the board and the card read at each drawing, then puts the real marks back. */
 function withTestMarks<T>(draw: () => T): T {
-  const marks = MARKS as Partial<Record<Kind, string>>, kept = { ...marks };
+  const marks = MARKS as Partial<Record<Kind, string>>;
+  const real = { ...marks };
   Object.assign(marks, TEST_MARKS);
   try {
     return draw();
   } finally {
     for (const kind of KINDS) delete marks[kind];
-    Object.assign(marks, kept);
+    Object.assign(marks, real);
   }
 }
-const count = (text: string, mark: string) => text.split(`d="${mark}"`).length - 1;
+/** How many paths of a drawing draw the shape `d`. */
+const pathsOf = (drawing: string, d: string) => drawing.split(`d="${d}"`).length - 1;
 
 test("the board draws each kind's mark from MARKS", () => {
   for (const kind of KINDS) {
     // render() draws when its body is read: read it while the test marks hold.
     const body = withTestMarks(() => render(Cell, { props: { hex: [0, 0], owner: 0, kind } }).body);
-    assert.equal(count(body, TEST_MARKS[kind]), 1, `a ${kind} cell: ${body}`);
+    assert.equal(pathsOf(body, TEST_MARKS[kind]), 1, `a ${kind} cell: ${body}`);
   }
 });
 
 test("the link preview picture draws each kind's mark from MARKS", () => {
   const svg = withTestMarks(card);
   for (const kind of KINDS) {
-    assert.equal(count(svg, TEST_MARKS[kind]), CELLS.filter(cell => cell[2] === kind).length, `the ${kind} cells`);
+    assert.equal(pathsOf(svg, TEST_MARKS[kind]), CELLS.filter(cell => cell[2] === kind).length, `the ${kind} cells`);
   }
 });
