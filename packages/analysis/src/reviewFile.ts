@@ -136,9 +136,9 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
     /** Reads a review file and keeps it in this browser (importReview), with the networks and the CPU modules that
      *  the manifest ships. Answers the game's id, and the file for the load's count. Throws an Error that tells the
      *  player what is wrong. The site's check of the game takes the manifest too: with none, it fetches it itself. An
-     *  error after the file is read is the site's refusal of its game (games.ts, refusedGame), but for an engine that
-     *  failed in the game's check (EngineFailed): it refused nothing, and the load counts it as the Analysis boards
-     *  count it, as a file that the site cannot read. */
+     *  error after the file is read is the site's refusal of its game (games.ts, refusedGame). An engine that failed in
+     *  the game's check (EngineFailed) refused nothing. The load leaves its error unmarked, so it counts as a file that
+     *  the site cannot read, as on the Analysis boards. */
     async load(text: string, manifest: Manifest | null): Promise<{ id: string; file: ReviewFile }> {
       const file = read(text);
       try {
