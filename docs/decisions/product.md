@@ -14847,3 +14847,33 @@ files. Those two hooks now run under `export LC_ALL=C`, and this repository's ho
   the old hook. In WSL (dash, Linux Git, no node), the paths with a colon, a newline, a tab or a backslash passed.
   Git Bash's tr and awk do not warn in a UTF-8 locale, and WSL has no such locale. So the cases of the locale also
   pass with the old hook on this machine. Only a Mac's tr and awk warned.
+
+### An error's text takes the error's colour on the three sites (2026-12-21)
+
+abscls-8tl1.143, with abscls-shfz.18.50. Two tokens gave an error's text its colour: `text-error` (`--error` in
+`packages/site/src/site.css`, the toast's) and `text-blunder` (`--blunder` in `packages/review/src/review.css`, the ink
+of the quality label Blunder). Both have the same values: #c62b2f in the light theme, #e24845 in the dark. A later
+change of Blunder's colour would have changed the colour of most error lines too.
+
+- **The rule.** A line that says that something failed (role `alert`, or the text of a failure) takes `text-error`. A
+  line that says how things stand keeps its colour, such as the line that says until when the player can review a game
+  that only the tab holds (`TabOnlyLine.svelte`). Blunder's ink stays where it marks a loss or danger: Hedge School's
+  fall in a puzzle score (against `text-best`), and Practice's Abort and Resign on hover (`PracticeActions.svelte`).
+- **The lines.** 62 lines moved from `text-blunder` to `text-error`. They are in Hedge School, Cyanotype and Mistak
+  (the review, Review tab, analysis, openings, editor, import, practice and engine lab pages, and the partner's and
+  shared reviews' arrivals), in `packages/practice` (`PracticeCard`, `PracticeNotice`) and in `packages/review`
+  (`ImportDialog`, `PositionCheckStatus` and the engine's line of `ReviewView`). Each page's line that says that the
+  engine did not load the selected network (`lines.back`) is an error line too.
+- **Not moved:** the border of Mistak's game record field when its text is wrong (`aria-invalid:border-(--blunder)`)
+  is a border, not a line, and stays in Blunder's ink.
+- **Mistak's Review tab.** Its form's and its file's error lines took no colour and showed in ink, in 14 px at weight
+  500. They now take `text-error` at the page's size, as Hedge School's and Cyanotype's do. The form's line keeps
+  `[overflow-wrap:anywhere]`, because it quotes the player's text: a long word then breaks in the line and does not
+  make the page wider.
+- **Checked:** builds of the three sites from dev and from the branch, in the early edition. On each page with a moved
+  line, in both themes, a probe with `text-error` has the colour that the line had before. Hedge School's built CSS
+  is the same. Cyanotype's and Mistak's lose only the rule `.text-blunder`, which their pages no longer use. Crops of
+  the Review tab's two error lines at 1400 and 390 px, in both themes, are the same pixels on Hedge School and
+  Cyanotype, apart from a change of one shade in the antialiasing of two boxes' corners in one crop. On Mistak the
+  two lines turn red. `tests/review-error-lines.spec.ts` checks that the two lines have the error's colour on the
+  three sites, in both themes.
