@@ -1,9 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import { compile } from "svelte/compiler";
+import { render } from "svelte/server";
 import { card, CELLS } from "#lib/brand/card.ts";
 import { MARKS, STAR, STRIPES, stripes } from "./cellMarks.ts";
 import { hexPath } from "./hex.ts";
+import type { Kind } from "./position.ts";
+
+// Node loads a cell's component (Cell.svelte) as the server's build, so that a test renders it to text.
+registerHooks({
+  load(url, context, next) {
+    if (!url.endsWith(".svelte")) return next(url, context);
+    const file = fileURLToPath(url);
+    const { js } = compile(readFileSync(file, "utf8"), { filename: file, generate: "server" });
+    return { format: "module", source: js.code, shortCircuit: true };
+  },
+});
+const { default: Cell } = await import("./Cell.svelte");
 
 // The marks' sizes are design 33's ("The cells' marks"), for a hex of radius 1: a change here changes the design.
 
@@ -50,25 +66,34 @@ test("the marks: a star cell's star and a wall's stripes, and a Normal cell none
   assert.deepEqual(MARKS, { star: STAR, wall: STRIPES });
 });
 
-// The board (Cell.svelte) and the link preview picture (brand/card.ts) draw each kind's mark from MARKS, and neither
-// keeps a map or a shape of its own: a new kind with a mark then shows on both, or on neither.
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-/** A map of marks, or a mark's shape, named in a source. */
-const OWN_MARKS = /\bMARKS\s*[:=]|\b(?:STAR|STRIPES)\b/;
+// The board (Cell.svelte) and the link preview picture (brand/card.ts) draw each kind's mark from MARKS: a new kind
+// with a mark then shows on both, or on neither. The tests give each kind, a Normal cell too, a mark of its own in
+// MARKS for the time of a drawing, and find those marks in what is drawn.
+const TEST_MARKS = { plain: "M1 0Z", star: "M2 0Z", wall: "M3 0Z" } satisfies Record<Kind, string>;
+const KINDS = Object.keys(TEST_MARKS) as Kind[];
+function withTestMarks<T>(draw: () => T): T {
+  const marks = MARKS as Partial<Record<Kind, string>>, kept = { ...marks };
+  Object.assign(marks, TEST_MARKS);
+  try {
+    return draw();
+  } finally {
+    for (const kind of KINDS) delete marks[kind];
+    Object.assign(marks, kept);
+  }
+}
+const count = (text: string, mark: string) => text.split(`d="${mark}"`).length - 1;
 
 test("the board draws each kind's mark from MARKS", () => {
-  const cell = source("./Cell.svelte");
-  assert.match(cell, /import \{[^}]*\bMARKS\b[^}]*\} from "\.\/cellMarks\.ts"/);
-  assert.match(cell, /<path d=\{MARKS\[kind\]\} class="mark" \/>/);
-  assert.doesNotMatch(cell, OWN_MARKS, "no map and no shape of its own");
+  for (const kind of KINDS) {
+    // render() draws when its body is read: read it while the test marks hold.
+    const body = withTestMarks(() => render(Cell, { props: { hex: [0, 0], owner: 0, kind } }).body);
+    assert.equal(count(body, TEST_MARKS[kind]), 1, `a ${kind} cell: ${body}`);
+  }
 });
 
 test("the link preview picture draws each kind's mark from MARKS", () => {
-  assert.doesNotMatch(source("../brand/card.ts"), OWN_MARKS, "no map and no shape of its own");
-  // Each cell of the card: its body, then its kind's mark, or nothing.
-  const board = card().split('<g clip-path="url(#board)">')[1].split("</g>")[0];
-  const cell = /<path d="[^"]*" fill="[^"]*"\/>(?:<path d="([^"]*)" transform="[^"]*" fill="[^"]*"\/>)?/g;
-  const drawn = [...board.matchAll(cell)];
-  assert.equal(drawn.length, CELLS.length);
-  CELLS.forEach(([hex, , kind], i) => assert.equal(drawn[i][1], MARKS[kind], `the ${kind} cell at ${hex}`));
+  const svg = withTestMarks(card);
+  for (const kind of KINDS) {
+    assert.equal(count(svg, TEST_MARKS[kind]), CELLS.filter(cell => cell[2] === kind).length, `the ${kind} cells`);
+  }
 });
