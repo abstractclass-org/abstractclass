@@ -35,6 +35,22 @@ test.beforeEach(async ({ page }) => {
   await keepEngineOff(page);
 });
 
+/** The import page with a tool's game, once its button "Review the game" takes a click: the engine's rules check the
+ *  record before the choice. Returns the button. */
+async function openImport(page: Page) {
+  await page.goto(atMistak("/import#" + new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
+                                                              site: "playtak.com", record: THREE_MOVES })));
+  const review = page.getByRole("button", { name: "Review the game" });
+  await expect(review).toBeEnabled({ timeout: 120_000 });
+  return review;
+}
+
+/** A shared review's page, once it offers the review. */
+async function openShared(page: Page) {
+  await page.goto(atMistak(`/review#packed=${packed}`));
+  await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
+}
+
 for (const failure of STORE_FAILURES) {
   test.describe(NOT_KEPT[failure].title, () => {
     test("the Review tab's paste of a PTN record opens the review, which this tab alone holds", async ({ page }) => {
@@ -52,11 +68,7 @@ for (const failure of STORE_FAILURES) {
 
     test("the import page's review of a tool's game opens, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
-      await page.goto(atMistak("/import#" + new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
-                                                                  site: "playtak.com", record: THREE_MOVES })));
-      // The engine's rules check the record before the choice
-      const review = page.getByRole("button", { name: "Review the game" });
-      await expect(review).toBeEnabled({ timeout: 120_000 });
+      const review = await openImport(page);
       await failAfterLoad(failure, page);
       await review.click();
       await expectTabReview(page, failure);
@@ -64,8 +76,7 @@ for (const failure of STORE_FAILURES) {
 
     test("a shared review that the browser refuses opens, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
-      await page.goto(atMistak(`/review#packed=${packed}`));
-      await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
+      await openShared(page);
       await failAfterLoad(failure, page);
       await page.getByRole("button", { name: "Review it" }).click();
       await expectTabReview(page, failure);
@@ -112,20 +123,14 @@ test.describe("a fault of the store", () => {
 
   test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {
     await faultWrites(page);
-    await page.goto(atMistak("/import#" + new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
-                                                                site: "playtak.com", record: THREE_MOVES })));
-    // The engine's rules check the record before the choice
-    const review = page.getByRole("button", { name: "Review the game" });
-    await expect(review).toBeEnabled({ timeout: 120_000 });
-    await review.click();
+    await (await openImport(page)).click();
     await expectFaultReview(page);
     await expectReported(page, "import_failed", "rejected");
   });
 
   test("a shared review: the fault as before, then its review", async ({ page }) => {
     await faultWrites(page);
-    await page.goto(atMistak(`/review#packed=${packed}`));
-    await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
+    await openShared(page);
     await page.getByRole("button", { name: "Review it" }).click();
     await expectFaultReview(page);
     await expectReported(page, "load_failed", "rejected");

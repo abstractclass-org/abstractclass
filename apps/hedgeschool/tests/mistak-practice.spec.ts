@@ -8,10 +8,10 @@
 // each site's Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored
 // on the site (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's
 // number after the card's Accept, also when the browser keeps no site data (its review then opens from the tab) and
-// after a fault of the store (the end says the fault, then its review opens from the tab), with none after its Decline,
-// deleted from the Privacy page, and a game that waits while the site has no database. Each other case declines the
-// games' link before the page loads: the card would cover the board. Run: npx playwright test
-// tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
+// after a fault of the store (the end says the fault, then its review opens from the tab, and no store_refused goes),
+// with none after its Decline, deleted from the Privacy page, and a game that waits while the site has no database.
+// Each other case declines the games' link before the page loads: the card would cover the board. Run: npx playwright
+// test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../../mistak/src/lib/site.ts";
@@ -36,6 +36,12 @@ const UNREACHABLE = "x5/x5/x2,1C,x2/x2,1C,x2/2,1,x3 1 3";
 /** The fewest visits that the review and the position on screen take (DEPTHS in @abstractclass/analysis): a case that
  *  runs a review checks that it opens and ends, not its depth. */
 const SMALLEST = 256;
+
+/** Resign or Abort, confirmed. */
+async function end(page: Page, what: "Resign" | "Abort") {
+  await page.getByRole("button", { name: what, exact: true }).click();
+  await page.getByRole("alertdialog", { name: what }).getByRole("button", { name: what }).click();
+}
 
 test("from a set-up start, the player's road ends the game, and the Analysis board opens its record", async ({ page }) => {
   await practiceGameOn(page, { start: "x5/x5/x5/2,2,2,2,x/1,1,1,1,x 1 5", moves: [] });
@@ -316,6 +322,8 @@ for (const failure of STORE_FAILURES) {
   test(`${NOT_KEPT[failure].title}: a game's end and Abort keep the game in this tab, and its review opens`,
        async ({ page }) => {
     test.setTimeout(300_000);
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(String(e)));
     await keepPractice(page);
     // The review runs on the CPU at its fewest visits, with one worker
     await keepBefore(page, ENGINE_KEY, { on: true, visits: SMALLEST, review: "custom", customReview: SMALLEST,
@@ -324,17 +332,13 @@ for (const failure of STORE_FAILURES) {
     await page.goto(atMistak("/practice"));
     await playersTurn(page);
     await failAfterLoad(failure, page);
-    const end = async (what: "Resign" | "Abort") => {
-      await page.getByRole("button", { name: what, exact: true }).click();
-      await page.getByRole("alertdialog", { name: what }).getByRole("button", { name: what }).click();
-    };
-    await end("Abort");
+    await end(page, "Abort");
     await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
     await expectTabOnly(page, failure, true);
     await expect(page.getByText(/^The game you aborted is in/)).toBeVisible();
     await page.reload(); // the game kept before the load, again: its moves are in local storage
     await playersTurn(page);
-    await end("Resign");
+    await end(page, "Resign");
     await expect(status(page)).toHaveText("You resigned. Takumi wins.");
     await expectTabOnly(page, failure);
     // The review opens with no load of the page: Takumi's workers end, and the review shows its labels
@@ -344,6 +348,7 @@ for (const failure of STORE_FAILURES) {
     });
     // The page names the review's depth: the setting is in use
     await expect(page.getByText(`Review done: ${SMALLEST} visits a move.`)).toBeVisible({ timeout: 120_000 });
+    expect(errors).toEqual([]);
   });
 }
 
@@ -351,22 +356,23 @@ test.describe("a fault of the store", () => {
   lookLikeAVisitor();
   test("Abort's card says the fault, then until when, no line of a game in Your games, and no store_refused",
        async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(String(e)));
     const sent = await answerPostHog(context);
     await keepBeacons(context);
     await keepPractice(page);
     await faultWrites(page); // each write fails for another reason than space: the tab holds the game
     await page.goto(atMistak("/practice"));
     await playersTurn(page);
-    await page.getByRole("button", { name: "Abort", exact: true }).click();
-    await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort" }).click();
+    await end(page, "Abort");
     await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
     await expectFaultEnd(page);
     await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
     // A load of the page sends the events that PostHog's client still holds (posthog.ts, keepBeacons): a fault is no
-    // refusal. The game kept before the load comes again (keepPractice).
+    // refusal
     await page.reload();
-    await playersTurn(page);
     expect(named(await withBeacons(page, sent), "store_refused")).toEqual([]);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -425,22 +431,31 @@ test.describe("the games stored on the site", () => {
     await expectTabReview(page, "blocked");
   });
 
-  test("a fault of the store: Accept on the card, a game that ends goes to the site, the end says the fault as "
-       + "before, and its review opens in this tab", { tag: "@consent" }, async ({ page }) => {
-    const sent = await siteStore(page);
-    await faultWrites(page); // each write fails for another reason than space: the tab holds the game
-    await practiceGameOn(page);
-    await card(page).getByRole("button", { name: "Accept" }).click();
-    await expect(card(page)).toHaveCount(0);
-    await resign(page);
-    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
-    const number = await kept(page, BROWSER_NUMBER_KEY);
-    expect(number).toMatch(/^[0-9a-f-]{36}$/);
-    expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "0-1" });
-    await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
-    await expectFaultEnd(page);
-    await page.getByRole("link", { name: "Review the game" }).click();
-    await expectFaultReview(page);
+  test.describe("a fault of the store", () => {
+    lookLikeAVisitor();
+    test("Accept on the card, a game that ends goes to the site, the end says the fault as before, its review opens in "
+         + "this tab, and no store_refused", { tag: "@consent" }, async ({ page, context }) => {
+      const events = await answerPostHog(context);
+      await keepBeacons(context);
+      const sent = await siteStore(page);
+      await faultWrites(page); // each write fails for another reason than space: the tab holds the game
+      await practiceGameOn(page);
+      await card(page).getByRole("button", { name: "Accept" }).click();
+      await expect(card(page)).toHaveCount(0);
+      await resign(page);
+      await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+      const number = await kept(page, BROWSER_NUMBER_KEY);
+      expect(number).toMatch(/^[0-9a-f-]{36}$/);
+      expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "0-1" });
+      await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+      await expectFaultEnd(page);
+      await page.getByRole("link", { name: "Review the game" }).click();
+      await expectFaultReview(page);
+      // A load of the page sends the events that PostHog's client still holds: a fault is no refusal, also after the
+      // visitor's choice, which lets store_refused go
+      await page.reload();
+      expect(named(await withBeacons(page, events), "store_refused")).toEqual([]);
+    });
   });
 
   test("Decline on the card: a game that ends goes with no number", { tag: "@consent" }, async ({ page }) => {
