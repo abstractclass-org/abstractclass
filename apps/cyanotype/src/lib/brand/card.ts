@@ -3,7 +3,7 @@
 // site's name, what it is for and its address, in the site's dark theme. The cells are drawn as the board draws them:
 // a star cell's six-point star and a wall's stripes (cellMarks.ts), in the board's white. Drawn as SVG here, and to
 // static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
-import { CELL_SIZE, STAR, STRIPES } from "#lib/board/cellMarks.ts";
+import { CELL_SIZE, MARKS } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";
 import type { Kind, Player } from "#lib/board/position.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
@@ -49,7 +49,7 @@ function board(x0: number, y0: number, side: number, k: number): string {
   for (const [h, owner, kind] of CELLS) {
     const [x, y] = at(h);
     cells += `<path d="${hexPath(x, y, k * CELL_SIZE)}" fill="${owner ? RED : BLUE}"/>`;
-    const mark = kind === "star" ? STAR : kind === "wall" ? STRIPES : "";
+    const mark = MARKS[kind];
     if (mark) cells += `<path d="${mark}" transform="translate(${r2(x)} ${r2(y)}) scale(${k})" fill="${MARK}"/>`;
   }
   const square = `x="${x0}" y="${y0}" width="${side}" height="${side}" rx="18"`;

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STAR, STRIPES, stripes } from "./cellMarks.ts";
+import { readFileSync } from "node:fs";
+import { card, CELLS } from "#lib/brand/card.ts";
+import { MARKS, STAR, STRIPES, stripes } from "./cellMarks.ts";
 import { hexPath } from "./hex.ts";
 
 // The marks' sizes are design 33's ("The cells' marks"), for a hex of radius 1: a change here changes the design.
@@ -42,4 +44,31 @@ test("the stripes: three bands 0.17 wide at 45°, rising to the right, 0.38 apar
 
 test("a band that misses the hex draws nothing", () => {
   assert.equal(stripes(0.5, 0.1, [2]), "");
+});
+
+test("the marks: a star cell's star and a wall's stripes, and a Normal cell none", () => {
+  assert.deepEqual(MARKS, { star: STAR, wall: STRIPES });
+});
+
+// The board (Cell.svelte) and the link preview picture (brand/card.ts) draw each kind's mark from MARKS, and neither
+// keeps a map or a shape of its own: a new kind with a mark then shows on both, or on neither.
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+/** A map of marks, or a mark's shape, named in a source. */
+const OWN_MARKS = /\bMARKS\s*[:=]|\b(?:STAR|STRIPES)\b/;
+
+test("the board draws each kind's mark from MARKS", () => {
+  const cell = source("./Cell.svelte");
+  assert.match(cell, /import \{[^}]*\bMARKS\b[^}]*\} from "\.\/cellMarks\.ts"/);
+  assert.match(cell, /<path d=\{MARKS\[kind\]\} class="mark" \/>/);
+  assert.doesNotMatch(cell, OWN_MARKS, "no map and no shape of its own");
+});
+
+test("the link preview picture draws each kind's mark from MARKS", () => {
+  assert.doesNotMatch(source("../brand/card.ts"), OWN_MARKS, "no map and no shape of its own");
+  // Each cell of the card: its body, then its kind's mark, or nothing.
+  const board = card().split('<g clip-path="url(#board)">')[1].split("</g>")[0];
+  const cell = /<path d="[^"]*" fill="[^"]*"\/>(?:<path d="([^"]*)" transform="[^"]*" fill="[^"]*"\/>)?/g;
+  const drawn = [...board.matchAll(cell)];
+  assert.equal(drawn.length, CELLS.length);
+  CELLS.forEach(([hex, , kind], i) => assert.equal(drawn[i][1], MARKS[kind], `the ${kind} cell at ${hex}`));
 });

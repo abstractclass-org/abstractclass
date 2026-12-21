@@ -1,10 +1,8 @@
 <script lang="ts" module>
   import { center, hexPath, type Hex } from "./hex.ts";
   import type { Kind, Player } from "./position.ts";
-  import { CELL_SIZE, STAR, STRIPES } from "./cellMarks.ts";
+  import { CELL_SIZE, MARKS } from "./cellMarks.ts";
 
-  /** The kinds' marks (cellMarks.ts). A Normal cell has none. */
-  const MARKS: Partial<Record<Kind, string>> = { star: STAR, wall: STRIPES };
   const SHAPE = hexPath(0, 0, CELL_SIZE);
 </script>
 

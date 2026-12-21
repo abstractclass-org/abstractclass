@@ -1,7 +1,8 @@
 // A cell's size, and the kinds' marks (design 33, "The cells' marks"), for a pointy-top hex of radius 1 round (0, 0),
 // as Cell.svelte draws a cell: a star cell's six-point star, and a wall's diagonal stripes. A Normal cell has no mark.
 // The shapes, not the colours alone, tell the kinds apart: a shape against lines. Geometry only. The link preview
-// picture (brand/card.ts) draws its cells as the board does: at the board's size, with these two marks.
+// picture (brand/card.ts) draws its cells as the board does: at the board's size, with the marks of MARKS.
+import type { Kind } from "./position.ts";
 
 /** A cell's radius: a gap of 0.07 between two cells, so that each cell reads alone. */
 export const CELL_SIZE = 0.93;
@@ -56,3 +57,7 @@ export const STAR = sixPointStar(0.64);
 /** A wall's mark: three stripes 0.17 wide, their middles 0.38 apart, the middle one through the centre, across a hex
  *  of radius 0.76. */
 export const STRIPES = stripes(0.76, 0.17, [-0.38, 0, 0.38]);
+
+/** Each kind's mark, the one map that the board (Cell.svelte) and the link preview picture (brand/card.ts) both
+ *  read. A kind with no entry, a Normal cell, has no mark. */
+export const MARKS: Readonly<Partial<Record<Kind, string>>> = { star: STAR, wall: STRIPES };
