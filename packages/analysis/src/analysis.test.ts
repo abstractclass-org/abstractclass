@@ -1163,16 +1163,29 @@ function offAndOn(game: { setPaused(paused: boolean): void; confirmGreats(): voi
   game.confirmGreats();
 }
 
-test("the engine off and on again before a Great's confirmation ends: it is asked for again, and Review done comes", async () => {
+/** A review opened from the store, on a pool of one engine: c, the first player's first choice after a b, is the only
+ *  good move (z looks 0.15 worse), and keeps the 0.1 that b gave. The review's last step confirms it with the search
+ *  after z. `confirms` gives the engine's searches of that position, and `end` ends the first with its result and
+ *  shows the result's batch. */
+async function storedGreat() {
   const moves = ["a", "b", "c", "d"];
   const { game, pool, searches, at } = await greatBranch("g", { moves, engines: 1 });
-  // A review opened from the store: c, the first player's first choice after a b, is the only good move (z looks 0.15
-  // worse), and keeps the 0.1 that b gave. The review's last step confirms it with the search after z.
   const results = [at(0.5), at(0.5), at(0.6, [["c", 0.6], ["z", 0.45]]), at(0.6), at(0.6)];
   for (const [i, a] of results.entries())
     await cachePut(analysisKey(pool.search!, pool.model!.sha256, moves.slice(0, i), game.labelVisits), a as unknown as Analysis<string>);
   await game.fromStore(pool.search!, pool.model!.sha256);
   assert.deepEqual([game.labelled, game.greatChecks], [game.passCount, { total: 1, done: 0 }]);
+  const confirms = () => searches.filter(s => s.moves.join(" ") === "a b z");
+  const end = async () => {
+    confirms()[0].end(game.labelVisits);
+    await turns();
+    mock.timers.tick(BATCH_MS);
+  };
+  return { game, pool, confirms, end };
+}
+
+test("the engine off and on again before a Great's confirmation ends: it is asked for again, and Review done comes", async () => {
+  const { game, pool, confirms, end } = await storedGreat();
   const free = holdEngine(pool);
   game.confirmGreats();
   await turns();
@@ -1181,13 +1194,50 @@ test("the engine off and on again before a Great's confirmation ends: it is aske
   await turns();
   free();
   await turns();
-  const confirm = searches.find(s => s.moves.join(" ") === "a b z");
-  assert.ok(confirm, "the confirmation is asked for again");
-  confirm.end(game.labelVisits);
-  await turns();
-  mock.timers.tick(BATCH_MS);
+  assert.equal(confirms().length, 1, "the confirmation is asked for again");
+  await end();
   // Review done (ReviewBar): each position has the label stage's result, and each Great's search its own.
   assert.deepEqual([game.labelled, game.greatChecks], [game.passCount, { total: 1, done: 1 }]);
+});
+
+test("two engine offs while a Great's confirmation waits: it is asked for again once", async () => {
+  const { game, pool, confirms, end } = await storedGreat();
+  const free = holdEngine(pool);
+  game.confirmGreats();
+  await turns();
+  offAndOn(game);
+  offAndOn(game);
+  await turns();
+  free();
+  await turns();
+  assert.deepEqual([confirms().length, pool.waiting], [1, 0]);
+  await end();
+  assert.deepEqual([confirms().length, game.greatChecks], [1, { total: 1, done: 1 }]);
+});
+
+test("a Great's confirmation that runs while the engine goes off and on ends with its result, and runs no more", async () => {
+  const { game, pool, confirms, end } = await storedGreat();
+  game.confirmGreats();
+  await turns();
+  assert.equal(confirms().length, 1); // it runs: the engine off lets it end (EnginePool.halt)
+  offAndOn(game);
+  await turns();
+  await end();
+  game.confirmGreats(); // the page asks again at the result
+  await turns();
+  assert.deepEqual([confirms().length, pool.waiting, game.greatChecks], [1, 0, { total: 1, done: 1 }]);
+});
+
+test("a Great's confirmation that ends with the engine on runs no more, nor at an engine off and on after its end", async () => {
+  const { game, pool, confirms, end } = await storedGreat();
+  game.confirmGreats();
+  await turns();
+  await end();
+  game.confirmGreats(); // the page asks again at the result
+  await turns();
+  offAndOn(game);
+  await turns();
+  assert.deepEqual([confirms().length, pool.waiting, game.greatChecks], [1, 0, { total: 1, done: 1 }]);
 });
 
 test("the engine off and on again before a Great's earlier search ends: it is asked for again, and the move's label comes", async () => {

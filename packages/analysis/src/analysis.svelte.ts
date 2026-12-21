@@ -697,8 +697,7 @@ export class GameAnalysis<G extends GameTypes> {
     const pauses = this.pauses;
     this.search(path, visits, priority, tag, { early: LABEL_VISITS }).catch(keptBySearch).finally(() => {
       this.greatSearches.delete(key);
-      // The engine went off and on again before the search ended
-      if (pauses !== this.pauses && this.engineReady && !this.paused) this.confirmGreats();
+      if (pauses !== this.pauses) this.confirmGreats(); // the engine went off: nothing starts while it stays off
     });
   }
 
