@@ -1145,6 +1145,82 @@ test("a Great's search that another review depth drops is asked for again, thoug
   assert.ok(searches.some(s => s.moves.join(" ") === "a b z"));
 });
 
+/** Holds the one engine of a pool of fakePool(1) with a task of the test, which runs to its end though the engine goes
+ *  off, as a search not in slices does (EnginePool.halt). The searches asked for meanwhile wait in the pool's queue.
+ *  Gives the call that ends the task. */
+function holdEngine(pool: EnginePool) {
+  let free!: () => void;
+  void pool.run(2, "hold", () => new Promise<void>(resolve => { free = resolve; }));
+  return () => free();
+}
+
+/** The engine off, which drops the searches that wait in the pool's queue: each ends with no result. Then the engine
+ *  on again before those ends have settled, and the page's effect asks for the Greats as it comes on (session.svelte.ts).
+ *  The analysis does not change after that, so the page asks for them again only at a later change. */
+function offAndOn(game: { setPaused(paused: boolean): void; confirmGreats(): void }) {
+  game.setPaused(true);
+  game.setPaused(false);
+  game.confirmGreats();
+}
+
+test("the engine off and on again before a Great's confirmation ends: it is asked for again, and Review done comes", async () => {
+  const moves = ["a", "b", "c", "d"];
+  const { game, pool, searches, at } = await greatBranch("g", { moves, engines: 1 });
+  // A review opened from the store: c, the first player's first choice after a b, is the only good move (z looks 0.15
+  // worse), and keeps the 0.1 that b gave. The review's last step confirms it with the search after z.
+  const results = [at(0.5), at(0.5), at(0.6, [["c", 0.6], ["z", 0.45]]), at(0.6), at(0.6)];
+  for (const [i, a] of results.entries())
+    await cachePut(analysisKey(pool.search!, pool.model!.sha256, moves.slice(0, i), game.labelVisits), a as unknown as Analysis<string>);
+  await game.fromStore(pool.search!, pool.model!.sha256);
+  assert.deepEqual([game.labelled, game.greatChecks], [game.passCount, { total: 1, done: 0 }]);
+  const free = holdEngine(pool);
+  game.confirmGreats();
+  await turns();
+  assert.equal(pool.waiting, 1); // the confirmation waits for the engine
+  offAndOn(game);
+  await turns();
+  free();
+  await turns();
+  const confirm = searches.find(s => s.moves.join(" ") === "a b z");
+  assert.ok(confirm, "the confirmation is asked for again");
+  confirm.end(game.labelVisits);
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  // Review done (ReviewBar): each position has the label stage's result, and each Great's search its own.
+  assert.deepEqual([game.labelled, game.greatChecks], [game.passCount, { total: 1, done: 1 }]);
+});
+
+test("the engine off and on again before a Great's earlier search ends: it is asked for again, and the move's label comes", async () => {
+  const { game, pool, searches, at } = await greatBranch(BOARD_ID, { engines: 1 });
+  // The board's move c, evaluated: the first player's first choice after a b, and the only good move (z looks 0.15
+  // worse). The position a, before the other player's last turn, has no result: the Great asks for its search.
+  const only = at(0.6, [["c", 0.6], ["z", 0.45]]);
+  game.analysis = [at(0.5), undefined, only, at(0.6), at(0.6)];
+  game.judgedMain = { "a b c": true };
+  // The store has the move's own results, before and after it: the engine on reads them, and searches them no more.
+  for (const [line, a] of [[["a", "b"], only], [["a", "b", "c"], at(0.6)]] as const)
+    await cachePut(analysisKey(pool.search!, pool.model!.sha256, [...line], game.labelVisits), a as unknown as Analysis<string>);
+  const free = holdEngine(pool);
+  game.confirmGreats();
+  await turns();
+  assert.deepEqual([pool.waiting, game.awaitsGreat("a b c")], [1, true]); // the search of a waits for the engine
+  offAndOn(game);
+  await turns();
+  free();
+  await turns();
+  const earlier = searches.find(s => s.moves.join(" ") === "a");
+  assert.ok(earlier, "the search of the position before b is asked for again");
+  earlier.end(game.labelVisits); // a: 0.5, so c keeps the gain, and its confirmation after z comes next
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  game.confirmGreats(); // the page asks again at the result
+  await turns();
+  searches.find(s => s.moves.join(" ") === "a b z")!.end(game.labelVisits);
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  assert.equal(game.awaitsGreat("a b c"), false); // the move shows its label, not "Evaluating…"
+});
+
 test("a move that looks like the only good move in the shallower result that shows a label waits for the label budget", async () => {
   const { game, at, asked, branchX } = await greatBranch();
   game.labelVisits = 512; // the review's depth: labels show from 256 visits on (LABEL_VISITS)

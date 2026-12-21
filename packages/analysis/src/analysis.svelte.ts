@@ -157,6 +157,7 @@ export class GameAnalysis<G extends GameTypes> {
   private focusGeneration = 0; // a new focus makes every earlier focus search stale
   private passes = 0; // a new run of the stages, or another network, makes the earlier one stop after its sweep
   private greatSearches = new Set<string>(); // the Greats' searches queued or running (searchOnce)
+  private pauses = 0; // how many times the engine went off (searchOnce)
   // The positions whose search runs now, by path key, with each search's visits: their analysis can still change (the
   // page's gleam on a line)
   private running = $state.raw<Record<string, number[]>>({});
@@ -686,12 +687,19 @@ export class GameAnalysis<G extends GameTypes> {
    *  - Another budget drops the waiting searches (setReview), and the page asks for the Greats again in the same flush
    *    of its effects, before the drops have settled. So a search that keeps its depth is asked for again at once.
    *  - A search that the player's evaluation asks for does not wait behind the same search at the review's priority. The
-   *    later of the two to start searches nothing once the first has stored its result. */
+   *    later of the two to start searches nothing once the first has stored its result.
+   *  The engine off drops the waiting searches with no result (setPaused), and the page asks for the Greats as the engine
+   *  comes on. A search that has not ended by then is skipped, so it asks for the Greats again at its end. */
   private searchOnce(path: string[], visits: number, priority: number, tag: string) {
     const key = `${pathKey(path)}|${visits}|${this.labelVisits}|${priority}`;
     if (!this.engineReady || this.paused || this.greatSearches.has(key) || this.searched(path, visits)) return;
     this.greatSearches.add(key);
-    this.search(path, visits, priority, tag, { early: LABEL_VISITS }).catch(keptBySearch).finally(() => this.greatSearches.delete(key));
+    const pauses = this.pauses;
+    this.search(path, visits, priority, tag, { early: LABEL_VISITS }).catch(keptBySearch).finally(() => {
+      this.greatSearches.delete(key);
+      // The engine went off and on again before the search ended
+      if (pauses !== this.pauses && this.engineReady && !this.paused) this.confirmGreats();
+    });
   }
 
   /** Adds a line from the start to the tree: the positions it adds come from the rules. They are searched only when the
@@ -1040,6 +1048,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (paused === this.paused) return;
     this.paused = paused;
     if (paused) {
+      this.pauses++;
       // The map stage stops with its searches and lets go of its maps: the engine on starts it again (askAgain)
       if (this.mapPassOn) {
         this.endPass();
