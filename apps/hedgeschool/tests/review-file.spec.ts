@@ -118,7 +118,7 @@ test.describe("a review file that cannot load is counted by why", () => {
   /** The parameters of each load_failed that the pages of the tab sent so far. */
   const loadFailed = async (page: Page) => named(await withBeacons(page, sent), "load_failed");
 
-  test("a file that is not a review file counts as `file`", async ({ page }) => {
+  test("a file that the site cannot read counts as `file`", async ({ page }) => {
     await page.goto("/review");
     await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
                                  buffer: Buffer.from('{"format":"hedge-school-review"}') });

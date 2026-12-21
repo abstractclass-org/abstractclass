@@ -14,7 +14,6 @@ import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreF
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { modelOf, moduleOf, searchModules, type Manifest } from "@abstractclass/engine/client.ts";
-import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { makeEarlierRemovalDue } from "./cache.ts";
 import { mergeBranches, type KeptBranches } from "./kept.ts";
 import type { SharedReview } from "./share.ts";
@@ -84,15 +83,12 @@ export const heldGame = (e: unknown): string | null => (e instanceof NotKept ? e
  *  step failed): the page then shows its own next line. */
 export const keepHelp = (e: unknown): string | null => (e instanceof NotKept ? NOT_KEPT[e.storeFailure].help : null);
 
-// The errors of a load that came after the site read its saved work: the site refused the game (its rules, or its
-// review's limits), or the storage did not keep it (refusedGame).
 const refusals = new WeakSet<object>();
 
 /** Marks the error `e` of a load's keep of its game (a review file's, after the file was read) as the site's refusal
- *  of the game, and answers it. An engine that failed in the game's check (EngineFailed) refused nothing: its error
- *  stays as it is, and the load counts as one that the site cannot read, as the Analysis boards' loads count it. */
+ *  of the game: its rules, its review's limits or its storage. Answers `e`. */
 export function refusedGame(e: unknown): unknown {
-  if (typeof e === "object" && e !== null && !(e instanceof EngineFailed)) refusals.add(e);
+  if (typeof e === "object" && e !== null) refusals.add(e);
   return e;
 }
 
@@ -100,7 +96,7 @@ export function refusedGame(e: unknown): unknown {
  *  `rejected` when the site refused its game (refusedGame) or the storage did not keep it (NotKept), else `file`: the
  *  site cannot read the file. */
 export const loadFailure = (e: unknown): "file" | "rejected" =>
-  (e instanceof NotKept || (typeof e === "object" && e !== null && refusals.has(e)) ? "rejected" : "file");
+  (e instanceof NotKept || refusals.has(e as object) ? "rejected" : "file");
 
 export interface StoredGame {
   version: 1;
