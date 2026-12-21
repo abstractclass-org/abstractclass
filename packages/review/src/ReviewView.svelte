@@ -2068,7 +2068,7 @@
   {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi)}
   {#if komiNotice}<p class="mb-2.5 px-3 py-2 rounded-md bg-panel-2 text-xs" role="status" data-komi-notice>{komiNotice}</p>{/if}
   {#if game?.engineError}
-    <p class="mb-2.5 text-sm text-blunder select-text" role="alert">{engineLine("error", view.engineName)}</p>
+    <p class="mb-2.5 text-sm text-error select-text" role="alert">{engineLine("error", view.engineName)}</p>
   {:else if progress}
     <!-- One height for the review's slot, while it runs and once it is done, each line on one line: the report and the
          moves under it never move as the review goes (Cloudflare measured the page's layout shift). The second line

@@ -170,7 +170,7 @@
           description="Practise Tak against {ENGINE_NAME} in your browser: choose the board's size, its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-blunder" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="{ENGINE_NAME} runs with a test network that has no training. Its moves mean nothing yet."
@@ -261,7 +261,7 @@
     <!-- The status line, over the steps: two lines high. In one column it keeps that height, so that a text that changes
          does not move the board: the texts fit two lines of a phone (practice/status.ts). -->
     {#snippet above()}
-      <p class={["min-h-10 one-column-layout:h-10 one-column-layout:overflow-hidden mb-1.5 text-sm", page.stopped && "text-blunder"]}
+      <p class={["min-h-10 one-column-layout:h-10 one-column-layout:overflow-hidden mb-1.5 text-sm", page.stopped && "text-error"]}
          role="status" aria-live="polite" data-testid="practice-status">{statusText}</p>
     {/snippet}
     <!-- The game's actions and the display settings' button, right of the steps. -->

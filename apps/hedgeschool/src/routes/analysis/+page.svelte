@@ -358,13 +358,13 @@
           description="A free Enclosure Analysis board: play any line or a set-up position, and the engine in your browser searches the position on screen." />
 
 {#if failure}
-  <p class="{MESSAGE} text-blunder">{failure}</p>
+  <p class="{MESSAGE} text-error">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-blunder">{unreadLine(game, "board")}</p>
+  <p class="{MESSAGE} text-error">{unreadLine(game, "board")}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
+  {#if notice}<p class="{MESSAGE} mb-0 text-error" role="alert">{notice}</p>{/if}
   <ReviewView view={enclosureView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}

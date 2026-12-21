@@ -229,7 +229,7 @@
   {#if busy}
     <p class="my-3.75 text-muted">{busy}… {#if stopSearch}<button onclick={() => stopSearch?.()}>Stop</button>{/if}</p>
   {/if}
-  {#if error}<p class="my-3.75 text-blunder">{error}</p>{/if}
+  {#if error}<p class="my-3.75 text-error">{error}</p>{/if}
 
   {#if sweep}
     <section class="mb-6">

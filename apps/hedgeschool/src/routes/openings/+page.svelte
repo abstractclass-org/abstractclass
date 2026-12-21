@@ -324,13 +324,13 @@
           description="The opening book of Enclosure: the engine's main line, every fine move near the start, and the traps with their refutations." />
 
 {#if failure}
-  <p class="{MESSAGE} text-blunder">{failure}</p>
+  <p class="{MESSAGE} text-error">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-blunder">{unreadLine(game, "board")}</p>
+  <p class="{MESSAGE} text-error">{unreadLine(game, "board")}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
+  {#if notice}<p class="{MESSAGE} mb-0 text-error" role="alert">{notice}</p>{/if}
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}

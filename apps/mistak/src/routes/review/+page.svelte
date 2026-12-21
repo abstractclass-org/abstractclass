@@ -396,20 +396,20 @@
   </div>
 {:else if failure}
   <div class={MESSAGE}>
-    <p class="text-blunder [overflow-wrap:anywhere]" role="alert">{failure}</p>
+    <p class="text-error [overflow-wrap:anywhere]" role="alert">{failure}</p>
     {#if !kept}<p class="mt-2">You can paste a game's PTN in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
   </div>
 {:else if !shown}
   {#if shown === undefined}<p class="{MESSAGE} text-muted hidden review-game:block">Reading the game with the engine's rules…</p>{/if}
   <div class={["contents", shown === undefined && "review-game:hidden"]}><ReviewHome chosen={shown !== undefined} /></div>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-blunder" role="alert">{unreadLine(game, "game", ENGINE_NAME)}</p>
+  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "game", ENGINE_NAME)}</p>
 {:else if R}
   <!-- The review's lines over it, in this order: the game that this tab alone holds, then the network put back -->
   {#if tabOnly || lines.back}
     <div class="{MESSAGE} mb-0 flex flex-col gap-2">
       {#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
-      {#if lines.back}<p class="text-blunder" role="alert">{lines.back}</p>{/if}
+      {#if lines.back}<p class="text-error" role="alert">{lines.back}</p>{/if}
     </div>
   {/if}
   <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} game={game ?? undefined}

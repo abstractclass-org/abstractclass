@@ -356,13 +356,13 @@
           description="A free Blueprints Analysis board: play any line, and StampDuty, the engine in your browser, searches the position on screen." />
 
 {#if failure}
-  <p class="{MESSAGE} text-blunder" role="alert">{failure}</p>
+  <p class="{MESSAGE} text-error" role="alert">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-blunder" role="alert">{unreadLine(game, "board", ENGINE_NAME)}</p>
+  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME)}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 text-blunder" role="alert">{notice}</p>{/if}
+  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
+  {#if notice}<p class="{MESSAGE} mb-0 text-error" role="alert">{notice}</p>{/if}
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}

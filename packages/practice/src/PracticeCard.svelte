@@ -65,7 +65,7 @@
                }} />
       </div>
       {#if visitsWrong}
-        <p id="visits-message" class="text-xs text-blunder" role="alert">Type a whole number from 1 to {MAX_VISITS.toLocaleString("en")}.</p>
+        <p id="visits-message" class="text-xs text-error" role="alert">Type a whole number from 1 to {MAX_VISITS.toLocaleString("en")}.</p>
       {/if}
       <p class="text-xs text-muted">More visits play stronger, and take longer. We have not yet measured how strong
         each setting plays.</p>
@@ -93,7 +93,7 @@
                }} />
       </div>
       {#if komiWrong}
-        <p id="komi-message" class="text-xs text-blunder" role="alert">{komiRule.typed} from {range(-komiRule.largest)} to {range(komiRule.largest)}.</p>
+        <p id="komi-message" class="text-xs text-error" role="alert">{komiRule.typed} from {range(-komiRule.largest)} to {range(komiRule.largest)}.</p>
       {/if}
       <p id="komi-help" class="text-xs text-muted">{komiRule.what} {komiRule.help(choices.komi, bot)}</p>
       <input type="range" min={-komiRule.largest} max={komiRule.largest} step={komiRule.step} value={choices.komi}

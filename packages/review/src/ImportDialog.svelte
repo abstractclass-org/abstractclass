@@ -48,7 +48,7 @@
         <textarea id="board-record" rows="4" bind:value={pasted} spellcheck="false"
                   class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line rounded resize-y focus:outline-2 focus:outline-accent"
                   placeholder={movesExample}></textarea>
-        {#if problem}<p class="mt-1.5 text-sm text-blunder" role="alert">{problem}</p>{/if}
+        {#if problem}<p class="mt-1.5 text-sm text-error" role="alert">{problem}</p>{/if}
         <div class="flex flex-wrap items-center gap-3 mt-2">
           <button class="btn-primary" type="submit" disabled={(!pasted.trim() && !pastedPosition.trim()) || checking}>{checking ? "Checking…" : "Import"}</button>
           <Dialog.Close type="button" class="ml-auto px-3 py-1 text-sm">Cancel</Dialog.Close> <!-- not the form's submit -->

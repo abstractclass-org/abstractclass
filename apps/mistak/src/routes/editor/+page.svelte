@@ -170,7 +170,7 @@
 
 <main class="box-content grid grid-cols-[minmax(0,1fr)] items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
   {#if failed}
-    <p class="text-blunder col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
+    <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
   {:else}
     <section class="grid gap-2 min-w-0 max-w-[40rem] w-full justify-self-center" aria-label="The position being set up">
       <Board position={shown} onsquare={click} onremove={remove} onpoint={square => (pointed = square)} {named} />
@@ -202,7 +202,7 @@
           {/each}
         </div>
         <p class="text-xs text-muted">{toolHelp}</p>
-        {#if hint}<p class="text-xs text-blunder" role="status">{hint}</p>{/if}
+        {#if hint}<p class="text-xs text-error" role="status">{hint}</p>{/if}
         <details class="text-xs">
           <summary class="cursor-pointer text-muted">Keys and clicks</summary>
           <table class="help-table text-xs mt-1">
@@ -246,7 +246,7 @@
           <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
         </span>
         <p class="text-xs text-muted">Paste a position here to set it up.</p>
-        {#if fieldError}<p class="text-xs text-blunder" role="alert">{fieldError}</p>{/if}
+        {#if fieldError}<p class="text-xs text-error" role="alert">{fieldError}</p>{/if}
       </div>
 
       <PositionCheckStatus reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}

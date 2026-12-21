@@ -70,7 +70,7 @@
                  depth={reviewDepthText(shared.visits)} sameEngine={here.sameEngine}
                  onreview={() => review(shared, here)} />
   {:else}
-    <p class="text-blunder" role="alert">{phase.message}</p>
+    <p class="text-error" role="alert">{phase.message}</p>
     <!-- After a game that the browser did not keep, the line that helps (keepHelp): the paste and the tools keep games in
          the same store. Text that a player follows, in strict Simplified Technical English. -->
     {#if phase.help}<p>{phase.help}</p>

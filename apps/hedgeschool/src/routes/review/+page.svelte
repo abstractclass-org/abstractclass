@@ -410,15 +410,15 @@
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
 {:else if failure}
-  <p class="{MESSAGE} text-blunder">{failure}</p>
+  <p class="{MESSAGE} text-error">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-blunder">{unreadLine(game, "game")}</p>
+  <p class="{MESSAGE} text-error">{unreadLine(game, "game")}</p>
 {:else if R}
   <!-- The review's lines over it, in this order: the game that this tab alone holds, then the network put back -->
   {#if tabOnly || lines.back}
     <div class="{MESSAGE} mb-0 flex flex-col gap-2">
       {#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
-      {#if lines.back}<p class="text-blunder" role="alert">{lines.back}</p>{/if}
+      {#if lines.back}<p class="text-error" role="alert">{lines.back}</p>{/if}
     </div>
   {/if}
   <ReviewView view={enclosureView} {R} progress={bar.progress} {deeperPositions} {again} snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }} {siteLink}

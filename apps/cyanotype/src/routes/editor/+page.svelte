@@ -196,7 +196,7 @@
 
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
   {#if failed}
-    <p class="text-blunder col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
+    <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
   {:else}
     <!-- The board with both hands in its box: in a row above and below the field, or in a column on each side of a wide
          area. On a computer it takes the window's height under the header, and on a phone a fixed height, above the
@@ -226,7 +226,7 @@
         </div>
         <p class="text-xs text-muted">{toolHelp}</p>
         <p class="text-xs text-muted">To move a cell in a hand, click the cell. Then click an empty hex in the same hand.</p>
-        {#if hint}<p class="text-xs text-blunder" role="status">{hint}</p>{/if}
+        {#if hint}<p class="text-xs text-error" role="status">{hint}</p>{/if}
         <details class="text-xs">
           <summary class="cursor-pointer text-muted">Keys and clicks</summary>
           <table class="help-table text-xs mt-1">
@@ -282,7 +282,7 @@
           <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
         </span>
         <p class="text-xs text-muted">Paste a position here to set it up.</p>
-        {#if fieldError}<p class="text-xs text-blunder" role="alert">{fieldError}</p>{/if}
+        {#if fieldError}<p class="text-xs text-error" role="alert">{fieldError}</p>{/if}
       </div>
 
       <PositionCheckStatus reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}

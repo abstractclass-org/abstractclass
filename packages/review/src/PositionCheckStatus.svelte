@@ -17,13 +17,13 @@
   {#if reading}
     <p class="text-sm text-muted">The engine reads the position…</p>
   {:else if refused}
-    <p class="text-sm text-blunder">The engine cannot read this position: {refused}</p>
+    <p class="text-sm text-error">The engine cannot read this position: {refused}</p>
   {:else if check?.possible}
     <p class="text-sm">A game can reach this position.</p>
     {@render children?.()}
   {:else if check}
     <p class="text-sm">No game reaches this position:</p>
-    <ul class="mt-1 pl-5 list-disc text-sm text-blunder">
+    <ul class="mt-1 pl-5 list-disc text-sm text-error">
       {#each check.reasons as r, i (i)}<li>{r.text}</li>{/each}
     </ul>
     <p class="mt-1 text-xs text-muted">The {places} each reason names glow on the board.</p>

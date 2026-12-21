@@ -175,7 +175,7 @@
           description="Practise Blueprints against {ENGINE_NAME} in your browser: choose its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-blunder" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="The network that {ENGINE_NAME} plays with."
@@ -261,7 +261,7 @@
          that changes does not move the board: the bar is fixed under the board, and the board's box counts its
          height. The input's texts fit two lines of a phone (input.ts). -->
     {#snippet above()}
-      <p class={["min-h-10 one-column-layout:h-10 one-column-layout:overflow-hidden mb-1.5 text-sm", page.stopped && "text-blunder"]}
+      <p class={["min-h-10 one-column-layout:h-10 one-column-layout:overflow-hidden mb-1.5 text-sm", page.stopped && "text-error"]}
          role="status" aria-live="polite"
          data-testid="practice-status">{statusText}</p>
     {/snippet}

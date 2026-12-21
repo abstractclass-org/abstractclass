@@ -131,7 +131,7 @@
           description="Practise Enclosure against the engine's bot in your browser: choose its network, visits, variety and komi, then review the game." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-blunder" role="alert">{engineLine("unstarted")}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted")}</p></main>
 {:else if page.phase === "settings"}
   {@render settingsCard()}
 {:else if page.phase === "game"}
@@ -194,7 +194,7 @@
         <!-- A record brought that the page refused, while the game in progress goes on. -->
         <PracticeNotice {page} place="game" />
         {#if g}<p class="text-xs text-muted">{botLine(g)}</p>{:else}<div class="h-3 mt-1 w-3/4 {BONE}"></div>{/if}
-        <p class={["mt-2 text-sm font-medium", page.stopped && "text-blunder"]} role="status" aria-live="polite">{statusText}</p>
+        <p class={["mt-2 text-sm font-medium", page.stopped && "text-error"]} role="status" aria-live="polite">{statusText}</p>
         <p class="min-h-[1.25rem] mb-1.5 text-xs text-muted">
           {#if g && !page.atLatest && g.status !== "over"}Looking back at {shown ? `edge ${shown}` : "the start"}: End returns to the game.
           {:else if g?.lastTurnMs != null && g.status !== "over"}HedgeFund's last turn took {seconds(g.lastTurnMs)}.{/if}

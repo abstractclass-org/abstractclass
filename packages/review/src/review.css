@@ -77,8 +77,9 @@
   --sign-yellow: var(--inaccuracy);
 }
 /* The view's tokens as Tailwind's colours, beside the shared ones (site.css). Label colours are set from the label in
-   the markup (style:background="var(--{label})"), so they stay plain tokens. The sites' pages also give an error's
-   text in Blunder's ink (text-blunder). */
+   the markup (style:background="var(--{label})"), so they stay plain tokens. Blunder's ink (text-blunder) also marks
+   a loss, such as a fall in a puzzle score. An error's text takes the error's colour (text-error, site.css), so that
+   a change of Blunder's colour cannot change an error's. */
 @theme inline {
   --color-last: var(--last);
   --color-score: var(--score);
