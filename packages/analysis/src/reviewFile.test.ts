@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbDelete, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
 import { analysisKey, lineKeyMoves } from "./cache.ts";
-import { gameStore, setGameSettings, type StoredGame } from "./games.ts";
+import { NotKept, gameStore, loadFailure, setGameSettings, type StoredGame } from "./games.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
 
 memoryDb(); // before the first read or write: db.ts opens the store once
@@ -103,4 +104,34 @@ test("a game from a set-up start exports its results, keyed by its start, and it
   assert.equal(loaded.id, id);
   for (const k of ours) assert.deepEqual(await dbGet(STORES.analysis, k), { visits: 512 });
   assert.deepEqual((await files.exportReview(id, "test", MODELS)).analyses, exported.analyses);
+});
+
+test("a load's failure is `file` when the site cannot read the file, and `rejected` when it refuses the game", async () => {
+  // A site whose rules refuse a game with the move "x", whose engine fails on "e", and whose storage fails on "s"
+  const refusing = reviewFiles<Words>({
+    name: "Words", format: "words-review", prefix: "words", parse, start, players: () => ({ blue: "Ann", red: "Bo" }),
+    networkName: id => id, loadGame: store.loadGame,
+    keep: async (text, record) => {
+      if (record.moves.includes("x")) throw new Error("The rules refuse move 2.");
+      if (record.moves.includes("e")) throw new EngineFailed("error", new Error("the engine's worker failed"));
+      if (record.moves.includes("s")) throw new NotKept("full");
+      return (await store.saveGame(text, record)).id;
+    },
+  });
+  const failure = (text: string) => refusing.load(text, null).then(() => "loaded", loadFailure);
+  const review = (record: string) => JSON.stringify(file(OURS, LITE, 64, "ours", record));
+  assert.equal(await failure(review("a b")), "loaded");
+  // Not JSON, not a review file of the site, a version that it does not read, no record: the site cannot read them
+  assert.equal(await failure("{"), "file");
+  assert.equal(await failure(JSON.stringify({ format: "other-review", version: REVIEW_FILE_VERSION })), "file");
+  assert.equal(await failure(JSON.stringify({ format: "words-review", version: REVIEW_FILE_VERSION + 1 })), "file");
+  assert.equal(await failure(JSON.stringify({ format: "words-review", version: REVIEW_FILE_VERSION })), "file");
+  // The rules refuse the game, or the storage does not keep it
+  assert.equal(await failure(review("a x")), "rejected");
+  assert.equal(await failure(review("a s")), "rejected");
+  // An engine that failed in the game's check refused nothing: it counts as the Analysis boards count it
+  assert.equal(await failure(review("a e")), "file");
+  // An error that no load marked, and a value that is no object
+  assert.equal(loadFailure(new Error("another step")), "file");
+  assert.equal(loadFailure("a string"), "file");
 });

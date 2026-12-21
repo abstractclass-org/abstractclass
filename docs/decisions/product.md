@@ -14801,3 +14801,22 @@ abscls-hy5yu. In DejaVu Sans, Linux's common font, Hedge School's card "HedgeFun
 - **The card rule checks every card.** The layout sweep's rule checked only the cards with a text second (Tak's
   reserve, abscls-shfz.18.22). It now checks every `[data-player-card]` on the three sites. On dev's build in DejaVu
   Sans it fails the case "layout of the area map's note in a review snapshot" with the issue's card.
+
+### A review file whose game the site refuses counts as rejected (2026-12-21)
+
+abscls-fa5s. The Review tabs of the three sites sent `load_failed` with `load_failure` `file` for each review file
+that did not load. Design 17 gives `file` to a file that the site cannot read, and `rejected` to a file whose game the
+rules refused or whose game the storage did not keep. So a review file with an illegal move counted as a file that the
+site cannot read.
+
+- **The load marks the refusal.** The shared review file's load (`packages/analysis/src/reviewFile.ts`) reads the
+  file first. An error after the read comes from the keep of the game: the rules' check, the review's limits, or the
+  storage. The load marks that error (`refusedGame` in `games.ts`), and `loadFailure` gives `rejected` for a marked
+  error and for a fault of the storage (`NotKept`), else `file`. The Review tab's load (`files.ts`,
+  `loadReviewTabFile`) gives that value to each site's count, so Hedge School, Cyanotype and Mistak change together.
+- **A file that the site cannot read stays `file`:** not JSON, another format, a version that the site does not read,
+  a record that its reader cannot read, or a file that the browser cannot read.
+- **An engine that failed in the game's check stays `file`.** It refused nothing, and `load_failure` has no `engine`
+  value. The Analysis boards' loads count it the same way.
+- **A fault of the storage in a review file's load now counts as `rejected`,** as design 17 says, and as the shared
+  review's and the partner's review's loads already count it.

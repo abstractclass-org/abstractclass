@@ -7,6 +7,8 @@
 //   moves (an illegal edge and a cut mark on an edge that cuts nothing are named with their turns), its record gets
 //   its cut marks, and a browser that cannot keep games (blocked site data, a full store) says so in the paste's words,
 //   then what to do.
+// - a file that cannot load counts in the event load_failed (design 17) as a file that the site cannot read (`file`),
+//   or as one whose game the rules refuse (`rejected`). The build has a made-up PostHog key, as analytics.spec.ts says.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -14,6 +16,7 @@ import { fileInput, loadReviewFile, openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
 import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
 const fixture: { record: string } = JSON.parse(readFileSync(FIXTURE, "utf8"));
@@ -103,4 +106,32 @@ test("a review file in a browser whose storage for the site is full: its review 
   await loadReviewFile(page, FIXTURE);
   await expectTabReview(page, "full");
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
+});
+
+test.describe("a review file that cannot load is counted by why", () => {
+  lookLikeAVisitor();
+  let sent: Sent[];
+  test.beforeEach(async ({ context }) => {
+    sent = await answerPostHog(context);
+    await keepBeacons(context);
+  });
+  /** The parameters of each load_failed that the pages of the tab sent so far. */
+  const loadFailed = async (page: Page) => named(await withBeacons(page, sent), "load_failed");
+
+  test("a file that is not a review file counts as `file`", async ({ page }) => {
+    await page.goto("/review");
+    await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
+                                 buffer: Buffer.from('{"format":"hedge-school-review"}') });
+    await expect(page.getByRole("alert")).toHaveText(/^Hedge School could not load this file/, { timeout: 60_000 });
+    await expect.poll(() => loadFailed(page), { timeout: 30_000 })
+      .toEqual([{ load_source: "review_file", load_failure: "file" }]);
+  });
+
+  test("a file whose game the rules refuse counts as `rejected`", async ({ page }) => {
+    await page.goto("/review");
+    await loadReviewFile(page, withRecord("1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *")); // the fourth edge is the first's
+    await expect(page.getByRole("alert")).toHaveText(/is not legal in its position/, { timeout: 60_000 });
+    await expect.poll(() => loadFailed(page), { timeout: 30_000 })
+      .toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
+  });
 });

@@ -8,7 +8,7 @@
 // Mistak's src/lib/game/reviewFile.ts take it.
 import { atShape, makeEarlierRemovalDue, ofModels } from "./cache.ts";
 import { belongs, readSiteFile, shippedModels } from "./files.ts";
-import { keepThen, markReviewed, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
+import { keepThen, markReviewed, refusedGame, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
 import { mergeBranches, positionKeys, type KeptBranches } from "./kept.ts";
 import { STORES, dbEntriesWhere, dbGet, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
 import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
@@ -134,11 +134,18 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
 
     /** Reads a review file and keeps it in this browser (importReview), with the networks and the CPU modules that
      *  the manifest ships. Answers the game's id, and the file for the load's count. Throws an Error that tells the
-     *  player what is wrong. The site's check of the game takes the manifest too: with none, it fetches it itself. */
+     *  player what is wrong. The site's check of the game takes the manifest too: with none, it fetches it itself. An
+     *  error after the file is read is the site's refusal of its game (games.ts, refusedGame, which loadFailure
+     *  reads): the error of a file that the site cannot read is not. */
     async load(text: string, manifest: Manifest | null): Promise<{ id: string; file: ReviewFile }> {
       const file = read(text);
-      const { id } = await importReview(file, shippedModels(manifest), shippedModules(manifest), manifest ?? undefined);
-      return { id, file };
+      try {
+        const { id } = await importReview(file, shippedModels(manifest), shippedModules(manifest),
+                                          manifest ?? undefined);
+        return { id, file };
+      } catch (e) {
+        throw refusedGame(e);
+      }
     },
 
     /** A file name for the game: the site's, its players, and its id so that two games of the same players differ. */

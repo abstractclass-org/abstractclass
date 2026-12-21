@@ -146,7 +146,7 @@
         trackLoad("review_file", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
-      failed: source => trackLoadFailed(source, "file"),
+      failed: trackLoadFailed,
       held: id => location.assign(`/review#game=${id}`),
     });
     loadingFile = false;

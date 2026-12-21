@@ -144,7 +144,7 @@ test.describe("a fault of the store", () => {
     await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
     await fileInput(page).setInputFiles(FIXTURE);
     await expectFaultReview(page);
-    await expectReported(page, "load_failed", "file");
+    await expectReported(page, "load_failed", "rejected");
   });
 
   test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {

@@ -4,12 +4,14 @@
 // again. Each runs on check:all's build of Cyanotype, which has a made-up PostHog key, as analytics.spec.ts does. No
 // request reaches PostHog: the context's route (tests/posthog.ts) answers in its place and keeps the events that the
 // pages sent, across the pages' loads, with the beacons that a page sends as it goes. The Review tab loads the page
-// again once it keeps a review file, so its event load_saved goes in such a beacon.
+// again once it keeps a review file, so its event load_saved goes in such a beacon. A review file that cannot load
+// counts as a file that the site cannot read (`file`), or as one whose game the rules refuse (`rejected`).
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
-import { CYANOTYPE, MOVES, STORED, exportedFile, loadStoredFile, noReview, openReviewTab, reviewStoredFile }
-  from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, MOVES, STORED, exportedFile, loadStoredFile, noReview, openReviewTab,
+         reviewStoredFile } from "./cyanotype-review.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 
 /** The game's length as the events give it: the stored review's game has MOVES moves. */
@@ -59,6 +61,16 @@ test("a review file that cannot load is counted", async ({ page }) => {
     { name: "review.json", mimeType: "application/json", buffer: Buffer.from('{"format":"cyanotype-review"}') });
   await expect(page.getByText(/^Cyanotype could not load this file/)).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "file" }]);
+  expect(await events(page, "load_saved")).toEqual([]);
+});
+
+test("a review file whose game the rules refuse is counted as rejected", async ({ page }) => {
+  const stored: { record: string } = JSON.parse(readFileSync(STORED, "utf8"));
+  await fileInput(page).setInputFiles({ name: "review.json", mimeType: "application/json",
+                                        buffer: Buffer.from(JSON.stringify({ ...stored, record: ILLEGAL })) });
+  await expect(page.getByText(/^Cyanotype could not load this file: Cyanotype cannot review this game/))
+    .toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 

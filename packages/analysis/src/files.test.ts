@@ -8,7 +8,7 @@ import { ANALYSIS_FILE_VERSION, addressNetwork, belongs, boardNetwork, boardRefu
          fileNetwork, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { keptKomiProblem, type KeptBoard } from "./kept.ts";
-import { NotKept } from "./games.ts";
+import { NotKept, refusedGame } from "./games.ts";
 import { STORES, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -164,7 +164,7 @@ test("the Review tab opens an analysis file on the board and a review file in it
   const kind = (text: string) => fileKind(text, "test-review", "test-analysis");
   /** What each step did, in its order. */
   const done: string[] = [];
-  const load = (data: unknown, fail?: "open" | "go" | "review" | "full" | "fault") =>
+  const load = (data: unknown, fail?: "open" | "go" | "review" | "refused" | "full" | "fault") =>
     loadReviewTabFile(new Blob([JSON.stringify(data)]), "Test", kind, {
       open: async text => {
         if (fail === "open") throw new Error("the file has no board");
@@ -176,11 +176,12 @@ test("the Review tab opens an analysis file on the board and a review file in it
       },
       review: async () => {
         if (fail === "review") throw new Error("This is not a Test review file.");
+        if (fail === "refused") throw refusedGame(new Error("The rules refuse move 3."));
         if (fail === "full") throw new NotKept("full");
         if (fail === "fault") throw new NotKept("blocked", "g-held"); // a fault: the tab's memory holds the game
         done.push("review");
       },
-      failed: source => { done.push(`failed ${source}`); },
+      failed: (source, failure) => { done.push(`failed ${source} ${failure}`); },
       held: id => { done.push(`held ${id}`); },
     });
   assert.equal(await load({ format: "test-analysis" }), null);
@@ -195,12 +196,17 @@ test("the Review tab opens an analysis file on the board and a review file in it
   // Any file that is not an analysis file goes to the review's reader, which says what is wrong with it
   assert.deepEqual(await load({ format: "other" }, "review"),
                    problem("Test could not load this file: This is not a Test review file."));
+  // A review file whose game the site refuses: the problem in the refusal's words
+  assert.deepEqual(await load({ format: "test-review" }, "refused"),
+                   problem("Test could not load this file: The rules refuse move 3."));
   // A review file whose game the browser does not keep: the problem says why, then the line that helps
   assert.deepEqual(await load({ format: "test-review" }, "full"),
                    { text: "Test could not load this file: This browser's storage for the site is full.",
                      help: "Make space on this device, or delete the data of other sites in the browser's settings. "
                        + "Then try again." });
-  assert.deepEqual(done, ["failed analysis_file", "failed analysis_file", "failed review_file", "failed review_file"]);
+  // Each failure counts by its source, and as `file` when the site cannot read the file, else as `rejected`
+  assert.deepEqual(done, ["failed analysis_file file", "failed analysis_file file", "failed review_file file",
+                          "failed review_file rejected", "failed review_file rejected"]);
   done.length = 0;
   // A fault of the store: the problem and its event as before, then the review of the game that the tab holds
   assert.deepEqual(await load({ format: "test-review" }, "fault"),
@@ -208,7 +214,7 @@ test("the Review tab opens an analysis file on the board and a review file in it
                        + "window, or blocked site data).",
                      help: "Open this site in a window that is not private. Make sure that the browser's settings let "
                        + "the site keep data. Then try again." });
-  assert.deepEqual(done, ["failed review_file", "held g-held"]);
+  assert.deepEqual(done, ["failed review_file rejected", "held g-held"]);
 });
 
 /** A file that the browser cannot read: one deleted or moved after the player chose it. */
@@ -225,11 +231,12 @@ test("a file that the browser cannot read gives the board's notice and the tab's
                "The Analysis board cannot load this file: the browser cannot read it. Load the file again.");
   const failed: string[] = [];
   assert.deepEqual(await loadReviewTabFile(unreadable(), "Test", kind,
-                                           { open: never, go: never, review: never, failed: s => { failed.push(s); },
+                                           { open: never, go: never, review: never,
+                                             failed: (s, failure) => { failed.push(`${s} ${failure}`); },
                                              held: never }),
                    { text: "Test could not load this file: the browser cannot read it. Load the file again.", help: null });
   // The tab does not know the file's kind: it counts it as every file that is not an analysis file
-  assert.deepEqual(failed, ["review_file"]);
+  assert.deepEqual(failed, ["review_file file"]);
 });
 
 test("the Analysis board's notice says what it cannot take, and why, as one sentence", () => {
