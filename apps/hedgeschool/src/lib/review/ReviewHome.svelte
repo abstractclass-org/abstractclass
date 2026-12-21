@@ -16,7 +16,8 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { heldGame, keepHelp } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { openHeld } from "@abstractclass/import/openReview.ts";
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { deliverExport, loadReviewFile, reviewExports, type ExportKind } from "#lib/game/reviewFile.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
@@ -102,8 +103,7 @@
       problem = errorText(e);
       pasteHelp = keepHelp(e);
       trackImportFailed("review", pasted.source, e instanceof EngineFailed ? "engine" : "rejected"); // design 17
-      const held = heldGame(e); // a fault: the tab's memory holds the game, and the review opens it
-      if (held) location.assign(`/review#game=${held}`);
+      openHeld(e, id => location.assign(`/review#game=${id}`)); // a fault: the tab's memory holds the game
       return;
     } finally {
       checking = false;

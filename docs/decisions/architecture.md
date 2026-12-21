@@ -542,8 +542,8 @@ public repository and the history rewrites.
 - **An import keeps its event and its line.** `keepGame` throws `NotKept` with the held game's id, and each failure
   path reads it. The success event in place of the failure's would hide the fault from the funnel.
 - **`keepThen`:** an import's later writes (the variations, the settings, the review's results) run for the held game
-  before the fault goes on, so its review opens whole. A partner's save page (`setGamePartner`) comes after the import
-  and is skipped on a fault.
+  before the fault goes on, so its review opens whole. A partner's save page (`setGamePartner`) came after the import
+  and was skipped on a fault, until the next entry.
 - **A value that the browser cannot copy keeps nothing:** a `DataCloneError` is a fault in the code. The memory cannot
   copy the value either, so the page keeps the error and the console shows it once.
 - **The Analysis board's way in keeps the tab's games:** the arrival step and Cyanotype's import page open the board
@@ -554,3 +554,22 @@ public repository and the history rewrites.
   changed, and the Analysis board stayed. While the tab holds a record, each such entry now gets the router's state
   as its `hashchange` comes (`keepEntries`, `packages/site/src/tabPage.svelte.ts`), so Back opens the review. Back
   between two games of the review stays the review's own `hashchange`.
+
+### A partner's game keeps its save page after a fault (2026-12-21)
+
+- **What:** after a fault of the store, a partner's game kept no save page, so its review had no "Save to …" in its
+  Export menu while the tab lived. The save page (`setGamePartner`) now goes through `keepThen` too, on the two ways in
+  that name one: a partner's link to the import page (Hedge School's `reviewImport` in `Arrival.svelte`, and
+  `keepAndReview` on Cyanotype's and Mistak's import pages), and a review that a partner kept (`receiveKeptReview` in
+  `packages/import/src/partners.ts`). The game that the tab's memory holds keeps the save page there, then the fault
+  goes on to the page, which says it and counts it as before.
+- **A refusal did not need it:** after the browser's refusal, `keepGame` answers the id of the game that the tab's
+  memory holds, so the save page was kept there already. A case of each way checks that it stays so.
+- **One helper opens the held game's review:** `openHeld(e, open)` in `packages/import/src/openReview.ts` replaces the
+  12 pairs of `heldGame(e)` and an open on the three sites. Each path keeps its event and its line, before the call.
+  The Review tab's paste passes its own open (`location.assign` of `#game=`): the review page loads it on its
+  `hashchange`. `packages/analysis/src/files.ts` keeps its own pair: the analysis package cannot depend on the import
+  package, which depends on it.
+- **Checked:** a unit case of `receiveKeptReview` with a fault (fails on dev's code), and
+  `tests/partner-keep-failure.spec.ts`. Hedge School's cases run in the suite. Cyanotype and Mistak have no partner
+  site, so their cases are in the file only on their partners' test builds (`VITE_PARTNER_TEST=1`).

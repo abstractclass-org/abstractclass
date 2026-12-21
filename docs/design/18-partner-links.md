@@ -28,7 +28,9 @@ must make costs both of them a release.
 4. **A partner site can take the review back:** the link may name a save page (`save`), on the partner's own host,
    over https. The site keeps a list of partners by host (`PARTNERS` in `src/lib/game/partners.ts`), and a save page on
    another host is ignored. The game keeps its partner's save page (`partner` in its stored record). Its review's
-   Export menu then offers "Save to enclosuregame.com" first.
+   Export menu then offers "Save to enclosuregame.com" first. A game that the browser does not keep, after its refusal
+   or a fault of the store, keeps the save page in the tab's memory with the game (design 04, item 1), and its review
+   offers "Save to" too.
 5. **The review file is what goes back,** not the annotated record. On Hedge School it reopens at once, and this
    site's label rules apply to it as they are then. An annotated record would keep the labels of its day.
 6. **It goes by window messages, in the player's browser, when the player asks.** The site opens the save page in a

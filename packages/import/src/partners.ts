@@ -6,6 +6,7 @@
 // the player asks: the sites have no server. Each site gives its parts (partnerSite) in its src/lib/game/partners.ts:
 // its messages' name, its name, its list of partners and the partners' test switch.
 
+import { keepThen } from "@abstractclass/analysis/games.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 
 export interface Partner { name: string; hosts: string[] }
@@ -47,7 +48,8 @@ export interface KeptReviewSteps<L extends { id: string }> {
   waiting: (sender: string) => void;
   /** The site's loader of a review file, from its text: it keeps the game, and answers its id. */
   load: (text: string) => Promise<L>;
-  /** Keeps the partner's save page with the game: the shared store's setGamePartner. */
+  /** Keeps the partner's save page with the game: the shared store's setGamePartner. It runs for a game that the tab's
+   *  memory holds after a fault too (@abstractclass/analysis/games.ts, keepThen). */
   keep: (id: string, partner: GamePartner) => Promise<void>;
 }
 
@@ -139,17 +141,20 @@ export function partnerSite(site: PartnerSite) {
 
   /** Receives a review that a partner site kept (Hedge School's design 18): the partner by its page's origin `from`,
    *  the review file that its page sends when this page asks, loaded by the site's loader, and the link's save page
-   *  `save` kept with the game when it is the partner's. Resolves with what the loader answers. */
+   *  `save` kept with the game when it is the partner's. Resolves with what the loader answers. After a fault whose game
+   *  the tab's memory holds (the loader throws NotKept, with `held`), the game keeps the save page there too, and the
+   *  fault goes on to the page, which says it and opens the review (openReview.ts, openHeld). */
   async function receiveKeptReview<L extends { id: string }>(from: string, save: string | null,
                                                              steps: KeptReviewSteps<L>): Promise<L> {
     const partner = partnerOf(from);
     if (!partner) throw new Error(`the link names a site that is not one of ${site.name}'s partners`);
     steps.waiting(partner.name);
     const sent = await receiveFromPartner(partner, from);
-    const loaded = await steps.load(typeof sent === "string" ? sent : JSON.stringify(sent));
     const kept = gamePartner(save);
-    if (kept) await steps.keep(loaded.id, kept);
-    return loaded;
+    let loaded: L | undefined;
+    await keepThen(async () => (loaded = await steps.load(typeof sent === "string" ? sent : JSON.stringify(sent))).id,
+                   async id => { if (kept) await steps.keep(id, kept); });
+    return loaded!;
   }
 
   return { partnerOf, gamePartner, saveToPartner, receiveKeptReview };

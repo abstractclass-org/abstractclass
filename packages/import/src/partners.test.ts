@@ -3,6 +3,7 @@
 // (Hedge School's src/lib/game/partners.test.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { NotKept } from "@abstractclass/analysis/games.ts";
 import { PROTOCOL, partnerSite, type PartnerSite } from "./partners.ts";
 
 const PARTNERS = [{ name: "partner.example", hosts: ["partner.example", "www.partner.example"] }];
@@ -123,4 +124,31 @@ test("a kept review: the page asks its opener in the site's messages, loads the 
   await withWindow(fakeWindow(), () => assert.rejects(receiveKeptReview(from, null, steps),
     { message: "partner.example's page is gone, or did not let this page answer it. Open the review again from partner.example." }));
   assert.deepEqual(loaded, ['{"format":"x"}']);
+});
+
+test("a kept review after a fault: the game that the tab's memory holds keeps the save page, then the fault goes on",
+     async () => {
+  const { receiveKeptReview } = partnerSite(SITE);
+  const from = "https://www.partner.example", save = "https://www.partner.example/save";
+  /** Receives the review with a loader that throws `error`, and answers what the game kept, and the error. */
+  const receive = async (error: Error) => {
+    const opener = {}, fake = fakeWindow(opener), kept: unknown[] = [];
+    const steps = {
+      waiting: () => {},
+      load: async (): Promise<{ id: string }> => { throw error; },
+      keep: async (id: string, partner: unknown) => { kept.push([id, partner]); },
+    };
+    const thrown = await withWindow(fake, async () => {
+      const receiving = receiveKeptReview(from, save, steps).then(() => null, (e: unknown) => e);
+      await fake.receive(opener, from, { type: "site-here:review", review: { format: "x" } });
+      return receiving;
+    });
+    return { kept, thrown };
+  };
+  const fault = new NotKept("blocked", "abc"); // the tab's memory holds the game abc
+  assert.deepEqual(await receive(fault), { kept: [["abc", { name: "partner.example", save }]], thrown: fault });
+  const refused = new NotKept("blocked"); // nothing holds the game
+  assert.deepEqual(await receive(refused), { kept: [], thrown: refused });
+  const other = new Error("the file does not read");
+  assert.deepEqual(await receive(other), { kept: [], thrown: other });
 });
