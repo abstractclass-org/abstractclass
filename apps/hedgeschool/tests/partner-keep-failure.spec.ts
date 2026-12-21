@@ -4,8 +4,8 @@
 // reviewImport), and a review that a partner kept (`from=` and `save=`, @abstractclass/import/partners.ts,
 // receiveKeptReview). After a fault of the store (not-kept.ts, faultWrites), the tab's memory holds the game, and the
 // save page goes there too (@abstractclass/analysis/games.ts, keepThen). After a refusal (blocked site data,
-// blockStorage) the tab's memory holds the game, as it did before the fault's case. Playwright's routes serve the
-// partner's pages: no request goes to the partner's site.
+// blockStorage), the keep answers the id of the game that the tab's memory holds and throws nothing, so the save page
+// goes there by the usual path. Playwright's routes serve the partner's pages: no request goes to the partner's site.
 //
 // Hedge School's partner is enclosuregame.com. Cyanotype and Mistak have no partner site: only their partners' test
 // build (VITE_PARTNER_TEST=1) takes a partner's pages, those of the local test site on localhost. Their cases are in

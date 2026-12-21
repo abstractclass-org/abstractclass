@@ -542,8 +542,8 @@ public repository and the history rewrites.
 - **An import keeps its event and its line.** `keepGame` throws `NotKept` with the held game's id, and each failure
   path reads it. The success event in place of the failure's would hide the fault from the funnel.
 - **`keepThen`:** an import's later writes (the variations, the settings, the review's results) run for the held game
-  before the fault goes on, so its review opens whole. A partner's save page (`setGamePartner`) came after the import
-  and was skipped on a fault, until the next entry.
+  before the fault goes on, so its review opens whole. A partner's save page (`setGamePartner`) came after the import,
+  and a fault skipped it. The next entry fixes that.
 - **A value that the browser cannot copy keeps nothing:** a `DataCloneError` is a fault in the code. The memory cannot
   copy the value either, so the page keeps the error and the console shows it once.
 - **The Analysis board's way in keeps the tab's games:** the arrival step and Cyanotype's import page open the board
