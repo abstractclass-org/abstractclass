@@ -1,8 +1,9 @@
 // Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot:
 // a game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and
 // a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
-// the review (not-kept.ts, expectWorkersEnd). After a fault of the store, Abort's card says the fault and has no line
-// that says that the game is in Your games. The bot plays at 1 visit, and no case depends on what it plays. Whole
+// the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of the store, Abort's card says the
+// fault and has no line that says that the game is in Your games, and no store_refused goes (check:all's build has a
+// made-up PostHog key: posthog.ts). The bot plays at 1 visit, and no case depends on what it plays. Whole
 // games, the ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What
 // each site's Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored
 // on the site (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's
@@ -23,6 +24,7 @@ import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, re
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
 import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview,
          expectWorkersEnd, failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 
 // The consent card's own cases have the tag @consent.
 test.beforeEach(async ({ context }, info) => {
@@ -31,6 +33,9 @@ test.beforeEach(async ({ context }, info) => {
 
 /** A position that no game reaches: White has a capstone more than the 5x5 board gives. */
 const UNREACHABLE = "x5/x5/x2,1C,x2/x2,1C,x2/2,1,x3 1 3";
+/** The fewest visits that the review and the position on screen take (DEPTHS in @abstractclass/analysis): a case that
+ *  runs a review checks that it opens and ends, not its depth. */
+const SMALLEST = 256;
 
 test("from a set-up start, the player's road ends the game, and the Analysis board opens its record", async ({ page }) => {
   await practiceGameOn(page, { start: "x5/x5/x5/2,2,2,2,x/1,1,1,1,x 1 5", moves: [] });
@@ -312,8 +317,9 @@ for (const failure of STORE_FAILURES) {
        async ({ page }) => {
     test.setTimeout(300_000);
     await keepPractice(page);
-    // The review runs on the CPU at Lite, with one worker
-    await keepBefore(page, ENGINE_KEY, { on: true, review: "lite", gpu: "off", workers: 1 });
+    // The review runs on the CPU at its fewest visits, with one worker
+    await keepBefore(page, ENGINE_KEY, { on: true, visits: SMALLEST, review: "custom", customReview: SMALLEST,
+                                        gpu: "off", workers: 1 });
     await failBeforeLoad(failure, page);
     await page.goto(atMistak("/practice"));
     await playersTurn(page);
@@ -336,21 +342,32 @@ for (const failure of STORE_FAILURES) {
       await page.getByRole("link", { name: "Review the game" }).click();
       await expectTabReview(page, failure);
     });
-    await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+    // The page names the review's depth: the setting is in use
+    await expect(page.getByText(`Review done: ${SMALLEST} visits a move.`)).toBeVisible({ timeout: 120_000 });
   });
 }
 
-test("a fault of the store: Abort's card says the fault, then until when, and no line of a game in Your games",
-     async ({ page }) => {
-  await keepPractice(page);
-  await faultWrites(page); // each write fails for another reason than space: the tab holds the game
-  await page.goto(atMistak("/practice"));
-  await playersTurn(page);
-  await page.getByRole("button", { name: "Abort", exact: true }).click();
-  await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort" }).click();
-  await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
-  await expectFaultEnd(page);
-  await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+test.describe("a fault of the store", () => {
+  lookLikeAVisitor();
+  test("Abort's card says the fault, then until when, no line of a game in Your games, and no store_refused",
+       async ({ page, context }) => {
+    const sent = await answerPostHog(context);
+    await keepBeacons(context);
+    await keepPractice(page);
+    await faultWrites(page); // each write fails for another reason than space: the tab holds the game
+    await page.goto(atMistak("/practice"));
+    await playersTurn(page);
+    await page.getByRole("button", { name: "Abort", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort" }).click();
+    await expect(page.getByRole("button", { name: "Play as White" })).toBeVisible();
+    await expectFaultEnd(page);
+    await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+    // A load of the page sends the events that PostHog's client still holds (posthog.ts, keepBeacons): a fault is no
+    // refusal. The game kept before the load comes again (keepPractice).
+    await page.reload();
+    await playersTurn(page);
+    expect(named(await withBeacons(page, sent), "store_refused")).toEqual([]);
+  });
 });
 
 test.describe("the games stored on the site", () => {
