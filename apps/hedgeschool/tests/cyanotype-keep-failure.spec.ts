@@ -16,7 +16,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { CYANOTYPE, LITE, noReview, openReviewTab, testRecord, toolLink } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, openReviewTab, pasteRecord, testRecord, toolLink } from "./cyanotype-review.ts";
 import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectTabReview, failAfterLoad, failBeforeLoad,
          faultWrites, missingText } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
@@ -35,14 +35,6 @@ test.beforeEach(async ({ page, context }) => {
   await declineGames(context);
   await keepBefore(page, ENGINE_KEY, { on: false, ...LITE });
 });
-
-/** The Review tab's form, with the test game's record sent. `before` runs once the tab is ready, before the record. */
-async function paste(page: Page, before: () => Promise<void> = async () => {}) {
-  await openReviewTab(page);
-  await before();
-  await page.getByLabel("A game record").fill(testRecord());
-  await page.getByRole("button", { name: "Review", exact: true }).click();
-}
 
 /** The import page with a tool's game, once its button "Review the game" takes a click: the engine's rules check the
  *  record before the choice. Returns the button. */
@@ -63,7 +55,10 @@ for (const failure of STORE_FAILURES) {
   test.describe(NOT_KEPT[failure].title, () => {
     test("the Review tab's paste opens the review, which this tab alone holds", async ({ page }) => {
       await failBeforeLoad(failure, page);
-      await paste(page, () => failAfterLoad(failure, page));
+      await openReviewTab(page);
+      await failAfterLoad(failure, page);
+      await page.getByLabel("A game record").fill(testRecord());
+      await page.getByRole("button", { name: "Review", exact: true }).click();
       const id = await expectTabReview(page, failure);
       // A load of the page loses the tab's memory: the review says that this browser has no game, and why
       await page.reload();
@@ -101,7 +96,7 @@ test.describe("a fault of the store", () => {
 
   test("the Review tab's paste: the fault as before, then the review with the fault's line", async ({ page }) => {
     await faultWrites(page);
-    await paste(page);
+    await pasteRecord(page, testRecord());
     const id = await expectFaultReview(page);
     await expectReported(page, "import_failed", "rejected");
     // A load of the page loses the tab's memory: the store opened, so the review gives no refusal
@@ -127,7 +122,7 @@ test.describe("a fault of the store", () => {
 
   test("the control: a refusal sends store_refused once, with why", async ({ page }) => {
     await blockStorage(page);
-    await paste(page);
+    await pasteRecord(page, testRecord());
     await expectTabReview(page, "blocked");
     await expect.poll(async () => named(await withBeacons(page, sent), "store_refused"), { timeout: 30_000 })
       .toEqual([{ store_failure: "blocked" }]);
