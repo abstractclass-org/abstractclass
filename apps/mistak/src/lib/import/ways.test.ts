@@ -203,3 +203,12 @@ test("an address's number is a number only, and its record is a record only", as
     await assert.rejects(bringPlaytak(bad, none), /The number of a playtak\.com game/);
   assert.throws(() => bringRecord("123", true));
 });
+
+test("a number that JavaScript cannot hold exactly is refused as a sentence, at its place in a pasted record", () => {
+  const max = Number.MAX_SAFE_INTEGER, over = "9".repeat(21);
+  assert.throws(() => bringRecord(`[TPS "x5/x5/x5/x5/x5 1 ${over}"]\n\n1. a1`, true), {
+    message: `A position's number of the move must be ${max} or less: x5/x5/x5/x5/x5 1 9999999999… (line 1, column 1).`,
+  });
+  assert.throws(() => bringRecord(`[Size "5"]\n\n1. a1 e5\n${over}. c3`, false),
+                { message: `A number before a move must be ${max} or less: 9999999999….` });
+});

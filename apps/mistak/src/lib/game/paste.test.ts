@@ -50,3 +50,14 @@ test("a position given apart is read as the board editor reads it, and its probl
 test("a move that the notation does not read says where it is in the pasted text", () => {
   assert.throws(() => readPasted("a1 e5\nc3 zz9", null, 5), /\(line 2, column 4\)\.$/);
 });
+
+test("a number that JavaScript cannot hold exactly is refused with the readers' sentence, at its place", () => {
+  const max = Number.MAX_SAFE_INTEGER, over = "9".repeat(21);
+  const says = (start: string, end: string) => (e: Error) => e.message.startsWith(start) && e.message.endsWith(end);
+  assert.throws(() => readPasted("a1", `x5/x5/x5/x5/x5 1 ${over}`, 5),
+                { message: `a position's number of the move must be ${max} or less` });
+  assert.throws(() => readPasted(`[Site "x"]\n[TPS "x5/x5/x5/x5/x5 1 ${over}"]\n\n1. a1`, null, 5),
+                says(`a position's number of the move must be ${max} or less: x5/x5/x5/x5/x5 1 9999999999…`, "(line 2, column 1)."));
+  assert.throws(() => readPasted(`a1 e5\n${over}. c3`, null, 5),
+                says(`a number before a move must be ${max} or less: 9999999999….`, "(line 2, column 1)."));
+});

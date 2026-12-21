@@ -39,6 +39,15 @@ test("text that is no position is refused, with what is wrong", () => {
   assert.equal(problem("x3/1,,x/x3 1 1"), "not a square of a position: nothing between two commas");
 });
 
+test("a number of the move that JavaScript holds exactly is read, and a larger one is refused", () => {
+  const max = String(Number.MAX_SAFE_INTEGER); // 9007199254740991, 16 digits
+  assert.equal(read(`x3/x3/x3 1 ${max}`).number, Number.MAX_SAFE_INTEGER);
+  assert.equal(writePosition(read(`x3/x3/x3 1 ${max}`)), `x3/x3/x3 1 ${max}`);
+  // One over the limit, 21 digits (which Number writes as 1e+21) and 400 digits (Infinity).
+  for (const number of ["9007199254740992", "1" + "0".repeat(20), "9".repeat(400)])
+    assert.equal(problem(`x3/x3/x3 1 ${number}`), `a position's number of the move must be ${max} or less`, number);
+});
+
 test("a size's empty board at move 1 is its standard start, and every other start is set up", () => {
   assert.equal(emptyBoard(5), "x5/x5/x5/x5/x5 1 1");
   assert.equal(emptyBoard(6), "x6/x6/x6/x6/x6/x6 1 1");

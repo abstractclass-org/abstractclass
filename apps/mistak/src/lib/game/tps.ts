@@ -5,8 +5,9 @@
 //
 // The one spelling is ptn.ninja's: capitals, `x` in lower case, and each run of empty squares as one number. The reader
 // takes what ptn.ninja's reader takes: either case, `-` between the rows, and runs that are written apart (`x,x2`). It
-// refuses a board that is not a square of 3 to 8 squares a side, and text that is not TPS. Whether a game can reach the
-// position, and the counts of its stones, are the engine's to check.
+// refuses a board that is not a square of 3 to 8 squares a side, a number of the move that JavaScript cannot hold
+// exactly (over Number.MAX_SAFE_INTEGER), and text that is not TPS. Whether a game can reach the position, and the counts
+// of its stones, are the engine's to check.
 import { tagValue } from "@abstractclass/record/record.ts";
 
 export type StoneKind = "flat" | "wall" | "capstone";
@@ -23,6 +24,8 @@ export function readPosition(text: string): Position | string {
   if (!m) return "a position must look like x5/x5/x5/x5/x5 1 1";
   const number = Number(m[3]);
   if (number < 1) return "a position's number of the move starts at 1";
+  // A larger number changes when JavaScript reads it: 20 nines read as 1 and 20 zeros, and 400 nines as Infinity.
+  if (number > Number.MAX_SAFE_INTEGER) return `a position's number of the move must be ${Number.MAX_SAFE_INTEGER} or less`;
   const rows: Stone[][][] = [];
   for (const row of m[1].split(/[/-]/)) {
     const squares: Stone[][] = [];
