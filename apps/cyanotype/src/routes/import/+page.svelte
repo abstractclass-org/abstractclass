@@ -27,14 +27,14 @@
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { keepHelp, keepThen } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import type { Checked } from "#lib/game/check.ts";
   import { keepChecked } from "#lib/game/import.ts";
   import { gamePartner } from "#lib/game/partners.ts";
-  import { setGamePartner } from "#lib/game/store.ts";
   import { turnFromCount } from "#lib/game/notation.ts";
   import { parseRecord, playerNames, setUpProblem, type GameRecord } from "#lib/game/record.ts";
   import { checkRecordMarks } from "#lib/review/recordCheck.ts";
@@ -112,11 +112,7 @@
   async function keepAndReview({ sent, record, source, checked }: Omit<Extract<Phase, { at: "choose" }>, "at">) {
     phase = { at: "keeping" };
     try {
-      const partner = gamePartner(sent.save);
-      const id = await keepThen(() => keepChecked(sent.record, record, checked), async id => {
-        if (partner) await setGamePartner(id, partner); // after a fault too, for the game that the tab's memory holds
-        return id;
-      });
+      const id = await keepWithPartner(() => keepChecked(sent.record, record, checked), gamePartner(sent.save));
       trackImport("review", source, record.moves.length);
       openReview(id);
     } catch (e) {

@@ -6,7 +6,7 @@
 // the player asks: the sites have no server. Each site gives its parts (partnerSite) in its src/lib/game/partners.ts:
 // its messages' name, its name, its list of partners and the partners' test switch.
 
-import { keepThen } from "@abstractclass/analysis/games.ts";
+import { keepThen, setGamePartner } from "@abstractclass/analysis/games.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 
 export interface Partner { name: string; hosts: string[] }
@@ -14,6 +14,15 @@ export interface Partner { name: string; hosts: string[] }
 /** What a game keeps of the site it came from: the partner's name and its save page. The shared store keeps it
  *  (@abstractclass/analysis/games.ts, setGamePartner). */
 export interface GamePartner { name: string; save: string }
+
+/** Keeps a game by `keep` (the site's import, which answers the game's id) with the save page of its partner `partner`
+ *  when a link names one, and answers the id. After a fault whose game the tab's memory holds, the game keeps the save
+ *  page there too, and the fault goes on to the page (@abstractclass/analysis/games.ts, keepThen). */
+export const keepWithPartner = (keep: () => Promise<string>, partner: GamePartner | null): Promise<string> =>
+  keepThen(keep, async id => {
+    if (partner) await setGamePartner(id, partner);
+    return id;
+  });
 
 /** A site's parts of the partners' code. */
 export interface PartnerSite {
@@ -150,11 +159,11 @@ export function partnerSite(site: PartnerSite) {
     if (!partner) throw new Error(`the link names a site that is not one of ${site.name}'s partners`);
     steps.waiting(partner.name);
     const sent = await receiveFromPartner(partner, from);
-    const kept = gamePartner(save);
-    let loaded: L | undefined;
-    await keepThen(async () => (loaded = await steps.load(typeof sent === "string" ? sent : JSON.stringify(sent))).id,
+    const text = typeof sent === "string" ? sent : JSON.stringify(sent), kept = gamePartner(save);
+    let loaded!: L; // keepThen returns only after the load did
+    await keepThen(async () => (loaded = await steps.load(text)).id,
                    async id => { if (kept) await steps.keep(id, kept); });
-    return loaded!;
+    return loaded;
   }
 
   return { partnerOf, gamePartner, saveToPartner, receiveKeptReview };

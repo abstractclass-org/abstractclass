@@ -30,10 +30,10 @@ import { ENGINE_KEY as MISTAK_ENGINE } from "../../mistak/src/lib/site.ts";
 /** What the cases need of a site. */
 interface Site {
   name: string;
-  /** The preview's address, or null for Hedge School's (the suite's baseURL). */
-  base: string | null | undefined;
+  /** The preview's address: none for Hedge School's (the suite's baseURL). */
+  base?: string;
   /** Why the cases cannot run here, or "". */
-  skip: (page: Page) => Promise<string>;
+  skip?: (page: Page) => Promise<string>;
   /** The start of the site's messages' names (partners.ts, PartnerSite's `messages`). */
   messages: string;
   /** The partner's origin, and its name in "Save to …". */
@@ -57,7 +57,7 @@ const keepAll = (context: BrowserContext, values: Record<string, object>) => con
 const LOCAL_PARTNER = "http://localhost"; // the partners' test site: Playwright's routes answer it
 
 const HEDGE_SCHOOL: Site = {
-  name: "Hedge School", base: null, skip: async () => "", messages: "hedge-school",
+  name: "Hedge School", messages: "hedge-school",
   partner: "https://www.enclosuregame.com", saveTo: "enclosuregame.com",
   file: "tests/fixtures/hedgefund-review.json",
   record: '[Event "meaf.us game"]\n[Site "meaf.us"]\n[Blue "Ann"]\n[Red "Bo"]\n[Result "*"]\n\n1. D10-E13 2. Q10-R8 O11-Q10 *\n',
@@ -87,10 +87,10 @@ const MISTAK_SITE: Site = {
 const SITES = process.env.VITE_PARTNER_TEST === "1" ? [HEDGE_SCHOOL, CYANOTYPE_SITE, MISTAK_SITE] : [HEDGE_SCHOOL];
 
 /** The two ways that the browser does not keep a game: a fault of the store, and the browser's refusal. */
-const FAILURES = {
-  fault: { title: "a fault of the store", fail: faultWrites, review: (page: Page) => expectFaultReview(page) },
-  blocked: { title: "blocked site data", fail: blockStorage, review: (page: Page) => expectTabReview(page, "blocked") },
-} as const;
+const FAILURES = [
+  { title: "a fault of the store", fail: faultWrites, review: expectFaultReview },
+  { title: "blocked site data", fail: blockStorage, review: (page: Page) => expectTabReview(page, "blocked") },
+];
 
 /** The review is done, and its Export menu's first entry is "Save to" the partner. */
 async function expectSaveTo(page: Page, site: Site) {
@@ -105,14 +105,14 @@ for (const site of SITES) {
     const save = `${site.partner}/save?game=1`;
 
     test.beforeEach(async ({ page, context }) => {
-      const skip = await site.skip(page);
+      const skip = (await site.skip?.(page)) ?? "";
       test.skip(!!skip, skip);
       // The partner's pages
       await context.route(`${site.partner}/**`, route =>
         route.fulfill({ contentType: "text/html", body: "<!doctype html><title>The partner's page</title>" }));
     });
 
-    for (const { title, fail, review } of Object.values(FAILURES)) {
+    for (const { title, fail, review } of FAILURES) {
       test.describe(title, () => {
         test("a partner's link: the review from the tab, with Save to the partner", async ({ page, context, baseURL }) => {
           await site.before(context, true);

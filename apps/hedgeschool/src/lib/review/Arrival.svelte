@@ -18,13 +18,14 @@
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { keepHelp, keepThen } from "@abstractclass/analysis/games.ts";
+  import { keepHelp } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
   import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
   import { WORDS } from "./enclosure.ts";
@@ -89,13 +90,9 @@
 
   /** Keeps an imported game, with its partner's save page when a link names one, and reviews it. The import counts by
    *  its source and the game's length (design 17). A game that the tab's memory holds after a fault keeps the save
-   *  page there too (keepThen). */
+   *  page there too (keepWithPartner). */
   async function reviewImport(sent: ImportHash, record: GameRecord, source: ImportSource) {
-    const partner = gamePartner(sent.save);
-    const id = await keepThen(() => importRecord(sent.record, record), async id => {
-      if (partner) await setGamePartner(id, partner);
-      return id;
-    });
+    const id = await keepWithPartner(() => importRecord(sent.record, record), gamePartner(sent.save));
     trackImport("review", source, record.moves.length);
     openReview(id);
   }

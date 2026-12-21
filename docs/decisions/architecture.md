@@ -559,10 +559,10 @@ public repository and the history rewrites.
 
 - **What:** after a fault of the store, a partner's game kept no save page, so its review had no "Save to …" in its
   Export menu while the tab lived. The save page (`setGamePartner`) now goes through `keepThen` too, on the two ways in
-  that name one: a partner's link to the import page (Hedge School's `reviewImport` in `Arrival.svelte`, and
-  `keepAndReview` on Cyanotype's and Mistak's import pages), and a review that a partner kept (`receiveKeptReview` in
-  `packages/import/src/partners.ts`). The game that the tab's memory holds keeps the save page there, then the fault
-  goes on to the page, which says it and counts it as before.
+  that name one, both in `packages/import/src/partners.ts`: a partner's link to the import page (`keepWithPartner`,
+  which Hedge School's `reviewImport` in `Arrival.svelte` and `keepAndReview` on Cyanotype's and Mistak's import pages
+  call), and a review that a partner kept (`receiveKeptReview`). The game that the tab's memory holds keeps the save
+  page there, then the fault goes on to the page, which says it and counts it as before.
 - **A refusal did not need it:** after the browser's refusal, `keepGame` answers the id of the game that the tab's
   memory holds, so the save page was kept there already. A case of each way checks that it stays so.
 - **One helper opens the held game's review:** `openHeld(e, open)` in `packages/import/src/openReview.ts` replaces the
