@@ -14864,8 +14864,9 @@ change of Blunder's colour would have changed the colour of most error lines too
   shared reviews' arrivals), in `packages/practice` (`PracticeCard`, `PracticeNotice`) and in `packages/review`
   (`ImportDialog`, `PositionCheckStatus` and the engine's line of `ReviewView`). Each page's line that says that the
   engine did not load the selected network (`lines.back`) is an error line too.
-- **Not moved:** the border of Mistak's game record field when its text is wrong (`aria-invalid:border-(--blunder)`)
-  is a border, not a line, and stays in Blunder's ink.
+- **Mistak's game record field** marks a record that the site cannot read with a border. That border is an error's
+  mark too, so it takes the error's colour (`aria-invalid:border-(--error)`), not Blunder's. Its computed colour on
+  all four sides is the same before and after, in both themes.
 - **Mistak's Review tab.** Its form's and its file's error lines took no colour and showed in ink, in 14 px at weight
   500. They now take `text-error` at the page's size, as Hedge School's and Cyanotype's do. The form's line keeps
   `[overflow-wrap:anywhere]`, because it quotes the player's text: a long word then breaks in the line and does not

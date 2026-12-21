@@ -226,7 +226,7 @@
       <label for="game" class="block mb-1 text-sm font-semibold">A link to a game, or a game record</label>
       <textarea id="game" rows="4" bind:value={text} oninput={() => (problem = "")} spellcheck="false" autocomplete="off"
                 aria-describedby="game-hint" aria-invalid={problem !== ""}
-                class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--blunder) rounded resize-y focus:outline-2 focus:outline-accent"
+                class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={EXAMPLE}></textarea>
       {#if problem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-error [overflow-wrap:anywhere]" role="alert">{problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
