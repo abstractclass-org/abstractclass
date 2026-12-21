@@ -40,8 +40,8 @@ test("text that is no position is refused, with what is wrong", () => {
 });
 
 test("a number of the move that JavaScript holds exactly is read, and a larger one is refused", () => {
-  const max = String(Number.MAX_SAFE_INTEGER); // 9007199254740991, 16 digits
-  assert.equal(read(`x3/x3/x3 1 ${max}`).number, Number.MAX_SAFE_INTEGER);
+  const max = Number.MAX_SAFE_INTEGER; // 9007199254740991, 16 digits
+  assert.equal(read(`x3/x3/x3 1 ${max}`).number, max);
   assert.equal(writePosition(read(`x3/x3/x3 1 ${max}`)), `x3/x3/x3 1 ${max}`);
   // One over the limit, 21 digits (which Number writes as 1e+21) and 400 digits (Infinity).
   for (const number of ["9007199254740992", "1" + "0".repeat(20), "9".repeat(400)])

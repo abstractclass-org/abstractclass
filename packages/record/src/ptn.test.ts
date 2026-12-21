@@ -56,11 +56,11 @@ test("a number that JavaScript holds exactly is read, and a larger one is refuse
   // the notation gives there.
   for (const number of ["9007199254740992", "9007199254740993"])
     assert.deepEqual(refused(`${max}. a b ${number}. c`, start),
-                     [`a number before a move must be ${max} or less: ${number}.`, `${max}. a b `.length]);
+                     [`a number before a move must be ${max} or less: ${number}`, `${max}. a b `.length]);
   // 21 digits (1e+21 to Number) and 400 digits (Infinity), from the standard start too.
   for (const number of ["1" + "0".repeat(20), "9".repeat(400)]) {
-    assert.deepEqual(refused(`${number}. a`), [`a number before a move must be ${max} or less: ${number}.`, 0]);
-    assert.deepEqual(refused(`1. a b ${number}... c`), [`a number before a move must be ${max} or less: ${number}...`, 7]);
+    assert.deepEqual(refused(`${number}. a`), [`a number before a move must be ${max} or less: ${number}`, 0]);
+    assert.deepEqual(refused(`1. a b ${number}... c`), [`a number before a move must be ${max} or less: ${number}`, 7]);
   }
 });
 

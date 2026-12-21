@@ -12,7 +12,7 @@ const refused = (text: string): [string, number] => {
 };
 const SIX = '[Size "6"]\n\n';
 /** The largest number that JavaScript holds exactly, and the largest that a record's numbers take. */
-const MAX = String(Number.MAX_SAFE_INTEGER);
+const MAX = Number.MAX_SAFE_INTEGER;
 
 // Records in the form that writeRecord writes: each is read and written back as the same text.
 const RECORDS: Record<string, string> = {
@@ -182,7 +182,7 @@ test("a refusal gives a number of more than 20 digits by its first 10 and …, a
 
 `;
   // The record's own number.
-  assert.deepEqual(refused(`${SIX}${long}. a1`), [`a number before a move must be ${MAX} or less: ${shown}.`, SIX.length]);
+  assert.deepEqual(refused(`${SIX}${long}. a1`), [`a number before a move must be ${MAX} or less: ${shown}`, SIX.length]);
   // The TPS tag's text after the sentence: a number of the move that long is refused at the tag.
   assert.deepEqual(refused(`${start(long)}${long}. a1 b2`),
                    [`a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${shown}`, 0]);
@@ -196,24 +196,20 @@ test("a refusal gives a number of more than 20 digits by its first 10 and …, a
 1. a1`)[0].includes(long), false);
   // 20 digits stay whole, in the import's refusals too.
   const whole = "9".repeat(20);
-  assert.equal(refused(`${start("3")}${whole}. a1`)[0], `a number before a move must be ${MAX} or less: ${whole}.`);
+  assert.equal(refused(`${start("3")}${whole}. a1`)[0], `a number before a move must be ${MAX} or less: ${whole}`);
   assert.throws(() => takeRecord(`${start(long)}${long}. a1 b2`),
                 (e: Error) => e instanceof RecordError &&
                   e.message === `a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${shown}`);
 });
 
 test("a number that JavaScript holds exactly is read, and a larger one is refused at its place", () => {
-  const start = (number: string) => `[TPS "x5/x5/x5/x5/x5 1 ${number}"]\n\n`;
-  const record = parseRecord(`${start(MAX)}${MAX}. a1 b2`);
-  assert.deepEqual(turnsOf(record), [{ number: Number.MAX_SAFE_INTEGER, white: "a1", black: "b2" }]);
-  // One over the limit, 21 digits and 400 digits: in the TPS tag, and before a move.
-  for (const number of ["9007199254740992", "1" + "0".repeat(20), "9".repeat(400)]) {
-    const shown = number.replace(/(\d{10})\d{11,}/, "$1…");
-    assert.deepEqual(refused(`${start(number)}1. a1`),
-                     [`a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${shown}`, 0]);
-    assert.deepEqual(refused(`${start(MAX)}${MAX}. a1 b2 ${number}. c3`),
-                     [`a number before a move must be ${MAX} or less: ${shown}.`, start(MAX).length + `${MAX}. a1 b2 `.length]);
-  }
+  const start = (number: number) => `[TPS "x5/x5/x5/x5/x5 1 ${number}"]\n\n`;
+  assert.deepEqual(turnsOf(parseRecord(`${start(MAX)}${MAX}. a1 b2`)), [{ number: MAX, white: "a1", black: "b2" }]);
+  // One over the limit, in the TPS tag and before a move. The test above has the longer numbers.
+  assert.deepEqual(refused(`${start(MAX + 1)}1. a1`),
+                   [`a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${MAX + 1}`, 0]);
+  assert.deepEqual(refused(`${start(MAX)}${MAX}. a1 b2 ${MAX + 1}. c3`),
+                   [`a number before a move must be ${MAX} or less: ${MAX + 1}`, start(MAX).length + `${MAX}. a1 b2 `.length]);
 });
 
 test("the opening: swap without a tag, in any case", () => {

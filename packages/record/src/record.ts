@@ -249,10 +249,11 @@ function readPtnTurns<Mark>(record: GameRecord<Mark>, notation: Notation<Mark>) 
     reads(word: string, at: number): boolean {
       const turn = TURN.exec(word), { number, first } = next();
       if (turn) {
+        const given = Number(turn[1]);
         // A larger number changes when JavaScript reads it, and can read as the number that the notation gives there.
-        if (Number(turn[1]) > Number.MAX_SAFE_INTEGER)
-          throw new RecordError(`a number before a move must be ${Number.MAX_SAFE_INTEGER} or less: ${word}`, at);
-        if (Number(turn[1]) !== number) throw new RecordError(`the record gives number ${turn[1]} where the notation gives ${number}`, at);
+        if (given > Number.MAX_SAFE_INTEGER)
+          throw new RecordError(`a number before a move must be ${Number.MAX_SAFE_INTEGER} or less: ${turn[1]}`, at);
+        if (given !== number) throw new RecordError(`the record gives number ${turn[1]} where the notation gives ${number}`, at);
         if (turn[2] === "..." && first) throw new RecordError(`the record gives ${word} where the notation gives ${number}.`, at);
         numbered ||= !record.moves.length;
         labelled = record.moves.length;
