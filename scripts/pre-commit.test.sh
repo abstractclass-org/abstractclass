@@ -9,8 +9,11 @@
 # a copy of the planning folder's scripts/private-check, the throwaway repository in it, and a worktree of that
 # repository. Their list of words is made up: PRIVATE_WORDS names it, except for the commit in the worktree, which
 # goes through Git and reads the throwaway planning folder's own list. A checkout with no planning folder around it
-# (the workflow's) or a shell with no python skips them. The last test reads this repository's own index: each script
-# of it has its exec bit, or the hook refuses its next edit.
+# (the workflow's) or a shell with no python skips them. Some tests commit through Git, with a folder of hooks that
+# holds this pre-commit alone, and run the fix that the hook prints. Some run the hook in the UTF-8 locale of a Mac's
+# terminal, with a binary file and a Markdown file with a byte that is no UTF-8 (abscls-mlo5). One compares the exec
+# bit's block with planning's pre-commit, when the planning folder is around. The last test reads this repository's
+# own index: each script of it has its exec bit, or the hook refuses its next edit.
 
 hook=$(pwd)/.githooks/pre-commit
 dir=$(mktemp -d)
@@ -21,6 +24,13 @@ nl='
 long=$(printf '%030d' 0 | sed 's/0/word /g')  # 150 characters with spaces: a line that can wrap
 script="#!/bin/sh${nl}echo hi$nl"
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows= ;; esac
+hooks=$dir/hooks  # this pre-commit alone, for the commits that go through Git
+mkdir "$hooks"
+cp "$hook" "$hooks/pre-commit"
+chmod +x "$hooks/pre-commit"
+# A gzip's bytes (a .gz fixture: tr warned on them), and a Markdown file with bytes that are no UTF-8.
+printf '\037\213\010\000\000\000\000\000\002\377\253\342\002\000\376\200\303\277\000\000' > "$dir/gzip"
+printf 'short\n\351 not utf-8 \200\377\n' > "$dir/bytes"
 
 base=$dir/base
 repo=$dir/repo
@@ -49,10 +59,36 @@ stage() {
 	g update-index --add --cacheinfo "$1,$blob,$2" || { echo "FAIL  git cannot stage $2"; failed=1; }
 }
 
+# stage_file <mode> <path> <file>: as stage, with the bytes of a file (a NUL too, which a shell variable cannot hold).
+stage_file() {
+	blob=$(g hash-object -w --no-filters -- "$3")
+	g update-index --add --cacheinfo "$1,$blob,$2" || { echo "FAIL  git cannot stage $2"; failed=1; }
+}
+
+# write <path> <content>: the file on disk, in the throwaway repository, staged with git add (at mode 100644, as Git
+# for Windows stages a new file, and printf sets no exec bit).
+write() {
+	printf '%s' "$2" > "$repo/$1"
+	g --literal-pathspecs add -- "$1"
+}
+
 # commit: runs the hook at the throwaway repository's root, as Git runs it before a commit. It leaves its exit status
 # in $status and its messages in $dir/out.
 commit() {
 	(cd "$repo" && sh "$hook") > "$dir/out" 2>&1
+	status=$?
+}
+
+# commit_utf8: as commit, in the UTF-8 locale of a Mac's terminal, where tr and awk warned (abscls-us46.112.173).
+commit_utf8() {
+	(cd "$repo" && LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 sh "$hook") > "$dir/out" 2>&1
+	status=$?
+}
+
+# git_commit <folder>: a commit through Git in that folder, with the hooks of $hooks. It leaves its exit status in
+# $status and what it printed in $dir/out (Git sends the hook's stdout to stderr).
+git_commit() {
+	git -C "$1" -c core.hooksPath="$hooks" commit -q -m "A commit" > "$dir/out" 2>&1
 	status=$?
 }
 
@@ -61,9 +97,9 @@ check() {
 	name=$1
 	shift
 	if "$@"; then
-		echo "PASS  $name"
+		printf "PASS  %s\n" "$name"
 	else
-		echo "FAIL  $name: $why (exit $status)"
+		printf "FAIL  %s: %s (exit %s)\n" "$name" "$why" "$status"
 		sed 's/^/      /' "$dir/out"
 		failed=1
 	fi
@@ -75,6 +111,26 @@ has() { grep -qF -- "$1" "$dir/out" || { why="no \"$1\" in the output"; return 1
 lacks() { ! grep -qF -- "$1" "$dir/out" || { why="\"$1\" in the output"; return 1; }; }
 quiet() { [ ! -s "$dir/out" ] || { why="the output is not empty"; return 1; }; }
 hides() { ! grep -qiF -- "$1" "$dir/out" || { why="the output holds the word"; return 1; }; }
+# reports "<path> ...": the scripts that the hook names, in order, each followed by a space.
+reports() {
+	got=$(grep "starts with #!" "$dir/out" | cut -d ' ' -f2 | tr '\n' ' ')
+	[ "$got" = "$1" ] || { why="it names \"$got\""; return 1; }
+}
+# fix_works <folder> <path>: a commit through Git in that folder is refused for the staged script at that path. The fix
+# that the message gives, run there, gives the script its exec bit, and the next commit passes and prints nothing.
+fix_works() {
+	git_commit "$1"
+	exits 1 && has "pre-commit: $2 starts with #! and its mode is 100644: " || return 1
+	fix=$(awk 'f && /^pre-commit: give each script/ { exit } f { print; next }
+		{ i = index($0, " and its mode is 100644: ") } i { f = 1; print substr($0, i + 25) }' "$dir/out")
+	(cd "$1" && sh -c "$fix") > "$dir/fix" 2>&1 || { why="the fix failed: $fix: $(cat "$dir/fix")"; return 1; }
+	mode=$(g --literal-pathspecs ls-files -s -- "$2" | cut -d ' ' -f1)
+	[ "$mode" = 100755 ] || { why="after the fix ($fix), the mode is $mode"; return 1; }
+	git_commit "$1"
+	exits 0 && quiet
+}
+# same_gits <a> <b>: the hook started git as many times in both runs.
+same_gits() { [ "$1" = "$2" ] || { why="git started $1 times for one file and $2 for five"; return 1; }; }
 
 fresh
 printf '%s' "$script" > "$repo/new.sh"  # on disk too: the fix reads it there
@@ -181,6 +237,60 @@ else
 	check "  0:foo is read as a path, not as stage 0 of foo" has "0:foo starts with #!"
 fi
 
+fresh
+write "it's a 'b'.sh" "$script"
+check "the printed fix of a path with an apostrophe works" fix_works "$repo" "it's a 'b'.sh"
+
+fresh
+mkdir -p "$repo/a b/c"
+write new.sh "$script"
+check "the printed fix works from a subfolder, for a script above it" fix_works "$repo/a b/c" new.sh
+write "a b/c/in.sh" "$script"
+check "  and for a script in it" fix_works "$repo/a b/c" "a b/c/in.sh"
+
+if [ -n "$windows" ]; then
+	echo "SKIP  paths with a colon, a newline, a tab or a backslash: Git for Windows refuses them"
+else
+	for name in ":0 x.sh" "a${nl}b.sh" "a	b.sh" 'a\tb.sh' " a.sh"; do
+		fresh
+		write "$name" "$script"
+		check "the printed fix of the path \"$name\" works" fix_works "$repo" "$name"
+	done
+fi
+
+# One git cat-file gives every staged file's bytes in one stream: no file's bytes may hide the script after it.
+fresh
+stage_file 100644 a.gz "$dir/gzip"
+stage 100644 b.txt ""
+stage 100644 c.txt "no newline at the end"
+printf '\351\226\203\350\272\253\r\n\n\nblob 3\n#!\n' > "$dir/d"
+stage_file 100644 d.txt "$dir/d"
+printf '\000#!\000\n\377\376\n' > "$dir/e"
+stage_file 100644 e.bin "$dir/e"
+stage 100644 f.sh "#!"
+stage 100644 g.txt "blob 2${nl}#!/bin/sh$nl"
+cjk=$(printf '\351\226\203.sh')
+stage 100644 "$cjk" "$script"
+commit
+check "the files before a script do not hide it" exits 1
+check "  it names the two scripts and no other file" reports "f.sh $cjk "
+
+# gits: how many times git started in one run of the hook (a git show for each file took 16 s for 40 files on
+# Windows: abscls-us46.112.355).
+gits() {
+	rm -f "$dir/trace"
+	(cd "$repo" && GIT_TRACE="$dir/trace" sh "$hook") > /dev/null 2>&1
+	grep -c "trace: built-in: git " "$dir/trace"
+}
+fresh
+stage 100644 0.txt "0$nl"
+one=$(gits)
+for i in 1 2 3 4; do stage 100644 "$i.txt" "$i$nl"; done
+five=$(gits)
+status=0  # the line FAIL gives $status
+: > "$dir/out"
+check "the check starts no git for each file" same_gits "$one" "$five"
+
 # The width check runs in node, after the exec bit check. A shell with no node skips it, as the hook does.
 if command -v node > /dev/null 2>&1; then
 	fresh
@@ -199,6 +309,39 @@ if command -v node > /dev/null 2>&1; then
 else
 	echo "SKIP  the width check: no node"
 fi
+
+# A binary file and a Markdown file with bytes that are no UTF-8, at mode 100644, in a Mac's UTF-8 locale: tr warned on
+# the first, and awk stopped at the second, so that its check did not read the next files (abscls-us46.112.173). The
+# hook runs under LC_ALL=C.
+fresh
+stage_file 100644 fixture.json.gz "$dir/gzip"
+stage_file 100644 bytes.md "$dir/bytes"
+commit_utf8
+check "a binary file and a Markdown file with no UTF-8 pass in a UTF-8 locale" exits 0
+check "  nothing is printed" quiet
+
+fresh
+stage_file 100644 a.json.gz "$dir/gzip"
+stage_file 100644 b.md "$dir/bytes"
+stage 100644 z.sh "$script"
+stage 100644 z.md "# Title$nl$nl$long$nl"
+commit_utf8
+check "after them, the checks of the next files still run" exits 1
+check "  the check of the exec bit" has "z.sh starts with #!"
+if command -v node > /dev/null 2>&1; then
+	check "  the width check" has "z.md:3: 150 characters"
+fi
+
+fresh
+cp "$dir/gzip" "$repo/fixture.json.gz"
+cp "$dir/bytes" "$repo/bytes.md"
+g add -- fixture.json.gz bytes.md
+LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 git -C "$repo" -c core.hooksPath="$hooks" commit -q -m "A fixture" > "$dir/out" 2>&1
+status=$?
+check "a commit of them through Git passes in a UTF-8 locale" exits 0
+check "  nothing is printed" quiet
+g show --name-only --format= HEAD > "$dir/out"
+check "  the commit holds the binary file" has fixture.json.gz
 
 # The check of private words. The source of private-check: the planning folder around this repository's main
 # checkout, as the hook finds it.
@@ -263,6 +406,14 @@ else
 	check "  it names the path" has "private-check: <private>.txt holds a private word: <private>.txt"
 
 	fresh
+	stage_file 100644 a.json.gz "$dir/gzip"
+	stage_file 100644 b.md "$dir/bytes"
+	stage 100644 z.txt "ssh to hostbox$nl"
+	commit_utf8
+	check "after a binary file and a Markdown file with no UTF-8, a listed word is refused" exits 1
+	check "  it names the line" has "private-check: z.txt:1 holds a private word: ssh to <private>"
+
+	fresh
 	stage 100644 notes.txt "the hostboxes$nl"
 	commit
 	check "a listed word inside a longer name passes" exits 0
@@ -281,11 +432,9 @@ else
 	g worktree add -q -b wt "$dir/org/wt"
 	printf 'ssh to hostbox\n' > "$dir/org/wt/notes.txt"
 	git -C "$dir/org/wt" add -- notes.txt
-	mkdir -p "$dir/org/.machine" "$dir/hooks"
+	mkdir -p "$dir/org/.machine"
 	cp "$dir/words" "$dir/org/.machine/private-words"
-	cp "$hook" "$dir/hooks/pre-commit"
-	chmod +x "$dir/hooks/pre-commit"
-	(unset PRIVATE_WORDS; git -C "$dir/org/wt" -c core.hooksPath="$dir/hooks" commit -q -m notes) > "$dir/out" 2>&1
+	(unset PRIVATE_WORDS; git -C "$dir/org/wt" -c core.hooksPath="$hooks" commit -q -m notes) > "$dir/out" 2>&1
 	status=$?
 	check "a commit in a worktree with a listed word is refused" exits 1
 	check "  it names the line" has "private-check: notes.txt:1 holds a private word: ssh to <private>"
@@ -308,10 +457,24 @@ else
 	g worktree add -q -b wt2 "$dir/org/wt2"
 	printf 'ssh to hostbox\n' > "$dir/org/wt2/notes.txt"
 	git -C "$dir/org/wt2" add -- notes.txt
-	git -C "$dir/org/wt2" -c core.hooksPath="$dir/hooks" commit -q -m notes > "$dir/out" 2>&1
+	git -C "$dir/org/wt2" -c core.hooksPath="$hooks" commit -q -m notes > "$dir/out" 2>&1
 	status=$?
 	check "  and so does a commit in its worktree" exits 0
 	check "  it prints nothing" quiet
+fi
+
+# The text from "export LC_ALL=C" to the exec bit's message is the same as in planning's pre-commit (the hook's header
+# says why): planning's is the one beside the private-check found above.
+planning=${source%/scripts/private-check}/.githooks/pre-commit
+if [ -z "$source" ] || [ ! -f "$planning" ]; then
+	echo "SKIP  the exec bit's block: no planning folder around this checkout"
+else
+	block() { sed -n '/^export LC_ALL=C/,/^[[:space:]]*echo "pre-commit: give each script/p' "$1"; }
+	block "$hook" > "$dir/ours"
+	block "$planning" > "$dir/theirs"
+	{ [ -s "$dir/ours" ] || echo "no block in $hook"; diff "$dir/ours" "$dir/theirs"; } > "$dir/out" 2>&1
+	status=0
+	check "the exec bit's block is the text of planning's pre-commit" quiet
 fi
 
 # This repository's index: each file that starts with #! has mode 100755. git grep reads the staged content of every

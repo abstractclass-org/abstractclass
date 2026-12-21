@@ -14820,3 +14820,29 @@ site cannot read.
   value. The Analysis boards' loads count it the same way.
 - **A fault of the storage in a review file's load now counts as `rejected`,** as design 17 says, and as the shared
   review's and the partner's review's loads already count it.
+
+### The pre-commit hook reads bytes, and takes planning's check of the exec bit (2026-12-21)
+
+abscls-mlo5, from the review of abscls-us46.112.173. On a Mac in a UTF-8 locale, planning's and engines' pre-commit
+warned on a binary file at mode 100644 ("tr: Illegal byte sequence"), and awk stopped at a Markdown line with a byte
+that is no UTF-8 ("towc: multibyte conversion failure"), so that the check of private words did not read the next
+files. Those two hooks run under `export LC_ALL=C` since then, and so does this repository's hook now.
+
+- **The line and the block:** `export LC_ALL=C` comes before the check of the exec bit, as in the two other hooks.
+  The check of the exec bit is now planning's block as of its commit 1594538 (abscls-us46.112.355), and the text from
+  `export LC_ALL=C` to the check's message is the same in the three hooks, the temporary file's name and its trap
+  too. That block reads every path (a path such as `:0 x.sh`, or one with a newline, was not checked), prints a fix
+  that works for a path with an apostrophe and from a subfolder, and reads all the staged blobs with one
+  `git cat-file`, where the old check ran one `git show` for each file.
+- **The check of private words** was already the same text as planning's, from `main=$(git rev-parse` on. It did not
+  change.
+- **The tests:** `scripts/pre-commit.test.sh` takes planning's tests of the new block (the printed fix of a path with
+  an apostrophe and from a subfolder, the paths with a colon, a newline, a tab or a backslash, one stream of blobs, no
+  git for each file). New cases run the hook in the locale `en_US.UTF-8` with a gzip's bytes and a Markdown file with
+  bytes that are no UTF-8, at mode 100644: the hook passes and prints nothing, a commit of them through Git passes,
+  and the checks of a later script, a later long line and a later private word still report. A last case compares the
+  text from `export LC_ALL=C` to the message with planning's hook, when the planning folder is around.
+- **Checked:** the test passed 73 cases with 3 skipped in Git Bash on Windows, and the cases of the new block failed
+  with the old hook. In WSL (dash, Linux Git, no node) the paths with a colon, a newline, a tab or a backslash passed.
+  Git Bash's tr and awk do not warn in a UTF-8 locale, and WSL has no such locale, so the cases of the locale pass
+  with the old hook on this machine too: only a Mac's tr and awk warned.

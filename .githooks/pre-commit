@@ -1,16 +1,18 @@
 #!/bin/sh
 # Three checks of the staged files. Git runs this hook at the root of the working tree when core.hooksPath names this
-# folder. POSIX sh, with LF line ends: Git for Windows runs it in its own sh.
+# folder. POSIX sh, with LF line ends: Git for Windows runs it in its own sh. The hook runs under LC_ALL=C (the export
+# below), so that tr and awk read bytes: on a Mac in a UTF-8 locale, tr warned on a byte that is no UTF-8 ("tr:
+# Illegal byte sequence" for a .gz fixture), and awk stopped at such a byte in a Markdown file ("towc: multibyte
+# conversion failure"), so that its check did not read the next files (abscls-us46.112.173, abscls-mlo5).
 #
 # The exec bit: a file that starts with #! has index mode 100755. A script from Windows lands as 100644 and runs on the
-# Mac only through its interpreter (abscls-us46.78). The message gives the fix: git update-index --chmod=+x -- <file>.
-# The same check and message as the planning repository's and the engine repository's pre-commit hooks: keep the three
-# the same. Only the temporary file's name differs: $modes here, $added.modes there, beside their file $added of the
-# added Markdown lines (here scripts/doc-widths.mjs reads those). The check reads the staged files that a commit adds,
-# modifies or changes the type of (a link replaced by a file) with index mode 100644 (a mode change counts, a rename is
-# an add), and the first two bytes of each one's staged content: a file with #! first and mode 100644 is refused. Modes
-# 100755 and 120000 (a link) pass. A path with a newline is cut at it and so is not checked, and breaks no other. The
-# check needs no node.
+# Mac only through its interpreter (abscls-us46.78). The check reads the staged files that a commit adds, modifies or
+# changes the type of (a link replaced by a file) with index mode 100644 (a mode change counts, a rename is an add),
+# and the first bytes of each one's staged content: a file with #! first and mode 100644 is refused. Modes 100755 and
+# 120000 (a link) pass. Every path is checked, a path with a newline too. The message gives the fix, a command for
+# the folder that the commit ran in: git update-index --chmod=+x -- '<file>'. The check needs no node. The text from
+# "export LC_ALL=C" to the message is the same as in the planning repository's and the engine repository's pre-commit
+# hooks: keep the three the same. So its trap also removes their file $added.files, which this hook does not make.
 #
 # The documents' widths (docs/working-notes.md): an added line over 120 characters in a staged Markdown file stops the
 # commit, as the workflow Documents would refuse its push. What counts is in scripts/doc-widths.mjs. A shell with no
@@ -22,21 +24,42 @@
 #
 # Tests: sh scripts/pre-commit.test.sh, and node --test scripts/doc-widths.test.mjs
 
-modes=$(mktemp) || exit 1
-trap 'rm -f "$modes"' EXIT
+export LC_ALL=C  # for every tr and awk below that reads bytes: abscls-us46.112.173 (a .gz fixture warned)
+added=$(mktemp) || exit 1
+trap 'rm -f "$added" "$added.files" "$added.modes"' EXIT
 bad=0
-# Each staged add, modification or type change with index mode 100644, one path per line: --raw -z gives ":modes shas
-# status", a NUL, the path and a NUL, and tr makes lines of them. A header is the line that starts with ":modes ", and
-# the path is the line after it.
-git diff --cached --raw --no-abbrev --no-renames --no-ext-diff --diff-filter=AMT -z |
-	tr '\0' '\n' | awk '/^:[0-7]+ / { mode = $2; want = 1; next } want { if (mode == "100644") print; want = 0 }' \
-	> "$modes"
-while IFS= read -r f; do
-	if [ "$(git show ":./$f" | head -c 2 | tr -d '\000')" = '#!' ]; then  # ":./": a path such as 0:foo is no stage
-		printf "pre-commit: %s starts with #! and its mode is 100644: git update-index --chmod=+x -- '%s'\n" "$f" "$f"
-		bad=1
-	fi
-done < "$modes"
+# Each staged add, modification or type change with index mode 100644, one "blob path" per line: --raw -z gives ":modes
+# shas status", a NUL, the path and a NUL, so after tr the odd lines are headers and the even lines paths, whatever a
+# path starts with. tr keeps a newline in a path as the byte 1, and the message gives it back.
+git diff --cached --raw --no-abbrev --no-renames --no-ext-diff --diff-filter=AMT -z | tr '\0\n' '\n\001' |
+	awk 'NR % 2 { blob = ($2 == "100644") ? $4 : ""; next } blob != "" { print blob " " $0 }' > "$added.modes"
+# One git cat-file reads all the blobs, as a git show for each file is slow on Windows (abscls-us46.112.355). For each
+# blob it prints "blob <size>", the content and a newline: awk counts the content's bytes to find the next header, and
+# tr makes each byte that is no printable ASCII a "?" first, so that every awk counts a NUL and a UTF-8 byte as one. The
+# fix is a command for the folder of the commit: GIT_PREFIX is that folder's path in the repository ("" or "a/b/"), and
+# git update-index takes a path from there.
+up=$(printf '%s' "$GIT_PREFIX" | tr -cd / | sed 's|/|../|g')
+if [ -s "$added.modes" ]; then
+	cut -d ' ' -f1 "$added.modes" | git cat-file --batch='%(objecttype) %(objectsize)' | tr -c '\n -~' '?' |
+		awk -v up="$up" '
+			BEGIN { q = sprintf("%c", 39) }  # the quote that ends this program
+			FILENAME == ARGV[1] { path[FNR] = substr($0, index($0, " ") + 1); next }
+			left == 0 { n++; if ($1 == "blob") { left = $2 + 1; first = 1 } next }  # else "<blob> missing"
+			{
+				if (first && /^#!/) {
+					f = path[n]
+					gsub(/\001/, "\n", f)
+					quoted = up f
+					gsub(q, q "\\" q q, quoted)
+					printf "pre-commit: %s starts with #! and its mode is 100644: ", f
+					printf "git update-index --chmod=+x -- %s%s%s\n", q, quoted, q
+					bad = 1
+				}
+				first = 0
+				left -= length($0) + 1
+			}
+			END { exit bad }' "$added.modes" - || bad=1
+fi
 if [ "$bad" = 1 ]; then
 	echo "pre-commit: give each script its exec bit (the command above), and commit again"
 fi
