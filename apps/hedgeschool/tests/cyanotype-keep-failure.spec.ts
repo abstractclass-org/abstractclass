@@ -5,7 +5,9 @@
 // the store (each write fails for another reason, not-kept.ts, faultWrites) keeps the game in the tab's memory too, on
 // these ways and on the import page's review of a tool's game (routes/import/+page.svelte): the page reports the fault
 // as it always did (the same event, import_failed or load_failed, once, and no store_refused, which counts refusals
-// alone), then the review opens with the fault's line (expectFaultReview). A refusal sends store_refused (the control).
+// alone), then the review opens with the fault's line (expectFaultReview). A value that the browser cannot copy
+// (uncopyableWrites) keeps nothing, not even in the tab: the line as before, no review, and one console error. A
+// refusal sends store_refused (the control).
 // These cases run on check:all's build of Cyanotype, which has a made-up PostHog key (posthog.ts). The review file's
 // cases are in cyanotype-review-file.spec.ts, and the import page's refusals in cyanotype-import.spec.ts. A review that
 // a partner kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page
@@ -17,8 +19,8 @@ import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, LITE, noReview, openReviewTab, pasteRecord, testRecord, toolLink } from "./cyanotype-review.ts";
-import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectTabReview, failAfterLoad, failBeforeLoad,
-         faultWrites, missingText } from "./not-kept.ts";
+import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectTabReview, failAfterLoad,
+         failBeforeLoad, faultWrites, missingText, uncopyableWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
@@ -118,6 +120,23 @@ test.describe("a fault of the store", () => {
     await page.getByRole("button", { name: "Review it" }).click();
     await expectFaultReview(page);
     await expectReported(page, "load_failed", "rejected");
+  });
+
+  test("a value that the browser cannot copy keeps nothing: the line as before, no review, and one console error",
+       async ({ page }) => {
+    const copies: string[] = [];
+    page.on("console", m => {
+      if (m.type() === "error" && m.text().includes("a value the browser cannot copy")) copies.push(m.text());
+    });
+    await uncopyableWrites(page);
+    await pasteRecord(page, testRecord());
+    // Not even the tab's memory holds the game: the reason and its help, and the Review tab stays
+    await expect(page.getByRole("alert")).toHaveText(NOT_KEPT.blocked.why, { timeout: 60_000 });
+    await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+    await expect(page.locator("[data-tab-only]")).toHaveCount(0);
+    await expectReported(page, "import_failed", "rejected");
+    expect(copies).toHaveLength(1);
   });
 
   test("the control: a refusal sends store_refused once, with why", async ({ page }) => {

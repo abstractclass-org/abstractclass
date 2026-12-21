@@ -3,17 +3,22 @@
 // the engine off, so that nothing searches. A file's game comes in as a pasted record does (game/import.ts): the
 // engine's rules check its moves, its record gets the capture marks of the moves that capture, and a browser that
 // cannot keep games (blocked site data, a full store) says so in the paste's words, then what to do (not-kept.ts).
-// Cyanotype offers one network, so the case of a game whose settings come from its review's mark (Hedge School's
-// own-settings.spec.ts) waits until it offers a second. The cases skip, with a message, when the preview has no
-// engine files. Run: npx playwright test tests/cyanotype-review-file.spec.ts --project=chromium, with
-// CYANOTYPE_BASE_URL.
+// A fault of the store (not-kept.ts, faultWrites) keeps the file's game in the tab's memory, as on Hedge School
+// (keep-failure.spec.ts): the page reports the fault as it always did (load_failed, once, and no store_refused), then
+// the review opens with the fault's line (expectFaultReview). That case runs on check:all's build of Cyanotype, which
+// has a made-up PostHog key (posthog.ts). Cyanotype offers one network, so the case of a game whose settings come from
+// its review's mark (Hedge School's own-settings.spec.ts) waits until it offers a second. The cases skip, with a
+// message, when the preview has no engine files. Run: npx playwright test tests/cyanotype-review-file.spec.ts
+// --project=chromium, with CYANOTYPE_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectFaultReview, expectNothingKept, expectTabReview, faultWrites, fillStorage }
+  from "./not-kept.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
 const stored: { record: string } = JSON.parse(readFileSync(STORED, "utf8"));
@@ -69,4 +74,23 @@ test("a review file in a browser whose storage for the site is full: its review 
   await loadReviewFile(page, STORED);
   await expectTabReview(page, "full");
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
+});
+
+test.describe("a fault of the store", () => {
+  lookLikeAVisitor();
+  test("the Review tab's review file: the fault as before, then the review with the fault's line",
+       async ({ page, context }) => {
+    const sent = await answerPostHog(context);
+    await keepBeacons(context);
+    await faultWrites(page);
+    await page.goto(new URL("/review", CYANOTYPE).href);
+    await loadReviewFile(page, STORED);
+    await expectFaultReview(page);
+    // The way in's report, as before the tab's memory (cyanotype-keep-failure.spec.ts, expectReported): load_failed
+    // once, with the fault, no load_saved, and no store_refused, which counts the browser's refusals alone
+    await expect.poll(async () => named(await withBeacons(page, sent), "load_failed").map(e => e.load_failure),
+                      { timeout: 30_000 }).toEqual(["rejected"]);
+    const all = await withBeacons(page, sent);
+    expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
+  });
 });
