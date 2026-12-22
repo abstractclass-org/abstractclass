@@ -196,6 +196,8 @@ are examples.
   read the worker's clock (item 4), because a browser slows the timers of a hidden page.
 - **The player leaves a try before its verdict.** The search stops, the try leaves the tree, and it does not count. The
   same turn tried again goes on from there (item 4).
+- **The player deletes a position of the try's line,** or the variation that the try starts with. The try ends in the
+  same way, and the card shows that the player is at another position.
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
@@ -287,6 +289,7 @@ goes on later, also when the player leaves the turn and tries it again:
   deeper of the two searches' results, so the earlier one counts until the new one passes it.
 - **Another network's results do not count.** The seconds do.
 - **A turn that had its verdict** gets it again at once.
+- **By turn and by edge, the looks are separate.** The same line can be a try of a turn and of that turn's second edge.
 
 - **A refusal waits longer than an acceptance (question 2),** because a wrong refusal costs the player more than a
   wait does. The player drops a right turn and learns something false.
@@ -326,7 +329,9 @@ tries. A verdict does not change once it shows, though a deeper search can later
 
 - **The sweep and the label stage** are done when the mode opens. They start again only after a change of the engine's
   settings, and then they search what the store lacks.
-- **The Greats' confirmations** can still run. A try waits for one of them only where no worker is free.
+- **The Greats' confirmations** can still run. A try waits for one of them only where no worker is free. The one that
+  runs does not stop for the try. At Lite's 512 visits, a slow device takes up to 20 seconds for it with HedgeFund Lite,
+  and 60 with StampDuty. It takes longer where the review or the position after the played turn is deeper.
 - **The area maps** come from the stored results, or else from short searches. The first hint can need one. The map
   stage gives way to a try at once.
 
@@ -337,10 +342,11 @@ tries. A verdict does not change once it shows, though a deeper search can later
   player sets the switch to on. The mode does not start the engine itself, which departs from Lichess: on this site,
   off means that no search starts. An older review can lack the maps of the first hint. They come from a short search
   (design 30, item 6), so with the engine off the first hint is then the start of the best turn.
-- **The network loads or the engine fails.** The card shows the page's own words ("Loading the engine's network…", "The
-  engine has an error. Load the page again."). The try has no verdict, and it is in the state "Waiting for a worker",
-  with its button Take back. A search that failed does not run again by itself. The engine's switch off and on, or the
-  turn played again, starts it.
+- **The network loads or the engine fails.** The card shows the page's own words ("Loading the engine's network…",
+  "The engine has an error. Load the page again."). The try has no verdict, and it is in the state "Waiting for a
+  worker", with its button Take back. The page tells this from a wait by the try's own failure (`tryError`), because
+  the panel's error can be another search's. A search that failed does not run again by itself. The engine's switch
+  off and on, or the turn played again, starts it.
 - **A review snapshot** ([design 20](20-snapshot.md)) takes no new move and searches nothing, so the mode does not open
   there. A click on the Report's button lights the bar that has Review again, as the other controls do.
 - **The store has no result for a position of the game.** That turn has no quality label, so the label stage is not
@@ -369,8 +375,9 @@ The player's own moves use the view's `input`, which takes them on the engine's 
 **It stores nothing of its own.** A search that reaches its depth goes into the analysis store, as every search does. An
 accepted turn stays as a variation of the game, which the browser keeps ([design 07](07-lines-and-variations.md), item
 7). A refused turn leaves the tree, and so does a try that the player takes back or leaves, unless the player had added
-it before. A try with no verdict yet is in the tree of the page only: no write of the tree to the browser takes it, also
-where the engine failed to read the kept tree. Which moments are solved stays for the visit only, as on Lichess.
+it before. A try with no verdict yet is on the screen only. The game's variations do not have it, so no write to the
+browser, link, export or review file takes it, and the move list's menu cannot change it. Which moments are solved stays
+for the visit only, as on Lichess.
 
 **It counts two things** ([design 17](17-measurement.md): counts and ranges, never a game or a move):
 
@@ -626,7 +633,8 @@ The rules and the try's search are built, and no page calls them yet:
 - `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
   `learnAfter`, `learnCounts`) and the moment that is open (`momentOpen`). The game interface has `turnKey` (item 2).
 - `packages/analysis/src/analysis.svelte.ts`: the open moment (`openMoment`), and a try of it (`playTry`, `dropTry`,
-  `trySeconds`). `playTry` tells the page each event that `learnAfter` takes.
+  `trySeconds`, `tryError`). `playTry` tells the page each event that `learnAfter` takes. A view shows the variations
+  with the try from `shownBranches`. All else reads `branches`, the player's own.
 
 The rest is not built: "The packages" gives the places. The parts that it uses are there now:
 

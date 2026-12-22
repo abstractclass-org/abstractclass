@@ -68,6 +68,9 @@ export const FIRST_LOOK_SECONDS = 10;
 /** The second look: at the review's depth, or after this many seconds and at LABEL_VISITS or more. It accepts or refuses.
  *  The default time limit of the position on screen (design 09). */
 export const SECOND_LOOK_SECONDS = 30;
+/** Whether the next look at a try is due by its search's seconds: the second one, once the first has been taken. */
+export const lookDue = (seconds: number, looked: boolean): boolean =>
+  seconds >= (looked ? SECOND_LOOK_SECONDS : FIRST_LOOK_SECONDS);
 
 /** A try: its moves in their order, the position after the last, and the analysis after its first move, where there is
  *  one (a turn whose moves are each the first choice of their own search is the engine's best turn). */
@@ -80,8 +83,8 @@ export interface Try<G extends GameTypes> { moves: G["move"][]; after: G["positi
  *  result has LABEL_VISITS, whatever the time limit, or the card waits for ever. Three things leave a result under it: a
  *  time limit on a slow device, a stopped search (the engine off, or a search that gave way) and a shallow result of the
  *  store. A stopped search has not `ended`: it goes on later, and the seconds that it had count (analysis.svelte.ts,
- *  playTry). A search that ends by itself has its budget's visits, also
- *  where the engine spent fewer (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
+ *  playTry). A search that ends by itself has its budget's visits, also where the engine spent fewer
+ *  (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
 export interface TrySearch<M> { result: Analysis<M> | undefined; seconds: number; ended: boolean }
 const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
 
@@ -111,7 +114,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
   if (!judged || !values) return null;
   const last = tried.after.over || !!values.book || ended || (values.visits ?? 0) >= depth
     || seconds >= SECOND_LOOK_SECONDS;
-  if (!last && (looked || seconds < FIRST_LOOK_SECONDS)) return null;
+  if (!last && !lookDue(seconds, looked)) return null;
   const { loss, label } = judged;
   if (!BAD_LABELS.includes(label)) return { kind: "accepted", loss, label };
   return last ? { kind: "refused", loss, label } : "deeper";
@@ -151,7 +154,8 @@ export interface LearnState<G extends GameTypes> {
  *  - `play`: the player played a move of a try, into the position `after`.
  *  - `engine`: the state of the try's search: the engine is off, the search waits for a worker, or it runs. It comes for
  *    each whole try that needs a search, not only when it changes: a new try starts at `waiting`. It is `waiting` too
- *    while the network loads and after the engine failed: the card then shows the page's own words for these.
+ *    while the network loads and after the try's search failed (analysis.svelte.ts, tryError): the card then shows the
+ *    page's own words for these.
  *  - `judged`: what judgeTry gave for this try, when it is not null. Never a late one of a try taken back or left.
  *  - `back`: the player takes the whole try back, or goes back to the mistake from another position. The board is then at
  *    the moment's start.

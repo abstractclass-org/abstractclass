@@ -1,6 +1,7 @@
-// Checks the search of a try in learning from mistakes (analysis.svelte.ts, playTry; docs/design/35-learning-from-mistakes.md,
-// item 4): its two looks by the worker's clock, what it does while the engine is off, busy or failed, what a stop
-// leaves for later, and that a try with no verdict reaches neither the player's tree nor the store. Run: npm test.
+// Checks the search of a try in learning from mistakes (analysis.svelte.ts, playTry;
+// docs/design/35-learning-from-mistakes.md, item 4): its two looks by the worker's clock, what it does while the engine
+// is off, busy or failed, what a stop leaves for later, and that a try with no verdict reaches neither the player's tree
+// nor the store. Run: npm test.
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -8,13 +9,13 @@ import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { LABEL_VISITS, analysisKey, cachePut, keyMoves } from "./cache.ts";
-import type { Game, Player } from "./game.ts";
+import type { Game } from "./game.ts";
 import type { KeptBranches, KeptNode } from "./kept.ts";
 import { learnAfter, learnStart, momentOpen, momentsOf, type LearnEvent } from "./learn.ts";
 import { review, type Analysis } from "./model.ts";
 import { reply, wordFields, words, type Words } from "./testing/game.ts";
 import { fakePool, turns } from "./testing/pool.ts";
-import { turnFromCount } from "./turns.ts";
+import { moverOf, turnFromCount } from "./turns.ts";
 
 memoryDb(queueMicrotask); // its transactions complete in microtasks: the tests mock setTimeout
 
@@ -44,8 +45,7 @@ function rulesOf(traps: string[] = []) {
       if (traps.includes(q.moves.join(" "))) throw new Error("RuntimeError: unreachable");
       return { reply: { positions: Array.from({ length: q.moves.length + 1 - from }, (_, j) => {
         const k = from + j, over = q.moves[k - 1] === "end";
-        const mover = (k === 0 || Math.floor((k - 1) / 2) % 2 === 1 ? 0 : 1) as Player;
-        return { ...wordFields(k, over), mover, scores: (over ? [0, 9] : [0, 0]) as [number, number] };
+        return { ...wordFields(k, over), mover: moverOf(k).player, scores: (over ? [0, 9] : [0, 0]) as [number, number] };
       }) } };
     },
   };
@@ -54,8 +54,9 @@ function rulesOf(traps: string[] = []) {
 let games = 0;
 /** The game with its review done, on `engines` engines: each position's result is in the store. `kept`: the variations of
  *  an earlier visit. `on`: the engine's switch. `stored`: Blue's win chance and the visits of results in the store, by
- *  line. `wins`: Blue's win chance at each position of the game. Red's moment is open, and `play` tries a line from the start, as the page does: the mode's state (learn.ts) hears
- *  each event. */
+ *  line. `wins`: Blue's win chance at each position of the game. Red's moment is open, and `play` tries a line from the
+ *  start, as the page does: the mode's state (learn.ts) hears each event. `tree`: the variations on the screen. `own`:
+ *  the player's, which the page's exports and links read. `kept`: those in the store. */
 async function opened({ engines, kept = [], on = true, stored = {}, traps = [], unit = "turn", wins = WINS }: {
   engines?: number; kept?: KeptNode[]; on?: boolean; stored?: Record<string, [number, number]>; traps?: string[];
   unit?: "turn" | "edge"; wins?: number[];
@@ -92,7 +93,8 @@ async function opened({ engines, kept = [], on = true, stored = {}, traps = [], 
     get verdict() { return state.verdict; },
     play: async (line: string) => { void game.playTry(line.split(" "), tell); await turns(); },
     back: () => { game.dropTry(); state = learnAfter(state, { type: "back" }); },
-    tree: () => Object.keys(game.branches).sort(),
+    tree: () => Object.keys(game.shownBranches).sort(),
+    own: () => Object.keys(game.branches).sort(),
     kept: async () => { await turns(); return (await dbGet<KeptBranches & { version: 2 }>(STORES.branches, id))!.nodes.map(n => n[0]).sort(); },
   };
 }
@@ -122,12 +124,13 @@ test("a try from its first move to its verdict: accepted at the first look, it s
   await slice(search, 480, GOOD, 9.9);
   mock.timers.tick(BATCH_MS);
   assert.equal(t.step, "evaluating"); // not before 10 seconds, however many visits
-  assert.deepEqual(await t.kept(), []);
+  assert.deepEqual([t.tree(), t.own(), await t.kept()], [["a p", "a p q"], [], []]);
   await slice(search, 496, GOOD, 10);
   assert.equal(t.step, "accepted");
   assert.ok(t.verdict?.kind === "accepted" && Math.abs(t.verdict.loss - 0.02) < 1e-9);
   assert.equal(search.stopped, true);
-  assert.deepEqual([t.tree(), await t.kept()], [["a p", "a p q"], ["a p", "a p q"]]);
+  for (const nodes of [t.tree(), t.own(), await t.kept()]) assert.deepEqual(nodes, ["a p", "a p q"]);
+  assert.equal(t.game.branches["a p q"].analysis?.visits, 496); // with its analysis
   assert.deepEqual(t.events, ["play", "play", "waiting", "running", "accepted"]);
 });
 
@@ -176,6 +179,15 @@ test("a search that reaches the review's depth in the first 10 seconds gives its
     await ends(t.searches[0], DEPTH, w, 7);
     assert.equal(t.step, step);
   }
+});
+
+test("a search that ends at its depth is judged by that result, not by the slice before it", async () => {
+  const t = await opened();
+  await t.play("a p q");
+  await slice(t.searches[0], 496, GOOD, 9.9);
+  mock.timers.tick(BATCH_MS);
+  await ends(t.searches[0], DEPTH, BAD, 10.3); // the first look is due too, and that slice would pass it
+  assert.equal(t.step, "refused");
 });
 
 test("a result in the store at the review's depth judges with no search, also with the engine off, and one under it does not", async () => {
@@ -368,6 +380,74 @@ test("a try taken back while the rules answer its second move adds nothing", asy
   assert.deepEqual([t.step, t.tree(), t.searches.length], ["find", [], 0]);
 });
 
+test("a move that waits for the rules comes through the engine's switch and a search asked for again", async () => {
+  for (const meanwhile of [t => t.game.setPaused(true), t => void t.game.sweep()] as ((t: Awaited<ReturnType<typeof opened>>) => void)[]) {
+    const t = await opened();
+    await t.play("a p q");
+    t.rules.hold();
+    await t.play("a r");
+    meanwhile(t);
+    await turns();
+    t.rules.release();
+    await turns();
+    assert.deepEqual([t.events.at(-1), t.tree(), t.searches.at(-1)!.stopped], ["play", ["a r"], true]);
+  }
+});
+
+test("the player deletes a position of the try's line: the try ends, and the card does not wait for it", async () => {
+  // The node above the try, the player's own, and then the try's last position
+  for (const at of ["a p", "a p q"]) {
+    const t = await opened({ kept: [["a k", 0], ["a p", 1]] });
+    await t.play("a p q");
+    await t.game.deleteFrom(["a", "k"]); // another line: the try goes on
+    assert.equal(t.step, "evaluating");
+    await t.game.deleteFrom(at.split(" "));
+    const left = at === "a p" ? [] : ["a p"];
+    assert.deepEqual([t.step, t.searches[0].stopped, t.tree(), await t.kept()], ["elsewhere", true, left, left]);
+    const heard = t.events.length;
+    await ends(t.searches[0], 300, GOOD, 7);
+    assert.equal(t.events.length, heard);
+    t.back();
+    await t.play("a p q");
+    assert.equal(t.step, "evaluating");
+  }
+});
+
+test("a start of the try's line deleted while the rules answer leaves no position without it", async () => {
+  const t = await opened({ kept: [["a p", 0]] });
+  t.rules.hold();
+  await t.play("a p q");
+  await t.game.deleteFrom(["a", "p"]);
+  t.rules.release();
+  await turns();
+  assert.deepEqual([t.step, t.tree()], ["find", []]);
+});
+
+test("the move list's edits of a try's position change nothing: it is not the player's yet", async () => {
+  const t = await opened({ kept: [["a k", 0]] });
+  await t.play("a p q");
+  await t.game.promote(["a", "p", "q"]);
+  await t.game.judge(["a", "p", "q"]);
+  assert.deepEqual([t.game.turnKeys(["a", "p", "q"]), t.own(), await t.kept()], [[], ["a k"], ["a k"]]);
+  assert.deepEqual([t.step, t.searches.length], ["evaluating", 1]);
+});
+
+test("a first look by turn is none by edge: one line can be a try of two moments", async () => {
+  // By turn, Red's moment is b c. By edge, it is c alone, from position 2: b d is a try of both
+  const t = await opened();
+  await t.play("a b d");
+  await slice(t.searches[0], 288, BAD, 12);
+  assert.equal(t.step, "deeper");
+  t.back();
+  const [edge] = momentsOf(review(twos, t.game.data({ blue: "Blue", red: "Red" })!, "lead", LABEL_VISITS), "edge", 1);
+  assert.deepEqual([edge.start, edge.moves], [2, ["c"]]);
+  t.game.openMoment(edge);
+  const heard: string[] = [];
+  void t.game.playTry(["a", "b", "d"], e => heard.push(e.type === "judged" ? "judged" : e.type === "engine" ? e.now : e.type));
+  await turns();
+  assert.deepEqual([heard, t.game.trySeconds(["a", "b", "d"])], [["play", "waiting", "running"], 0]);
+});
+
 test("another line of the same moment replaces the try, and a shorter one takes a move back", async () => {
   const t = await opened();
   await t.play("a p q");
@@ -482,6 +562,7 @@ test("an engine failure in a try's search: the panel shows it, the try waits wit
   await turns();
   assert.deepEqual([t.step, t.events.at(-1)], ["waiting", "waiting"]);
   assert.match(t.game.engineError, /unreachable/);
+  assert.equal(t.game.tryError(["a", "p", "q"]), t.game.engineError);
   assert.equal(t.searches.length, 1); // it does not run again by itself
   t.game.setPaused(true);
   t.game.setPaused(false);
@@ -493,6 +574,24 @@ test("an engine failure in a try's search: the panel shows it, the try waits wit
   assert.deepEqual([t.step, t.game.engineError], ["find", ""]); // the failure goes with the try, and another can come
   await t.play("a r s");
   assert.equal(t.step, "evaluating");
+});
+
+test("the page tells the try's own failure from a wait, and from another search's failure on the panel", async () => {
+  const t = await opened({ engines: 1 }), path = ["a", "p", "q"];
+  t.game.askOwnership([["a", "b", "c"]]);
+  await turns();
+  t.searches[0].fail(new Error("RuntimeError: another search"));
+  await turns();
+  const heard: string[] = [];
+  const play = () => t.game.playTry(path, e => { if (e.type === "engine") heard.push(`${e.now}: ${t.game.tryError(path)}`); });
+  void play();
+  await turns();
+  assert.match(t.game.engineError, /another search/);
+  t.searches[1].fail(new Error("RuntimeError: this one"));
+  await turns();
+  void play(); // the turn played again: its earlier failure holds no more
+  await turns();
+  assert.deepEqual(heard, ["waiting: ", "running: ", "waiting: RuntimeError: this one", "waiting: ", "running: "]);
 });
 
 test("the opening book's values judge a try with no search, once the book answers", async () => {

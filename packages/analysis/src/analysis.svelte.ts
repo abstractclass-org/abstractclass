@@ -34,7 +34,7 @@ import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
-import { FIRST_LOOK_SECONDS, SECOND_LOOK_SECONDS, judgeTry, turnDone, type LearnEvent, type Moment } from "./learn.ts";
+import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -223,15 +223,17 @@ export class GameAnalysis<G extends GameTypes> {
   // of the search that was asked for it, so that it is asked for once.
   private moment = $state.raw<Moment<G> | null>(null);
   private trying: { path: string[]; whole: boolean; tell: (event: LearnEvent<G>) => void; searched?: number } | null = null;
-  // The nodes that the try added to the tree, by path key. They are not the player's before the try is accepted: no write
-  // of the tree takes them (nodesToKeep), and they leave with the try (leaveTry).
-  private tryNodes = new Set<string>();
+  // The positions that the try added, by path key. They are not the player's before the try is accepted (claim), so
+  // `branches` lacks them, and no write, link or export of the tree takes them. The screen has them from shownBranches.
+  // Their analysis is outside the tree (outside), where it stays readable once they are gone.
+  private tryNodes = $state.raw<Record<string, BranchNode<G>>>({});
   // For each whole try of the visit, by path key: the seconds that its searches have run, by the worker's clock, and
   // whether the first look at it has been taken. A search that stops goes on from them, and so does the same turn tried
-  // again.
-  private tried = $state.raw<Record<string, { seconds: number; looked: boolean }>>({});
+  // again. One line can be a try by turn and by edge, of two moments: `unit` keeps the looks of the one from the other.
+  private tried = $state.raw<Record<string, { unit: Moment<G>["unit"]; seconds: number; looked: boolean }>>({});
   private stopTrySearch: (() => void) | null = null;
-  private tryGeneration = 0; // another try, or its end, makes the earlier one's search stale
+  private tryGeneration = 0; // another try, its end or a stop makes the earlier search stale
+  private tryCalls = 0; // another move of a try (playTry), or its end, makes a move that waits for the rules stale
   private era = 0; // another network starts a new era: results from an earlier one are dropped
   private pool: EnginePool;
   // The pool still has the old network: from dropAnalysis until usePool gives the next pool, or keepPool keeps this one
@@ -340,7 +342,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.bookResults = results;
     if (!lookup) return;
     this.bookLookup = lookup;
-    for (const key of Object.keys(this.branches)) void this.askBook(key);
+    for (const key of Object.keys(this.shownBranches)) void this.askBook(key);
   }
 
   /** Whether the analysis takes the opening book's values (useBook). Not on the board, whose analysis takes no book,
@@ -364,7 +366,7 @@ export class GameAnalysis<G extends GameTypes> {
    *  keeps them for bookAt. None where no book has come yet, where the key is no variation's, where the book does not
    *  hold the position, and where the lookup fails: the position is then searched, as without a book. */
   private askBook(key: string): Promise<void> {
-    const node = this.branches[key], lookup = this.bookLookup;
+    const node = this.nodeAt(key), lookup = this.bookLookup;
     if (!node || !lookup) return Promise.resolve();
     let asked = this.bookAsked.get(key);
     if (!asked) {
@@ -425,6 +427,13 @@ export class GameAnalysis<G extends GameTypes> {
     if (kept) await this.addNodes(branchNodes((await kept) ?? null)); // the board's come from its page (loadBoard)
   }
 
+  /** The variations as the screen shows them: the player's own (branches), and the positions of a try with no verdict yet
+   *  (playTry). Whatever stores or sends the variations, or edits them, reads `branches`. */
+  shownBranches = $derived({ ...this.branches, ...this.tryNodes });
+
+  /** The variation node with path key `key`, the player's or a try's. */
+  private nodeAt(key: string): BranchNode<G> | undefined { return this.branches[key] ?? this.tryNodes[key]; }
+
   /** The analysis of the position after the move `name` from the game's position `i`, with no path built: the review
    *  asks it for every position at each result. */
   private analysisAfter(i: number, name: string): Analysis<G["move"]> | undefined {
@@ -438,8 +447,9 @@ export class GameAnalysis<G extends GameTypes> {
   analysisOf(path: string[]): Analysis<G["move"]> | undefined {
     const i = mainIndex(path, this.mainNames);
     if (i !== null) return this.mainAnalysis(i);
-    const key = pathKey(path), node = this.branches[key];
-    return node ? this.twinsAt(key, node.position, node.analysis) : this.outside[key];
+    const key = pathKey(path), branch = this.branches[key], a = branch ? branch.analysis : this.outside[key];
+    const node = this.nodeAt(key);
+    return node ? this.twinsAt(key, node.position, a) : a;
   }
 
   /** The analysis of the game's position `i`, with its twins by position (twinsAt). */
@@ -459,7 +469,7 @@ export class GameAnalysis<G extends GameTypes> {
     const out = new Map<string, (G["move"] | null)[]>();
     if (!this.game.afterKey) return out;
     this.played.forEach((m, i) => out.set(this.mainKeys[i], [m.edge]));
-    for (const [key, node] of Object.entries(this.branches)) {
+    for (const [key, node] of Object.entries(this.shownBranches)) {
       const parent = parentKey(key), moves = out.get(parent);
       if (moves) moves.push(node.move.edge);
       else out.set(parent, [node.move.edge]);
@@ -728,14 +738,14 @@ export class GameAnalysis<G extends GameTypes> {
    *  browser, unless `keep` is false. Throws the engine's refusal of a move as it is (an EngineError), and a failure of
    *  the engine as an EngineFailed (startCheck.ts, answered). */
   async addLine(line: string[], keep = true) {
-    const claimed = this.claim(line); // a try's nodes on the line are the player's from now on
+    const claimed = this.claim(line); // a try's positions on the line are the player's from now on
     const added = await this.addPath(line);
     if (keep && (added || claimed)) await this.keepBranches();
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
-   *  added any. `wanted`, for a try (playTry): whether the try still stands once the rules have answered. The nodes are
-   *  then the try's (tryNodes) in the same step, so that no write of the tree takes them. */
+   *  added any. `wanted`, for a try (playTry): whether the try still stands once the rules have answered. The positions
+   *  are then the try's own (tryNodes). */
   private async addPath(line: string[], wanted?: () => boolean): Promise<boolean> {
     const path = [...line]; // a plain array, to keep in the browser
     let k = path.length;
@@ -743,17 +753,16 @@ export class GameAnalysis<G extends GameTypes> {
     if (k === path.length) return false;
     const { reply: { positions } } = await answered(
       () => this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k), refusal => { throw refusal; });
-    if (wanted && !wanted()) return false;
-    const next = { ...this.branches };
+    if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false; // also where the player deleted its start
+    const next = { ...(wanted ? this.tryNodes : this.branches) };
     for (let j = 1; j < positions.length; j++) {
-      const m = path[k + j - 1], p = path.slice(0, k + j);
-      if (pathKey(p) in next) continue; // added meanwhile
-      next[pathKey(p)] = {
+      const m = path[k + j - 1], key = pathKey(path.slice(0, k + j));
+      if (key in next || key in this.branches) continue; // added meanwhile
+      next[key] = {
         position: this.positionOf(positions[j]), order: this.nextOrder++, move: this.game.played(m, positions[j - 1], positions[j]),
       };
-      if (wanted) this.tryNodes.add(pathKey(p));
     }
-    this.branches = next;
+    if (wanted) this.tryNodes = next; else this.branches = next;
     for (const key of prefixKeys(path).slice(k + 1)) void this.askBook(key); // the book's values there
     return true;
   }
@@ -794,7 +803,7 @@ export class GameAnalysis<G extends GameTypes> {
   private moveInto(path: string[]): G["played"] | undefined {
     if (!path.length) return undefined;
     const i = mainIndex(path, this.mainNames);
-    return i !== null ? this.played[i - 1] : this.branches[pathKey(path)]?.move;
+    return i !== null ? this.played[i - 1] : this.nodeAt(pathKey(path))?.move;
   }
 
   /** The positions that judge the move into `path`: before it and after it. */
@@ -814,9 +823,14 @@ export class GameAnalysis<G extends GameTypes> {
           .catch(keptBySearch);
   }
 
-  /** Deletes a variation node and every position after it (Lichess's "Delete from here"). */
+  /** Deletes a variation node and every position after it (Lichess's "Delete from here"). A try through it ends with no
+   *  verdict (dropTry), and hears that the player left it. */
   async deleteFrom(path: string[]) {
-    const key = pathKey(path);
+    const key = pathKey(path), t = this.trying;
+    if (t && `${pathKey(t.path)} `.startsWith(`${key} `)) {
+      this.dropTry();
+      t.tell({ type: "leave" });
+    }
     if (this.board) { // the main line too: it ends before the move, or goes on along the next line from there
       const all = this.treeNodes();
       if (!(key in all)) return;
@@ -870,11 +884,10 @@ export class GameAnalysis<G extends GameTypes> {
     await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
   }
 
-  /** The nodes of `tree` as the browser keeps them: all but those of a try with no verdict yet (tryNodes). Where the
-   *  engine failed to read the kept tree (heldTree), that tree as it was, then the nodes of `tree` that it lacks, as an
-   *  import adds variations to the kept ones (mergeBranches). */
+  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (heldTree), that tree
+   *  as it was, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones (mergeBranches). */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
-    const nodes = Object.entries(tree).filter(([k]) => !this.tryNodes.has(k)).map(([k, n]) => keptNode(k, n.order, n.judged));
+    const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
     return this.heldTree ? branchNodes(mergeBranches({ version: 2, nodes: this.heldTree.nodes }, { version: 2, nodes })) : nodes;
   }
 
@@ -1013,7 +1026,7 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   private known(path: string[]) {
-    return mainIndex(path, this.mainNames) !== null || pathKey(path) in this.branches;
+    return mainIndex(path, this.mainNames) !== null || !!this.nodeAt(pathKey(path));
   }
 
   /** The moves the engine gets for a path: the record's own on the game's line. Always a plain array: a path from the
@@ -1057,7 +1070,7 @@ export class GameAnalysis<G extends GameTypes> {
   private searchable(path: string[]) {
     const i = mainIndex(path, this.mainNames);
     if (i !== null) return i < this.moves.length || !this.positions[i]?.over;
-    const node = this.branches[pathKey(path)];
+    const node = this.nodeAt(pathKey(path));
     return !!node && !node.position.over;
   }
 
@@ -1228,39 +1241,40 @@ export class GameAnalysis<G extends GameTypes> {
   /** The player's try of the open moment so far: `path` is the line from the start, through the moment's start, to the
    *  try's last move. Each move of the try is a call, and a shorter line takes moves back. `tell` hears what learnAfter
    *  takes (learn.ts):
-   *  - `play`, once the rules gave the position, which is then in the tree. An unfinished turn asks for nothing more.
+   *  - `play`, once the rules gave the position, which the screen then has (shownBranches). An unfinished turn asks for
+   *    nothing more.
    *  - `judged`, at once where the verdict needs no search. Else `engine` first, at each change of the search's state,
    *    then `judged` at the first look where it does not accept the turn, and with the verdict.
+   *  - `leave`, where the player deletes a position of its line (deleteFrom).
    *
    *  It hears nothing after the verdict, nor after the try's end (dropTry). The search is the position on screen's, with
    *  its priority, to the review's depth. The looks read the worker's own clock, which comes with each slice's result: no
    *  timer of the page takes part, and a slow engine searches on until LABEL_VISITS. A search that stops goes on later,
    *  and its seconds count (tried).
    *
-   *  The turn stays in the tree when it is accepted. Else it leaves, but for the nodes that the player had before. Its
-   *  analysis stays readable (analysisOf), for the answer to it. Throws as addLine does: the try then stays as it was. */
+   *  An accepted turn joins the player's variations (branches). Another leaves the screen, but for the positions that the
+   *  player had before. Its analysis stays readable (analysisOf), for the answer to it. Throws as addLine does: the try
+   *  before this move then goes on as it was. */
   async playTry(path: string[], tell: (event: LearnEvent<G>) => void) {
     if (!this.moment) return;
-    const line = [...path], key = pathKey(line), generation = this.stopTry(), current = () => generation === this.tryGeneration;
-    try {
-      await this.addPath(line, current);
-    } catch (e) {
-      if (current()) void this.askTry(); // the try before this move goes on
-      throw e;
-    }
-    if (!current()) return;
+    const line = [...path], key = pathKey(line), call = ++this.tryCalls;
+    await this.addPath(line, () => call === this.tryCalls);
+    const after = this.positionAt(line);
+    if (call !== this.tryCalls || !after) return;
+    this.stopTry();
     this.leaveTry(line);
-    const after = this.positionAt(line)!, whole = turnDone(this.moment, after), earlier = this.outside[key];
+    const { unit } = this.moment, whole = turnDone(this.moment, after), earlier = this.outside[key];
     if (earlier) this.keep(line, earlier); // found when the same turn was tried before, or for a Great
     this.trying = { path: line, whole, tell };
-    if (whole) this.tried = { [key]: { seconds: 0, looked: false }, ...this.tried };
+    if (whole && this.tried[key]?.unit !== unit) this.tried = { ...this.tried, [key]: { unit, seconds: 0, looked: false } };
     tell({ type: "play", after });
     await this.askTry();
   }
 
   /** Ends the try with no verdict: the player took it back, or went to another position. Its search stops, and it leaves
-   *  the tree. */
+   *  the screen. */
   dropTry() {
+    this.tryCalls++;
     this.stopTry();
     this.trying = null;
     this.leaveTry();
@@ -1269,21 +1283,27 @@ export class GameAnalysis<G extends GameTypes> {
   /** The seconds that the searches of the try at `path` have run, by the worker's clock, for the card's progress bar. */
   trySeconds(path: string[]): number { return this.tried[pathKey(path)]?.seconds ?? 0; }
 
+  /** The engine's error that ended the search of the try at `path`, or "". It is there before the try hears `waiting` for
+   *  it, and it goes when the search is asked for again. Another search's failure is never in it, though the panel shows
+   *  that one too (engineError). */
+  tryError(path: string[]): string { return this.failed.get(pathKey(path)) ?? ""; }
+
   /** Judges the whole try by what is known, or else asks for its search, once. The engine on again or ready asks again
-   *  (askAgain). A failed search does not run again by itself: the panel shows its error (search, markFailed), and the
-   *  try waits. */
+   *  (askAgain). A failed search does not run again by itself: the panel and the card show its error (search,
+   *  markFailed), and the try waits. */
   private async askTry() {
     const t = this.trying;
     if (!t?.whole || t.searched === this.tryGeneration) return;
     const { path, tell } = t, key = pathKey(path);
     const generation = this.stopTry(), current = () => generation === this.tryGeneration;
     if (this.judgeTried()) return;
+    this.markFailed(key, null); // an earlier search's failure is not this one's
     tell({ type: "engine", now: this.paused ? "off" : "waiting" });
     if (this.tried[key].looked) tell({ type: "judged", verdict: "deeper" }); // for the same turn tried again
     await this.askBook(key);
     if (!current() || this.judgeTried() || !this.engineReady || this.stalePool) return;
     if (!this.paused) t.searched = generation; // the engine off: the store alone is read
-    let before = 0; // the seconds of the searches before this one
+    let before: number | undefined; // the seconds of the searches before this one, once it runs
     try {
       await this.search(path, this.labelVisits, PRIORITY.focus, "try", {
         sliced: true, wanted: current,
@@ -1293,15 +1313,17 @@ export class GameAnalysis<G extends GameTypes> {
           tell({ type: "engine", now: "running" });
         },
         clock: (ms, ended) => {
-          const had = this.tried[key], seconds = Math.max(had.seconds, before + ms / 1000);
+          const had = this.tried[key], seconds = Math.max(had.seconds, before! + ms / 1000);
           this.tried = { ...this.tried, [key]: { ...had, seconds } }; // a stopped search's last slice counts too
           if (!current()) return;
           this.afterBatch(() => { if (current()) this.judgeTried(ended); });
           // A look that is due comes without the batch's timer, which runs late in a hidden tab
-          if (ended || seconds >= (had.looked ? SECOND_LOOK_SECONDS : FIRST_LOOK_SECONDS)) void nextTask().then(() => this.applyBatch());
+          if (ended || lookDue(seconds, had.looked)) void nextTask().then(() => this.applyBatch());
         },
       });
-      if (current()) this.judgeTried(); // a result that the store had
+      // A result that the store had. A search that ran is judged with its last batch (clock), which is still to come here:
+      // a look now would read the slice before it.
+      if (current() && before === undefined) this.judgeTried();
     } catch (e) {
       if (current() && !notRun(e)) tell({ type: "engine", now: "waiting" });
     }
@@ -1311,15 +1333,15 @@ export class GameAnalysis<G extends GameTypes> {
    *  verdict, and so has ended. `ended`: its search ended by itself. */
   private judgeTried(ended = false): boolean {
     const t = this.trying, moment = this.moment, after = t && this.positionAt(t.path);
-    if (!t || !moment || !after) return true;
-    const { path, tell } = t, key = pathKey(path), { seconds, looked } = this.tried[key];
+    if (!t || !moment || !after) return true; // no try waits: each end of one clears `trying`
+    const { path, tell } = t, key = pathKey(path), had = this.tried[key];
     const moves = path.slice(moment.start).map((_, k) => this.moveInto(path.slice(0, moment.start + k + 1))!.edge as G["move"]);
     const middle = moves.length > 1 ? this.valuesAt(path.slice(0, -1)) : undefined;
     const verdict = judgeTry(this.game, moment, { moves, after, middle }, this.labelVisits,
-                             { result: this.valuesAt(path), seconds, ended }, looked);
+                             { result: this.valuesAt(path), seconds: had.seconds, ended }, had.looked);
     if (!verdict) return false;
     if (verdict === "deeper") {
-      this.tried = { ...this.tried, [key]: { seconds, looked: true } };
+      this.tried = { ...this.tried, [key]: { ...had, looked: true } };
       tell({ type: "judged", verdict });
       return false;
     }
@@ -1327,7 +1349,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.trying = null;
     const accepted = verdict.kind === "accepted" || verdict.kind === "best";
     const claimed = accepted && this.claim(path);
-    tell({ type: "judged", verdict }); // the page leaves a refused turn before its nodes go
+    tell({ type: "judged", verdict }); // the page leaves a refused turn before its positions go
     if (claimed) void this.keepBranches();
     if (!accepted) this.leaveTry();
     return true;
@@ -1342,25 +1364,26 @@ export class GameAnalysis<G extends GameTypes> {
     return generation;
   }
 
-  /** Makes the try's nodes on `line` the player's own, which stay in the tree and are kept. Whether there were any. */
+  /** Makes the try's positions on `line` the player's own variations, with their analysis. Whether there were any. */
   private claim(line: string[]): boolean {
-    return prefixKeys(line).filter(key => this.tryNodes.delete(key)).length > 0;
-  }
-
-  /** Takes the try's nodes out of the tree, but for those on `line`. Their analysis stays outside it. */
-  private leaveTry(line: string[] = []) {
-    const stay = new Set(prefixKeys(line)), gone = [...this.tryNodes].filter(key => !stay.has(key));
-    if (!gone.length) return;
-    const branches = { ...this.branches }, outside = { ...this.outside };
-    for (const key of gone) {
-      const a = branches[key]?.analysis;
-      if (a) outside[key] = a;
-      delete branches[key];
-      this.tryNodes.delete(key);
-      this.dropFailuresFrom(key);
+    const keys = prefixKeys(line).filter(key => key in this.tryNodes);
+    if (!keys.length) return false;
+    const branches = { ...this.branches }, left = { ...this.tryNodes };
+    for (const key of keys) {
+      branches[key] ??= { ...left[key], analysis: this.outside[key] };
+      delete left[key];
     }
     this.branches = branches;
-    this.outside = outside;
+    this.tryNodes = left;
+    return true;
+  }
+
+  /** Takes the try's positions off the screen, but for those on `line`. */
+  private leaveTry(line: string[] = []) {
+    const stay = new Set(prefixKeys(line)), gone = Object.keys(this.tryNodes).filter(key => !stay.has(key));
+    if (!gone.length) return;
+    this.tryNodes = Object.fromEntries(Object.entries(this.tryNodes).filter(([key]) => stay.has(key)));
+    for (const key of gone) this.dropFailuresFrom(key);
   }
 
   /** A position's map (Hedge School's design 30): the book's where the review takes the book's values (useBook), else
@@ -1661,8 +1684,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  no search. Where the game's engine refuses the pass (Game.noPass), it asks neither. A review snapshot reads the
    *  threat from the store alone (readThreat). The same position asked again keeps the
    *  searches that run. The engine on again or ready asks for it again (askAgain), and so does a change of the focus
-   *  settings (setDepth). None is searched while a moment of learning from mistakes is open (openMoment). The searches of its size
-   *  come with it (askSizeResult). */
+   *  settings (setDepth). None is searched while a moment of learning from mistakes is open (openMoment). The searches
+   *  of its size come with it (askSizeResult). */
   askThreat(path: string[] | null) {
     const keys = path && { position: pathKey(path), threat: pathKey(this.passPath(path)) };
     if (keys?.position !== this.threatKeys?.position) this.dropThreat(); // another position's threat: the earlier is stale
@@ -1772,7 +1795,7 @@ export class GameAnalysis<G extends GameTypes> {
   /** A position of the tree: the game's, or a variation's. */
   positionAt(path: string[]): G["position"] | undefined {
     const i = mainIndex(path, this.mainNames);
-    return i !== null ? this.positions[i] : this.branches[pathKey(path)]?.position;
+    return i !== null ? this.positions[i] : this.nodeAt(pathKey(path))?.position;
   }
   /** Brings the result that the threat's size compares (sizeResultAt) for the position at `path`, the position before
    *  the pass or the threat's, where its own result is deeper than the threat's settings: the store's result at the
