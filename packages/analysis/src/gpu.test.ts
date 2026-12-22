@@ -63,6 +63,7 @@ const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => 
 /** A pool of two CPU workers, Auto's control of its GPU, and the test's clock. */
 function setup() {
   runs.length = 0;
+  loaded = Promise.resolve();
   starts = ends = 0;
   stored.clear();
   const pool = new EnginePool(0, new EngineWorker());
@@ -309,7 +310,6 @@ for (const backlog of [true, false]) {
         assert.equal(stored.size, 1);
         assert.deepEqual({ starts, ends }, { starts: 1, ends: 0 });
       } finally {
-        loaded = Promise.resolve();
         t.done();
       }
     });
@@ -327,7 +327,6 @@ for (const backlog of [true, false]) {
       assert.equal(t.pool.hasGpu, false);
       assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
     } finally {
-      loaded = Promise.resolve();
       t.done();
     }
   });
@@ -345,7 +344,6 @@ for (const backlog of [true, false]) {
       assert.equal(t.line(), MEASURING);
       assert.deepEqual({ starts, ends }, { starts: 1, ends: 0 });
     } finally {
-      loaded = Promise.resolve();
       t.done();
     }
   });
@@ -364,7 +362,6 @@ test("On to Auto while a GPU loads that an earlier test found slower: it ends on
     assert.equal(t.pool.hasGpu, false);
     assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
   } finally {
-    loaded = Promise.resolve();
     t.done();
   }
 });
