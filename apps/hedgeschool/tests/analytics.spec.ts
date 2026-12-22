@@ -8,6 +8,7 @@ import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
+import { CONSENT_KEY as MISTAK_CONSENT_KEY } from "../../mistak/src/lib/site.ts";
 import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
@@ -207,7 +208,7 @@ test("Mistak, a build with PostHog's key: its page views carry internal: true af
   await expect(link).not.toBeChecked();
   await banner.getByRole("button", { name: "Decline" }).click();
   await expect(banner).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("mistak:consent:1"))).toBe(JSON.stringify({ games: "denied" }));
+  expect(await page.evaluate(k => localStorage.getItem(k), MISTAK_CONSENT_KEY)).toBe(JSON.stringify({ games: "denied" }));
   const { cookies, keys } = await kept(page);
   expect(cookies).toBe("");
   expect(keys.filter(k => /(^|_)ph_|posthog/i.test(k))).toEqual([]);

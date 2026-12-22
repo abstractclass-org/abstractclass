@@ -30,8 +30,9 @@ export const EDITOR_KEY = "mistak:editor:1";
 export const PRACTICE_CHOICES_KEY = "mistak:practice-choices:1";
 export const PRACTICE_GAME_KEY = "mistak:practice-game:1";
 export const PRACTICE_DISPLAY_KEY = "mistak:practice-display:1";
-/** The practice games that wait to go to the site (practice/send.ts), and in a build that stores them, the visitor's
- *  choice of the games' link and the browser's random number (analytics.svelte.ts). */
+/** The keys that only a build that stores practice games writes: the games that wait to go to the site
+ *  (practice/send.ts), the visitor's choice of the games' link and the browser's random number
+ *  (analytics.svelte.ts). */
 export const PRACTICE_OUTBOX_KEY = "mistak:practice-outbox:1";
 export const CONSENT_KEY = "mistak:consent:1";
 export const BROWSER_NUMBER_KEY = "mistak:browser-number:1";
