@@ -2,8 +2,8 @@
 import { registerHooks } from "node:module";
 import { testSitemap } from "@abstractclass/site/testing/sitemap.ts";
 
-// Node has no import.meta.env and no defines of vite.config.ts, which the two edition.ts read. They get the live
-// site's here: the early access, with no test book
+// Node has no import.meta.env and no defines of vite.config.ts, which the two edition.ts read. They get here the
+// values that decide the live site's pages: the early access, with no test book (docs/hosting.md)
 Object.assign(globalThis, { __SITE_VERSION__: "test", __ENGINE_FILES__: "test" });
 registerHooks({
   load(url, context, next) {
