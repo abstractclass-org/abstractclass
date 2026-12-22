@@ -2,7 +2,7 @@
 // fake search engines and a fake GPU worker: no GPU runs. While a search that the test needs runs, the line says that
 // the test measures the GPU's speed. While none runs, the test waits, and the line says that it continues with the next
 // searches. The line follows the test to its end. Once the GPU has left the pool, or the control has ended, the test's
-// searches change the line no more. Run: npm test.
+// searches change the line no more. Under On the test goes on, and the line does not show it. Run: npm test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -34,6 +34,8 @@ const { GpuControl, gpuStatusText } = await import("./gpu.svelte.ts");
 
 const MEASURING = "In use. Testing its speed against a worker…";
 const WAITING = "In use. The speed test continues with the next searches.";
+const ON = "In use, test gpu.";
+const TESTED = "In use, test gpu: 3 times a worker's speed.";
 const MANIFEST = { artifacts: [{ kind: "gpu-module", id: "gpu-module" }] } as unknown as Manifest;
 
 /** The searches that run, oldest first: `end(ms)` ends one with `ms` of search time and a visit each 10 ms, `fail` with
@@ -42,8 +44,11 @@ const runs: { kind: "cpu" | "gpu"; end: (ms: number) => void; fail: (e: Error) =
 const engine = (kind: "cpu" | "gpu") => ({ kind, terminate() {}, analyse: () => ({ stop() {},
   done: new Promise((resolve, fail) => runs.push({ kind, fail, end: ms => resolve({ ms, reply: { rootInfo: { visits: ms / 10 } } }) })) }) });
 
-// The GPU worker starts at once, with one engine, in the workers' search.
+// The GPU worker starts once `loaded` resolves (at once, unless a test holds it), with one engine, in the workers'
+// search.
+let loaded = Promise.resolve();
 mock.method(GpuEngines.prototype, "start", async function (this: InstanceType<typeof GpuEngines>) {
+  await loaded;
   this.slots.push(engine("gpu") as never);
   this.version = { search: "the search" } as never;
 });
@@ -181,6 +186,124 @@ test("the idle release in a hidden page, while the test waits: the line waits fo
   } finally {
     t.done();
     Reflect.deleteProperty(globalThis, "document");
+  }
+});
+
+/** Auto's first-use test, begun: it measures now, or it waits for searches. */
+async function begin(t: ReturnType<typeof setup>, measuring: boolean) {
+  await t.control.apply("auto");
+  await t.search(3);
+  if (!measuring) {
+    t.tick(7);
+    await t.end(6);
+  }
+  assert.equal(t.line(), measuring ? MEASURING : WAITING);
+}
+
+/** The test's other phase: the searches that run end, or new ones start. */
+const turn = (t: ReturnType<typeof setup>, measuring: boolean) => measuring ? t.end(6) : t.search(3);
+
+/** Searches until each kind has its 20 s: the test ends. */
+async function finish(t: ReturnType<typeof setup>) {
+  await t.end(20);
+  await t.search(3);
+  await t.end(20);
+  await t.search(3);
+  t.tick(25);
+  await settle();
+}
+
+for (const measuring of [true, false]) {
+  const phase = measuring ? "measures" : "waits";
+
+  test(`Auto to On while the test ${phase}: its line ends at once, and the test goes on to its result`, async () => {
+    const t = setup();
+    try {
+      await begin(t, measuring);
+      await t.control.apply("on");
+      assert.equal(t.line(), ON);
+      await turn(t, measuring); // the test's next reports do not bring its line back
+      assert.equal(t.line(), ON);
+      await turn(t, !measuring);
+      assert.equal(t.line(), ON);
+      await finish(t);
+      assert.equal(t.line(), TESTED);
+      assert.equal(stored.size, 1); // the result, stored for Auto
+      assert.deepEqual(t.tracked, ["gpu_test"]);
+    } finally {
+      t.done();
+    }
+  });
+
+  test(`Auto to Off while the test ${phase}: its line ends at once, and the test with it`, async () => {
+    const t = setup();
+    try {
+      await begin(t, measuring);
+      await t.control.apply("off");
+      assert.equal(t.line(), "");
+      await turn(t, measuring);
+      assert.equal(t.line(), "");
+      await finish(t);
+      assert.equal(t.line(), "");
+      assert.equal(stored.size, 0);
+    } finally {
+      t.done();
+    }
+  });
+
+  test(`On to Auto while Auto's earlier test ${phase}: the line shows the test again, as it is now`, async () => {
+    const t = setup();
+    try {
+      await begin(t, !measuring);
+      await t.control.apply("on");
+      await turn(t, !measuring); // the phase changes under On
+      assert.equal(t.line(), ON);
+      await t.control.apply("auto");
+      assert.equal(t.line(), measuring ? MEASURING : WAITING);
+      await turn(t, measuring);
+      assert.equal(t.line(), measuring ? WAITING : MEASURING);
+      await finish(t);
+      assert.equal(t.line(), TESTED);
+      assert.deepEqual(t.tracked, ["gpu_test"]); // one test, not two
+    } finally {
+      t.done();
+    }
+  });
+}
+
+test("Auto to On while the GPU loads: the line goes from the loading to On, and the test runs", async () => {
+  const t = setup();
+  let load = () => {};
+  loaded = new Promise(r => { load = r; });
+  try {
+    await t.control.apply("auto");
+    await t.search(3);
+    await t.control.apply("on");
+    assert.equal(t.line(), "Loading the GPU's files…");
+    load();
+    await settle();
+    assert.equal(t.line(), ON);
+    await finish(t);
+    assert.equal(t.line(), TESTED);
+  } finally {
+    loaded = Promise.resolve();
+    t.done();
+  }
+});
+
+test("a new GPU under On, after Off ended Auto's test: the line shows no test, under Auto too", async () => {
+  const t = setup();
+  try {
+    await begin(t, true);
+    await t.control.apply("off");
+    await t.end(6);
+    await t.control.apply("on");
+    await t.search(3);
+    assert.equal(t.line(), ON);
+    await t.control.apply("auto");
+    assert.equal(t.line(), ON);
+  } finally {
+    t.done();
   }
 });
 

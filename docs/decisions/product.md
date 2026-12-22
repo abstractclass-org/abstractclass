@@ -14896,3 +14896,17 @@ with the check's message, which names the file and its size, and uploads nothing
 - **Measured** on this machine, on builds of 2026-12-22 (170, 139 and 132 files) and on the hub's 7 files: 0.1 to
   0.3 s for each folder, and 1.0 s for the first run. A copy of Mistak's build with a made file one byte over the limit
   failed, and the message named the file. The same copy without the file passed. No deploy ran with such a file.
+
+### The GPU test's line ends when the setting leaves Auto (2026-12-22)
+
+- **The problem** (abscls-7zb3, found by abscls-11cl's review): when the GPU setting went from Auto to On during the
+  first-use test, the engine settings kept the test's line. `GpuControl.apply` left the state "testing" as it was, and
+  each report of the test set it again.
+- **The change:** `GpuControl` keeps the test's phase apart from its status, and only Auto's line shows it
+  (`packages/analysis/src/gpu.svelte.ts`, `inUse`). Under On the line is "In use, <the GPU>." at once. The test goes on
+  as before, its result is stored for Auto, and the line then gives the speed. When the setting returns to Auto before
+  the test ends, the line shows the test again, in the phase that it has then. Off already ended the line and the test.
+  Design 15 did not say what On does to the test: its item 4 now does.
+- **Checked,** with fakes only (no GPU run): `packages/analysis/src/gpu.test.ts` drives Auto to On, Auto to Off and On
+  to Auto, each while the test measures and while it waits, and Auto to On while the GPU loads. Without the change, the
+  cases to On and back to Auto fail. The two to Off pass, and they fail when Off keeps the line or the GPU.

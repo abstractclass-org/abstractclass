@@ -30,6 +30,8 @@ which Chrome and Edge have from version 137.
    CPU worker is free (item 2). So the test waits when a short review has ended, and also while a worker searches
    alone once the workers have their 20 seconds. While the test waits, the line says "In use. The speed test
    continues with the next searches." While it measures, the line says "In use. Testing its speed against a worker…".
+   When the setting turns to On during the test, the test goes on and Auto keeps its result, but the line shows the
+   test only under Auto. Off ends the test with the GPU worker.
 5. **One cache for both modules.** The page keys a result from the GPU by the workers' search, as it keys a result
    from a CPU worker ([design 05](05-review-analysis.md), item 3). The page uses the GPU module only when it reports
    the workers' search (`gpu.svelte.ts`). A review can mix the two.

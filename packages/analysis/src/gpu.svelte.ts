@@ -104,6 +104,9 @@ export class GpuControl {
   private mode: GpuMode = "off";
   private starting = false;
   private ended = false;
+  /** Auto's first-use test of the pool's GPU, while it runs: whether it measures now (SpeedMeter.measured). It goes on
+   *  when the setting turns to On, and only Auto's line shows it (inUse). */
+  private measuring: boolean | null = null;
 
   constructor(private pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
     pool.onGpuLost = e => this.fail(e);
@@ -135,13 +138,16 @@ export class GpuControl {
       this.status = { state: "slower", adapter, test };
       return;
     }
-    if (p.hasGpu) {
-      if (this.status.state !== "testing") this.status = { state: "on", adapter, test };
-      return;
-    }
+    if (p.hasGpu) { this.inUse(adapter, test); return; }
     const start = () => { p.onBacklog = null; void this.start(testFor, mode === "auto" && !test); };
     if (p.backlogged) start();
     else { p.onBacklog = start; this.status = { state: "waiting" }; }
+  }
+
+  /** The line of a GPU in the pool: under Auto its first-use test while one runs, else the GPU and its stored test. */
+  private inUse(adapter: string, test: GpuTest | null) {
+    this.status = this.mode === "auto" && this.measuring !== null ? { state: "testing", measuring: this.measuring }
+                                                                 : { state: "on", adapter, test };
   }
 
   private async start(testFor: GpuTestFor, testing: boolean) {
@@ -166,11 +172,17 @@ export class GpuControl {
       return;
     }
     this.pool.addGpu(gpu);
+    this.measuring = null; // the test of an earlier GPU ended when that GPU left the pool
     const adapter = testFor.adapter;
-    if (!testing) { this.status = { state: "on", adapter, test: loadGpuTest(testFor) }; return; }
+    if (!testing) { this.inUse(adapter, loadGpuTest(testFor)); return; }
     // The line says whether the test measures now or waits for searches. The pool tells it at once, then at each change,
     // until the test ends or the GPU leaves the pool.
-    const speed = await this.pool.measureGpu(TEST_SECONDS, measuring => { if (!this.ended) this.status = { state: "testing", measuring }; });
+    const speed = await this.pool.measureGpu(TEST_SECONDS, measuring => {
+      if (this.ended) return;
+      this.measuring = measuring;
+      this.inUse(adapter, null);
+    });
+    this.measuring = null;
     const test = { gpu: Math.round(speed.gpu), cpu: Math.round(speed.cpu), at: new Date().toISOString() };
     saveGpuTest(testFor, test);
     // The GPU against a worker, by the GPU's maker and kind (design 17): whether the GPU pays off on visitors'
