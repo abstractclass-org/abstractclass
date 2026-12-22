@@ -66,3 +66,63 @@ test("a variation follows the turn it changes", () => {
   assert.ok(text.includes(`2. ${B} {} ${C}?? {} (2. ${X} ${Y}) (2... ${Y}) 3. ${D}x+24`), text);
   assert.deepEqual(parseRecord(text.replace(/\{\}/g, "")).moves, [A, B, C, D, F]);
 });
+
+// The complete text, line for line, so that a change of the shared writer (@abstractclass/analysis/annotate.ts) shows
+// here. The two records hold together each thing that the writer writes: the tags with the Annotator, the note, clocks,
+// a result and none, a hard position, a bad turn with its best turn, a variation from a turn's first and from its second
+// move, a line after the last move, a game that the rules ended and one that they did not, and lines of 80 characters.
+const LINES = {
+  [`${A} ${X}`]: { move: played(1, X), analysis: at(0.55, 5), order: 0 },
+  [`${A} ${X} ${Y}`]: { move: played(1, Y), order: 1 },
+  [`${A} ${B} ${Y}`]: { move: played(1, Y), analysis: at(0.6, -2.5), order: 2 },
+};
+const HARD: Candidate<Move>[] = [{ ...best, prior: 0.5 }, { edge: parseMove(Y), visits: 10, blueWin: 0.9, prior: 0.5 }];
+const hardData: ReviewData = { ...data, analysis: [data.analysis[0], at(0.5, 0, HARD), ...data.analysis.slice(2), at(0.9, 50)] };
+
+test("the complete record by turn, of a game that the rules ended", () => {
+  assert.equal(annotatedRecord({
+    R: review(blueprints, { ...hardData, positions: Array(6).fill({ over: true } as Position) }), unit: "turn",
+    tags: { Blue: "Ann", Red: "Ben", Komi: "7" }, result: "b+30", clocks: ["0:10:00", null, "0:09:58", "0:09:41", "0:09:30"],
+    branches: LINES, note: "Reviewed by a site with a network, at least 512 visits a position.", annotator: "A site",
+  }), `[Event "?"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "-"]
+[Blue "Ann"]
+[Red "Ben"]
+[Result "b+30"]
+[Komi "7"]
+[Annotator "A site"]
+
+{ Reviewed by a site with a network, at least 512 visits a position. } 1.
+2@-6,-2 { [%clk 0:10:00] [%eval 0.500 +0.0 100.0] } 2. 2@5,-2 {
+[%eval 0.700 +30.0 100.0] } 1:0,0>3:1,-1?? { Blunder. 3@4,-1 1@6,-3 was best. A
+hard position. [%clk 0:09:58] [%eval 0.800 +40.0 100.0] } (2. 3@4,-1 {
+[%eval 0.550 +5.0 100.0] } 1@6,-3) (2... 1@6,-3 { [%eval 0.600 -2.5 100.0] }) 3.
+2@-3,1x+24 { [%clk 0:09:41] [%eval 0.850 +45.0 100.0] } 1@0,2 { [%clk 0:09:30] }
+b+30
+`);
+});
+
+test("the complete record by move, of a game that is not over, with a line after its last move", () => {
+  const after = { [`${A} ${B} ${C} ${D} ${F} ${X}`]: { move: played(1, X), analysis: at(0.8, 41), order: 3 },
+                  [`${A} ${B} ${C} ${D} ${F} ${X} ${Y}`]: { move: played(1, Y), order: 4 } };
+  assert.equal(annotatedRecord({
+    R: review(blueprints, { ...hardData, positions: Array(6).fill({ over: false } as Position) }), unit: "edge", tags: {}, result: null,
+    branches: { ...LINES, ...after },
+  }), `[Event "?"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "-"]
+[Blue "?"]
+[Red "?"]
+[Result "*"]
+
+1. 2@-6,-2 { [%eval 0.500 +0.0 100.0] } 2. 2@5,-2 { Mistake. 3@4,-1 was best. A
+hard position. [%eval 0.700 +30.0 100.0] } 1:0,0>3:1,-1 { Inaccuracy.
+[%eval 0.800 +40.0 100.0] } (2. 3@4,-1 { [%eval 0.550 +5.0 100.0] } 1@6,-3)
+(2... 1@6,-3 { [%eval 0.600 -2.5 100.0] }) 3. 2@-3,1x+24 {
+[%eval 0.850 +45.0 100.0] } 1@0,2 { [%eval 0.900 +50.0 100.0] } 4. 3@4,-1 {
+[%eval 0.800 +41.0 100.0] } 1@6,-3 *
+`);
+});

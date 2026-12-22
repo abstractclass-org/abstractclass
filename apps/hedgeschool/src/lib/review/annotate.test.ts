@@ -76,3 +76,61 @@ test("a hard position says so in its move's comment", () => {
   assert.ok(byTurn.includes(`${n(C)}?? { Blunder. ${n(X)} ${n(Y)} was best. A hard position.`), byTurn);
   assert.ok(!annotatedRecord({ R, unit: "turn", tags: {}, result: null }).includes("hard"));
 });
+
+// The complete text, line for line, so that a change of the shared writer (@abstractclass/analysis/annotate.ts) shows
+// here. The two records hold together each thing that the writer writes: the tags with the Annotator, the note, clocks,
+// a result and none, a hard position, a bad turn with its best turn, a variation from a turn's first and from its second
+// move, a line after the last move, a game that the rules ended and one that they did not, and lines of 80 characters.
+const LINES = {
+  [`${n(A)} ${n(X)}`]: { move: { player: 1, edge: X, cut: null } as Move, analysis: at(0.55, 5), order: 0 },
+  [`${n(A)} ${n(X)} ${n(Y)}`]: { move: { player: 1, edge: Y, cut: null } as Move, order: 1 },
+  [`${n(A)} ${n(B)} ${n(Y)}`]: { move: { player: 1, edge: Y, cut: null } as Move, analysis: at(0.6, -2.5), order: 2 },
+};
+const HARD: Candidate[] = [{ ...best, prior: 0.5 }, { edge: Y, visits: 10, blueWin: 0.9, prior: 0.5 }];
+const hardData: ReviewData = { ...data, analysis: [data.analysis[0], at(0.5, 0, HARD), ...data.analysis.slice(2), at(0.9, 50)] };
+
+test("the complete record by turn, of a game that the rules ended", () => {
+  assert.equal(annotatedRecord({
+    R: review({ ...hardData, positions: Array(6).fill({ over: true } as Position) }), unit: "turn",
+    tags: { Blue: "Ann", Red: "Ben", Komi: "7" }, result: "b+30", clocks: ["0:10:00", null, "0:09:58", "0:09:41", "0:09:30"],
+    branches: LINES, note: "Reviewed by a site with a network, at least 512 visits a position.", annotator: "A site",
+  }), `[Event "?"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "-"]
+[Blue "Ann"]
+[Red "Ben"]
+[Result "b+30"]
+[Komi "7"]
+[Annotator "A site"]
+
+{ Reviewed by a site with a network, at least 512 visits a position. } 1. A1-A2
+{ [%clk 0:10:00] [%eval 0.500 +0.0 100.0] } 2. B1-B2 { [%eval 0.700 +30.0 100.0]
+} C1-C2?? { Blunder. F1-F2 G1-G2 was best. A hard position. [%clk 0:09:58]
+[%eval 0.800 +40.0 100.0] } (2. F1-F2 { [%eval 0.550 +5.0 100.0] } G1-G2) (2...
+G1-G2 { [%eval 0.600 -2.5 100.0] }) 3. D1-D2 { [%clk 0:09:41]
+[%eval 0.850 +45.0 100.0] } E1-E2 { [%clk 0:09:30] } b+30
+`);
+});
+
+test("the complete record by edge, of a game that is not over, with a line after its last move", () => {
+  const after = { [`${n(A)} ${n(B)} ${n(C)} ${n(D)} ${n(F)} ${n(X)}`]: { move: { player: 1, edge: X, cut: null } as Move, analysis: at(0.8, 41), order: 3 },
+                  [`${n(A)} ${n(B)} ${n(C)} ${n(D)} ${n(F)} ${n(X)} ${n(Y)}`]: { move: { player: 1, edge: Y, cut: null } as Move, order: 4 } };
+  assert.equal(annotatedRecord({
+    R: review({ ...hardData, positions: Array(6).fill({ over: false } as Position) }), unit: "edge", tags: {}, result: null,
+    branches: { ...LINES, ...after },
+  }), `[Event "?"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "-"]
+[Blue "?"]
+[Red "?"]
+[Result "*"]
+
+1. A1-A2 { [%eval 0.500 +0.0 100.0] } 2. B1-B2 { Mistake. F1-F2 was best. A hard
+position. [%eval 0.700 +30.0 100.0] } C1-C2 { Inaccuracy.
+[%eval 0.800 +40.0 100.0] } (2. F1-F2 { [%eval 0.550 +5.0 100.0] } G1-G2) (2...
+G1-G2 { [%eval 0.600 -2.5 100.0] }) 3. D1-D2 { [%eval 0.850 +45.0 100.0] } E1-E2
+{ [%eval 0.900 +50.0 100.0] } 4. F1-F2 { [%eval 0.800 +41.0 100.0] } G1-G2 *
+`);
+});
