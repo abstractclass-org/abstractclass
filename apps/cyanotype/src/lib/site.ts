@@ -37,3 +37,8 @@ export const PRACTICE_DISPLAY_KEY = "cyanotype:practice-display:1";
 export const PRACTICE_CHOICES_KEY = "cyanotype:practice-choices:1";
 /** The key under which this browser keeps the practice game in progress (practice/stampduty.ts). */
 export const PRACTICE_GAME_KEY = "cyanotype:practice-game:1";
+/** The practice games that wait to go to the site (practice/send.ts), and in a build that stores them, the visitor's
+ *  choice of the games' link and the browser's random number (analytics.svelte.ts). */
+export const PRACTICE_OUTBOX_KEY = "cyanotype:practice-outbox:1";
+export const CONSENT_KEY = "cyanotype:consent:1";
+export const BROWSER_NUMBER_KEY = "cyanotype:browser-number:1";

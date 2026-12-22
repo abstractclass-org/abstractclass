@@ -3,9 +3,7 @@
 // check:all's and CI's do, asks once with the consent banner at the window's lower left, which would cover the board,
 // the hands and the Review tab's list until the visitor chooses. A choice that a test keeps itself stays.
 import type { BrowserContext } from "./page-log.ts";
-
-/** The key under which Cyanotype keeps the visitor's choice (src/lib/analytics.svelte.ts). */
-const CONSENT_KEY = "cyanotype:consent:1";
+import { CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
 
 /** Keeps the Decline in each page of `context` before the page's code runs, unless the page has a choice already. */
 export const declineGames = (context: BrowserContext) => context.addInitScript(key => {

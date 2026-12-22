@@ -31,7 +31,8 @@ import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
-import { ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
+import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
+  from "../../cyanotype/src/lib/site.ts";
 import { LITE } from "./cyanotype-review.ts";
 import { expectDangerStyle } from "./danger-style.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -530,8 +531,8 @@ test.describe("the games stored on the site", () => {
   /** Cyanotype's parts of the games stored on the site: its consent banner, and the keys under which it keeps the
    *  visitor's choice and the browser's number (src/lib/analytics.svelte.ts) and the games that wait to go to the site
    *  (src/lib/practice/send.ts). */
-  const SITE = { consent: "Help Cyanotype get better", consentKey: "cyanotype:consent:1",
-                 numberKey: "cyanotype:browser-number:1", outboxKey: "cyanotype:practice-outbox:1" };
+  const SITE = { consent: "Help Cyanotype get better", consentKey: CONSENT_KEY,
+                 numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY };
   const store = practiceStore(SITE);
   /** Opens Practice, takes the visitor's `answer` on the banner (none: the Decline that beforeEach keeps), plays as Red
    *  until the player's turn, and resigns. Gives the bot's network and its first move, as the browser kept it. */

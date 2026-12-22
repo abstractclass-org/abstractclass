@@ -5,12 +5,12 @@
 // build's VITE_STORE_PRACTICE_GAMES): the site's production and preview deployments, each to its own database.
 import { STORES_PRACTICE_GAMES } from "@abstractclass/site/edition.ts";
 import { forgetNumber, keptNumber, linksGames } from "../analytics.svelte.ts";
-import { SITE_VERSION } from "../site.ts";
+import { PRACTICE_OUTBOX_KEY, SITE_VERSION } from "../site.ts";
 import { practiceSender } from "@abstractclass/practice/send.ts";
 
 export type { StoredPractice } from "./stored.ts";
 
 export const { storedGame, sendPractice, flushPractice, deletePractice } = practiceSender({
-  outbox: "cyanotype:practice-outbox:1", stores: STORES_PRACTICE_GAMES, version: SITE_VERSION,
+  outbox: PRACTICE_OUTBOX_KEY, stores: STORES_PRACTICE_GAMES, version: SITE_VERSION,
   linksGames, keptNumber, forgetNumber,
 });

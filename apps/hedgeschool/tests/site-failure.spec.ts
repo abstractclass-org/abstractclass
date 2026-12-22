@@ -11,7 +11,8 @@ import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
-import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
+  from "../../cyanotype/src/lib/site.ts";
 import { BROWSER_NUMBER_KEY as MISTAK_NUMBER_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -21,7 +22,7 @@ const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, engineKey: ENGINE_KEY,
     record: "1. D10-G10 2. N11-Q10 L10-N11 *", number: BROWSER_NUMBER_KEY },
   { site: "Cyanotype", missing: !CYANOTYPE, base: () => CYANOTYPE!, engineKey: CYANOTYPE_ENGINE_KEY,
-    record: CYANOTYPE ? testRecord() : "", number: "cyanotype:browser-number:1" },
+    record: CYANOTYPE ? testRecord() : "", number: CYANOTYPE_NUMBER_KEY },
   // Mistak's record, our own moves by hand.
   { site: "Mistak", missing: !MISTAK, base: () => MISTAK!, engineKey: MISTAK_ENGINE_KEY,
     record: '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. Cc3 Sd4\n3. Sc4 Cd3\n', number: MISTAK_NUMBER_KEY },

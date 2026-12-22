@@ -2,11 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { GET } from "../routes/sitemap.xml/+server.ts";
-import { ENGINE_NAME, SITE_NAME, SITE_ORIGIN, THEME_KEY } from "./site.ts";
+import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_NAME, PRACTICE_OUTBOX_KEY, SITE_NAME, SITE_ORIGIN, THEME_KEY }
+  from "./site.ts";
 
 test("the site and its engine have their names", () => {
   assert.equal(SITE_NAME, "Cyanotype");
   assert.equal(ENGINE_NAME, "StampDuty");
+});
+
+// A visitor's browser keeps these under the keys that the site wrote before site.ts held them: a new key would lose
+// the visitor's choice, the browser's number and the games that wait to go to the site.
+test("the games stored on the site keep their keys", () => {
+  assert.equal(CONSENT_KEY, "cyanotype:consent:1");
+  assert.equal(BROWSER_NUMBER_KEY, "cyanotype:browser-number:1");
+  assert.equal(PRACTICE_OUTBOX_KEY, "cyanotype:practice-outbox:1");
 });
 
 // The files that cannot import site.ts, and repeat a value of it.
