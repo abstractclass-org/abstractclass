@@ -21,6 +21,7 @@
 import { spawnSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { gitEnv } from "./package-css.mjs";
 
 const LOCK = "engine.lock.json";
 /** The sites' locks at earlier paths: Hedge School's before the sites had folders (design 26), and Cyanotype's under
@@ -31,9 +32,9 @@ const WORKING_TREE = "the working tree";
 /** A reason why the check cannot run or read a file: it fails the check with this message. */
 class Unreadable extends Error {}
 
-/** The output of a git command in `root`, as bytes. */
+/** The output of a git command in `root`, as bytes. Under a Git hook too, it reads `root`'s repository (gitEnv). */
 function git(root, args, input) {
-  const run = spawnSync("git", ["-C", root, ...args], { input, maxBuffer: 1 << 30 });
+  const run = spawnSync("git", ["-C", root, ...args], { env: gitEnv(), input, maxBuffer: 1 << 30 });
   if (run.status !== 0) {
     const why = run.error?.message ?? run.stderr.toString().trim().split("\n")[0];
     throw new Unreadable(`The engine paths are not checked: git ${args[0]} failed: ${why}`);

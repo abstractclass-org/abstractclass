@@ -6,14 +6,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { check } from "./engine-paths.mjs";
+import { gitEnv } from "./package-css.mjs";
 
 const script = join(import.meta.dirname, "engine-paths.mjs");
 const X = "apps/x/engine.lock.json";
 
-/** Git in the folder `cwd`, with none of the machine's own settings, and with `input` on its standard input. */
+/** Git in the folder `cwd`, with none of the machine's own settings, and with `input` on its standard input. Without
+ *  gitEnv, a run under a Git hook would write these commits over the branch `dev` of the hook's repository. */
 function git(cwd, args, input) {
   const run = spawnSync("git", args, {
-    cwd, input, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    cwd, input, encoding: "utf8", env: { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   });
   assert.equal(run.status, 0, `git ${args.join(" ")}: ${run.stderr}`);
 }
@@ -148,6 +150,16 @@ test("a shallow clone fails in one line", t => {
   const run = spawnSync(process.execPath, [script, clone], { encoding: "utf8" });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /^The engine paths are not checked: this clone is shallow, .*\n$/);
+});
+
+test("the check reads its root's repository, not the one that a Git hook names in GIT_DIR", t => {
+  const { root } = repository(t, { [X]: lock({ "n/m": "aa" }) });
+  const other = repository(t, { [X]: lock({ "n/m": "aa" }) }, { [X]: lock({ "n/m": "bb" }) });
+  const run = spawnSync(process.execPath, [script, root], {
+    encoding: "utf8", env: { ...process.env, GIT_DIR: join(other.root, ".git") },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^apps\/x: 1 engine path/);
 });
 
 test("a folder that is no repository, and a history with no lock, fail in one line", t => {

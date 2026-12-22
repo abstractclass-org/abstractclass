@@ -26,10 +26,11 @@
 // Cloudflare Pages serves no file over 25 MiB (docs/hosting.md). A file over 24 MiB is stored compressed with gzip,
 // and the compressed bytes are split into parts of 24 MiB or less when they are larger still: `model.onnx.gz.<hash>.0`,
 // `model.onnx.gz.<hash>.1`, with a hash of the compressed bytes (stored-files.ts). A network's graph is stored
-// compressed at any size: gzip makes it 9% smaller (20.5 MB to 18.7 MB for b15c192). The manifest entry names the parts and the encoding, and the page joins and decompresses them
-// (@abstractclass/engine/artifacts.ts). The downloads are kept in node_modules/.cache/engine/, by SHA-256, and each
-// release's manifest by its tag (`releases/<tag>/manifest.json`). A download that fails for a moment (an HTTP 5xx, a
-// reset, a body cut before its end) gets a few more tries, each printed (download.ts).
+// compressed at any size: gzip makes it 9% smaller (20.5 MB to 18.7 MB for b15c192). The manifest entry names the parts
+// and the encoding, and the page joins and decompresses them (@abstractclass/engine/artifacts.ts). The downloads are
+// kept in node_modules/.cache/engine/, by SHA-256, and each release's manifest by its tag
+// (`releases/<tag>/manifest.json`). A download that fails for a moment (an HTTP 5xx, a reset, a body cut before its
+// end) gets a few more tries, each printed (download.ts).
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { findPackageJSON } from "node:module";
@@ -70,8 +71,8 @@ function download(id, tag, asset) {
 }
 
 /** Writes a file under static/engine/<id>/: compressed when asked or when it is too large to serve, and in parts when
- *  it is too large compressed (stored-files.ts). Returns how the manifest names it, with the bytes that a browser downloads for it
- *  (`download`). */
+ *  it is too large compressed (stored-files.ts). Returns how the manifest names it, with the bytes that a browser
+ *  downloads for it (`download`). */
 function store(id, file, bytes, compress = false) {
   const dir = join(outDir, id);
   mkdirSync(dir, { recursive: true });
