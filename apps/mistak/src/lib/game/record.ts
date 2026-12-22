@@ -93,14 +93,14 @@ function readResult(word: string): string | null {
 }
 
 /** The number of a record's first move, and whether it is White's. */
-function startTurn(tags: Record<string, string>): { turn: number; first: boolean } {
+export function startTurn(tags: Record<string, string>): { turn: number; first: boolean } {
   const position = readPosition(startOf(tags));
   return typeof position === "string" ? { turn: 1, first: true } : { turn: position.number, first: position.player === 1 };
 }
 
 /** Whether a record's first move is the first of the double black stack opening, which PTN writes with a 2 (`2a1`) and
  *  the engine names without it (`a1`), the form to which ptn.ninja normalizes it. */
-const opensWithStack = (tags: Record<string, string>): boolean =>
+export const opensWithStack = (tags: Record<string, string>): boolean =>
   openingOf(tags) === "double black stack" && setUpStart(startOf(tags)) === undefined;
 
 /** Tak's moves, marks, starts and tags, for the shared record. `trained`: for a game that comes in (tagsProblem). */
@@ -172,19 +172,22 @@ export function moveLabel(record: Pick<GameRecord, "tags" | "moves" | "marked">,
   return `${turn + Math.floor(at / 2)}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
 }
 
-/** Writes a game record: its tags in PTN's order, then a line for each number, with the result after the last move. The
- *  `Result` tag is the result's, and a game with no result has none, as ptn.ninja takes no `*` there. A tag's value
- *  holds no `"`, because PTN has no escapes: it is written as two `'`, as ptn.ninja writes it. */
-export function writeRecord({ tags, moves, marked, result }: Pick<GameRecord, "tags" | "moves" | "marked" | "result">): string {
+/** A record's tags as it writes them, a line for each, in PTN's order. The `Result` tag is the result's, and a game with
+ *  no result has none, as ptn.ninja takes no `*` there. A tag's value holds no `"`, because PTN has no escapes: it is
+ *  written as two `'`, as ptn.ninja writes it. */
+export function writeTags(tags: Record<string, string>, result: string | null): string {
   const all: Record<string, string> = { ...tags };
   delete all.Result;
   if (result !== null && result !== "*") all.Result = result;
   const names = [...TAGS.filter(name => name in all), ...Object.keys(all).filter(name => !TAGS.includes(name))];
-  const head = names.map(name => `[${name} "${all[name].replaceAll('"', "''")}"]`).join("\n");
+  return names.map(name => `[${name} "${all[name].replaceAll('"', "''")}"]`).join("\n");
+}
 
+/** Writes a game record: its tags (writeTags), then a line for each number, with the result after the last move. */
+export function writeRecord({ tags, moves, marked, result }: Pick<GameRecord, "tags" | "moves" | "marked" | "result">): string {
   const lines = turnsOf({ tags, moves, marked }).map(({ number, white, black }) =>
     `${number}. ${white ?? "--"}${black === null ? "" : ` ${black}`}`);
-  return `${head}\n\n${lines.join("\n")} ${result ?? "*"}\n`;
+  return `${writeTags(tags, result)}\n\n${lines.join("\n")} ${result ?? "*"}\n`;
 }
 
 /** The players' names from the record's tags, `Player1` White's and `Player2` Black's, or the player's colour where a

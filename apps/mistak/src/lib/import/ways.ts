@@ -157,5 +157,11 @@ export function playtakPage(tags: Record<string, string>): string | null {
   return GAME_ID.test(id) ? `https://playtak.com/games/${id}/playtakviewer` : null;
 }
 
-/** The record in PTN Ninja, packed in the link's path. */
-export const ptnNinjaLink = (text: string): string => `https://ptn.ninja/${lz.compressToEncodedURIComponent(text)}`;
+/** The record in PTN Ninja, packed in the link's path. `at`: the position that it opens, `ply` moves from the record's
+ *  start, in the branch of that name ("" for the main line). PTN Ninja counts a move from 0, and `!` says that it is
+ *  played. */
+export function ptnNinjaLink(text: string, at?: { ply: number; branch: string }): string {
+  const pack = lz.compressToEncodedURIComponent;
+  const state = !at ? "" : `${at.branch && `&targetBranch=${pack(at.branch)}`}&ply=${at.ply ? `${at.ply - 1}!` : 0}`;
+  return `https://ptn.ninja/${pack(text)}${state}`;
+}

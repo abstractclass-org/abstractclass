@@ -1,27 +1,24 @@
 // The review's Export menu (@abstractclass/review/ExportMenu.svelte, Hedge School's design 13, as on Cyanotype): its
 // entries and what each delivers, on the review page and beside each game in the Review tab. Its link shares the review
 // (game/share.ts) with what the game's mark names: its deepest review that ran to its end (game/store.ts). The review
-// file (game/reviewFile.ts) holds the engine's results, of the networks that the site ships. A game that came from a
-// partner site by its link goes back to it first: its review file, to the partner's save page (game/partners.ts).
-//
-// The annotated record (PTN with the review's notes) is not in the menu yet: it waits for its own ticket
-// (abscls-shfz.18.13). Until then the menu has no "Copy the annotated record" and no "Annotated record as a file".
+// file (game/reviewFile.ts) holds the engine's results, of the networks that the site ships. The annotated record
+// (exportText.ts: PTN with the review's notes) follows them, copied or as a file: the review page writes it from its
+// review, and the Review tab from the store. A game that came from a partner site by its link goes back to it first:
+// its review file, to the partner's save page (game/partners.ts).
 import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 import { branchNodes, type KeptBranches } from "@abstractclass/analysis/kept.ts";
 import { shippedModels } from "@abstractclass/analysis/files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
-import { copyReviewLink, deliverFileOrRecord, reviewExports as sharedExports, type ExportItem, type ExportKind,
-         type ExportResult } from "@abstractclass/review/exports.ts";
+import { copyReviewLink, deliverFileOrRecord, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
 import { saveToPartner, type GamePartner } from "../game/partners.ts";
 import { exportReview, reviewFileName } from "../game/reviewFile.ts";
 import { reviewLink } from "../game/share.ts";
 import { loadGame } from "../game/store.ts";
 import { SITE_VERSION } from "../site.ts";
 
-/** The review's entries: "Save to …" first for a game that came from a partner site, then a link that shares the
- *  review, and the review file. The shared menu's annotated record waits for abscls-shfz.18.13. */
-export const reviewExports = (partner: string | null = null): ExportItem[] =>
-  sharedExports(partner).filter(([kind]) => kind !== "record_copy" && kind !== "record_file");
+/** The review's entries (the shared menu's): "Save to …" first for a game that came from a partner site, then a link
+ *  that shares the review, the review file, and the annotated record, copied or as a file. */
+export { reviewExports } from "@abstractclass/review/exports.ts";
 
 /** The link that shares the review of the game `id`, kept in this browser, with its mark and its variations. Throws
  *  when its review is not done. */
@@ -33,9 +30,11 @@ async function shareLink(id: string, origin: string): Promise<string> {
 }
 
 /** Delivers an export of the game `id`, whose record is `record`: the review file to the partner site the game came
- *  from (`partner`); the link, copied; or the review file as a download, with the results of the networks that
- *  `manifest` ships. Answers what to tell the player, when that is more than the menu's own note. */
+ *  from (`partner`); the link, copied; the review file as a download, with the results of the networks that `manifest`
+ *  ships; or the annotated record, which `annotated` writes when it is asked for, copied or as a download. Answers what
+ *  to tell the player, when that is more than the menu's own note. */
 export async function deliverExport(kind: ExportKind, id: string, record: string, manifest: Manifest | null,
+                                    annotated: () => string | Promise<string>,
                                     partner?: GamePartner): Promise<ExportResult | void> {
   const fileName = reviewFileName(record, id), file = () => exportReview(id, SITE_VERSION, shippedModels(manifest));
   // As Hedge School's: the save page opens first, within the click, and the file goes to it once the page is ready.
@@ -45,6 +44,6 @@ export async function deliverExport(kind: ExportKind, id: string, record: string
     return { note: `Saved to ${partner.name}.` };
   }
   if (kind === "share_link") return copyReviewLink(await shareLink(id, location.origin));
-  if (kind !== "review_file") throw new Error("the review has no such export");
-  return deliverFileOrRecord(kind, fileName, file, () => { throw new Error("the review has no annotated record yet"); });
+  if (kind !== "review_file" && kind !== "record_copy" && kind !== "record_file") throw new Error("the review has no such export");
+  return deliverFileOrRecord(kind, fileName, file, annotated);
 }

@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KeptBoard } from "@abstractclass/analysis/kept.ts";
-import { boardLink, boardOfRecord, keptBoardProblem, readBoardLink } from "./board.ts";
-import { parseRecord } from "./record.ts";
+import { boardLink, boardOfRecord, boardTags, keptBoardProblem, readBoardLink } from "./board.ts";
+import { parseRecord, startOf } from "./record.ts";
 import { encodeShare } from "./share.ts";
 import { emptyBoard } from "./tps.ts";
 
@@ -67,4 +67,11 @@ test("a record's board: its moves as the main line, its size's empty board as th
   assert.equal(board.start, SIX);
   assert.equal(board.komi, 2);
   assert.deepEqual(board.nodes.map(n => n[0]), ["a1", "a1 f6", "a1 f6 c3"]);
+});
+
+test("a board's tags name its size, its set-up start and its komi, and give its start back", () => {
+  const setUp = "x5/x5/x2,1,x2/x5/2,x3,1 2 3";
+  assert.deepEqual(boardTags(SIX, 0), { Size: "6" });
+  assert.deepEqual(boardTags(setUp, 2.5), { Size: "5", Komi: "2.5", TPS: setUp });
+  for (const start of [FIVE, SIX, setUp]) assert.equal(startOf(boardTags(start, 0)), start);
 });

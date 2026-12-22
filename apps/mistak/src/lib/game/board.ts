@@ -9,12 +9,20 @@ import { boardOfLine, keptKomiProblem as sharedKeptKomiProblem, type KeptBoard }
 import { komiLimit, TRAINED_SIZES } from "./komi.ts";
 import { startOf, type GameRecord } from "./record.ts";
 import { TAK_CODE } from "./share.ts";
-import { readPosition, writePosition } from "./tps.ts";
+import { readPosition, setUpStart, writePosition } from "./tps.ts";
 
 /** A board of a record's line: a node for each of its positions, from the record's start (its `TPS` tag, or its size's
  *  empty board), at its komi. The record's reader keeps the line only, so its variations stay behind. */
 export const boardOfRecord = (record: GameRecord): KeptBoard =>
   boardOfLine(record.moves, startOf(record.tags), record.komi);
+
+/** The tags of a board's record (the Analysis board's export): its size, its komi when it has one, and its start `start`
+ *  when it is a set-up start. */
+export function boardTags(start: string | null, komi: number): Record<string, string> {
+  const setUp = setUpStart(start), position = readPosition(start ?? "");
+  return { ...(typeof position === "string" ? {} : { Size: String(position.size) }), ...(komi ? { Komi: String(komi) } : {}),
+           ...(setUp ? { TPS: setUp } : {}) };
+}
 
 /** Why the board kept here cannot open at its komi, or null: a komi beyond its size's limit (komi.ts). */
 const keptKomiProblem = (board: KeptBoard | null): string | null =>

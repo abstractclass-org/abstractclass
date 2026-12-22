@@ -207,6 +207,8 @@
     // and the Export menu (design 13), which labels an export by the labels' unit given
     tools?: Snippet<[Unit]>;
     siteLink?: { href: string; host: string } | null; // the game's own page, from its record's Site tag
+    // The game in another program at the position on screen, beside the link to its own page: Mistak's PTN Ninja
+    openIn?: { href: string; name: string } | null;
     // The game keeps its own network and depth, and where from (Hedge School's engineSettings.ts), or the board keeps its
     // own network, from an analysis file ("analysis_file", Hedge School's design 21).
     ownSettings?: "stored" | "mark" | "analysis_file";
@@ -231,7 +233,7 @@
     engineNote?: string | null;
   }
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
-        deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null,
+        deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null, openIn = null,
         ownSettings, onfeature, onfail, fold = null, engineNote = null }: Props = $props();
   const branches = $derived(game?.shownBranches ?? {});
   const used = (name: string) => onfeature?.(name);
@@ -2237,9 +2239,13 @@
     ({fmtScore(R.data.result.blue)} to {fmtScore(R.data.result.red)}{R.endedByRules && !ownResult ? "" : " on the board"}).
     {#if reviewRuns}The review is still running: the counts below are partial.{/if}
   </p>
-  <!-- The game's own page, when its record's Site tag is an address (Lichess's way): back to the site it was played on. -->
-  {#if siteLink}
-    <p class="-mt-2 mb-3 text-sm"><a href={siteLink.href} target="_blank" rel="noopener noreferrer">View this game on {siteLink.host}</a></p>
+  <!-- The game's own page, when its record's Site tag is an address (Lichess's way): back to the site it was played on.
+       Beside it, the game in another program, where the site has one. -->
+  {#if siteLink || openIn}
+    <p class="-mt-2 mb-3 flex flex-wrap gap-x-4 text-sm">
+      {#if siteLink}<a href={siteLink.href} target="_blank" rel="noopener noreferrer">View this game on {siteLink.host}</a>{/if}
+      {#if openIn}<a href={openIn.href} target="_blank" rel="noopener noreferrer">Open in {openIn.name}</a>{/if}
+    </p>
   {/if}
   <!-- The positions searched deeper than the review by the position on screen's Depth (design 16), here or in the
        browser that a review file came from, and those that an older review searched at twice its depth: their results

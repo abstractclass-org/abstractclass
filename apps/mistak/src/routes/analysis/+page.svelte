@@ -18,7 +18,8 @@
   // changes. One board in each browser, kept as the player leaves it. The engine's settings are the review's, on the
   // CPU (analysis/engineSettings.ts). The New menu starts the board again: from the standard start of each trained size,
   // the board editor, a position or moves imported (the komi comes with a record's `Komi` tag), or an analysis file. The
-  // Export menu shares the board by link, or saves it as an analysis file. The annotated record waits for its own ticket (abscls-shfz.18.13).
+  // Export menu shares the board by link, or saves it as an analysis file or as an annotated record, with the board's
+  // start (design 34, "The annotated record").
   // The page counts its events as Hedge School's board does (its design 17): the board's open, a line brought (an
   // import, or a load of saved work) and its failure, the engine's errors, the settings changed, the features used and
   // the exports. The analytics start once a line brought has left the address.
@@ -41,7 +42,7 @@
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import NewMenu from "@abstractclass/review/NewMenu.svelte";
   import ImportDialog from "@abstractclass/review/ImportDialog.svelte";
-  import { BOARD_EXPORTS, deliverBoardExport, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
+  import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
@@ -64,8 +65,9 @@
   import { PRACTICE_RULES } from "#lib/practice/takumi.ts";
   import { givenStart, readPasted } from "#lib/game/paste.ts";
   import { tpsOf } from "#lib/board/position.ts";
-  import { boardLink, boardOfRecord, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
+  import { boardLink, boardOfRecord, boardTags, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
+  import { annotatedRecord } from "#lib/review/annotate.ts";
   import { BOARD_AT_KEY, ENGINE_NAME, SITE_NAME, SITE_VERSION } from "#lib/site.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
@@ -76,8 +78,6 @@
   const PLAYERS: ReviewData["players"] = { blue: "White", red: "Black" };
   /** The board with no board kept here and none brought: the empty 5x5 board, the size of most of playtak's games. */
   const NEW_BOARD: KeptBoard = boardOfLine([], emptyBoard(5));
-  /** The Export menu: the link and the analysis file. The annotated record waits for abscls-shfz.18.13. */
-  const EXPORTS = BOARD_EXPORTS.filter(([kind]) => kind !== "record_copy" && kind !== "record_file");
 
   let game = $state<GameAnalysis<Tak> | null>(null);
   let error = $state("");
@@ -354,17 +354,22 @@
     }
   }
 
-  /** The board shared or exported (Hedge School's design 21, item 7): a link to it, or its analysis file. */
+  /** The board shared or exported (Hedge School's design 21, item 7): a link to it, its analysis file, or its record with
+   *  the lines as branches. */
   async function exportAs(kind: ExportKind): Promise<ExportResult | void> {
-    const g = game;
-    if (!g) return;
+    const g = game, r = R;
+    if (!g || !r) return;
     return deliverBoardExport(kind, {
       link: () => boardLink(location.origin, g.keptBoard(), mainIndex(current, g.mainNames) ?? 0),
       // The file names the board's network, which the board that opens it takes (Hedge School's design 21).
       file: () => exportAnalysis(g.keptBoard(), SITE_VERSION, shippedModels(session.manifest),
                                  fileEngine(session.manifest, session.network)),
       fileName: analysisFileName(),
-      annotated: () => { throw new Error("the board has no annotated record yet"); },
+      annotated: () => {
+        const engine = networkName(session.network);
+        return annotatedRecord({ R: r, unit: "turn", tags: boardTags(g.startPosition, g.komi), result: "*", branches: g.branches,
+                                 note: boardRecordNote(SITE_NAME, engine, session.network), engine });
+      },
     });
   }
 </script>
@@ -393,8 +398,8 @@
            on screen, a position or moves imported, or an analysis file. -->
       <NewMenu site={SITE_NAME} editor={editorHref} starts={STARTS} onload={loadFile}
                importer={{ open: () => (importing = true), hint: "A game record, finished or not, a list of moves, or a position in TPS." }} />
-      <!-- Export: the link or the analysis file. -->
-      <ExportMenu icon run={exportAs} items={EXPORTS} ontrack={trackExport} onfail={siteError} />
+      <!-- Export: the link, the analysis file, or the annotated record. -->
+      <ExportMenu icon run={exportAs} items={BOARD_EXPORTS} ontrack={trackExport} onfail={siteError} />
     {/snippet}
   </ReviewView>
 {:else}

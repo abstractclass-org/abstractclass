@@ -35,6 +35,7 @@
   import { bringGame, readWay, type Brought, type Way } from "#lib/import/ways.ts";
   import { checkRecord, manifestToLoad } from "./recordCheck.ts";
   import { deliverExport, reviewExports } from "./reviewExports.ts";
+  import { annotatedFromStore } from "./exportText.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import { setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
@@ -139,9 +140,11 @@
   // An analysis file of several networks, or of a network that the site no longer ships: the player chooses one first.
   const networkChoice = new NetworkChoice();
 
-  /** A game's export, as on the review page. */
+  /** A game's export, as on the review page: the annotated record is written from the stored results, with no
+   *  search (exportText.ts). */
   async function exportGame(id: string, record: string, kind: ExportKind) {
-    return deliverExport(kind, id, record, await manifestLoad);
+    const m = await manifestLoad;
+    return deliverExport(kind, id, record, m, () => annotatedFromStore(id, m));
   }
 
   async function loadFile(file: File | undefined) {

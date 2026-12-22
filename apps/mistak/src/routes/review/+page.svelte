@@ -16,7 +16,8 @@
   // yet, so the engine runs on the CPU alone (engineSettings.ts). A game that keeps its own network and depth (a
   // shared review's, Hedge School's design 09) reviews with them. The engine's results are kept by position
   // (@abstractclass/analysis/cache.ts), so a review opened again shows them at once. Once the review is done, the game
-  // keeps its mark (game/store.ts), and its Export menu shares it by link or as a review file (reviewExports.ts). A game
+  // keeps its mark (game/store.ts), and its Export menu shares it by link, as a review file or as an annotated record
+  // (reviewExports.ts), and a link opens that record in PTN Ninja at the position on screen (exportText.ts). A game
   // reviewed with an earlier engine opens as that review, from the stored results with the engine's rules alone, until
   // the player chooses Review again (Hedge School's design 20). The page counts its events as Hedge School's review does
   // (its design 17). The analytics start once a game has left the address (holdsGame), else from the layout.
@@ -60,6 +61,7 @@
   import { PRACTICE_EVENT } from "#lib/practice/takumi.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { deliverExport, reviewExports } from "#lib/review/reviewExports.ts";
+  import { annotatedText, ptnNinjaPage } from "#lib/review/exportText.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
   import SharedArrival from "#lib/review/SharedArrival.svelte";
   import PartnerArrival from "#lib/review/PartnerArrival.svelte";
@@ -144,6 +146,9 @@
   // the new review's analysis replaces it.
   const bar = new ReviewBar({ game: () => game, moves: () => kept?.record.moves.length ?? 0, budget: () => budget,
                               frozen: () => !!snapshot, stale: () => game === snapshotGame });
+  // The annotated record in PTN Ninja, at the position on screen. It waits for the review's end, as the Export menu does.
+  const openIn = $derived(R && kept && bar.done
+    ? { href: ptnNinjaPage(R, "turn", kept.record, game?.branches ?? {}, session.network, current), name: "PTN Ninja" } : null);
   // The review's events (Hedge School's design 17): when it opens and when it ends, with what it ran with and how long
   // it took. The time counts from the review's start, or from a change of its network or depth, which starts it again.
   // A review that opened already done (doneBefore: its mark covers it, or the store held every step's results) sends
@@ -370,11 +375,15 @@
   onDestroy(stop);
 
   /** The review exported (reviewExports.ts): its review file to the partner site the game came from, its link, with
-   *  what the game's mark names, or its review file, with the engine's results. */
+   *  what the game's mark names, its review file, with the engine's results, or its annotated record, copied or as a
+   *  file. */
   async function exportAs(kind: ExportKind): Promise<ExportResult | void> {
     const k = kept;
     if (!k) throw new Error("no game is open");
-    return deliverExport(kind, k.id, k.text, session.manifest, k.partner);
+    return deliverExport(kind, k.id, k.text, session.manifest, () => {
+      if (!R) throw new Error("the review is not ready");
+      return annotatedText(R, "turn", k.record, game?.branches ?? {}, session.network);
+    }, k.partner);
   }
 </script>
 
@@ -412,7 +421,7 @@
       {#if lines.back}<p class="text-error" role="alert">{lines.back}</p>{/if}
     </div>
   {/if}
-  <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} game={game ?? undefined}
+  <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} {openIn} game={game ?? undefined}
               snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}
               reviewVisits={depth} labelVisits={LABEL_VISITS} engine={settings} onengine={changeEngine}
@@ -421,7 +430,7 @@
               ownSettings={own?.from}>
     {#snippet tools()}
       <!-- Export (Hedge School's design 13): once the review is done, "Save to …" first for a partner's game, a link
-           that shares it, or its review file. -->
+           that shares it, its review file, or its annotated record. -->
       <ExportMenu icon run={exportAs} items={reviewExports(partnerName)} ready={bar.done}
                   ontrack={trackExport} onfail={siteError}
                   why={snapshot ? "Review again to export: this review used an earlier engine." : "Export once the review is done."} />
