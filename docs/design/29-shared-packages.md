@@ -607,8 +607,9 @@ edit in the same commit), so their changes still apply.
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
   `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
   the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
-  scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `release-check.mjs`: the checks of a
-  deployed site that both sites share, moved from Hedge
+  scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `testing/sitemap.ts`: the test that each
+  site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `release-check.mjs`: the checks of
+  a deployed site that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
   and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). It runs in Node. It reads the
   engine's files with the engine package's `artifacts.ts`. It takes a failed request's reason from that package's

@@ -66,5 +66,6 @@ The early access stays: the About page says that everything can change (design 1
 - `packages/site/src/PageMeta.svelte` (each page's tags), `src/routes/+layout.svelte` (the shared tags, and the live
   address for `PageMeta`, as `SiteFrame`'s `origin`), the pages' own `PageMeta`, `src/lib/edition.ts` (`SITE_ORIGIN`).
 - `static/robots.txt`, `static/_headers`, `src/routes/sitemap.xml/+server.ts` (the site's pages),
-  `packages/site/src/sitemap.ts` (the response).
+  `packages/site/src/sitemap.ts` (the response), `packages/site/src/testing/sitemap.ts` (the test of each site's list
+  against its routes, which names the pages left out and why: Hedge School runs it in `src/lib/sitemap.test.ts`).
 - `static/brand/card.png`, drawn from `scripts/social-card.html`, whose colours `scripts/social-card.mjs` writes.
