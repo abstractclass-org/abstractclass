@@ -8,9 +8,10 @@ import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
+import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { BOARD_ID, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
-import { wordRules, words } from "./testing/game.ts";
+import { wordFields, wordRules, words } from "./testing/game.ts";
 import { STORES, dbDelete, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -43,8 +44,8 @@ const FAILURES: [string, NonNullable<Engine>][] = [
 ];
 
 /** The board kept in the store, opened by an engine, as the page opens it. */
-async function openBoard(engine?: Engine) {
-  const game = new GameAnalysis(words, poolOf(engine), [], BOARD_ID);
+async function openBoard(engine?: Engine, pool = poolOf(engine), rules = words) {
+  const game = new GameAnalysis(rules, pool, [], BOARD_ID);
   await game.start();
   await game.loadBoard((await stored())!);
   return game;
@@ -85,6 +86,7 @@ test("after the engine's failure, no other change of the board writes a shorter 
     ["Make main line", g => g.setMain(["x"])],
     ["Evaluate quality", g => g.judge(["x"])],
     ["a line of the page's own", g => g.addLine(["x", "y"])],
+    ["a promotion off the main line", async g => { for (const m of ["y", "z"]) await g.addLine(["x", m], false); await g.promote(["x", "z"]); }],
   ];
   for (const [change, run] of changes) {
     await dbPut(STORES.branches, BOARD_ID, BOARD);
@@ -115,6 +117,71 @@ test("a second failure in the same visit keeps the store's tree, not the shorter
   assert.deepEqual(await stored(), BOARD);
   await game.playLine(["f"]);
   assert.deepEqual((await stored())!.nodes.map(n => n[0]), [...BOARD.nodes.map(n => n[0]), "f"]);
+});
+
+test("an engine that fails at one line at each visit: each visit's moves join the kept tree, and a deletion does not", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  for (const move of ["e", "f"]) {
+    const game = await openBoard({ traps: ["a b"] });
+    assert.notEqual(game.engineError, "");
+    await game.playLine([move]);
+    await game.deleteFrom(["x"]);
+  }
+  const kept = (await stored())!;
+  assert.deepEqual([kept.nodes.map(n => n[0]), kept.main], [[...BOARD.nodes.map(n => n[0]), "e", "f"], BOARD.main]);
+});
+
+/** The test game, whose own code cannot read the name "D" that its engine reads, as Enclosure's does not read
+ *  "d10-g10". */
+const strict: typeof words = { ...words, played: (name, before, after) => {
+  if (name === "D") throw new Error(`not a move: ${name}`);
+  return words.played(name, before, after);
+} };
+
+test("a kept move whose name the site cannot read drops, with the rest of its line: it is no failure of the engine", async () => {
+  const damaged: KeptBoard = { ...BOARD, nodes: [...BOARD.nodes, ["a c D", 1], ["a c D g", 0]] };
+  await dbPut(STORES.branches, BOARD_ID, damaged);
+  const game = await openBoard({}, undefined, strict);
+  assert.equal(game.engineError, "");
+  await game.playLine(["e"]);
+  assert.deepEqual([keysOf((await stored())!.nodes), (await stored())!.main], [[...KEPT, "e"].sort(), BOARD.main]);
+  // Beside a failure of the engine, the whole tree is held, with that move
+  await dbPut(STORES.branches, BOARD_ID, damaged);
+  await (await openBoard({ traps: ["x"] }, undefined, strict)).playLine(["e"]);
+  assert.deepEqual(keysOf((await stored())!.nodes), [...keysOf(damaged.nodes), "e"].sort());
+});
+
+test("a worker that ends as the kept board loads: each later line fails at once, with no request to it", async () => {
+  const lines = Array.from({ length: 100 }, (_, i): KeptNode => [`m${i}`, i]);
+  await dbPut(STORES.branches, BOARD_ID, { version: 2, main: ["m0"], nodes: lines } satisfies KeptBoard);
+  let posted = 0;
+  const worker = { terminate() {}, postMessage(m: { id: number; q: PositionQuery }) {
+    // The start and two lines get their replies, and the worker ends at the third line
+    const reply = { positions: Array.from({ length: m.q.moves.length + 1 }, (_, k) => wordFields(k)) };
+    if (++posted <= 3) queueMicrotask(() => worker.onmessage!({ data: { type: "reply", id: m.id, reply, ms: 0 } } as MessageEvent));
+    else queueMicrotask(() => worker.onerror!({ message: "out of memory", preventDefault() {} } as ErrorEvent));
+  } } as unknown as Worker;
+  const channel = new WorkerChannel<{ id: number; q: PositionQuery }>(worker);
+  const pool = { halt() {}, cancel() {}, rules: { describeGame: (q: PositionQuery) => channel.send({ q }).done } } as unknown as EnginePool;
+  const game = await openBoard(undefined, pool);
+  assert.equal(posted, 4);
+  assert.match(game.engineError, /out of memory/);
+  assert.deepEqual(game.keptBoard().nodes, lines);
+});
+
+test("two tabs with the kept board: a tab whose engine failed writes over the other's moves no more than one that did not", async () => {
+  const after = async (engine?: Engine) => {
+    await dbPut(STORES.branches, BOARD_ID, BOARD);
+    const [tab, other] = [await openBoard(engine), await openBoard()];
+    await other.playLine(["e"]);
+    await tab.playLine(["f"]);
+    const both = (await stored())!;
+    await other.playLine(["g"]);
+    return [both, (await stored())!].map(b => [keysOf(b.nodes), b.main]);
+  };
+  const failed = await after({ traps: ["a b"] });
+  assert.deepEqual(failed, await after()); // the last write is the board, as the tab that wrote it has it
+  assert.deepEqual(failed, [[[...KEPT, "f"].sort(), BOARD.main], [[...KEPT, "e", "g"].sort(), BOARD.main]]);
 });
 
 test("a link's board that the engine failed to read is kept whole, and nothing of the board that it replaces", async () => {
@@ -168,6 +235,9 @@ for (const [where, engine] of [["at the first call", { traps: ["a x y"] }], ["in
     assert.notEqual(game.engineError, "");
     await game.addLine(["a", "z"]);
     assert.deepEqual(await variations(), [["a x", 0], ["a x y", 0], ["b", 1], ["a z", 2]]);
+    await game.promote(["a", "z"]);
+    await game.judge(["a", "z"]);
+    assert.deepEqual(await variations(), [...VARIATIONS.nodes, ["a z", 2, 1]]);
     await game.deleteFrom(["a", "z"]);
     assert.deepEqual(await variations(), VARIATIONS.nodes);
     const again = await openReview();

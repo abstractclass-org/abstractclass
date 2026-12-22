@@ -122,7 +122,9 @@ engine does by itself.
      when the board opens. Only the engine's refusal of a move drops that move and the rest of its line. An engine that
      fails there (a worker that fails or ends, a trap of its module) says nothing of the line. The board then opens with
      the lines that the engine read, and the panel shows the engine's line: "The engine has an error. Load the page
-     again." The line stays for that visit, also after a change of the network.
+     again." The line stays for that visit, also after a change of the network. A kept move whose name the site's own
+     code cannot read is no failure of the engine: it drops, as a refused move does. Else a damaged name would show the
+     engine's line at each visit.
    - **What the browser keeps in that visit** is the kept tree as it was, with the player's new moves after it, and the
      kept main line. So a new load of the page brings the analysis back whole, with the new moves. The board stays open
      because a module that fails at one kept line each time would else lock the player out of the board and its New
@@ -131,6 +133,12 @@ engine does by itself.
      visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
      take moves away that the player does not see. The panel's line tells the player to load the page again, and the
      change can then be made on the whole tree.
+   - **An engine that fails at the same kept line at each visit** holds the whole tree at each visit. The player's new
+     moves are kept, but no deletion reaches the store, and the page has no control that removes that line alone. On a
+     board, New is the way out. A reviewed game has one way out: Delete in the list of games, then a new import of the
+     game. That removes all the variations of the game. A review file of the game has the line too.
+   - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
+     The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in
      its review ([design 07](07-lines-and-variations.md), item 7), on the three sites.
 7. **Share and export the analysis,** as the review's Export menu does:

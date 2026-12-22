@@ -75,12 +75,11 @@ export const failNextGame = (page: Page) => page.evaluate(failFirst, { action: "
  *  space between them), as a board asks for each line of its kept tree when it opens. Once for the tab: a new load of
  *  the page gets the engine's answer, and its `startTrapped` stays false (trapped). */
 export const failLineOnce = (page: Page, line: string) =>
-  page.addInitScript(failFirst, { action: "describe_game", line, once: true });
+  page.addInitScript(failFirst, { action: "describe_game", line });
 /** In the page: fails the first request of `action` to a worker from now on (for a `start`, only a describe of that
- *  start with no moves, and for a `line`, only one of those moves), with the engine's "error" reply. `once`: not where
- *  an earlier page of the tab failed one. `startTrapped` is false until then, and true after. It runs in the page, so
- *  it uses nothing from this module. */
-function failFirst({ action, start, line, once }: { action: string; start?: string; line?: string; once?: boolean }) {
+ *  start with no moves, and for a `line`, only one of those moves, once for the tab), with the engine's "error" reply.
+ *  `startTrapped` is false until then, and true after. It runs in the page, so it uses nothing from this module. */
+function failFirst({ action, start, line }: { action: string; start?: string; line?: string }) {
   const post = Worker.prototype.postMessage;
   let failed = false;
   (window as { startTrapped?: boolean }).startTrapped = false;
@@ -88,10 +87,10 @@ function failFirst({ action, start, line, once }: { action: string; start?: stri
     const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
     const r = m?.request;
     if (failed || r?.action !== action || (start !== undefined && (r.position !== start || r.moves?.length))
-        || (line !== undefined && r.moves?.join(" ") !== line) || (once && sessionStorage.getItem("line-trapped")))
+        || (line !== undefined && (r.moves?.join(" ") !== line || sessionStorage.getItem("line-trapped"))))
       return Reflect.apply(post, this, args);
     failed = true;
-    if (once) sessionStorage.setItem("line-trapped", "1");
+    if (line !== undefined) sessionStorage.setItem("line-trapped", "1");
     (window as { startTrapped?: boolean }).startTrapped = true;
     const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
     setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));

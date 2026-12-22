@@ -40,7 +40,7 @@ import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
          warmCache } from "./cache.ts";
 import { EngineError, Stopped } from "@abstractclass/engine/client.ts";
-import { answered } from "@abstractclass/engine/startCheck.ts";
+import { EngineFailed, answered } from "@abstractclass/engine/startCheck.ts";
 import { nextTask } from "@abstractclass/engine/channel.ts";
 import { Cancelled, type EnginePool } from "@abstractclass/engine/pool.ts";
 
@@ -710,13 +710,15 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Adds a line from the start to the tree: the positions it adds come from the rules. They are searched only when the
    *  player looks at them, so that a line played to show something costs no search. Keeps the game's variations in the
-   *  browser, unless `keep` is false. */
+   *  browser, unless `keep` is false. Throws the engine's refusal of a move as it is (an EngineError), and a failure of
+   *  the engine as an EngineFailed (startCheck.ts, answered). */
   async addLine(line: string[], keep = true) {
     const path = [...line]; // a plain array, to keep in the browser
     let k = path.length;
     while (k > 0 && !this.known(path.slice(0, k))) k--;
     if (k === path.length) return;
-    const { positions } = (await this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k)).reply;
+    const { reply: { positions } } = await answered(
+      () => this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k), refusal => { throw refusal; });
     const next = { ...this.branches };
     for (let j = 1; j < positions.length; j++) {
       const m = path[k + j - 1], p = path.slice(0, k + j);
@@ -850,13 +852,17 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
-   *  that the rules refuse is dropped. A failure of the engine refuses nothing (startCheck.ts, answered): the lines that
-   *  it can read still load, the panel shows the failure (error), and the kept tree stays as it was (unread). */
+   *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
+   *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
+   *  and the kept tree stays as it was (unread). */
   private async addNodes(nodes: KeptNode[], main: string[] = []) {
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped. Then each node takes its order.
     const keys = nodes.map(n => n[0]);
-    const taken = (key: string) => answered(async () => { await this.addLine(key.split(" "), false); return true; }, () => false);
+    const taken = (key: string) => this.addLine(key.split(" "), false).then(() => true, e => {
+      if (e instanceof EngineFailed) throw e;
+      return false;
+    });
     for (const leaf of keys.filter(k => !keys.some(o => o.startsWith(`${k} `)))) {
       try {
         if (await taken(leaf)) continue;

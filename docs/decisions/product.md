@@ -14946,12 +14946,18 @@ abscls-4fbhy, found by abscls-qbvtv's review. `GameAnalysis.addNodes` took every
 refusal of the line. So a trap or a worker that ended dropped kept moves with no word, and the next write put the
 shorter tree over the kept one.
 
-- **Seen before the change:** on the Analysis boards of the three sites, one failed line and one move of the player left
-  the store without the main line. The openings page lost its kept line with no move, because it writes its board as it
-  opens. A review's variations were lost the same way at `start()` (a unit test).
-- **The rule** (design 21, item 6, and design 07, item 7): only an `EngineError` drops a node (`answered` in
-  `packages/engine/src/startCheck.ts`). After another failure, the analysis holds the kept tree as the store had it, and
-  each write is that tree with the nodes that the player added (`mergeBranches`). The panel shows the engine's error.
+- **Seen before the change:** on the Analysis boards of the three sites, one failed line and one move of the player took
+  the main line's end from the store (a main line of one move went whole). The openings page lost a kept move with no
+  move of the player, because it writes its board as it opens. A review's variations were lost the same way at `start()`
+  (a unit test).
+- **The rule** (design 21, item 6, and design 07, item 7): a node drops at the engine's refusal (an `EngineError`), and
+  where the site's own code cannot read its name. Enclosure's engine reads `d10-g10`, and the site's `parseEdge` throws
+  on it. Only a failure of the engine's call holds the tree (`answered` in `packages/engine/src/startCheck.ts`, around
+  `addLine`'s `describe_game`). After one, the analysis holds the kept tree as the store had it, and each write is that
+  tree with the nodes that the player added (`mergeBranches`). The panel shows the engine's error.
+- **A worker that ended** fails each later line at once: 100 kept lines sent it no more requests (a unit test).
+- **Two tabs with one kept board:** the last write is the board, as before. A tab whose engine failed writes the tree of
+  its own load with its own moves, as a tab with no failure does (a unit test).
 - **Two other ways were not taken.** The failure's line in the place of the board would lock the player out of the
   board when the module fails at one line each time. A board that writes nothing would lose the player's next moves at
   the reload, and no text says so.
