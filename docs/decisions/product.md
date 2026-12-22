@@ -14929,8 +14929,9 @@ cannot read.
 - **One function decides.** `loadFailure(e, other)` in `packages/analysis/src/games.ts` gives `engine` for an
   `EngineFailed`, `rejected` for a `NotKept`, and the mark of an error that `refusedGame` or `unreadLink` marked. For
   any other error it gives `other`, the value of the step that failed (`file` when the step gives none). The three
-  sites and their Analysis boards call it, for loads and for imports, and no page tests the error itself. A mark
-  leaves the error and its text as they are, so the pages show the same lines as before.
+  sites call it for the loads that check or keep a game, and for the imports of their Analysis boards. The other imports
+  (each Review tab's paste and Hedge School's import page) still test for `EngineFailed` themselves. A mark leaves the
+  error and its text as they are, so the pages show the same lines as before.
 - **The words of `rejected`** are "the storage did not keep it", in place of "a fault of the storage did not keep it":
   a full store is no fault. Design 17 says it so for `load_failed` and for `import_failed`.
 - **A break in the counts.** From this release a part of `file`, `link` and `rejected` moves to `engine`, and a part of
