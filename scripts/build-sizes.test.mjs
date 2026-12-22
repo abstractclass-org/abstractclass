@@ -57,7 +57,7 @@ const defaultFolder = (yaml, indent) => yaml.match(
   new RegExp(`^${indent}defaults:\n${indent}  run:\n${indent}    working-directory: (\\S+)`, "m"))?.[1];
 
 /** A step's lines without its name, which is free. */
-const keys = step => step.replace("- ", "").split("\n").map(line => line.trim())
+const linesButName = step => step.replace("- ", "").split("\n").map(line => line.trim())
   .filter(line => line && !line.startsWith("name:"));
 
 // The root has no YAML parser, so the test reads the jobs and the steps by their indent. A job that it cannot read
@@ -74,7 +74,8 @@ test("each job of the Deploy workflow checks the folder that it uploads, in the 
     for (const { i, dir } of uploads) {
       const own = steps[i].match(/^ {8}working-directory: (\S+)/m)?.[1];
       const folder = `${own ?? defaultFolder(job, "    ") ?? defaultFolder(top, "")}/${dir}`;
-      assert.deepEqual(keys(steps[i - 1]), [`run: node scripts/build-sizes.mjs ${folder}`, "working-directory: ."],
+      assert.deepEqual(linesButName(steps[i - 1]),
+                       [`run: node scripts/build-sizes.mjs ${folder}`, "working-directory: ."],
                        `the job ${name} uploads ${folder}: the step before must be the check of its files' sizes`);
     }
   }
