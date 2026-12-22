@@ -282,7 +282,7 @@ test.describe("Mistak's review file, as a pasted record", () => {
 
   test.describe("a fault of the store", () => {
     lookLikeAVisitor();
-    test("a review file: the fault as before, then its review opens with its labels and the fault's line, in this tab",
+    test("a review file: the fault as before, then its review opens with its results and the fault's line, in this tab",
          async ({ page, context }) => {
       const sent = await answerPostHog(context);
       await keepBeacons(context);
@@ -290,7 +290,8 @@ test.describe("Mistak's review file, as a pasted record", () => {
       await page.goto(atMistak("/review"));
       await loadReviewFile(page, MISTAK_REVIEW);
       await expectFaultReview(page);
-      await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
+      // The file's results, from the tab
+      await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
       await expectReported(page, sent, "load_failed", "rejected");
     });
   });

@@ -7,9 +7,10 @@
 // reports the fault as it always did (the same event, import_failed or load_failed, once, and no store_refused, which
 // counts refusals alone), then the review opens with the fault's line (expectFaultReview). A value that the browser
 // cannot copy (uncopyableWrites) keeps nothing, not even in the tab: the Review tab stays, with why and the line that
-// helps, and the console shows one error. A refusal sends store_refused (the control). After the Review tab's paste, a load of the page loses the tab's memory: the page says
-// that this browser has no game, then gives the next step, a paragraph with a link to the Review tab (not-kept.ts,
-// expectMissingGame). These cases run on check:all's build of Mistak, which has a made-up PostHog key (posthog.ts).
+// helps, and the console shows one error. A refusal sends store_refused (the control). After the Review tab's paste, a
+// load of the page loses the tab's memory: the page says that this browser has no game, then gives the next step, a
+// paragraph with a link to the Review tab (not-kept.ts, expectMissingGame). These cases run on check:all's build of
+// Mistak, which has a made-up PostHog key (posthog.ts).
 // The review file's cases are in mistak-review-file.spec.ts. A review that a partner kept (`#from=`,
 // PartnerArrival.svelte) cannot reach the keep: Mistak has no partner site, so the page refuses the link before it asks
 // for the review. Only a local build with VITE_PARTNER_TEST=1 takes a partner's page, and the suite does not run on it.
@@ -17,7 +18,8 @@
 // tests/mistak-keep-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectMissingGame, expectReported,
-         expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, missingText, uncopyableWrites } from "./not-kept.ts";
+         expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, missingText,
+         uncopyableWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";

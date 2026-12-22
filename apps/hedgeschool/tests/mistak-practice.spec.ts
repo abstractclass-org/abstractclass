@@ -380,8 +380,8 @@ test.describe("a fault of the store", () => {
   });
 });
 
-test("a fault of the store: the card after New game says it, the next game's review runs in this tab, and Abort after a "
-     + "load says it again", async ({ page }) => {
+test("a fault of the store: the card after New game says it, the next game's review runs in this tab, and Abort after "
+     + "a load says it again", async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
