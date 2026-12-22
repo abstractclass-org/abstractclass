@@ -11,9 +11,9 @@
 // The review shows a game of HedgeFund against itself, reviewed (tests/fixtures/hedgefund-review.json, made by
 // scripts/test-fixture.mjs), in each display, then while the engine's network loads, the Review tab with that game
 // kept, and Practice a game in progress from it. A second review case shows that game at its end with the gauge in
-// place of the win bar. The import page shows the choice for a userscript's game, with the
-// notice to update the userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on
-// Cyanotype (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). One sweeps Cyanotype's home page, and one its Notices
+// place of the win bar. The import page shows the choice for a userscript's game, with the notice to update the
+// userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on Cyanotype
+// (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). One sweeps Cyanotype's home page, and one its Notices
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
@@ -984,19 +984,20 @@ test("layout of a review", async ({ page }) => {
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 
-// The review with the gauge (the win chance as a vertical bar beside the board, the display's `win`), at the game's
-// end, where the players' cards hold the game's widest numbers, points in thousands. With the gauge, the cards' numbers
-// go into a column where the row is narrower than 2.5rem + 37.6ch, not the bar's 8.5rem + 37.6ch (PlayerCard.svelte),
-// so the card rule of problems() meets other widths here (abscls-lj8qu). The widths are in ch, the width of the digit
-// "0" in the row's font, so the case covers the fonts that draw the page in CI: Segoe UI on Windows and DejaVu Sans on
-// Linux. A third font, such as macOS's SF Pro or Android's Roboto, is not measured. The engine is off: the cards show
-// the review file's results.
+// The review with the gauge, at the game's end. The gauge shows the win chance as a vertical bar beside the board (the
+// display's `win`). At the game's end, the players' cards hold the game's widest numbers: points in thousands and the
+// area. The row's width where the cards' numbers go into a column is smaller with the gauge than with the bar
+// (PlayerCard.svelte), so here the card rule of problems() meets other widths (abscls-lj8qu). The widths are in ch,
+// the width of the digit "0" in the row's font, and the numbers grow with the same font. So the case covers only the
+// fonts that draw the page in CI: Segoe UI on Windows and DejaVu Sans on Linux. It does not measure a third font, such
+// as macOS's SF Pro or Android's Roboto. The engine is off: the cards show the review file's results.
 test("layout of a review with the gauge, at the game's end", async ({ page }) => {
   await openReviewFile(page, FIXTURE, { engine: { on: false }, display: { win: "gauge" } });
   await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
   await page.keyboard.press("End");
   await expect(page.getByText(/^Game over/).first()).toBeVisible();
-  await expect(page.locator("[data-player-card]").filter({ hasText: /\d,\d{3}\s*points/ }).first()).toBeVisible();
+  const cards = page.locator("[data-player-card]");
+  await expect(cards.filter({ hasText: /\d,\d{3}\s*points/ }).filter({ hasText: /\d\s*area/ }).first()).toBeVisible();
   expect(await sweep(page, "/review with the gauge, at the game's end")).toBe("");
 });
 
