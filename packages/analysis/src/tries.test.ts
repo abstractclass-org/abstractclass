@@ -439,13 +439,17 @@ test("a first look by turn is none by edge: one line can be a try of two moments
   await slice(t.searches[0], 288, BAD, 12);
   assert.equal(t.step, "deeper");
   t.back();
-  const [edge] = momentsOf(review(twos, t.game.data({ blue: "Blue", red: "Red" })!, "lead", LABEL_VISITS), "edge", 1);
+  const [[turn], [edge]] = (["turn", "edge"] as const).map(unit =>
+    momentsOf(review(twos, t.game.data({ blue: "Blue", red: "Red" })!, "lead", LABEL_VISITS), unit, 1));
   assert.deepEqual([edge.start, edge.moves], [2, ["c"]]);
   t.game.openMoment(edge);
   const heard: string[] = [];
   void t.game.playTry(["a", "b", "d"], e => heard.push(e.type === "judged" ? "judged" : e.type === "engine" ? e.now : e.type));
   await turns();
   assert.deepEqual([heard, t.game.trySeconds(["a", "b", "d"])], [["play", "waiting", "running"], 0]);
+  t.game.openMoment(turn); // back by turn, that moment's own look and seconds are still there
+  await t.play("a b d");
+  assert.deepEqual([t.step, t.game.trySeconds(["a", "b", "d"])], ["deeper", 12]);
 });
 
 test("another line of the same moment replaces the try, and a shorter one takes a move back", async () => {

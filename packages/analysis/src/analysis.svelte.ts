@@ -227,10 +227,10 @@ export class GameAnalysis<G extends GameTypes> {
   // `branches` lacks them, and no write, link or export of the tree takes them. The screen has them from shownBranches.
   // Their analysis is outside the tree (outside), where it stays readable once they are gone.
   private tryNodes = $state.raw<Record<string, BranchNode<G>>>({});
-  // For each whole try of the visit, by path key: the seconds that its searches have run, by the worker's clock, and
+  // For each whole try of the visit (looksKey): the seconds that its searches have run, by the worker's clock, and
   // whether the first look at it has been taken. A search that stops goes on from them, and so does the same turn tried
-  // again. One line can be a try by turn and by edge, of two moments: `unit` keeps the looks of the one from the other.
-  private tried = $state.raw<Record<string, { unit: Moment<G>["unit"]; seconds: number; looked: boolean }>>({});
+  // again.
+  private tried = $state.raw<Record<string, { seconds: number; looked: boolean }>>({});
   private stopTrySearch: (() => void) | null = null;
   private tryGeneration = 0; // another try, its end or a stop makes the earlier search stale
   private tryCalls = 0; // another move of a try (playTry), or its end, makes a move that waits for the rules stale
@@ -1263,10 +1263,10 @@ export class GameAnalysis<G extends GameTypes> {
     if (call !== this.tryCalls || !after) return;
     this.stopTry();
     this.leaveTry(line);
-    const { unit } = this.moment, whole = turnDone(this.moment, after), earlier = this.outside[key];
+    const looks = this.looksKey(line), whole = turnDone(this.moment, after), earlier = this.outside[key];
     if (earlier) this.keep(line, earlier); // found when the same turn was tried before, or for a Great
     this.trying = { path: line, whole, tell };
-    if (whole && this.tried[key]?.unit !== unit) this.tried = { ...this.tried, [key]: { unit, seconds: 0, looked: false } };
+    if (whole && !this.tried[looks]) this.tried = { ...this.tried, [looks]: { seconds: 0, looked: false } };
     tell({ type: "play", after });
     await this.askTry();
   }
@@ -1281,7 +1281,11 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** The seconds that the searches of the try at `path` have run, by the worker's clock, for the card's progress bar. */
-  trySeconds(path: string[]): number { return this.tried[pathKey(path)]?.seconds ?? 0; }
+  trySeconds(path: string[]): number { return this.tried[this.looksKey(path)]?.seconds ?? 0; }
+
+  /** The key of the looks at the open moment's try at `path` (tried). One line can be a try by turn and by edge, of two
+   *  moments: the unit keeps their looks apart. */
+  private looksKey(path: string[]) { return `${this.moment?.unit} ${pathKey(path)}`; }
 
   /** The engine's error that ended the search of the try at `path`, or "". It is there before the try hears `waiting` for
    *  it, and it goes when the search is asked for again. Another search's failure is never in it, though the panel shows
@@ -1294,12 +1298,12 @@ export class GameAnalysis<G extends GameTypes> {
   private async askTry() {
     const t = this.trying;
     if (!t?.whole || t.searched === this.tryGeneration) return;
-    const { path, tell } = t, key = pathKey(path);
+    const { path, tell } = t, key = pathKey(path), looks = this.looksKey(path);
     const generation = this.stopTry(), current = () => generation === this.tryGeneration;
     if (this.judgeTried()) return;
     this.markFailed(key, null); // an earlier search's failure is not this one's
     tell({ type: "engine", now: this.paused ? "off" : "waiting" });
-    if (this.tried[key].looked) tell({ type: "judged", verdict: "deeper" }); // for the same turn tried again
+    if (this.tried[looks].looked) tell({ type: "judged", verdict: "deeper" }); // for the same turn tried again
     await this.askBook(key);
     if (!current() || this.judgeTried() || !this.engineReady || this.stalePool) return;
     if (!this.paused) t.searched = generation; // the engine off: the store alone is read
@@ -1309,12 +1313,12 @@ export class GameAnalysis<G extends GameTypes> {
         sliced: true, wanted: current,
         onrun: stop => {
           this.stopTrySearch = stop;
-          before = this.tried[key].seconds;
+          before = this.tried[looks].seconds;
           tell({ type: "engine", now: "running" });
         },
         clock: (ms, ended) => {
-          const had = this.tried[key], seconds = Math.max(had.seconds, before! + ms / 1000);
-          this.tried = { ...this.tried, [key]: { ...had, seconds } }; // a stopped search's last slice counts too
+          const had = this.tried[looks], seconds = Math.max(had.seconds, before! + ms / 1000);
+          this.tried = { ...this.tried, [looks]: { ...had, seconds } }; // a stopped search's last slice counts too
           if (!current()) return;
           this.afterBatch(() => { if (current()) this.judgeTried(ended); });
           // A look that is due comes without the batch's timer, which runs late in a hidden tab
@@ -1334,14 +1338,14 @@ export class GameAnalysis<G extends GameTypes> {
   private judgeTried(ended = false): boolean {
     const t = this.trying, moment = this.moment, after = t && this.positionAt(t.path);
     if (!t || !moment || !after) return true; // no try waits: each end of one clears `trying`
-    const { path, tell } = t, key = pathKey(path), had = this.tried[key];
+    const { path, tell } = t, looks = this.looksKey(path), had = this.tried[looks];
     const moves = path.slice(moment.start).map((_, k) => this.moveInto(path.slice(0, moment.start + k + 1))!.edge as G["move"]);
     const middle = moves.length > 1 ? this.valuesAt(path.slice(0, -1)) : undefined;
     const verdict = judgeTry(this.game, moment, { moves, after, middle }, this.labelVisits,
                              { result: this.valuesAt(path), seconds: had.seconds, ended }, had.looked);
     if (!verdict) return false;
     if (verdict === "deeper") {
-      this.tried = { ...this.tried, [key]: { ...had, looked: true } };
+      this.tried = { ...this.tried, [looks]: { ...had, looked: true } };
       tell({ type: "judged", verdict });
       return false;
     }
