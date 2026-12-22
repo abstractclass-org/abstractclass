@@ -139,6 +139,7 @@ export class GpuControl {
       return;
     }
     if (p.hasGpu) { this.inUse(adapter, test); return; }
+    if (this.starting) { this.status = { state: "loading" }; return; } // the GPU that loads now: its start goes on
     const start = () => { p.onBacklog = null; void this.start(testFor, mode === "auto" && !test); };
     if (p.backlogged) start();
     else { p.onBacklog = start; this.status = { state: "waiting" }; }
@@ -150,8 +151,9 @@ export class GpuControl {
                                                                  : { state: "on", adapter, test };
   }
 
+  /** Starts the GPU worker. `testing`: Auto's first-use test runs once the GPU has loaded. It also runs when the setting
+   *  turned to Auto during the load and no test is stored. */
   private async start(testFor: GpuTestFor, testing: boolean) {
-    if (this.starting) return;
     this.starting = true;
     this.status = { state: "loading" };
     const gpu = new GpuEngines();
@@ -171,10 +173,15 @@ export class GpuControl {
       this.fail(new Error(`the GPU module searches as ${gpu.version?.search}, the workers as ${this.pool.search}`));
       return;
     }
+    const adapter = testFor.adapter, stored = loadGpuTest(testFor);
+    if (this.mode === "auto" && stored && !gpuFaster(stored)) { // On turned to Auto meanwhile (apply)
+      gpu.terminate();
+      this.status = { state: "slower", adapter, test: stored };
+      return;
+    }
     this.pool.addGpu(gpu);
     this.measuring = null; // the test of an earlier GPU ended when that GPU left the pool
-    const adapter = testFor.adapter;
-    if (!testing) { this.status = { state: "on", adapter, test: loadGpuTest(testFor) }; return; }
+    if (!testing && (this.mode === "on" || stored)) { this.status = { state: "on", adapter, test: stored }; return; }
     // The line says whether the test measures now or waits for searches. The pool tells it at once, then at each change,
     // until the test ends or the GPU leaves the pool.
     const speed = await this.pool.measureGpu(TEST_SECONDS, measuring => {

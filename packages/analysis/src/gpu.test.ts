@@ -2,7 +2,8 @@
 // fake search engines and a fake GPU worker: no GPU runs. While a search that the test needs runs, the line says that
 // the test measures the GPU's speed. While none runs, the test waits, and the line says that it continues with the next
 // searches. The line follows the test to its end. Once the GPU has left the pool, or the control has ended, the test's
-// searches change the line no more. Under On the test goes on, and the line does not show it. Run: npm test.
+// searches change the line no more. Under On the test goes on, and the line does not show it. A change between Auto and
+// On while the GPU loads keeps the one load. Run: npm test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -30,12 +31,13 @@ const { EngineError } = await import("@abstractclass/engine/channel.ts");
 const { EngineWorker } = await import("@abstractclass/engine/client.ts");
 const { EnginePool } = await import("@abstractclass/engine/pool.ts");
 const { GpuEngines } = await import("@abstractclass/engine/gpuClient.ts");
-const { GpuControl, gpuStatusText } = await import("./gpu.svelte.ts");
+const { GpuControl, gpuStatusText, saveGpuTest } = await import("./gpu.svelte.ts");
 
 const MEASURING = "In use. Testing its speed against a worker…";
 const WAITING = "In use. The speed test continues with the next searches.";
 const ON = "In use, test gpu.";
 const TESTED = "In use, test gpu: 3 times a worker's speed.";
+const LOADING = "Loading the GPU's files…";
 const MANIFEST = { artifacts: [{ kind: "gpu-module", id: "gpu-module" }] } as unknown as Manifest;
 
 /** The searches that run, oldest first: `end(ms)` ends one with `ms` of search time and a visit each 10 ms, `fail` with
@@ -45,21 +47,23 @@ const engine = (kind: "cpu" | "gpu") => ({ kind, terminate() {}, analyse: () => 
   done: new Promise((resolve, fail) => runs.push({ kind, fail, end: ms => resolve({ ms, reply: { rootInfo: { visits: ms / 10 } } }) })) }) });
 
 // The GPU worker starts once `loaded` resolves (at once, unless a test holds it), with one engine, in the workers'
-// search.
-let loaded = Promise.resolve();
+// search. `starts` counts the GPU workers that a test starts, `ends` those that end.
+let loaded = Promise.resolve(), starts = 0, ends = 0;
 mock.method(GpuEngines.prototype, "start", async function (this: InstanceType<typeof GpuEngines>) {
+  starts++;
   await loaded;
   this.slots.push(engine("gpu") as never);
   this.version = { search: "the search" } as never;
 });
 mock.method(GpuEngines.prototype, "evaluations", async () => 0);
-mock.method(GpuEngines.prototype, "terminate", () => {});
+mock.method(GpuEngines.prototype, "terminate", () => { ends++; });
 
 const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => setImmediate(r)); };
 
 /** A pool of two CPU workers, Auto's control of its GPU, and the test's clock. */
 function setup() {
   runs.length = 0;
+  starts = ends = 0;
   stored.clear();
   const pool = new EnginePool(0, new EngineWorker());
   pool.search = "the search";
@@ -273,20 +277,92 @@ for (const measuring of [true, false]) {
   });
 }
 
-test("Auto to On while the GPU loads: the line goes from the loading to On, and the test runs", async () => {
-  const t = setup();
+/** The GPU loads, started under `mode`: with a backlog (a search still waits), or without one (the workers took it).
+ *  `load` ends the load. */
+async function beginLoad(t: ReturnType<typeof setup>, mode: "auto" | "on", backlog: boolean) {
   let load = () => {};
   loaded = new Promise(r => { load = r; });
+  await t.control.apply(mode);
+  await t.search(3);
+  if (!backlog) await t.end(1);
+  assert.equal(t.pool.backlogged, backlog);
+  assert.equal(t.line(), LOADING);
+  return { load: async () => { load(); await settle(); } };
+}
+
+for (const backlog of [true, false]) {
+  const pool = backlog ? "with a backlog" : "with no backlog";
+
+  for (const [from, to] of [["auto", "on"], ["on", "auto"]] as const) {
+    test(`${from} to ${to} while the GPU loads, ${pool}: one load, its line stays, and the test runs`, async () => {
+      const t = setup();
+      try {
+        const { load } = await beginLoad(t, from, backlog);
+        await t.control.apply(to);
+        assert.equal(t.line(), LOADING);
+        await load();
+        await t.search(6); // more than the workers and the GPU take: a backlog
+        assert.equal(t.line(), to === "on" ? ON : MEASURING);
+        await finish(t);
+        assert.equal(t.line(), TESTED);
+        assert.deepEqual(t.tracked, ["gpu_test"]);
+        assert.equal(stored.size, 1);
+        assert.deepEqual({ starts, ends }, { starts: 1, ends: 0 });
+      } finally {
+        loaded = Promise.resolve();
+        t.done();
+      }
+    });
+  }
+
+  test(`Off while the GPU loads, ${pool}: the GPU ends once it has loaded, and no other starts`, async () => {
+    const t = setup();
+    try {
+      const { load } = await beginLoad(t, "auto", backlog);
+      await t.control.apply("off");
+      assert.equal(t.line(), "");
+      await load();
+      await t.search(6);
+      assert.equal(t.line(), "");
+      assert.equal(t.pool.hasGpu, false);
+      assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+    } finally {
+      loaded = Promise.resolve();
+      t.done();
+    }
+  });
+
+  test(`Off and back to Auto while the GPU loads, ${pool}: the line shows the load again, and it is the one load`,
+       async () => {
+    const t = setup();
+    try {
+      const { load } = await beginLoad(t, "auto", backlog);
+      await t.control.apply("off");
+      await t.control.apply("auto");
+      assert.equal(t.line(), LOADING);
+      await load();
+      await t.search(6);
+      assert.equal(t.line(), MEASURING);
+      assert.deepEqual({ starts, ends }, { starts: 1, ends: 0 });
+    } finally {
+      loaded = Promise.resolve();
+      t.done();
+    }
+  });
+}
+
+test("On to Auto while a GPU loads that an earlier test found slower: it ends once it has loaded", async () => {
+  const t = setup();
   try {
+    saveGpuTest({ network: "net", adapter: "test gpu", module: "gpu-module" }, { gpu: 5, cpu: 10, at: "" });
+    const { load } = await beginLoad(t, "on", true);
     await t.control.apply("auto");
-    await t.search(3);
-    await t.control.apply("on");
-    assert.equal(t.line(), "Loading the GPU's files…");
-    load();
-    await settle();
-    assert.equal(t.line(), ON);
-    await finish(t);
-    assert.equal(t.line(), TESTED);
+    const slower = "Off: test gpu is slower than a worker (0.5 times its speed).";
+    assert.equal(t.line(), slower);
+    await load();
+    assert.equal(t.line(), slower);
+    assert.equal(t.pool.hasGpu, false);
+    assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
   } finally {
     loaded = Promise.resolve();
     t.done();
