@@ -9,8 +9,8 @@ import { fileInput } from "./review-file.ts";
 
 /** Keeps `board` as this browser's Analysis board, as the page keeps it (@abstractclass/storage/db.ts). It writes from
  *  a static file of the site's origin (`origin`, else the tests' base URL: Hedge School's), where none of the site's
- *  code opens the database meanwhile. */
-export async function keepBoard(page: Page, board: KeptBoard, origin?: string) {
+ *  code opens the database meanwhile. `id`: another board's, such as the openings page's. */
+export async function keepBoard(page: Page, board: KeptBoard, origin?: string, id: string = BOARD_ID) {
   await page.goto(origin ? new URL("/robots.txt", origin).href : "/robots.txt");
   await page.evaluate(([name, stores, store, id, board]) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(name);
@@ -22,8 +22,19 @@ export async function keepBoard(page: Page, board: KeptBoard, origin?: string) {
       tx.oncomplete = () => { open.result.close(); resolve(); };
       tx.onerror = tx.onabort = () => reject(tx.error);
     };
-  }), [NAME, Object.values(STORES), STORES.branches, BOARD_ID, board] as const);
+  }), [NAME, Object.values(STORES), STORES.branches, id, board] as const);
 }
+/** The board that this browser keeps under `id`, read from the store on the site's page on screen. */
+export const storedBoard = (page: Page, id: string = BOARD_ID) => page.evaluate(([name, store, id]) =>
+  new Promise<KeptBoard | undefined>((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction(store).objectStore(store).get(id);
+      get.onsuccess = () => { open.result.close(); resolve(get.result); };
+      get.onerror = () => reject(get.error);
+    };
+  }), [NAME, STORES.branches, id] as const);
 /** Loads an analysis file of `board`, with no results, on the board's page. `format`: the site's file format (its
  *  analysisFile.ts). */
 export async function loadAnalysisFile(page: Page, board: KeptBoard, format = "hedge-school-analysis") {
@@ -46,7 +57,8 @@ export const boardMoves = (page: Page) => page.locator("button.mv[data-path]");
  *  request, and then has `startTrapped` (trapped). */
 export const failFirstDescribe = (page: Page, start: string) =>
   page.addInitScript(failFirst, { action: "describe", start });
-/** Whether the page on screen failed the request of its last trap (failFirstDescribe, failFirstGame, failNextGame). */
+/** Whether the page on screen failed the request of its last trap (failFirstDescribe, failFirstGame, failNextGame,
+ *  failLineOnce). */
 export const trapped = (page: Page) =>
   page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);
 /** Fails the page's first request to describe a game (describe_game), as failFirstDescribe fails a start's describe:
@@ -59,19 +71,27 @@ export const failFirstGame = (on: Page | BrowserContext) => on.addInitScript(fai
  *  board describes its own game as it opens (failFirstGame would fail that one). `startTrapped` starts again, so that
  *  trapped tells of this trap, not of an earlier one. */
 export const failNextGame = (page: Page) => page.evaluate(failFirst, { action: "describe_game" });
+/** Fails the tab's first request to describe the moves `line` (describe_game, the moves in the engine's form with a
+ *  space between them), as a board asks for each line of its kept tree when it opens. Once for the tab: a new load of
+ *  the page gets the engine's answer, and its `startTrapped` stays false (trapped). */
+export const failLineOnce = (page: Page, line: string) =>
+  page.addInitScript(failFirst, { action: "describe_game", line, once: true });
 /** In the page: fails the first request of `action` to a worker from now on (for a `start`, only a describe of that
- *  start with no moves), with the engine's "error" reply. `startTrapped` is false until then, and true after. It runs
- *  in the page, so it uses nothing from this module. */
-function failFirst({ action, start }: { action: string; start?: string }) {
+ *  start with no moves, and for a `line`, only one of those moves), with the engine's "error" reply. `once`: not where
+ *  an earlier page of the tab failed one. `startTrapped` is false until then, and true after. It runs in the page, so
+ *  it uses nothing from this module. */
+function failFirst({ action, start, line, once }: { action: string; start?: string; line?: string; once?: boolean }) {
   const post = Worker.prototype.postMessage;
   let failed = false;
   (window as { startTrapped?: boolean }).startTrapped = false;
   Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
     const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
     const r = m?.request;
-    if (failed || r?.action !== action || (start !== undefined && (r.position !== start || r.moves?.length)))
+    if (failed || r?.action !== action || (start !== undefined && (r.position !== start || r.moves?.length))
+        || (line !== undefined && r.moves?.join(" ") !== line) || (once && sessionStorage.getItem("line-trapped")))
       return Reflect.apply(post, this, args);
     failed = true;
+    if (once) sessionStorage.setItem("line-trapped", "1");
     (window as { startTrapped?: boolean }).startTrapped = true;
     const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
     setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));

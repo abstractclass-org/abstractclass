@@ -118,6 +118,21 @@ engine does by itself.
    player leaves, as the review's variations stay. A link or a record brought in replaces it. The page asks first when
    the board has moves ("Replace your analysis?", `packages/review/src/ReplaceAnalysis.svelte`, which Cyanotype's
    board uses too).
+   - **An engine that fails while the kept lines load takes none of them away.** The engine's rules read each kept line
+     when the board opens. Only the engine's refusal of a move drops that move and the rest of its line. An engine that
+     fails there (a worker that fails or ends, a trap of its module) says nothing of the line. The board then opens with
+     the lines that the engine read, and the panel shows the engine's line: "The engine has an error. Load the page
+     again." The line stays for that visit, also after a change of the network.
+   - **What the browser keeps in that visit** is the kept tree as it was, with the player's new moves after it, and the
+     kept main line. So a new load of the page brings the analysis back whole, with the new moves. The board stays open
+     because a module that fails at one kept line each time would else lock the player out of the board and its New
+     menu. A new board, a link, a record or a file that the player opens replaces the kept board whole, as always.
+   - **A deletion, a promotion, "Make main line" and "Evaluate quality" of a kept move** show on the screen in that
+     visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
+     take moves away that the player does not see. The panel's line tells the player to load the page again, and the
+     change can then be made on the whole tree.
+   - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in
+     its review ([design 07](07-lines-and-variations.md), item 7), on the three sites.
 7. **Share and export the analysis,** as the review's Export menu does:
    - **The link:** the main line, the variations, the moves evaluated, and the position on screen, packed as a
      review's shared link packs them (design 13). It holds no engine results: the recipient's browser searches what it
@@ -295,8 +310,10 @@ engine does by itself.
 - `src/routes/analysis/+page.svelte`: the board, its store and its ways in. `packages/analysis/src/session.svelte.ts`:
   its engine, the review's (`EngineSession`). `packages/review/src/ReviewView.svelte`: the view, in its board form
   (`BoardForm`). `packages/analysis/src/analysis.svelte.ts`: the board form of the analysis (`setMain`, `playLine`,
-  `judgedMain`, `keptBoard`). `src/lib/game/board.ts`: the link and a record's line. `src/lib/game/analysisFile.ts`: the
-  analysis file. Their frames are shared with Cyanotype: `packages/analysis/src/boardLink.ts` (the link) and
+  `judgedMain`, `keptBoard`), and the kept lines that the engine did not read (`addNodes`, `nodesToKeep`, with tests in
+  `keptLoad.test.ts` and `tests/kept-lines-failure.spec.ts`). `src/lib/game/board.ts`: the link and a record's line.
+  `src/lib/game/analysisFile.ts`: the analysis file. Their frames are shared with Cyanotype:
+  `packages/analysis/src/boardLink.ts` (the link) and
   `packages/analysis/src/files.ts` (the file, its network: `fileNetwork`, `boardNetwork`, `networkQuestion`, and the
   address's `withNetwork` and `addressNetwork`). The board's own network: `withBoardNetwork` in
   `packages/analysis/src/settings.ts`, `keptShipped` in `packages/analysis/src/kept.ts`, `setBoardNetwork` in

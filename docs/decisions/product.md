@@ -14939,3 +14939,22 @@ cannot read.
 - **Checked:** `tests/load-failure.spec.ts` on the three sites, `tests/cyanotype-start-failure.spec.ts` and
   `tests/mistak-start-failure.spec.ts` for the two boards, and the unit tests of `packages/analysis` and
   `packages/import`.
+
+### An engine failure while the kept lines load takes none of them away (2026-12-23)
+
+abscls-4fbhy, found by abscls-qbvtv's review. `GameAnalysis.addNodes` took every error of the engine's rules as a
+refusal of the line. So a trap or a worker that ended dropped kept moves with no word, and the next write put the
+shorter tree over the kept one.
+
+- **Seen before the change:** on the Analysis boards of the three sites, one failed line and one move of the player left
+  the store without the main line. The openings page lost its kept line with no move, because it writes its board as it
+  opens. A review's variations were lost the same way at `start()` (a unit test).
+- **The rule** (design 21, item 6, and design 07, item 7): only an `EngineError` drops a node (`answered` in
+  `packages/engine/src/startCheck.ts`). After another failure, the analysis holds the kept tree as the store had it, and
+  each write is that tree with the nodes that the player added (`mergeBranches`). The panel shows the engine's error.
+- **Two other ways were not taken.** The failure's line in the place of the board would lock the player out of the
+  board when the module fails at one line each time. A board that writes nothing would lose the player's next moves at
+  the reload, and no text says so.
+- **Checked:** `packages/analysis/src/keptLoad.test.ts` (a failure at the first call, in the middle of a line and at the
+  last leaf, for a board and for a review, a second failure, each other change of the tree, a new board, a link's board
+  and a deleted game), and `tests/kept-lines-failure.spec.ts` on the three sites and the openings page.

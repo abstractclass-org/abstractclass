@@ -127,7 +127,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      turn number, or a small gap in the line, keeps the turns apart.
 7. **A game's variations are kept in this browser** (Lichess's way), under the game's id, each node with its place
    among the variations from its parent, and come back when the game is opened again. A variation's analyses are in the
-   analysis cache, which is keyed by the moves.
+   analysis cache, which is keyed by the moves. Only the engine's refusal of a move drops a kept variation. When the
+   engine fails while the variations load, the review opens with the ones that it read, and the panel shows the engine's
+   error. The browser keeps the others as they were, with the player's new moves after them
+   ([design 21](21-analysis.md), item 6).
 8. **The candidates' ranks are rounded squares,** on the board, in the table and before the listed line, and the
    line's numbers are circles (Go's numbered stones), so a rank is never read as a line's number. The threat's numbers
    are warning triangles (design 31), so that the threat never reads as an engine's line. No other mark of the board

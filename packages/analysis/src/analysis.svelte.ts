@@ -29,7 +29,7 @@
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { BOARD_ID, branchNodes, keptNode, type KeptNode, type KeptBoard, type KeptBranches } from "./kept.ts";
+import { BOARD_ID, branchNodes, keptNode, mergeBranches, type KeptNode, type KeptBoard, type KeptBranches } from "./kept.ts";
 import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
@@ -40,6 +40,7 @@ import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
          warmCache } from "./cache.ts";
 import { EngineError, Stopped } from "@abstractclass/engine/client.ts";
+import { answered } from "@abstractclass/engine/startCheck.ts";
 import { nextTask } from "@abstractclass/engine/channel.ts";
 import { Cancelled, type EnginePool } from "@abstractclass/engine/pool.ts";
 
@@ -131,7 +132,9 @@ export class GameAnalysis<G extends GameTypes> {
   // The positions whose search stopped at the time limit, by path key: the visits and the limit then. Such a position is
   // not searched again for the same settings.
   timed = $state.raw<Record<string, string>>({});
-  error = $state(""); // why the rules refuse the game (start): the pages show it in the place of the review
+  // Why the rules refuse the game (start): the pages show it in the place of the review. Or, with rulesReady, the
+  // engine's failure while the kept lines loaded (addNodes), which only a new load of the page ends.
+  error = $state("");
   // The rules refused the game (the engine's error reply), and `error` is their reason. Else the engine failed as it
   // read the game (its worker did not start, or it threw): `error` is the code's message, and the pages show their
   // own line (engineLine).
@@ -218,6 +221,10 @@ export class GameAnalysis<G extends GameTypes> {
   private pool: EnginePool;
   // The pool still has the old network: from dropAnalysis until usePool gives the next pool, or keepPool keeps this one
   private stalePool = false;
+  // The kept tree as the store had it, once the engine failed to read a line of it (addNodes): its nodes, and a board's
+  // main line. What the analysis keeps is then this tree with the player's new nodes (nodesToKeep), so that no change
+  // writes a shorter tree over it, and a new load of the page brings it back whole.
+  private unread: { nodes: KeptNode[]; main: string[] } | null = null;
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
   private nextOrder = 0;
@@ -499,8 +506,8 @@ export class GameAnalysis<G extends GameTypes> {
       || (this.awaitsGreat(key) && this.greatNeeds.awaiting.get(key)!.some(hasFailed));
   }
 
-  /** The panel's engine error: the latest failure that still holds (failed). With none, the rules' refusal of the game
-   *  (error), which always holds, or "". */
+  /** The panel's engine error: the latest failure that still holds (failed). With none, the rules' refusal of the game or
+   *  the engine's failure to read its kept lines (error), which always hold, or "". */
   get engineError(): string {
     return [...this.failed.values()].at(-1) ?? this.error;
   }
@@ -832,23 +839,31 @@ export class GameAnalysis<G extends GameTypes> {
       return;
     }
     if (!(await dbGet(STORES.games, this.id))) return;
-    const nodes = Object.entries(this.branches).map(([k, n]) => keptNode(k, n.order, n.judged));
-    await dbPut(STORES.branches, this.id, { version: 2, nodes } satisfies KeptBranches);
+    await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
   }
 
-  /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's. A node that the rules refuse is
-   *  dropped. */
-  private async addNodes(nodes: KeptNode[]) {
+  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (unread), that tree
+   *  as it was, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones (mergeBranches). */
+  private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
+    const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
+    return this.unread ? branchNodes(mergeBranches({ version: 2, nodes: this.unread.nodes }, { version: 2, nodes })) : nodes;
+  }
+
+  /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
+   *  that the rules refuse is dropped. A failure of the engine refuses nothing (startCheck.ts, answered): the lines that
+   *  it can read still load, the panel shows the failure (error), and the kept tree stays as it was (unread). */
+  private async addNodes(nodes: KeptNode[], main: string[] = []) {
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped. Then each node takes its order.
     const keys = nodes.map(n => n[0]);
+    const taken = (key: string) => answered(async () => { await this.addLine(key.split(" "), false); return true; }, () => false);
     for (const leaf of keys.filter(k => !keys.some(o => o.startsWith(`${k} `)))) {
       try {
-        await this.addLine(leaf.split(" "), false);
-      } catch {
-        for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length)) {
-          try { await this.addLine(k.split(" "), false); } catch { break; }
-        }
+        if (await taken(leaf)) continue;
+        for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length)) if (!(await taken(k))) break;
+      } catch (e) {
+        this.error = errorText(e);
+        this.unread = { nodes, main };
       }
     }
     const next = { ...this.branches };
@@ -859,10 +874,10 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Board: the tree kept in the browser, or brought by a link or a record (design 21): its nodes, then its main line.
    *  Call after start(). A node that the rules refuse is dropped, with the rest of its line, and the main line stops
-   *  before it. */
+   *  before it. So does the main line on screen where the engine fails (addNodes): the kept one stays (keptBoard). */
   async loadBoard(kept: KeptBoard) {
     this.boardNetwork = kept.network;
-    await this.addNodes(kept.nodes);
+    await this.addNodes(kept.nodes, kept.main);
     const main: string[] = [];
     for (const m of kept.main) {
       if (!([...main, m].join(" ") in this.branches)) break;
@@ -872,10 +887,10 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: the tree as the browser keeps it: every node, the main line's too, the main line, and the board's own
-   *  network. */
+   *  network. Where the engine failed to read the kept tree (unread), its main line stays the board's. */
   keptBoard(): KeptBoard {
-    const nodes = Object.entries(this.treeNodes()).map(([k, n]) => keptNode(k, n.order, n.judged));
-    return { version: 2, nodes, main: [...this.mainNames], ...(this.startPosition ? { start: this.startPosition } : {}),
+    const main = [...(this.unread?.main ?? this.mainNames)];
+    return { version: 2, nodes: this.nodesToKeep(this.treeNodes()), main, ...(this.startPosition ? { start: this.startPosition } : {}),
              ...(this.komi ? { komi: this.komi } : {}), ...(this.boardNetwork ? { network: this.boardNetwork } : {}) };
   }
 
