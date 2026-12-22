@@ -126,8 +126,10 @@ learn one, and remove a note when it stops being true. The work itself is in bea
      A data URI that the browser refuses leaves Segoe UI with no error, and the measurement is then Windows' again. On
      Hedge School's About page, the name is 166.2 pixels wide in Segoe UI and 190.3 pixels in DejaVu Sans.
 
-  This changes only the measurement. Nothing of it is in the layout test, so `npm run test:layout` and
-  `scripts/site-suite` still use this machine's fonts.
+  This changes only the measurement. To draw a spec's pages in DejaVu Sans, the layout test's too, set
+  `HS_TEST_FONTS` to the folder of the first step instead: `apps/hedgeschool/tests/page-log.ts` then loads the two
+  fonts in each page of a case's own context. Without the variable, `npm run test:layout` and `scripts/site-suite` use
+  this machine's fonts.
 - **A spec in Linux's Chromium:** a font swap does not give all of Linux's text. Linux's Chromium draws some fonts
   at whole-pixel advances: Fira Code (the sites' `font-mono`, the same web font on every system) is 8 pixels a
   character at 14 pixels, and still 8 at 0.9 of that size, where Windows draws 8.4 and 7.56. So a text's width on
