@@ -25,13 +25,13 @@ const analysis = (blueWin: number, lines: string[] = ["x y"], visits = 512): Ana
   candidates: lines.map(line => ({ edge: line.split(" ")[0], visits, blueWin, line: line.split(" ") })),
 });
 
-/** A review of a line from the start: its moves by name ("pass" for a pass), and Blue's win chance at each position.
- *  With `over`, the game ends after the last move, and the last chance gives the scores. */
-function reviewed(moves: string[], wins: number[], over = false) {
+/** A review of a line from the position after `from` moves: its moves by name ("pass" for a pass), and Blue's win chance
+ *  at each position. With `over`, the game ends after the last move, and the last chance gives the scores. */
+function reviewed(moves: string[], wins: number[], over = false, from = 0) {
   const data: ReviewData<Words> = {
     players: { blue: "Blue", red: "Red" }, result: { blue: wins.at(-1)!, red: 0.5 },
-    moves: moves.map((m, i) => ({ player: moverOf(i).player, edge: m === "pass" ? null : m })),
-    positions: wins.map((_, i) => position(i, over && i === moves.length)),
+    moves: moves.map((m, i) => ({ player: moverOf(from + i).player, edge: m === "pass" ? null : m })),
+    positions: wins.map((_, i) => position(from + i, over && i === moves.length)),
     analysis: wins.map(w => analysis(w)),
   };
   return review(twos, data, "lead", LABEL_VISITS);
@@ -115,6 +115,39 @@ test("a turn with a pass is no moment, and by edge the pass is none", () => {
   assert.deepEqual(momentsOf(passed, "edge", BLUE).map(m => m.moves), [["a"]]);
 });
 
+test("by edge, the edge before a pass is judged alone: it stays a moment with a label of its own", () => {
+  const passed = reviewed(["a", "b", "c", "d", "pass"], [0.8, 0.8, 0.8, 0.8, 0.6, 0.4]); // d and the pass lose 0.2 each
+  assert.deepEqual(passed.edges.slice(3).map(e => e.label), ["mistake", "mistake"]);
+  assert.deepEqual(momentsOf(passed, "edge", BLUE).map(m => m.moves), [["d"]]);
+  assert.deepEqual(momentsOf(passed, "turn", BLUE), []);
+});
+
+test("a record that stops in a turn's middle: the try is a whole turn, and so is the engine's best turn", () => {
+  const [open] = momentsOf(reviewed(["a", "b"], [0.2, 0.2, 0.5]), "turn", RED); // Red resigned after the first edge
+  assert.deepEqual([open.moves, open.best], [["b"], ["x", "y"]]);
+  assert.equal(turnDone(open, position(2)), false);
+  const after = position(3);
+  assert.equal(judge("x y", { at: open, after }), "best");
+  assert.equal(judge("v w", { at: open, after, game: keyed({ "x y": "B", "v w": "B" }) }), "best");
+  assert.equal(judge("b q", { at: open, after }), null); // the game's one edge is no whole turn: the search judges the try
+  const [edge] = momentsOf(reviewed(["a", "b"], [0.2, 0.2, 0.5]), "edge", RED);
+  assert.deepEqual(edge.best, ["x"]);
+});
+
+test("a line that starts in a turn's middle: the try there is the one edge that is left", () => {
+  const R = reviewed(["c", "d", "e"], [0.2, 0.5, 0.5, 0.5], false, 2); // from the position between Red's two edges
+  const [rest] = momentsOf(R, "turn", RED);
+  assert.deepEqual([R.turns[0].continued, rest.start, rest.end, rest.moves, rest.best], [true, 0, 1, ["c"], ["x"]]);
+  assert.equal(turnDone(rest, position(3)), true);
+});
+
+test("a turn that ends the game is a moment like any other: its loss comes from the result", () => {
+  const ended = reviewed(["a", "b", "c"], [0.2, 0.2, 0.2, 1], true); // Red's turn gives Blue the game
+  const [last] = momentsOf(ended, "turn", RED), [edge] = momentsOf(ended, "edge", RED);
+  assert.deepEqual([last.moves, last.best, last.loss.toFixed(3)], [["b", "c"], ["x", "y"], "0.800"]);
+  assert.deepEqual([edge.moves, edge.best, edge.loss.toFixed(3)], [["c"], ["x"], "0.800"]);
+});
+
 // --- The verdict -------------------------------------------------------------------------------------------------------
 // Blue's turn 3 (d e) fell from 0.8 to 0.5. The engine's best turn there is x y.
 const line = reviewed(["a", "b", "c", "d", "e"], [0.8, 0.8, 0.8, 0.8, 0.7, 0.5]);
@@ -137,6 +170,9 @@ test("the engine's best turn is accepted with no search, in either order", () =>
   assert.equal(judge("x y"), "best");
   assert.equal(judge("y x"), "best");
   assert.equal(judge("x z"), null); // the best first edge alone is not the best turn
+  assert.equal(judge("x y", { win: 0.6, visits: DEPTH }), "best"); // whatever its position's result
+  const tried = (moves: string[]) => judgeTry(twos, moment, { moves, after: position(5) }, DEPTH); // before any search
+  assert.deepEqual([tried(["x", "y"]), tried(["p", "q"])], [{ kind: "best" }, null]);
 });
 
 test("a turn whose edges are each the first choice of their own search is the engine's best turn", () => {
@@ -190,6 +226,16 @@ test("a search that ends, and a stored result at the review's depth, give the ve
   assert.equal(judge("p q", { win: 0.78, seconds: 2, visits: 300, ended: true }), "accepted 0.020");
   assert.equal(judge("p q", { win: 0.6, visits: 1024 }), "refused 0.200");
   assert.equal(judge("p q", { win: 0.78, visits: 300 }), null); // a shallower stored result waits for the search
+});
+
+test("a result with too few visits for a label gives no verdict, also when its search has ended: the caller searches on", () => {
+  for (const win of [0.78, 0.6]) {
+    for (const looked of [false, true]) {
+      assert.equal(judge("p q", { win, seconds: 31, visits: 255, ended: true, looked }), null);
+      assert.notEqual(judge("p q", { win, seconds: 31, visits: 256, ended: true, looked }), null);
+    }
+  }
+  assert.equal(judge("p q", { seconds: 31, ended: true }), null); // stopped before its first result
 });
 
 test("the opening book's values judge a try at once", () => {
@@ -303,10 +349,10 @@ test("a step takes the events of its buttons, and any other event changes nothin
     refused: { first: "first", second: "waiting", hint: "refused", solution: "solution", skip: "find", leave: "elsewhere" },
     game: { first: "first", second: "waiting", hint: "game", solution: "solution", skip: "find", leave: "elsewhere" },
     first: { first: "first", second: "waiting", back: "find", leave: "elsewhere" },
-    waiting: { ...ENGINE, ...TRIED, back: "find", leave: "elsewhere" },
+    waiting: { ...ENGINE, ...TRIED, deeper: "waiting", back: "find", leave: "elsewhere" },
     evaluating: { ...ENGINE, ...TRIED, deeper: "deeper", back: "find", leave: "elsewhere" },
     deeper: { ...ENGINE, running: "deeper", ...TRIED, back: "find", leave: "elsewhere" },
-    off: { ...ENGINE, ...TRIED, back: "find", leave: "elsewhere", solution: "solution", skip: "find" },
+    off: { ...ENGINE, ...TRIED, deeper: "off", back: "find", leave: "elsewhere", solution: "solution", skip: "find" },
     accepted: { next: "find" }, best: { next: "find" }, solution: { next: "find" },
   } as Record<LearnStep, Record<string, LearnStep>>;
   const EVENTS: Record<string, Event> = {
@@ -362,6 +408,11 @@ test("the first look comes once for a try, also when the engine stops and starts
   const looked = REACHED.deeper;
   assert.equal(looked.looked, true);
   assert.equal(run(looked, engine("off"), engine("waiting"), engine("running")).step, "deeper");
+  // The look's answer can come once the search has stopped: the look is taken, and the card keeps its state
+  for (const now of ["off", "waiting"] as const) {
+    const stopped = run(REACHED.evaluating, engine(now), judged("deeper"));
+    assert.deepEqual([stopped.step, stopped.looked, run(stopped, engine("running")).step], [now, true, "deeper"]);
+  }
   const other = run(looked, back, first, second, engine("running")); // another try has a first look of its own
   assert.deepEqual([other.step, other.looked], ["evaluating", false]);
   assert.equal(run(looked, judged(refused), first, second, engine("running")).step, "evaluating");

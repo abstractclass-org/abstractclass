@@ -22,13 +22,14 @@ export interface Moment<G extends GameTypes> {
   moves: G["move"][]; // the game's turn, in its order
   label: Label;
   loss: number; // the win chance that the game's turn lost
-  best: G["move"][] | undefined; // the engine's best turn. One move where the engine's line holds no more
+  best: G["move"][] | undefined; // the engine's best turn, whole. One move where the engine's line holds no more
   position: G["position"]; // the position at `start`, and its analysis: the value that every try is judged against
   analysis: Analysis<G["move"]>;
 }
 
 /** The moments of the side `player`, in the game's order: its turns (or edges) with the label Mistake or Blunder. A turn
- *  with a pass is none: the clock ran out, so the player did not choose it. By edge, that is the pass alone. */
+ *  with a pass is none: the clock ran out, so the player did not choose it. By edge, that is the pass alone: the player
+ *  chose the turn's other edge, and its label judges it alone. */
 export function momentsOf<G extends GameTypes>(R: Review<G>, unit: Unit, player: Player): Moment<G>[] {
   const items = unit === "turn" ? R.turns
     : R.edges.map(e => ({ ...e, edges: [e], start: e.index, end: e.index + 1, best: e.best && [e.best.edge] }));
@@ -36,13 +37,17 @@ export function momentsOf<G extends GameTypes>(R: Review<G>, unit: Unit, player:
     const moves = edges.flatMap(e => (e.edge == null ? [] : [e.edge as G["move"]]));
     const analysis = R.data.analysis[start];
     if (mover !== player || !label || !MOMENT_LABELS.includes(label) || moves.length < edges.length || !analysis) return [];
-    return [{ unit, player, start, end, moves, label, loss, best, position: R.data.positions[start], analysis }];
+    // A record can stop in a turn's middle. The review judges its one edge, but the try is a whole turn, and so is the
+    // engine's best turn
+    const wholeBest = turnDone({ unit, player }, R.data.positions[end]) ? best
+      : analysis.candidates[0]?.line?.slice(0, 2) ?? best;
+    return [{ unit, player, start, end, moves, label, loss, best: wholeBest, position: R.data.positions[start], analysis }];
   });
 }
 
 /** Whether a try is whole with the move into the position `after`: the turn's side has no more to play (the other side
  *  moves next, or the game is over). By edge, each edge is a whole try. */
-export const turnDone = <G extends GameTypes>(moment: Moment<G>, after: PositionInfo): boolean =>
+export const turnDone = (moment: { unit: Unit; player: Player }, after: PositionInfo): boolean =>
   moment.unit === "edge" || after.over || after.player !== moment.player;
 
 /** Whether two turns from the position `before` are the same turn: the same moves in their order, or one key (the
@@ -69,7 +74,13 @@ export const SECOND_LOOK_SECONDS = 30;
 export interface Try<G extends GameTypes> { moves: G["move"][]; after: G["position"]; middle?: Analysis<G["move"]> }
 
 /** What is known of the position after a try: its result so far (a search's, the store's or the opening book's), the
- *  seconds that its search has run, without the wait for a worker, and whether that search has ended. */
+ *  seconds that its search has run, without the wait for a worker, and whether that search has ended.
+ *
+ *  No result under LABEL_VISITS gives a verdict, also when its search has ended. So the caller searches until the
+ *  result has LABEL_VISITS, whatever the time limit, or the card waits for ever. Three things leave a result under it: a
+ *  time limit on a slow device, a stopped search (the engine off, or a search that gave way) and a shallow result of the
+ *  store. A stopped search has not `ended`: it goes on later. A search that ends by itself has its budget's visits, also
+ *  where the engine spent fewer (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
 export interface TrySearch<M> { result: Analysis<M> | undefined; seconds: number; ended: boolean }
 const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
 
@@ -77,34 +88,29 @@ const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
  *  search. Any other is accepted where its label is Good or better, with the win chance that it loses. */
 export type Verdict = { kind: "best" | "game" } | { kind: "accepted" | "refused"; loss: number; label: Label };
 
-// Values after a try that has none yet, for isBestTurn: judgeTurn gives the label Best by the moves alone, whatever these.
+// Values for a try that has none yet: judgeTurn gives the label Best by the moves alone, whatever these.
 const ANY_VALUES: AfterValues = { blueWin: 0.5, blueScore: undefined };
-/** Whether the try is the engine's best turn: the same turn, or a turn that judgeTurn calls Best. */
-function isBestTurn<G extends GameTypes>(game: Game<G>, moment: Moment<G>, { moves, middle }: Try<G>): boolean {
-  const { player, best, position, analysis } = moment;
-  if (best && isSameTurn(game, moves, best, position)) return true;
-  return judgeTurn(game, player, moves, analysis, middle, ANY_VALUES, true, undefined, undefined, undefined, "lead",
-                   LABEL_VISITS)?.label === "best";
-}
 
 /** The verdict on a whole try, from what is known now. Null: no verdict yet, so the position after the try needs its
- *  search, or more of it. `"deeper"`: the first look did not accept the try, and the search goes on to the second. The
- *  caller then gives `looked`, so that no result between the two looks accepts a try by chance. `depth`: the review's
- *  depth, in visits. A result of that depth, a search that ended, the opening book's values and the game's end judge
- *  the try at once. */
+ *  search, or more of it (TrySearch). `"deeper"`: the first look did not accept the try, and the search goes on to the
+ *  second. The caller then gives `looked`, so that no result between the two looks accepts a try by chance. `depth`: the
+ *  review's depth, in visits. A result of that depth, a search that ended, the opening book's values and the game's end
+ *  judge the try at once. */
 export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, tried: Try<G>, depth: number,
                                               { result, seconds, ended }: TrySearch<G["move"]> = NO_SEARCH,
                                               looked = false): Verdict | "deeper" | null {
-  const { player, moves, position, analysis } = moment, { over } = tried.after;
+  const { player, moves, best, position, analysis } = moment;
   if (isSameTurn(game, tried.moves, moves, position)) return { kind: "game" };
-  if (isBestTurn(game, moment, tried)) return { kind: "best" };
+  if (best && isSameTurn(game, tried.moves, best, position)) return { kind: "best" };
   const values = valuesAfter(tried.after, result, "lead", LABEL_VISITS);
-  if (!values) return null;
-  const last = over || !!values.book || ended || (values.visits ?? 0) >= depth || seconds >= SECOND_LOOK_SECONDS;
+  // `ends` is true so that the label is never Great, whose searches a try does not have
+  const judged = judgeTurn(game, player, tried.moves, analysis, tried.middle, values ?? ANY_VALUES, true,
+                           undefined, undefined, undefined, "lead", LABEL_VISITS);
+  if (judged?.label === "best") return { kind: "best" };
+  if (!judged || !values) return null;
+  const last = tried.after.over || !!values.book || ended || (values.visits ?? 0) >= depth
+    || seconds >= SECOND_LOOK_SECONDS;
   if (!last && (looked || seconds < FIRST_LOOK_SECONDS)) return null;
-  const judged = judgeTurn(game, player, tried.moves, analysis, tried.middle, values, over, undefined, undefined, undefined,
-                           "lead", LABEL_VISITS);
-  if (!judged) return null;
   const { loss, label } = judged;
   if (!BAD_LABELS.includes(label)) return { kind: "accepted", loss, label };
   return last ? { kind: "refused", loss, label } : "deeper";
@@ -142,10 +148,13 @@ export interface LearnState<G extends GameTypes> {
 
 /** What happens to the mode:
  *  - `play`: the player played a move of a try, into the position `after`.
- *  - `engine`: the state of the try's search: the engine is off, the search waits for a worker, or it runs.
- *  - `judged`: what judgeTry gave for the try, when it is not null.
- *  - `back`: the player takes the try back, or goes back to the mistake from another position.
- *  - `leave`: the player goes to another position. A try with no verdict yet is then dropped.
+ *  - `engine`: the state of the try's search: the engine is off, the search waits for a worker, or it runs. The page gives
+ *    it for each whole try too, not only when it changes: a new try starts at `waiting`.
+ *  - `judged`: what judgeTry gave for this try, when it is not null. Never a late one of a try taken back or left.
+ *  - `back`: the player takes the whole try back, or goes back to the mistake from another position. The board is then at
+ *    the moment's start.
+ *  - `leave`: the player goes to another position, also by a move after a whole try. A try with no verdict yet is then
+ *    dropped.
  *  - `hint`: the next hint, of the `of` hints that the page has here.
  *  - `solution`, `skip`, `next`, `again`: the card's buttons. `again` starts the same moments from the first. */
 export type LearnEvent<G extends GameTypes> =
@@ -182,7 +191,9 @@ export function learnAfter<G extends GameTypes>(s: LearnState<G>, event: LearnEv
     case "engine": return { ...s, step: event.now !== "running" ? event.now : s.looked ? "deeper" : "evaluating" };
     case "judged": {
       const { verdict } = event;
-      if (verdict === "deeper") return s.step === "evaluating" ? { ...s, step: "deeper", looked: true } : s;
+      // The look is taken also where its answer comes once the search has stopped: the step stays `waiting` or `off`
+      if (verdict === "deeper")
+        return s.looked ? s : { ...s, step: s.step === "evaluating" ? "deeper" : s.step, looked: true };
       const solved = verdict.kind === "accepted" || verdict.kind === "best";
       return { ...to(verdict.kind), verdict, tries: s.tries + 1, ...(solved ? outcome("solved") : {}) };
     }

@@ -114,7 +114,9 @@ export interface Game<G extends GameTypes> extends Moves<G["move"]> {
    *  give one position and one score. The mode "learning from mistakes" compares a try with the game's turn and with
    *  the engine's best turn by it (learn.ts, Hedge School's design 35, item 2). Null: not known here, as where the
    *  score needs the engine's rules, which the page may not have yet. A turn that is not known is no other turn's same
-   *  turn, and the mode searches it. None: the same moves in either order are the same turn (Enclosure's edges). */
+   *  turn, and the mode searches it. `moves` is one move for a turn of one, and for an edge that is judged by itself: its
+   *  position `before` can then be a turn's middle. None: the same moves in either order are the same turn (Enclosure's
+   *  edges). */
   turnKey?(moves: G["move"][], before: G["position"]): string | null;
   /** The engine's position (a query's `position`) for a set-up start in the notation: the board's start, a record's
    *  `Position` tag. The board keeps the notation's text, and the stored results' keys name it (cache.ts, keyMoves).

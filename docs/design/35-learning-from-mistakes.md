@@ -1,8 +1,8 @@
 # Learning from mistakes
 
-**Status:** accepted for the build. The rules are built, and no page has the mode yet. **Decided:** 2026-12-23, in its
-recommended form, while the owner was away. The owner has not read the six answers yet ("Questions for the owner's
-review"). An answer can still change.
+**Status:** accepted for the build, with the recommended answers to its six questions. The answers are under review
+("Questions under review"), so an answer can still change. The rules are built, and no page has the mode yet.
+**Decided:** 2026-12-23.
 
 ## Context
 
@@ -94,7 +94,8 @@ Items 1 to 6 are for Hedge School. Items 7 and 8 give what differs on Cyanotype 
 
 **A moment is a turn of the side reviewed with the quality label Mistake or Blunder.** Nothing else chooses it. With
 the setting "Review by" set to Edge, the review judges each edge, and a moment is an edge with one of these labels. So
-the number of moments is the Report's count of Mistakes and Blunders, less the turns with a pass (below).
+the number of moments is the Report's count of Mistakes and Blunders, less the turns with a pass, or by edge less the
+passes (below).
 
 | Lichess's rule | Here | Does its reason hold? |
 |---|---|---|
@@ -104,7 +105,9 @@ the number of moments is the Report's count of Mistakes and Blunders, less the t
 | A computer line | A quality label. It needs both positions at 256 visits or more, and a turn that is not the engine's best | Yes. The engine's best turn has the label Best whatever its loss, so it is never a moment. |
 | Masters' opening moves are left out | No opening rule | No. The rule protects a move that strong people play from a shallow search. Enclosure has no games of masters. Where the opening book holds a position, the label already takes the book's values ([design 32](32-book-explorer.md)). A book move with the label Mistake is a trap, which is worth a try. |
 
-- **A turn with a pass is no moment.** The player's clock ran out, so the player did not choose the turn.
+- **A turn with a pass is no moment.** The player's clock ran out, so the player did not choose the turn. By edge, only
+  the pass itself is no moment. The player chose the turn's other edge, and its label judges it alone: its loss counts
+  the best second edge after it, not the pass ([design 10](10-labels.md), items 3 and 7).
 - **No limit on the number.** The old limit of 8 had no source. The player can leave at any time.
 - **The order is the game's,** as on Lichess, with the opening's mistakes too (question 6).
 - **The mode opens when the label stage is done,** the searches that give every turn its quality label. Until then a
@@ -121,8 +124,12 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
   no verdict on a first edge alone, because its value assumes the best second edge.
 - The rules say when the turn ends: the player to move changes, or the game is over. Blue's first turn has one edge, and
   so has the last turn of a whole game (120 edges). The card never asks for a second edge there.
+- **A record can stop in a turn's middle,** where a player resigned after the turn's first edge. The label judges that
+  edge as a turn of one edge. The try is a whole turn there too, and the engine's best turn has both its edges.
 - **Two turns are the same turn** when they give the same position and the same score. In Enclosure, the same two edges
-  in the other order are the same turn. Blueprints needs a rule of its own (item 7).
+  in the other order are the same turn. Blueprints needs a rule of its own (item 7). Where the page does not know yet
+  whether the position and the score are the same, only the same moves in the same order are the same turn. Any other
+  try is searched.
 - **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text
@@ -261,8 +268,9 @@ result at two looks:
 2. **The second look** is at the review's depth per move (512 visits for Lite), or after 30 seconds and at 256 visits or
    more. The turn is accepted or refused. A device too slow for 256 visits in 30 seconds goes on to 256.
 
-A search that reaches the review's depth in the first 10 seconds, or that ends, gives the verdict at once. The position
-before the mistake has the review's depth too, so the two searches are then equal.
+A search that reaches the review's depth in the first 10 seconds, or that ends with 256 visits or more, gives the
+verdict at once. At the review's depth the two searches are equal, because the position before the mistake has that
+depth too.
 
 - **A refusal waits longer than an acceptance (question 2),** because a wrong refusal costs the player more than a
   wait does. The player drops a right turn and learns something false.
@@ -517,10 +525,10 @@ No engine search ran for this design. The counts come from the stored results an
   player loses the game's context. The build changes that line of design 06.
 - **A page of its own:** the board, the tree, the engine and the move list would be there twice.
 
-## Questions for the owner's review
+## Questions under review
 
-Each question gives its choices. The document is written for the recommended ones, and the build follows them until the
-owner says otherwise.
+Each question gives its choices. The document is written for the recommended ones, and the build follows them. They are
+under review, and an answer can still change.
 
 1. **How does a player start, and with whose mistakes?** The site has no accounts, so it does not know which side is the
    visitor's. Lichess takes the side at the bottom of the board.
@@ -569,9 +577,9 @@ owner says otherwise.
      jumps back in the game.
    - Recommended: a.
 
-Item 10 lists every departure from Lichess. The ones with no question here are for the owner's review too: the engine
-stays off when the player set it off, the mode opens only when every turn has its quality label, and a missed road on
-Mistak is no mistake of its own in the first version.
+Item 10 lists every departure from Lichess. The ones with no question here are under review too: the engine stays off
+when the player set it off, the mode opens only when every turn has its quality label, and a missed road on Mistak is no
+mistake of its own in the first version.
 
 ## Consequences
 
