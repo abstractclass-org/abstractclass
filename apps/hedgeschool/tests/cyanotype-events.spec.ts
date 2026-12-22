@@ -12,7 +12,8 @@ import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
 import { CYANOTYPE, ILLEGAL, MOVES, STORED, exportedFile, loadStoredFile, noReview, openReviewTab,
          reviewStoredFile } from "./cyanotype-review.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { lookLikeAVisitor, type Sent } from "./posthog.ts";
+import { eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 
 /** The game's length as the events give it: the stored review's game has MOVES moves. */
 const EDGES = range(MOVES, EDGE_RANGES);
@@ -23,24 +24,12 @@ let sent: Sent[];
 test.beforeEach(async ({ page, context }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
-  sent = await answerPostHog(context);
-  await keepBeacons(context);
+  sent = await keepEvents(context);
   await openReviewTab(page);
-  // The Review tab's page view: the build measures. A build without the key sends none, and the case fails here.
-  await expect.poll(() => sent.some(e => e.event === "$pageview"), { timeout: 15_000 }).toBe(true);
+  await expectMeasured(sent); // the Review tab's page view
 });
 
-/** The site's parameters of each event named `name` that the pages in the tab of `page` sent so far. */
-const events = async (page: Page, name: string) => named(await withBeacons(page, sent), name);
-
-/** Leaves the page for another of the site's, and waits for its page leave: PostHog's client sends the events that
- *  it holds as the page goes, so every event of the page has come once the page leave has. */
-async function leave(page: Page) {
-  const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
-  const before = await leaves();
-  await page.goto(new URL("/about", CYANOTYPE).href);
-  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
-}
+const events = (page: Page, name: string) => eventsNamed(page, sent, name);
 
 test("a review file's load and its exports, from the review and from the Review tab, are counted", async ({ page }) => {
   test.setTimeout(240_000);
@@ -86,7 +75,7 @@ test("a review snapshot's open and its Review again are counted", async ({ page 
   // review_open (the review snapshot counted the open)
   await expect(page.getByText("Engine off. The review is paused.")).toBeVisible({ timeout: 60_000 });
   // The page's leave sends every event that the client still holds: then a second review_open would be here.
-  await leave(page);
+  await leavePage(page, sent, new URL("/about", CYANOTYPE).href);
   expect(await events(page, "feature")).toEqual([{ feature_name: "snapshot opened" }, { feature_name: "review again" }]);
   expect(await events(page, "review_open")).toEqual(opens);
 });
