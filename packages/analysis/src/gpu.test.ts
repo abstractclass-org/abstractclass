@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import type { SpeedMeter } from "@abstractclass/engine/pool.ts";
+import type { GpuMode } from "./settings.ts";
 
 /** A worker that does nothing: the pool's rules worker and the GPU worker's channel take one. */
 class FakeWorker {
@@ -62,7 +63,7 @@ mock.method(GpuEngines.prototype, "terminate", () => { ends++; });
 
 const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => setImmediate(r)); };
 
-/** What the tests' results hold for. */
+/** The network, the GPU and the GPU module that a stored result belongs to here. */
 const TEST_FOR = { network: "net", adapter: "test gpu", module: "gpu-module" };
 /** Stores a test that found the GPU slower than a worker. */
 const storeSlower = () => saveGpuTest(TEST_FOR, { gpu: 5, cpu: 10, at: "" });
@@ -417,7 +418,7 @@ test("the idle release while the GPU loads: the line keeps the load, and the nex
 
 // The settings from the load's start to its failure, and the line then. The error goes into the report each time, and no
 // later backlog starts another GPU.
-for (const { settings, slower, line } of [
+const failures: { settings: ["auto" | "on", ...GpuMode[]]; slower?: boolean; line: string }[] = [
   { settings: ["auto"], line: FAILED },
   { settings: ["auto", "on"], line: FAILED },
   { settings: ["on", "auto"], line: FAILED },
@@ -426,13 +427,14 @@ for (const { settings, slower, line } of [
   { settings: ["auto", "off"], line: "" }, // the GPU is off by the setting, not by the failure
   { settings: ["on", "off"], line: "" },
   { settings: ["on", "auto"], slower: true, line: SLOWER }, // and here by the stored test
-] as { settings: ("auto" | "on" | "off")[]; slower?: boolean; line: string }[]) {
+];
+for (const { settings, slower, line } of failures) {
   test(`a load that fails, the setting ${settings.join(", then ")}${slower ? " (an earlier test: slower)" : ""}: ` +
        `the line says "${line}"`, async () => {
     const t = setup();
     try {
       if (slower) storeSlower();
-      const { fail } = await beginLoad(t, settings[0] as "auto" | "on", false);
+      const { fail } = await beginLoad(t, settings[0], false);
       for (const s of settings.slice(1)) await t.control.apply(s);
       await fail();
       assert.equal(t.line(), line);
