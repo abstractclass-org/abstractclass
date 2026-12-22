@@ -16,7 +16,7 @@ little. Its margin of 2% of win chance also came from a wrong reading of Lichess
 
 This design brings the walk back on Lichess's rules. These points are settled:
 
-- It is a mode of the Analysis panel, above the move list, and it starts from the review's Report.
+- It is a mode of the review's analysis column, above the move list, and it starts from the review's Report.
 - The engine's line and an area map are its help.
 - It judges a tried move by a search of the position after it.
 - It accepts any move that keeps the win chance near the position's, not only the engine's first choice.
@@ -73,7 +73,8 @@ difference of two winning chances from −1 to +1, so it is a difference of win 
    - **End:** "Done reviewing white's mistakes", "Do it again", "Review black's mistakes".
 
    A counter shows the progress. A solution viewed and a move skipped count as solved. There are no hints. The page
-   keeps no progress after a reload.
+   keeps no progress after a reload. The side is the one at the bottom of the board. The mode opens while the server's
+   analysis still runs, and at its end it then says "Waiting for analysis".
 
 [research/01-ux-survey.md](../research/01-ux-survey.md) ("Learning from the game") has the two thresholds right. The
 code corrects or completes it on these points:
@@ -91,8 +92,8 @@ Items 1 to 6 are for Hedge School. Items 7 and 8 give what differs on Cyanotype 
 ### 1. The moments
 
 **A moment is a turn of the side reviewed with the quality label Mistake or Blunder.** Nothing else chooses it. With
-"Review by" set to Edge, a moment is an edge with one of these labels. So the number of moments is the Report's count of
-Mistakes and Blunders, less the turns with a pass (below).
+the setting "Review by" set to Edge, the review judges each edge, and a moment is an edge with one of these labels. So
+the number of moments is the Report's count of Mistakes and Blunders, less the turns with a pass (below).
 
 | Lichess's rule | Here | Does its reason hold? |
 |---|---|---|
@@ -105,8 +106,9 @@ Mistakes and Blunders, less the turns with a pass (below).
 - **A turn with a pass is no moment.** The player's clock ran out, so the player did not choose the turn.
 - **No limit on the number.** The old limit of 8 had no source. The player can leave at any time.
 - **The order is the game's,** as on Lichess, with the opening's mistakes too (**open,** question 6).
-- **The mode opens when the label stage is done.** Until then a label can change, and the review's searches hold the
-  workers. The list of moments is fixed when the mode opens.
+- **The mode opens when the label stage is done,** the searches that give every turn its quality label. Until then a
+  quality label can change, and the review's searches hold the workers. The list of moments is fixed when the mode
+  opens.
 
 ### 2. The unit: a turn
 
@@ -138,13 +140,15 @@ that a tooltip and a screen reader do not give them either:
   shows the answer.
 - **The values of a try, before its verdict:** the win-chance bar, the gauge, the engine header and the area map keep
   the values of the moment's start, and the board shows no quality label.
-- **The keys:** Space (plays the engine's choice), x (the threat) and o (the book) do nothing. → at the moment's start
-  does nothing, as on Lichess, so that the player does not leave by accident.
+- **The keys:** Space (plays the engine's choice), x (the threat) and o (the book) do nothing. → and j at the moment's
+  start do nothing, as on Lichess, so that the player does not leave by accident. A hidden variation is no fork, so the
+  keys for forks and lines pass it. The other keys work as now.
 
 This holds for each moment that is not solved, not only for the one on the card, as on Lichess. It holds at the turn's
 start, at each position of a try, and at the game's own position between the turn's two edges. Where the first edge was
 good, the engine's first choice there is the answer. An engine's line from an earlier position can go through the
-moment's start: the page cuts it there. At every other position the page is as usual.
+moment's start: the page cuts it there. At every other position the page is as usual. So the player can go to the
+position after the game's turn and turn the area map on there. That map is the first hint, and not the answer.
 
 The game's turn shows on the board as a faint dashed line. The Advantage chart stays as it is. By turn it has one
 point for each turn, so it does not show which edge was bad. The page's address and title hold nothing of the answer.
@@ -163,19 +167,20 @@ are examples.
 | After a first edge | "First edge: N9-Q10. Play the second edge." | Take back |
 | Waiting for a worker | "Waiting for the engine" | Take back |
 | Evaluating | "Evaluating your turn…", with a progress bar | Take back |
-| Not good enough at the first look (item 4) | "This turn does not look good enough yet. The engine looks deeper." | Take back |
+| Not accepted at the first look (item 4) | "The engine is not sure about this turn. It searches deeper." | Take back |
 | The engine is off | "The engine is off. To evaluate your turn, set the engine switch to on." | Take back, Show the solution, Skip |
 | Refused | "This turn loses 12.3% of win chance. Try another turn for Blue." | Show the enemy's answer, Hint, Show the solution, Skip |
 | The game's turn | "This is the turn from the game. Try another turn for Blue." | Hint, Show the solution, Skip |
-| Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake |
-| The engine's best turn | "This is the engine's best turn." | Next mistake |
-| Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake |
+| Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
+| The engine's best turn | "This is the engine's best turn." | Next mistake, Show the game's turn |
+| Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Another position | "You are at another position." | Back to the mistake |
 | End | "You finished Blue's mistakes: 4 solved, 1 solution shown, 1 skipped." | Start again, Red's mistakes, Close |
 | No moments | "Blue has no Mistakes and no Blunders." | Red's mistakes, Close |
 
-**Four cases that the table does not show:**
+**Five cases that the table does not show:**
 
+- **The engine's rules for the position have not come yet.** The board takes no edge until they come, as now.
 - **The turn ends the game.** The text is that of Accepted or Refused. There is no "Show the enemy's answer",
   because no turn follows.
 - **The tab is in the background.** The search goes on, and the verdict is there when the player comes back. The worker
@@ -189,16 +194,17 @@ are examples.
 
 1. **The area map of the game's turn,** in the style After vs before ([design 30](30-area-maps.md)): where the forecast
    fell for the player. It shows what is at stake, and not the answer. The forecast before the turn is about the
-   forecast after the engine's best turn: they differ by 0.006 a point on average.
+   forecast after the engine's best turn: they differ by 0.006 a point on average, on a scale from −1 to 1
+   ([decisions/product.md](../decisions/product.md), "The area maps on real games").
 2. **The start of the engine's best turn:** a ring on the point that the player clicks first to play its first edge.
    Lichess's puzzles give the same hint, the square of the piece to move
    ([`puzzle/src/ctrl.ts`](https://github.com/lichess-org/lila/blob/6c77a4e067d18dead9bdeafb9c1b9a126b247112/ui/puzzle/src/ctrl.ts#L529-L532)).
 
-**Where the game's turn already has the best turn's first edge,** the hints name the second one: "The first edge of the
-game's turn is right. Find another second edge." The ring is then on the second edge's first point. This
-second edge is the engine's first choice at the game's position between the two edges, which has a search of its own. A
-hint that names an edge of the game's turn tells the player nothing. This is so at 3 of the 29 moments of Blueprints
-below.
+**Where the game's turn already has the best turn's first edge,** the hints name the second one: "The first edge of
+the game's turn is right. Find a different second edge." The ring is then on the second edge's first point. This
+second edge is the engine's first choice at the game's position between the two edges, which has a search of its own.
+A hint that names an edge of the game's turn tells the player nothing. This is so at 3 of the 29 moments of Blueprints
+("How many moments a game gives").
 
 The second hint is there because the first one is often not clear. On 10 games of people, the map of a mistake was clear
 on 42 of 128 turns ([decisions/product.md](../decisions/product.md), "The area maps on real games"). On the test
@@ -206,6 +212,13 @@ fixture's one Blunder, the forecast falls at 140 of the 361 points by the defaul
 
 **After a solved moment,** the candidates table comes back under the card, with the engine's line from the turn's start.
 The board stays on the accepted turn or on the solution, and the player can explore from there.
+
+**What the game's turn allowed** then has a button, "Show the game's turn". It draws the game's turn and the enemy's
+best answer to it, with the area map of the first hint. The card gives the turn's cost: "The game's turn lost 25.8% of
+win chance." The stored review has all of this, so it costs no search. On Cyanotype and Mistak it has no map.
+
+**Where the engine's line holds one edge only,** the texts give that edge alone. None of the 30 stored moments below has
+such a line.
 
 **After a refused turn,** the board goes back to the moment's start. "Show the enemy's answer" draws the refused turn
 and the enemy's next turn from the engine's line, as a variation's preview does (**open,** question 5). The result of
@@ -245,7 +258,7 @@ result at two looks:
 1. **The first look** is after 10 seconds, and at 256 visits or more, the least that gives a label. A turn that is Good
    or better is accepted. Any other turn is not refused yet: the card says that the engine looks deeper.
 2. **The second look** is at the review's depth per move (512 visits for Lite), or after 30 seconds and at 256 visits or
-   more. The turn is accepted or refused.
+   more. The turn is accepted or refused. A device too slow for 256 visits in 30 seconds goes on to 256.
 
 A search that reaches the review's depth in the first 10 seconds, or that ends, gives the verdict at once. The position
 before the mistake has the review's depth too, so the two searches are then equal.
@@ -287,16 +300,16 @@ can later change the turn's label.
 **Without a search:**
 
 - **The engine is off.** The mode opens: the moments, the hints, the solutions and the verdicts of the list above need
-  no search. Another turn waits on the board, and the card says that the engine is off. The mode does not start the
-  engine itself, which departs from Lichess: on this site, off means that no search starts. An older review can lack
-  the maps of the first hint. They come from a short search (design 30, item 6), so with the engine off the first hint
-  is then the start of the best turn.
+  no search. Another turn waits on the board, and the card says that the engine is off. The search starts when the
+  player sets the switch to on. The mode does not start the engine itself, which departs from Lichess: on this site,
+  off means that no search starts. An older review can lack the maps of the first hint. They come from a short search
+  (design 30, item 6), so with the engine off the first hint is then the start of the best turn.
 - **The network loads or the engine fails.** The card shows the page's own words ("Loading the engine's network…", "The
   engine has an error. Load the page again.").
 - **A review snapshot** ([design 20](20-snapshot.md)) takes no new move and searches nothing, so the mode does not open
   there. A click on the Report's button lights the bar that has Review again, as the other controls do.
-- **The store has no result for a position of the game.** That turn has no label, so the label stage is not done and the
-  mode is not open yet.
+- **The store has no result for a position of the game.** That turn has no quality label, so the label stage is not
+  done and the mode is not open yet.
 
 ### 5. The packages
 
@@ -374,7 +387,7 @@ Mistak gets the shared code with the two other sites. Its Report shows the butto
 ([design 34](34-tak-site.md), "With a trained network"). The present network is random, so its labels mean nothing, and
 its stored review counts for nothing in this document.
 
-- **The switch** is `noLearn` in `apps/mistak/src/lib/review/takView.ts`, beside `noLead`. The build decides it, as it
+- **The switch** is `noLearn`, a new field in `apps/mistak/src/lib/review/takView.ts`. The build decides it, as it
   decides the edition (`packages/site/src/edition.ts`): the deployed site's build sets the switch, and the build that
   the tests run on does not. So a browser test opens the mode from the Report, as a player will.
 - **Before the buttons show,** the loss of the engine's own best moves is measured on Tak at the review's depth, as the
@@ -436,7 +449,6 @@ its stored review counts for nothing in this document.
 | Lichess | Here | Why |
 |---|---|---|
 | A lost mate in 3 is a moment | No rule for it, also on Mistak, where a road in one move is its counterpart | Items 1 and 8 |
-| Every move of the player can be a moment | A turn with a pass is not one | Item 1 |
 | Masters' moves are left out | No opening rule | Item 1 |
 | A try is one move | A try is a whole turn | Item 2 |
 | No hints | Two hints before the solution | Item 3 |
@@ -471,7 +483,7 @@ its stored review counts for nothing in this document.
   holds a median of 2 first moves within 0.05 that have 25 visits or more. At 8 of the 29 it holds one. At Enclosure's
   one moment it holds 6. These are lower bounds: the search spends few visits on the other moves.
 - **Where the loss is:** at 10 of the 29 moments of Blueprints, and at Enclosure's one, the first move lost 0.05 or
-  less, so the second move was the mistake.
+  less, so the second move was the mistake. At 3 of the 29, the first move was the engine's own first choice.
 
 No engine search ran for this design. The counts come from the stored results and from the decision logs.
 
@@ -497,9 +509,9 @@ No engine search ran for this design. The counts come from the stored results an
 - **The verdict only at the review's depth:** about 20 seconds on a slow device, 60 there on Cyanotype, and over 3
   minutes on a desktop with a Custom review at 16,384 visits.
 - **One look for both verdicts,** after 10 seconds and at 256 visits, as Lichess has one limit: a refusal comes 5 to 14
-  seconds sooner on a slow machine, but more right turns are refused.
-- **A verdict at 256 visits always:** half the wait on a fast machine, but at 256 visits a turn's points are off by 9.6
-  on average, against 5.8 at 512 ([decisions/engine.md](../decisions/engine.md), "Label agreement by turn").
+  seconds sooner on the slower machines of the table, but more right turns are refused.
+- **A verdict at 256 visits always:** half the wait on a fast machine, but at 256 visits a turn's loss in the lead is
+  off by 9.6 on average, against 5.8 at 512 ([decisions/engine.md](../decisions/engine.md), "Label agreement by turn").
 - **The mode in the place of the move list too** ([design 06](06-review-layout.md), "Consequences"): more room, but the
   player loses the game's context. The build changes that line of design 06.
 - **A page of its own:** the board, the tree, the engine and the move list would be there twice.
@@ -555,8 +567,9 @@ Each question gives its choices. The document is written for the recommended one
      jumps back in the game.
    - Recommended: a.
 
-Item 10 lists every departure from Lichess. The ones with no question here need a yes too: a turn with a pass is no
-moment, the engine stays off when the player set it off, and the mode opens only when the labels are done.
+Item 10 lists every departure from Lichess. The ones with no question here need a yes too: the engine stays off when
+the player set it off, the mode opens only when every turn has its quality label, and a missed road on Mistak is no
+mistake of its own in the first version.
 
 ## Consequences
 
