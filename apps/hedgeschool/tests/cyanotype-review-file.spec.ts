@@ -86,8 +86,6 @@ test.describe("a fault of the store", () => {
     await page.goto(new URL("/review", CYANOTYPE).href);
     await loadReviewFile(page, STORED);
     await expectFaultReview(page);
-    // The way in's report, as before the tab's memory: load_failed once, with the fault, no load_saved, and no
-    // store_refused, which counts the browser's refusals alone
     await expectReported(page, sent, "load_failed", "rejected");
   });
 });

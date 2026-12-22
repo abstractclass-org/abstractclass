@@ -188,9 +188,10 @@ export const missingText = (id: string, failure: StoreFailure, tail = "") => `Th
  *  line itself (missingText's `tail`). */
 export async function expectMissingGame(page: Page, line: string, next: string) {
   await expect(page.getByText(/^This browser has no game/)).toHaveText(line, { timeout: 60_000 });
-  const paragraph = page.locator("p").filter({ has: page.getByRole("link", { name: "Review tab", exact: true }) });
+  const link = page.getByRole("link", { name: "Review tab", exact: true });
+  const paragraph = page.locator("p").filter({ has: link });
   await expect(paragraph).toHaveText(next);
-  await expect(paragraph.getByRole("link", { name: "Review tab", exact: true })).toHaveAttribute("href", "/review");
+  await expect(paragraph.locator(link)).toHaveAttribute("href", "/review");
 }
 
 /** Runs `leave`, which takes the tab from the view on screen to another with no load of the page (the tab keeps its
