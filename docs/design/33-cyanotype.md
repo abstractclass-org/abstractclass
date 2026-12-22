@@ -1476,12 +1476,12 @@ corner (`hex.ts`). A cell's body has the radius 0.93, so that a gap shows betwee
      not match the hex.
    - **Stripes against a star: lines against a shape.** The two marks differ in their kind, not in a detail, so they
      stay apart in grey and for a reader who does not see the colours.
-6. **The link preview picture draws its cells as the board does** ("The logo"): `card.ts` draws each cell's mark from
-   `MARKS` in `cellMarks.ts`, the one map from a cell's kind to its mark that the board reads too. The map gives
-   `STAR` to a star cell and `STRIPES` to a wall. The card draws the marks in the board's white (`--on-badge`, white
-   in both themes). The logo has no star.
-7. **One map for every kind.** A Normal cell has no entry in `MARKS`, so it has no mark. Each other kind must have an
-   entry: a type check makes a new kind with no mark fail to compile.
+6. **The link preview picture draws its cells as the board does** ("The logo"): `card.ts` takes each cell's mark from
+   `MARKS` in `cellMarks.ts`, the map that the board reads too (item 7). It draws the marks in the board's white
+   (`--on-badge`, white in both themes). The logo has no star.
+7. **One map of the marks.** `MARKS` is the one map from a cell's kind to its mark, so the board and the link preview
+   picture draw the same marks. A Normal cell has no entry, so it has no mark. Each other kind must have an entry: the
+   type check fails when a new kind has no mark.
 
 `apps/cyanotype/src/lib/board/Cell.svelte` draws a cell, with its kind's mark from `MARKS`. `cellMarks.ts` gives the
 cell's size (`CELL_SIZE`), the two marks' shapes (`STAR` and `STRIPES`) and the map `MARKS`.
