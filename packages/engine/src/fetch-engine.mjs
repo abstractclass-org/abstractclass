@@ -24,9 +24,9 @@
 // file of the lock with the lock's SHA-256 and size (lock-check.ts).
 //
 // Cloudflare Pages serves no file over 25 MiB (docs/hosting.md). A file over 24 MiB is stored compressed with gzip,
-// and the compressed bytes are split into parts of 24 MiB or less when they are larger still: `model.onnx.gz.0`,
-// `model.onnx.gz.1`. A network's graph is stored compressed at any size: gzip makes it 9% smaller (20.5 MB to 18.7 MB
-// for b15c192). The manifest entry names the parts and the encoding, and the page joins and decompresses them
+// and the compressed bytes are split into parts of 24 MiB or less when they are larger still: `model.onnx.gz.<hash>.0`,
+// `model.onnx.gz.<hash>.1`, with a hash of the compressed bytes (stored-files.ts). A network's graph is stored
+// compressed at any size: gzip makes it 9% smaller (20.5 MB to 18.7 MB for b15c192). The manifest entry names the parts and the encoding, and the page joins and decompresses them
 // (@abstractclass/engine/artifacts.ts). The downloads are kept in node_modules/.cache/engine/, by SHA-256, and each
 // release's manifest by its tag (`releases/<tag>/manifest.json`). A download that fails for a moment (an HTTP 5xx, a
 // reset, a body cut before its end) gets a few more tries, each printed (download.ts).
@@ -34,20 +34,19 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { gzipSync } from "node:zlib";
 import { downloadRetrying } from "./download.ts";
 import { PROTOCOL, speaksProtocol } from "./protocol.ts";
 import { enginesCheckout, nodeEngine } from "./node-engine.mjs";
 import { checkPracticeModules, checkThreadedBot } from "./practice-check.ts";
 import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, releasesToCheck } from "./lock-check.ts";
 import { lockManifests } from "./release-manifests.ts";
+import { storedFiles } from "./stored-files.ts";
 
 const root = process.cwd();
 const lock = JSON.parse(readFileSync(join(root, "engine.lock.json"), "utf8"));
 const deploy = process.argv.includes("--deploy");
 const outDir = join(root, "static", "engine");
 const cacheDir = join(root, "node_modules", ".cache", "engine");
-const LIMIT = 24 * 1024 * 1024; // under Cloudflare Pages' 25 MiB for one file
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
@@ -71,27 +70,15 @@ function download(id, tag, asset) {
 }
 
 /** Writes a file under static/engine/<id>/: compressed when asked or when it is too large to serve, and in parts when
- *  it is too large compressed. Returns how the manifest names it, with the bytes that a browser downloads for it
+ *  it is too large compressed (stored-files.ts). Returns how the manifest names it, with the bytes that a browser downloads for it
  *  (`download`). */
 function store(id, file, bytes, compress = false) {
   const dir = join(outDir, id);
   mkdirSync(dir, { recursive: true });
-  const url = `/engine/${id}/${file}`;
-  if (bytes.length <= LIMIT && !compress) {
-    writeFileSync(join(dir, file), bytes);
-    return { url, download: bytes.length };
-  }
-  const gz = gzipSync(bytes, { level: 9 });
-  if (gz.length <= LIMIT) {
-    writeFileSync(join(dir, `${file}.gz`), gz);
-    return { url, encoding: "gzip", parts: [`${url}.gz`], download: gz.length };
-  }
-  const parts = [];
-  for (let k = 0; k * LIMIT < gz.length; k++) {
-    writeFileSync(join(dir, `${file}.gz.${k}`), gz.subarray(k * LIMIT, (k + 1) * LIMIT));
-    parts.push(`${url}.gz.${k}`);
-  }
-  return { url, encoding: "gzip", parts, download: gz.length };
+  const { encoding, files } = storedFiles(file, bytes, compress);
+  for (const f of files) writeFileSync(join(dir, f.name), f.bytes);
+  const url = `/engine/${id}/${file}`, download = files.reduce((n, f) => n + f.bytes.length, 0);
+  return encoding ? { url, encoding, parts: files.map(f => `/engine/${id}/${f.name}`), download } : { url, download };
 }
 
 /** The engine step, in the site's folder: gets, checks and stores the lock's files, then checks the modules in Node.

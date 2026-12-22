@@ -39,7 +39,9 @@ which Chrome and Edge have from version 137.
    the workers' search (`gpu.svelte.ts`). A review can mix the two.
 6. **The deploy compresses the large files.** Cloudflare Pages serves no file over 25 MiB. The deploy stores each
    network's graph and ONNX Runtime's WebAssembly compressed with gzip, and splits a compressed file over 24 MiB into
-   parts. The page joins the parts, decompresses them and checks the SHA-256.
+   parts. The page joins the parts, decompresses them and checks the SHA-256. A part's name holds a hash of the
+   compressed bytes: a browser keeps each file for a year, and a new version of Node can compress a file to other
+   bytes. No file needs parts now.
 
 ## Why
 
