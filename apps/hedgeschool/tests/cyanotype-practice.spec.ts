@@ -528,12 +528,8 @@ test("a game that ends goes into Your games and to the site, and its review open
 // a game waits while the site has no database. The bot plays at 1 visit and the engine is off: no case depends on what
 // it plays.
 test.describe("the games stored on the site", () => {
-  /** Cyanotype's parts of the games stored on the site: its consent banner, and the keys under which it keeps the
-   *  visitor's choice and the browser's number (src/lib/analytics.svelte.ts) and the games that wait to go to the site
-   *  (src/lib/practice/send.ts). */
-  const SITE = { consent: "Help Cyanotype get better", consentKey: CONSENT_KEY,
-                 numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY };
-  const store = practiceStore(SITE);
+  const store = practiceStore({ consent: "Help Cyanotype get better", consentKey: CONSENT_KEY,
+                                numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY });
   /** Opens Practice, takes the visitor's `answer` on the banner (none: the Decline that beforeEach keeps), plays as Red
    *  until the player's turn, and resigns. Gives the bot's network and its first move, as the browser kept it. */
   async function playAndResign(page: Page, answer?: "Accept" | "Decline") {
@@ -608,8 +604,8 @@ test.describe("the games stored on the site", () => {
   test("the Privacy page deletes the games sent with the browser's number, and forgets the number", async ({ page }) => {
     test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
     const number = "3f2e1d0c-9b8a-4765-8432-10fedcba9876";
-    await keepBefore(page, SITE.consentKey, { games: "granted" });
-    await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [SITE.numberKey, number]);
+    await keepBefore(page, CONSENT_KEY, { games: "granted" });
+    await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [BROWSER_NUMBER_KEY, number]);
     const deletes = await siteDeletes(page, 3);
     await page.goto(at("/privacy"));
     await expect(page.getByRole("heading", { name: "Your games against StampDuty" })).toBeVisible();
