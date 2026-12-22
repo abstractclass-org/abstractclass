@@ -11,10 +11,10 @@
 // is the layout test's (tests/fixtures/hedgefund-review.json), with the engine's search off. Each test opens a fresh
 // browser context, so its store starts empty. Run: npx playwright test tests/keep-failure.spec.ts --project=chromium.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "./page-log.ts";
+import { expect, test } from "./page-log.ts";
 import { fileInput } from "./review-file.ts";
-import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectTabReview, failAfterLoad,
-         failBeforeLoad, faultWrites, missingText, uncopyableWrites } from "./not-kept.ts";
+import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectReported, expectTabReview,
+         failAfterLoad, failBeforeLoad, faultWrites, missingText, uncopyableWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
@@ -114,16 +114,6 @@ test.describe("a fault of the store", () => {
     await keepBeacons(context);
   });
 
-  /** The way in's report, as before the tab's memory: its one event `event` with `failure` (design 17), no event of
-   *  a way in that kept its game, and no store_refused, which counts the browser's refusals alone. */
-  async function expectReported(page: Page, event: "import_failed" | "load_failed", failure: string) {
-    const field = event === "import_failed" ? "import_failure" : "load_failure";
-    await expect.poll(async () => named(await withBeacons(page, sent), event).map(e => e[field]), { timeout: 30_000 })
-      .toEqual([failure]);
-    const all = await withBeacons(page, sent);
-    expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
-  }
-
   test("the Review tab's paste: the fault as before, then the review with the fault's line", async ({ page }) => {
     await faultWrites(page);
     await page.goto("/review");
@@ -131,7 +121,7 @@ test.describe("a fault of the store", () => {
     await page.getByLabel("A game record").fill(text);
     await page.getByRole("button", { name: "Review", exact: true }).click();
     const id = await expectFaultReview(page);
-    await expectReported(page, "import_failed", "rejected");
+    await expectReported(page, sent, "import_failed", "rejected");
     // A load of the page loses the tab's memory: the store opened, so the review gives no refusal
     await page.reload();
     await expect(page.getByText(/^This browser has no game/))
@@ -144,7 +134,7 @@ test.describe("a fault of the store", () => {
     await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
     await fileInput(page).setInputFiles(FIXTURE);
     await expectFaultReview(page);
-    await expectReported(page, "load_failed", "rejected");
+    await expectReported(page, sent, "load_failed", "rejected");
   });
 
   test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {
@@ -155,7 +145,7 @@ test.describe("a fault of the store", () => {
     await expect(review).toBeVisible({ timeout: 60_000 });
     await review.click();
     await expectFaultReview(page);
-    await expectReported(page, "import_failed", "rejected");
+    await expectReported(page, sent, "import_failed", "rejected");
   });
 
   test("a shared review: the fault as before, then its review", async ({ page }) => {
@@ -164,7 +154,7 @@ test.describe("a fault of the store", () => {
     await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Review it" }).click();
     await expectFaultReview(page);
-    await expectReported(page, "load_failed", "rejected");
+    await expectReported(page, sent, "load_failed", "rejected");
   });
 
   test("a review that the partner kept: the fault as before, then its review", async ({ page, context, baseURL }) => {
@@ -186,7 +176,7 @@ test.describe("a fault of the store", () => {
       }, [file, review] as const),
     ]);
     await expectFaultReview(arrival);
-    await expectReported(arrival, "load_failed", "rejected");
+    await expectReported(arrival, sent, "load_failed", "rejected");
   });
 
   test("a value that the browser cannot copy keeps nothing: the line as before, no review, and one console error",
@@ -205,7 +195,7 @@ test.describe("a fault of the store", () => {
     await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
     await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
     await expect(page.locator("[data-tab-only]")).toHaveCount(0);
-    await expectReported(page, "import_failed", "rejected");
+    await expectReported(page, sent, "import_failed", "rejected");
     expect(copies).toHaveLength(1);
   });
 

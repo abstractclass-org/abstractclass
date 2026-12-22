@@ -5,6 +5,7 @@
 // that a change of the words fails the tests.
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./page-log.ts";
+import { named, withBeacons, type Sent } from "./posthog.ts";
 import { NAME, STORES, type StoreFailure } from "../../../packages/storage/src/db.ts";
 
 /** For each reason that the browser refused a game (@abstractclass/storage/db.ts, StoreFailure): the cases' title,
@@ -80,6 +81,19 @@ export async function expectFaultReview(page: Page): Promise<string> {
   await expect(line.getByRole("status")).toHaveText(`${FAULT.until()} ${FAULT.keep}`);
   await expect(page.getByRole("alert")).toHaveCount(1);
   return id;
+}
+
+/** A way in's report of a fault (faultWrites, uncopyableWrites), as before the tab's memory: of the events that the
+ *  pages sent (`sent`, posthog.ts, answerPostHog and keepBeacons), its one event `event` with `failure` (Hedge School's
+ *  design 17), no event of a way in that kept its game, and no store_refused, which counts the browser's refusals
+ *  alone. */
+export async function expectReported(page: Page, sent: Sent[], event: "import_failed" | "load_failed",
+                                     failure: string) {
+  const field = event === "import_failed" ? "import_failure" : "load_failure";
+  await expect.poll(async () => named(await withBeacons(page, sent), event).map(e => e[field]), { timeout: 30_000 })
+    .toEqual([failure]);
+  const all = await withBeacons(page, sent);
+  expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
 }
 
 /** Practice's lines of its last game after a fault, at the game's end and on the settings card: the fault's line
@@ -167,6 +181,17 @@ async function reviewAddress(page: Page): Promise<string> {
  *  that a game stays only until its tab closes or the page loads again. `tail`: the site's own next step. */
 export const missingText = (id: string, failure: StoreFailure, tail = "") => `This browser has no game ${id}. `
   + `${NOT_KEPT[failure].why} The site keeps a game only until you close its tab or load the page again.${tail}`;
+
+/** The review of a game that this browser lacks, on a site that gives its next step in a paragraph of its own
+ *  (Cyanotype's and Mistak's review pages): the line that says so, `line` (missingText, or the line alone when the
+ *  store opened), then the paragraph, `next`, with its link to the Review tab. Hedge School gives its next step in the
+ *  line itself (missingText's `tail`). */
+export async function expectMissingGame(page: Page, line: string, next: string) {
+  await expect(page.getByText(/^This browser has no game/)).toHaveText(line, { timeout: 60_000 });
+  const paragraph = page.locator("p").filter({ has: page.getByRole("link", { name: "Review tab", exact: true }) });
+  await expect(paragraph).toHaveText(next);
+  await expect(paragraph.getByRole("link", { name: "Review tab", exact: true })).toHaveAttribute("href", "/review");
+}
 
 /** Runs `leave`, which takes the tab from the view on screen to another with no load of the page (the tab keeps its
  *  memory), and checks that each engine worker of the view left ends: the view's own end (onDestroy) ends them, as a

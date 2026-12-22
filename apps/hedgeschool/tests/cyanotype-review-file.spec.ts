@@ -16,9 +16,9 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, LITE, STORED, chooseReviewFile, keptGame, noReview } from "./cyanotype-review.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { blockStorage, expectFaultReview, expectNothingKept, expectTabReview, faultWrites, fillStorage }
+import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites, fillStorage }
   from "./not-kept.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
 const stored: { record: string } = JSON.parse(readFileSync(STORED, "utf8"));
@@ -86,11 +86,8 @@ test.describe("a fault of the store", () => {
     await page.goto(new URL("/review", CYANOTYPE).href);
     await loadReviewFile(page, STORED);
     await expectFaultReview(page);
-    // The way in's report, as before the tab's memory (cyanotype-keep-failure.spec.ts, expectReported): load_failed
-    // once, with the fault, no load_saved, and no store_refused, which counts the browser's refusals alone
-    await expect.poll(async () => named(await withBeacons(page, sent), "load_failed").map(e => e.load_failure),
-                      { timeout: 30_000 }).toEqual(["rejected"]);
-    const all = await withBeacons(page, sent);
-    expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
+    // The way in's report, as before the tab's memory: load_failed once, with the fault, no load_saved, and no
+    // store_refused, which counts the browser's refusals alone
+    await expectReported(page, sent, "load_failed", "rejected");
   });
 });
