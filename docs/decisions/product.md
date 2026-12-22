@@ -14891,7 +14891,8 @@ with the check's message, which names the file and its size, and uploads nothing
   folder that Wrangler takes. In a site's build, the check would also run a second time in `npm run check:all`, which
   keeps its own steps. A new limit goes into the script, and the four calls stay as they are.
 - **A new site's job:** a test in `scripts/build-sizes.test.mjs` reads `deploy.yml` and fails for a job that uploads a
-  folder without the check before it.
+  folder without the check in the step before it. It also fails for a check that an `if:` can skip, and for a job whose
+  upload it cannot read.
 - **Measured** on this machine, on builds of 2026-12-22 (170, 139 and 132 files) and on the hub's 7 files: 0.1 to
   0.3 s for each folder, and 1.0 s for the first run. A copy of Mistak's build with a made file one byte over the limit
   failed, and the message named the file. The same copy without the file passed. No deploy ran with such a file.

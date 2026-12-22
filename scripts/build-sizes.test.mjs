@@ -52,17 +52,30 @@ test("the command fails on a file one byte over 25 MiB, and passes without it", 
   assert.match(under.stdout, /: 1 file, none over 25\.0 MiB/);
 });
 
-test("each job of the Deploy workflow checks the folder that it uploads, before the upload", () => {
-  const workflow = readFileSync(join(import.meta.dirname, "../.github/workflows/deploy.yml"), "utf8");
-  const [top, ...jobs] = workflow.split(/^(?=  [\w-]+:\r?$)/m).filter(part => /^jobs:|runs-on:/m.test(part));
-  const folder = text => text.match(/^ +working-directory: (apps\/\S+)/m)?.[1];
-  const uploads = jobs.filter(job => job.includes("wrangler@"));
-  assert.ok(uploads.length >= 4, `${uploads.length} jobs with an upload`);
-  for (const job of uploads) {
-    const name = job.match(/[\w-]+/)[0];
-    const upload = job.match(/wrangler@\S+ pages deploy (\S+)/);
-    const dir = `${folder(job) ?? folder(top)}/${upload[1]}`;
-    const guard = job.indexOf(`run: node scripts/build-sizes.mjs ${dir}\n        working-directory: .\n`);
-    assert.ok(guard >= 0 && guard < upload.index, `the job ${name} uploads ${dir} with no check of its files' sizes`);
+/** The folder that the `defaults:` block at this indent gives to the steps under it. */
+const defaultFolder = (yaml, indent) => yaml.match(
+  new RegExp(`^${indent}defaults:\n${indent}  run:\n${indent}    working-directory: (\\S+)`, "m"))?.[1];
+
+/** A step's lines without its name, which is free. */
+const keys = step => step.replace("- ", "").split("\n").map(line => line.trim())
+  .filter(line => line && !line.startsWith("name:"));
+
+// The root has no YAML parser, so the test reads the jobs and the steps by their indent. A job that it cannot read
+// fails: it is not a pass. The check's step holds these two lines and no other, such as an `if:` that skips it.
+test("each job of the Deploy workflow checks the folder that it uploads, in the step before the upload", () => {
+  const workflow = readFileSync(join(import.meta.dirname, "../.github/workflows/deploy.yml"), "utf8")
+    .replaceAll("\r", "").replace(/^ *#.*\n/gm, "");
+  const [top, jobs] = workflow.split("\njobs:\n");
+  for (const job of jobs.split(/^(?=  \S)/m)) {
+    const name = job.trim().split(":")[0], steps = job.split(/^(?=      - )/m);
+    const uploads = steps.flatMap((step, i) =>
+      [...step.matchAll(/pages deploy (\S+)/g)].map(([, dir]) => ({ i, dir })));
+    assert.ok(uploads.length > 0, `the job ${name} has no "pages deploy" that this test can read`);
+    for (const { i, dir } of uploads) {
+      const own = steps[i].match(/^ {8}working-directory: (\S+)/m)?.[1];
+      const folder = `${own ?? defaultFolder(job, "    ") ?? defaultFolder(top, "")}/${dir}`;
+      assert.deepEqual(keys(steps[i - 1]), [`run: node scripts/build-sizes.mjs ${folder}`, "working-directory: ."],
+                       `the job ${name} uploads ${folder}: the step before must be the check of its files' sizes`);
+    }
   }
 });
