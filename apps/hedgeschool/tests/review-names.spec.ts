@@ -222,6 +222,10 @@ for (const site of SITES)
       };
       await tab("Analysis").click();
       await frames(page);
+      // The table's font file is fetched when its text first shows, and its load makes a full measure by design: the
+      // first count waits for it. Not by document.fonts.ready: watchNames takes each read of it as the view's.
+      await page.waitForFunction(() => document.fonts.status === "loaded");
+      await frames(page);
       const count = async () => (await watched(page)).probes.length;
       const first = await count();
       expect(first, "the probes once the table shows").toBeGreaterThan(0);
