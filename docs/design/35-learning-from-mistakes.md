@@ -1,7 +1,8 @@
 # Learning from mistakes
 
-**Status:** accepted for the build, not built. **Decided:** 2026-12-23, in its recommended form, while the owner was
-away. The owner has not read the six answers yet ("Questions for the owner's review"). An answer can still change.
+**Status:** accepted for the build. The rules are built, and no page has the mode yet. **Decided:** 2026-12-23, in its
+recommended form, while the owner was away. The owner has not read the six answers yet ("Questions for the owner's
+review"). An answer can still change.
 
 ## Context
 
@@ -585,7 +586,9 @@ Mistak is no mistake of its own in the first version.
 
 ## Where it is
 
-Not built. "The packages" gives the places. The parts that it uses are there now:
+The rules are built, and nothing calls them yet: `packages/analysis/src/learn.ts` has the moments (`momentsOf`), the
+verdict (`judgeTry`) and the steps (`learnStart`, `learnAfter`, `learnCounts`), and the game interface has `turnKey`
+(item 2). The rest is not built: "The packages" gives the places. The parts that it uses are there now:
 
 - `packages/analysis/src/model.ts`: `review`, `judgeTurn`, `judgeMove`, `trustedLine`. `labels.ts`: the bands.
 - `packages/analysis/src/analysis.svelte.ts`: `focus`, `addLine`, `deleteFrom`, `rulesAt`.

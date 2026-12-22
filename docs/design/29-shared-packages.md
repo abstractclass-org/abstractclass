@@ -160,6 +160,7 @@ edit in the same commit), so their changes still apply.
      turn(count: number): { turn: number; first: boolean }; // the notation's turn of the next move
      scoreScale: number;                         // the engine's points per Go point (KataGame's SCORE_SCALE)
      afterKey?(move: G["move"], before: G["position"]): string; // the position after a move, as a key (none: its name)
+     turnKey?(moves: G["move"][], before: G["position"]): string | null; // a turn, as a key (none: its moves in either order)
      enginePosition?(start: string): string;     // the engine's position for a set-up start in the notation (none: the notation's)
      sizes?: readonly BoardSize[];               // a game of several board sizes: each size's name and empty board (none: one board)
    }
@@ -540,6 +541,9 @@ edit in the same commit), so their changes still apply.
   settings' general part, and a game's own network and depth, with each site's networks as a parameter
   (`ownSettingsOf`, design 09). Hedge School's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` and
   Cyanotype's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` give their parts.
+- `packages/analysis/src/learn.ts`: the rules of the mode "learning from mistakes", with no page and no engine (Hedge
+  School's design 35): the moments (`momentsOf`), the verdict (`judgeTry`) and the steps (`learnStart`, `learnAfter`).
+  The game says when two turns are the same turn (`turnKey`).
 - `packages/analysis/src/earlierResults.ts`: the removal of an earlier engine's results that no stored game needs
   (design 20, item 8): the rule (`unneededResults`) and the removal (`removeUnneeded`), with each site's engine and
   reader of games as parameters. `cache.ts`: the engine files that start it (`engineFiles`), and its start, with the

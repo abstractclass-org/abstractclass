@@ -11,7 +11,8 @@
 // A turn is a run of one player's moves, of one move or two. The review judges a turn of two as Enclosure's rules
 // make it: the same two moves in either order are the same turn, and the engine's best turn is its first choice and
 // the next move of that choice's line (model.ts, judgeTurn). A game of longer turns, or one where the order within a
-// turn matters, needs those rules changed first.
+// turn matters, needs those rules changed first. `turnKey` is such a game's own rule for the same turn: the mode
+// "learning from mistakes" reads it (learn.ts), and the review's labels do not yet.
 import type { EngineView } from "@abstractclass/engine/protocol.ts";
 import type { GameResult } from "./result.ts";
 
@@ -109,6 +110,12 @@ export interface Game<G extends GameTypes> extends Moves<G["move"]> {
    *  one move: a candidate's twins (model.ts, withTwins), and one node of the tree. None: each name gives a position of
    *  its own (Enclosure's edges). */
   afterKey?(move: G["move"], before: G["position"]): string;
+  /** A turn from the position `before`, as a key: its moves in their order. Two turns with one key are the same turn: they
+   *  give one position and one score. The mode "learning from mistakes" compares a try with the game's turn and with
+   *  the engine's best turn by it (learn.ts, Hedge School's design 35, item 2). Null: not known here, as where the
+   *  score needs the engine's rules, which the page may not have yet. A turn that is not known is no other turn's same
+   *  turn, and the mode searches it. None: the same moves in either order are the same turn (Enclosure's edges). */
+  turnKey?(moves: G["move"][], before: G["position"]): string | null;
   /** The engine's position (a query's `position`) for a set-up start in the notation: the board's start, a record's
    *  `Position` tag. The board keeps the notation's text, and the stored results' keys name it (cache.ts, keyMoves).
    *  Blueprints' notation writes a position in the site's coordinates, and the engine takes its own one-line position
