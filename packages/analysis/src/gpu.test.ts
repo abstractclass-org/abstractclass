@@ -117,7 +117,7 @@ test("the line follows the first-use test: it measures while a search that the t
     assert.equal(t.line(), MEASURING);
     t.tick(14); // the GPU's 20 s end the test while its search runs
     await settle();
-    assert.equal(t.line(), "In use, test gpu: 3 times a worker's speed.");
+    assert.equal(t.line(), TESTED);
     assert.equal(stored.size, 1); // the result, stored
     assert.deepEqual(t.tracked, ["gpu_test"]);
     await t.end(14);
@@ -230,6 +230,8 @@ for (const measuring of [true, false]) {
       assert.equal(t.line(), TESTED);
       assert.equal(stored.size, 1); // the result, stored for Auto
       assert.deepEqual(t.tracked, ["gpu_test"]);
+      await t.control.apply("auto");
+      assert.equal(t.line(), TESTED); // the test has ended: Auto does not show it again
     } finally {
       t.done();
     }
@@ -290,6 +292,36 @@ test("Auto to On while the GPU loads: the line goes from the loading to On, and 
     t.done();
   }
 });
+
+for (const left of ["Off", "lost"]) {
+  test(`a GPU that leaves during its test (${left}), then a new one under Auto: only the new one's test ends`, async () => {
+    const t = setup();
+    try {
+      await begin(t, true);
+      t.tick(7); // 6 s of the first GPU
+      if (left === "Off") await t.control.apply("off");
+      else runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
+      await t.end(20); // the workers' searches end after their GPU left: they have their 20 s
+      await t.end(6); // the lost GPU's search, run again on a worker
+      t.tracked.length = 0; // the lost GPU's report
+      await t.control.apply("auto");
+      assert.equal(t.control.status.state, "waiting");
+      await t.search(3);
+      assert.equal(t.line(), MEASURING); // the new GPU's test
+      t.tick(14); // the new GPU's first sample, then 13 s: 19 s with the first GPU's
+      await settle();
+      assert.equal(t.line(), MEASURING);
+      assert.equal(stored.size, 0);
+      t.tick(1); // the test goes on from the first GPU's seconds
+      await settle();
+      assert.equal(t.line(), TESTED);
+      assert.equal(stored.size, 1);
+      assert.deepEqual(t.tracked, ["gpu_test"]); // one result: the first GPU's test never ended
+    } finally {
+      t.done();
+    }
+  });
+}
 
 test("a new GPU under On, after Off ended Auto's test: the line shows no test, under Auto too", async () => {
   const t = setup();

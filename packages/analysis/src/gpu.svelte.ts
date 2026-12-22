@@ -104,8 +104,8 @@ export class GpuControl {
   private mode: GpuMode = "off";
   private starting = false;
   private ended = false;
-  /** Auto's first-use test of the pool's GPU, while it runs: whether it measures now (SpeedMeter.measured). It goes on
-   *  when the setting turns to On, and only Auto's line shows it (inUse). */
+  /** Auto's first-use test of the pool's GPU, while it runs: whether it measures now (SpeedMeter.measured). Under On the
+   *  test goes on, so its phase stays here and not in the status. */
   private measuring: boolean | null = null;
 
   constructor(private pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
@@ -174,7 +174,7 @@ export class GpuControl {
     this.pool.addGpu(gpu);
     this.measuring = null; // the test of an earlier GPU ended when that GPU left the pool
     const adapter = testFor.adapter;
-    if (!testing) { this.inUse(adapter, loadGpuTest(testFor)); return; }
+    if (!testing) { this.status = { state: "on", adapter, test: loadGpuTest(testFor) }; return; }
     // The line says whether the test measures now or waits for searches. The pool tells it at once, then at each change,
     // until the test ends or the GPU leaves the pool.
     const speed = await this.pool.measureGpu(TEST_SECONDS, measuring => {

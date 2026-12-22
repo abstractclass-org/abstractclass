@@ -31,7 +31,9 @@ which Chrome and Edge have from version 137.
    alone once the workers have their 20 seconds. While the test waits, the line says "In use. The speed test
    continues with the next searches." While it measures, the line says "In use. Testing its speed against a worker…".
    When the setting turns to On during the test, the test goes on and Auto keeps its result, but the line shows the
-   test only under Auto. Off ends the test with the GPU worker.
+   test only under Auto. When the setting returns to Auto before the test ends, the line shows the test again. Off ends
+   the test with the GPU worker. When the setting then turns to Auto, the next GPU worker has a test of its own, which
+   adds to the seconds that the ended test counted.
 5. **One cache for both modules.** The page keys a result from the GPU by the workers' search, as it keys a result
    from a CPU worker ([design 05](05-review-analysis.md), item 3). The page uses the GPU module only when it reports
    the workers' search (`gpu.svelte.ts`). A review can mix the two.

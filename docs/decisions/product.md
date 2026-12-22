@@ -14909,4 +14909,6 @@ with the check's message, which names the file and its size, and uploads nothing
   Design 15 did not say what On does to the test: its item 4 now does.
 - **Checked,** with fakes only (no GPU run): `packages/analysis/src/gpu.test.ts` drives Auto to On, Auto to Off and On
   to Auto, each while the test measures and while it waits, and Auto to On while the GPU loads. Without the change, the
-  cases to On and back to Auto fail. The two to Off pass, and they fail when Off keeps the line or the GPU.
+  cases to On and back to Auto fail. The two to Off pass without it: they fail when the code is changed so that Off
+  keeps the line or the GPU. Two more cases take the GPU out during its test (Off, or lost) and start a new one under
+  Auto: only the new GPU's test ends, with one result.
