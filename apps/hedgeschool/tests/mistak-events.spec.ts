@@ -1,11 +1,10 @@
 // Mistak's events of its review files and its review snapshot, as cyanotype-events.spec.ts checks Cyanotype's, with
 // Hedge School's names and parameters (its design 17), on Mistak's preview (MISTAK_BASE_URL): a review file loaded, a
 // file that the site cannot read (`file`), a file whose game the rules refuse (`rejected`), the exports of the review
-// file from the review and from the Review tab, and the review snapshot opened and Review again. Each runs on
-// check:all's build of Mistak, which has a made-up PostHog key, and no request reaches PostHog (posthog.ts). The Review
-// tab loads the page again once it keeps a review file, so its event load_saved goes in a beacon (review-events.ts).
-// The stored review opens with the engine off, so nothing searches (mistak-review.ts). Mistak has no export of the
-// annotated record yet: its event (`record_file`) joins the exports' case with abscls-shfz.18.13.
+// file and of the annotated record from the review and from the Review tab, and the review snapshot opened and Review
+// again. Each runs on check:all's build of Mistak, which has a made-up PostHog key, and no request reaches PostHog
+// (posthog.ts). The Review tab loads the page again once it keeps a review file, so its event load_saved goes in a
+// beacon (review-events.ts). The stored review opens with the engine off, so nothing searches (mistak-review.ts).
 // The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run: npx playwright test
 // tests/mistak-events.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { test, expect, type Page } from "./page-log.ts";
@@ -44,11 +43,14 @@ test("a review file's load and its exports, from the review and from the Review 
   test.setTimeout(240_000);
   await openMistakReview(page);
   await expect.poll(() => events(page, "load_saved")).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
+  const both = [{ export_kind: "review_file" }, { export_kind: "record_file" }];
   await savedExport(page, /^Review file/);
-  await expect.poll(() => events(page, "export")).toEqual([{ export_kind: "review_file" }]);
+  await savedExport(page, /^Annotated record as a file/);
+  await expect.poll(() => events(page, "export")).toEqual(both);
   await reviewTab(page);
   await savedExport(page, /^Review file/);
-  await expect.poll(() => events(page, "export")).toEqual([{ export_kind: "review_file" }, { export_kind: "review_file" }]);
+  await savedExport(page, /^Annotated record as a file/);
+  await expect.poll(() => events(page, "export")).toEqual([...both, ...both]);
 });
 
 test("a review file that cannot load is counted", async ({ page }) => {

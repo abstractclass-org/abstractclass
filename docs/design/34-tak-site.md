@@ -142,6 +142,16 @@ The engine repository's research and plan for Tak are in its `games/tak/docs/`:
    - **The variations:** ptn.ninja's branches (`{3w1}`), so that ptn.ninja opens the annotated record.
    - **The evaluations:** ptn.ninja's engine note in a comment, in the place of Hedge School's `[%eval]`, so that
      ptn.ninja shows them.
+   - **Three forms of the other sites' records are not in Mistak's,** because of how ptn.ninja reads them ("The
+     annotated record"):
+     - **No `N...`.** ptn.ninja reads the move after `3...` at a branch's start as White's. So a branch at Black's move
+       starts with ptn.ninja's placeholder: `3. -- c2`. On the main line ptn.ninja writes no `N...` after a comment, and
+       neither does Mistak.
+     - **No `*` at the end of a game with no result.** ptn.ninja reads that `*` as Black's placeholder. In a record
+       with a branch, it then stops with an error and shows no game. The plain record and the record that the Review tab
+       takes keep their `*`.
+     - **No `Annotator` tag.** ptn.ninja does not know the tag, and shows a warning each time the record opens. The
+       note before the first move names the site.
 7. **A position is TPS.** The board editor's field, the Analysis board's Import and a link's start hold it. TPS holds
    no komi and no opening, so the record's tags and a link's tags carry them, as a record's `Komi` tag does on Hedge
    School (design 21, item 9). The engine's position check (as request 16 and request 28 gave the two other games)
@@ -733,7 +743,8 @@ modules and an optional GPU module. Its JavaScript stays in `games/enclosure/was
    - **The rows** (`moveRows`): the turns of one number, the first player's ply on the left. A line that starts with
      the second player to move shows "…" in the first place of its first row, as a continued turn does.
    - **The names of moves:** "12. e4" and "12... e5", in the charts, the variations, the engine's lines and the move
-     preview. The images' captions give the number. The annotated record numbers so too.
+     preview. The images' captions give the number. The annotated record has ptn.ninja's numbers ("The annotated
+     record").
    - **The judgement:** each ply is judged alone, and each ply's label is on its own move in the row. By turn and by
      move judge the same, so the view judges by move and "Review by" does not show (on the board, "Quality labels
      by"). Practice's move list takes its rows from its site. The helper that makes the review's rows
@@ -855,6 +866,40 @@ PTN Ninja's shortener keeps a game under an id, and a short link holds the id al
 - **A read counts as a visit** in the shortener (`accessed` and `visits`), as it does when PTN Ninja opens the link.
 - **The site sends no game to the shortener:** "Open in PTN Ninja" is a long link.
 - **Not checked:** a short link that exists. The tests use the form that the source shows.
+
+## The annotated record
+
+The Export menu copies the annotated record or saves it as a file, in the review, beside each game in the Review tab and
+on the Analysis board, as on the two other sites (design 13 and design 21). It is PTN in ptn.ninja's form (item 6). Each
+form below comes from ptn.ninja's published source and from loads of made-up records on ptn.ninja.
+
+- **The note before the first move** names the site, the network and the least visits of the review:
+  `{*Reviewed by Mistak with <network's name> (the network <id>), at least 512 visits a position.}`. It says
+  nothing about how good the network is.
+- **The review's words** are a user note, which starts with `*`, so that ptn.ninja looks for no numbers in it:
+  `c3?? {*Blunder. b2 was best.}`. The quality mark is on the move, after the mark of a flattening.
+- **The engine's view after a move** is ptn.ninja's engine note: the engine's name, White's advantage from -1 to +1 (the
+  win chance less the loss chance), the visits and the engine's line, as in
+  `{name:"Takumi" +0.100 32 visits pv> c2 b3}`. A game that the rules ended has none after its last move.
+- **A variation is a branch,** after the main line: a blank line, the branch's name, and its moves. The name is the
+  number, the player and the place among the others there (`{3w1}`), after the name of the branch that it leaves
+  (`{3w1/4b1}`).
+- **A line after the game's last move** is a note at that move: `{*After the game: 4. e1 e2}`. ptn.ninja attaches a
+  branch only to a move that its parent line has, and drops another one when it writes the record.
+- **The komi** is a number with at most `.5` after it. ptn.ninja refuses `2.0`.
+
+"Open in PTN Ninja" is a long link beside "View this game on playtak.com" on the review. It shows when the review is
+done, as the Export menu does.
+
+- **It holds the annotated record,** and it opens the position on screen: the branch in `targetBranch` and the move in
+  `ply`. The game leaves the browser only when the player opens the link.
+- **A position after the game's last move** can only be on the main line there. For such a position, the link's main
+  line goes on to it, with the note `{*The game ends here.}` at the game's last move and with no result.
+- **A link over 8,000 characters leaves out the engine's notes.** The review's words, the marks and the branches stay.
+  ptn.ninja's server took an address of 8,100 characters and refused one of 12,000 ("414 URI Too Long"). A made-up game
+  of 120 plies, with a line of 12 moves in each engine note, needs about 4,500.
+- **No test opens ptn.ninja.** The tests check the link's text. The load on ptn.ninja is a check by hand, with a made-up
+  game.
 
 ## The archive check of playtak's games
 
@@ -1044,7 +1089,7 @@ A ticket with no "After" can start at once. Takana's own marks and snapshots hav
     After: 6, 7, 8, 9. Built ("Where it is").
 11. **Mistak: the annotated record in PTN, and links to ptn.ninja:** ptn.ninja's branches and engine notes, and
     "Open in PTN Ninja". Check: an exported record that ptn.ninja opens with its branches and notes, and that the
-    site's reader reads back. After: 3, 10.
+    site's reader reads back. After: 3, 10. Built ("Where it is").
 12. **Mistak: the move sounds:** the removal's sound for a move that covers an opponent's piece. Check: a test of
     which move plays which sound. After: 10.
 13. **Mistak: the engine measure with Tak's positions:** `/lab/measure`, its numbers after a network. Check: a run
@@ -1230,8 +1275,19 @@ This document is the plan. The engine's plan is in the engine repository's `game
     yet". When it ran before a new load, the snapshot did not open: the review started again. This bug was on main.
     The review snapshot's case in `mistak-review-file.spec.ts` checks both forms: it compares the move list as the
     file opens it, then it runs the removal and loads the snapshot again.
-  - Not built here, each with its ticket: the GPU (abscls-shfz.18.28), the move sounds (ticket
-    12), and the annotated record in PTN with the links to ptn.ninja (ticket 11).
+  - Not built here, each with its ticket: the GPU (abscls-shfz.18.28) and the move sounds (ticket 12).
+- **The annotated record** (ticket 11, abscls-shfz.18.13): "The annotated record", above. The shared
+  `packages/analysis/src/annotate.ts` gives the game with its words, marks and results (`annotatedGame`), and
+  `src/lib/review/ptn.ts` writes it as PTN. `annotate.ts` and `exportText.ts` beside it connect the two, and
+  `ptnNinja.ts` makes the link. The unit tests are beside each file. The browser tests are in `apps/hedgeschool/tests`:
+  - `mistak-review-file.spec.ts`: the record from the review, copied and as a file, and from the Review tab is one text,
+    which Mistak reads back. The link to ptn.ninja holds that text and the position on screen. The Analysis board
+    copies and saves its own.
+  - `mistak-events.spec.ts`: the event `export` for the review file and the annotated record, from the review and from
+    the Review tab, with a review file that loads or fails and the review snapshot (Cyanotype's
+    `cyanotype-events.spec.ts`).
+  - `layout.spec.ts`: the links to playtak and to ptn.ninja, on one line at 700 pixels, and on two at 360 pixels and
+    in the side panel at 1400.
 - **The threat** (abscls-shfz.18.30, design 31, after the engine's `pass`, abscls-shfz.30): the switch in the
   engine header and the key x, in the review and on the Analysis board, as on the two other sites. The engine
   searches the position after the move `pass`: the other player to move, with the draw clock kept. The site's words

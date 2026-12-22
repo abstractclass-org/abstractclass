@@ -458,18 +458,34 @@ test("Mistak's import page takes a game out of its address into its review, and 
 // as a review file (tests/fixtures/mistak-review.json), with a variation of two plies that starts in the middle of a
 // row, at Black's ply 14: the move list's rows of two plies, and the row that starts with "7...". The engine is off,
 // so the page shows the stored results: the win bar in three parts, and the candidates' table with its Wins and Draw
-// columns. In one column, the sweep goes again with the panel's Analysis tab open. The Analysis board: the empty 5x5
-// board, the engine off. Each sweep checks the header's row, with its Review and Analysis tabs.
+// columns. The game has playtak's number here, so the links to playtak and to PTN Ninja share a line, which wraps on a
+// phone and in the narrow panel of a wide window. In one column, the sweep goes again with the panel's Analysis tab
+// open. The Analysis board: the empty 5x5 board, the engine off. Each sweep checks the header's row, with its Review
+// and Analysis tabs.
 const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
 test("layout of Mistak's review", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
   await page.goto(new URL("/review", MISTAK).href);
-  await loadReviewFile(page, MISTAK_REVIEW);
+  const stored = JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
+  const numbered = { ...stored, record: stored.record.replace("\n\n", '\n[PlayTakID "123"]\n\n') };
+  await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(numbered)) });
   await page.waitForURL(/#game=/, { timeout: 60_000 });
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   // The flat bar, the only element with this title here: the gauge, which shares it, shows with its own display setting
   await expect(page.locator('div[title^="Win chance"]')).toHaveAttribute("title", / · Draw \d/);
+  const links = ["View this game on playtak.com", "Open in PTN Ninja"].map(name => page.getByRole("link", { name }));
+  for (const [width, lines] of [[360, 2], [700, 1], [1400, 2]]) {
+    await page.setViewportSize({ width, height: 800 });
+    // The page draws the panel again where its layout changes, so a link can be away for a moment after the resize
+    await expect.poll(async () => {
+      const boxes = await Promise.all(links.map(link => link.boundingBox({ timeout: 5_000 })));
+      if (!boxes.every(b => b !== null)) return "a link is away";
+      // Each link is on one line of its own text, inside the window
+      const whole = boxes.every(b => b.height < 30 && b.x >= 0 && b.x + b.width <= width);
+      return `${new Set(boxes.map(b => Math.round(b.y))).size} lines${whole ? "" : `, not whole: ${JSON.stringify(boxes)}`}`;
+    }, `the two links at ${width} px`).toBe(`${lines} lines`);
+  }
   const reports = [await sweep(page, "Mistak's review")];
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("tab", { name: "Analysis", exact: true }).click();

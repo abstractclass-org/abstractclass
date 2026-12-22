@@ -64,8 +64,9 @@ const allSteps = [
   // (apps/hedgeschool/scripts/social-card.mjs).
   { name: "social-card", cwd: site, command: "node scripts/social-card.mjs --check" },
   // Each site's build has a made-up PostHog key, so that the browser tests check the measuring and the events
-  // (tests/analytics.spec.ts, tests/cyanotype-events.spec.ts). No test reaches PostHog: the browser tests' Chromium
-  // resolves none of its addresses (playwright.config.ts), and the tests answer them in PostHog's place.
+  // (tests/analytics.spec.ts, tests/cyanotype-events.spec.ts, tests/mistak-events.spec.ts). No test reaches PostHog:
+  // the browser tests' Chromium resolves none of its addresses (playwright.config.ts), and the tests answer them in
+  // PostHog's place.
   {
     name: "build", cwd: site, command: "npm run build",
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },

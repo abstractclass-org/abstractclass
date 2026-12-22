@@ -198,13 +198,13 @@ searching it again, and to share it as text that others can read.
   `reviewExports`), on `packages/analysis/src/reviewFile.ts` (the file's build, reader, import and export from the
   store, which Cyanotype shares, with each site's part as a parameter),
   `src/lib/review/annotate.ts` (the annotated record, Enclosure's part), `packages/analysis/src/annotate.ts` (the
-  annotated record's frame, which Cyanotype shares), `packages/analysis/src/files.ts` (how a site reads its files, the
-  results that belong in a file), `packages/analysis/src/cache.ts` (`cacheGetAtLeast`,
-  `readAnalysisKey`), `packages/storage/src/db.ts` (`dbEntriesWhere`, `dbPutMany`), `src/lib/game/record.ts`
-  (`writeTags`).
+  annotated record's frame, which Cyanotype shares, on the annotated game, which Mistak writes as PTN: design 34),
+  `packages/analysis/src/files.ts` (how a site reads its files, the results that belong in a file),
+  `packages/analysis/src/cache.ts` (`cacheGetAtLeast`, `readAnalysisKey`), `packages/storage/src/db.ts`
+  (`dbEntriesWhere`, `dbPutMany`), `src/lib/game/record.ts` (`writeTags`).
 - `packages/review/src/ExportMenu.svelte` (the menu, which Cyanotype shares, with each page's entries in
   `packages/review/src/exports.ts`'s form), `src/lib/review/exportText.ts` (`annotatedText`,
-  `annotatedFromStore`, on `packages/analysis/src/storedReview.ts`),
+  on `packages/analysis/src/annotate.ts`, and `annotatedFromStore`, on `packages/analysis/src/storedReview.ts`),
   `packages/analysis/src/analysis.svelte.ts` (`fromStore`: a review from the stored results only).
 - `src/routes/review/+page.svelte` (`exportAs`), `packages/review/src/ReviewView.svelte` (the menu's place),
   `src/lib/review/ReviewHome.svelte` (the menu beside each game, Load a review file, the drop).

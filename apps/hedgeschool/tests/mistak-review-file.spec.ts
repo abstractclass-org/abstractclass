@@ -14,9 +14,11 @@
 //   reason and keeps nothing, and a browser that cannot keep games (blocked site data, a full store) says so in the
 //   paste's words. A fault of the store (not-kept.ts, faultWrites) is reported as before the tab's memory (load_failed,
 //   once), then the review opens from the tab, with the fault's line and the file's results (keep-failure.spec.ts).
-// - The exports: on the Analysis board, the link copied and the analysis file saved, which the Review tab opens on the
-//   Analysis board, and a review file refused with the board's notice. In the review, the link copied, with the note on
-//   its length, which opens the shared review's intro. The annotated record waits for abscls-shfz.18.13.
+// - The exports: on the Analysis board, the link and the annotated record copied, the analysis file saved, which the
+//   Review tab opens on the Analysis board, and a review file refused with the board's notice. In the review, the link
+//   copied, with the note on its length, which opens the shared review's intro. The annotated record from the review
+//   and from the store (the Review tab's Export) is one text, which Mistak reads back (cyanotype-snapshot.spec.ts).
+// - The review's link to PTN Ninja holds the same text and the position on screen. No test opens ptn.ninja.
 // - A shared review's intro (packages/review/src/SharedIntro.svelte, as exports.spec.ts checks it on the other sites):
 //   a sender's network and engine that Mistak does not have, for a game of one move and of three, and Mistak's own
 //   engine and network, which the game keeps, with one variation of the sender's.
@@ -29,13 +31,14 @@ import { keptNode } from "../../../packages/analysis/src/kept.ts";
 import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
+import { ptnNinjaLink } from "../../mistak/src/lib/import/ways.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites,
          fillStorage } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
-         keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
+         keepEngineOff, moveList, openMistakReview, readMistakReview, reviewTab, savedExport } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -156,6 +159,34 @@ test.describe("Mistak's review", () => {
     await expect(variation(played, other), "the player's variation, from the file").toHaveCount(1);
     await expectNoSearch(other);
     await other.close();
+  });
+
+  test("the annotated record from the review and from the store is one text, which Mistak reads back", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openMistakReview(page);
+    const fromReview = await savedExport(page, /^Annotated record as a file/);
+    await choose(page, /^Copy the annotated record/);
+    await expect(page.getByText("Annotated record copied", { exact: true })).toBeVisible();
+    expect(await clipboard(page)).toBe(fromReview.text);
+    const { record, review } = readMistakReview(), text = fromReview.text;
+    // The record wraps its lines, so the note can span two. It names the network, and no annotator's tag stands there
+    expect(text.replace(/\s+/g, " ")).toMatch(new RegExp(
+      `\\{\\*Reviewed by Mistak with .+ \\(the network ${literal(review.network)}\\), at least ${review.visits} visits a position\\.\\}`));
+    expect(text).not.toContain("[Annotator");
+    // The file's variation, from Black's ply 14: PTN Ninja's branch, whose name starts at move 7's second ply
+    expect(text).toMatch(/\n\{7b1\}\n7\. -- Cb1\b/);
+    expect(parseRecord(text).moves).toEqual(parseRecord(record).moves);
+    // The link to PTN Ninja: the same text, at the start and then at the game's third ply
+    const link = page.getByRole("link", { name: "Open in PTN Ninja" });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Home");
+    await expect(link).toHaveAttribute("href", ptnNinjaLink(text, { ply: 0, branch: "" }));
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    await expect(link).toHaveAttribute("href", ptnNinjaLink(text, { ply: 3, branch: "" }));
+    await expectNoSearch(page);
+    await reviewTab(page);
+    expect((await savedExport(page, /^Annotated record as a file/)).text).toBe(text);
+    await expectNoSearch(page);
   });
 
   // The mark that names its search also runs the removal of earlier results. An older mark names no search: its review
@@ -304,7 +335,7 @@ test.describe("Mistak's Analysis board", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   });
 
-  test("its link copied and its analysis file saved, which the Review tab opens on the board", async ({ page }) => {
+  test("its link and its annotated record copied, and its analysis file saved, which the Review tab opens on the board", async ({ page }) => {
     await page.goto(atMistak(`/analysis#${new URLSearchParams({ record: THREE_MOVES })}`));
     await expect(page.getByRole("button", { name: "Export" }).first()).toBeEnabled({ timeout: 120_000 });
     // The board's game can still be on its way: until then an export makes nothing
@@ -313,6 +344,12 @@ test.describe("Mistak's Analysis board", () => {
       expect(await clipboard(page)).toMatch(new RegExp(`^${literal(new URL(MISTAK!).origin)}/analysis#packed=[\\w-]+`));
     }).toPass({ timeout: 60_000 });
     await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+    await choose(page, /^Copy the annotated record/);
+    await expect(page.getByText("Annotated record copied", { exact: true })).toBeVisible();
+    const record = await clipboard(page);
+    expect(record.replace(/\s+/g, " ")).toMatch(/\{\*Mistak's Analysis board, with .+ \(the network [\w-]+\)\.\}/);
+    expect(parseRecord(record).moves).toEqual(parseRecord(THREE_MOVES).moves);
+    expect((await savedExport(page, /^Annotated record as a file/)).text).toBe(record);
     const file = await savedExport(page, /^Analysis file/);
     expect(file.name).toMatch(/^mistak-analysis-\d{8}-\d{4}\.json$/);
     expect(JSON.parse(file.text)).toMatchObject({ format: "mistak-analysis", board: { main: expect.any(Array) } });
