@@ -3,28 +3,22 @@
 // record's capture marks are checked against them, the stored results give the values, and nothing is searched
 // (@abstractclass/analysis/storedReview.ts). Both write the same record, as Hedge School's exportText.ts does.
 import { annotatedFromStore as fromStore } from "@abstractclass/analysis/storedReview.ts";
-import { reviewNote } from "@abstractclass/analysis/annotate.ts";
+import { annotatedText as textOf } from "@abstractclass/analysis/annotate.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
-import { review, type Review, type Unit } from "@abstractclass/analysis/model.ts";
+import { review } from "@abstractclass/analysis/model.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { loadEngine, networkName, settingsFor } from "../analysis/engineSettings.ts";
-import { playerNames, type GameRecord } from "../game/record.ts";
+import { playerNames } from "../game/record.ts";
 import { loadGame } from "../game/store.ts";
 import { SITE_NAME } from "../site.ts";
-import { annotatedRecord, type AnnotateInput } from "./annotate.ts";
+import { annotatedRecord } from "./annotate.ts";
 import { blueprints, type Blueprints } from "./blueprints.ts";
 import { loadDisplay } from "./display.ts";
 import { openStored } from "./storedReview.ts";
 
 /** The annotated record of a review. Its note names the network and the least visits of the game's searches
- *  (@abstractclass/analysis/annotate.ts, reviewNote). */
-export function annotatedText(R: Review<Blueprints>, unit: Unit, record: GameRecord, branches: AnnotateInput["branches"],
-                              network: string): string {
-  return annotatedRecord({
-    R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
-    note: reviewNote(R, SITE_NAME, networkName(network), network), annotator: SITE_NAME,
-  });
-}
+ *  (@abstractclass/analysis/annotate.ts, annotatedText). */
+export const annotatedText = textOf<Blueprints>({ name: SITE_NAME, networkName, write: annotatedRecord });
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game
  *  reviews with (settingsFor), with the labels by turn or by move as the review shows them. Loads the engine's rules,

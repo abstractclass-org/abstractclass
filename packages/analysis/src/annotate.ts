@@ -5,7 +5,8 @@
 // turn's label is also a quality mark after its last move: `!` Great, `?!` Inaccuracy, `?` Mistake, `??` Blunder
 // (Best, Excellent and Good have none, as in PGN and Lichess). By move, the labels stay in comments: the notation's
 // marks judge turns. The record's frame is the shared one (@abstractclass/record/record.ts). Each game writes the moves
-// played (`played`): Hedge School's edges with their cut marks, Cyanotype's placements with their capture marks. The
+// played (`played`): Hedge School's edges with their cut marks, Cyanotype's placements with their capture marks. A record
+// in another notation (Mistak's PTN) takes the annotated game alone (annotatedGame), and its site writes it. The
 // engine's choice in a comment is the move's name (Game.moveName).
 //
 // Where a variation goes, as the notation decides: after the turn it changes, after that turn's last move, its mark and
@@ -28,6 +29,7 @@ export interface AnnotateInput<G extends GameTypes> {
   branches?: Record<string, { move: G["played"]; analysis?: Analysis<G["move"]>; order: number }>; // the player's own, by path key
   note?: string; // a comment before the first turn
   annotator?: string; // the `Annotator` tag (PGN's): who annotated the game
+  engine?: string; // the network's name, which only Mistak's writer reads (its annotate.ts): PTN names it in each engine note
 }
 
 /** The note before the first turn of a review's annotated record: the site `site` reviewed it with the network named
@@ -38,6 +40,24 @@ export function reviewNote<G extends GameTypes>(R: Review<G>, site: string, name
   const depth = visits.length ? `, at least ${Math.min(...visits)} visits a position` : "";
   return `Reviewed by ${site} with ${name} (the network ${network})${depth}.`;
 }
+
+/** What the annotated record of a site's reviews takes from the site: its name, the name of a network by its id, and its
+ *  writer, with the game's moves and notation. */
+export interface AnnotatingSite<G extends GameTypes> {
+  name: string;
+  networkName(network: string): string;
+  write(input: AnnotateInput<G>): string;
+}
+
+/** Writes the annotated record of a review on `site`, whose results are the network `network`'s: the record's tags,
+ *  result and clocks, the player's lines `branches`, reviewNote's note, and the site as the annotator. */
+export const annotatedText = <G extends GameTypes>(site: AnnotatingSite<G>) =>
+  (R: Review<G>, unit: Unit, record: Pick<AnnotateInput<G>, "tags" | "result" | "clocks">, branches: AnnotateInput<G>["branches"],
+   network: string): string => {
+    const engine = site.networkName(network);
+    return site.write({ R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
+                        note: reviewNote(R, site.name, engine, network), annotator: site.name, engine });
+  };
 
 /** The labels that a comment names: Great, and the bad ones. Best, Excellent and Good stay unsaid. */
 const COMMENTED = new Set<Label>(["great", ...BAD_LABELS]);
@@ -51,12 +71,27 @@ export function evalCommand(a: Analysis<unknown> | undefined): string {
   return a.lead !== undefined && a.spread !== undefined ? `[%eval ${a.blueWin.toFixed(3)} ${lead} ${a.spread.toFixed(1)}]` : "";
 }
 
-interface Node { path: string[]; text: string; player: Player; comment: string; mark?: string }
+/** A move of an annotated game, the game's own or one of the player's lines: its path from the start, as the record
+ *  writes it (`text`), the review's words on it, its turn's quality mark, the record's clock, and the engine's result
+ *  after it. */
+export interface AnnotatedMove<M> {
+  path: string[]; text: string; player: Player; words: string; mark?: string; clock?: string | null; analysis?: Analysis<M>;
+}
 
-/** The annotated record of `input`'s review, each move played written by `played`: its name, then the game's mark
- *  (Enclosure's cut, Blueprints' capture). */
-export function annotatedRecord<G extends GameTypes>(game: Game<G>, played: (move: G["played"]) => string,
-                                                    { R, unit, tags, result, clocks = [], branches = {}, note, annotator }: AnnotateInput<G>): string {
+/** An annotated game, from which a record's writer takes what its notation writes. */
+export interface AnnotatedGame<M> {
+  main: AnnotatedMove<M>[]; // the game's moves
+  children(path: string[]): AnnotatedMove<M>[]; // the moves that follow a path: the game's own, then the player's in the order made
+  numberOf(move: AnnotatedMove<M>): number; // the number that the notation gives the move
+  opensNumber(move: AnnotatedMove<M>): boolean; // whether the move is the first with its number
+  startsTurn(move: AnnotatedMove<M>): boolean;
+}
+
+/** The game of `input`'s review with its labels, its evaluations and the player's lines, each move played written by
+ *  `played`: its name, then the game's mark (Enclosure's cut, Blueprints' capture). */
+export function annotatedGame<G extends GameTypes>(game: Game<G>, played: (move: G["played"]) => string,
+    { R, unit, clocks = [], branches = {} }: Pick<AnnotateInput<G>, "R" | "unit" | "clocks" | "branches">): AnnotatedGame<G["move"]> {
+  type Node = AnnotatedMove<G["move"]>;
   const n = R.edges.length;
   const name = (m: G["move"]) => game.moveName(m);
   const mainNames = R.edges.map(e => name(e.edge));
@@ -76,16 +111,16 @@ export function annotatedRecord<G extends GameTypes>(game: Game<G>, played: (mov
     if (label && COMMENTED.has(label)) parts.push(`${LABEL_TEXT[label]}.`);
     if (label && BAD_LABELS.includes(label) && best) parts.push(`${best} was best.`);
     if (hard) parts.push("A hard position.");
-    if (clocks[i]) parts.push(`[%clk ${clocks[i]}]`);
-    if (i + 1 < n || !R.endedByRules) parts.push(evalCommand(R.data.analysis[i + 1])); // not at a game's end
-    return { path: mainNames.slice(0, i + 1), text: played(R.data.moves[i]), player: e.player, comment: parts.filter(Boolean).join(" "), mark };
+    const analysis = i + 1 < n || !R.endedByRules ? R.data.analysis[i + 1] : undefined; // not at a game's end
+    return { path: mainNames.slice(0, i + 1), text: played(R.data.moves[i]), player: e.player, words: parts.join(" "), mark,
+             clock: clocks[i], analysis };
   });
 
   // The player's lines: each node under its parent's key, in the order the player added them.
   const byParent = new Map<string, Node[]>();
   for (const [k, b] of Object.entries(branches).sort((a, b) => a[1].order - b[1].order)) {
     const path = k.split(" ");
-    const node: Node = { path, text: played(b.move), player: b.move.player, comment: evalCommand(b.analysis) };
+    const node: Node = { path, text: played(b.move), player: b.move.player, words: "", analysis: b.analysis };
     const parent = key(path.slice(0, -1));
     byParent.set(parent, [...(byParent.get(parent) ?? []), node]);
   }
@@ -115,6 +150,17 @@ export function annotatedRecord<G extends GameTypes>(game: Game<G>, played: (mov
     }
     return turnNo.get(k)!;
   };
+  return { main, children, numberOf, opensNumber, startsTurn };
+}
+
+/** The annotated record of `input`'s review, each move played written by `played` (annotatedGame). */
+export function annotatedRecord<G extends GameTypes>(game: Game<G>, played: (move: G["played"]) => string,
+                                                    input: AnnotateInput<G>): string {
+  type Node = AnnotatedMove<G["move"]>;
+  const { tags, result, note, annotator } = input;
+  const { children, numberOf, opensNumber, startsTurn } = annotatedGame(game, played, input);
+  const commentOf = (node: Node) =>
+    [node.words, node.clock ? `[%clk ${node.clock}]` : "", evalCommand(node.analysis)].filter(Boolean).join(" ");
 
   /** A line from `start` on: its moves, and the variations off it where the notation puts them. `alternatives` are the
    *  variations in place of `start`'s turn, when it starts one. */
@@ -130,7 +176,8 @@ export function annotatedRecord<G extends GameTypes>(game: Game<G>, played: (mov
       const texts = others.map(b => `(${walk(b).join(" ")})`);
       const endsTurn = !next || startsTurn(next);
       out.push(endsTurn && node.mark ? `${node.text}${node.mark}` : node.text);
-      if (node.comment) out.push(`{ ${node.comment} }`);
+      const comment = commentOf(node);
+      if (comment) out.push(`{ ${comment} }`);
       if (endsTurn) { out.push(...waiting); waiting = texts; } // this turn's variations, then the next turn's wait
       else waiting = [...waiting, ...texts]; // variations from this turn's second move
       first = false;

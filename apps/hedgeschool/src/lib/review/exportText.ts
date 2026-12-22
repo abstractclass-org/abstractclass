@@ -2,27 +2,22 @@
 // alone where no review runs (the Review tab): the engine's rules give the positions, the stored results give the
 // values, and nothing is searched (@abstractclass/analysis/storedReview.ts). Both write the same record.
 import { annotatedFromStore as fromStore } from "@abstractclass/analysis/storedReview.ts";
-import { reviewNote } from "@abstractclass/analysis/annotate.ts";
+import { annotatedText as textOf } from "@abstractclass/analysis/annotate.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { loadEngine, networkName, settingsFor } from "#lib/analysis/engineSettings.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { EARLY_ACCESS, SITE_NAME } from "#lib/edition.ts";
-import { playerNames, type GameRecord } from "#lib/game/record.ts";
+import { playerNames } from "#lib/game/record.ts";
 import { loadGame } from "#lib/game/store.ts";
 import { siteBook } from "#lib/book/place.svelte.ts";
 import { annotatedRecord } from "./annotate.ts";
 import { loadDisplay } from "./display.ts";
 import { openStored } from "./storedReview.ts";
-import { enclosure, review, type BranchNode, type Review, type Unit } from "./enclosure.ts";
+import { enclosure, review, type Enclosure } from "./enclosure.ts";
 
 /** The annotated record of a review. Its note names the network and the least visits of the game's searches
- *  (@abstractclass/analysis/annotate.ts, reviewNote). */
-export function annotatedText(R: Review, unit: Unit, record: GameRecord, branches: Record<string, BranchNode>, network: string) {
-  return annotatedRecord({
-    R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
-    note: reviewNote(R, SITE_NAME, networkName(network), network), annotator: SITE_NAME,
-  });
-}
+ *  (@abstractclass/analysis/annotate.ts, annotatedText). */
+export const annotatedText = textOf<Enclosure>({ name: SITE_NAME, networkName, write: annotatedRecord });
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game
  *  reviews with (settingsFor), with the labels by turn or by edge as the review shows them. Loads the engine's rules,
