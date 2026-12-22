@@ -96,10 +96,10 @@ What the repository holds for the deploy and for Pages:
   A dynamic redirect has a `*` or a `:placeholder` in its source. A static redirect after a dynamic one counts as
   dynamic, as in Wrangler's own parser, so put the static ones first. The check names each limit that the build
   breaks, the number that it found and the page. When the build breaks none, it prints each number beside its limit.
-  `npm run check:all` runs it after each site's build. So the Tests workflow fails on a build over a limit, and a
-  release does not take it. The deploy does not wait for the Tests workflow, so each of its jobs, the hub's too, runs
-  the same check just before its upload. On a push with such a build, the job fails there, before Wrangler, and the
-  last deployment stays up.
+  `npm run check:all` runs it after each site's build and on the hub's folder. So the Tests workflow fails on a build
+  over a limit, and a release does not take it. The deploy does not wait for the Tests workflow, so each of its jobs,
+  the hub's too, runs the same check just before its upload. On a push with such a build, the job fails there, before
+  Wrangler, and the last deployment stays up.
 - **Node 24** (`.node-version`, at the root): the deploy and the tests take their Node from this file. Node 22 cannot
   run the tests' TypeScript without a flag.
 - **The response headers** (`static/_headers`, copied into `build/`): `X-Robots-Tag: noindex` on Cloudflare's own

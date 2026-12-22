@@ -57,6 +57,9 @@ const allSteps = [
   // The hub's board is the one that its script writes from Hedge School's home board, and its colours are Hedge
   // School's (apps/hub/scripts/enclosure-board.mjs).
   { name: "hub-board", cwd: root, command: "node apps/hub/scripts/enclosure-board.mjs --check" },
+  // The hub has no build: its folder goes up as it is. Cloudflare Pages' limits hold for it too, as after each site's
+  // build below.
+  { name: "hub-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hub/public" },
   // The colours of the page of Hedge School's link preview picture are the site's dark theme's tokens
   // (apps/hedgeschool/scripts/social-card.mjs).
   { name: "social-card", cwd: site, command: "node scripts/social-card.mjs --check" },
