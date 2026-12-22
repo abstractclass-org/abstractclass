@@ -35,8 +35,10 @@ which Chrome and Edge have from version 137.
    the test with the GPU worker. When the setting then turns to Auto, the next GPU worker has a test of its own, which
    adds to the seconds that the ended test counted. A change between Auto and On while the GPU worker loads keeps that
    one load, and the line still says that the GPU's files load. When the load ends under Auto, Auto's rules hold, also
-   for a load that began under On: with no stored result the test runs, and with a result that the GPU is slower the
-   GPU worker ends.
+   for a load that began under On. With no stored result, the test runs. With a stored result that the GPU is slower,
+   the line says so as soon as the setting turns to Auto, and the GPU worker ends once it has loaded. A GPU worker whose
+   load began and ended under On has no test while it stays, also when the setting turns to Auto later. The test then
+   runs with the next GPU worker that loads under Auto.
 5. **One cache for both modules.** The page keys a result from the GPU by the workers' search, as it keys a result
    from a CPU worker ([design 05](05-review-analysis.md), item 3). The page uses the GPU module only when it reports
    the workers' search (`gpu.svelte.ts`). A review can mix the two.

@@ -62,8 +62,10 @@ mock.method(GpuEngines.prototype, "terminate", () => { ends++; });
 
 const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => setImmediate(r)); };
 
+/** What the tests' results hold for. */
+const TEST_FOR = { network: "net", adapter: "test gpu", module: "gpu-module" };
 /** Stores a test that found the GPU slower than a worker. */
-const storeSlower = () => saveGpuTest({ network: "net", adapter: "test gpu", module: "gpu-module" }, { gpu: 5, cpu: 10, at: "" });
+const storeSlower = () => saveGpuTest(TEST_FOR, { gpu: 5, cpu: 10, at: "" });
 
 /** A pool of two CPU workers, Auto's control of its GPU, and the test's clock. */
 function setup() {
@@ -309,6 +311,8 @@ for (const backlog of [true, false]) {
         await load();
         await t.search(6); // more than the workers and the GPU take: a backlog
         assert.equal(t.line(), to === "on" ? ON : MEASURING);
+        await t.control.apply(from); // and again during the test: it stays one test
+        await t.control.apply(to);
         await finish(t);
         assert.equal(t.line(), TESTED);
         assert.deepEqual(t.tracked, ["gpu_test"]);
@@ -367,6 +371,47 @@ test("On to Auto while a GPU loads that an earlier test found slower: it ends on
     assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
   } finally {
     t.done();
+  }
+});
+
+test("a result that another tab stores while the GPU loads: the GPU joins with it, and no test runs here", async () => {
+  const t = setup();
+  try {
+    const { load } = await beginLoad(t, "auto", true);
+    saveGpuTest(TEST_FOR, { gpu: 30, cpu: 10, at: "" });
+    await load();
+    assert.equal(t.line(), TESTED);
+    await finish(t);
+    assert.deepEqual(t.tracked, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("the idle release while the GPU loads: the line keeps the load, and the next backlog starts no other", async () => {
+  const t = setup();
+  const page = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
+  Object.assign(globalThis, { document: page });
+  try {
+    const { load } = await beginLoad(t, "auto", false);
+    let released = 0;
+    const onRelease = t.pool.onRelease!;
+    t.pool.onRelease = () => { released++; onRelease(); };
+    await t.end(1); // no search runs or waits
+    t.pool.releaseWhenIdle({ shown: 0, hidden: 0 });
+    await new Promise(r => setTimeout(r, 5));
+    await settle();
+    assert.equal(released, 1);
+    assert.equal(t.line(), LOADING);
+    await t.search(3);
+    assert.equal(t.pool.backlogged, true);
+    assert.equal(t.line(), LOADING);
+    await load();
+    assert.equal(t.line(), MEASURING);
+    assert.deepEqual({ starts, ends }, { starts: 1, ends: 0 });
+  } finally {
+    t.done();
+    Reflect.deleteProperty(globalThis, "document");
   }
 });
 
