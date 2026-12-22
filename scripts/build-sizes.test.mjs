@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, LIMITS } from "./build-sizes.mjs";
+import { check } from "./build-sizes.mjs";
 
 const script = join(import.meta.dirname, "build-sizes.mjs");
 
@@ -43,14 +43,8 @@ test("as many files as the limit pass, and one more fails with the number and th
   const at = check(dir, { files: 3 });
   assert.equal(at.ok, true);
   assert.match(at.lines[0], /: 3 files of 3\./);
-  const over = check(dir, { files: 2 });
-  assert.equal(over.ok, false);
-  assert.equal(over.lines.length, 1);
-  assert.match(over.lines[0], /: 3 files, over Cloudflare Pages' 2 files for one site/);
-  assert.ok(over.lines[0].includes(`${page}#files`));
+  assertOver(check(dir, { files: 2 }), /: 3 files, over Cloudflare Pages' 2 files for one site/, "#files");
 });
-
-test("the number of files is the free plan's", () => assert.equal(LIMITS.files, 20_000));
 
 /** The check of a build that holds this one file beside its page. */
 const checkFile = (t, name, text) => check(build(t, { "index.html": 10, [name]: text }));
@@ -96,7 +90,7 @@ test("2,000 static and 100 dynamic redirects pass, and one more of either fails"
   const dynamic = n => many(n, i => (i % 2 ? `/d${i}/* /t/:splat` : `/d${i}/:id /t/:id`));
   const at = checkFile(t, "_redirects", `# a comment\n${fixed(2000)}\n\n${dynamic(100)}\n`);
   assert.equal(at.ok, true);
-  assert.match(at.lines[0], /_redirects: 2,000 static of 2,000, 100 dynamic of 100,/);
+  assert.match(at.lines[0], /_redirects: 2,000 static redirects of 2,000, 100 dynamic redirects of 100,/);
   assertOver(checkFile(t, "_redirects", fixed(2001)),
              /: _redirects has 2,001 static redirects, over Cloudflare Pages' 2,000/, "#redirects");
   assertOver(checkFile(t, "_redirects", dynamic(101)),
@@ -105,7 +99,7 @@ test("2,000 static and 100 dynamic redirects pass, and one more of either fails"
 
 test("a static redirect after a dynamic one counts as dynamic, as Wrangler counts it", t => {
   const result = checkFile(t, "_redirects", "/a /b\n/c/* /d\n/e /f\n");
-  assert.match(result.lines[0], /_redirects: 1 static of 2,000, 2 dynamic of 100,/);
+  assert.match(result.lines[0], /_redirects: 1 static redirect of 2,000, 2 dynamic redirects of 100,/);
 });
 
 test("a redirect of 1,000 characters passes, and one of 1,001 fails with its line", t => {

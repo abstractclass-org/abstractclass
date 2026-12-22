@@ -798,15 +798,12 @@ that release: when it is on `dev`, any release launches the site. After the depl
 site's own section, as its other steps are. Section 9, step 3, gives Cyanotype's release.
 
 **A deploy job does not stay skipped without an issue** that says when it runs again. A job that is skipped on every
-branch uploads nothing, so nothing tests its upload, and its first upload could be a release. Cyanotype's job was
-skipped for weeks, and its first upload failed on a file over Pages' limit. So the commit or the setting that skips a
-job on every branch names an open issue, and the issue says what ends the skip.
+branch uploads nothing, so nothing tests its upload, and its first upload could be a release.
 
-- **The launch switch alone is not such a skip.** It skips the job on `main` only, and each push to `dev` uploads a
-  preview with the same steps. So the site's launch is not the job's first upload.
-- **A second condition in the `if:` can be one.** Mistak's job also waits for `MISTAK_EDITION`. Without the variable,
-  the job is skipped on every branch, and the rule holds: an open issue says when the owner's setup of section 10 is
-  done.
+- **The launch switch alone needs no issue.** It skips the job on `main` only, and each push to another branch uploads
+  a preview with the same steps. So the site's launch is not the job's first upload.
+- **A second condition in the `if:` can need one.** Mistak's job also waits for `MISTAK_EDITION`. While that variable
+  is not set, the job is skipped on every branch, and an open issue says when the setup of section 10 is done.
 - **Before a launch commit,** make sure that the job passed on `dev`'s latest push. A run passes with a skipped job, so
   read the job's own result, not the run's.
 

@@ -14970,10 +14970,8 @@ shorter tree over the kept one.
 abscls-8p75. Cyanotype's deploy job was skipped for weeks, so its first upload was the first test of what Pages
 accepts, and it failed on a 25.5 MiB file. `scripts/build-sizes.mjs` then held the size of one file only.
 
-- **The limits** are those of [Cloudflare's page](https://developers.cloudflare.com/pages/platform/limits/) (read on
-  2026-12-23) that an upload can break and that the build's folder shows: 20,000 files (the free plan's), 25 MiB for a
-  file, 100 rules and 2,000 characters a line in `_headers`, 2,000 static and 100 dynamic redirects and 1,000
-  characters a line in `_redirects`.
+- **The limits** are those of Cloudflare's page (read on 2026-12-23) that an upload can break and that the build's
+  folder shows. [hosting.md](../hosting.md), section 2, has the table and the page's address.
 - **What Wrangler does** (the source of 4.144.0, which `deploy.yml` runs): `pages deploy` refuses too many files and a
   file that is too large. It uploads `_headers` and `_redirects` and reads no rule of them, so it says nothing about a
   rule over a limit. Its parser for other commands ignores a line that is too long and skips the rules over the number.
@@ -14983,8 +14981,7 @@ accepts, and it failed on a 25.5 MiB file. `scripts/build-sizes.mjs` then held t
 - **Left out:** the limits of `_routes.json` (100 rules, 100 characters each). They are on
   [another page](https://developers.cloudflare.com/pages/functions/routing/), and Wrangler refuses the deploy for them
   with a message. The page's other limits (builds, domains, projects, the deployments kept) do not show in a build.
-- **The rule on a skipped job** is in [hosting.md](../hosting.md), "The launch switch". The switch skips a job on
-  `main` only, and the previews test its upload, so it needs no issue. A job that is skipped on every branch does.
+- **The rule on a skipped job** is in hosting.md, "The launch switch".
 - **Checked:** a test for each limit passes at it and fails one over it. The check passes on builds of 2026-12-23 of the
   three sites (172, 142 and 132 files, at most 7 rules in `_headers`) and on the hub's 7 files. No site has a
   `_redirects`.

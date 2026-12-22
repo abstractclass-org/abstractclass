@@ -13,21 +13,21 @@ import { join, sep } from "node:path";
 
 const PAGE = "https://developers.cloudflare.com/pages/platform/limits/";
 
-export const LIMITS = {
-  // The free plan's number, which is this account's plan (docs/hosting.md). A paid plan has 100,000. Wrangler refuses
-  // an upload over the account's number. It does not count `_headers` and the like, and this check counts each file.
+// docs/hosting.md, section 2, has these numbers in a table: change both.
+const LIMITS = {
+  // The free plan's number. The account's plans are the free ones (docs/hosting.md, "The parts" and section 4). On a
+  // paid plan (100,000 files), this check would be too strict, never too loose. It counts each file, and Wrangler
+  // leaves out `_headers` and the like.
   files: 20_000,
-  // Wrangler refuses the whole upload for one larger file.
   fileBytes: 25 * 1024 * 1024,
-  // `wrangler pages deploy` uploads `_headers` and `_redirects` as they are: it reads no rule, and gives no error or
-  // warning for one over a limit (read in the source of 4.144.0, the version of deploy.yml). So this check is the only
-  // one before the upload. Wrangler has a parser of the two files for its other commands. It ignores a line that is too
-  // long, and skips the rules over the number.
+  // `wrangler pages deploy` reads no rule of `_headers` and `_redirects`, and says nothing about one over a limit. So
+  // this check is the only one before the upload (docs/decisions/product.md, "The build check holds Pages' other
+  // limits").
   headerRules: 100,
   headerLine: 2000,
   staticRedirects: 2000,
   dynamicRedirects: 100,
-  // Wrangler's parser takes 2,000 characters here. The page's number is the lower one, so it holds.
+  // Wrangler's own parser takes 2,000 characters here. The page's number is the lower one, so it holds.
   redirectLine: 1000,
 };
 
@@ -44,8 +44,8 @@ function ruleLines(dir, name) {
     .filter(line => line.text && !line.text.startsWith("#"));
 }
 
-/** The lines of `_headers` that start a rule: a path, or a whole address. The others are the rule's headers. */
-const headerRules = lines => lines.filter(line => /^(\/|\S+:\/\/)/.test(line.text));
+/** The number of rules in `_headers`: a path or a whole address starts one. The other lines are the rule's headers. */
+const headerRules = lines => lines.filter(line => /^(\/|\S+:\/\/)/.test(line.text)).length;
 
 /** The number of static redirects. A dynamic one has a `*` or a `:placeholder` in its source. Wrangler counts each
  *  redirect after the first dynamic one as dynamic too, and Cloudflare says to put the static ones first. */
@@ -64,50 +64,42 @@ export function check(dir, limits = {}) {
     .sort((a, b) => b.bytes - a.bytes);
   if (files.length === 0) return { ok: false, lines: [`${dir}: no files. Build the site first.`] };
   const over = [];
-  if (files.length > max.files) {
-    over.push(`${count(files.length, "file")}, over Cloudflare Pages' ${count(max.files, "file")} for one site ` +
-              `(${PAGE}#files).`);
-  }
-  for (const f of files.filter(f => f.bytes > max.fileBytes)) {
-    over.push(`${f.name} is ${mib(f.bytes)} (${f.bytes} bytes), over Cloudflare Pages' ${mib(max.fileBytes)} ` +
-              `for one file (${PAGE}#file-size).`);
-  }
-  /** Notes a rule file's line over the limit, and gives the text of the longest line beside the limit. */
-  const lengths = (name, lines, limit) => {
-    for (const line of lines.filter(line => line.length > limit)) {
-      over.push(`${name}, line ${line.number}, has ${num(line.length)} characters, over Cloudflare Pages' ` +
-                `${num(limit)} for one line (${PAGE}#${name.slice(1)}).`);
+  /** Notes a number over its limit: what was found, what Pages allows, and the section of Cloudflare's page. */
+  const hold = (n, limit, found, allowed, section) => {
+    if (n > limit) over.push(`${dir}: ${found}, over Cloudflare Pages' ${allowed} (${PAGE}#${section}).`);
+  };
+  /** Holds a rule file against its limits, and gives its part of the line of a build that passes. `kinds` gives the
+   *  number, the name and the limit of each kind of rule in the file's lines. */
+  const ruleFile = (name, kinds, lineLimit) => {
+    const lines = ruleLines(dir, name), section = name.slice(1);
+    if (!lines) return `No ${name}.`;
+    const parts = kinds(lines).map(([n, noun, limit]) => {
+      hold(n, limit, `${name} has ${count(n, noun)}`, num(limit), section);
+      return `${count(n, noun)} of ${num(limit)}`;
+    });
+    for (const line of lines) {
+      hold(line.length, lineLimit, `${name}, line ${line.number}, has ${num(line.length)} characters`,
+           `${num(lineLimit)} for one line`, section);
     }
     const longest = lines.reduce((most, line) => Math.max(most, line.length), 0);
-    return `the longest line ${count(longest, "character")} of ${num(limit)}`;
+    return `${name}: ${parts.join(", ")}, the longest line ${count(longest, "character")} of ${num(lineLimit)}.`;
   };
-  /** Notes a number of rules over the limit. */
-  const rules = (name, n, noun, limit) => {
-    if (n <= limit) return;
-    over.push(`${name} has ${count(n, noun)}, over Cloudflare Pages' ${num(limit)} (${PAGE}#${name.slice(1)}).`);
-  };
-  let headersText = "No _headers.", redirectsText = "No _redirects.";
-  const headers = ruleLines(dir, "_headers");
-  if (headers) {
-    const n = headerRules(headers).length;
-    rules("_headers", n, "rule", max.headerRules);
-    headersText = `_headers: ${count(n, "rule")} of ${num(max.headerRules)}, ` +
-                  `${lengths("_headers", headers, max.headerLine)}.`;
+  hold(files.length, max.files, count(files.length, "file"), `${count(max.files, "file")} for one site`, "files");
+  for (const f of files) {
+    hold(f.bytes, max.fileBytes, `${f.name} is ${mib(f.bytes)} (${f.bytes} bytes)`,
+         `${mib(max.fileBytes)} for one file`, "file-size");
   }
-  const redirects = ruleLines(dir, "_redirects");
-  if (redirects) {
-    const fixed = staticRedirects(redirects), dynamic = redirects.length - fixed;
-    rules("_redirects", fixed, "static redirect", max.staticRedirects);
-    rules("_redirects", dynamic, "dynamic redirect", max.dynamicRedirects);
-    redirectsText = `_redirects: ${num(fixed)} static of ${num(max.staticRedirects)}, ` +
-                    `${num(dynamic)} dynamic of ${num(max.dynamicRedirects)}, ` +
-                    `${lengths("_redirects", redirects, max.redirectLine)}.`;
-  }
-  if (over.length > 0) return { ok: false, lines: over.map(line => `${dir}: ${line}`) };
+  const headers = ruleFile("_headers", lines => [[headerRules(lines), "rule", max.headerRules]], max.headerLine);
+  const redirects = ruleFile("_redirects", lines => {
+    const fixed = staticRedirects(lines);
+    return [[fixed, "static redirect", max.staticRedirects],
+            [lines.length - fixed, "dynamic redirect", max.dynamicRedirects]];
+  }, max.redirectLine);
+  if (over.length > 0) return { ok: false, lines: over };
   const [top] = files;
   return { ok: true, lines: [
     `${dir}: ${count(files.length, "file")} of ${num(max.files)}. The largest: ${top.name}, ${mib(top.bytes)} ` +
-    `(${top.bytes} bytes) of ${mib(max.fileBytes)}. ${headersText} ${redirectsText}`,
+    `(${top.bytes} bytes) of ${mib(max.fileBytes)}. ${headers} ${redirects}`,
   ] };
 }
 

@@ -67,7 +67,7 @@ const allSteps = [
     name: "build", cwd: site, command: "npm run build",
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
-  // No file of a build over 25 MiB: Cloudflare Pages refuses the upload of a larger file (docs/hosting.md, section 2).
+  // The build against Cloudflare Pages' limits on files, `_headers` and `_redirects` (docs/hosting.md, section 2).
   { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build" },
   // Cyanotype, Blueprints' site (design 33): its engine's release files, its type check, its unit tests, its build
   // without the key and the check that it holds none of PostHog's code, its build for the browser tests and its build's

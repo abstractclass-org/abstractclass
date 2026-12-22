@@ -9,9 +9,10 @@
 # cyanotype deploys Cyanotype (apps/cyanotype) to its own Pages project too, and the job mistak deploys Mistak
 # (apps/mistak) to its own.
 #
-# Each job runs scripts/build-sizes.mjs on the folder that it uploads, just before the upload. Wrangler refuses an
-# upload with a file over Cloudflare Pages' limit. The check fails the job first, and names the file and its size
-# (docs/hosting.md, section 2). A test in scripts/build-sizes.test.mjs fails for a job that uploads without it.
+# Each job runs scripts/build-sizes.mjs on the folder that it uploads, just before the upload. Over one of Cloudflare
+# Pages' limits (the files, and the rules of _headers and _redirects), the check fails the job before Wrangler runs, and
+# names the limit (docs/hosting.md, section 2). A test in scripts/build-sizes.test.mjs fails for a job that uploads
+# without it.
 #
 # The launch switch (docs/hosting.md, "The launch switch"): a site that is not launched yet does not go live with
 # another site's release. Its job deploys previews only: an `if:` on the branch skips the job on main. The site's
