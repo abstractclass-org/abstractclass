@@ -63,7 +63,7 @@ function repository(t, ...commits) {
   }
   const marks = readFileSync(join(root, ".git/marks"), "utf8").trim().split("\n").map(line => line.slice(1).split(" "));
   const hashes = [];
-  for (const [mark, hash] of marks) hashes[mark - 1] = hash.slice(0, 7);
+  for (const [mark, hash] of marks) hashes[mark - 1] = hash.slice(0, 8);
   return { root, hashes };
 }
 
@@ -139,6 +139,7 @@ test("a version on a merged branch counts, and so does one that only the merge h
   const { root, hashes: [base, side, , merge] } = repository(
     t, { [X]: lock({ "n/m": "aa" }) }, [{ [X]: lock({ "n/m": "bb" }) }, 1], [{ other: "text" }, 1],
     [{ [X]: lock({ "n/m": "cc" }) }, 3, 2]);
+  git(root, ["config", "log.diffMerges", "off"]); // a user's setting that hides a merge's changes from git log
   const line = check(root).lines.at(-1);
   for (const place of [`aa (${base})`, `bb (${side})`, `cc (${merge})`]) assert.ok(line.includes(place), line);
 });

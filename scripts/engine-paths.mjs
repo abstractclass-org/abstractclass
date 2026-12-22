@@ -63,15 +63,17 @@ function lockFiles(text, name) {
 }
 
 /** Each version of a lock in the history of HEAD, from the oldest: its commit, its path and its text. A merge counts
- *  too (-m), since it can hold a version that neither of its parents has. */
+ *  too, since it can hold a version that neither of its parents has. The options name the form of a merge's changes
+ *  and the length of a hash, so that no setting of the user's Git changes them. */
 function history(root) {
   if (git(root, ["rev-parse", "--is-shallow-repository"]).toString().trim() !== "false") {
     throw new Unreadable("The engine paths are not checked: this clone is shallow, and the check needs the whole " +
                          "history (git fetch --unshallow, or fetch-depth: 0 in a workflow's checkout).");
   }
   const log = git(root, ["-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "HEAD", "--reverse",
-                         "--topo-order", "--full-history", "-m", "--raw", "--no-renames", "--diff-filter=d",
-                         "--format=%h", "--", LOCK, `:(glob)apps/*/${LOCK}`]).toString();
+                         "--topo-order", "--full-history", "--diff-merges=separate", "--raw", "--no-renames",
+                         "--diff-filter=d", "--abbrev=8", "--format=%h", "--", LOCK,
+                         `:(glob)apps/*/${LOCK}`]).toString();
   const versions = new Map(); // by path and blob, so that each version counts once, at its first commit
   let commit;
   for (const line of log.split("\n").filter(Boolean)) {

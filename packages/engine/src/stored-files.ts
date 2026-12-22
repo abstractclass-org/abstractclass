@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
 /** The most bytes of one file: under Cloudflare Pages' 25 MiB. */
-export const LIMIT = 24 * 1024 * 1024;
+const LIMIT = 24 * 1024 * 1024;
 
 export interface StoredFile { name: string; bytes: Uint8Array }
 
