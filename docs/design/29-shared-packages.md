@@ -379,7 +379,7 @@ edit in the same commit), so their changes still apply.
     into a package too: abscls-8tl1.58 (the logo's files and the Export menu) and abscls-8tl1.15 (Practice's page
     parts). The site's package holds the favicon's ICO file (`ico.ts`) and the head's icons and link preview tags
     (`SiteHead.svelte`). It also holds Chromium's switches off the GPU for the browser tests and scripts
-    (`chromium.ts`), the theme tokens (`themeTokens.ts`, which both sites' link preview pictures read) and the address
+    (`chromium.ts`), the theme tokens (`themeTokens.ts`, which each site's link preview picture reads) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
     import). The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
     check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`, `startProblem`) and the

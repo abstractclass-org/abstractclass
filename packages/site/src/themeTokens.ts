@@ -1,7 +1,6 @@
-// The colour tokens of style sheets in each theme, read in Node: for the checks that compare colours (Hedge School's
-// symbolShades.test.ts, the hub's scripts/enclosure-board.mjs) and for the pictures drawn from a site's colours
-// (the link preview pictures: Cyanotype's src/lib/brand/card.ts, Hedge School's scripts/social-card.mjs). A site's
-// tokens are in the blocks of each theme of its style sheets, as in site.css: the light theme's and the dark theme's.
+// The colour tokens of style sheets in each theme, read in Node: for the tests that check colours, and for what is
+// drawn from a site's colours (each site's link preview picture, the hub's board). A site's tokens are in the blocks of
+// each theme of its style sheets, as in site.css: the light theme's and the dark theme's.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
