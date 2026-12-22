@@ -11,7 +11,8 @@
 // The review shows a game of HedgeFund against itself, reviewed (tests/fixtures/hedgefund-review.json, made by
 // scripts/test-fixture.mjs), in each display, then while the engine's network loads, the Review tab with that game
 // kept, and Practice a game in progress from it. A second review case shows that game at its end with the gauge in
-// place of the win bar. The import page shows the choice for a userscript's game, with the notice to update the
+// place of the win bar, and one case each does so on Cyanotype and on Mistak, at the position where that site's
+// players' cards are widest. The import page shows the choice for a userscript's game, with the notice to update the
 // userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on Cyanotype
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). One sweeps Cyanotype's home page, and one its Notices
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
@@ -38,11 +39,11 @@ import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
-import { threatNote, threatTriangles, withStoredThreat } from "./mistak-review.ts";
-import { REFUSED, SPREAD_BOARD, expectNoSearch, noReview, reviewStoredFile, storeReview, toolLink }
-  from "./cyanotype-review.ts";
+import { openMistakReview, threatNote, threatTriangles, withStoredThreat } from "./mistak-review.ts";
+import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, noReview, readStored, reviewStoredFile, storeReview,
+         testRecord, toolLink } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -498,6 +499,28 @@ test("layout of Mistak's review", async ({ page }) => {
   }
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
+// Mistak's review with the gauge, at the test game's start and at its end. The second number of a player's card is a
+// text, the reserve, and Black's card names the komi after its flats. White's card is wider at the end, where its
+// capstone is on the board ("16 stones, 0 capstones", for "21 stones, 1 capstone" at the start). Black's card is as
+// wide at both. Hedge School's case, "layout of a review with the gauge, at the game's end", says why the gauge has a
+// case of its own.
+test("layout of Mistak's review with the gauge, at the game's start and end", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_DISPLAY_KEY, { win: "gauge" });
+  await openMistakReview(page);
+  await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const cards = page.locator("[data-player-card]").filter({ visible: true }), reports: string[] = [];
+  for (const [key, where, white, black] of [
+    ["Home", "start", /21\sstones, 1\scapstone\s*$/, /flats\s\+2\s*·\s*21\sstones, 1\scapstone\s*$/],
+    ["End", "end", /16\sstones, 0\scapstones\s*$/, /flats\s\+2\s*·\s*16\sstones, 1\scapstone\s*$/],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(cards).toHaveText([white, black]);
+    reports.push(await sweep(page, `Mistak's review with the gauge, at the game's ${where}`));
+  }
+  expect(reports.filter(Boolean).join("\n")).toBe("");
+});
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
@@ -890,6 +913,25 @@ for (const [name, path] of [["review", ""], ["Analysis board", SPREAD_BOARD]] as
     expect(reports.filter(Boolean).join("\n")).toBe("");
   });
 }
+
+// Cyanotype's review with the gauge, at the end of the whole test game, where its players' cards are widest: points in
+// thousands and the stars. STORED ends at turn 20, with points in hundreds, so the review file here is the whole game's:
+// its record, with WHOLE_STORED's results. Hedge School's case, "layout of a review with the gauge, at the game's end",
+// says why the gauge has a case of its own.
+test("layout of Cyanotype's review with the gauge, at the game's end", async ({ page }) => {
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  const whole = { ...JSON.parse(readFileSync(STORED, "utf8")), record: testRecord(Infinity),
+                  analyses: readStored(WHOLE_STORED).analyses };
+  await reviewStoredFile(page, { name: "whole-review.json", mimeType: "application/json",
+                                 buffer: Buffer.from(JSON.stringify(whole)) }, { win: "gauge" });
+  await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
+  await page.keyboard.press("End");
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
+  await expect(cards.filter({ hasText: /\d,\d{3}\s*points/ }).filter({ hasText: /\d\s*stars/ })).toHaveCount(2);
+  await expectNoSearch(page);
+  expect(await sweep(page, "Cyanotype's review with the gauge, at the game's end")).toBe("");
+});
 
 // Cyanotype's board with the player's notes (its design 33, "The player's notes"), on the Analysis board with the
 // review's test game, the engine off: in each colour four hexes marked by a right drag with Shift and an arrow, at
