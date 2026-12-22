@@ -36,11 +36,14 @@ test("only a stack's top piece can be a wall or a capstone: a piece on one of th
   assert.equal(putProblem(read("x5/x5/x5/x5/12,x4 1 2"), A1), null);
 });
 
-test("the player to move and the number of the move change, the board stays, and a number below 1 is not taken", () => {
+test("the player and the number of the move change, the board stays, and a number that is no move's is not taken", () => {
   const p = read("x5/x5/x5/x5/12,x4 1 2");
   assert.equal(writePosition(withPlayer(p, 2)), "x5/x5/x5/x5/12,x4 2 2");
   assert.equal(writePosition(withNumber(p, 7)), "x5/x5/x5/x5/12,x4 1 7");
   for (const n of [0, -1, 2.5, NaN]) assert.equal(withNumber(p, n), p);
+  // The largest number that JavaScript holds exactly is kept. A larger one, as the field reads it, is not
+  assert.equal(writePosition(withNumber(p, 9007199254740991)), "x5/x5/x5/x5/12,x4 1 9007199254740991");
+  for (const text of ["9007199254740992", "123456789012345678901"]) assert.equal(withNumber(p, Number(text)), p, text);
   assert.equal(writePosition(removeAll(withNumber(p, 7))), "x5/x5/x5/x5/x5 1 7");
 });
 

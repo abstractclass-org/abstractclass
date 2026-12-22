@@ -48,6 +48,7 @@ export const removeAll = (p: Position): Position => ({ ...p, squares: p.squares.
 /** `p` with `player` to move. */
 export const withPlayer = (p: Position, player: 1 | 2): Position => ({ ...p, player });
 
-/** `p` at the move `number`, a whole number from 1: another number keeps `p`. */
+/** `p` at the move `number`, a whole number from 1 to 9007199254740991, the largest that JavaScript holds exactly:
+ *  another number keeps `p`. */
 export const withNumber = (p: Position, number: number): Position =>
-  (Number.isInteger(number) && number >= 1 ? { ...p, number } : p);
+  (Number.isSafeInteger(number) && number >= 1 ? { ...p, number } : p);

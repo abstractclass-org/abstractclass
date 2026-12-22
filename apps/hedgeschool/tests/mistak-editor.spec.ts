@@ -98,6 +98,10 @@ test("the editor builds stacks of each kind on each trained size, shows the reas
   const moveNumber = page.getByLabel("Move number");
   await moveNumber.fill("2");
   await moveNumber.press("Enter");
+  // A number that JavaScript cannot hold exactly goes back to the one before it
+  await moveNumber.fill("9007199254740993");
+  await moveNumber.press("Enter");
+  await expect(moveNumber).toHaveValue("2");
   await moveNumber.blur(); // the page's keys work once no field has the keyboard
   await expect(field).toHaveValue(UNREACHED);
   await expect(status).toContainText("No game reaches this position:", { timeout: 60_000 });
