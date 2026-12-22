@@ -170,8 +170,8 @@ jobs:
       # The build's edition: Cyanotype's own repository variable, CYANOTYPE_EDITION (docs/hosting.md, section 3). Its
       # analytics (docs/hosting.md, "Cyanotype's analytics"): the shared POSTHOG_KEY and CF_ANALYTICS_TOKEN, as for the
       # site's build. Only the live site has them: previews are not counted. Its practice games' storage: the repository
-      # variable CYANOTYPE_STORE_PRACTICE_GAMES, which the owner sets to `on` once Cyanotype's databases are bound
-      # (docs/hosting.md, "Cyanotype's practice games").
+      # variable CYANOTYPE_STORE_PRACTICE_GAMES, which is `on` once Cyanotype's databases are bound (docs/hosting.md,
+      # "Cyanotype's practice games").
       - run: npm run engine -- --deploy && npm run check && npm test && npm run build
         env:
           VITE_EDITION: ${{ vars.CYANOTYPE_EDITION }}
@@ -256,8 +256,8 @@ jobs:
       # The build's edition: Mistak's own repository variable, MISTAK_EDITION (docs/hosting.md, section 3). Its
       # analytics: the shared POSTHOG_KEY and CF_ANALYTICS_TOKEN, as for both sites' builds. Only the live site has
       # them: previews are not counted. Its practice games' storage: the repository variable
-      # MISTAK_STORE_PRACTICE_GAMES, which the owner sets to `on` once Mistak's databases are bound (docs/hosting.md,
-      # "Mistak's practice games").
+      # MISTAK_STORE_PRACTICE_GAMES, which is `on` once Mistak's databases are bound (docs/hosting.md, "Mistak's
+      # practice games").
       - run: npm run engine -- --deploy && npm run check && npm test && npm run build
         env:
           VITE_EDITION: ${{ vars.MISTAK_EDITION }}
