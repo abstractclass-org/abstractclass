@@ -1,0 +1,242 @@
+// Saved work that does not load counts in the event load_failed by why (design 17, @abstractclass/analysis/games.ts,
+// loadFailure), on the three sites:
+// - `engine`: the engine failed in the game's check, which refuses nothing (a review file in the Review tab, a shared
+//   review, a review that a partner kept, and Hedge School's Analysis board). The failure is the engine module's
+//   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it;
+// - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
+//   page says that it cannot send it;
+// - `file`: the partner's page sent a file that the site cannot read;
+// - `rejected`: the rules refuse the game or the start.
+// Cyanotype's and Mistak's boards are in cyanotype-start-failure.spec.ts and mistak-start-failure.spec.ts, and a store
+// that does not keep the game in the keep-failure specs. Cyanotype and Mistak have no partner site: the cases of a
+// partner's page run for them only with VITE_PARTNER_TEST=1, on such builds (partner-keep-failure.spec.ts says how).
+// Playwright's routes serve the partner's page. The engine is off. The cases run on check:all's builds, which have a
+// made-up PostHog key (posthog.ts). Run: npx playwright test tests/load-failure.spec.ts --project=chromium, with
+// CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+import { readFileSync } from "node:fs";
+import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
+import { boardMoves, failFirstDescribe, failFirstGame, loadAnalysisFile, trapped } from "./keep-board.ts";
+import { expectReported } from "./not-kept.ts";
+import { loadReviewFile } from "./review-file.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { declineGames } from "./cyanotype-consent.ts";
+import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview } from "./cyanotype-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK } from "./mistak-review.ts";
+import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
+import { boardLink } from "../src/lib/game/board.ts";
+import { encodeShare } from "../src/lib/game/share.ts";
+import { parseRecord } from "../src/lib/game/record.ts";
+import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
+import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
+import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
+import { encodeShare as encodeMistak } from "../../mistak/src/lib/game/share.ts";
+import { parseRecord as parseMistak } from "../../mistak/src/lib/game/record.ts";
+import { ENGINE_KEY as MISTAK_ENGINE } from "../../mistak/src/lib/site.ts";
+
+/** What the cases need of a site. */
+interface Site {
+  name: string;
+  /** The preview's address: none for Hedge School's (the suite's baseURL). */
+  base?: string;
+  /** Why the cases cannot run here, or "". */
+  skip?: (page: Page) => Promise<string>;
+  /** The site's line for an engine that fails in a check. */
+  failed: string;
+  /** The start of the site's messages' names (partners.ts), and the partner's origin that its build takes, or null. */
+  messages: string;
+  partner: string | null;
+  /** The text of a review file, and a record whose game the rules refuse. */
+  file: string;
+  illegal: string;
+  /** The shared review of the file's game, as its link carries it. */
+  packed: string;
+  /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
+  before: (context: BrowserContext) => Promise<unknown>;
+}
+
+/** Keeps `values` in each page's local storage before the page's code runs. */
+const keepAll = (context: BrowserContext, values: Record<string, object>) => context.addInitScript(entries => {
+  try {
+    for (const [k, v] of entries) localStorage.setItem(k, v);
+  } catch { /* about:blank has no storage */ }
+}, Object.entries(values).map(([k, v]) => [k, JSON.stringify(v)]));
+
+/** A link's engine and depth: an engine and a network that the site lacks, and no variations. */
+const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };
+const LOCAL_PARTNER = process.env.VITE_PARTNER_TEST === "1" ? "http://localhost" : null;
+const read = (file: string) => {
+  const text = readFileSync(file, "utf8");
+  return { text, record: (JSON.parse(text) as { record: string }).record };
+};
+const enclosure = read("tests/fixtures/hedgefund-review.json"), cyanotype = read(STORED), mistak = read(MISTAK_REVIEW);
+const ours = parseRecord(enclosure.record), blueprints = parseCyanotype(cyanotype.record);
+const tak = parseMistak(mistak.record);
+
+const HEDGE_SCHOOL: Site = {
+  name: "Hedge School", failed: "The engine has an error. Load the page again.",
+  messages: "hedge-school", partner: "https://www.enclosuregame.com",
+  file: enclosure.text, illegal: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the fourth edge is the first's again
+  packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
+  before: context => keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } }),
+};
+const SITES: Site[] = [HEDGE_SCHOOL, {
+  name: "Cyanotype", base: CYANOTYPE, skip: noReview, failed: "StampDuty has an error. Load the page again.",
+  messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
+  packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
+  before: async context => {
+    await declineGames(context);
+    await keepAll(context, { [CYANOTYPE_ENGINE]: { ...LITE, on: false } });
+  },
+}, {
+  name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK),
+  failed: "Takumi has an error. Load the page again.",
+  messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
+  packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
+  before: async context => {
+    await declineMistakGames(context);
+    await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });
+  },
+}];
+
+lookLikeAVisitor();
+
+let sent: Sent[];
+test.beforeEach(async ({ context }) => {
+  sent = await answerPostHog(context);
+  await keepBeacons(context);
+});
+
+/** The tab counted one load that failed, from `source` and as `failure`, and no load that came in. */
+async function expectFailed(page: Page, source: string, failure: string) {
+  await expectReported(page, sent, "load_failed", failure);
+  expect(named(await withBeacons(page, sent), "load_failed").map(e => e.load_source)).toEqual([source]);
+}
+
+for (const site of SITES) {
+  test.describe(site.name, () => {
+    const at = (path: string, baseURL: string | undefined) => new URL(path, site.base ?? baseURL).href;
+    /** The site's review file, or its file with the record `record`, as the text that a page sends. */
+    const withRecord = (record: string) => JSON.stringify({ ...JSON.parse(site.file), record });
+    const alert = (page: Page) => page.getByRole("alert");
+
+    test.beforeEach(async ({ page, context }) => {
+      const skip = (await site.skip?.(page)) ?? "";
+      test.skip(!!skip, skip);
+      await site.before(context);
+    });
+
+    test("a review file whose game the engine fails to check counts as `engine`", async ({ page, baseURL }) => {
+      await failFirstGame(page);
+      await page.goto(at("/review", baseURL));
+      await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(site.file) });
+      await expect(alert(page)).toContainText(site.failed, { timeout: 120_000 });
+      expect(await trapped(page)).toBe(true);
+      await expectFailed(page, "review_file", "engine");
+    });
+
+    test("a shared review whose game the engine fails to check counts as `engine`", async ({ page, baseURL }) => {
+      await failFirstGame(page);
+      await page.goto(at(`/review#packed=${site.packed}`, baseURL));
+      await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
+      await expect(alert(page)).toContainText(site.failed, { timeout: 120_000 });
+      expect(await trapped(page)).toBe(true);
+      await expectFailed(page, "review_share_link", "engine");
+    });
+
+    test("a kept review from a site that is no partner counts as `link`", async ({ page, baseURL }) => {
+      await page.goto(at("/review#" + new URLSearchParams({ from: "https://example.com" }), baseURL));
+      await expect(alert(page)).toContainText(`the link names a site that is not one of ${site.name}'s partners`,
+                                              { timeout: 60_000 });
+      await expectFailed(page, "partner_review", "link");
+    });
+
+    if (!site.partner) return;
+    const partner = site.partner;
+    /** Opens the review from the partner's page, as window.open does, and answers the review's page. The partner's page
+     *  sends `answer` when the review asks for its file. */
+    async function sendKept(page: Page, context: BrowserContext, address: string, answer: object): Promise<Page> {
+      await context.route(`${partner}/**`, route =>
+        route.fulfill({ contentType: "text/html", body: "<!doctype html><title>The partner's page</title>" }));
+      await page.goto(`${partner}/kept`);
+      const [arrival] = await Promise.all([
+        context.waitForEvent("page"),
+        page.evaluate(([answer, address, ready]) => {
+          addEventListener("message", event => {
+            if (event.data?.type === ready) (event.source as Window).postMessage(answer, event.origin);
+          });
+          open(address);
+        }, [answer, address, `${site.messages}:ready`] as const),
+      ]);
+      return arrival;
+    }
+    const kept = (baseURL: string | undefined) => at("/review#" + new URLSearchParams({ from: partner }), baseURL);
+    const review = (file: string) => ({ type: `${site.messages}:review`, protocol: 1, review: file });
+
+    test("a kept review that the partner's page cannot send counts as `link`", async ({ page, context, baseURL }) => {
+      const arrival = await sendKept(page, context, kept(baseURL),
+                                     { type: `${site.messages}:failed`, message: "sign in first" });
+      await expect(alert(arrival)).toContainText("sign in first", { timeout: 60_000 });
+      await expectFailed(arrival, "partner_review", "link");
+    });
+
+    test("a partner's file that the site cannot read counts as `file`", async ({ page, context, baseURL }) => {
+      const arrival = await sendKept(page, context, kept(baseURL), review("{}"));
+      await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });
+      await expectFailed(arrival, "partner_review", "file");
+    });
+
+    test("a partner's file whose game the rules refuse counts as `rejected`", async ({ page, context, baseURL }) => {
+      const arrival = await sendKept(page, context, kept(baseURL), review(withRecord(site.illegal)));
+      await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 120_000 });
+      await expectFailed(arrival, "partner_review", "rejected");
+    });
+
+    test("a partner's file that the engine fails to check counts as `engine`", async ({ page, context, baseURL }) => {
+      await failFirstGame(context); // the partner's page opens the review in a new tab
+      const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
+      await expect(alert(arrival)).toContainText(site.failed, { timeout: 120_000 });
+      expect(await trapped(arrival)).toBe(true);
+      await expectFailed(arrival, "partner_review", "engine");
+    });
+  });
+}
+
+test.describe("Hedge School's Analysis board", () => {
+  /** A set-up start that a game reaches, and one that no game reaches (analysis-unreached.spec.ts). */
+  const REACHED = "A10-D10,D10-E13* Q10-T10 r2 0/0 1", UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
+  const HERE = "Your own analysis is here instead.";
+  test.beforeEach(({ context }) => HEDGE_SCHOOL.before(context));
+
+  test("a link whose start the engine fails to check counts as `engine`", async ({ page }) => {
+    await failFirstDescribe(page, REACHED);
+    await page.goto(boardLink("", boardOfLine([], REACHED), 0));
+    await expect(page.getByRole("alert")).toHaveText(
+      `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 60_000 });
+    await expectFailed(page, "analysis_share_link", "engine");
+  });
+
+  test("an analysis file whose start the engine fails to check counts as `engine`", async ({ page }) => {
+    await failFirstDescribe(page, REACHED);
+    await page.goto("/analysis");
+    await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 60_000 });
+    await loadAnalysisFile(page, boardOfLine([], REACHED));
+    await expect(page.getByRole("alert")).toHaveText(
+      `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 60_000 });
+    await expectFailed(page, "analysis_file", "engine");
+  });
+
+  test("a link whose start no game reaches counts as `rejected`", async ({ page }) => {
+    await page.goto(boardLink("", boardOfLine(["D10-G10"], UNREACHED), 1));
+    await expect(page.getByRole("alert")).toContainText("no game can reach its start", { timeout: 60_000 });
+    await expect(boardMoves(page)).toHaveCount(0);
+    await expectFailed(page, "analysis_share_link", "rejected");
+  });
+
+  test("a link that the site cannot read counts as `link`", async ({ page }) => {
+    await page.goto("/analysis#packed=AAAA");
+    await expect(page.getByRole("alert")).toContainText("cannot load this link", { timeout: 60_000 });
+    await expectFailed(page, "analysis_share_link", "link");
+  });
+});

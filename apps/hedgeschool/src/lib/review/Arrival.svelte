@@ -18,7 +18,7 @@
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
@@ -142,7 +142,7 @@
       openReview(id);
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
-      trackLoadFailed("review_share_link", "rejected");
+      trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
       openHeld(e);
     }
   }
@@ -160,7 +160,7 @@
       openReview(id);
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
-      trackLoadFailed("partner_review", "rejected");
+      trackLoadFailed("partner_review", loadFailure(e));
       openHeld(e);
     }
   }

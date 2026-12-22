@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbDelete, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
 import { analysisKey, lineKeyMoves } from "./cache.ts";
-import { NotKept, gameStore, loadFailure, setGameSettings, type StoredGame } from "./games.ts";
+import { NotKept, gameStore, loadFailure, refusedGame, setGameSettings, unreadLink, type StoredGame } from "./games.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
 
@@ -106,7 +106,7 @@ test("a game from a set-up start exports its results, keyed by its start, and it
   assert.deepEqual((await files.exportReview(id, "test", MODELS)).analyses, exported.analyses);
 });
 
-test("a load's failure is `file` when the site cannot read the file, and `rejected` when it refuses the game", async () => {
+test("a load's failure: `file` for an unread file, `rejected` for a refused game, `engine` for a failed engine", async () => {
   // A site whose rules refuse a game with the move "x", whose engine fails on "e", and whose storage fails on "s"
   const refusing = reviewFiles<Words>({
     name: "Words", format: "words-review", prefix: "words", parse, start, players: () => ({ blue: "Ann", red: "Bo" }),
@@ -129,9 +129,22 @@ test("a load's failure is `file` when the site cannot read the file, and `reject
   // The rules refuse the game, or the storage does not keep it
   assert.equal(await failure(review("a x")), "rejected");
   assert.equal(await failure(review("a s")), "rejected");
-  // An engine that failed in the game's check refused nothing: it counts as the Analysis boards count it
-  assert.equal(await failure(review("a e")), "file");
+  // An engine that failed in the game's check refused nothing
+  assert.equal(await failure(review("a e")), "engine");
   // An error that no load marked, and a value that is no object
   assert.equal(loadFailure(new Error("another step")), "file");
   assert.equal(loadFailure("a string"), "file");
+});
+
+test("a load's failure by its error, whatever the step's own value is", () => {
+  const engine = () => new EngineFailed("unstarted", new Error("no worker"));
+  for (const other of ["file", "link", "rejected"] as const) {
+    assert.equal(loadFailure(engine(), other), "engine");
+    assert.equal(loadFailure(refusedGame(engine()), other), "engine"); // a mark does not make it a refusal
+    assert.equal(loadFailure(new NotKept("full"), other), "rejected");
+    assert.equal(loadFailure(refusedGame(new Error("the rules refuse it")), other), "rejected");
+    assert.equal(loadFailure(unreadLink(new Error("the sender did not answer")), other), "link");
+    assert.equal(loadFailure(new Error("another step"), other), other);
+    assert.equal(loadFailure("a string", other), other);
+  }
 });

@@ -6,7 +6,7 @@
 // the player asks: the sites have no server. Each site gives its parts (partnerSite) in its src/lib/game/partners.ts:
 // its messages' name, its name, its list of partners and the partners' test switch.
 
-import { keepThen, setGamePartner } from "@abstractclass/analysis/games.ts";
+import { keepThen, setGamePartner, unreadLink } from "@abstractclass/analysis/games.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 
 export interface Partner { name: string; hosts: string[] }
@@ -152,13 +152,14 @@ export function partnerSite(site: PartnerSite) {
    *  the review file that its page sends when this page asks, loaded by the site's loader, and the link's save page
    *  `save` kept with the game when it is the partner's. Resolves with what the loader answers. After a fault whose game
    *  the tab's memory holds (the loader throws NotKept, with `held`), the game keeps the save page there too, and the
-   *  fault goes on to the page, which says it and opens the review (openReview.ts, openHeld). */
+   *  fault goes on to the page, which says it and opens the review (openReview.ts, openHeld). A link that names no
+   *  partner, and a partner's page that does not send its review, count as a link not read (games.ts, unreadLink). */
   async function receiveKeptReview<L extends { id: string }>(from: string, save: string | null,
                                                              steps: KeptReviewSteps<L>): Promise<L> {
     const partner = partnerOf(from);
-    if (!partner) throw new Error(`the link names a site that is not one of ${site.name}'s partners`);
+    if (!partner) throw unreadLink(new Error(`the link names a site that is not one of ${site.name}'s partners`));
     steps.waiting(partner.name);
-    const sent = await receiveFromPartner(partner, from);
+    const sent = await receiveFromPartner(partner, from).catch(e => { throw unreadLink(e); });
     const text = typeof sent === "string" ? sent : JSON.stringify(sent), kept = gamePartner(save);
     let loaded!: L; // keepThen returns only after the load did
     await keepThen(async () => (loaded = await steps.load(text)).id,

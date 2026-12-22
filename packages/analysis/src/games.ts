@@ -14,6 +14,7 @@ import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreF
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { modelOf, moduleOf, searchModules, type Manifest } from "@abstractclass/engine/client.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { makeEarlierRemovalDue } from "./cache.ts";
 import { mergeBranches, type KeptBranches } from "./kept.ts";
 import type { SharedReview } from "./share.ts";
@@ -83,20 +84,37 @@ export const heldGame = (e: unknown): string | null => (e instanceof NotKept ? e
  *  step failed): the page then shows its own next line. */
 export const keepHelp = (e: unknown): string | null => (e instanceof NotKept ? NOT_KEPT[e.storeFailure].help : null);
 
-const refusals = new WeakSet<object>();
+/** Why a load of saved work failed, as the event `load_failed` names it (Hedge School's design 17): the file or the link
+ *  cannot be read, or its sender did not send it (`link`). Or the engine's rules refuse its game, or the storage did not
+ *  keep it (`rejected`). Or the engine failed in the game's check, which refuses nothing (`engine`). */
+export type LoadFailure = "file" | "link" | "rejected" | "engine";
 
-/** Marks the error `e` of a load's keep of its game (a review file's, after the file was read) as the site's refusal
- *  of the game: its rules, its review's limits or its storage. Answers `e`. */
-export function refusedGame(e: unknown): unknown {
-  if (typeof e === "object" && e !== null) refusals.add(e);
+const marks = new WeakMap<object, "rejected" | "link">();
+function mark(e: unknown, why: "rejected" | "link"): unknown {
+  if (typeof e === "object" && e !== null) marks.set(e, why);
   return e;
 }
 
-/** Why a load of saved work failed, by its error `e`, as the event `load_failed` names it (Hedge School's design 17):
- *  `rejected` when the site refused its game (refusedGame) or the storage did not keep it (NotKept), else `file`: the
- *  site cannot read the file. */
-export const loadFailure = (e: unknown): "file" | "rejected" =>
-  (e instanceof NotKept || refusals.has(e as object) ? "rejected" : "file");
+/** Marks the error `e` of a load's keep of its game (a review file's, after the file was read) as the site's refusal
+ *  of the game: its rules, its review's limits or its storage. An engine that failed (EngineFailed) refused nothing,
+ *  and loadFailure tells it apart. Answers `e`. */
+export const refusedGame = (e: unknown): unknown => mark(e, "rejected");
+
+/** Marks the error `e` of a load whose link gave nothing to read: it names no partner site, or the partner's page did
+ *  not send its review. Answers `e`. */
+export const unreadLink = (e: unknown): unknown => mark(e, "link");
+
+/** Why a load failed, by its error `e` (LoadFailure): `engine` when the engine failed in the game's check
+ *  (EngineFailed), `rejected` when the storage did not keep the game (NotKept) or the site refused it (refusedGame),
+ *  and `link` when the link gave nothing to read (unreadLink). Any other error counts as `other`, what a failure of the
+ *  caller's step means: by default, the site cannot read the file. An import of the Analysis board takes it too, with
+ *  its own `other`. */
+export function loadFailure<F extends string = "file">(e: unknown, other = "file" as F):
+    "engine" | "rejected" | "link" | F {
+  if (e instanceof EngineFailed) return "engine";
+  if (e instanceof NotKept) return "rejected";
+  return marks.get(e as object) ?? other;
+}
 
 export interface StoredGame {
   version: 1;

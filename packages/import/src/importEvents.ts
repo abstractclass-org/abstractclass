@@ -5,6 +5,7 @@
 //   it. It brings the lines, and the engine's results when it has them.
 // Each source names one way in. A load's source also names where it goes. A site lists the sources of its imports
 // (Hedge School's src/lib/game/sources.ts), and gives its analytics (ImportTracker).
+import type { LoadFailure } from "@abstractclass/analysis/games.ts";
 
 /** Where an imported game goes: the review, or the Analysis board. */
 export type ImportTo = "review" | "analysis";
@@ -23,8 +24,8 @@ export type LoadSource =
   | "analysis_share_link" // an analysis's share link (`/analysis#packed=`)
   | "partner_review"; // a review that a partner's page kept, sent back (`/review#from=`, design 18)
 
-/** Why a load failed: the file or the link cannot be read, or the engine's rules (or the storage) refuse its game. */
-export type LoadFailure = "file" | "link" | "rejected";
+/** Why a load failed (@abstractclass/analysis/games.ts, loadFailure, which tells it by the load's error). */
+export type { LoadFailure };
 
 /** What the events take of the site: its analytics' events (`track`), and a game's length in moves as the range that
  *  the events give (`range`: a count goes as a range, design 17). The events name that range `edges`. */

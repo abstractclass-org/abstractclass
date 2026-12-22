@@ -10,7 +10,7 @@
 import { atShape, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
-import { heldGame, keepHelp, loadFailure } from "./games.ts";
+import { heldGame, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere, dbPutMany } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
@@ -94,7 +94,7 @@ export interface ReviewTabSteps {
   /** Keeps a review file's game and opens its review. */
   review: (text: string) => Promise<void>;
   /** Counts a load that failed, by its source and why (games.ts, loadFailure). */
-  failed: (source: "analysis_file" | "review_file", failure: "file" | "rejected") => void;
+  failed: (source: "analysis_file" | "review_file", failure: LoadFailure) => void;
   /** Opens the review of the game `id`, which the tab's memory holds after a fault (games.ts, heldGame). */
   held: (id: string) => void;
 }

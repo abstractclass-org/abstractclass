@@ -1,8 +1,9 @@
 // Mistak's Analysis board when its engine fails in the check of a set-up start, as Hedge School's does
 // (analysis-unreached.spec.ts, its last two cases): a failure is no answer about the start. The board kept here opens,
 // as before the check, with no notice. A link or an analysis file does not open: the notice gives the failure, and
-// load_failed counts it as a link's or a file's, not as the rules' refusal ("rejected"). The failure is the engine
-// module's "error" reply to the start's describe, as a trap of the module gives it (keep-board.ts, failFirstDescribe).
+// load_failed counts it as `engine`, not as the rules' refusal (`rejected`, the control: a start that the rules refuse).
+// The failure is the engine module's "error" reply to the start's describe, as a trap of the module gives it
+// (keep-board.ts, failFirstDescribe).
 // The board's engine is off. The cases run on check:all's build of Mistak, which has a made-up PostHog key
 // (cyanotype-events.spec.ts). They skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-start-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
@@ -18,6 +19,8 @@ test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** A set-up start that a game reaches, on 6x6: each player's flat from the opening, White to move at move 2. */
 const REACHED_6 = "x6/x6/x6/x6/x6/2,1,x4 1 2";
+/** A set-up start that no game reaches: Black has no piece (mistak-editor.spec.ts). */
+const UNREACHED = "x5/x5/x5/x5/1,1,x3 1 2";
 /** A board of one move from REACHED_6. */
 const BOARD = { version: 2 as const, main: ["c3"], nodes: [["c3", -1]] as [string, number][], start: REACHED_6 };
 const HERE = "Your own analysis is here instead.";
@@ -54,9 +57,9 @@ test("an engine that fails in a link's check: the link does not open, and its no
   await expect(page.getByRole("alert")).toHaveText(
     `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
-  // Counted as a link that does not load, not as one that the rules refuse
+  // Counted as the engine's failure, not as a link that does not read or that the rules refuse
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
-    .toEqual([{ load_source: "analysis_share_link", load_failure: "link" }]);
+    .toEqual([{ load_source: "analysis_share_link", load_failure: "engine" }]);
 });
 
 test("an engine that fails in an analysis file's check: the file does not open, and its notice gives the failure", async ({ page }) => {
@@ -68,5 +71,14 @@ test("an engine that fails in an analysis file's check: the file does not open, 
     `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
-    .toEqual([{ load_source: "analysis_file", load_failure: "file" }]);
+    .toEqual([{ load_source: "analysis_file", load_failure: "engine" }]);
+});
+
+test("a link whose start the rules refuse still counts as rejected", async ({ page }) => {
+  await page.goto(boardLink(MISTAK!, { ...BOARD, start: UNREACHED }, 1));
+  await expect(page).toHaveTitle(TITLE);
+  await expect(page.getByRole("alert")).toContainText("no game can reach its start", { timeout: 120_000 });
+  await expect(boardMoves(page)).toHaveCount(0);
+  await expect.poll(() => loadFailed(page), { timeout: 30_000 })
+    .toEqual([{ load_source: "analysis_share_link", load_failure: "rejected" }]);
 });

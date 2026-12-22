@@ -3,7 +3,8 @@
 // (Hedge School's src/lib/game/partners.test.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NotKept } from "@abstractclass/analysis/games.ts";
+import { NotKept, loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { PROTOCOL, partnerSite, type PartnerSite } from "./partners.ts";
 
 const PARTNERS = [{ name: "partner.example", hosts: ["partner.example", "www.partner.example"] }];
@@ -151,4 +152,34 @@ test("a kept review after a fault: the game that the tab's memory holds keeps th
   assert.deepEqual(await receive(refused), { kept: [], thrown: refused });
   const other = new Error("the file does not read");
   assert.deepEqual(await receive(other), { kept: [], thrown: other });
+});
+
+test("a kept review that does not load counts by why: its sender did not send it, or the loader failed", async t => {
+  const { receiveKeptReview } = partnerSite(SITE), from = "https://www.partner.example";
+  /** Why the load failed, as load_failed counts it: the review from `sender`, whose page answers with `answer` when it
+   *  has one, by a loader that throws `error`. */
+  const failure = (sender: string, answer: object | null, error: unknown = null, opener: object | null = {}) => {
+    const fake = fakeWindow(opener);
+    const load = async () => { if (error) throw error; return { id: "abc" }; };
+    const steps = { waiting: () => {}, keep: async () => {}, load };
+    return withWindow(fake, async () => {
+      const receiving = receiveKeptReview(sender, null, steps).then(() => "loaded", (e: unknown) => loadFailure(e));
+      if (answer) await fake.receive(opener, from, answer);
+      else t.mock.timers.tick(24 * 60 * 60_000); // no answer: the page's wait ends
+      return receiving;
+    });
+  };
+  const review = { type: "site-here:review", review: { format: "x" } };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  assert.equal(await failure(from, review), "loaded");
+  // Nothing came to read: the sender is no partner, its page is gone, it says that it failed, or it does not answer
+  assert.equal(await failure("https://example.com", review), "link");
+  assert.equal(await failure(from, review, null, null), "link");
+  assert.equal(await failure(from, { type: "site-here:failed", message: "sign in first" }), "link");
+  assert.equal(await failure(from, null), "link");
+  // The file came: the loader's failure
+  assert.equal(await failure(from, review, new Error("the file does not read")), "file");
+  assert.equal(await failure(from, review, refusedGame(new Error("the rules refuse move 2"))), "rejected");
+  assert.equal(await failure(from, review, new NotKept("full")), "rejected");
+  assert.equal(await failure(from, review, refusedGame(new EngineFailed("error", new Error("a trap")))), "engine");
 });

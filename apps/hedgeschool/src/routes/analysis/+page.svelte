@@ -32,7 +32,7 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+  import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
   import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
@@ -179,18 +179,17 @@
         : position !== null ? await positionBoard(position, "it")
         : await packedBoard(p.get("packed") ?? "", p.get("at"), rules);
     } catch (e) {
-      // An engine that failed in a record's or a position's check (EngineFailed) refused nothing: its notice gives the
-      // failure's line (check.ts), and the import counts it as `engine` (design 17).
+      // An engine that failed in a check (EngineFailed) refused nothing: the import or the load counts it as `engine`
+      // (design 17), and a record's or a position's notice gives the failure's line (check.ts).
       const kept = await reached;
-      const failure = e instanceof BoardProblem ? e.failure : e instanceof EngineFailed ? "engine" : null;
       if (brings) {
         refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", e),
                kept.gone);
-        if (imported) trackImportFailed("analysis", imported, failure ?? "link");
+        if (imported) trackImportFailed("analysis", imported, loadFailure(e, e instanceof BoardProblem ? e.failure : "link"));
       } else {
         const kind = loaded === "analysis_file" ? "file" : "link";
         refuse(boardRefusal("load", kind, e), kept.gone);
-        trackLoadFailed(loaded!, failure === "rejected" ? failure : kind);
+        trackLoadFailed(loaded!, loadFailure(e, kind));
       }
       return { board: kept.board, at: keptAt };
     }
@@ -242,7 +241,7 @@
                              rules: Promise<EngineWorker>): Promise<{ board: KeptBoard; at: number }> {
     const read = readBoardLink(packed, at), setUp = read.board.start;
     const problem = setUp ? await answeredStartProblem(await rules, setUp) : null;
-    if (problem) throw new BoardProblem(problem, "rejected");
+    if (problem) throw refusedGame(new BoardProblem(problem, "rejected"));
     return read;
   }
 

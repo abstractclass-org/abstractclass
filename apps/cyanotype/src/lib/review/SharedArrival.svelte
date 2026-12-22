@@ -11,7 +11,7 @@
   import { onMount } from "svelte";
   import { loadManifest, sameSearch } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
   import { playerNames } from "#lib/game/record.ts";
@@ -55,7 +55,7 @@
       openReview(id);
     } catch (e) {
       phase = { at: "failed", message: errorText(e), help: keepHelp(e) };
-      trackLoadFailed("review_share_link", "rejected");
+      trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
       openHeld(e); // a fault: the tab's memory holds the game
     }
   }

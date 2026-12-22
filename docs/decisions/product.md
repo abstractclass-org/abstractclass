@@ -14912,3 +14912,29 @@ with the check's message, which names the file and its size, and uploads nothing
   cases to On and back to Auto fail. The two to Off pass without it: they fail when the code is changed so that Off
   keeps the line or the GPU. Two more cases take the GPU out during its test (Off, or lost) and start a new one under
   Auto: only the new GPU's test ends, with one result.
+
+### load_failed counts an engine failure and an unread partner's review by themselves (2026-12-22)
+
+abscls-qbvtv. `load_failure` had no value for an engine that failed in the game's check, although `import_failure` has
+`engine`. The Review tabs counted such a failure as `file`, the Analysis boards as `file` or `link`, and the shared
+review's arrival as `rejected`. The partner's arrival counted each failure as `rejected`, also a file that the site
+cannot read.
+
+- **`engine` is a value of `load_failure`.** An engine that fails in the game's check (`EngineFailed`) refused nothing.
+  It counts as `engine` on each load path that checks a game: a review file, an analysis file, the shared links and the
+  partner's review. This replaces the point "An engine that failed in the game's check stays `file`" of abscls-fa5s.
+- **A partner's review counts by why it did not load.** `link`: the link names no partner, or the partner's page is
+  gone, did not answer or said that it cannot send the review. `file`: the site cannot read the file that came.
+  `rejected`: the rules refused the game, or the storage did not keep it.
+- **One function decides.** `loadFailure(e, other)` in `packages/analysis/src/games.ts` gives `engine` for an
+  `EngineFailed`, `rejected` for a `NotKept`, and the mark of an error that `refusedGame` or `unreadLink` marked. For
+  any other error it gives `other`, the value of the step that failed (`file` when the step gives none). The three
+  sites and their Analysis boards call it, for loads and for imports, and no page tests the error itself. A mark
+  leaves the error and its text as they are, so the pages show the same lines as before.
+- **The words of `rejected`** are "the storage did not keep it", in place of "a fault of the storage did not keep it":
+  a full store is no fault. Design 17 says it so for `load_failed` and for `import_failed`.
+- **A break in the counts.** From this release a part of `file`, `link` and `rejected` moves to `engine`, and a part of
+  the partner loads' `rejected` moves to `file` and `link`. The earlier events keep their values.
+- **Checked:** `tests/load-failure.spec.ts` on the three sites, `tests/cyanotype-start-failure.spec.ts` and
+  `tests/mistak-start-failure.spec.ts` for the two boards, and the unit tests of `packages/analysis` and
+  `packages/import`.

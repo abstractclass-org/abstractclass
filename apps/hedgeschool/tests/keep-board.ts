@@ -1,7 +1,7 @@
 // The Analysis board kept in this browser, an analysis file on the board's page, and an engine that fails in a start's
 // check, for the browser tests of what does or does not open there, on each site.
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { BOARD_ID, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -51,8 +51,9 @@ export const trapped = (page: Page) =>
   page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);
 /** Fails the page's first request to describe a game (describe_game), as failFirstDescribe fails a start's describe:
  *  the check of a record from the usual start sends it first (the sites' record checks). Each page of the tab fails
- *  its own first such request, and then has `startTrapped` (trapped). */
-export const failFirstGame = (page: Page) => page.addInitScript(failFirst, { action: "describe_game" });
+ *  its own first such request, and then has `startTrapped` (trapped). `on`: a page, or a context for a page that
+ *  another one opens. */
+export const failFirstGame = (on: Page | BrowserContext) => on.addInitScript(failFirst, { action: "describe_game" });
 /** Fails the page's next request to describe a game (describe_game), from now on, in the page on screen only: a
  *  check that comes after the page's own start, such as the Import's check of moves on the Analysis board, whose
  *  board describes its own game as it opens (failFirstGame would fail that one). `startTrapped` starts again, so that
