@@ -10,7 +10,8 @@
 //     height (--site-header).
 // The review shows a game of HedgeFund against itself, reviewed (tests/fixtures/hedgefund-review.json, made by
 // scripts/test-fixture.mjs), in each display, then while the engine's network loads, the Review tab with that game
-// kept, and Practice a game in progress from it. The import page shows the choice for a userscript's game, with the
+// kept, and Practice a game in progress from it. A second review case shows that game at its end with the gauge in
+// place of the win bar. The import page shows the choice for a userscript's game, with the
 // notice to update the userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on
 // Cyanotype (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). One sweeps Cyanotype's home page, and one its Notices
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
@@ -981,6 +982,22 @@ test("layout of a review", async ({ page }) => {
   await expect(page.getByText("Continue your last review")).toBeVisible();
   reports.push(await sweep(page, "/review, the Review tab"));
   expect(reports.filter(Boolean).join("\n")).toBe("");
+});
+
+// The review with the gauge (the win chance as a vertical bar beside the board, the display's `win`), at the game's
+// end, where the players' cards hold the game's widest numbers, points in thousands. With the gauge, the cards' numbers
+// go into a column where the row is narrower than 2.5rem + 37.6ch, not the bar's 8.5rem + 37.6ch (PlayerCard.svelte),
+// so the card rule of problems() meets other widths here (abscls-lj8qu). The widths are in ch, the width of the digit
+// "0" in the row's font, so the case covers the fonts that draw the page in CI: Segoe UI on Windows and DejaVu Sans on
+// Linux. A third font, such as macOS's SF Pro or Android's Roboto, is not measured. The engine is off: the cards show
+// the review file's results.
+test("layout of a review with the gauge, at the game's end", async ({ page }) => {
+  await openReviewFile(page, FIXTURE, { engine: { on: false }, display: { win: "gauge" } });
+  await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
+  await page.keyboard.press("End");
+  await expect(page.getByText(/^Game over/).first()).toBeVisible();
+  await expect(page.locator("[data-player-card]").filter({ hasText: /\d,\d{3}\s*points/ }).first()).toBeVisible();
+  expect(await sweep(page, "/review with the gauge, at the game's end")).toBe("");
 });
 
 // The area map's note in a review snapshot (design 30, item 9). Where the store has no map of a position, the note says
