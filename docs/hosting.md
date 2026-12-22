@@ -80,12 +80,26 @@ What the repository holds for the deploy and for Pages:
   Runtime's WebAssembly compressed with gzip, and splits a compressed file over 24 MiB into parts. The page joins and
   decompresses them ([design 15](design/15-gpu.md)). The build bundles ONNX Runtime Web in its form that takes its
   WebAssembly from the page (the resolve condition `onnxruntime-web-use-extern-wasm`, `vite.config.ts`). In its usual
-  form, the build copies that file (25.5 MiB) into the site. `scripts/build-sizes.mjs` fails when a file of a build is
-  over 25 MiB, and names the file and its size. `npm run check:all` runs it after each site's build. So the Tests
-  workflow fails on such a file, and a release does not take it. The deploy does not wait for the Tests workflow, so
-  each of its jobs, the hub's too, runs the same check just before its upload. On a push with such a file, the job
-  fails there, before Wrangler, and the last deployment stays up. Cloudflare's limit:
-  [Limits, "File size"](https://developers.cloudflare.com/pages/platform/limits/).
+  form, the build copies that file (25.5 MiB) into the site.
+- **The check of Pages' limits:** `scripts/build-sizes.mjs` holds a build against the limits of
+  [Cloudflare's page](https://developers.cloudflare.com/pages/platform/limits/) that an upload can break:
+
+  | What | Limit | Over it |
+  | --- | --- | --- |
+  | The files of one site | 20,000 on the free plan, which is ours | Wrangler refuses the upload |
+  | One file | 25 MiB | Wrangler refuses the upload |
+  | The rules of `_headers` | 100 | Wrangler uploads the file with no error and no warning |
+  | A line of `_headers` | 2,000 characters | The same |
+  | The redirects of `_redirects` | 2,000 static and 100 dynamic | The same |
+  | A line of `_redirects` | 1,000 characters | The same |
+
+  A dynamic redirect has a `*` or a `:placeholder` in its source. A static redirect after a dynamic one counts as
+  dynamic, as in Wrangler's own parser, so put the static ones first. The check names each limit that the build
+  breaks, the number that it found and the page. When the build breaks none, it prints each number beside its limit.
+  `npm run check:all` runs it after each site's build. So the Tests workflow fails on a build over a limit, and a
+  release does not take it. The deploy does not wait for the Tests workflow, so each of its jobs, the hub's too, runs
+  the same check just before its upload. On a push with such a build, the job fails there, before Wrangler, and the
+  last deployment stays up.
 - **Node 24** (`.node-version`, at the root): the deploy and the tests take their Node from this file. Node 22 cannot
   run the tests' TypeScript without a flag.
 - **The response headers** (`static/_headers`, copied into `build/`): `X-Robots-Tag: noindex` on Cloudflare's own
@@ -782,6 +796,19 @@ no other change to them. The commit reaches `main` with the next release (`git p
 the owner says to release. Its run deploys the site live, with the other launched sites. Make the commit just before
 that release: when it is on `dev`, any release launches the site. After the deploy, mark the launch done in the
 site's own section, as its other steps are. Section 9, step 3, gives Cyanotype's release.
+
+**A deploy job does not stay skipped without an issue** that says when it runs again. A job that is skipped on every
+branch uploads nothing, so nothing tests its upload, and its first upload could be a release. Cyanotype's job was
+skipped for weeks, and its first upload failed on a file over Pages' limit. So the commit or the setting that skips a
+job on every branch names an open issue, and the issue says what ends the skip.
+
+- **The launch switch alone is not such a skip.** It skips the job on `main` only, and each push to `dev` uploads a
+  preview with the same steps. So the site's launch is not the job's first upload.
+- **A second condition in the `if:` can be one.** Mistak's job also waits for `MISTAK_EDITION`. Without the variable,
+  the job is skipped on every branch, and the rule holds: an open issue says when the owner's setup of section 10 is
+  done.
+- **Before a launch commit,** make sure that the job passed on `dev`'s latest push. A run passes with a skipped job, so
+  read the job's own result, not the run's.
 
 The switch stops one mistake: a site that is not launched yet goes live with another site's release. It does not stop
 a push to `main` that the owner did not say to make. The owner's word to release stays the gate on every push to
