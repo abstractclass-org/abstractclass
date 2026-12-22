@@ -14859,7 +14859,7 @@ change of Blunder's colour would have changed the colour of most error lines too
   line that says how things stand keeps its colour, such as the line that says until when the player can review a game
   that only the tab holds (`TabOnlyLine.svelte`). Blunder's ink stays where it marks a loss or danger: Hedge School's
   fall in a puzzle score (against `text-best`), and Practice's Abort and Resign on hover (`PracticeActions.svelte`).
-- **The lines.** 62 lines moved from `text-blunder` to `text-error`. They are in Hedge School, Cyanotype and Mistak
+- **The lines.** 61 lines moved from `text-blunder` to `text-error`. They are in Hedge School, Cyanotype and Mistak
   (the review, Review tab, analysis, openings, editor, import, practice and engine lab pages, and the partner's and
   shared reviews' arrivals), in `packages/practice` (`PracticeCard`, `PracticeNotice`) and in `packages/review`
   (`ImportDialog`, `PositionCheckStatus` and the engine's line of `ReviewView`). Each page's line that says that the

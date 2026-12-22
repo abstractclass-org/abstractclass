@@ -7,7 +7,7 @@
 import { expect, test, type Locator } from "./page-log.ts";
 import { CYANOTYPE } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
-import { fileInput } from "./review-file.ts";
+import { fileInput, loadReviewFile } from "./review-file.ts";
 
 /** The error's colour (--error, site.css) in each theme. */
 const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
@@ -32,42 +32,33 @@ for (const site of SITES) {
     test.skip(!!site.skip, site.skip);
     const at = (path: string) => (site.origin() ? new URL(path, site.origin()).href : path);
 
-    test("the Review tab: the form's error line has the error's colour, in both themes", async ({ page }) => {
+    // Mistak's game record field also marks a record that the site cannot read, with a border (aria-invalid). Hedge
+    // School's and Cyanotype's fields have no such border.
+    const border = site.name === "Mistak";
+    const what = border ? "the form's error line and the field's border have" : "the form's error line has";
+    test(`the Review tab: ${what} the error's colour, in both themes`, async ({ page }) => {
       await page.goto(at("/review"));
+      // The page has chosen the tab (ReviewHome.svelte, `data-ready`): Svelte has then attached the form's handler
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
-      await page.locator("form textarea").fill("not a game");
+      const field = page.locator("form textarea");
+      await field.fill("not a game");
       await page.getByRole("button", { name: "Review", exact: true }).click();
       const line = page.locator("form [role=alert]");
       await expect(line).toBeVisible({ timeout: 60_000 });
       await expectErrorColour(line);
+      if (border) {
+        await expect(field).toHaveAttribute("aria-invalid", "true");
+        await expectErrorColour(field, "border-top-color");
+      }
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {
       await page.goto(at("/review"));
-      // The page has chosen the tab (ReviewHome.svelte, `data-ready`): its code then reads a chosen file
-      await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
-      await fileInput(page).setInputFiles({ name: "not-a-review.json", mimeType: "application/json",
-                                            buffer: Buffer.from("{}") });
+      await loadReviewFile(page, { name: "not-a-review.json", mimeType: "application/json",
+                                   buffer: Buffer.from("{}") });
       const line = page.getByRole("alert").filter({ hasText: `${site.name} could not load this file` });
       await expect(line).toBeVisible({ timeout: 60_000 });
       await expectErrorColour(line);
     });
   });
 }
-
-// Mistak's game record field marks a record that the site cannot read with a border in the error's colour
-// (aria-invalid). Hedge School's and Cyanotype's fields have no such border.
-test.describe("Mistak's field", () => {
-  test.skip(!MISTAK, NO_MISTAK);
-
-  test("the Review tab: the field of a record that the site cannot read has the error's border, in both themes",
-       async ({ page }) => {
-    await page.goto(new URL("/review", MISTAK).href);
-    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
-    const field = page.locator("form textarea");
-    await field.fill("not a game");
-    await page.getByRole("button", { name: "Review", exact: true }).click();
-    await expect(field).toHaveAttribute("aria-invalid", "true", { timeout: 60_000 });
-    await expectErrorColour(field, "border-top-color");
-  });
-});
