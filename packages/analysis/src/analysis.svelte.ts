@@ -224,7 +224,7 @@ export class GameAnalysis<G extends GameTypes> {
   // The kept tree as the store had it, once the engine failed to read a line of it (addNodes): its nodes, and a board's
   // main line. What the analysis keeps is then this tree with the player's new nodes (nodesToKeep), so that no change
   // writes a shorter tree over it, and a new load of the page brings it back whole.
-  private unread: { nodes: KeptNode[]; main: string[] } | null = null;
+  private heldTree: { nodes: KeptNode[]; main: string[] } | null = null;
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
   private nextOrder = 0;
@@ -844,17 +844,17 @@ export class GameAnalysis<G extends GameTypes> {
     await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
   }
 
-  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (unread), that tree
+  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (heldTree), that tree
    *  as it was, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones (mergeBranches). */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
     const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
-    return this.unread ? branchNodes(mergeBranches({ version: 2, nodes: this.unread.nodes }, { version: 2, nodes })) : nodes;
+    return this.heldTree ? branchNodes(mergeBranches({ version: 2, nodes: this.heldTree.nodes }, { version: 2, nodes })) : nodes;
   }
 
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
    *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
    *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
-   *  and the kept tree stays as it was (unread). */
+   *  and the kept tree stays as it was (heldTree). */
   private async addNodes(nodes: KeptNode[], main: string[] = []) {
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped. Then each node takes its order.
@@ -869,7 +869,7 @@ export class GameAnalysis<G extends GameTypes> {
         for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length)) if (!(await taken(k))) break;
       } catch (e) {
         this.error = errorText(e);
-        this.unread = { nodes, main };
+        this.heldTree = { nodes, main };
       }
     }
     const next = { ...this.branches };
@@ -893,9 +893,9 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: the tree as the browser keeps it: every node, the main line's too, the main line, and the board's own
-   *  network. Where the engine failed to read the kept tree (unread), its main line stays the board's. */
+   *  network. Where the engine failed to read the kept tree (heldTree), its main line stays the board's. */
   keptBoard(): KeptBoard {
-    const main = [...(this.unread?.main ?? this.mainNames)];
+    const main = [...(this.heldTree?.main ?? this.mainNames)];
     return { version: 2, nodes: this.nodesToKeep(this.treeNodes()), main, ...(this.startPosition ? { start: this.startPosition } : {}),
              ...(this.komi ? { komi: this.komi } : {}), ...(this.boardNetwork ? { network: this.boardNetwork } : {}) };
   }
