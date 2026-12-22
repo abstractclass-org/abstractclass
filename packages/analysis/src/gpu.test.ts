@@ -38,6 +38,8 @@ const WAITING = "In use. The speed test continues with the next searches.";
 const ON = "In use, test gpu.";
 const TESTED = "In use, test gpu: 3 times a worker's speed.";
 const LOADING = "Loading the GPU's files…";
+const FAILED = "Off: the GPU did not start. The workers do all the searches.";
+const SLOWER = "Off: test gpu is slower than a worker (0.5 times its speed).";
 const MANIFEST = { artifacts: [{ kind: "gpu-module", id: "gpu-module" }] } as unknown as Manifest;
 
 /** The searches that run, oldest first: `end(ms)` ends one with `ms` of search time and a visit each 10 ms, `fail` with
@@ -59,6 +61,9 @@ mock.method(GpuEngines.prototype, "evaluations", async () => 0);
 mock.method(GpuEngines.prototype, "terminate", () => { ends++; });
 
 const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => setImmediate(r)); };
+
+/** Stores a test that found the GPU slower than a worker. */
+const storeSlower = () => saveGpuTest({ network: "net", adapter: "test gpu", module: "gpu-module" }, { gpu: 5, cpu: 10, at: "" });
 
 /** A pool of two CPU workers, Auto's control of its GPU, and the test's clock. */
 function setup() {
@@ -279,16 +284,16 @@ for (const measuring of [true, false]) {
 }
 
 /** The GPU loads, started under `mode`: with a backlog (a search still waits), or without one (the workers took it).
- *  `load` ends the load. */
+ *  `load` ends the load, `fail` with an error. */
 async function beginLoad(t: ReturnType<typeof setup>, mode: "auto" | "on", backlog: boolean) {
-  let load = () => {};
-  loaded = new Promise(r => { load = r; });
+  let load = () => {}, fail = (_: Error) => {};
+  loaded = new Promise((resolve, reject) => { load = resolve; fail = reject; });
   await t.control.apply(mode);
   await t.search(3);
   if (!backlog) await t.end(1);
   assert.equal(t.pool.backlogged, backlog);
   assert.equal(t.line(), LOADING);
-  return { load: async () => { load(); await settle(); } };
+  return { load: async () => { load(); await settle(); }, fail: async () => { fail(new Error("no GPU")); await settle(); } };
 }
 
 for (const backlog of [true, false]) {
@@ -352,15 +357,60 @@ for (const backlog of [true, false]) {
 test("On to Auto while a GPU loads that an earlier test found slower: it ends once it has loaded", async () => {
   const t = setup();
   try {
-    saveGpuTest({ network: "net", adapter: "test gpu", module: "gpu-module" }, { gpu: 5, cpu: 10, at: "" });
+    storeSlower();
     const { load } = await beginLoad(t, "on", true);
     await t.control.apply("auto");
-    const slower = "Off: test gpu is slower than a worker (0.5 times its speed).";
-    assert.equal(t.line(), slower);
+    assert.equal(t.line(), SLOWER);
     await load();
-    assert.equal(t.line(), slower);
+    assert.equal(t.line(), SLOWER);
     assert.equal(t.pool.hasGpu, false);
     assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+  } finally {
+    t.done();
+  }
+});
+
+// The settings from the load's start to its failure, and the line then. The error goes into the report each time, and no
+// later backlog starts another GPU.
+for (const { settings, slower, line } of [
+  { settings: ["auto"], line: FAILED },
+  { settings: ["auto", "on"], line: FAILED },
+  { settings: ["on", "auto"], line: FAILED },
+  { settings: ["auto", "off", "auto"], line: FAILED },
+  { settings: ["auto", "off", "on"], line: FAILED },
+  { settings: ["auto", "off"], line: "" }, // the GPU is off by the setting, not by the failure
+  { settings: ["on", "off"], line: "" },
+  { settings: ["on", "auto"], slower: true, line: SLOWER }, // and here by the stored test
+] as { settings: ("auto" | "on" | "off")[]; slower?: boolean; line: string }[]) {
+  test(`a load that fails, the setting ${settings.join(", then ")}${slower ? " (an earlier test: slower)" : ""}: ` +
+       `the line says "${line}"`, async () => {
+    const t = setup();
+    try {
+      if (slower) storeSlower();
+      const { fail } = await beginLoad(t, settings[0] as "auto" | "on", false);
+      for (const s of settings.slice(1)) await t.control.apply(s);
+      await fail();
+      assert.equal(t.line(), line);
+      assert.deepEqual(t.tracked, ["engine_error"]);
+      await t.search(6);
+      assert.equal(t.line(), line);
+      assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+    } finally {
+      t.done();
+    }
+  });
+}
+
+test("the GPU's searches fail after Off ended it: the line stays empty, and no error goes into the report", async () => {
+  const t = setup();
+  try {
+    await begin(t, true);
+    const search = runs.find(r => r.kind === "gpu")!;
+    await t.control.apply("off");
+    search.fail(new Error("the worker ended"));
+    await settle();
+    assert.equal(t.line(), "");
+    assert.deepEqual(t.tracked, []);
   } finally {
     t.done();
   }
@@ -414,5 +464,5 @@ test("a new GPU under On, after Off ended Auto's test: the line shows no test, u
 
 test("a GPU that did not start says so without the code's message", () => {
   const line = gpuStatusText({ state: "failed" });
-  assert.equal(line, "Off: the GPU did not start. The workers do all the searches.");
+  assert.equal(line, FAILED);
 });

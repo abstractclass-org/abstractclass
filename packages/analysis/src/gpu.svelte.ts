@@ -201,10 +201,11 @@ export class GpuControl {
   }
 
   /** The GPU did not start, or it left the pool after a search failed: the line says so, and the error goes into the
-   *  error report only. Its message is the code's, and the workers do the searches without the GPU. */
+   *  error report only. Its message is the code's, and the workers do the searches without the GPU. When the setting or
+   *  the stored test turned the GPU off while it loaded, the line stays as it is: the GPU is off for that reason. */
   private fail(error: unknown) {
     if (this.ended) return;
-    this.status = { state: "failed" };
+    if (this.status.state !== "off" && this.status.state !== "slower") this.status = { state: "failed" };
     this.tracker.engineError(error, "gpu");
   }
 
