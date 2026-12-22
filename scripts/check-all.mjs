@@ -28,6 +28,9 @@ const allSteps = [
   // Each jam site's engine lock has every kind of Hedge School's, or an exception that names the gap's issue (design
   // 29, "Consequences").
   { name: "engine-kinds", cwd: root, command: "node scripts/engine-kinds.mjs" },
+  // No path of a site's engine files gets other bytes: a browser keeps each one for a year (docs/hosting.md, "A new
+  // engine"). It reads the locks' versions in Git's history, so it fails in a shallow clone.
+  { name: "engine-paths", cwd: root, command: "node scripts/engine-paths.mjs" },
   // No package imports a site (design 29, item 1).
   { name: "package-imports", cwd: root, command: "node scripts/package-imports.mjs" },
   // No cycle among the @abstractclass dependencies of packages/ and apps/, and no import of an @abstractclass package

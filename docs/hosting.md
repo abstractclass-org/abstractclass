@@ -907,7 +907,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
   push. The paths under `/engine/` name the build and the network, so browsers download the new files and keep no stale
   ones. So a changed file needs a new path: a new id in the lock, and a new `dir` for a file that has one. Never give
   a deployed path other bytes, for example an asset replaced in its release, or a network exported again under its
-  name. A browser keeps the old file for a year.
+  name. A browser keeps the old file for a year. The check `engine-paths` of `npm run check:all`
+  (`scripts/engine-paths.mjs`) reads each version of the sites' locks in Git's history, and fails on a path of a lock
+  now that has two SHA-256s. It names the path and the commits. It needs the whole history, so it fails in a shallow
+  clone.
 - **Roll back:** a rollback makes an earlier production deployment of one site live again, at once, with no build.
   Pages keeps each deployment. Only a production deployment whose build succeeded can come back, not a preview. A site
   that is not launched yet has no production deployment, so it has nothing to roll back ("The launch switch"). A
