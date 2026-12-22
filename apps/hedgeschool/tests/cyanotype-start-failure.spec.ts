@@ -13,10 +13,8 @@ import { readFileSync } from "node:fs";
 import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
 import { enginePosition, writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
-import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
-import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, ILLEGAL, LITE, noReview } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
@@ -26,6 +24,9 @@ const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.js
 const middle = fixtures.find(f => f.name === "A middle game")!;
 /** A set-up start that a game reaches, and a legal move from it. */
 const MIDDLE = writePosition(middle.position), MOVE = middle.legal[0];
+/** MIDDLE with a Red cell beside Blue's cell on -1,-2, which is not a wall: a placement would have captured one of the
+ *  two, so no game reaches it (cyanotype-practice.spec.ts finds the same position). */
+const UNREACHED = writePosition({ ...middle.position, cells: { ...middle.position.cells, "0,-2": [1, "plain"] } });
 /** A board of one move from MIDDLE. */
 const BOARD = { version: 2 as const, main: [MOVE], nodes: [[MOVE, -1]] as [string, number][], start: MIDDLE };
 const HERE = "Your own analysis is here instead.";
@@ -80,10 +81,10 @@ test("an engine that fails in an analysis file's check: the file does not open, 
     .toEqual([{ load_source: "analysis_file", load_failure: "engine" }]);
 });
 
-test("a link whose moves the rules refuse still counts as rejected", async ({ page }) => {
-  await page.goto(boardLink(CYANOTYPE!, boardOfLine(parseRecord(ILLEGAL).moves), 3));
+test("a link whose start the rules refuse still counts as rejected", async ({ page }) => {
+  await page.goto(boardLink(CYANOTYPE!, { ...BOARD, start: UNREACHED }, 1));
   await expect(page).toHaveTitle(TITLE);
-  await expect(page.getByRole("alert")).toContainText("The Analysis board cannot load this link", { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toContainText("no game can reach its start", { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_share_link", load_failure: "rejected" }]);
