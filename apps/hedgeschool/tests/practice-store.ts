@@ -4,11 +4,14 @@
 // Cyanotype's Practice cases use it (mistak-practice.spec.ts and cyanotype-practice.spec.ts, "the games stored on the
 // site").
 //
-// A third site calls practiceStore once with its own parts, and uses the functions that it gives in its cases:
-//   const store = practiceStore({ consent: "Help Hedge School get better", consentKey: CONSENT_KEY,
+// A third site calls practiceStore once with its own parts, and uses the functions that it gives in its cases. Hedge
+// School's parts are its consent banner's title (src/routes/+layout.svelte), its keys (src/lib/keys.ts) and its outbox
+// key (src/lib/practice/send.ts):
+//   const store = practiceStore({ consent: "Help the school get better", consentKey: CONSENT_KEY,
 //                                 numberKey: BROWSER_NUMBER_KEY, outboxKey: "hedge-school:practice-outbox:1" });
-// - consent: the name of the region that asks for the games' link. Mistak's is a card on the Practice page, and
-//   Cyanotype's a banner on each page. The region has the buttons Accept and Decline.
+// - consent: the name of the region that asks for the games' link: the title of the site's consent banner
+//   (packages/site's ConsentBanner, at the window's lower left on each page). The region has the buttons Accept and
+//   Decline. Mistak's specs call it the card.
 // - consentKey: the local storage key of the visitor's choice (the site's analytics: { games: "granted" }).
 // - numberKey: the key of the browser's number, which goes with each game after Accept.
 // - outboxKey: the key of the games that wait to go to the site (the site's src/lib/practice/send.ts).
@@ -60,8 +63,6 @@ export function practiceStore(site: StoreSite) {
   const consent = (page: Page) => page.getByRole("region", { name: site.consent });
   const number = (page: Page) => kept(page, site.numberKey);
   return {
-    /** The site's consent control. */
-    consent,
     /** The visitor's answer on the consent control: then the control goes. */
     async answer(page: Page, answer: "Accept" | "Decline") {
       await consent(page).getByRole("button", { name: answer }).click({ timeout: 60_000 });
@@ -73,15 +74,13 @@ export function practiceStore(site: StoreSite) {
     number,
     /** The games that wait in the browser to go to the site. */
     waiting: async (page: Page) => JSON.parse((await kept(page, site.outboxKey)) ?? "[]") as { browser: unknown }[],
-    /** The one game sent, with the browser's number and `game`'s fields, and none waits once the site answered. Gives
-     *  the number. */
-    async expectSentWithNumber(page: Page, sent: SentGame[], game: SentGame): Promise<string> {
+    /** The one game sent, with the browser's number and `game`'s fields, and none waits once the site answered. */
+    async expectSentWithNumber(page: Page, sent: SentGame[], game: SentGame) {
       await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
       const browser = await number(page);
       expect(browser).toMatch(/^[0-9a-f-]{36}$/);
       expect(sent[0]).toMatchObject({ browser, ...game });
       await expect.poll(() => kept(page, site.outboxKey)).toBeNull(); // sent, so none waits once the site answers
-      return browser!;
     },
   };
 }

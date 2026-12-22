@@ -521,10 +521,11 @@ test("a game that ends goes into Your games and to the site, and its review open
   expect(errors).toEqual([]);
 });
 
-// The games stored on the site, as Mistak's cases (mistak-practice.spec.ts, "the games stored on the site";
-// practice-store.ts): after the visitor's Accept on the consent banner, with the browser's number, also when the store
-// fails; after the visitor's Decline on the banner, with none; deleted from the Privacy page; and a game that waits while
-// the site has no database. The bot plays at 1 visit and the engine is off: no case depends on what it plays.
+// The games stored on the site, as Mistak's cases (mistak-practice.spec.ts, "the games stored on the site", and
+// practice-store.ts). After the visitor's Accept on the consent banner, a game goes with the browser's number, also when
+// the store fails. After the visitor's Decline on the banner, it goes with none. The Privacy page deletes the games, and
+// a game waits while the site has no database. The bot plays at 1 visit and the engine is off: no case depends on what
+// it plays.
 test.describe("the games stored on the site", () => {
   /** Cyanotype's parts of the games stored on the site: its consent banner, and the keys under which it keeps the
    *  visitor's choice and the browser's number (src/lib/analytics.svelte.ts) and the games that wait to go to the site
