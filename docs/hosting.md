@@ -80,11 +80,11 @@ What the repository holds for the deploy and for Pages:
   Runtime's WebAssembly compressed with gzip, and splits a compressed file over 24 MiB into parts. The page joins and
   decompresses them ([design 15](design/15-gpu.md)). The build bundles ONNX Runtime Web in its form that takes its
   WebAssembly from the page (the resolve condition `onnxruntime-web-use-extern-wasm`, `vite.config.ts`). In its usual
-  form, the build copies that file (25.5 MiB) into the site. The steps `build-sizes` and `cyanotype-build-sizes` of
-  `npm run check:all` (`scripts/build-sizes.mjs`) fail when a file of Hedge School's build or Cyanotype's is over
-  25 MiB, and name the file and its size. So the Tests workflow fails on such a file, and a release does not take it.
-  The deploy does not wait for the Tests workflow: on a push with such a file, Wrangler refuses its upload.
-  Cloudflare's limit:
+  form, the build copies that file (25.5 MiB) into the site. `scripts/build-sizes.mjs` fails when a file of a build is
+  over 25 MiB, and names the file and its size. `npm run check:all` runs it after each site's build. So the Tests
+  workflow fails on such a file, and a release does not take it. The deploy does not wait for the Tests workflow, so
+  each of its jobs, the hub's too, runs the same check just before its upload. On a push with such a file, the job
+  fails there, before Wrangler, and the last deployment stays up. Cloudflare's limit:
   [Limits, "File size"](https://developers.cloudflare.com/pages/platform/limits/).
 - **Node 24** (`.node-version`, at the root): the deploy and the tests take their Node from this file. Node 22 cannot
   run the tests' TypeScript without a flag.

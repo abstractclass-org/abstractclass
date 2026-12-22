@@ -9,6 +9,10 @@
 # cyanotype deploys Cyanotype (apps/cyanotype) to its own Pages project too, and the job mistak deploys Mistak
 # (apps/mistak) to its own.
 #
+# Each job runs scripts/build-sizes.mjs on the folder that it uploads, just before the upload. Wrangler refuses an
+# upload with a file over Cloudflare Pages' limit. The check fails the job first, and names the file and its size
+# (docs/hosting.md, section 2). A test in scripts/build-sizes.test.mjs fails for a job that uploads without it.
+#
 # The launch switch (docs/hosting.md, "The launch switch"): a site that is not launched yet does not go live with
 # another site's release. Its job deploys previews only: an `if:` on the branch skips the job on main. The site's
 # launch is one commit that removes the `if:` and so turns on its live deploy, when the owner says to launch it.
@@ -70,6 +74,10 @@ jobs:
           VITE_POSTHOG_KEY: ${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           VITE_CF_ANALYTICS_TOKEN: ${{ github.ref_name == 'main' && vars.CF_ANALYTICS_TOKEN || '' }}
 
+      - name: The files' sizes
+        run: node scripts/build-sizes.mjs apps/hedgeschool/build
+        working-directory: .
+
       # Wrangler, pinned. It uploads build/ and the Pages Function in functions/. It takes functions/ from the folder
       # that it runs in, which is the site's folder. From another folder, the deployment has no Function. The branch
       # decides production or preview: the project's production branch is main. The deployment's message is the
@@ -102,6 +110,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+
+      - name: The files' sizes
+        run: node scripts/build-sizes.mjs apps/hub/public
+        working-directory: .
 
       - name: Upload to Cloudflare Pages
         env:
@@ -178,6 +190,10 @@ jobs:
           VITE_STORE_PRACTICE_GAMES: ${{ vars.CYANOTYPE_STORE_PRACTICE_GAMES }}
           VITE_POSTHOG_KEY: ${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           VITE_CF_ANALYTICS_TOKEN: ${{ github.ref_name == 'main' && vars.CF_ANALYTICS_TOKEN || '' }}
+
+      - name: The files' sizes
+        run: node scripts/build-sizes.mjs apps/cyanotype/build
+        working-directory: .
 
       - name: Upload to Cloudflare Pages
         env:
@@ -264,6 +280,10 @@ jobs:
           VITE_STORE_PRACTICE_GAMES: ${{ vars.MISTAK_STORE_PRACTICE_GAMES }}
           VITE_POSTHOG_KEY: ${{ github.ref_name == 'main' && vars.POSTHOG_KEY || '' }}
           VITE_CF_ANALYTICS_TOKEN: ${{ github.ref_name == 'main' && vars.CF_ANALYTICS_TOKEN || '' }}
+
+      - name: The files' sizes
+        run: node scripts/build-sizes.mjs apps/mistak/build
+        working-directory: .
 
       - name: Upload to Cloudflare Pages
         env:

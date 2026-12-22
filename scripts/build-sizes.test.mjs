@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { check, LIMIT } from "./build-sizes.mjs";
@@ -50,4 +50,19 @@ test("the command fails on a file one byte over 25 MiB, and passes without it", 
   const under = spawnSync(process.execPath, [script, dir], { encoding: "utf8" });
   assert.equal(under.status, 0);
   assert.match(under.stdout, /: 1 file, none over 25\.0 MiB/);
+});
+
+test("each job of the Deploy workflow checks the folder that it uploads, before the upload", () => {
+  const workflow = readFileSync(join(import.meta.dirname, "../.github/workflows/deploy.yml"), "utf8");
+  const [top, ...jobs] = workflow.split(/^(?=  [\w-]+:\r?$)/m).filter(part => /^jobs:|runs-on:/m.test(part));
+  const folder = text => text.match(/^ +working-directory: (apps\/\S+)/m)?.[1];
+  const uploads = jobs.filter(job => job.includes("wrangler@"));
+  assert.ok(uploads.length >= 4, `${uploads.length} jobs with an upload`);
+  for (const job of uploads) {
+    const name = job.match(/[\w-]+/)[0];
+    const upload = job.match(/wrangler@\S+ pages deploy (\S+)/);
+    const dir = `${folder(job) ?? folder(top)}/${upload[1]}`;
+    const guard = job.indexOf(`run: node scripts/build-sizes.mjs ${dir}\n        working-directory: .\n`);
+    assert.ok(guard >= 0 && guard < upload.index, `the job ${name} uploads ${dir} with no check of its files' sizes`);
+  }
 });

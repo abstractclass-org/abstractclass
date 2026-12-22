@@ -1,6 +1,7 @@
 // Cloudflare Pages serves no file over 25 MiB (https://developers.cloudflare.com/pages/platform/limits/, "File
-// size"), and Wrangler then refuses the whole upload. `npm run check:all` runs this check after each site's build
-// (Hedge School's and Cyanotype's), so that the Tests workflow fails on such a file, and a release does not take it.
+// size"), and Wrangler then refuses the whole upload. `npm run check:all` runs this check after each site's build, so
+// that the Tests workflow fails on such a file, and a release does not take it. The Deploy workflow does not wait for
+// Tests: each of its jobs runs this check on the folder that it uploads (the hub's too), just before the upload.
 //
 //   node scripts/build-sizes.mjs DIR
 //

@@ -14879,3 +14879,19 @@ change of Blunder's colour would have changed the colour of most error lines too
   Cyanotype, apart from a change of one shade in the antialiasing of two boxes' corners in one crop. On Mistak the
   two lines turn red. `tests/review-error-lines.spec.ts` checks that the two lines have the error's colour on the
   three sites, in both themes.
+
+### Each deploy job checks its files' sizes before the upload (2026-12-23)
+
+abscls-8tl1.31. The Deploy workflow runs beside the Tests workflow, so on a push with a file over Cloudflare Pages'
+25 MiB, a job failed in Wrangler, with Wrangler's message. Now each of its four jobs (Hedge School, the hub, Cyanotype
+and Mistak) runs `scripts/build-sizes.mjs` on the folder that it uploads, just before the upload. The job then fails
+with the check's message, which names the file and its size, and uploads nothing.
+
+- **Why in the workflow, and not in each site's build:** the hub has no build, and the step before the upload checks the
+  folder that Wrangler takes. In a site's build, the check would also run a second time in `npm run check:all`, which
+  keeps its own steps. A new limit goes into the script, and the four calls stay as they are.
+- **A new site's job:** a test in `scripts/build-sizes.test.mjs` reads `deploy.yml` and fails for a job that uploads a
+  folder without the check before it.
+- **Measured** on this machine, on builds of 2026-12-22 (170, 139 and 132 files) and on the hub's 7 files: 0.1 to
+  0.3 s for each folder, and 1.0 s for the first run. A copy of Mistak's build with a made file one byte over the limit
+  failed, and the message named the file. The same copy without the file passed. No deploy ran with such a file.
