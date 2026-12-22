@@ -93,10 +93,11 @@ export class EngineSession<G extends GameTypes> {
       untrack(() => { if (game()?.engineReady) void this.gpu?.apply(mode); });
     });
     // The position on screen is searched once the network is loaded, and again when the player moves (on the game's
-    // line or in a variation), when the engine is on again, or when its depth changes.
+    // line or in a variation), when the engine is on again, when its depth changes, or when no moment of learning from
+    // mistakes is open any more.
     $effect(() => {
       const g = game(), path = position();
-      if (!g?.engineReady || g.paused) return;
+      if (!g?.engineReady || g.paused || g.learning) return;
       void g.focusVisits; void g.focusSeconds; // a new depth focuses again
       untrack(() => g.focus(path));
     });

@@ -34,6 +34,7 @@ import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
+import { FIRST_LOOK_SECONDS, SECOND_LOOK_SECONDS, judgeTry, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -217,6 +218,20 @@ export class GameAnalysis<G extends GameTypes> {
   private wallWork = $state.raw<Record<string, "waiting" | "searching">>({});
   private wallless = $state.raw(new Set<string>());
   private wallsUnsupported = $state(false);
+  // Learning from mistakes (Hedge School's design 35, item 4): the moment that is open (openMoment), and the player's try
+  // of it (playTry): its line from the start, whether its turn is whole, and who hears of it. `searched`: the generation
+  // of the search that was asked for it, so that it is asked for once.
+  private moment = $state.raw<Moment<G> | null>(null);
+  private trying: { path: string[]; whole: boolean; tell: (event: LearnEvent<G>) => void; searched?: number } | null = null;
+  // The nodes that the try added to the tree, by path key. They are not the player's before the try is accepted: no write
+  // of the tree takes them (nodesToKeep), and they leave with the try (leaveTry).
+  private tryNodes = new Set<string>();
+  // For each whole try of the visit, by path key: the seconds that its searches have run, by the worker's clock, and
+  // whether the first look at it has been taken. A search that stops goes on from them, and so does the same turn tried
+  // again.
+  private tried = $state.raw<Record<string, { seconds: number; looked: boolean }>>({});
+  private stopTrySearch: (() => void) | null = null;
+  private tryGeneration = 0; // another try, or its end, makes the earlier one's search stale
   private era = 0; // another network starts a new era: results from an earlier one are dropped
   private pool: EnginePool;
   // The pool still has the old network: from dropAnalysis until usePool gives the next pool, or keepPool keeps this one
@@ -713,12 +728,22 @@ export class GameAnalysis<G extends GameTypes> {
    *  browser, unless `keep` is false. Throws the engine's refusal of a move as it is (an EngineError), and a failure of
    *  the engine as an EngineFailed (startCheck.ts, answered). */
   async addLine(line: string[], keep = true) {
+    const claimed = this.claim(line); // a try's nodes on the line are the player's from now on
+    const added = await this.addPath(line);
+    if (keep && (added || claimed)) await this.keepBranches();
+  }
+
+  /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
+   *  added any. `wanted`, for a try (playTry): whether the try still stands once the rules have answered. The nodes are
+   *  then the try's (tryNodes) in the same step, so that no write of the tree takes them. */
+  private async addPath(line: string[], wanted?: () => boolean): Promise<boolean> {
     const path = [...line]; // a plain array, to keep in the browser
     let k = path.length;
     while (k > 0 && !this.known(path.slice(0, k))) k--;
-    if (k === path.length) return;
+    if (k === path.length) return false;
     const { reply: { positions } } = await answered(
       () => this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k), refusal => { throw refusal; });
+    if (wanted && !wanted()) return false;
     const next = { ...this.branches };
     for (let j = 1; j < positions.length; j++) {
       const m = path[k + j - 1], p = path.slice(0, k + j);
@@ -726,10 +751,11 @@ export class GameAnalysis<G extends GameTypes> {
       next[pathKey(p)] = {
         position: this.positionOf(positions[j]), order: this.nextOrder++, move: this.game.played(m, positions[j - 1], positions[j]),
       };
+      if (wanted) this.tryNodes.add(pathKey(p));
     }
     this.branches = next;
     for (const key of prefixKeys(path).slice(k + 1)) void this.askBook(key); // the book's values there
-    if (keep) await this.keepBranches();
+    return true;
   }
 
   /** Evaluates the quality of a variation move's turn on request: every variation move of the turn (turnKeys) is judged, and
@@ -844,10 +870,11 @@ export class GameAnalysis<G extends GameTypes> {
     await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
   }
 
-  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (heldTree), that tree
-   *  as it was, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones (mergeBranches). */
+  /** The nodes of `tree` as the browser keeps them: all but those of a try with no verdict yet (tryNodes). Where the
+   *  engine failed to read the kept tree (heldTree), that tree as it was, then the nodes of `tree` that it lacks, as an
+   *  import adds variations to the kept ones (mergeBranches). */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
-    const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
+    const nodes = Object.entries(tree).filter(([k]) => !this.tryNodes.has(k)).map(([k, n]) => keptNode(k, n.order, n.judged));
     return this.heldTree ? branchNodes(mergeBranches({ version: 2, nodes: this.heldTree.nodes }, { version: 2, nodes })) : nodes;
   }
 
@@ -1076,10 +1103,12 @@ export class GameAnalysis<G extends GameTypes> {
       }
       this.dropFocus();
       this.dropThreat();
+      this.stopTry();
       this.pool.halt();
+      void this.askTry(); // it hears that the engine is off, and a result in the store still judges it
     } else if (this.engineReady) {
       void this.sweep();
-    }
+    } else void this.askTry(); // it waits for the network now
   }
 
   /** The label stage's budget (the review's depth). The stages run again for it, and the label searches
@@ -1111,6 +1140,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.stalePool = true;
     this.dropFocus();
     this.dropThreat();
+    this.stopTry();
     this.pool.halt();
     this.engineReady = false;
     if (this.failed.size) this.failed = new Map(); // the old network's failures
@@ -1131,6 +1161,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.endPass();
     this.stored = {};
     this.timed = {};
+    void this.askTry(); // it waits for the next network
   }
 
   /** Moves the work to another pool, already started (another network, after dropAnalysis). The old pool ends. */
@@ -1148,10 +1179,11 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Searches the position deeper, in slices, showing the results as they come, to the focus settings' visits or time
-   *  limit (KaTrain's max_visits and max_time: whichever comes first). One position at a time. */
+   *  limit (KaTrain's max_visits and max_time: whichever comes first). One position at a time. None while a moment of
+   *  learning from mistakes is open (openMoment): the workers are then free for the player's tries. */
   focus(path: string[]) {
     const key = pathKey(path);
-    if (!this.engineReady || this.paused || !this.searchable(path)) return;
+    if (!this.engineReady || this.paused || this.moment || !this.searchable(path)) return;
     if (this.focusing === key) return;
     const generation = this.dropFocus();
     if (this.focusMet(path)) return;
@@ -1173,6 +1205,162 @@ export class GameAnalysis<G extends GameTypes> {
    *  or such a search stopped at the time limit. */
   private focusMet(path: string[]) {
     return (this.analysisOf(path)?.visits ?? 0) >= this.focusVisits || this.stoppedByTime(path);
+  }
+
+  /** Whether a moment of learning from mistakes is open (openMoment). */
+  get learning(): boolean { return this.moment !== null; }
+
+  /** Learning from mistakes (Hedge School's design 35, item 4): opens `moment` for the player's tries (playTry), or none
+   *  (null): the moment is solved, its solution shows, or the mode is closed (learn.ts, momentOpen). While a moment is
+   *  open, the other searches of the position on screen stay off, the focus and the threat with its size, so that the
+   *  workers are free for the tries. They start again at its end. The review's own searches go on: the stages, the
+   *  Greats' confirmations and the maps. A try with no verdict yet ends with its moment. */
+  openMoment(moment: Moment<G> | null) {
+    if (moment === this.moment) return;
+    this.dropTry();
+    this.moment = moment;
+    if (moment) {
+      this.dropFocus();
+      this.dropThreat();
+    } else this.askThreat(this.threatAsked);
+  }
+
+  /** The player's try of the open moment so far: `path` is the line from the start, through the moment's start, to the
+   *  try's last move. Each move of the try is a call, and a shorter line takes moves back. `tell` hears what learnAfter
+   *  takes (learn.ts):
+   *  - `play`, once the rules gave the position, which is then in the tree. An unfinished turn asks for nothing more.
+   *  - `judged`, at once where the verdict needs no search. Else `engine` first, at each change of the search's state,
+   *    then `judged` at the first look where it does not accept the turn, and with the verdict.
+   *
+   *  It hears nothing after the verdict, nor after the try's end (dropTry). The search is the position on screen's, with
+   *  its priority, to the review's depth. The looks read the worker's own clock, which comes with each slice's result: no
+   *  timer of the page takes part, and a slow engine searches on until LABEL_VISITS. A search that stops goes on later,
+   *  and its seconds count (tried).
+   *
+   *  The turn stays in the tree when it is accepted. Else it leaves, but for the nodes that the player had before. Its
+   *  analysis stays readable (analysisOf), for the answer to it. Throws as addLine does: the try then stays as it was. */
+  async playTry(path: string[], tell: (event: LearnEvent<G>) => void) {
+    if (!this.moment) return;
+    const line = [...path], key = pathKey(line), generation = this.stopTry(), current = () => generation === this.tryGeneration;
+    try {
+      await this.addPath(line, current);
+    } catch (e) {
+      if (current()) void this.askTry(); // the try before this move goes on
+      throw e;
+    }
+    if (!current()) return;
+    this.leaveTry(line);
+    const after = this.positionAt(line)!, whole = turnDone(this.moment, after), earlier = this.outside[key];
+    if (earlier) this.keep(line, earlier); // found when the same turn was tried before, or for a Great
+    this.trying = { path: line, whole, tell };
+    if (whole) this.tried = { [key]: { seconds: 0, looked: false }, ...this.tried };
+    tell({ type: "play", after });
+    await this.askTry();
+  }
+
+  /** Ends the try with no verdict: the player took it back, or went to another position. Its search stops, and it leaves
+   *  the tree. */
+  dropTry() {
+    this.stopTry();
+    this.trying = null;
+    this.leaveTry();
+  }
+
+  /** The seconds that the searches of the try at `path` have run, by the worker's clock, for the card's progress bar. */
+  trySeconds(path: string[]): number { return this.tried[pathKey(path)]?.seconds ?? 0; }
+
+  /** Judges the whole try by what is known, or else asks for its search, once. The engine on again or ready asks again
+   *  (askAgain). A failed search does not run again by itself: the panel shows its error (search, markFailed), and the
+   *  try waits. */
+  private async askTry() {
+    const t = this.trying;
+    if (!t?.whole || t.searched === this.tryGeneration) return;
+    const { path, tell } = t, key = pathKey(path);
+    const generation = this.stopTry(), current = () => generation === this.tryGeneration;
+    if (this.judgeTried()) return;
+    tell({ type: "engine", now: this.paused ? "off" : "waiting" });
+    if (this.tried[key].looked) tell({ type: "judged", verdict: "deeper" }); // for the same turn tried again
+    await this.askBook(key);
+    if (!current() || this.judgeTried() || !this.engineReady || this.stalePool) return;
+    if (!this.paused) t.searched = generation; // the engine off: the store alone is read
+    let before = 0; // the seconds of the searches before this one
+    try {
+      await this.search(path, this.labelVisits, PRIORITY.focus, "try", {
+        sliced: true, wanted: current,
+        onrun: stop => {
+          this.stopTrySearch = stop;
+          before = this.tried[key].seconds;
+          tell({ type: "engine", now: "running" });
+        },
+        clock: (ms, ended) => {
+          const had = this.tried[key], seconds = Math.max(had.seconds, before + ms / 1000);
+          this.tried = { ...this.tried, [key]: { ...had, seconds } }; // a stopped search's last slice counts too
+          if (!current()) return;
+          this.afterBatch(() => { if (current()) this.judgeTried(ended); });
+          // A look that is due comes without the batch's timer, which runs late in a hidden tab
+          if (ended || seconds >= (had.looked ? SECOND_LOOK_SECONDS : FIRST_LOOK_SECONDS)) void nextTask().then(() => this.applyBatch());
+        },
+      });
+      if (current()) this.judgeTried(); // a result that the store had
+    } catch (e) {
+      if (current() && !notRun(e)) tell({ type: "engine", now: "waiting" });
+    }
+  }
+
+  /** Looks at the whole try with what is known now, and tells what the look gives (judgeTry): whether the try has its
+   *  verdict, and so has ended. `ended`: its search ended by itself. */
+  private judgeTried(ended = false): boolean {
+    const t = this.trying, moment = this.moment, after = t && this.positionAt(t.path);
+    if (!t || !moment || !after) return true;
+    const { path, tell } = t, key = pathKey(path), { seconds, looked } = this.tried[key];
+    const moves = path.slice(moment.start).map((_, k) => this.moveInto(path.slice(0, moment.start + k + 1))!.edge as G["move"]);
+    const middle = moves.length > 1 ? this.valuesAt(path.slice(0, -1)) : undefined;
+    const verdict = judgeTry(this.game, moment, { moves, after, middle }, this.labelVisits,
+                             { result: this.valuesAt(path), seconds, ended }, looked);
+    if (!verdict) return false;
+    if (verdict === "deeper") {
+      this.tried = { ...this.tried, [key]: { seconds, looked: true } };
+      tell({ type: "judged", verdict });
+      return false;
+    }
+    this.stopTry();
+    this.trying = null;
+    const accepted = verdict.kind === "accepted" || verdict.kind === "best";
+    const claimed = accepted && this.claim(path);
+    tell({ type: "judged", verdict }); // the page leaves a refused turn before its nodes go
+    if (claimed) void this.keepBranches();
+    if (!accepted) this.leaveTry();
+    return true;
+  }
+
+  /** Ends the try's search: the earlier one is stale (dropFocus). */
+  private stopTry(): number {
+    const generation = ++this.tryGeneration;
+    this.stopTrySearch?.();
+    this.stopTrySearch = null;
+    this.pool.cancel(t => t === "try");
+    return generation;
+  }
+
+  /** Makes the try's nodes on `line` the player's own, which stay in the tree and are kept. Whether there were any. */
+  private claim(line: string[]): boolean {
+    return prefixKeys(line).filter(key => this.tryNodes.delete(key)).length > 0;
+  }
+
+  /** Takes the try's nodes out of the tree, but for those on `line`. Their analysis stays outside it. */
+  private leaveTry(line: string[] = []) {
+    const stay = new Set(prefixKeys(line)), gone = [...this.tryNodes].filter(key => !stay.has(key));
+    if (!gone.length) return;
+    const branches = { ...this.branches }, outside = { ...this.outside };
+    for (const key of gone) {
+      const a = branches[key]?.analysis;
+      if (a) outside[key] = a;
+      delete branches[key];
+      this.tryNodes.delete(key);
+      this.dropFailuresFrom(key);
+    }
+    this.branches = branches;
+    this.outside = outside;
   }
 
   /** A position's map (Hedge School's design 30): the book's where the review takes the book's values (useBook), else
@@ -1207,12 +1395,13 @@ export class GameAnalysis<G extends GameTypes> {
   /** Whether the engine can take no search now: its network is not ready, it is off, or its pool is an old network's. */
   private get idle() { return !this.engineReady || this.paused || this.stalePool; }
 
-  /** Does again what the page asked for last: its maps, the threat and the map stage. Once the engine is ready or on
-   *  again, and for a map that its task gave up. */
+  /** Does again what the page asked for last: its maps, the threat, the try's search and the map stage. Once the
+   *  engine is ready or on again, and for a map that its task gave up. */
   private askAgain() {
     this.askOwnership(this.askedPaths);
     this.askWalls(this.wallsAsked);
     this.askThreat(this.threatAsked);
+    void this.askTry();
     if (this.passWanted.on) this.passMaps(true, this.passWanted.from);
   }
 
@@ -1472,7 +1661,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  no search. Where the game's engine refuses the pass (Game.noPass), it asks neither. A review snapshot reads the
    *  threat from the store alone (readThreat). The same position asked again keeps the
    *  searches that run. The engine on again or ready asks for it again (askAgain), and so does a change of the focus
-   *  settings (setDepth). The searches of its size come with it (askSizeResult). */
+   *  settings (setDepth). None is searched while a moment of learning from mistakes is open (openMoment). The searches of its size
+   *  come with it (askSizeResult). */
   askThreat(path: string[] | null) {
     const keys = path && { position: pathKey(path), threat: pathKey(this.passPath(path)) };
     if (keys?.position !== this.threatKeys?.position) this.dropThreat(); // another position's threat: the earlier is stale
@@ -1481,7 +1671,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (!path || !keys || (this.known(path) && !this.searchable(path)) || this.refusesPass(path)) return;
     const at = this.passPath(path), key = keys.threat;
     if (this.frozen) { this.readThreat(path, this.frozen); return; }
-    if (this.idle) return;
+    if (this.idle || this.moment) return;
     // A search of the threat's position, unless one waits or runs, or it has nothing to add
     const searches = this.threatWork?.key !== key && !this.focusMet(at);
     const visits = this.focusVisits, seconds = this.focusSeconds, settings = `${visits} ${seconds}`;
@@ -1594,7 +1784,7 @@ export class GameAnalysis<G extends GameTypes> {
   private askSizeResult(path: string[]) {
     const own = this.analysisOf(path), visits = this.focusVisits, seconds = this.focusSeconds;
     const key = this.sizeKey(path, visits, seconds), passed = this.threatKeys && this.passed[this.threatKeys.threat];
-    if (this.frozen || this.idle || !passed || passed.over || !own || own.visits <= visits || this.sizeResults[key]?.done
+    if (this.frozen || this.idle || this.moment || !passed || passed.over || !own || own.visits <= visits || this.sizeResults[key]?.done
         || this.sizeSearches.has(key)) return;
     const run: { stop?: () => void } = {}, generation = this.threatGeneration, wanted = () => generation === this.threatGeneration;
     const era = this.era, pool = this.pool, keyed = this.keyMovesOf(path);
@@ -1687,12 +1877,14 @@ export class GameAnalysis<G extends GameTypes> {
    *  search's time limit, and `ontime` runs when it stops there. `early` shows the result at that many visits too
    *  (slices of that size, which do not stop), so that a deep label search shows a label from 256 visits on. `onrun`
    *  runs each time that an engine starts the search, with the search's stop. `record` gets each result that the batch
-   *  shows, and whether the search ended with it (its visits, or its time limit). */
+   *  shows, and whether the search ended with it (its visits, or its time limit). `clock` runs once each result is in the
+   *  batch, with the milliseconds that the search has run in its worker, and whether it ended by itself. */
   private async search(path: string[], visits: number, priority: number, tag: string, options: {
     sliced?: boolean; wanted?: () => boolean; seconds?: number | null; ontime?: () => void; early?: number;
     onrun?: (stop: () => void) => void; record?: (a: Analysis<G["move"]>, done: boolean) => void;
+    clock?: (ms: number, ended: boolean) => void;
   } = {}): Promise<void> {
-    const { sliced = false, wanted = () => true, seconds = null, ontime, early, onrun, record } = options;
+    const { sliced = false, wanted = () => true, seconds = null, ontime, early, onrun, record, clock } = options;
     const slice = sliced ? SLICE_VISITS : early && early < visits ? early : null;
     const era = this.era, pool = this.pool, keyed = this.keyMovesOf(path);
     const key = analysisKey(pool.search!, pool.model!.sha256, keyed, visits);
@@ -1711,7 +1903,7 @@ export class GameAnalysis<G extends GameTypes> {
       // it, and ends the search at the end of the slice in which it passes (channel.ts, searchInSlices): a timer of the
       // page would run late in a hidden tab (decisions/product.md, "A review in a hidden tab").
       const run = engine.analyse(this.searchQuery(path, visits, slice),
-                                 r => {
+                                 (r, ms) => {
                                    if (era !== this.era) return;
                                    this.markFailed(at, null); // a result: another search's failure holds no more
                                    this.toBatch(at, r.rootInfo.visits, () => {
@@ -1719,6 +1911,7 @@ export class GameAnalysis<G extends GameTypes> {
                                      this.keep(path, a);
                                      record?.(a, false);
                                    });
+                                   clock?.(ms, false);
                                  },
                                  sliced && seconds !== null ? seconds * 1000 : undefined);
       if (sliced) onStop(run.stop); // the pool may stop it to give way, and runs it again later
@@ -1734,6 +1927,7 @@ export class GameAnalysis<G extends GameTypes> {
         if (era !== this.era) return;
         this.toBatch(at, a.visits, () => { this.keep(path, a); record?.(a, final || !!t.late); });
         this.afterBatch(() => { if (t.late) ontime?.(); if (final) this.noteStored(at, a.visits); });
+        clock?.(t.ms, final);
         // The next step waits for this batch: the review's last step for the label stage's last result, and Review done
         // for the last of all. With no search waiting in the pool's queue, an engine can be free for that step, though
         // a focus or another search still runs. So the batch then comes in a task of its own, once the pool has taken

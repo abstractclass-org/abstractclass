@@ -11,10 +11,11 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { AnalysisQuery, AnalysisReply, PositionQuery } from "@abstractclass/engine/protocol.ts";
-import { Cancelled, type EnginePool, type Work } from "@abstractclass/engine/pool.ts";
+import type { EnginePool, Work } from "@abstractclass/engine/pool.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { BOARD_ID, type KeptBoard } from "./kept.ts";
 import { reply, wordFields, wordRules, words } from "./testing/game.ts";
+import { fakePool, settle, turns, turnsOfTwo } from "./testing/pool.ts";
 import type { Player, PositionInfo } from "./game.ts";
 import { LABEL_VISITS, MAP_VISITS, SWEEP_VISITS, analysisKey, cachePut, keyMoves, parentKeyMoves, mapGet, mapPut,
          readAnalysisKey } from "./cache.ts";
@@ -28,72 +29,6 @@ const store = memoryDb(queueMicrotask); // its transactions complete in microtas
 const { BATCH_MS, GameAnalysis } = await import("./analysis.svelte.ts");
 
 const MOVES = ["a", "b", "c"]; // a game of the test game (testing/game.ts)
-
-let models = 0;
-/** A pool of `engines` engines (by default, as many as the tasks), whose searches end when the test says: `partial`
- *  posts a result so far, `end` the final result (`late`: its time limit ended it), `fail` an engine error. `stopped`
- *  once the page stops the search, `maxMs` its time limit. A task runs when an engine is free, the most urgent first,
- *  then first come first served, as the pool runs them (pool.ts). `waiting`: the tasks that wait for an engine. `halt`
- *  drops the waiting tasks and stops the running searches in slices, as the pool does. `cancel` drops the waiting tasks
- *  of the tags that it takes, and lets the running ones end, as the pool does. `cpu`: the tags of the tasks that asked
- *  for a CPU worker alone. */
-function fakePool(engines = Infinity) {
-  const cpu: string[] = [];
-  const searches: { partial(visits: number): void; end(visits: number, late?: boolean, more?: Partial<AnalysisReply>): void;
-                    fail(e: Error): void; stopped: boolean; maxMs?: number; query: AnalysisQuery; moves: string[] }[] = [];
-  const engine = {
-    analyse(query: AnalysisQuery, onPartial: (r: AnalysisReply) => void, maxMs?: number) {
-      let end!: (t: { reply: AnalysisReply; late?: boolean }) => void, fail!: (e: Error) => void;
-      const done = new Promise((resolve, reject) => { end = resolve; fail = reject; });
-      const search = {
-        partial: (v: number) => onPartial(reply(v)), fail: (e: Error) => fail(e), stopped: false, maxMs, query,
-        moves: query.moves,
-        // A search that the page stopped, or that its time limit ended, ends as terminated (the protocol's terminate).
-        // `more`: the reply's other fields, such as the ownership.
-        end: (v: number, late = false, more = {}) =>
-          end({ reply: { ...(late || search.stopped ? { ...reply(v), terminated: true } : reply(v)), ...more }, late }),
-      };
-      searches.push(search);
-      return { done, stop() { search.stopped = true; } };
-    },
-  };
-  let busy = 0;
-  const queue: { priority: number; tag: string; start: () => void; reject: (e: Error) => void }[] = [];
-  const stops = new Set<() => void>(); // the running searches in slices
-  const pool = {
-    search: "test", model: { sha256: `m${++models}` }, // a network of its own: the cache's memory outlives a test
-    rules: wordRules,
-    run: (priority: number, tag: string, work: Work<unknown>, opts?: { cpu?: boolean }) => new Promise((resolve, reject) => {
-      if (opts?.cpu) cpu.push(tag);
-      const start = () => {
-        busy++;
-        let stop = () => {};
-        work(engine as never, s => { stop = s; stops.add(s); }).then(resolve, reject)
-          .finally(() => { stops.delete(stop); busy--; queue.shift()?.start(); });
-      };
-      if (busy < engines) start();
-      else {
-        queue.push({ priority, tag, start, reject });
-        queue.sort((a, b) => b.priority - a.priority);
-      }
-    }),
-    halt() {
-      for (const t of queue.splice(0)) t.reject(new Cancelled());
-      for (const stop of stops) stop();
-    },
-    cancel(match: (tag: string) => boolean) {
-      for (const t of queue.filter(t => match(t.tag))) { queue.splice(queue.indexOf(t), 1); t.reject(new Cancelled()); }
-    },
-    terminate() {},
-    get waiting() { return queue.length; },
-  };
-  return { pool: pool as unknown as EnginePool, searches, cpu };
-}
-
-/** Lets the promises in flight settle: the reads of the store, and the writes that it does not hold. */
-const settle = () => new Promise(resolve => setImmediate(resolve));
-/** Lets the tasks in flight run too, such as a message on a channel. */
-const turns = async () => { for (let k = 0; k < 20; k++) await settle(); };
 
 /** A game whose sweep has started on `engines` engines: a search of each position, which waits for the test. */
 async function sweeping(engines?: number) {
@@ -973,13 +908,6 @@ test("a Great's confirmation is asked for only where the only good move keeps wh
   await game.addLine(["a", "b", "x", "y"], false);
   assert.equal(game.earlierAt(["a", "b", "x"], 1), game.analysis[2]);
 });
-
-/** The rules of a game with turns as Enclosure's: the first player's turn of one move, then turns of two (positions 1
- *  and 2 the second player's). */
-const turnsOfTwo = {
-  describeGame: async (q: { moves: string[] }) => ({ reply: { positions: Array.from({ length: q.moves.length + 1 }, (_, k) =>
-    ({ ...wordFields(k), mover: (k === 0 || Math.floor((k - 1) / 2) % 2 === 1 ? 0 : 1) as Player })) } }),
-};
 
 test("a turn of two whose start keeps the gain asks for the search from its middle, though its middle does not", async () => {
   const { pool } = fakePool();

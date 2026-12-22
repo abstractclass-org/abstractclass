@@ -70,6 +70,14 @@ test("without failsAfterErrors, a worker that throws on each request never fails
   assert.equal(channel.failed, null);
 });
 
+test("each result so far of a search brings the time that the search has run in the worker", async () => {
+  // The page takes a time limit of its own from it (learning from mistakes): its own timers run late in a hidden tab.
+  const worker = silent(), got: unknown[] = [];
+  const { id } = new WorkerChannel<{ id: number; type: "search" }>(worker).send({ type: "search" }, (r, ms) => got.push([r, ms]));
+  worker.onmessage!({ data: { type: "partial", id, reply: { visits: 32 }, ms: 410 } } as MessageEvent);
+  assert.deepEqual(got, [[{ visits: 32 }, 410]]);
+});
+
 /** An engine's search of three slices: its replies, and the requests that it got. It answers a terminate at once. With
  *  `t`, each slice runs for `ms` on the clock of `performance.now`. */
 function slices(t?: TestContext, ms = 0) {

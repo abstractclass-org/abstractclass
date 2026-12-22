@@ -1,7 +1,8 @@
 # Learning from mistakes
 
 **Status:** accepted for the build, with the recommended answers to its six questions. The answers are under review
-("Questions under review"), so an answer can still change. The rules are built, and no page has the mode yet.
+("Questions under review"), so an answer can still change. The rules and the try's search are built, and no page has the
+mode yet.
 **Decided:** 2026-12-23.
 
 ## Context
@@ -191,9 +192,10 @@ are examples.
 - **The engine's rules for the position have not come yet.** The board takes no edge until they come, as now.
 - **The turn ends the game.** The text is that of Accepted or Refused. There is no "Show the enemy's answer",
   because no turn follows.
-- **The tab is in the background.** The search goes on, and the verdict is there when the player comes back. The worker
-  keeps the time limit itself, because a browser slows the timers of a hidden page.
-- **The player leaves a try before its verdict.** The search stops, the try leaves the tree, and it does not count.
+- **The tab is in the background.** The search goes on, and the verdict is there when the player comes back. The looks
+  read the worker's clock (item 4), because a browser slows the timers of a hidden page.
+- **The player leaves a try before its verdict.** The search stops, the try leaves the tree, and it does not count. The
+  same turn tried again goes on from there (item 4).
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
@@ -272,6 +274,20 @@ A search that reaches the review's depth in the first 10 seconds, or that ends w
 verdict at once. At the review's depth the two searches are equal, because the position before the mistake has that
 depth too.
 
+**The seconds are the search's own, by its worker's clock.** Each slice's result brings the time that the search has
+run, without its wait for a worker. The page takes each look at such a result, and it stops the search once the verdict
+is there. So no timer of the page takes part, and the worker gets no time limit, which would end a slow search short of
+256 visits.
+
+**A search that stops has not ended.** The engine's switch, another pool or another position on screen can stop it. It
+goes on later, also when the player leaves the turn and tries it again:
+
+- **Its seconds count,** and a first look that was taken is not taken again.
+- **The new search starts from no visits** ([design 09](09-engine-settings.md), "Alternatives"). The look takes the
+  deeper of the two searches' results, so the earlier one counts until the new one passes it.
+- **Another network's results do not count.** The seconds do.
+- **A turn that had its verdict** gets it again at once.
+
 - **A refusal waits longer than an acceptance (question 2),** because a wrong refusal costs the player more than a
   wait does. The player drops a right turn and learns something false.
 - **Two looks, and not one at each new result.** With many looks, a bad turn passes as soon as one result is too high by
@@ -302,9 +318,17 @@ The expected waits at Lite, computed from measured speeds and not measured in th
 
 **While the search runs,** the bar fills toward the next look. After the first look, the player can wait, or take the
 turn back and try another one. A search that waits for a worker shows "Waiting for the engine". The other searches of
-the position on screen stay off while a moment is not solved. So the workers are free for the tries, and the value
-before the mistake does not change between two tries. A verdict does not change once it shows, though a deeper search
-can later change the turn's label.
+the position on screen stay off while a moment is not solved: the search to the engine settings' Depth, and the threat
+with its size. So the workers are free for the tries, and the value before the mistake does not change between two
+tries. A verdict does not change once it shows, though a deeper search can later change the turn's label.
+
+**The review's own searches go on,** because each comes after a try in the queue:
+
+- **The sweep and the label stage** are done when the mode opens. They start again only after a change of the engine's
+  settings, and then they search what the store lacks.
+- **The Greats' confirmations** can still run. A try waits for one of them only where no worker is free.
+- **The area maps** come from the stored results, or else from short searches. The first hint can need one. The map
+  stage gives way to a try at once.
 
 **Without a search:**
 
@@ -314,7 +338,9 @@ can later change the turn's label.
   off means that no search starts. An older review can lack the maps of the first hint. They come from a short search
   (design 30, item 6), so with the engine off the first hint is then the start of the best turn.
 - **The network loads or the engine fails.** The card shows the page's own words ("Loading the engine's network…", "The
-  engine has an error. Load the page again.").
+  engine has an error. Load the page again."). The try has no verdict, and it is in the state "Waiting for a worker",
+  with its button Take back. A search that failed does not run again by itself. The engine's switch off and on, or the
+  turn played again, starts it.
 - **A review snapshot** ([design 20](20-snapshot.md)) takes no new move and searches nothing, so the mode does not open
   there. A click on the Report's button lights the bar that has Review again, as the other controls do.
 - **The store has no result for a position of the game.** That turn has no quality label, so the label stage is not
@@ -342,8 +368,9 @@ The player's own moves use the view's `input`, which takes them on the engine's 
 
 **It stores nothing of its own.** A search that reaches its depth goes into the analysis store, as every search does. An
 accepted turn stays as a variation of the game, which the browser keeps ([design 07](07-lines-and-variations.md), item
-7). A refused turn leaves the tree, unless the player had added it before. Which moments are solved stays for the visit
-only, as on Lichess.
+7). A refused turn leaves the tree, and so does a try that the player takes back or leaves, unless the player had added
+it before. A try with no verdict yet is in the tree of the page only: no write of the tree to the browser takes it, also
+where the engine failed to read the kept tree. Which moments are solved stays for the visit only, as on Lichess.
 
 **It counts two things** ([design 17](17-measurement.md): counts and ranges, never a game or a move):
 
@@ -594,9 +621,14 @@ mistake of its own in the first version.
 
 ## Where it is
 
-The rules are built, and nothing calls them yet: `packages/analysis/src/learn.ts` has the moments (`momentsOf`), the
-verdict (`judgeTry`) and the steps (`learnStart`, `learnAfter`, `learnCounts`), and the game interface has `turnKey`
-(item 2). The rest is not built: "The packages" gives the places. The parts that it uses are there now:
+The rules and the try's search are built, and no page calls them yet:
+
+- `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
+  `learnAfter`, `learnCounts`) and the moment that is open (`momentOpen`). The game interface has `turnKey` (item 2).
+- `packages/analysis/src/analysis.svelte.ts`: the open moment (`openMoment`), and a try of it (`playTry`, `dropTry`,
+  `trySeconds`). `playTry` tells the page each event that `learnAfter` takes.
+
+The rest is not built: "The packages" gives the places. The parts that it uses are there now:
 
 - `packages/analysis/src/model.ts`: `review`, `judgeTurn`, `judgeMove`, `trustedLine`. `labels.ts`: the bands.
 - `packages/analysis/src/analysis.svelte.ts`: `focus`, `addLine`, `deleteFrom`, `rulesAt`.

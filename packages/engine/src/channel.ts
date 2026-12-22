@@ -8,7 +8,8 @@ import { isError, type CheckReason, type ErrorReply } from "./protocol.ts";
 export interface Timed<T> { reply: T; ms: number; memory: number; late?: boolean }
 
 /** What a worker posts: a request's reply (with its time, the worker's memory, and for a search whether its time limit
- *  ended it), a search's results so far, or a failure. */
+ *  ended it), a search's results so far (with the time that it has run in the worker, without its wait), or a
+ *  failure. */
 export type ChannelReply =
   | { type: "reply"; id: number; reply: unknown; ms: number; memory: number; late?: boolean }
   | { type: "partial"; id: number; reply: unknown; ms: number }

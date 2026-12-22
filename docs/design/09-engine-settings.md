@@ -51,6 +51,9 @@ kept in this browser, and each applies at once, without a reload.
      first). The steps are Lichess's search times from 10 seconds (10, 20, 30, 60, 120 and 300 seconds, and none),
      and 30 seconds by default. A search stopped at its limit shows a full bar and "time limit" after its visits. The
      position is not searched again for the same settings, and is searched again when the depth or the limit changes.
+     - **Not in learning from mistakes** ([design 35](35-learning-from-mistakes.md), item 4). While a mistake waits for
+       a better turn, only the player's try is searched, to the review's depth and with that mode's own two looks. The
+       Depth and the time limit serve the position on screen again once the mistake is solved.
      - **Deeper than the review, it updates the review there.** Each position keeps the deepest result it has, so the
        position's labels, the report's counts and accuracy, and the chart follow the deeper search as it runs. A review
        opened again, or imported, takes the deepest stored result of each position too (`cacheGetAtLeast` in
@@ -152,7 +155,9 @@ kept in this browser, and each applies at once, without a reload.
   engine repository's [design 04](https://github.com/abstractclass-org/engines/blob/main/docs/design/04-notation-and-protocol.md),
   "Fields for bots"). The worker counts the limit from the search's start, not from its wait in the queue. It sends
   `terminate` at the end of the slice in which the limit passes, and its reply tells the page that the limit ended
-  the search. A timer of the page would stop the search late in a hidden tab (design 05).
+  the search. A timer of the page would stop the search late in a hidden tab (design 05). The search of a try in
+  learning from mistakes has no such limit: the page stops it by the worker's time, which each slice's result brings
+  (design 35, item 4).
 - **Lite is 512 and Standard 1,024:** under protocol 0.3, after the opening, 256 visits finds only 42% of the
   mistakes that 1,024 visits finds, and 512 visits finds 67%, with 80% of its flags right ("Label agreement against
   search budget, under protocol 0.3" in [decisions/engine.md](../decisions/engine.md)). A review exists to show the

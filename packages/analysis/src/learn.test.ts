@@ -11,7 +11,7 @@ import { review, type Analysis, type Candidate, type ReviewData } from "./model.
 import { LABEL_VISITS, readAnalysisKey } from "./cache.ts";
 import { moverOf, turnFromCount } from "./turns.ts";
 import { words, type Words } from "./testing/game.ts";
-import { judgeTry, learnCounts, learnStart, learnAfter, momentsOf, turnDone, type LearnEvent, type LearnState, type LearnStep,
+import { judgeTry, learnCounts, learnStart, learnAfter, momentOpen, momentsOf, turnDone, type LearnEvent, type LearnState, type LearnStep,
          type TrySearch, type Verdict } from "./learn.ts";
 
 /** Enclosure's and Blueprints' turns, with moves as words: the first turn has one move, then each turn two. */
@@ -426,6 +426,18 @@ test("the hints come one at a time, up to the ones that the page has, and each m
   assert.equal(run(s, { type: "hint", of: 1 }), s);
   assert.equal(run(s, first, second, judged(refused)).hints, 1); // a refused try keeps the hints that show
   assert.deepEqual([run(s, skip).hints, run(s, skip, hint).hintsShown], [0, 2]);
+});
+
+test("a moment is open until it has an outcome: solved, its solution shown, or skipped", () => {
+  const [one, two] = start.moments;
+  for (const s of [start, REACHED.deeper, run(start, first, second, judged(refused)), run(start, { type: "leave" })])
+    assert.equal(momentOpen(s), one);
+  assert.equal(momentOpen(run(start, first, second, judged({ kind: "best" }))), null);
+  assert.equal(momentOpen(run(start, { type: "solution" })), null);
+  assert.equal(momentOpen(run(start, { type: "solution" }, { type: "next" })), two);
+  assert.equal(momentOpen(run(start, skip)), two);
+  assert.equal(momentOpen(start.moments.reduce(s => run(s, skip), start)), null); // the end
+  assert.equal(momentOpen(learnStart([])), null);
 });
 
 test("a turn of one move, and a first edge that ends the game, wait for no second edge", () => {

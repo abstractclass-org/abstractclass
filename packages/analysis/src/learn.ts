@@ -79,7 +79,8 @@ export interface Try<G extends GameTypes> { moves: G["move"][]; after: G["positi
  *  No result under LABEL_VISITS gives a verdict, also when its search has ended. So the caller searches until the
  *  result has LABEL_VISITS, whatever the time limit, or the card waits for ever. Three things leave a result under it: a
  *  time limit on a slow device, a stopped search (the engine off, or a search that gave way) and a shallow result of the
- *  store. A stopped search has not `ended`: it goes on later. A search that ends by itself has its budget's visits, also
+ *  store. A stopped search has not `ended`: it goes on later, and the seconds that it had count (analysis.svelte.ts,
+ *  playTry). A search that ends by itself has its budget's visits, also
  *  where the engine spent fewer (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
 export interface TrySearch<M> { result: Analysis<M> | undefined; seconds: number; ended: boolean }
 const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
@@ -148,8 +149,9 @@ export interface LearnState<G extends GameTypes> {
 
 /** What happens to the mode:
  *  - `play`: the player played a move of a try, into the position `after`.
- *  - `engine`: the state of the try's search: the engine is off, the search waits for a worker, or it runs. The page gives
- *    it for each whole try too, not only when it changes: a new try starts at `waiting`.
+ *  - `engine`: the state of the try's search: the engine is off, the search waits for a worker, or it runs. It comes for
+ *    each whole try that needs a search, not only when it changes: a new try starts at `waiting`. It is `waiting` too
+ *    while the network loads and after the engine failed: the card then shows the page's own words for these.
  *  - `judged`: what judgeTry gave for this try, when it is not null. Never a late one of a try taken back or left.
  *  - `back`: the player takes the whole try back, or goes back to the mistake from another position. The board is then at
  *    the moment's start.
@@ -206,6 +208,11 @@ export function learnAfter<G extends GameTypes>(s: LearnState<G>, event: LearnEv
     case "again": return learnStart(s.moments);
   }
 }
+
+/** The moment on the card while it has no outcome yet, or null: solved, its solution shown, or no moment left. The page
+ *  gives it to the analysis (analysis.svelte.ts, openMoment). */
+export const momentOpen = <G extends GameTypes>(s: LearnState<G>): Moment<G> | null =>
+  (s.outcomes[s.at] ? null : s.moments[s.at] ?? null);
 
 /** The moments solved, with the solution shown and skipped, each counted apart. */
 export function learnCounts<G extends GameTypes>(s: LearnState<G>): Record<Outcome, number> {

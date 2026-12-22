@@ -556,3 +556,20 @@ test("a search worker that each pool loses sends the error report of kind worker
                             [oom.message, "worker", {}]]);
   p.end();
 });
+
+test("the position on screen is searched again once no moment of learning from mistakes is open", async () => {
+  const { page: p, pools } = page();
+  const review = startReview(p);
+  pools[0].load();
+  await turns();
+  const g = review.made(), position = { player: 0, over: false, scores: [0, 0], count: 0 } as const;
+  assert.equal(g.focusing, ""); // the start
+  g.openMoment({ unit: "turn", player: 0, start: 0, end: 1, moves: ["a"], label: "blunder", loss: 0.3, best: ["x"],
+                 position: { ...position, scores: [0, 0] }, analysis: { blueWin: 0.5, visits: 512, candidates: [] } });
+  p.show(g); // runs the page's effects
+  assert.equal(g.focusing, null);
+  g.openMoment(null);
+  p.show(g);
+  assert.equal(g.focusing, "");
+  p.end();
+});
