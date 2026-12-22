@@ -1476,11 +1476,15 @@ corner (`hex.ts`). A cell's body has the radius 0.93, so that a gap shows betwee
      not match the hex.
    - **Stripes against a star: lines against a shape.** The two marks differ in their kind, not in a detail, so they
      stay apart in grey and for a reader who does not see the colours.
-6. **The link preview picture draws its cells as the board does** ("The logo"): `card.ts` draws each star cell with
-   `STAR` and each wall with `STRIPES` from `cellMarks.ts`, in the board's white (`--on-badge`, white in both
-   themes). The logo has no star.
+6. **The link preview picture draws its cells as the board does** ("The logo"): `card.ts` draws each cell's mark from
+   `MARKS` in `cellMarks.ts`, the one map from a cell's kind to its mark that the board reads too. The map gives
+   `STAR` to a star cell and `STRIPES` to a wall. The card draws the marks in the board's white (`--on-badge`, white
+   in both themes). The logo has no star.
+7. **One map for every kind.** A Normal cell has no entry in `MARKS`, so it has no mark. Each other kind must have an
+   entry: a type check makes a new kind with no mark fail to compile.
 
-`apps/cyanotype/src/lib/board/Cell.svelte` draws a cell, and `cellMarks.ts` gives the two marks' shapes.
+`apps/cyanotype/src/lib/board/Cell.svelte` draws a cell, with its kind's mark from `MARKS`. `cellMarks.ts` gives the
+cell's size (`CELL_SIZE`), the two marks' shapes (`STAR` and `STRIPES`) and the map `MARKS`.
 
 ## Analytics
 
@@ -1635,13 +1639,13 @@ this drawing and for the one before it ("Cyanotype's logo: the contact print", a
    file draws in a view of 156 × 156. `logo.ts` keeps the file's numbers, and scales them to the view of 100 × 100 of
    the sites' drawing tools (`@abstractclass/site/brand.ts`). The card takes its colours from the site's tokens in
    the dark theme (`@abstractclass/site/themeTokens.ts`), and its cells' size and marks from the board's
-   (`CELL_SIZE`, `STAR` and `STRIPES` in `src/lib/board/cellMarks.ts`). `scripts/brand.mjs` writes the favicon's SVG
-   file from them. It draws the PNG files in headless Chromium, each at its own size. On Windows, Chromium runs off
-   the GPU, as in the layout test (`@abstractclass/site/chromium.ts`). The script joins the favicon's sizes in one
-   ICO file, as Hedge School's favicon does (`@abstractclass/site/ico.ts`). The icons' tags and the link preview's
-   are the sites' shared head (`@abstractclass/site/SiteHead.svelte`). Run the script again after a change of the
-   drawings: `node scripts/brand.mjs` in `apps/cyanotype`. A test (`logo.test.ts`) keeps the favicon's file and the
-   partners' head equal to the logo.
+   (`CELL_SIZE`, and each kind's mark from `MARKS`, in `src/lib/board/cellMarks.ts`). `scripts/brand.mjs` writes the
+   favicon's SVG file from them. It draws the PNG files in headless Chromium, each at its own size. On Windows,
+   Chromium runs off the GPU, as in the layout test (`@abstractclass/site/chromium.ts`). The script joins the
+   favicon's sizes in one ICO file, as Hedge School's favicon does (`@abstractclass/site/ico.ts`). The icons' tags and
+   the link preview's are the sites' shared head (`@abstractclass/site/SiteHead.svelte`). Run the script again after a
+   change of the drawings: `node scripts/brand.mjs` in `apps/cyanotype`. A test (`logo.test.ts`) keeps the favicon's
+   file and the partners' head equal to the logo.
 
 ## The gaps from Hedge School
 
@@ -1924,7 +1928,9 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   - The view: the board fits the cells until the player pans or zooms, and again after "Show all the cells". It keeps
     its fit while a pointer is down. A drag or one finger pans, two fingers pinch, and the wheel zooms round the
     pointer by d3-zoom's steps.
-  - `Cell.svelte`: a cell and its kind's mark ("The cells' marks"), with the marks' shapes in `cellMarks.ts`.
+  - `Cell.svelte`: a cell and its kind's mark ("The cells' marks"), from `MARKS` in `cellMarks.ts`.
+  - `cellMarks.ts`: a cell's size (`CELL_SIZE`), the marks' shapes (`STAR` and `STRIPES`), and `MARKS`, the one map
+    from a cell's kind to its mark. `Cell.svelte` and the link preview picture (`src/lib/brand/card.ts`) read it.
   - `position.ts`: the position in strategyjam.org's form and the move as the board draws it. `hex.ts`: the grid's
     geometry. `view.ts`: pan, zoom and fit. `fixtures.ts`: the lab's positions, from `fixtures.json` ("How the board
     takes a move").
