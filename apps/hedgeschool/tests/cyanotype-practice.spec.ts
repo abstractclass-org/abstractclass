@@ -42,7 +42,7 @@ const STATUS = '[data-testid="practice-status"]';
 const at = (path: string) => new URL(path, CYANOTYPE).href;
 
 // The visitor's Decline of the practice games' link: the consent banner would cover the page (cyanotype-consent.ts).
-// The banner's own cases have the tag @consent.
+// A case that answers the banner itself has the tag @consent.
 test.beforeEach(async ({ context }, info) => {
   if (!info.tags.includes("@consent")) await declineGames(context);
 });
@@ -475,15 +475,21 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   expect(errors).toEqual([]);
 });
 
-test("a game that ends goes into Your games and to the site, and its review opens it", async ({ page }) => {
-  const manifest = await botManifest(page);
-  const errors: string[] = [];
-  page.on("pageerror", e => errors.push(String(e)));
+/** Answers the site's store of practice games (/api/practice-games), and gives the games that the page sends. */
+async function siteStore(page: Page) {
   const sent: Record<string, unknown>[] = [];
   await page.route("**/api/practice-games", async r => {
     if (r.request().method() === "POST") sent.push(JSON.parse(r.request().postData()!));
     await r.fulfill({ status: 201, contentType: "application/json", body: '{"added":true}' });
   });
+  return sent;
+}
+
+test("a game that ends goes into Your games and to the site, and its review opens it", async ({ page }) => {
+  const manifest = await botManifest(page);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  const sent = await siteStore(page);
   // The shortest game that the bot allows: 1 visit, the player Red, a Resign after the bot's first move. The visitor
   // declined the games' link (beforeEach), so the game goes with no number.
   await page.setViewportSize({ width: 1376, height: 952 });
@@ -529,20 +535,11 @@ test.describe("the games stored on the site, after Accept", () => {
    *  go to the site (src/lib/practice/send.ts). */
   const NUMBER_KEY = "cyanotype:browser-number:1", OUTBOX_KEY = "cyanotype:practice-outbox:1";
   const kept = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
-  /** Answers the site's store, and gives the games that the page sends. */
-  async function siteStore(page: Page) {
-    const sent: Record<string, unknown>[] = [];
-    await page.route("**/api/practice-games", async r => {
-      if (r.request().method() === "POST") sent.push(JSON.parse(r.request().postData()!));
-      await r.fulfill({ status: 201, contentType: "application/json", body: '{"added":true}' });
-    });
-    return sent;
-  }
   /** Opens Practice, takes the visitor's Accept on the banner, plays as Red until the player's turn, and resigns. */
   async function acceptAndResign(page: Page) {
     const manifest = await botManifest(page);
     await page.setViewportSize({ width: 1376, height: 952 });
-    await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+    await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
     await keepBefore(page, PRACTICE_CHOICES_KEY,
                      { bot: { network: modelOf(manifest), visits: 1, variety: "low" }, side: "random", name: "" });
     await page.goto(at("/practice"));
@@ -561,7 +558,7 @@ test.describe("the games stored on the site, after Accept", () => {
     const number = await kept(page, NUMBER_KEY);
     expect(number).toMatch(/^[0-9a-f-]{36}$/);
     expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "b+R" });
-    await expect.poll(() => kept(page, OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+    await expect.poll(() => kept(page, OUTBOX_KEY)).toBeNull();
   }
 
   test("blocked site data: a game that ends goes to the site, and its review opens in this tab", { tag: "@consent" },
@@ -589,8 +586,10 @@ test.describe("the games stored on the site, after Accept", () => {
       await page.getByRole("link", { name: "Review the game" }).click();
       await expectFaultReview(page);
       // A load of the page sends the events that PostHog's client still holds: a fault is no refusal, also after the
-      // visitor's choice, which lets store_refused go
+      // visitor's choice, which lets store_refused go. The game's practice_end shows that the events came.
       await page.reload();
+      await expect.poll(async () => named(await withBeacons(page, events), "practice_end").length, { timeout: 30_000 })
+        .toBe(1);
       expect(named(await withBeacons(page, events), "store_refused")).toEqual([]);
     });
   });
