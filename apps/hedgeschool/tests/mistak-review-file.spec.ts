@@ -12,7 +12,8 @@
 //   none (review-snapshot.spec.ts). The loop by edge or by turn there is Enclosure's.
 // - A file's game comes in as a pasted record does (review-file.spec.ts): a file with an illegal move gets the rules'
 //   reason and keeps nothing, and a browser that cannot keep games (blocked site data, a full store) says so in the
-//   paste's words.
+//   paste's words. A fault of the store (not-kept.ts, faultWrites) is reported as before the tab's memory (load_failed,
+//   once), then the review opens from the tab, with the fault's line and the file's results (keep-failure.spec.ts).
 // - The exports: on the Analysis board, the link copied and the analysis file saved, which the Review tab opens on the
 //   Analysis board, and a review file refused with the board's notice. In the review, the link copied, with the note on
 //   its length, which opens the shared review's intro. The annotated record waits for abscls-shfz.18.13.
@@ -30,7 +31,9 @@ import { shareNote } from "../../../packages/review/src/exports.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
+import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites,
+         fillStorage } from "./not-kept.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
 import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
          keepEngineOff, moveList, openMistakReview, readMistakReview, savedExport } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -275,6 +278,21 @@ test.describe("Mistak's review file, as a pasted record", () => {
     await loadReviewFile(page, MISTAK_REVIEW);
     await expectTabReview(page, "full");
     await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
+  });
+
+  test.describe("a fault of the store", () => {
+    lookLikeAVisitor();
+    test("a review file: the fault as before, then its review opens with its labels and the fault's line, in this tab",
+         async ({ page, context }) => {
+      const sent = await answerPostHog(context);
+      await keepBeacons(context);
+      await faultWrites(page); // each write fails for another reason than space: the tab holds the game
+      await page.goto(atMistak("/review"));
+      await loadReviewFile(page, MISTAK_REVIEW);
+      await expectFaultReview(page);
+      await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 }); // the file's results, from the tab
+      await expectReported(page, sent, "load_failed", "rejected");
+    });
   });
 });
 

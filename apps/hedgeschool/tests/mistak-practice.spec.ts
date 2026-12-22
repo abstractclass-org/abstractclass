@@ -3,7 +3,9 @@
 // a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
 // the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of the store, Abort's card says the
 // fault and has no line that says that the game is in Your games, and no store_refused goes, while the game's
-// practice_end does (check:all's build has a made-up PostHog key: posthog.ts). The bot plays at 1 visit, and no case
+// practice_end does (check:all's build has a made-up PostHog key: posthog.ts). After New game, the card says the fault
+// of the game that Resign ended, the next game's review runs to its end from the tab, and Abort after a load of the
+// page says the fault again (practice-not-kept.spec.ts). The bot plays at 1 visit, and no case
 // depends on what it plays. Whole games, the ends by flats and by 50 plies, and PTN's tags are the engine tests'
 // (apps/mistak/src/lib/practice). What each site's Practice shares is in practice-stop, practice-points-bar,
 // practice-komi-row and layout. The games stored on the site (Hedge School's design 25), in a build that stores them,
@@ -376,6 +378,49 @@ test.describe("a fault of the store", () => {
     await expectEndNotRefused(page, sent);
     expect(errors).toEqual([]);
   });
+});
+
+test("a fault of the store: the card after New game says it, the next game's review runs in this tab, and Abort after a "
+     + "load says it again", async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await keepPractice(page);
+  await keepBefore(page, PRACTICE_CHOICES_KEY, { bot: { network: await mistakBot(page), visits: 1, variety: "low" },
+                                                side: "blue", name: "" });
+  // The review runs on the CPU at its fewest visits, with one worker
+  await keepBefore(page, ENGINE_KEY, { on: true, visits: SMALLEST, review: "custom", customReview: SMALLEST,
+                                      gpu: "off", workers: 1 });
+  await faultWrites(page); // each write fails for another reason than space: the tab holds the game
+  await page.goto(atMistak("/practice"));
+  await playersTurn(page);
+  await end(page, "Resign");
+  // The card for a new game says the fault of the last game
+  await page.getByRole("button", { name: "New game" }).click();
+  const white = page.getByRole("button", { name: "Play as White" });
+  await expect(white).toBeVisible();
+  await expectFaultEnd(page);
+  // The next game, from the card: one move of the player's and one of the bot's, so not the moves of the game before,
+  // which the tab holds
+  await page.getByRole("radio", { name: "5x5" }).click();
+  await white.click({ timeout: 120_000 });
+  await playersTurn(page);
+  await square(page, "a1").click();
+  await expect(moves(page)).toHaveCount(2, { timeout: 60_000 });
+  await playersTurn(page);
+  await end(page, "Resign");
+  await page.getByRole("link", { name: "Review the game" }).click();
+  await expectFaultReview(page);
+  // The page names the review's depth: the setting is in use
+  await expect(page.getByText(`Review done: ${SMALLEST} visits a move.`)).toBeVisible({ timeout: 120_000 });
+  // Abort, after a load of the page, so that the tab holds no game: the game kept before the load is on the board again
+  await page.goto(atMistak("/practice"));
+  await playersTurn(page);
+  await end(page, "Abort");
+  await expect(white).toBeVisible();
+  await expectFaultEnd(page);
+  await expect(page.getByText(/^The game you aborted is in/)).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test.describe("the games stored on the site", () => {
