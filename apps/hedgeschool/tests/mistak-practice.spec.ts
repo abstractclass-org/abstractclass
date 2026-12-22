@@ -2,16 +2,17 @@
 // a game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and
 // a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
 // the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of the store, Abort's card says the
-// fault and has no line that says that the game is in Your games, and no store_refused goes (check:all's build has a
-// made-up PostHog key: posthog.ts). The bot plays at 1 visit, and no case depends on what it plays. Whole
-// games, the ends by flats and by 50 plies, and PTN's tags are the engine tests' (apps/mistak/src/lib/practice). What
-// each site's Practice shares is in practice-stop, practice-points-bar, practice-komi-row and layout. The games stored
-// on the site (Hedge School's design 25), in a build that stores them, as check:all's and CI's: with the browser's
-// number after the card's Accept, also when the browser keeps no site data (its review then opens from the tab) and
-// after a fault of the store (the end says the fault, then its review opens from the tab, and no store_refused goes),
-// with none after its Decline, deleted from the Privacy page, and a game that waits while the site has no database.
-// Each other case declines the games' link before the page loads: the card would cover the board. Run: npx playwright
-// test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
+// fault and has no line that says that the game is in Your games, and no store_refused goes, while the game's
+// practice_end does (check:all's build has a made-up PostHog key: posthog.ts). The bot plays at 1 visit, and no case
+// depends on what it plays. Whole games, the ends by flats and by 50 plies, and PTN's tags are the engine tests'
+// (apps/mistak/src/lib/practice). What each site's Practice shares is in practice-stop, practice-points-bar,
+// practice-komi-row and layout. The games stored on the site (Hedge School's design 25), in a build that stores them,
+// as check:all's and CI's: with the browser's number after the card's Accept, also when the browser keeps no site data
+// (its review then opens from the tab) and after a fault of the store (the end says the fault, then its review opens
+// from the tab, and no store_refused goes), with none after its Decline, deleted from the Privacy page, and a game that
+// waits while the site has no database (practice-store.ts, which Cyanotype's cases share). Each other case declines the
+// games' link before the page loads: the card would cover the board. Run: npx playwright test
+// tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../../mistak/src/lib/site.ts";
@@ -24,7 +25,8 @@ import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, re
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
 import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview,
          expectWorkersEnd, failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
+import { expectEndNotRefused, practiceStore, siteDeletes, siteStore } from "./practice-store.ts";
 
 // The consent card's own cases have the tag @consent.
 test.beforeEach(async ({ context }, info) => {
@@ -371,46 +373,32 @@ test.describe("a fault of the store", () => {
     // A load of the page sends the events that PostHog's client still holds (posthog.ts, keepBeacons): a fault is no
     // refusal
     await page.reload();
-    expect(named(await withBeacons(page, sent), "store_refused")).toEqual([]);
+    await expectEndNotRefused(page, sent);
     expect(errors).toEqual([]);
   });
 });
 
 test.describe("the games stored on the site", () => {
-  /** Answers the site's store with `status`, and gives the games that the page sends. */
-  async function siteStore(page: Page, status = 201) {
-    const sent: Record<string, unknown>[] = [];
-    await page.route("**/api/practice-games", async r => {
-      if (r.request().method() === "POST") sent.push(JSON.parse(r.request().postData()!));
-      await r.fulfill(status === 201 ? { status, contentType: "application/json", body: '{"added":true}' }
-                                     : { status, body: "" });
-    });
-    return sent;
-  }
+  /** Mistak's parts of the games stored on the site: its consent card, and its keys (src/lib/site.ts). */
+  const store = practiceStore({ consent: "Help Mistak get better", consentKey: CONSENT_KEY,
+                                numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY });
   /** Resigns the game in progress (practiceGameOn's: the player White, four plies). */
   async function resign(page: Page) {
     await page.getByRole("button", { name: "Resign" }).click();
     await page.getByRole("alertdialog", { name: "Resign" }).getByRole("button", { name: "Resign" }).click();
     await expect(status(page)).toHaveText("You resigned. Takumi wins.");
   }
-  const kept = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
-  const card = (page: Page) => page.getByRole("region", { name: "Help Mistak get better" });
 
   test("Accept on the card: a game that ends goes to the site with the browser's number", { tag: "@consent" },
        async ({ page }) => {
     const sent = await siteStore(page);
     await practiceGameOn(page);
-    await card(page).getByRole("button", { name: "Accept" }).click();
-    await expect(card(page)).toHaveCount(0);
-    expect(JSON.parse((await kept(page, CONSENT_KEY))!)).toEqual({ games: "granted" });
+    await store.answer(page, "Accept");
+    expect(await store.choice(page)).toEqual({ games: "granted" });
     await resign(page);
-    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
-    const number = await kept(page, BROWSER_NUMBER_KEY);
-    expect(number).toMatch(/^[0-9a-f-]{36}$/);
-    expect(sent[0]).toMatchObject({ version: 1, browser: number, side: "white", outcome: "resigned", result: "0-1",
-                                    brought: 0, bot: { visits: 1, variety: "low" } });
+    await store.expectSentWithNumber(page, sent, { version: 1, side: "white", outcome: "resigned", result: "0-1",
+                                                   brought: 0, bot: { visits: 1, variety: "low" } });
     expect(String(sent[0].record)).toMatch(/\[Size "5"\][^]*1\. a1 e5\n2\. c3 c2/);
-    await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
   });
 
   test("blocked site data: Accept on the card, a game that ends goes to the site, and its review opens in this tab",
@@ -418,14 +406,9 @@ test.describe("the games stored on the site", () => {
     const sent = await siteStore(page);
     await blockStorage(page); // the browser opens no database: the tab holds the game
     await practiceGameOn(page);
-    await card(page).getByRole("button", { name: "Accept" }).click();
-    await expect(card(page)).toHaveCount(0);
+    await store.answer(page, "Accept");
     await resign(page);
-    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
-    const number = await kept(page, BROWSER_NUMBER_KEY);
-    expect(number).toMatch(/^[0-9a-f-]{36}$/);
-    expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "0-1" });
-    await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+    await store.expectSentWithNumber(page, sent, { outcome: "resigned", result: "0-1" });
     await expectTabOnly(page, "blocked");
     await page.getByRole("link", { name: "Review the game" }).click();
     await expectTabReview(page, "blocked");
@@ -440,33 +423,27 @@ test.describe("the games stored on the site", () => {
       const sent = await siteStore(page);
       await faultWrites(page); // each write fails for another reason than space: the tab holds the game
       await practiceGameOn(page);
-      await card(page).getByRole("button", { name: "Accept" }).click();
-      await expect(card(page)).toHaveCount(0);
+      await store.answer(page, "Accept");
       await resign(page);
-      await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
-      const number = await kept(page, BROWSER_NUMBER_KEY);
-      expect(number).toMatch(/^[0-9a-f-]{36}$/);
-      expect(sent[0]).toMatchObject({ browser: number, outcome: "resigned", result: "0-1" });
-      await expect.poll(() => kept(page, PRACTICE_OUTBOX_KEY)).toBeNull(); // sent, so none waits once the site answers
+      await store.expectSentWithNumber(page, sent, { outcome: "resigned", result: "0-1" });
       await expectFaultEnd(page);
       await page.getByRole("link", { name: "Review the game" }).click();
       await expectFaultReview(page);
       // A load of the page sends the events that PostHog's client still holds: a fault is no refusal, also after the
       // visitor's choice, which lets store_refused go
       await page.reload();
-      expect(named(await withBeacons(page, events), "store_refused")).toEqual([]);
+      await expectEndNotRefused(page, events);
     });
   });
 
   test("Decline on the card: a game that ends goes with no number", { tag: "@consent" }, async ({ page }) => {
     const sent = await siteStore(page);
     await practiceGameOn(page, { human: 1, moves: ["a1", "e5", "c3"] });
-    await card(page).getByRole("button", { name: "Decline" }).click();
-    await expect(card(page)).toHaveCount(0);
+    await store.answer(page, "Decline");
     await resign(page);
     await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
     expect(sent[0]).toMatchObject({ browser: null, side: "black", outcome: "resigned", result: "1-0" });
-    expect(await kept(page, BROWSER_NUMBER_KEY)).toBeNull();
+    expect(await store.number(page)).toBeNull();
   });
 
   test("the Privacy page deletes the games sent with the browser's number, and forgets the number", async ({ page }) => {
@@ -474,18 +451,14 @@ test.describe("the games stored on the site", () => {
     const number = "3f2e1d0c-9b8a-4765-8432-10fedcba9876";
     await keepBefore(page, CONSENT_KEY, { games: "granted" });
     await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [BROWSER_NUMBER_KEY, number]);
-    const deletes: unknown[] = [];
-    await page.route("**/api/practice-games", async r => {
-      deletes.push(JSON.parse(r.request().postData()!));
-      await r.fulfill({ status: 200, contentType: "application/json", body: '{"deleted":3}' });
-    });
+    const deletes = await siteDeletes(page, 3);
     await page.goto(atMistak("/privacy"));
     await expect(page.getByRole("heading", { name: "Your games against Takumi" })).toBeVisible();
     await page.getByRole("button", { name: "Delete my practice games" }).click({ timeout: 30_000 });
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Deleted 3 games." })).toBeVisible();
     expect(deletes).toEqual([{ browser: number }]);
-    expect(await kept(page, BROWSER_NUMBER_KEY)).toBeNull();
+    expect(await store.number(page)).toBeNull();
     await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
   });
 
@@ -499,12 +472,11 @@ test.describe("the games stored on the site", () => {
     await expect(page.getByRole("link", { name: "Review the game" })).toBeVisible(); // the game is in Your games
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText(/did not|could not/i)).toHaveCount(0);
-    const waiting = () => kept(page, PRACTICE_OUTBOX_KEY).then(t => (JSON.parse(t ?? "[]") as { browser: unknown }[]));
-    expect(await waiting()).toEqual([expect.objectContaining({ browser: null, outcome: "resigned" })]);
+    expect(await store.waiting(page)).toEqual([expect.objectContaining({ browser: null, outcome: "resigned" })]);
     // A later visit sends it again, and it still waits
     await page.goto(atMistak("/about"));
     await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
-    expect(await waiting()).toHaveLength(1);
+    expect(await store.waiting(page)).toHaveLength(1);
     expect(errors).toEqual([]);
   });
 });
