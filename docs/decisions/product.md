@@ -14870,7 +14870,8 @@ change of Blunder's colour would have changed the colour of most error lines too
 - **Mistak's Review tab.** Its form's and its file's error lines took no colour and showed in ink, in 14 px at weight
   500. They now take `text-error` at the page's size, as Hedge School's and Cyanotype's do. The form's line keeps
   `[overflow-wrap:anywhere]`, because it quotes the player's text: a long word then breaks in the line and does not
-  make the page wider.
+  make the page wider. Mistak's failure lines on the import and review pages keep it for the same reason: their
+  error sentence can quote a move of the record.
 - **Checked:** builds of the three sites from dev and from the branch, in the early edition. On each page with a moved
   line, in both themes, a probe with `text-error` has the colour that the line had before. Hedge School's built CSS
   is the same. Cyanotype's and Mistak's lose only the rule `.text-blunder`, which their pages no longer use. Crops of
