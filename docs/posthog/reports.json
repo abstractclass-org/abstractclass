@@ -1228,7 +1228,7 @@
      "name": "Failed imports by way in and reason",
      "report": 6,
      "row": "Failed imports",
-     "description": "Imports that the site refused (import_failed), by the way in, the reason and the destination. The reason is record (not read), rejected (the rules refused it, or a fault of the storage did not keep it), link (broken) or engine (the engine failed in the check of a record or a position, and refused nothing). A rise after a release points to a new fault.",
+     "description": "Imports that the site refused (import_failed), by the way in, the reason and the destination. The reason is record (not read), rejected (the rules refused it, or the storage did not keep it), link (broken) or engine (the engine failed in the check of a record or a position, and refused nothing). A rise after a release points to a new fault.",
      "id": 14344431,
      "short_id": "TEHrzDKA",
      "url": "https://us.posthog.com/project/721449/insights/TEHrzDKA",
