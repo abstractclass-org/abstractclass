@@ -47,6 +47,14 @@ async function openImport(page: Page) {
   return review;
 }
 
+/** The review of a game that this browser lacks: the line that says so, `line`, then the next step, a link to the
+ *  Review tab, as on Mistak's page. */
+async function expectMissing(page: Page, line: string) {
+  await expect(page.getByText(/^This browser has no game/)).toHaveText(line, { timeout: 60_000 });
+  await expect(page.getByText(/^You can paste/)).toHaveText("You can paste a game record in the Review tab.");
+  await expect(page.getByRole("link", { name: "Review tab" })).toHaveAttribute("href", "/review");
+}
+
 /** A shared review's page, once it offers the review. */
 async function openShared(page: Page) {
   await page.goto(new URL(`/review#packed=${packed}`, CYANOTYPE).href);
@@ -64,8 +72,7 @@ for (const failure of STORE_FAILURES) {
       const id = await expectTabReview(page, failure);
       // A load of the page loses the tab's memory: the review says that this browser has no game, and why
       await page.reload();
-      await expect(page.getByText(/^This browser has no game/)).toHaveText(
-        failure === "blocked" ? missingText(id, failure) : `This browser has no game ${id}.`, { timeout: 60_000 });
+      await expectMissing(page, failure === "blocked" ? missingText(id, failure) : `This browser has no game ${id}.`);
     });
 
     test("a shared review that the browser refuses opens, which this tab alone holds", async ({ page }) => {
@@ -103,8 +110,7 @@ test.describe("a fault of the store", () => {
     await expectReported(page, "import_failed", "rejected");
     // A load of the page loses the tab's memory: the store opened, so the review gives no refusal
     await page.reload();
-    await expect(page.getByText(/^This browser has no game/))
-      .toHaveText(`This browser has no game ${id}.`, { timeout: 60_000 });
+    await expectMissing(page, `This browser has no game ${id}.`);
   });
 
   test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {
