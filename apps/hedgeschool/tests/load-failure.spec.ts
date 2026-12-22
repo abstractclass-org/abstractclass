@@ -11,13 +11,15 @@
 // Cyanotype's and Mistak's boards are in cyanotype-start-failure.spec.ts and mistak-start-failure.spec.ts, and a store
 // that does not keep the game in the keep-failure specs. Cyanotype and Mistak have no partner site: the cases of a
 // partner's page run for them only with VITE_PARTNER_TEST=1, on such builds (partner-keep-failure.spec.ts says how).
-// Playwright's routes serve the partner's page. The engine is off. The cases run on check:all's builds, which have a
-// made-up PostHog key (posthog.ts). Run: npx playwright test tests/load-failure.spec.ts --project=chromium, with
-// CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+// Playwright's routes serve the partner's page (partner-page.ts). The engine is off. The cases run on check:all's
+// builds, which have a made-up PostHog key (posthog.ts). Run: npx playwright test tests/load-failure.spec.ts
+// --project=chromium, with CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
+import { keepAll } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { expectReported } from "./not-kept.ts";
+import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -57,13 +59,6 @@ interface Site {
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
   before: (context: BrowserContext) => Promise<unknown>;
 }
-
-/** Keeps `values` in each page's local storage before the page's code runs. */
-const keepAll = (context: BrowserContext, values: Record<string, object>) => context.addInitScript(entries => {
-  try {
-    for (const [k, v] of entries) localStorage.setItem(k, v);
-  } catch { /* about:blank has no storage */ }
-}, Object.entries(values).map(([k, v]) => [k, JSON.stringify(v)]));
 
 /** A link's engine and depth: an engine and a network that the site lacks, and no variations. */
 const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };
@@ -220,22 +215,11 @@ for (const site of SITES) {
     /** Opens the review from the partner's page, as window.open does, and answers the review's page. The partner's page
      *  sends `answer` when the review asks for its file. */
     async function sendKept(page: Page, context: BrowserContext, address: string, answer: object): Promise<Page> {
-      await context.route(`${partner}/**`, route =>
-        route.fulfill({ contentType: "text/html", body: "<!doctype html><title>The partner's page</title>" }));
-      await page.goto(`${partner}/kept`);
-      const [arrival] = await Promise.all([
-        context.waitForEvent("page"),
-        page.evaluate(([answer, address, ready]) => {
-          addEventListener("message", event => {
-            if (event.data?.type === ready) (event.source as Window).postMessage(answer, event.origin);
-          });
-          open(address);
-        }, [answer, address, `${site.messages}:ready`] as const),
-      ]);
-      return arrival;
+      await servePartner(context, partner);
+      return openFromPartner(page, partner, { address, messages: site.messages, answer });
     }
     const kept = (baseURL: string | undefined) => at("/review#" + new URLSearchParams({ from: partner }), baseURL);
-    const review = (file: string) => ({ type: `${site.messages}:review`, protocol: 1, review: file });
+    const review = (file: string) => keptReview(site.messages, file);
 
     test("a kept review that the partner's page cannot send counts as `link`", async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, kept(baseURL),
