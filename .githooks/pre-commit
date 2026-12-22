@@ -72,7 +72,8 @@ fi
 # scripts/private-check checks them, with its list .machine/private-words (out of Git). It is found from the main
 # checkout: abstractclass/ in the planning folder, so a worktree finds it too. A clone with no planning folder around
 # it skips this check. Each staged path goes as "path<TAB>path", from --name-only: a pure rename and an empty new file
-# have no +++ line in the diff. Each added line goes as "path:line<TAB>text".
+# have no +++ line in the diff. Each added line goes as "path:line<TAB>text". A type change (T) is read whole, as a new
+# file: a link that becomes a file, and a file that becomes a link, whose one line is its target (abscls-l5pf).
 main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=${main%/*}
 check=
 for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
@@ -83,9 +84,9 @@ if [ -n "$check" ] && ! command -v "$py" > /dev/null 2>&1; then
 	echo "pre-commit: no python, so the check of private words is off"
 elif [ -n "$check" ]; then
 	{
-		git diff --cached --name-only -z -M --no-ext-diff --diff-filter=AMR | tr '\0' '\n' |
+		git diff --cached --name-only -z -M --no-ext-diff --diff-filter=AMRT | tr '\0' '\n' |
 			awk '{ printf "%s\t%s\n", $0, $0 }'
-		git diff --cached -U0 -M --no-color --no-ext-diff --no-prefix --diff-filter=AMR | awk '
+		git diff --cached -U0 -M --no-color --no-ext-diff --no-prefix --diff-filter=AMRT | awk '
 			/^diff --git / { header = 1; next }
 			header && /^\+\+\+ / { path = substr($0, 5); sub(/\t$/, "", path); header = 0; next }
 			header { next }

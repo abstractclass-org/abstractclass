@@ -107,6 +107,11 @@ has() { grep -qF -- "$1" "$dir/out" || { why="no \"$1\" in the output"; return 1
 lacks() { ! grep -qF -- "$1" "$dir/out" || { why="\"$1\" in the output"; return 1; }; }
 quiet() { [ ! -s "$dir/out" ] || { why="the output is not empty"; return 1; }; }
 hides() { ! grep -qiF -- "$1" "$dir/out" || { why="the output holds the word"; return 1; }; }
+# changes_type <path>: the index holds one change, a type change of that path.
+changes_type() {
+	got=$(g diff --cached --name-status)
+	[ "$got" = "T	$1" ] || { why="git gives \"$got\""; return 1; }
+}
 # reports "<path> ...": the scripts that the hook names, in order, each followed by a space.
 reports() {
 	got=$(grep "starts with #!" "$dir/out" | cut -d ' ' -f2 | tr '\n' ' ')
@@ -422,6 +427,41 @@ else
 	commit
 	check "an old line with a listed word stops no edit of the file" exits 0
 	check "  it prints nothing" quiet
+
+	# A type change (T): git gives the old content as a deletion and the new content as a new file (abscls-l5pf).
+	fresh
+	stage 120000 link old.sh
+	g commit -q -m link --no-verify
+	stage 100644 link "fine${nl}ssh to hostbox$nl"
+	check "a link that becomes a file is a type change" changes_type link
+	commit
+	check "a link that becomes a file with a listed word is refused" exits 1
+	check "  it names the line" has "private-check: link:2 holds a private word: ssh to <private>"
+	check "  it hides the word" hides hostbox
+	stage 100644 link "fine$nl"
+	commit
+	check "a link that becomes a file with no listed word passes" exits 0
+	check "  it prints nothing" quiet
+
+	fresh
+	stage 120000 old.sh ../hostbox/notes  # a link's content is its target, with no newline at its end
+	check "a file that becomes a link is a type change" changes_type old.sh
+	commit
+	check "a file that becomes a link to a target with a listed word is refused" exits 1
+	check "  it names the line" has "private-check: old.sh:1 holds a private word: ../<private>/notes"
+	check "  it hides the word" hides hostbox
+	stage 120000 old.sh ../notes
+	commit
+	check "a file that becomes a link to a target with no listed word passes" exits 0
+	check "  it prints nothing" quiet
+
+	fresh
+	stage 100644 hostbox.txt "fine$nl"
+	g commit -q -m old --no-verify
+	stage 120000 hostbox.txt notes
+	commit
+	check "a type change of a file whose path holds a listed word is refused" exits 1
+	check "  it names the path" has "private-check: <private>.txt holds a private word: <private>.txt"
 
 	# A commit in a worktree goes through Git, as a worker's does: Git exports GIT_DIR to the hook there. The list is
 	# the throwaway planning folder's own .machine/private-words, with no PRIVATE_WORDS, as on a real machine.
