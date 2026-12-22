@@ -5,11 +5,12 @@
 // preview deployments, each to its own database.
 import { SITE_VERSION, STORES_PRACTICE_GAMES } from "#lib/edition.ts";
 import { forgetNumber, keptNumber, linksGames } from "#lib/analytics.svelte.ts";
+import { PRACTICE_OUTBOX_KEY } from "#lib/keys.ts";
 import { practiceSender } from "@abstractclass/practice/send.ts";
 
 export type { StoredPractice } from "./stored.ts";
 
 export const { storedGame, sendPractice, flushPractice, deletePractice } = practiceSender({
-  outbox: "hedge-school:practice-outbox:1", stores: STORES_PRACTICE_GAMES, version: SITE_VERSION,
+  outbox: PRACTICE_OUTBOX_KEY, stores: STORES_PRACTICE_GAMES, version: SITE_VERSION,
   linksGames, keptNumber, forgetNumber,
 });

@@ -1,5 +1,6 @@
-// The keys under which this browser keeps Hedge School's settings, the consent's answer, the practice game, Practice's
-// display settings and the Analysis board's position in local storage. The site's modules and the browser tests
+// The keys under which this browser keeps Hedge School's settings, the consent's answer, the practice game, the
+// practice games that wait to go to the site, Practice's display settings and the Analysis board's position in local
+// storage. The site's modules and the browser tests
 // (tests/) import them from here, so a key's new version reaches the tests too. This module imports nothing:
 // Playwright's loader, which loads the tests' imports in Node, cannot load a .svelte file or read import.meta.env.
 // review/display.ts imports a .svelte file, analytics.svelte.ts reads import.meta.env, and the Analysis board's page
@@ -15,6 +16,8 @@ export const DISPLAY_KEY = "learn-enclosure:review-display:1";
 export const CONSENT_KEY = "hedge-school:consent:2";
 /** The random number that links the practice games (analytics.svelte.ts). */
 export const BROWSER_NUMBER_KEY = "hedge-school:browser-number:1";
+/** The practice games that wait in this browser to go to the site (practice/send.ts). */
+export const PRACTICE_OUTBOX_KEY = "hedge-school:practice-outbox:1";
 /** The player's choices on Practice's settings card (practice/hedgefund.ts). */
 export const PRACTICE_CHOICES_KEY = "hedge-school:practice-choices:1";
 /** The practice game in progress (practice/hedgefund.ts). */

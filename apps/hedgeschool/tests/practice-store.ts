@@ -1,14 +1,13 @@
 // The practice games stored on the site (Hedge School's design 25), for the browser tests of each site that stores
 // them: the site's store, answered here (/api/practice-games), the visitor's answer on the site's consent control, and
-// what the browser keeps then (the visitor's choice, the browser's number, and the games that wait to go). Mistak's and
-// Cyanotype's Practice cases use it (mistak-practice.spec.ts and cyanotype-practice.spec.ts, "the games stored on the
-// site").
+// what the browser keeps then (the visitor's choice, the browser's number, and the games that wait to go). Mistak's,
+// Cyanotype's and Hedge School's Practice cases use it (mistak-practice.spec.ts, cyanotype-practice.spec.ts and
+// practice-games.spec.ts, "the games stored on the site").
 //
-// A third site calls practiceStore once with its own parts, and uses the functions that it gives in its cases. Hedge
-// School's parts are its consent banner's title (src/routes/+layout.svelte), its keys (src/lib/keys.ts) and its outbox
-// key (src/lib/practice/send.ts):
+// Another site calls practiceStore once with its own parts, and uses the functions that it gives in its cases. Hedge
+// School's parts are its consent banner's title (src/routes/+layout.svelte) and its keys (src/lib/keys.ts):
 //   const store = practiceStore({ consent: "Help the school get better", consentKey: CONSENT_KEY,
-//                                 numberKey: BROWSER_NUMBER_KEY, outboxKey: "hedge-school:practice-outbox:1" });
+//                                 numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY });
 // - consent: the name of the region that asks for the games' link: the title of the site's consent banner
 //   (packages/site's ConsentBanner, at the window's lower left on each page). The region has the buttons Accept and
 //   Decline. Mistak's specs call it the card.

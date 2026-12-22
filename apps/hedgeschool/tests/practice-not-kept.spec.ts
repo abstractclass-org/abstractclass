@@ -14,6 +14,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
+import { practiceNetwork } from "./practice-bot.ts";
 import { NOT_KEPT, STORE_FAILURES, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, expectWorkersEnd,
          failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
@@ -32,17 +33,6 @@ const SITES = [
     engineKey: ENGINE_KEY },
   { site: "Cyanotype", base: () => CYANOTYPE!, choicesKey: CYANOTYPE_CHOICES_KEY, engineKey: CYANOTYPE_ENGINE_KEY },
 ];
-
-/** The first network in the site's manifest. The case skips when the site has no practice bot. */
-async function practiceNetwork(page: Page, base: string): Promise<string> {
-  const manifest = await page.request.get(new URL("/engine/manifest.json", base).href).then(r => r.json()).catch(() => null);
-  const artifacts = (manifest?.artifacts ?? []) as { kind: string; id: string }[];
-  const bot = artifacts.some(a => a.kind === "practice-library"), model = artifacts.find(a => a.kind === "model");
-  const why = "the preview has no practice bot: run `npm run engine` in the site's folder before its build";
-  if ((!bot || !model) && process.env.CI) throw new Error(why);
-  test.skip(!bot || !model, why);
-  return model!.id;
-}
 
 /** Resign or Abort, confirmed. */
 async function end(page: Page, what: "Resign" | "Abort") {
