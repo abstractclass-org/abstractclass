@@ -71,9 +71,12 @@ test("100 header rules pass, and 101 fail", t => {
   assertOver(checkFile(t, "_headers", rules(101)), /: _headers has 101 rules, over Cloudflare Pages' 100/, "#headers");
 });
 
-test("a rule for a whole address counts as a header rule", t => {
-  const result = checkFile(t, "_headers", "https://:project.pages.dev/*\n  X-Robots-Tag: noindex\n");
-  assert.match(result.lines[0], /_headers: 1 rule of 100,/);
+test("each valid form in _headers passes, and only a path or a whole address counts as a rule", t => {
+  // A byte order mark, a detached header, an indented comment and a last line with no end.
+  const result = checkFile(t, "_headers", "\uFEFF/*\n  ! X-A\n   # https://a.example/\n" +
+                                          "https://:project.pages.dev/*\n  X-B: https://b.example/");
+  assert.equal(result.ok, true);
+  assert.match(result.lines[0], /_headers: 2 rules of 100,/);
 });
 
 test("a line of 2,000 characters in _headers passes, and one of 2,001 fails with its number", t => {
