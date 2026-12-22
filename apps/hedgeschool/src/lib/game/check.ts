@@ -4,7 +4,8 @@
 // and name the edge's turn as the record numbers it (moveTurn). Only the engine's answer refuses a record or a position
 // (@abstractclass/engine's startCheck.ts, answered): a failure of the engine throws an EngineFailed, in the site's line
 // for the failure (inSiteWords), which the page shows. It is no refusal of the game.
-import { EngineError, loadManifest, moduleOf, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { EngineError, engineManifest, moduleOf, neededManifest, type EngineWorker,
+         type Manifest } from "@abstractclass/engine/client.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
@@ -24,7 +25,7 @@ export interface Checked {
  *  Without them, the check fetches them. `what` names a start that no game reaches in the problem's words
  *  (positionProblem). An engine that fails throws (inOwnWorker). */
 export async function checkMoves(record: GameRecord, given?: Manifest, what?: Unreached): Promise<Checked> {
-  const manifest = given ?? await manifestFor();
+  const manifest = given ?? await engineManifest().catch(failed);
   if (!manifest || !moduleOf(manifest)) return { problem: null, cuts: null }; // no engine on this site: the review will check
   return inOwnWorker(rules => movesChecked(rules, record, what),
                      e => ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null }), manifest)
@@ -32,8 +33,10 @@ export async function checkMoves(record: GameRecord, given?: Manifest, what?: Un
 }
 /** Throws an engine's failure in a check in the site's words (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e); };
-/** The engine's files for a check: a manifest that does not load is an engine that did not start. */
-const manifestFor = (): Promise<Manifest | null> => loadManifest().catch(e => failed(new shared.EngineFailed("unstarted", e)));
+/** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none, the
+ *  engine did not start, in the site's line (neededManifest). `load`: the manifest's load, when the page asked for it
+ *  before. */
+export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 /** checkMoves by the rules of `rules`: the record's start, then its moves. */
 async function movesChecked(rules: EngineWorker, record: GameRecord, what?: Unreached): Promise<Checked> {
   const { moves, marked } = record;
@@ -86,7 +89,7 @@ export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, star
  *  position whose form the engine refuses gets that refusal. Null when the site has no engine. `what` names the
  *  position in the problem's words (positionProblem). An engine that fails throws, as in checkMoves. */
 export async function checkPosition(position: string, what?: Unreached): Promise<string | null> {
-  const manifest = await manifestFor();
+  const manifest = await engineManifest().catch(failed);
   if (!manifest || !moduleOf(manifest)) return null;
   return inOwnWorker(async rules => positionProblem(await describeStart(rules, position), what),
                      e => `Hedge School cannot read the position: ${errorText(e)}`, manifest).catch(failed);

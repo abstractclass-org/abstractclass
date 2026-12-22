@@ -10,7 +10,7 @@
 // The end of the game: when the rules end it, their result counts, as on Hedge School and Cyanotype, and the record's
 // `Result` tag does not refuse the record (Checked.outcome). The shared reader already refuses a `Result` tag that
 // differs from the result after the moves.
-import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
+import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
@@ -78,6 +78,11 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
 
 /** Throws an engine's failure in a check (EngineFailed) in Takumi's line for it (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
+
+/** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none,
+ *  Takumi did not start, in its line for it (neededManifest). `load`: the manifest's load, when the page asked for it
+ *  before. */
+export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 
 /** The engine's answer on a set-up start: its refusal, or its description with its check. */
 export type StartChecked = shared.StartChecked<DescribeReply>;

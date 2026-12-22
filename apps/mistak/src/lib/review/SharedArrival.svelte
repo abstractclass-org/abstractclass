@@ -8,7 +8,7 @@
   // count as Hedge School's do (its design 17): the review page has started the analytics, after the link left the
   // address.
   import { onMount } from "svelte";
-  import { loadManifest, sameSearch } from "@abstractclass/engine/client.ts";
+  import { sameSearch } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
@@ -21,6 +21,7 @@
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
   import { WORDS } from "./tak.ts";
+  import { manifestToLoad } from "./recordCheck.ts";
 
   let { packed, class: box }: { packed: string; class: string } = $props();
 
@@ -32,14 +33,14 @@
 
   onMount(async () => {
     try {
-      const shared = decodeShare(packed), manifest = await loadManifest();
-      const network = manifest?.artifacts.find(a => a.kind === "model" && a.sha256.startsWith(shared.model))?.id ?? null;
-      const here = { network, sameEngine: !!manifest && sameSearch(manifest, shared.module) };
+      const shared = decodeShare(packed), manifest = await manifestToLoad();
+      const network = manifest.artifacts.find(a => a.kind === "model" && a.sha256.startsWith(shared.model))?.id ?? null;
+      const here = { network, sameEngine: sameSearch(manifest, shared.module) };
       phase = { at: "share", shared, here };
       track("review_share_open", { network_found: !!network, same_engine: here.sameEngine });
     } catch (e) {
       phase = { at: "failed", message: `${SITE_NAME} could not load the review: ${errorText(e)}`, help: null };
-      trackLoadFailed("review_share_link", "link");
+      trackLoadFailed("review_share_link", loadFailure(e, "link"));
     }
   });
 

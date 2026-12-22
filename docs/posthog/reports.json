@@ -1387,7 +1387,7 @@
      "name": "Failed loads by source and reason",
      "report": 6,
      "row": "Failed loads",
-     "description": "Loads that the site refused (load_failed), by the source and the reason: file or link (not read, or a partner's page that did not send its review), rejected (the rules refused its game, or the storage did not keep it), or engine (the engine failed in its check, which refuses nothing). A rise after a release points to a new fault.",
+     "description": "Loads that the site refused (load_failed), by the source and the reason: file or link (not read, or a partner's page that did not send its review), rejected (the rules refused its game, or the storage did not keep it), or engine (the engine failed in its check, or its manifest did not load, which refuses nothing). A rise after a release points to a new fault.",
      "id": 14344433,
      "short_id": "WpNhkGLl",
      "url": "https://us.posthog.com/project/721449/insights/WpNhkGLl",

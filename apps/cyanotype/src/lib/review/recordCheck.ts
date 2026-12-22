@@ -6,7 +6,7 @@
 // (a link, a file, the Import) take the start's check (startChecked). Only the engine's answer refuses a record or a
 // position (@abstractclass/engine's startCheck.ts, answered): a failure of the engine throws an EngineFailed, in
 // StampDuty's line for the failure (inSiteWords), which the page shows. It is no refusal of the game.
-import { EngineError, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { positionQuery, unreached, type PositionCheck, type Unreached } from "@abstractclass/engine/protocol.ts";
@@ -72,6 +72,11 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
 
 /** Throws an engine's failure in a check (EngineFailed) in StampDuty's line for it (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
+
+/** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none,
+ *  StampDuty did not start, in its line for it (neededManifest). `load`: the manifest's load, when the page asked for it
+ *  before. */
+export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 
 /** Whether an error is the engine's refusal of a move of the query's moves. */
 const refusesMove = (e: unknown): boolean => e instanceof EngineError && e.field === "moves";

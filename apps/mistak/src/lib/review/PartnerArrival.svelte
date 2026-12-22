@@ -7,7 +7,6 @@
   // link's save page when it is the partner's. Then the review opens at once. The load and a failure count as Hedge
   // School's do (its design 17).
   import { onMount } from "svelte";
-  import { loadManifest } from "@abstractclass/engine/client.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
@@ -17,6 +16,7 @@
   import { setGamePartner } from "#lib/game/store.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import { SITE_NAME } from "#lib/site.ts";
+  import { manifestToLoad } from "./recordCheck.ts";
 
   let { from, save }: { from: string; save: string | null } = $props();
 
@@ -27,7 +27,7 @@
     try {
       const { id, file } = await receiveKeptReview(from, save, {
         waiting: sender => { phase = { at: "receiving", sender }; },
-        load: async text => loadReviewFile(text, await loadManifest()),
+        load: async text => loadReviewFile(text, await manifestToLoad()),
         keep: setGamePartner,
       });
       trackLoad("partner_review", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });

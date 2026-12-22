@@ -2,6 +2,7 @@
 // (channel.ts). Also the manifest of the engine's artifacts, and what the site looks up in it.
 import { fetchArtifact, type StoredArtifact } from "./artifacts.ts";
 import { WorkerChannel, type Timed } from "./channel.ts";
+import { EngineFailed } from "./startCheck.ts";
 import type { WorkerRequest } from "./messages.ts";
 import type { NetworkSizes } from "./library.ts";
 import {
@@ -42,6 +43,18 @@ export type ArtifactKind = "module" | "gpu-module" | "gpu-library" | "model" | "
 export async function loadManifest(): Promise<Manifest | null> {
   const response = await fetch("/engine/manifest.json", { cache: "no-cache" });
   return response.ok ? response.json() : null;
+}
+/** loadManifest's answer for a check or a load that needs the engine: a manifest that does not come, or that does not
+ *  read, is an engine that did not start (EngineFailed, "unstarted"), and no fault of the game, the file or the link.
+ *  `load`: the manifest's load, when the page asked for it before. Null when the site has no engine files. */
+export const engineManifest = (load = loadManifest()): Promise<Manifest | null> =>
+  load.catch(e => { throw new EngineFailed("unstarted", e); });
+/** engineManifest where nothing goes on without the engine's files: a site with none is an engine that did not start
+ *  too. */
+export async function neededManifest(load?: Promise<Manifest | null>): Promise<Manifest> {
+  const manifest = await engineManifest(load);
+  if (!manifest) throw new EngineFailed("unstarted", new Error("this site has no engine files"));
+  return manifest;
 }
 
 export const moduleOf = (manifest: Manifest) => manifest.artifacts.find(a => a.kind === "module");

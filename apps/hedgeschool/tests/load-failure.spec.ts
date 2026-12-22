@@ -2,7 +2,8 @@
 // loadFailure), on the three sites:
 // - `engine`: the engine failed in the game's check, which refuses nothing (a review file in the Review tab, a shared
 //   review, a review that a partner kept, and Hedge School's Analysis board). The failure is the engine module's
-//   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it;
+//   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it. An engine
+//   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in;
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -42,8 +43,9 @@ interface Site {
   base?: string;
   /** Why the cases cannot run here, or "". */
   skip?: (page: Page) => Promise<string>;
-  /** The site's line for an engine that fails in a check. */
+  /** The site's lines for an engine that fails in a check, and for one that did not start. */
   failed: string;
+  unstarted: string;
   /** The start of the site's messages' names (partners.ts), and the partner's origin that its build takes, or null. */
   messages: string;
   partner: string | null;
@@ -76,6 +78,7 @@ const tak = parseMistak(mistak.record);
 
 const HEDGE_SCHOOL: Site = {
   name: "Hedge School", failed: "The engine has an error. Load the page again.",
+  unstarted: "The engine did not start. Load the page again.",
   messages: "hedge-school", partner: "https://www.enclosuregame.com",
   file: enclosure.text, illegal: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the fourth edge is the first's again
   packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
@@ -83,6 +86,7 @@ const HEDGE_SCHOOL: Site = {
 };
 const SITES: Site[] = [HEDGE_SCHOOL, {
   name: "Cyanotype", base: CYANOTYPE, skip: noReview, failed: "StampDuty has an error. Load the page again.",
+  unstarted: "StampDuty did not start. Load the page again.",
   messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
   packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
   before: async context => {
@@ -92,6 +96,7 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
 }, {
   name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK),
   failed: "Takumi has an error. Load the page again.",
+  unstarted: "Takumi did not start. Load the page again.",
   messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
   packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
   before: async context => {
@@ -99,6 +104,13 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
     await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });
   },
 }];
+
+/** The ways that the engine's manifest does not load, each with the answer to its request (null: no answer comes). */
+const NO_MANIFEST: [string, { status: number; body: string } | null][] = [
+  ["does not come", null],
+  ["answers 404", { status: 404, body: "<!doctype html>" }],
+  ["is not JSON", { status: 200, body: "<!doctype html>" }],
+];
 
 lookLikeAVisitor();
 
@@ -150,6 +162,53 @@ for (const site of SITES) {
       await expect(alert(page)).toContainText(`the link names a site that is not one of ${site.name}'s partners`,
                                               { timeout: 60_000 });
       await expectFailed(page, "partner_review", "link");
+    });
+
+    // The engine's manifest does not load, on each way in. The partner's case calls sendKept, kept and review below: a
+    // case runs after they are there.
+    for (const [how, answer] of NO_MANIFEST) {
+      test.describe(`the engine's manifest ${how}`, () => {
+        test.beforeEach(({ context }) => context.route("**/engine/manifest.json", route =>
+          (answer ? route.fulfill({ ...answer, contentType: "text/html" }) : route.abort("internetdisconnected"))));
+
+        test("a review file counts as `engine`", async ({ page, baseURL }) => {
+          await page.goto(at("/review", baseURL));
+          await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
+                                       buffer: Buffer.from(site.file) });
+          await expect(alert(page)).toHaveText(`${site.name} could not load this file: ${site.unstarted}`,
+                                               { timeout: 60_000 });
+          await expectFailed(page, "review_file", "engine");
+        });
+
+        // The tab asks for the manifest before it reads the file's board, which is an empty one here.
+        test("an analysis file in the Review tab counts as `engine`", async ({ page, baseURL }) => {
+          await page.goto(at("/review", baseURL));
+          await loadAnalysisFile(page, { version: 2, nodes: [], main: [] }, `${site.messages}-analysis`);
+          await expect(alert(page)).toHaveText(`${site.name} could not load this file: ${site.unstarted}`,
+                                               { timeout: 60_000 });
+          await expectFailed(page, "analysis_file", "engine");
+        });
+
+        test("a shared review counts as `engine`", async ({ page, baseURL }) => {
+          await page.goto(at(`/review#packed=${site.packed}`, baseURL));
+          await expect(alert(page)).toHaveText(`${site.name} could not load the review: ${site.unstarted}`,
+                                               { timeout: 60_000 });
+          await expectFailed(page, "review_share_link", "engine");
+        });
+
+        if (site.partner) test("a partner's file counts as `engine`", async ({ page, context, baseURL }) => {
+          const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
+          await expect(alert(arrival)).toHaveText(`${site.name} could not load the review: ${site.unstarted}`,
+                                                  { timeout: 60_000 });
+          await expectFailed(arrival, "partner_review", "engine");
+        });
+      });
+    }
+
+    test("a shared review whose link the site cannot read counts as `link`", async ({ page, baseURL }) => {
+      await page.goto(at("/review#packed=AAAA", baseURL));
+      await expect(alert(page)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });
+      await expectFailed(page, "review_share_link", "link");
     });
 
     if (!site.partner) return;

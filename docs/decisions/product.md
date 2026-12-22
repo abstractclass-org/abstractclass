@@ -14985,3 +14985,31 @@ accepts, and it failed on a 25.5 MiB file. `scripts/build-sizes.mjs` then held t
 - **Checked:** a test for each limit passes at it and fails one over it. The check passes on builds of 2026-12-23 of the
   three sites (172, 142 and 132 files, at most 7 rules in `_headers`) and on the hub's 7 files. No site has a
   `_redirects`.
+
+### An engine manifest that does not load counts as an engine failure (2026-12-23)
+
+abscls-2lut2, found by abscls-qbvtv's review. The Review tab's ways in loaded the engine's manifest themselves. Offline,
+a review file and a partner's review counted `load_failure` `file`, and a shared review counted `link`. The page said
+"could not load this file: Failed to fetch". The same game pasted counted `engine`, and the page said that the engine
+did not start.
+
+- **One rule in `packages/engine/src/client.ts`.** `engineManifest` throws an `EngineFailed` with the fault `unstarted`
+  for a manifest that does not come or is not JSON. It replaces `manifestFor` of Hedge School's `check.ts`.
+  `neededManifest` does the same for a site that answers 404 for the manifest. `inOwnWorker` takes it too.
+- **The ways in take it on the three sites:** a file in the Review tab (a review file or an analysis file), a shared
+  review and a partner's review. Each site's `manifestToLoad` gives the failure the site's line. The line is the one
+  that a pasted game shows offline. The shared review's fixed `link` is now `loadFailure(e, "link")`: a link that does
+  not read still counts `link`.
+- **A 404 on these ways in changes too.** Hedge School kept a review file's or a shared review's game without a check,
+  and the review then had no engine. The three sites opened an analysis file on a board with no engine. Cyanotype and
+  Mistak showed a shared review's intro, and said that the engine did not start only after the click. Now each way in
+  says it at once. Hedge School's pasted games and its import page still keep a game when the manifest answers 404
+  (design 33, "The record's check comes first").
+- **The Review tab's exports do not change.** The tab's `manifestLoad` still answers a manifest or null. Only the file's
+  load gives it to `manifestToLoad`.
+- **Left as they were:** the Board editor, Practice, the review's and the Analysis board's sessions, Learn, Puzzles and
+  the lab pages. They show their own line for an engine that did not start, or go on without the engine, and they
+  count no load of saved work.
+- **`loadFailure` replaces the last tests of `EngineFailed`** on the pages (each Review tab's paste and Hedge School's
+  import page), with the same values.
+- **A break in the counts.** From this release a part of `load_failed`'s `file` and `link` moves to `engine`.

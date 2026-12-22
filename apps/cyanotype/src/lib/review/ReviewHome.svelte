@@ -13,8 +13,7 @@
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld } from "@abstractclass/import/openReview.ts";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { readPasted } from "#lib/game/paste.ts";
@@ -26,6 +25,7 @@
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { loadReviewFile } from "#lib/game/reviewFile.ts";
   import { loadEngine, settingsFor } from "#lib/analysis/engineSettings.ts";
+  import { manifestToLoad } from "./recordCheck.ts";
   import { deliverExport, reviewExports } from "./reviewExports.ts";
   import { annotatedFromStore } from "./exportText.ts";
   import { SITE_NAME } from "#lib/site.ts";
@@ -108,7 +108,7 @@
     } catch (e) {
       problem = errorText(e);
       pasteHelp = keepHelp(e);
-      trackImportFailed("review", "pasted_record", e instanceof EngineFailed ? "engine" : "rejected"); // design 17
+      trackImportFailed("review", "pasted_record", loadFailure(e, "rejected")); // design 17
       openHeld(e, id => location.assign(`/review#game=${id}`)); // a fault: the tab's memory holds the game
       return;
     } finally {
@@ -139,10 +139,10 @@
     fileProblem = null;
     loadingFile = true;
     fileProblem = await loadReviewTabFile(file, SITE_NAME, fileKind, {
-      open: async text => openAnalysisFile(text, await manifestLoad, networkChoice.ask),
+      open: async text => openAnalysisFile(text, await manifestToLoad(manifestLoad), networkChoice.ask),
       go: goto,
       review: async text => {
-        const { id, file } = await loadReviewFile(text, await manifestLoad);
+        const { id, file } = await loadReviewFile(text, await manifestToLoad(manifestLoad));
         trackLoad("review_file", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },

@@ -15,9 +15,9 @@
   // The game leaves the address at once, then the analytics start. Once the game is kept, the review opens it.
   import { onMount } from "svelte";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
+  import { manifestToLoad } from "#lib/game/check.ts";
   import { importRecord, wayRefusals } from "#lib/game/import.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
@@ -34,7 +34,7 @@
   import { setGamePartner } from "#lib/game/store.ts";
   import { decodeShare, type SharedReview } from "#lib/game/share.ts";
   import { importShare, loadReviewFile } from "#lib/game/reviewFile.ts";
-  import { loadManifest, sameSearch } from "@abstractclass/engine/client.ts";
+  import { sameSearch } from "@abstractclass/engine/client.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
   import { startAnalytics, track } from "#lib/analytics.svelte.ts";
   import { trackImport, trackImportFailed, trackLoad, trackLoadFailed, type ImportFailure,
@@ -102,7 +102,7 @@
    *  `engine`. A game that the tab's memory holds after a fault then opens in the review (openHeld). */
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
     phase = { at: "failed", load: false, problem: errorText(e), help: keepHelp(e) };
-    trackImportFailed("review", source, e instanceof EngineFailed ? "engine" : failure);
+    trackImportFailed("review", source, loadFailure(e, failure));
     openHeld(e);
   }
 
@@ -121,15 +121,15 @@
 
   async function readShared(text: string) {
     try {
-      const s = decodeShare(text), manifest = await loadManifest();
+      const s = decodeShare(text), manifest = await manifestToLoad();
       // Any network the site ships, also one off the menus (engineSettings.ts, shipsNetwork).
-      const network = manifest?.artifacts.find(a => a.kind === "model" && a.sha256.startsWith(s.model))?.id ?? null;
-      const here = { network, sameEngine: !!manifest && sameSearch(manifest, s.module) };
+      const network = manifest.artifacts.find(a => a.kind === "model" && a.sha256.startsWith(s.model))?.id ?? null;
+      const here = { network, sameEngine: sameSearch(manifest, s.module) };
       phase = { at: "share", shared: s, here };
       track("review_share_open", { network_found: !!network, same_engine: here.sameEngine });
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(e), help: null };
-      trackLoadFailed("review_share_link", "link");
+      trackLoadFailed("review_share_link", loadFailure(e, "link"));
     }
   }
 
@@ -153,7 +153,7 @@
     try {
       const { id, file } = await receiveKeptReview(from, save, {
         waiting: sender => { phase = { at: "receiving", sender }; },
-        load: async text => loadReviewFile(text, await loadManifest()),
+        load: async text => loadReviewFile(text, await manifestToLoad()),
         keep: setGamePartner,
       });
       trackLoad("partner_review", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });

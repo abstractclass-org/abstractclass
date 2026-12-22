@@ -1,7 +1,7 @@
 // A check by the engine's rules in a worker of its own, for a page with no engine pool (an import, the Analysis
 // board's Import). Each site's record check runs in it: Hedge School's src/lib/game/check.ts, Cyanotype's and Mistak's
 // src/lib/review/recordCheck.ts.
-import { EngineWorker, loadManifest, type Manifest } from "./client.ts";
+import { EngineWorker, neededManifest, type Manifest } from "./client.ts";
 import type { EngineError } from "./channel.ts";
 import { answered, EngineFailed } from "./startCheck.ts";
 
@@ -24,10 +24,9 @@ export async function inOwnWorker<T>(check: (rules: EngineWorker) => Promise<T>,
 /** A rules worker of its own, started on `given` or on the site's engine files. A worker that does not start ends, and
  *  its failure throws as an EngineFailed with the fault "unstarted" (a site with no engine files too). */
 async function started(given?: Manifest): Promise<EngineWorker> {
+  const manifest = given ?? await neededManifest();
   let rules: EngineWorker | null = null;
   try {
-    const manifest = given ?? await loadManifest();
-    if (!manifest) throw new Error("this site has no engine files");
     rules = new EngineWorker();
     await rules.init(manifest);
     return rules;
