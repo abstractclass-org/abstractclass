@@ -1866,7 +1866,7 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   Fira Code that the pages ship), and `themeTokens.ts` (the colour tokens of a site's style sheets in each theme, read
   in Node by each site's link preview picture, by the hub's board and by the tests that check colours). Each site's
   root layout gives `SiteFrame` what its header holds, its live address and its keys. Each site keeps its own logo,
-  accent and header links. Hedge
+  accent and header links.
   `SupportDialog.svelte`, `SupportButton.svelte`, `support.svelte.ts`, `KofiPrivacy.svelte` and `kofi.ts`: Support Us
   ("Support Us").
   `SiteMenu.svelte`: the site's menu on a narrow screen (design 22), with each site's links, and "Support Us" on a
