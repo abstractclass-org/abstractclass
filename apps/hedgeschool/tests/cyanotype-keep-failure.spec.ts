@@ -7,7 +7,9 @@
 // as it always did (the same event, import_failed or load_failed, once, and no store_refused, which counts refusals
 // alone), then the review opens with the fault's line (expectFaultReview). A value that the browser cannot copy
 // (uncopyableWrites) keeps nothing, not even in the tab: the line as before, no review, and one console error. A
-// refusal sends store_refused (the control).
+// refusal sends store_refused (the control). After the Review tab's paste, a load of the page loses the tab's memory:
+// the page says that this browser has no game, then gives the next step, a paragraph with a link to the Review tab
+// (expectMissingGame).
 // These cases run on check:all's build of Cyanotype, which has a made-up PostHog key (posthog.ts). The review file's
 // cases are in cyanotype-review-file.spec.ts, and the import page's refusals in cyanotype-import.spec.ts. A review that
 // a partner kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page
@@ -47,12 +49,13 @@ async function openImport(page: Page) {
   return review;
 }
 
-/** The review of a game that this browser lacks: the line that says so, `line`, then the next step, a link to the
- *  Review tab, as on Mistak's page. */
-async function expectMissing(page: Page, line: string) {
+/** The review of a game that this browser lacks: the line that says so, `line`, then the next step, a paragraph with
+ *  a link to the Review tab, as on Mistak's page. */
+async function expectMissingGame(page: Page, line: string) {
   await expect(page.getByText(/^This browser has no game/)).toHaveText(line, { timeout: 60_000 });
-  await expect(page.getByText(/^You can paste/)).toHaveText("You can paste a game record in the Review tab.");
-  await expect(page.getByRole("link", { name: "Review tab" })).toHaveAttribute("href", "/review");
+  const next = page.getByText(/^You can paste/);
+  await expect(next).toHaveText("You can paste a game record in the Review tab.");
+  await expect(next.getByRole("link", { name: "Review tab", exact: true })).toHaveAttribute("href", "/review");
 }
 
 /** A shared review's page, once it offers the review. */
@@ -72,7 +75,8 @@ for (const failure of STORE_FAILURES) {
       const id = await expectTabReview(page, failure);
       // A load of the page loses the tab's memory: the review says that this browser has no game, and why
       await page.reload();
-      await expectMissing(page, failure === "blocked" ? missingText(id, failure) : `This browser has no game ${id}.`);
+      await expectMissingGame(page,
+        failure === "blocked" ? missingText(id, failure) : `This browser has no game ${id}.`);
     });
 
     test("a shared review that the browser refuses opens, which this tab alone holds", async ({ page }) => {
@@ -110,7 +114,7 @@ test.describe("a fault of the store", () => {
     await expectReported(page, "import_failed", "rejected");
     // A load of the page loses the tab's memory: the store opened, so the review gives no refusal
     await page.reload();
-    await expectMissing(page, `This browser has no game ${id}.`);
+    await expectMissingGame(page, `This browser has no game ${id}.`);
   });
 
   test("the import page's review of a tool's game: the fault as before, then its review", async ({ page }) => {
