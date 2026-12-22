@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, heldGame, keepHelp, keepThen, markReviewed, setGameSettings, tabOnlyLines,
-         type StoredGame } from "./games.ts";
+import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed, setGameSettings,
+         tabOnlyLines, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -76,6 +76,11 @@ test("a write that fails for another reason than space: keepGame throws why, in 
   await store.deleteGame("w-fault");
   assert.equal(gameTabOnly("w-fault"), null);
   assert.equal(heldGame(new Error("Move 2 is illegal.")), null);
+  // The page opens the held game, and nothing after a failure that holds none
+  const opened: string[] = [];
+  for (const failure of [e, new NotKept("full"), new Error("Move 2 is illegal.")])
+    heldThen(failure, id => opened.push(id));
+  assert.deepEqual(opened, ["w-fault"]);
   // A record that the rules refuse is no store's failure: its page keeps its own next line
   assert.equal(keepHelp(new Error("Move 2 is illegal.")), null);
 });

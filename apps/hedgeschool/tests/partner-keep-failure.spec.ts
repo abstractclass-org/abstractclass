@@ -18,7 +18,9 @@
 // VITE_PARTNER_TEST=1 on the partners' test builds for Cyanotype's and Mistak's cases.
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
+import { keepAll } from "./keep-before.ts";
 import { blockStorage, expectFaultReview, expectTabReview, faultWrites } from "./not-kept.ts";
+import { openKeptReview, servePartner } from "./partner-page.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, LITE, STORED, noReview, testRecord } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -46,13 +48,6 @@ interface Site {
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is on or off. */
   before: (context: BrowserContext, engine: boolean) => Promise<unknown>;
 }
-
-/** Keeps `values` in each page's local storage before the page's code runs. */
-const keepAll = (context: BrowserContext, values: Record<string, object>) => context.addInitScript(entries => {
-  try {
-    for (const [k, v] of entries) localStorage.setItem(k, v);
-  } catch { /* about:blank has no storage */ }
-}, Object.entries(values).map(([k, v]) => [k, JSON.stringify(v)]));
 
 const LOCAL_PARTNER = "http://localhost"; // the partners' test site: Playwright's routes answer it
 
@@ -107,9 +102,7 @@ for (const site of SITES) {
     test.beforeEach(async ({ page, context }) => {
       const skip = (await site.skip?.(page)) ?? "";
       test.skip(!!skip, skip);
-      // The partner's pages
-      await context.route(`${site.partner}/**`, route =>
-        route.fulfill({ contentType: "text/html", body: "<!doctype html><title>The partner's page</title>" }));
+      await servePartner(context, site.partner);
     });
 
     for (const { title, fail, review } of FAILURES) {
@@ -126,22 +119,10 @@ for (const site of SITES) {
              async ({ page, context, baseURL }) => {
           await site.before(context, false);
           await fail(context); // the partner's page opens the review in a new tab
-          await page.goto(`${site.partner}/kept`);
-          const address = at("/review#" + new URLSearchParams({ from: site.partner, save }), baseURL);
-          // The partner's page (Hedge School's design 18): it opens the review with window.open, and sends the review
-          // file when the review asks for it.
-          const [arrival] = await Promise.all([
-            context.waitForEvent("page"),
-            page.evaluate(([file, address, messages]) => {
-              addEventListener("message", event => {
-                if (event.data?.type === `${messages}:ready`) {
-                  (event.source as Window).postMessage({ type: `${messages}:review`, protocol: 1, review: file },
-                                                       event.origin);
-                }
-              });
-              open(address);
-            }, [readFileSync(site.file, "utf8"), address, site.messages] as const),
-          ]);
+          const arrival = await openKeptReview(page, site.partner, {
+            address: at("/review#" + new URLSearchParams({ from: site.partner, save }), baseURL),
+            file: readFileSync(site.file, "utf8"), messages: site.messages,
+          });
           await review(arrival);
           await expectSaveTo(arrival, site);
         });

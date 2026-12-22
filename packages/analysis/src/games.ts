@@ -80,6 +80,13 @@ export class NotKept extends Error {
 /** The id of the game that the tab's memory holds after the error `e` (NotKept's `held`), else null. */
 export const heldGame = (e: unknown): string | null => (e instanceof NotKept ? e.held : null);
 
+/** After the failure `e`, which the page has said and counted: opens the review of the game that the tab's memory holds
+ *  (heldGame), by `open`. Another failure holds no game, and opens nothing. */
+export function heldThen(e: unknown, open: (id: string) => void): void {
+  const held = heldGame(e);
+  if (held) open(held);
+}
+
 /** The line that helps after the error `e`, when it is a NotKept error, else null (the record was refused, or another
  *  step failed): the page then shows its own next line. */
 export const keepHelp = (e: unknown): string | null => (e instanceof NotKept ? NOT_KEPT[e.storeFailure].help : null);

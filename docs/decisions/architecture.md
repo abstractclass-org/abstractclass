@@ -573,3 +573,12 @@ public repository and the history rewrites.
 - **Checked:** a unit case of `receiveKeptReview` with a fault (fails on dev's code), and
   `tests/partner-keep-failure.spec.ts`. Hedge School's cases run in the suite. Cyanotype and Mistak have no partner
   site, so their cases are in the file only on their partners' test builds (`VITE_PARTNER_TEST=1`).
+
+### One step opens the game that the tab holds (2026-12-23)
+
+- **What:** `heldThen(e, open)` in `packages/analysis/src/games.ts`, beside `heldGame`, opens the review of the game
+  that the tab's memory holds after a fault. It has no default for `open`. `packages/analysis/src/files.ts` (a review
+  file loaded in the Review tab) uses it in place of its own pair, and `openHeld` in `packages/import/src/openReview.ts`
+  is now a wrapper of it that keeps its name and its default, `openReview`. No page changes.
+- **Tests:** the specs of a game that the browser does not keep share one partner page (`tests/partner-page.ts`), and
+  `keepBefore` and `keepAll` share one init script (`tests/keep-before.ts`).

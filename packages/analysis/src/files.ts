@@ -10,7 +10,7 @@
 import { atShape, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
-import { heldGame, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
+import { heldThen, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere, dbPutMany } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
@@ -123,8 +123,7 @@ export async function loadReviewTabFile(file: Blob, site: string, kind: (text: s
     return null;
   } catch (e) {
     steps.failed(analysis ? "analysis_file" : "review_file", loadFailure(e));
-    const held = heldGame(e);
-    if (held) steps.held(held);
+    heldThen(e, steps.held);
     return { text: `${site} could not load this file: ${errorText(e)}`, help: keepHelp(e) };
   }
 }
