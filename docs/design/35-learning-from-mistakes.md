@@ -1,7 +1,7 @@
 # Learning from mistakes
 
-**Status:** proposed, not built. Six points are open ("Open questions"). The text gives the recommended answer to each
-one and marks it as open.
+**Status:** accepted for the build, not built. **Decided:** 2026-12-23, in its recommended form, while the owner was
+away. The owner has not read the six answers yet ("Questions for the owner's review"). An answer can still change.
 
 ## Context
 
@@ -105,7 +105,7 @@ the number of moments is the Report's count of Mistakes and Blunders, less the t
 
 - **A turn with a pass is no moment.** The player's clock ran out, so the player did not choose the turn.
 - **No limit on the number.** The old limit of 8 had no source. The player can leave at any time.
-- **The order is the game's,** as on Lichess, with the opening's mistakes too (**open,** question 6).
+- **The order is the game's,** as on Lichess, with the opening's mistakes too (question 6).
 - **The mode opens when the label stage is done,** the searches that give every turn its quality label. Until then a
   quality label can change, and the review's searches hold the workers. The list of moments is fixed when the mode
   opens.
@@ -122,7 +122,7 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
   so has the last turn of a whole game (120 edges). The card never asks for a second edge there.
 - **Two turns are the same turn** when they give the same position and the same score. In Enclosure, the same two edges
   in the other order are the same turn. Blueprints needs a rule of its own (item 7).
-- **Open (question 3):** a turn whose first edge was good could start at its second edge.
+- **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text
 
@@ -160,7 +160,7 @@ are examples.
 
 | State | Text | Buttons |
 |---|---|---|
-| In the Report | "Learn from Blue's mistakes (6)", "Learn from Red's mistakes (4)" (**open,** question 1) | |
+| In the Report | "Learn from Blue's mistakes (6)", "Learn from Red's mistakes (4)" (question 1) | |
 | In the Report, before the labels are done | "Ready when the review is done" | |
 | Title | "Blue's mistakes", "2 / 6" | Close |
 | Find | "Blue played 7. G10-J13 H13-L14. Find a better turn for Blue." | Hint, Show the solution, Skip |
@@ -190,7 +190,7 @@ are examples.
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
 
-**The hints come one at a time (open, question 4):**
+**The hints come one at a time (question 4):**
 
 1. **The area map of the game's turn,** in the style After vs before ([design 30](30-area-maps.md)): where the forecast
    fell for the player. It shows what is at stake, and not the answer. The forecast before the turn is about the
@@ -221,7 +221,7 @@ win chance." The stored review has all of this, so it costs no search. On Cyanot
 such a line.
 
 **After a refused turn,** the board goes back to the moment's start. "Show the enemy's answer" draws the refused turn
-and the enemy's next turn from the engine's line, as a variation's preview does (**open,** question 5). The result of
+and the enemy's next turn from the engine's line, as a variation's preview does (question 5). The result of
 the try's search holds that line, so it costs no search.
 
 ### 4. The verdict
@@ -230,7 +230,7 @@ the try's search holds that line, so it costs no search.
 own function (`judgeTurn`, or `judgeMove` for an edge). So the turn loses at most 0.05 of win chance, or it is the
 engine's best turn.
 
-- **0.05, not Lichess's 0.04 (open, question 2).** Lichess's number has no measured source. On Lichess it is just under
+- **0.05, not Lichess's 0.04 (question 2).** Lichess's number has no measured source. On Lichess it is just under
   the loss where an Inaccuracy starts (0.05). Here an Inaccuracy starts at more than 0.05. With 0.04, the page would
   refuse a turn that loses 0.045 and show the label Good on it.
 - **The margin against the search's error.** The loss of the engine's own best turn should be 0, so what it measures is
@@ -263,7 +263,7 @@ result at two looks:
 A search that reaches the review's depth in the first 10 seconds, or that ends, gives the verdict at once. The position
 before the mistake has the review's depth too, so the two searches are then equal.
 
-- **A refusal waits longer than an acceptance (open, question 2),** because a wrong refusal costs the player more than a
+- **A refusal waits longer than an acceptance (question 2),** because a wrong refusal costs the player more than a
   wait does. The player drops a right turn and learns something false.
 - **Two looks, and not one at each new result.** With many looks, a bad turn passes as soon as one result is too high by
   chance.
@@ -393,7 +393,7 @@ its stored review counts for nothing in this document.
 - **Before the buttons show,** the loss of the engine's own best moves is measured on Tak at the review's depth, as the
   table in item 4 has it for the two other games.
 - **The unit is one move.** Each turn of Tak is one move, so there is no first move that waits for a second, and
-  "Review by" does not show. Open question 3 does not concern Mistak.
+  "Review by" does not show. Question 3 does not concern Mistak.
 - **The words:** "move" for "turn" and "edge", and White and Black for the players: "White played 8. c3-. Find a better
   move for White."
 - **A placement is final while a moment is open,** as in Practice. On the review's board, a click on an empty square
@@ -516,9 +516,10 @@ No engine search ran for this design. The counts come from the stored results an
   player loses the game's context. The build changes that line of design 06.
 - **A page of its own:** the board, the tree, the engine and the move list would be there twice.
 
-## Open questions
+## Questions for the owner's review
 
-Each question gives its choices. The document is written for the recommended ones.
+Each question gives its choices. The document is written for the recommended ones, and the build follows them until the
+owner says otherwise.
 
 1. **How does a player start, and with whose mistakes?** The site has no accounts, so it does not know which side is the
    visitor's. Lichess takes the side at the bottom of the board.
@@ -567,9 +568,9 @@ Each question gives its choices. The document is written for the recommended one
      jumps back in the game.
    - Recommended: a.
 
-Item 10 lists every departure from Lichess. The ones with no question here need a yes too: the engine stays off when
-the player set it off, the mode opens only when every turn has its quality label, and a missed road on Mistak is no
-mistake of its own in the first version.
+Item 10 lists every departure from Lichess. The ones with no question here are for the owner's review too: the engine
+stays off when the player set it off, the mode opens only when every turn has its quality label, and a missed road on
+Mistak is no mistake of its own in the first version.
 
 ## Consequences
 
