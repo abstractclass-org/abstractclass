@@ -18,7 +18,7 @@ import { keepBefore } from "./keep-before.ts";
 import { blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, faultWrites }
   from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
-import { practiceNetwork } from "./practice-bot.ts";
+import { practiceBot } from "./practice-bot.ts";
 import { expectEndNotRefused, practiceStore, siteDeletes, siteStore } from "./practice-store.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../src/lib/keys.ts";
@@ -91,7 +91,7 @@ test.describe("the games stored on the site", () => {
   /** Opens Practice, takes the visitor's `answer` on the banner (none: the Decline that beforeEach keeps), plays as Red
    *  until the player's turn, and resigns. Gives the bot's network and its first move, as the browser kept it. */
   async function playAndResign(page: Page, answer?: "Accept" | "Decline") {
-    const network = await practiceNetwork(page, test.info().project.use.baseURL!);
+    const { network } = await practiceBot(page, test.info().project.use.baseURL!);
     await keepBefore(page, ENGINE_KEY, { on: false });
     await keepBefore(page, PRACTICE_CHOICES_KEY, { bot: { network, visits: 1, variety: "low" }, side: "red", name: "" });
     await page.goto("/practice");
@@ -159,16 +159,15 @@ test.describe("the games stored on the site", () => {
   });
 
   test("the Privacy page deletes the games sent with the browser's number, and forgets the number", async ({ page }) => {
-    const number = "3f2e1d0c-9b8a-4765-8432-10fedcba9876";
     await keepBefore(page, CONSENT_KEY, { games: "granted" });
-    await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [BROWSER_NUMBER_KEY, number]);
+    await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [BROWSER_NUMBER_KEY, NUMBER]);
     const deletes = await siteDeletes(page, 3);
     await page.goto("/privacy");
     await expect(page.getByRole("heading", { name: "Your games against HedgeFund" })).toBeVisible();
     await page.getByRole("button", { name: "Delete my practice games" }).click({ timeout: 30_000 });
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Deleted 3 games." })).toBeVisible();
-    expect(deletes).toEqual([{ browser: number }]);
+    expect(deletes).toEqual([{ browser: NUMBER }]);
     expect(await store.number(page)).toBeNull();
     await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
   });

@@ -14,7 +14,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { practiceNetwork } from "./practice-bot.ts";
+import { practiceBot } from "./practice-bot.ts";
 import { NOT_KEPT, STORE_FAILURES, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, expectWorkersEnd,
          failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
@@ -54,7 +54,7 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
                                                                              body: "{}" }));
         await declineGames(page.context());
         await keepBefore(page, CONSENT_KEY, { games: "denied" });
-        const network = await practiceNetwork(page, base());
+        const { network } = await practiceBot(page, base());
         await keepBefore(page, engineKey, { on: true, visits: SMALLEST, review: "custom", customReview: SMALLEST,
                                             gpu: "off", workers: 1 });
         await keepBefore(page, choicesKey, { bot: { network, visits: 1, variety: "low" }, side: "red", name: "" });
@@ -112,7 +112,7 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
                                                                       body: "{}" }));
         await declineGames(context);
         await keepBefore(page, CONSENT_KEY, { games: "denied" });
-        const network = await practiceNetwork(page, base());
+        const { network } = await practiceBot(page, base());
         await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off", workers: 1 });
         await keepBefore(page, choicesKey, { bot: { network, visits: 1, variety: "low" }, side: "red", name: "" });
         await faultWrites(page);

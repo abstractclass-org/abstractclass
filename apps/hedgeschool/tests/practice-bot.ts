@@ -3,14 +3,14 @@
 // the helper is here.
 import { test, type Page } from "./page-log.ts";
 
-/** The first network in the manifest of the site at `base`. The case skips when the site has no practice bot, and
- *  fails in CI. */
-export async function practiceNetwork(page: Page, base: string): Promise<string> {
+/** The practice library's address and the first network in the manifest of the site at `base`. The case skips when
+ *  the site has no practice bot, and fails in CI. */
+export async function practiceBot(page: Page, base: string): Promise<{ library: string; network: string }> {
   const manifest = await page.request.get(new URL("/engine/manifest.json", base).href).then(r => r.json()).catch(() => null);
-  const artifacts = (manifest?.artifacts ?? []) as { kind: string; id: string }[];
-  const bot = artifacts.some(a => a.kind === "practice-library"), model = artifacts.find(a => a.kind === "model");
+  const artifacts = (manifest?.artifacts ?? []) as { kind: string; url: string; id: string }[];
+  const library = artifacts.find(a => a.kind === "practice-library"), model = artifacts.find(a => a.kind === "model");
   const why = "the preview has no practice bot: run `npm run engine` in the site's folder before its build";
-  if ((!bot || !model) && process.env.CI) throw new Error(why);
-  test.skip(!bot || !model, why);
-  return model!.id;
+  if ((!library || !model) && process.env.CI) throw new Error(why);
+  test.skip(!library || !model, why);
+  return { library: new URL(library!.url, base).href, network: model!.id };
 }

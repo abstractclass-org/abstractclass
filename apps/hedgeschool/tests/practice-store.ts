@@ -4,16 +4,15 @@
 // Cyanotype's and Hedge School's Practice cases use it (mistak-practice.spec.ts, cyanotype-practice.spec.ts and
 // practice-games.spec.ts, "the games stored on the site").
 //
-// Another site calls practiceStore once with its own parts, and uses the functions that it gives in its cases. Hedge
-// School's parts are its consent banner's title (src/routes/+layout.svelte) and its keys (src/lib/keys.ts):
-//   const store = practiceStore({ consent: "Help the school get better", consentKey: CONSENT_KEY,
-//                                 numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY });
+// Each site's spec calls practiceStore once with the site's own parts, and uses the functions that it gives in its
+// cases. Each of the three specs above holds such a call. The parts:
 // - consent: the name of the region that asks for the games' link: the title of the site's consent banner
 //   (packages/site's ConsentBanner, at the window's lower left on each page). The region has the buttons Accept and
 //   Decline. Mistak's specs call it the card.
 // - consentKey: the local storage key of the visitor's choice (the site's analytics: { games: "granted" }).
 // - numberKey: the key of the browser's number, which goes with each game after Accept.
-// - outboxKey: the key of the games that wait to go to the site (the site's src/lib/practice/send.ts).
+// - outboxKey: the key of the games that wait to go to the site (the key that the site's src/lib/practice/send.ts
+//   gives to practiceSender).
 // siteStore, siteDeletes and expectEndNotRefused take no part of a site. A case that answers the consent control
 // itself has the tag @consent: each spec's beforeEach keeps the Decline before the page loads for the other cases.
 import { expect, type Page } from "./page-log.ts";
