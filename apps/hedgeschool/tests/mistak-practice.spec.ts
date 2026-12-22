@@ -411,6 +411,8 @@ test("a fault of the store: the card after New game says it, the next game's rev
   await end(page, "Resign");
   await page.getByRole("link", { name: "Review the game" }).click();
   await expectFaultReview(page);
+  // The next game's review, of its two moves: the game before has four. The engine's line has no data-path
+  await expect(page.locator(".movelist .mv[data-path]")).toHaveCount(2, { timeout: 60_000 });
   // The page names the review's depth: the setting is in use
   await expect(page.getByText(`Review done: ${SMALLEST} visits a move.`)).toBeVisible({ timeout: 120_000 });
   // Abort, after a load of the page, so that the tab holds no game: the game kept before the load is on the board again
