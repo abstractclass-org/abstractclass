@@ -10,8 +10,8 @@ import { BAD_LABELS, type Label } from "./labels.ts";
 import { isSameTurn, judgeTurn, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
          type Unit } from "./model.ts";
 
-/** The quality labels that make a turn a moment. */
-const MOMENT_LABELS: readonly (Label | null)[] = ["mistake", "blunder"];
+/** The quality labels that make a turn a moment. The sites' pages "How a review works" give them. */
+export const MOMENT_LABELS: readonly Label[] = ["mistake", "blunder"];
 
 /** A moment: a turn of the side reviewed that the player tries again, or an edge where the review judges by edge
  *  (`unit`). It leads from position `start` to position `end`, and a try starts at `start`. */

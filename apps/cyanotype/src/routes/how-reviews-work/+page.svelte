@@ -7,10 +7,12 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Accuracy from "@abstractclass/review/howReviews/Accuracy.svelte";
   import HardPositions from "@abstractclass/review/howReviews/HardPositions.svelte";
+  import LearnMistakes from "@abstractclass/review/howReviews/LearnMistakes.svelte";
   import QualityLabels from "@abstractclass/review/howReviews/QualityLabels.svelte";
   import Meter from "@abstractclass/review/howReviews/Meter.svelte";
   import Searches from "@abstractclass/review/howReviews/Searches.svelte";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
+  import { blueprintsView } from "#lib/review/blueprintsView.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
 </script>
 
@@ -55,6 +57,8 @@
     place. Two moves that give one position count once. The meter below counts the moves in the same way.</p>
 
   <Meter moves="moves" />
+
+  <LearnMistakes view={blueprintsView} />
 
   <h2>Where the rules come from</h2>
   <p>{SITE_NAME} follows tools that players already trust, and names each change it makes for Blueprints:</p>

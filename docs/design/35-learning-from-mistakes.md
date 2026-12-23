@@ -742,7 +742,8 @@ mistake of its own in the first version.
   which shows the engine's values.
 - An accepted turn can get another label later, when a deeper search reaches its position.
 - A refused turn whose search reached its depth leaves a result in the store, as large as one of the review's own.
-- The page "How a review works" gets a section on the mode, and designs 06, 17 and 30 change with the build.
+- The page "How a review works" has a section on the mode, on each site whose view does not set `noLearn`. Designs 06,
+  17 and 30 change with the build.
 
 ## Where it is
 
@@ -765,11 +766,13 @@ Built, with the card on Hedge School's review:
   (`analysisView`), the questions to the mode where the page shows the engine's choices (`choices`, `openBook`), whether
   a mistake has its map (`mapHint`), the hint's map in the place of the player's own (`learnMap`, `mapChoice`), and the
   card's line as a preview (`learnLine`).
+- `packages/review/src/howReviews/LearnMistakes.svelte`: the section "Learn from mistakes" of the page "How a review
+  works". It reads the site's view, so `noLearn` keeps it off the page, and its words and hints are the view's.
 - `packages/review/src/game.ts`: `noLearn`, `startOf`, and the board's `ghost` and `ring`
   (`apps/hedgeschool/src/lib/board/Board.svelte`). Enclosure's `startOf` is `startPoint` in
   `apps/hedgeschool/src/lib/review/enclosure.ts`.
-- The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, the counts in `tests/analytics.spec.ts`,
-  and "layout of learning from mistakes" in `tests/layout.spec.ts`.
+- The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, `tests/how-reviews-work.spec.ts`, the counts in
+  `tests/analytics.spec.ts`, and "layout of learning from mistakes" in `tests/layout.spec.ts`.
 
 Not built: the parts of Cyanotype and Mistak (items 7 and 8). Their review pages already send the counts, once their
 mode opens.

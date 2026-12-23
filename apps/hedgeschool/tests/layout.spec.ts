@@ -256,7 +256,7 @@ const headerSays = (line: Locator, loads: boolean): OwnRules => async () => {
 const reviewedGame = (page: Page, file: ReviewFileInput = FIXTURE) => openReviewFile(page, file, { ready: false });
 
 for (const path of ["/", "/about", "/privacy", "/notices", "/notation", "/developers", "/tools", "/editor", "/analysis",
-                    "/practice"]) {
+                    "/practice", "/how-reviews-work"]) {
   test(`layout of ${path}`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

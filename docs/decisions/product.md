@@ -15835,3 +15835,20 @@ abscls-8tl1.105, the parts of the image of a line that the sites still repeated.
 - **Not taken:** one written `$derived` for the size of Cyanotype's board, in place of the measured size beside the
   image's (`Board.svelte`). The page's measure would write over the image's own size. Design 33 ("The image of a line",
   item 4) takes that size from the image alone, so that no layout of the page can change what the image draws.
+
+### "How a review works" explains learning from mistakes (2026-12-24)
+
+abscls-7e9.7. The page has the section "Learn from mistakes" on Hedge School
+([design 35](../design/35-learning-from-mistakes.md)): what a mistake is, the hints, when the page accepts a turn, why a
+refusal takes longer, and that the engine can be wrong.
+
+- **The section is shared** (`packages/review/src/howReviews/LearnMistakes.svelte`), and each site's page gives it the
+  site's view. Its numbers come from the code of the verdict.
+- **The view's `noLearn` is the one switch.** It keeps the mode's buttons out of the Report and the section off the
+  page. So the ticket that takes it away on Cyanotype or Mistak turns both on. For this, each site's page loads the
+  module of its view, also while the switch is set.
+- **The hints follow the view:** the area map where the view has one (`map`), and the ring where it has `startOf`. The
+  hints in words of design 35, items 7 and 8, need their own sentence with their tickets.
+- **The section says "mistake", not "moment",** because the card and its buttons do.
+- **Tests:** `LearnMistakes.test.ts` has both states of the switch, and `tests/how-reviews-work.spec.ts` the page of
+  each site. The layout sweep now has Hedge School's page too.

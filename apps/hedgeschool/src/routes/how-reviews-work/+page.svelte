@@ -5,10 +5,12 @@
   // change there changes this page.
   import { PROSE } from "@abstractclass/site/prose.ts";
   import { SITE_NAME } from "#lib/edition.ts";
+  import { enclosureView } from "#lib/review/enclosureView.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Accuracy from "@abstractclass/review/howReviews/Accuracy.svelte";
   import HardPositions from "@abstractclass/review/howReviews/HardPositions.svelte";
+  import LearnMistakes from "@abstractclass/review/howReviews/LearnMistakes.svelte";
   import QualityLabels from "@abstractclass/review/howReviews/QualityLabels.svelte";
   import Meter from "@abstractclass/review/howReviews/Meter.svelte";
   import Searches from "@abstractclass/review/howReviews/Searches.svelte";
@@ -41,6 +43,8 @@
   <HardPositions moves="edges" />
 
   <Meter moves="edges" />
+
+  <LearnMistakes view={enclosureView} />
 
   <h2>Where the rules come from</h2>
   <p>{SITE_NAME} follows tools that players already trust, and names each change it makes for Enclosure:</p>
