@@ -610,12 +610,38 @@ public repository and the history rewrites.
 - **`deploy.yml` and `docs.yml`** have no such key. `deploy.yml` uses only the npm cache of `actions/setup-node`, whose
   post step reads the key that its first step kept. `docs.yml` uses no cache.
 
-### The Linux parts of the Tests workflow may take 110 minutes (2026-12-24)
+### The browser tests on Linux run in three parts (2026-12-24)
 
-- **What:** the limit of the job `test` in `tests.yml` goes from 75 to 110 minutes (abscls-ojx87).
-- **Why:** in the 20 newest green runs on 2026-12-24, `test (other)` took up to 67.2 minutes, and half of them over 53.
-  In the 54 runs up to 2026-12-11 half took under 38: each merge adds cases. A job that reaches its limit ends as
-  cancelled, with no failed case, and the merge then waits for another run.
-- **The other jobs keep their limits.** In the same runs `test (layout)` took up to 42.7 minutes, `test-windows (other)`
-  up to 48.0 of 60, `test-windows (layout)` up to 41.0 of 60 and `test-webkit` up to 16.1 of 45.
-- **It is no cure:** `other` on Linux is to become two parts of about the same time, and the limit then comes down.
+- **What:** the job `test` of `tests.yml` has the parts `layout`, `long` and `other`, as `test-windows` has
+  (abscls-ojx87). One list, `LONG_SPECS`, serves both systems: the ten spec files that take the most time after the
+  layout test, and `mistak-live-review`.
+- **Why:** each merge adds cases. In 12 green runs of 2026-12-23, `test (other)` took 46.5 to 66.9 minutes, and no other
+  job over 48.0. A job that reaches its limit ends as cancelled, with no failed case, and the merge waits for another
+  run.
+- **The files' times,** from the logs of five of these runs. The minutes of browser tests in `long` and `other`, with
+  the new list:
+
+  | Run | 51425671334 | 51422823061 | 51422280010 | 51414604057 | 51412480036 |
+  | --- | --- | --- | --- | --- | --- |
+  | Linux | 31.4, 30.4 | 29.9, 31.7 | 20.7, 24.9 | 29.2, 29.8 | 24.1, 25.7 |
+  | Windows | 25.2, 35.8 | 27.1, 28.8 | 32.8, 33.2 | 32.5, 32.7 | 29.2, 32.9 |
+
+  In the first Windows run, `other` holds a case of 10 minutes that a socket fault failed.
+- **A file's time moves with the runner.** On Linux the same file took up to 2.1 times as long in one run as in another
+  (`network-failure`, 1.2 and 2.6 minutes), because a slow runner slows most files together. As a share of its run's
+  time, a file moved by a factor of 1.14 to 1.38, and `network-failure` by 1.62.
+- **The seventh job:** GitHub runs 20 jobs at a time for the whole organization. A simulation drew the job times of the
+  12 runs, without the jobs of Deploy and Documents. The minutes from a run's start to its last job's end, as the
+  median:
+
+  | Runs at the same time | Six jobs: mean, slowest run | Seven jobs: mean, slowest run |
+  | --- | --- | --- |
+  | 1 | 54, 54 | 40, 40 |
+  | 3 | 55, 63 | 40, 41 |
+  | 4, each 10 minutes after the last | 55, 66 | 41, 43 |
+  | 4, in the same minute | 56, 66 | 47, 68 |
+
+  So the seventh job makes a run about 14 minutes shorter. It costs 2 minutes, for the last of four runs, only when
+  the four start together.
+- **The limits:** 75 minutes for each part on Linux and on Windows. The longest part is now `layout`, with up to 42.7
+  minutes on Linux and 41.0 on Windows. The comments in `tests.yml` give the reasons.

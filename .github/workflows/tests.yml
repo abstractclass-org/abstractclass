@@ -1,6 +1,6 @@
 # The site's tests on each push to dev (docs/hosting.md, "Deploy, check and roll back"): the type check, the unit tests,
 # and the browser tests in Chromium (the spec files in tests/, such as the layout sweep and the practice games' consent
-# across tabs), on Linux in two parts and on Windows in three. Beside them, the load notice's cases in WebKit on Linux.
+# across tabs), on Linux and on Windows, in three parts each. Beside them, the load notice's cases in WebKit on Linux.
 # On a production build with the practice games' storage on, so that the consent banner shows on every page, and the
 # practice games' test runs. On Windows, a case that the runner's socket fault failed (net::ERR_NO_BUFFER_SPACE) gets
 # one rerun in the same job (scripts/fault-rerun.mjs, the comment of the job test-windows). Each job also serves
@@ -11,9 +11,10 @@
 # runs the check and the unit tests again before each upload, in a group of its own, so deploys stay in order. The sweep
 # in Edge stays an option before a release. The repository is public, so the standard runners cost no minutes. Runs for
 # older commits still use runner time and count toward the limit of concurrent jobs: 20 on the free plan for all
-# repositories of the organization, Windows jobs included. A run has six jobs, so three runs at the same time take 18.
-# With a push's jobs of deploy.yml and docs.yml beside them, up to three jobs wait for the first of the short ones to
-# end (test-webkit takes about 2 minutes).
+# repositories of the organization, Windows jobs included. A run has seven jobs, so two runs at the same time take 14.
+# Of three runs, one job waits for the first test-webkit to end (about 3 minutes). Of four that start in the same
+# minute, eight jobs wait, some for half an hour (docs/decisions/architecture.md, "The browser tests on Linux run in
+# three parts").
 name: Tests
 
 on:
@@ -28,6 +29,13 @@ concurrency:
 permissions:
   contents: read
 
+# The spec files of the part "long", on Linux and on Windows: the ten that take the most time after the sweep, and
+# Mistak's live review. They take about half of the time of all files but the sweep. Each other file, a new or renamed
+# one too, goes into the part "other". When the times of "long" and "other" drift apart, move a file into or out of the
+# list. scripts/test-parts.test.mjs checks that the parts take each file once.
+env:
+  LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race
+
 # The site's folder (design 26). npm ci runs at the root, with the workspace's one lockfile. The actions' paths (the
 # caches, the failures' screenshots) start at the root.
 defaults:
@@ -35,41 +43,32 @@ defaults:
     working-directory: apps/hedgeschool
 
 jobs:
-  # The browser tests on Linux run in two parts at the same time, each on its own runner with its own previews: the
-  # layout sweep (tests/layout.spec.ts) in one, every other spec file in the other. The sweep takes about half of the
-  # browser tests' time (a median of 31 of 66 minutes in 23 runs). Playwright's --shard does not fit: it divides by the
-  # count of tests and keeps each file whole, so on each file's times it gave parts of about 12 and 28 minutes. Each
-  # part runs check:all (about 3 minutes) and builds its own site, as the one job did.
+  # The browser tests on Linux run in three parts at the same time, each on its own runner with its own previews:
+  # "layout" is the layout sweep (tests/layout.spec.ts), "long" the files of LONG_SPECS, and "other" every other file.
+  # Playwright's --shard does not fit: it divides by the count of tests and keeps each file whole, so on each file's
+  # times it gave parts of about 12 and 28 minutes. Each part runs check:all (about 3 minutes) and builds its own site.
   #
-  # One regular expression divides the cases: the part "layout" runs the cases that it matches (--grep), and "other"
-  # the rest (--grep-invert), so each case runs in one part. Playwright tests it against the case's project, file name
-  # (from tests/), describe titles and title, joined by spaces. With its spaces it matches the file layout.spec.ts and
-  # not a file such as review-layout.spec.ts, so a new spec file goes into the part "other". A file filter in one part
-  # and --grep-invert in the other could lose a case that neither selects.
+  # A regular expression chooses a part's cases: --grep runs those that it matches, --grep-invert the rest, and "other"
+  # inverts the expressions of the two other parts, so each case runs in one part. Playwright tests it against the
+  # case's project, file name (from tests/), describe titles and title, joined by spaces. With its spaces it matches the
+  # file layout.spec.ts and not a file such as review-layout.spec.ts. A file filter in one part and --grep-invert in
+  # another could lose a case that neither selects.
   #
-  # The time limit of 110, for now (abscls-ojx87). In the 20 newest green runs on 2026-12-24 the part "other" took up to
-  # 67.2 minutes (half of them over 53), and "layout" up to 42.7. A job cut at the old limit of 75 would be red with no
-  # failed case. The part "other" is to become two parts, and the limit then comes down.
-  # Why 75 before: in the 54 runs of Tests up to 2026-12-11, the part "other" took 27.5 to 54.3 minutes (half
-  # of them under 38), and "layout" 25.9 to 37.6. The slowest "other" (run 48819278640): 40.2 minutes of browser tests,
-  # 10.2 for the install of Chromium's system packages (usually about 1) and 3.5 for check:all. Its two live reviews
-  # (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts) take 2 to 3 minutes each and stop at 12, so one
-  # that stops there adds about 9: such a run takes about 64 minutes, and the limit leaves 11 over it. A job that
-  # reaches its limit ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The WebKit
-  # cases (the load notice's and engine-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install of
-  # WebKit's system packages cannot stop the Chromium tests.
+  # The time limit of 75. In 12 green runs of 2026-12-23, "layout" took up to 42.7 minutes. By the files' times in five
+  # of them, "long" and "other" take 21 to 32 minutes of tests each, and up to 9 more for the other steps (a slow
+  # install of Chromium's system packages): about 41. The two live reviews (cyanotype-live-review.spec.ts and
+  # mistak-live-review.spec.ts), both in "long", take 1 to 3 minutes each and stop at 12, so one that stops there adds
+  # about 11: about 52. A job that reaches its limit ends as cancelled, without the failures' screenshots, and CI's run
+  # decides a merge. The WebKit cases (the load notice's and engine-leave.spec.ts) run in the job test-webkit
+  # (abscls-xu4u), so a slow install of WebKit's system packages cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: layout
-            grep: --grep
-          - part: other
-            grep: --grep-invert
+        part: [layout, long, other]
     steps:
       # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs).
       # continue-on-error, here and on setup-node, forgives a failure of the action's post step after the job's browser
@@ -164,7 +163,12 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4174/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
-          npx playwright test --project=chromium ${{ matrix.grep }} ' layout\.spec\.ts '
+          case "${{ matrix.part }}" in
+            layout) part=(--grep " layout[.]spec[.]ts ") ;;
+            long) part=(--grep " ($LONG_SPECS)[.]spec[.]ts ") ;;
+            other) part=(--grep-invert " (layout|$LONG_SPECS)[.]spec[.]ts ") ;;
+          esac
+          npx playwright test --project=chromium "${part[@]}"
 
       # The failures' screenshots and the page's state, for a week.
       - if: failure()
@@ -260,24 +264,19 @@ jobs:
   # and the scroll bars. In Playwright's own Chromium, as on Linux, not in the runner's Edge, whose version changes with
   # the runner's image.
   #
-  # Three parts: "layout" is the sweep, "long" the files of LONG_SPECS, and "other" every other file, as on Linux.
-  # "long" and "other" as one part took 37.7 to 45.7 minutes in three runs, once longer than each job on Linux. Their
-  # tests take 18 to 22 minutes each. "long" and "other" read the one list LONG_SPECS, so each case runs in one part,
-  # and a new or renamed spec file goes into "other". When their times drift apart, move a file into or out of the list.
+  # The three parts of the job test, by the same list LONG_SPECS.
   #
-  # The limit of 60: "layout", the longest part, usually takes 32 to 36 minutes. On a slow runner it took 44.4 (the
-  # sweep 40.9, and one rerun of 1.3 for a socket fault). With the largest rerun (MAX_RERUN in scripts/fault-rerun.mjs)
-  # such a run takes up to about 52.
+  # The limit of 75: "layout", the longest part, took up to 41.0 minutes in 12 green runs of 2026-12-23, and 44.4 once
+  # on a slow runner, when the sweep had fewer cases. The largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up
+  # to about 9. "long" and "other" take 25 to 36 minutes of tests each, and about 2 for the other steps.
   test-windows:
     name: test-windows (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         part: [layout, long, other]
-    env:
-      LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns
     steps:
       # continue-on-error, here and on setup-node: only after the browser tests passed (see the job test's checkout).
       - uses: actions/checkout@v7
@@ -347,7 +346,7 @@ jobs:
       # and its summary goes into the job's summary. It reruns the cases, not the spec file: the sweep is one file,
       # which takes nearly all of its job's time (the script's MAX_RERUN gives a rerun's time). The Linux parts take no
       # rerun: no run there showed the fault, which is a Windows socket error. A step there would be code that never
-      # runs, beside the part "other", the longest job of the run (the time comment above).
+      # runs.
       - name: The browser tests, in Chromium on Windows
         id: browser
         shell: bash
