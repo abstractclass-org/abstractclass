@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shipsGpu, type Lock } from "./engineLock.ts";
 
-// The Notices page's section on ONNX Runtime Web (NoticesPage.svelte) shows for a lock with a GPU module: on the sites'
-// own locks, Hedge School's and Cyanotype's have one, and Mistak's has the CPU module alone.
+// The engine step stores ONNX Runtime Web's files (fetch-engine.mjs), and the Notices page names it
+// (@abstractclass/site/NoticesPage.svelte), for a lock with a GPU module: of the sites' own locks, Hedge School's and
+// Cyanotype's have one, and Mistak's has the CPU module alone.
 const lock = (site: string): Lock =>
   JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "apps", site, "engine.lock.json"), "utf8"));
 

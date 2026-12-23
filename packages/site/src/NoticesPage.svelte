@@ -4,7 +4,8 @@
   // ONNX Runtime Web and the font Fira Code), and the icon. A site that ships sounds gives their items (`sounds`), and
   // the last section's title names them. Each site puts its own footer after the page. A site that ships no engine
   // gives no lock: its page has no engine's section. The section on the engine on the GPU shows for a lock with a GPU
-  // module (engineLock.ts, shipsGpu), whose library comes with that module: Mistak's lock has the CPU module alone.
+  // module (@abstractclass/engine/engineLock.ts, shipsGpu), whose library comes with that module: Mistak's lock has the
+  // CPU module alone.
   //
   // The engine release's terms (its LICENSE.txt: the engine's own code and the networks) and its notices (its
   // NOTICES.txt: the works compiled into the modules, with their licences' full texts) are shipped beside the modules,
@@ -17,7 +18,7 @@
   import PageMeta from "./PageMeta.svelte";
   import LibraryNotices from "./LibraryNotices.svelte";
   import { PROSE } from "./prose.ts";
-  import { shipsGpu, type Lock } from "./engineLock.ts";
+  import { shipsGpu, type Lock } from "@abstractclass/engine/engineLock.ts";
 
   let { site, copyright, engine, lock, draws = false, sounds, libraries }: {
     /** The site's name. */

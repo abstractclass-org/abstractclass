@@ -657,12 +657,13 @@ edit in the same commit), so their changes still apply.
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
   and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). It runs in Node. It reads the
   engine's files with the engine package's `artifacts.ts`. It takes a failed request's reason from that package's
-  `fetchReason` (`errors.ts`), as the engine step (`fetch-engine.mjs`) does. It is the one file of the site package that
-  imports the engine package, and no page imports it. So the site package depends on the engine package, and the frame's
-  code in the browser still has none of the engine. `releaseLock.ts`, which only `release-check.mjs` imports: the commit
-  that the check reads, given or from the home page's footer, and that commit's engine lock as Git keeps it. It also
-  tells whether the check's code (the site's script and `release-check.mjs`) differs between that commit and the
-  checkout (`checkoutDiffers`). When it differs, the lines that come from the checkout say `(from this checkout)`.
+  `fetchReason` (`errors.ts`), as the engine step (`fetch-engine.mjs`) does. So the site package depends on the engine
+  package. No page imports `release-check.mjs`. The frame's code in the browser imports two small modules of the engine
+  package, and none of the engine itself: `engineLock.ts` for the Notices page, and `startCheck.ts` for the lines on a
+  failed engine. `releaseLock.ts`, which only `release-check.mjs` imports: the commit that the check reads, given or
+  from the home page's footer, and that commit's engine lock as Git keeps it. It also tells whether the check's code
+  (the site's script and `release-check.mjs`) differs between that commit and the checkout (`checkoutDiffers`). When it
+  differs, the lines that come from the checkout say `(from this checkout)`.
 - `packages/import/` (`@abstractclass/import`, item 10): `bookmarklet.ts`, `userscript.ts` and `pageCode.ts` (the
   tools' frame), `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
   `importEvents.ts` (the import's events), with tests on a
@@ -701,6 +702,8 @@ edit in the same commit), so their changes still apply.
   answer as a rules worker does. `ownWorker.ts`: a check in a rules worker of its own, which ends after it on every
   path. `startCheck.ts`: a set-up start's check, with each site's own call of describe and its own words for a refusal.
   Each site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
+  `engineLock.ts`: whether a lock ships the engine on the GPU (`shipsGpu`). The engine step stores ONNX Runtime's files
+  by it, and the Notices page of the site package names ONNX Runtime by it, so the module imports nothing of Node.
   `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's code is
   written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the site's
   `engine.lock.json` and its manifest.

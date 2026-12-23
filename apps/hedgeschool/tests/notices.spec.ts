@@ -1,7 +1,7 @@
 // Each site's Notices page names the works of others that the site ships (design 11), from packages/site's
 // NoticesPage.svelte. Hedge School's tests run on the preview of BASE_URL. Cyanotype's tests run when
 // CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. Mistak's engine lock has the
-// CPU module alone, so its page has no ONNX Runtime Web (a lock with a GPU module: packages/site's engineLock.ts,
+// CPU module alone, so its page has no ONNX Runtime Web (a lock with a GPU module: packages/engine's engineLock.ts,
 // shipsGpu). The tests on each page:
 //   - The font Fira Code, its copyright line and its licence, the SIL Open Font License 1.1 (design 11, item 10, and
 //     design 06, item 11). The licence requires that each copy of the font carries the copyright line and the
@@ -20,7 +20,7 @@
 // Run: npm run test:layout -- tests/notices.spec.ts
 import { expect, test } from "./page-log.ts";
 import { readFileSync } from "node:fs";
-import { shipsGpu } from "@abstractclass/site/engineLock.ts";
+import { shipsGpu } from "@abstractclass/engine/engineLock.ts";
 
 // The packages' files, by their paths from apps/hedgeschool, where the browser tests run. The font's LICENSE file has
 // the copyright line first, and the licence runs from its title to the file's end. ONNX Runtime Web's files start with

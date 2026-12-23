@@ -36,6 +36,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node
 import { findPackageJSON } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { downloadRetrying } from "./download.ts";
+import { shipsGpu } from "./engineLock.ts";
 import { PROTOCOL, speaksProtocol } from "./protocol.ts";
 import { enginesCheckout, nodeEngine } from "./node-engine.mjs";
 import { checkPracticeModules, checkThreadedBot } from "./practice-check.ts";
@@ -158,8 +159,9 @@ export async function fetchEngine({ maxKomi, words }) {
 
   // ONNX Runtime Web's WebGPU build, in its form that loads the WebAssembly given to it (the package's
   // `onnxruntime-web-use-extern-wasm` condition, Hedge School's vite.config.ts): the glue script by URL, and the
-  // WebAssembly as bytes. Only for a lock with a GPU module: a site whose engine runs on the CPU alone needs neither.
-  if (lock.artifacts.some(a => a.kind === "gpu-module")) {
+  // WebAssembly as bytes. Only for a lock with a GPU module (engineLock.ts): a site whose engine runs on the CPU alone
+  // needs neither.
+  if (shipsGpu(lock)) {
     const ortPackageJson = findPackageJSON("onnxruntime-web", import.meta.url), ort = dirname(ortPackageJson);
     const ortVersion = JSON.parse(readFileSync(ortPackageJson, "utf8")).version;
     for (const [kind, file] of [["ort-glue", "ort-wasm-simd-threaded.asyncify.mjs"], ["ort-wasm", "ort-wasm-simd-threaded.asyncify.wasm"]]) {
