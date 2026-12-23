@@ -1,5 +1,6 @@
-// Checks which engine reports go as a page leaves (leaving.ts). The browser tests check the pages on each site
-// (apps/hedgeschool/tests/engine-leave.spec.ts). Run: npm test.
+// Checks which engine reports go as a page leaves, and that the page's own last event comes before PostHog's client sends
+// its queue (leaving.ts). The browser tests check the pages (apps/hedgeschool/tests/engine-leave.spec.ts, and
+// analytics.spec.ts for learn_end). Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { HOLD_MS, Leaving } from "./leaving.ts";
@@ -92,4 +93,18 @@ test("each report waits on its own, and all go when the page stays", t => {
   report("second");
   tick(HOLD_MS / 2);
   assert.deepEqual(sent, ["first", "second"]);
+});
+
+test("a page's last call comes before a listener that was added after the module loaded, until it is taken back", async t => {
+  const page = new EventTarget(), order: string[] = [];
+  Object.assign(globalThis, { window: page });
+  t.after(() => { delete (globalThis as { window?: unknown }).window; });
+  const { beforeLeave } = (await import(`./leaving.ts?page=${1}`)) as typeof import("./leaving.ts"); // loaded with a window
+  page.addEventListener("pagehide", () => order.push("PostHog's client")); // it starts later (Analytics)
+  const takeBack = beforeLeave(() => order.push("the view")); // and the review shows later still
+  page.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(order, ["the view", "PostHog's client"]);
+  takeBack();
+  page.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(order.slice(2), ["PostHog's client"]);
 });

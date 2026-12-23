@@ -154,7 +154,6 @@
   // with the summary on its left from 1,260 pixels (Lichess's three columns), and the analysis on its right.
   import { ContextMenu, Dialog, Switch, Tabs } from "bits-ui";
   import { untrack, type ComponentProps, type Snippet } from "svelte";
-  import { on } from "svelte/events";
   import { MediaQuery } from "svelte/reactivity";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
   import { CUSTOM_REVIEW, DEPTHS, REVIEW_PRESETS, TIME_LIMITS, maxWorkers, nearestStep, type EngineSettings, type GpuMode,
@@ -172,6 +171,7 @@
   import SettingToggle from "@abstractclass/site/SettingToggle.svelte";
   import { SETTINGS_HEAD, SWITCH, SWITCH_THUMB, settingId } from "@abstractclass/site/settings.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
+  import { beforeLeave } from "@abstractclass/site/leaving.ts";
   import Glyph from "./Glyph.svelte";
   import LearnCard from "./LearnCard.svelte";
   import { LearnMode, type MapHint } from "./learn.svelte.ts";
@@ -354,9 +354,8 @@
     mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
     ended: end => onlearnend?.(end),
   })));
-  // As the page goes, PostHog's client sends the events that it holds, in a `pagehide` listener of its own: `learn_end`
-  // comes before that, in the capture phase
-  $effect(() => (learn ? on(window, "pagehide", () => learn.ends(), { capture: true }) : undefined));
+  // As the page goes, `learn_end` goes with the last events that PostHog's client sends
+  $effect(() => (learn ? beforeLeave(() => learn.ends()) : undefined));
   /** Whether the area map of a mistake's turn can be a hint. Where the review has its two maps, they must mark a fall at the
    *  player's smallest value, as the card says that the minus signs show where the turn lost area. Else they come from
    *  the page's short searches (askOwnership), with the engine on. */

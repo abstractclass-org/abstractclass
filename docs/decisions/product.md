@@ -15528,8 +15528,10 @@ review view sends both, so Cyanotype and Mistak have them with the mode.
 
 - **`learn_end` goes once for each time that the mode was open** with a whole try or more. Design 35 lists the ways that
   the mode ends and what sends the event at each.
-- **As the page goes, the event comes before PostHog's own `pagehide` listener,** in the capture phase. The client
-  sends its queue there, and an event captured later is lost (read in posthog-js 1.447.4).
+- **As the page goes, the event comes before PostHog's own `pagehide` listener.** The client sends its queue there, and
+  an event captured later is lost (read in posthog-js 1.447.4). A listener with `capture` was not enough: Chromium 153
+  runs the window's `pagehide` listeners in the order that they were added, and the client's came first. So one
+  listener, added as `leaving.ts` loads and before the client starts, runs what the page gives `beforeLeave`.
 - **A try with no verdict yet counts as a try.** Else a player who gives up in the first wait would be in no count, and
   the event is there to tell whether the wait is bearable.
 - **The average wait leaves out the verdicts that came at once,** and the time with the engine off.

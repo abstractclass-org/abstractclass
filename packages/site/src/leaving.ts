@@ -12,12 +12,28 @@
 //   `beforeunload` waits for the page's fate. `pagehide` drops it, and the page's stay (HOLD_MS with no `pagehide`)
 //   sends it.
 // A page that comes back from the back/forward cache (`pageshow`) reports again.
+//
+// The page's own last event, such as learning from mistakes' `learn_end`, goes by beforeLeave.
 
 /** How long a report waits after the start of a leave (`beforeunload`) for the page to go: the time that the next page
  *  takes to start, which is its address's response time. After it, the visitor stayed, and the report goes. web.dev
  *  calls a time to first byte over 1.8 s poor: a longer hold would drop few more leaves in WebKit, and would lose more
  *  real failures of a visitor who started to leave, stayed, and then left (decisions/product.md). */
 export const HOLD_MS = 10_000;
+
+/** What the page on screen does as it goes (beforeLeave). */
+const lastCalls = new Set<() => void>();
+// One listener, added as this module loads. Analytics imports the module, and starts PostHog's client only later, so this
+// listener is before the client's. Chromium runs the window's `pagehide` listeners in the order that they were added,
+// also one with `capture` (measured in Chromium 153, abscls-7e9.6).
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => { for (const call of lastCalls) call(); });
+
+/** Calls `call` as the page goes, before PostHog's client sends the events that it holds: an event that `call` tracks
+ *  goes with them, and one that comes after them is lost. Answers what takes the call back. */
+export function beforeLeave(call: () => void): () => void {
+  lastCalls.add(call);
+  return () => { lastCalls.delete(call); };
+}
 
 /** The page's events that Leaving reads: the window's. */
 export interface PageEvents {
