@@ -15754,7 +15754,7 @@ refuses nothing" had left it so.
 - **Tests:** `checkReport.test.ts` and `files.test.ts`, and browser cases in the three `check-failure` specs and
   `load-failure.spec.ts`, which run in CI. No browser ran here.
 
-### The Support Us dialog stays in each page's first load (2026-12-24)
+### The Support Us dialog stays in the first load, and the jam headers' widths are tokens (2026-12-24)
 
 abscls-8tl1.106. Each site's root layout imports `SupportDialog.svelte`, so its part of bits-ui loads on every page.
 A lazy import, on the first opening, was built and measured on each site, and taken out again.
@@ -15775,3 +15775,15 @@ The JavaScript of a first load, in kilobytes of 1,000 bytes after gzip, each fil
 - **The choice:** the dialog stays as it is. The limit was about 5 KB on each site. A lazy dialog brings a new fault:
   after a release or with no connection its file does not load, and the button does nothing. A saving of 1.3 to 1.6%
   does not pay for it. The site's menu, on the same pages, takes bits-ui too, so a part of it stays in any case.
+
+**The header's widths** of Cyanotype and Mistak, 900 and 940 pixels, are Tailwind breakpoints now, `header-links` and
+`header-gaps`, in each site's `app.css`, in place of the numbers in the classes.
+
+- **The built CSS is the same** as before, byte for byte with the class names mapped back, but for Tailwind's own class
+  `.container`. Tailwind gives it one `max-width` rule for each breakpoint, so each site has two more media queries:
+  Cyanotype 33 in place of 31, and Mistak 32 in place of 30.
+- **No element of the two sites has the class `container`.** In the sources of both sites and of `packages/`, the word
+  stands alone only in comments, where Tailwind finds it. In the builds, none of the 16 prerendered pages of each site
+  has it in a `class` attribute, and the JavaScript has the word only in an error text of PostHog's.
+- **Not taken:** two tokens outside the breakpoints, with a `@custom-variant` for each class. They add no media query,
+  but Tailwind then puts the header's rules behind those of `sm:` and `lg:`.
