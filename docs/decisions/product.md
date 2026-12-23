@@ -15037,3 +15037,25 @@ the position on screen alone (`SessionOptions.holds`, `GameAnalysis.holdFocus`).
 - **The other boards ask for their searches in the same order.** A test of the session records the order for the
   position on screen, the threat, a move evaluated, and the engine off and on. It passed on the code before the change
   and passes after it.
+
+### A GPU that loads during the idle release ends (2026-12-23)
+
+- **The problem** (abscls-a8vh7, found by abscls-t6759's build): the pool's idle release (`IDLE_RELEASE_MS`) can come
+  while the GPU worker still loads. The GPU then joined the released pool when its load ended, and kept its memory. The
+  pool starts no idle timer while it is released. So the GPU stayed until searches ran again and the pool was idle once
+  more. The engine settings said "In use".
+- **The change:** `EnginePool.addGpu` ends a GPU worker that comes to a released pool, and gives `false`. `GpuControl`
+  then applies the setting again, as it does after a release with the GPU in the pool: the line says "Waiting", and the
+  next backlog starts the GPU. When a search comes before the load ends, the pool is no longer released, and the GPU
+  joins it as before. While the GPU loads, the line still says so.
+- **Why the GPU does not join and start the idle timer again:** a released pool holds no search engine, and a GPU that
+  joins would keep its memory for one more idle time with no search.
+- **The cost:** the next GPU loads again. The browser keeps the GPU's files, so it does not download them again.
+- **The sites:** Hedge School and Cyanotype have the setting. Mistak keeps the GPU at Off, so no GPU loads there and
+  nothing changes.
+- **Checked,** with fakes only (no GPU and no browser ran): `packages/engine/src/pool.test.ts` ends a GPU worker that
+  loaded during the release, and takes the next one after new work. `packages/analysis/src/gpu.test.ts` drives the
+  release during the load, then the load's end under Auto and On, a change of the setting, searches that come as the
+  GPU ends, Off, a load that fails (one error report, and the line says that the GPU did not start) and the end of the
+  pool. Without the change, the pool's test and the cases in which the GPU has to end for the release fail. The cases
+  of Off, the failed load and the pool's end pass without it.

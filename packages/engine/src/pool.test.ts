@@ -4,6 +4,7 @@
 // no search that it needs runs. And a worker that fails for good (it runs out of memory): the pool starts another in
 // its place and runs the task once more, and a worker that dies at each start does not start again and again. The page
 // hears once of each worker lost, with how its task ended (onWorkerLost), and of no task that fails on a live worker.
+// And a pool released when idle takes no GPU worker that loaded meanwhile (addGpu).
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -463,5 +464,37 @@ test("a GPU worker that fails: the GPU leaves the pool, its task runs again on a
   } finally {
     FakeWorker.fails = null;
     pool.terminate();
+  }
+});
+
+test("a GPU worker that loads during the idle release ends, and the pool takes the next after new work", async () => {
+  const page = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
+  Object.assign(globalThis, { document: page });
+  const { pool, first } = await startedPool();
+  try {
+    /** A GPU worker that has begun its load: its engines, its fake worker, and the load's end. */
+    const beginLoad = () => {
+      const gpu = new gpuClient.GpuEngines(), worker = FakeWorker.made.at(-1)!;
+      return { gpu, worker, loaded: gpu.start(MANIFEST, "net", 1) };
+    };
+    const during = beginLoad();
+    const released = new Promise<void>(resolve => { pool.onRelease = resolve; });
+    pool.releaseWhenIdle({ shown: 0, hidden: 0 });
+    await released;
+    assert.equal(first.ended, true); // the release ended the search worker
+    await during.loaded;
+    const joined = pool.addGpu(during.gpu);
+    assert.deepEqual([pool.hasGpu, during.worker.ended], [false, true]); // a released pool holds no engine
+    assert.equal(joined, false);
+
+    pool.releaseWhenIdle({ shown: 60_000, hidden: 60_000 });
+    assert.equal(await pool.run(1, "a", searchOn()), "searched"); // the search worker starts again
+    const after = beginLoad();
+    await after.loaded;
+    assert.equal(pool.addGpu(after.gpu), true);
+    assert.deepEqual([pool.hasGpu, after.worker.ended], [true, false]);
+  } finally {
+    pool.terminate();
+    Reflect.deleteProperty(globalThis, "document");
   }
 });

@@ -208,13 +208,16 @@ export class EnginePool {
     }
   }
 
-  /** Adds the GPU worker's engines, started (gpuClient.ts), to the pool's search engines. */
-  addGpu(gpu: GpuEngines) {
+  /** Adds the GPU worker's engines, started (gpuClient.ts), to the pool's search engines, and gives true. A pool that
+   *  released its idle engines holds none: a GPU worker that loaded meanwhile ends here, and the call gives false. */
+  addGpu(gpu: GpuEngines): boolean {
+    if (this.released) { gpu.terminate(); return false; }
     this.dropGpu();
     this.gpu = gpu;
     this.speed.gpuReset();
     this.free.push(...gpu.slots);
     this.dispatch();
+    return true;
   }
 
   /** Takes the GPU out of the pool: its worker ends at once, and its unfinished searches run again on the CPU workers.
@@ -282,7 +285,7 @@ export class EnginePool {
   }
 
   /** Ends the search engines while nothing runs: a worker still loading ends when it has loaded (load), the GPU's worker
-   *  at once (dropGpu). */
+   *  at once (dropGpu), or when it has loaded (addGpu). */
   private release() {
     if (!this.idle) return;
     this.released = true;

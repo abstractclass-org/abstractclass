@@ -178,7 +178,8 @@ export class GpuControl {
     }
     const adapter = testFor.adapter, stored = loadGpuTest(testFor);
     if (this.keepOffIfSlower(adapter, stored)) { gpu.terminate(); return; } // On turned to Auto meanwhile
-    this.pool.addGpu(gpu);
+    // The pool released its idle engines while the GPU loaded, and ended this one too: the next backlog starts another.
+    if (!this.pool.addGpu(gpu)) return this.apply(this.mode);
     this.measuring = null; // the test of an earlier GPU ended when that GPU left the pool
     if (stored || !(beganUnderAuto || this.mode === "auto")) {
       this.status = { state: "on", adapter, test: stored };
