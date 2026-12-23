@@ -9,7 +9,8 @@ import type { EnginePool, TaskEnd, Work } from "@abstractclass/engine/pool.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { reply, wordRules, words, type Words } from "./testing/game.ts";
 import { readAnalysisKey } from "./cache.ts";
-import { boardChoice, changeOwn, reviewChoice, type EngineSettings, type OwnSettings } from "./settings.ts";
+import { boardChoice, changeOwn, reviewChoice } from "./settings.ts";
+import type { EngineSettings, GpuMode, OwnSettings } from "./settings.ts";
 import type { GameSettings } from "./games.ts";
 import { STORES } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
@@ -409,11 +410,9 @@ test("a network chosen again while the chosen one loads wins over its failure", 
   }
 });
 
-type Mode = EngineSettings["gpu"];
-
-/** A page whose review runs on n1, with the GPU's setting `mode`, and the settings that each GPU control applies from
- *  then on: the old pool's control (`old`) or a later pool's (`next`). */
-async function reviewWithGpu(t: TestContext, mode: Mode) {
+/** A page whose review runs on n1 with the GPU's setting `mode`, and the settings that the GPU controls apply from then
+ *  on, each by the control of n1's pool (`old`) or a later pool's (`next`). */
+async function reviewWithGpu(t: TestContext, mode: GpuMode) {
   const { page: p, pools } = page();
   p.useGpu(mode);
   const review = startReview(p);
@@ -427,48 +426,40 @@ async function reviewWithGpu(t: TestContext, mode: Mode) {
   return { page: p, pools, g, control, applied };
 }
 
-test("the GPU's setting changed while a network loads that fails: the old pool's control takes it, once", async t => {
-  const ways: [Mode, Mode][] = [["on", "off"], ["auto", "off"], ["off", "on"], ["off", "auto"]];
-  for (const [from, to] of ways) {
-    const at = `${from} to ${to}`;
+test("the GPU's setting changed while a network loads that fails: the old pool's control takes it", async t => {
+  // Off and back to On is two changes: a GPU that did not start gets another try, as at any other time
+  const ways: GpuMode[][] = [["on", "off"], ["auto", "off"], ["off", "on"], ["off", "auto"], ["on", "off", "on"]];
+  for (const [from, ...changes] of ways) {
+    const at = [from, ...changes].join(" to "), last = changes.at(-1)!;
     const { page: p, pools, g, control, applied } = await reviewWithGpu(t, from);
-    const drops = pools[0].gpuDrops;
+    const drops = pools[0].gpuDrops, want = changes.map(mode => ["old", mode]);
     p.choose("n2");
-    p.useGpu(to);
-    await turns();
-    assert.deepEqual(applied(), [], at); // the chosen network may load yet, with a control of its own
+    for (const mode of changes) p.useGpu(mode);
+    assert.deepEqual(applied(), want, at); // at once: Off frees the GPU while n2 loads
     pools[1].fail(new Error("n2 did not load"));
     await turns();
-    assert.deepEqual([p.session.gpu === control, g.engineReady, applied()], [true, true, [["old", to]]], at);
+    assert.deepEqual([p.session.gpu === control, g.engineReady], [true, true], at);
+    assert.deepEqual(applied(), want, at);
     // Off takes the GPU out of the pool. This test's browser has no WebGPU, and On and Auto say so.
     assert.deepEqual([pools[0].gpuDrops - drops, control.status.state],
-                     to === "off" ? [1, "off"] : [0, "unsupported"], at);
-    // Another network that fails, with no change of the setting, applies nothing more, and a later change applies
+                     [changes.filter(mode => mode === "off").length, last === "off" ? "off" : "unsupported"], at);
+    // Another network that fails, with no change of the setting, applies nothing: a GPU that did not start gets no new
+    // try. A later change applies.
     p.choose("n3");
     pools[2].fail(new Error("n3 did not load"));
     await turns();
-    assert.equal(applied().length, 1, at);
-    p.useGpu(from);
-    assert.deepEqual(applied()[1], ["old", from], at);
+    assert.deepEqual(applied(), want, at);
+    const later = last === "off" ? "on" : "off";
+    p.useGpu(later);
+    assert.deepEqual(applied(), [...want, ["old", later]], at);
     p.end();
   }
 });
 
-test("a network that fails with the GPU's setting unchanged applies nothing: a failed GPU gets no new try", async t => {
-  for (const meanwhile of [[], ["off", "on"]] as Mode[][]) {
-    const { page: p, pools, g, applied } = await reviewWithGpu(t, "on");
-    p.choose("n2");
-    for (const mode of meanwhile) p.useGpu(mode);
-    pools[1].fail(new Error("n2 did not load"));
-    await turns();
-    assert.deepEqual([g.engineReady, applied()], [true, []], `changes: ${meanwhile.join(", ") || "none"}`);
-    p.end();
-  }
-});
-
-test("the GPU's setting changed while a network loads that works: the next pool's control takes it, once", async t => {
+test("the GPU's setting changed while a network loads that works: the next pool's control starts with it", async t => {
   // The network chosen loads, or another one chosen in its place does
   for (const again of [false, true]) {
+    const at = again ? "another network in its place" : "the network chosen";
     const { page: p, pools, g, control, applied } = await reviewWithGpu(t, "on");
     p.choose("n2");
     p.useGpu("off");
@@ -476,16 +467,17 @@ test("the GPU's setting changed while a network loads that works: the next pool'
       p.choose("n3");
       pools[1].fail(new Error("n2 did not load"));
       await turns();
-      assert.deepEqual(applied(), []);
     }
+    assert.deepEqual(applied(), [["old", "off"]], at);
     pools.at(-1)!.load();
     await turns();
-    assert.deepEqual([p.session.gpu !== control, g.engineReady, applied()], [true, true, [["next", "off"]]]);
+    assert.deepEqual([p.session.gpu !== control, g.engineReady], [true, true], at);
+    assert.deepEqual(applied(), [["old", "off"], ["next", "off"]], at);
     p.end();
   }
 });
 
-test("the GPU's setting changed before the page's first sweep applies as the sweep starts", async t => {
+test("the GPU's setting changed before the page's first sweep applies, once", async t => {
   const { page: p, pools } = page();
   const answered = p.session.start(pool => new GameAnalysis(words, pool, MOVES, "g"), async g => {
     await g.start();

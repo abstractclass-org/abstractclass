@@ -6,7 +6,7 @@
 import { flushSync } from "svelte";
 import { EngineSession, type SessionOptions } from "../session.svelte.ts";
 import type { GameAnalysis } from "../analysis.svelte.ts";
-import type { EngineSettings } from "../settings.ts";
+import type { EngineSettings, GpuMode } from "../settings.ts";
 import type { Words } from "./game.ts";
 
 export class TestPage {
@@ -64,7 +64,7 @@ export class TestPage {
   }
 
   /** The GPU's setting. */
-  useGpu(mode: EngineSettings["gpu"]) {
+  useGpu(mode: GpuMode) {
     this.settings.gpu = mode;
     flushSync();
   }

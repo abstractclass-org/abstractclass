@@ -15120,20 +15120,24 @@ charts, and a dot is 7 pixels wide. The later dot was on top, so a Great hid mos
 ### A change of the GPU's setting is kept when the network that loads fails (2026-12-23)
 
 - **The problem** (abscls-007qj, found by the review of abscls-m0em7): a player chose another network, and changed the
-  GPU's setting while it loaded. The session applied a change only while the engine was ready, and it is not ready
-  during the load. When the network failed, the analysis went back to the old pool, whose control never got the
-  change. With Off chosen, the GPU stayed on, and the settings said Off. A GPU turned On stayed off.
-- **The change:** the session keeps the setting that the control has, and gives it the setting as it is now when the
-  engine is ready again (`packages/analysis/src/session.svelte.ts`). It applies only a setting that differs. So a
-  network that fails gives a GPU that did not start no new try, and sends no second error report.
+  GPU's setting while it loaded. The session gave a change to the GPU's control only while the engine was ready, and it
+  is not ready during the load. When the network failed, the analysis went back to the old pool, whose control never
+  got the change. With Off chosen, the GPU stayed on, and the settings said Off. A GPU turned On stayed off.
+- **The change:** the session gives each change to the control in use at once, also while a network loads
+  (`packages/analysis/src/session.svelte.ts`). Off then ends the GPU worker during the load. On and Auto start no GPU
+  before the next backlog, and the old pool has none while the analysis waits for a network. A network that loads gets
+  a control of its own, which starts with the setting as it is then.
+- **Why the wait for the engine could go:** it came from a time with no control for each pool. The page then applied the
+  setting with the name of its network, which could be the one that still loaded. Each control now has its own pool and
+  network.
+- **A GPU that did not start** gets another try only from a change of the setting (design 15, item 1). A network that
+  fails gives it none by itself. Off and back to On during the load is a change, and gives it one.
 - **One more case with the same cause:** a change between the end of the first network's load and the page's first
-  sweep was lost too. It now applies as the sweep starts.
+  sweep was lost too. It now applies at once.
 - **The other settings, when the network fails:** none is lost. The analysis takes the engine's switch, the visits,
   the time limit and the review's depth at once, and the old pool takes the workers' number at once.
-- **Still open:** a change of the workers' number is lost when the network loads. The new pool has the number from the
-  start of its load, until the next change of the number.
+- **Still open:** a change of the workers' number that comes while a network loads is lost when that network loads. The
+  old pool takes the change, and the new pool keeps the number from the start of its load until the next change.
 - **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/session.test.ts` changes the
-  setting while a network loads that fails, from On and Auto to Off, and from Off to On and Auto. It also covers a
-  setting that did not change, a network that loads, and a second network chosen in place of the first. On the code
-  before the change, the failed load and the change before the first sweep fail. The other cases pass, and they still
-  do.
+  setting while a network loads that fails, while one loads that works, and before the first sweep. The three tests
+  fail on the code before the change. They also fail when the control never gets the change, or gets it twice.
