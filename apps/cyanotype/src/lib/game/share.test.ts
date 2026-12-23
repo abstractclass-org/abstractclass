@@ -64,7 +64,7 @@ const RUN = { module: "0123abcd", model: "89ef4567", visits: 512 };
 /** The `packed` part of the link that shares a record's review. */
 const packedOf = (text: string) =>
   new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [], RUN)).hash.slice(1)).get("packed")!;
-/** The record that the receiver of a link reads. */
+/** The record that the recipient of a link reads. */
 const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
 
 test("a shared review has the record's own result, from the tag or from the word after the moves", () => {
