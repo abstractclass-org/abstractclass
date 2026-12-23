@@ -78,8 +78,9 @@ jobs:
         with:
           fetch-depth: 0
       # The caches' keys, each worked out once, here. The runner evaluates an action's inputs again for its post step,
-      # and hashFiles starts a program of its own. In run 51405359596 that program failed after the tests had passed, and
-      # the job was red (abscls-3ou4c). So each cache takes its key from this step's output, and no key holds hashFiles.
+      # and hashFiles starts a program of its own. In run 51405359596 that program failed after the tests had passed,
+      # and the job was red (abscls-3ou4c). So each cache takes its key from this step's output, and no key holds
+      # hashFiles.
       # Each cache also has continue-on-error, which holds for its post step too: a cache only saves a download, so its
       # failure fails no job. A failure of this step fails the job at its start.
       - name: Work out the caches' keys
