@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { EnginePool, TaskEnd, Work } from "@abstractclass/engine/pool.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
+import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import { reply, wordRules, words, type Words } from "./testing/game.ts";
 import { readAnalysisKey } from "./cache.ts";
 import { boardChoice, changeOwn, reviewChoice } from "./settings.ts";
@@ -60,7 +61,11 @@ class FakePool {
   load() { this.settle.load(); }
   fail(e: Error) { this.settle.fail(e); }
 
-  readonly rules = wordRules;
+  /** The rules, until the pool ends: a question after it fails, as its worker's does (channel.ts, Stopped). */
+  readonly rules = { describeGame: async (q: PositionQuery) => {
+    if (this.terminated) throw new Error("the engine worker ended");
+    return wordRules.describeGame(q);
+  } };
   private engine = (tag: string) => ({
     analyse: (query: { maxVisits: number; moves: string[] }) => {
       this.asked.push([tag, ...query.moves].join(" "));
@@ -120,13 +125,14 @@ async function openSnapshot(p: InstanceType<typeof TestPage>): Promise<Analysis>
 }
 
 /** The review's start, as the review's page runs it (startReview): the analysis shows once the rules work and `shown`
- *  settles (the page's reads of the store). The page's start work (`started` counts it) and its first sweep run once
- *  the session answers the analysis. */
+ *  settles (the page's reads of the store), with the changes made on the old board meanwhile. The page's start work
+ *  (`started` counts it) and its first sweep run once the session answers the analysis. */
 function startReview(p: InstanceType<typeof TestPage>, shown = Promise.resolve()) {
   let made: Analysis | null = null, started = 0;
   const answered = p.session.start(pool => (made = new GameAnalysis(words, pool, MOVES, "g")), async g => {
     await g.start();
     await shown;
+    if (p.game) await g.takeFrom(p.game);
     p.show(g);
   }).then(g => {
     if (g) {
@@ -683,8 +689,8 @@ test("the first network failing before the review shows, with another chosen, is
   p.end();
 });
 
-test("Review again, the first network failing with another chosen: the old board's pool ends once the review shows",
-     async () => {
+test("Review again, the first network failing with another chosen: a move on the old board is in the review, whose "
+     + "show ends the old pool", async () => {
   // The old board stays on the screen until the review shows, and its moves need its pool's rules
   const { page: p, pools } = page();
   await openSnapshot(p);
@@ -697,9 +703,11 @@ test("Review again, the first network failing with another chosen: the old board
   pools[0].fail(new Error("n1 did not load"));
   await turns();
   assert.deepEqual([p.game === review.made(), old.terminated], [false, false]);
+  assert.equal(await p.game!.addLine(["a", "n"]), true);
   show();
   await turns();
   assert.deepEqual([p.game === review.made(), old.terminated], [true, true]);
+  assert.deepEqual(Object.keys(p.game!.branches), ["a n"]);
   assert.equal(await review.answered, review.made());
   p.end();
 });

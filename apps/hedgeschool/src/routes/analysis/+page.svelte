@@ -200,7 +200,9 @@
         refuse(boardRefusal("load", kind, problem), kept.gone);
         trackLoadFailed(loaded!, loadFailure(e, kind));
       }
-      reportCheck(e, engineError); // the engine's own words go in the report only
+      // The engine's own words go in the report only, once the board's rules work. An engine that did not start fails
+      // the board's start too, and that failure sends the one report (onMount).
+      void rules.then(() => reportCheck(e, engineError));
       if (!(e instanceof EngineFailed)) again = "page"; // the link would be refused again
       return { board: kept.board, at: keptAt };
     }

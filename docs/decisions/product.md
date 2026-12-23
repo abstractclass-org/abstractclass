@@ -15703,6 +15703,9 @@ The rule is in [design 20](../design/20-snapshot.md), item 4.
 
 - **The cure:** the old pool ends when the new analysis shows. It ends at once when the session ends, or when the start
   fails with no other network chosen: the failure's line then replaces the board.
+- **A case that stays:** another network is chosen, and the new pool's rules worker fails, or the work that makes the
+  analysis. The old pool ends, and `EngineSession.start` answers no analysis. The old board stays with no rules, and the
+  page says nothing.
 - **A network that fails before the rules answer** made the same fault in another way. `EnginePool.start` failed before
   it ran the work that makes the analysis. The session then ended the old pool and answered no analysis, and the
   analysis showed later without the page's start work. The pool's start now fails for a network only once the rules
@@ -15713,7 +15716,8 @@ The rule is in [design 20](../design/20-snapshot.md), item 4.
 - **The GPU:** a review snapshot's pool has no GPU control, so it holds no GPU.
 - **An idle tab:** the idle release ends search workers and the GPU, and the old pool has neither. The rules worker
   stays in an idle tab in any case.
-- **Tests:** `session.test.ts` and `pool.test.ts`, with fakes. No browser ran.
+- **Tests:** `session.test.ts` and `pool.test.ts`, with fakes. A move on the old board after the failure is in the new
+  review. Rules that fail too, or a pool that ends, end the start's wait. No browser ran.
 
 ### Each check that the engine fails sends its error report (2026-12-24)
 
@@ -15728,12 +15732,20 @@ refuses nothing" had left it so.
 - **The places with the same gap:** the board's Import dialog, the import pages, the Review tab's record and files, a
   shared review and a partner's review, on the three sites. Each sends the report now. The Import dialog still counts
   no `import_failed`. `ReviewTabSteps.failed` gives the error with the count.
-- **Right before:** Practice (`practice` reports), the Board editors and Openings. A game of Your games opens the board
+- **No gap before:** Practice (`practice` reports), the Board editors and Openings. A game of Your games opens the board
   by a link with `via=your_games`, so the board's change covers it.
 - **Not changed:** an engine that fails in the check of the kept board's own start sends no report. The board opens, as
   before the check.
+- **One failure, one report:** Hedge School's board checks a link's record or position in a rules worker of its own. An
+  engine whose module does not load fails that check and the board's start, which would send two reports. So the check's
+  report waits until the board's rules work. Cyanotype's and Mistak's boards check with the board's own rules, which
+  answer only after the engine starts.
 - **The player's record:** the report is the error, and `scrub.ts` takes the texts and the moves of a record out of each
-  event (design 17).
+  event (design 17). It has no rule for a position alone. The engine's own failures hold none.
+- **A gap on Cyanotype:** a position that the notation cannot read throws in the check (`enginePosition`, in
+  `recordCheck.ts`), not from the engine. The check takes it for a failure of the engine. So the page says that
+  StampDuty has an error, and a report goes. It holds the reader's words, which can quote a part of the position, such
+  as its scores.
 - **The links in the tab:** `openLinked` loaded the page again for `#game=` on pages that open no kept game. It now
   takes a link that holds a game only, and the review's arrivals have `openArrived`. Hedge School's import page has
   the same arrival, so `#game=` there still loads the page once.

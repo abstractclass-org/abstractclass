@@ -49,9 +49,9 @@ look at a past review pays it each time, and the earlier results are still in th
      stored results have answered. Just before that, it takes the player's variations from the review snapshot's
      analysis: the moves made meanwhile, the deletions, the promotions and the moves evaluated (`takeFrom`). It
      waits for a change that is still under way. So no change is lost, and the store keeps each one.
-   - **The board keeps its rules until then.** The review snapshot's pool ends when the new analysis shows, also when
-     the network of the new review fails to load meanwhile and the player has chosen another one. The pool ends sooner
-     only with the page's session, or when the start fails and the failure's line replaces the board.
+   - **The board keeps its rules until then.** The review snapshot's pool ends when the new analysis shows. It stays
+     when the new review's network fails to load meanwhile and the player has chosen another one. It ends sooner only
+     with the page's session, or when the new analysis cannot come.
    - **It takes no results.** The review snapshot's results are an earlier engine's. The site's engine
      searches a variation again when the player looks at it, and the moves evaluated once it is ready.
    - **A variation that another tab added meanwhile stays,** where the new analysis read it from the store.

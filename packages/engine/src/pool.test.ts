@@ -87,7 +87,8 @@ test("a pool takes a rules worker started before it, and starts it no second tim
   assert.equal(pool.search, "the search");
 });
 
-test("a network that fails before the rules work: the start fails once the rules answered and onRules began", async () => {
+test("a network that fails before the rules work: the start fails once the rules answered and onRules began",
+     async () => {
   // The page can go on with another network (EngineSession.start): it then needs the work that onRules starts
   const rules = new EngineWorker(), worker = FakeWorker.made.at(-1)!;
   let answer!: () => void;
@@ -105,6 +106,28 @@ test("a network that fails before the rules work: the start fails once the rules
   } finally {
     FakeWorker.refuses = null;
     pool.terminate();
+  }
+});
+
+test("a network that fails before the rules work: rules that fail too, or the pool's end, fail the start", async () => {
+  // Each search worker's network fails, and the start waits for the rules: it must not wait for ever
+  for (const [ends, why] of [["the rules", /the rules failed/], ["the pool", /the engine worker ended/]] as const) {
+    const rules = new EngineWorker(), worker = FakeWorker.made.at(-1)!;
+    let fail!: () => void;
+    worker.postMessage = m => {
+      fail = () => worker.onmessage!({ data: { type: "error", id: m.id, message: "the rules failed" } });
+    };
+    FakeWorker.refuses = (_, m) => m.type === "model" && "the network did not load";
+    const pool = new EnginePool(2, rules);
+    try {
+      const started = assert.rejects(pool.start(MANIFEST, "net", async () => assert.fail("no rules worked")), why);
+      for (let k = 0; k < 20; k++) await settle();
+      if (ends === "the rules") fail(); else pool.terminate();
+      await started;
+    } finally {
+      FakeWorker.refuses = null;
+      pool.terminate();
+    }
   }
 });
 

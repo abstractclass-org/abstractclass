@@ -119,6 +119,17 @@ test("the Review tab's paste that the engine fails to check: the failure's line,
   await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
+test("a link's record on a board whose engine module does not load: one failure sends one report", async ({ page }) => {
+  // The module fails in the check's own rules worker and in the board's start, which sends the report
+  await page.route("**/engine/**/*.wasm", route => route.abort());
+  await page.goto(address({ record: RECORD }));
+  await expect(page.getByText(UNSTARTED_LINK, { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => importFailed(page), { timeout: 30_000 })
+    .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await page.goto("/about"); // the board's page sends what it still holds as it goes
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
+});
+
 test.describe("the engine's manifest answers 404", () => {
   const MANIFEST = "**/engine/manifest.json";
   /** Answers 404 for the engine's manifest from now on, after its first `loads` loads. */

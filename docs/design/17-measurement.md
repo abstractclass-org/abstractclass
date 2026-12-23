@@ -153,11 +153,15 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      `packages/site/src/checkReport.ts`):
      - on the Analysis board, a record, a position, a shared analysis or an analysis file, and the Import dialog's
        position and moves. The dialog counts no `import_failed`, but it sends the report.
-     - on the import page and in the Review tab, a record or a review file.
+     - on the import page, a record. In the Review tab, a record or a review file, and an analysis file when the
+       engine's manifest does not load.
      - a shared review, and a review that a partner's page sends.
 
      The page shows the site's line, and the engine's own words go in the report only. A refusal by the rules sends no
      report. Practice sends its `practice` report for such a check.
+
+     One failure sends one report. Hedge School's board checks a link's record or position in a rules worker of its own.
+     An engine that does not start fails that check and the board's start, and only the start sends the report.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.

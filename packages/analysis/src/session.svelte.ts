@@ -61,7 +61,8 @@ export class EngineSession<G extends GameTypes> {
   #unswept: GameAnalysis<G> | null = null;
   #pageSweeps: GameAnalysis<G> | null = null; // the analysis of start() once the page shows it, until its sweep call
   #tookOver: (() => void) | null = null; // ends start()'s wait once another network's pool takes its analysis over
-  // The pool of the board on screen (a review snapshot's) while start() makes its analysis: the board's moves need its rules
+  // The pool of the board on screen (a review snapshot's) while start() makes its analysis: the board's moves need its
+  // rules
   #before: EnginePool | null = null;
   #ended = false;
   readonly #o: Required<SessionOptions<G>>;
@@ -155,17 +156,18 @@ export class EngineSession<G extends GameTypes> {
 
   /** Starts a pool with the settings' network, for the analysis that `make` builds on it once the rules work. Then
    *  `onRules` runs with it and the new pool, before the network loads, and the pool in use before (a review snapshot's)
-   *  ends. The board on screen keeps that pool until then, also when the first network fails meanwhile with another one
-   *  chosen. The pool ends at once when the start fails or the session ends. A network chosen before that waits for the analysis, and then applies to it (#useNetwork). Answers the
-   *  analysis once the network is loaded. The pool then releases its engines when idle, and the GPU joins it, unless
-   *  the rules refused the analysis. When another network was chosen meanwhile, the next pool takes over once it
-   *  loads, with the GPU, and the start answers the analysis once the page shows it, whichever network loads first.
-   *  When the next pool takes over first, the start answers then, though the first network's download goes on, so that
-   *  the page's start work comes before the next pool's results. A failure of the first network is then no error. The
-   *  page does its start work once, with the analysis that the start answers, then calls sweep(g), not g.sweep(). The
-   *  pool takes the rules worker that startRules started, if no pool took it before. Once the session has ended, it
-   *  starts none. It answers null when the session ended, or when the analysis did not show because `make` or `onRules`
-   *  failed while another network was chosen. Call after load(). */
+   *  ends. The board on screen keeps that earlier pool until then, also when the first network fails meanwhile with
+   *  another one chosen. The earlier pool ends at once when the start fails or the session ends. A network chosen
+   *  before the analysis shows waits for it, and then applies to it (#useNetwork). Answers the analysis once the
+   *  network is loaded. The new pool then releases its engines when idle, and the GPU joins it, unless the rules
+   *  refused the analysis. When another network was chosen meanwhile, the next pool takes over once it loads, with the
+   *  GPU, and the start answers the analysis once the page shows it, whichever network loads first. When the next pool
+   *  takes over first, the start answers then, though the first network's download goes on, so that the page's start
+   *  work comes before the next pool's results. A failure of the first network is then no error. The page does its
+   *  start work once, with the analysis that the start answers, then calls sweep(g), not g.sweep(). The new pool takes
+   *  the rules worker that startRules started, if no pool took it before. Once the session has ended, it starts none.
+   *  It answers null when the session ended, or when the analysis did not show because the rules worker, `make` or
+   *  `onRules` failed while another network was chosen. Call after load(). */
   async start(make: (pool: EnginePool) => GameAnalysis<G> | Promise<GameAnalysis<G>>,
               onRules: (g: GameAnalysis<G>, pool: EnginePool) => Promise<void>): Promise<GameAnalysis<G> | null> {
     if (this.#ended) return null;
