@@ -21,10 +21,12 @@ const at = (blueWin: number, lead: number, candidates: Candidate<Move>[] = []): 
   ({ blueWin, visits: 512, lead, spread: 100, candidates });
 // Red's turn loses 0.3 of win chance: a Blunder, where the engine's best turn was X then Y.
 const best: Candidate<Move> = { edge: parseMove(X), visits: 300, blueWin: 0.5, line: [parseMove(X), parseMove(Y)] };
+// What the review reads of a position, to tell whether two turns are the same (turnKey): empty hands, and no star
+const EMPTY = { player: 0, blueprints: [[{}, {}, {}], [{}, {}, {}]], stars: [0, 0] };
 const data: ReviewData = {
   players: { blue: "Ann", red: "Ben" }, result: { blue: 30, red: 0 },
   moves: [played(0, A), played(1, B), played(1, C), played(0, D, did(3, 24)), played(0, F)],
-  positions: Array(6).fill({ player: 0, blueprints: [[{}, {}, {}], [{}, {}, {}]], stars: [0, 0] } as unknown as Position),
+  positions: Array(6).fill(EMPTY as unknown as Position),
   analysis: [at(0.5, 0), at(0.5, 0, [best]), at(0.7, 30), at(0.8, 40), at(0.85, 45)],
 };
 const R = review(blueprints, data);
@@ -81,7 +83,7 @@ const hardData: ReviewData = { ...data, analysis: [data.analysis[0], at(0.5, 0, 
 
 test("the complete record by turn, of a game that the rules ended", () => {
   assert.equal(annotatedRecord({
-    R: review(blueprints, { ...hardData, positions: Array(6).fill({ over: true } as Position) }), unit: "turn",
+    R: review(blueprints, { ...hardData, positions: Array(6).fill({ ...EMPTY, over: true } as unknown as Position) }), unit: "turn",
     tags: { Blue: "Ann", Red: "Ben", Komi: "7" }, result: "b+30", clocks: ["0:10:00", null, "0:09:58", "0:09:41", "0:09:30"],
     branches: LINES, note: "Reviewed by a site with a network, at least 512 visits a position.", annotator: "A site",
   }), `[Event "?"]
@@ -108,7 +110,7 @@ test("the complete record by move, of a game that is not over, with a line after
   const after = { [`${A} ${B} ${C} ${D} ${F} ${X}`]: { move: played(1, X), analysis: at(0.8, 41), order: 3 },
                   [`${A} ${B} ${C} ${D} ${F} ${X} ${Y}`]: { move: played(1, Y), order: 4 } };
   assert.equal(annotatedRecord({
-    R: review(blueprints, { ...hardData, positions: Array(6).fill({ over: false } as Position) }), unit: "edge", tags: {}, result: null,
+    R: review(blueprints, { ...hardData, positions: Array(6).fill({ ...EMPTY, over: false } as unknown as Position) }), unit: "edge", tags: {}, result: null,
     branches: { ...LINES, ...after },
   }), `[Event "?"]
 [Site "?"]
@@ -133,7 +135,7 @@ test("the complete record of a line from a set-up start, with each quality mark 
   const from = review(blueprints, {
     players: { blue: "Ann", red: "Ben" }, result: { blue: 0, red: 0 },
     moves: [played(1, A), played(0, B), played(0, C), played(1, D), played(1, F), played(0, X)],
-    positions: Array.from({ length: 7 }, (_, i) => ({ over: false, count: 2 + i }) as unknown as Position),
+    positions: Array.from({ length: 7 }, (_, i) => ({ ...EMPTY, over: false, count: 2 + i }) as unknown as Position),
     analysis: [at(0.5, 0), at(0.5, 0, [best]), at(0.5, 0), at(0.4, -5, [best]), at(0.4, -5), at(0.6, 4), at(0.6, 4)],
   });
   from.turns[0].label = "great"; // the others' labels are the results' own
