@@ -15572,6 +15572,9 @@ the player's own board, or Practice without the start. Openings lost a line brou
 - **Openings** holds the board's rule. Its line says to open the link again from the time that a line leaves the
   address until the browser keeps the line or the page refuses it. "Study in Openings" is a link too, so the same line
   serves it. An engine that fails as it reads the line gives the site's line in the notice, and one error report.
+- **A browser that refuses the board or the line** (a full store) leaves it in the tab's memory alone, and a new load
+  loses it. An engine that fails after that still says to open the link again: `dbPut` answers whether the browser kept
+  the board.
 - **One rule:** `boardAgain` in `packages/site/src/engineLines.ts` tells a link's board from the others by the source
   that the site's events name. For Practice, `PracticePage.again` in `packages/practice` holds it.
 - **The link in the same tab** loads the board again for it (`openLinked`). This holds for a board that works too: the

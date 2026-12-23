@@ -140,6 +140,9 @@ const expectReport = (page: Page) => expect.poll(async () => (await withBeacons(
 /** The line that stands in the place of a board whose engine did not start. */
 const expectLine = (page: Page, line: string) =>
   expect(page.getByText(line, { exact: true })).toBeVisible({ timeout: 60_000 });
+/** The link has left the address. A board's page takes it out by the router, which can end after the engine's failure
+ *  shows. */
+const expectNoHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -366,7 +369,7 @@ test.describe("Hedge School's Analysis board", () => {
     await failFirstDescribe(page, REACHED);
     await page.goto(boardLink("", boardOfLine([], REACHED), 0));
     await expect(page.getByRole("alert")).toHaveText(
-      `The Analysis board cannot load this link: The engine has an error. Open the link again. ${HERE}`, { timeout: 60_000 });
+      `The Analysis board cannot load this link: ${failed(HEDGE_SCHOOL, "Open the link")} ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_share_link", "engine");
     await expectReport(page);
   });
@@ -377,7 +380,7 @@ test.describe("Hedge School's Analysis board", () => {
     await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 60_000 });
     await loadAnalysisFile(page, boardOfLine([], REACHED));
     await expect(page.getByRole("alert")).toHaveText(
-      `The Analysis board cannot load this file: The engine has an error. Load the page again. ${HERE}`, { timeout: 60_000 });
+      `The Analysis board cannot load this file: ${failed(HEDGE_SCHOOL, "Load the page")} ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_file", "engine");
     await expectReport(page);
   });
@@ -397,7 +400,7 @@ test.describe("Hedge School's Analysis board", () => {
     await failOnce(page, "init");
     await page.goto(link);
     await expectLine(page, unstarted(HEDGE_SCHOOL, "Open the link"));
-    expect(new URL(page.url()).hash).toBe("");
+    await expectNoHash(page);
     await page.goto(link); // a change of the `#` alone
     await expect(boardMoves(page)).toHaveCount(1, { timeout: 60_000 });
     await expect(page.getByText(unstarted(HEDGE_SCHOOL, "Open the link"))).toHaveCount(0);
@@ -433,7 +436,7 @@ test.describe("Hedge School's Openings", () => {
     await failOnce(page, "init");
     await page.goto(LINK);
     await expectLine(page, unstarted(HEDGE_SCHOOL, "Open the link"));
-    expect(new URL(page.url()).hash).toBe("");
+    await expectNoHash(page);
     await page.goto(LINK); // a change of the `#` alone
     await expect(here(page)).toHaveAttribute("data-path", LINE, { timeout: 60_000 });
   });

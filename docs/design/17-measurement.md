@@ -148,7 +148,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      an idle release. Such a worker that fails while it loads sends one `worker` report with no `rerun`, because no
      task ran on it. A worker that fails in the pool's start makes the start fail, and the page sends the `load`
      report.
-   - A Board editor whose engine does not start sends one `load` report.
+   - A Board editor whose engine does not start sends one `load` report. So does an engine that fails in the check of a
+     shared analysis or an analysis file, or as it reads a line brought to Openings. The page's notice shows the site's
+     line.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.

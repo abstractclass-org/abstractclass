@@ -307,19 +307,20 @@
         // The stored results of the board's lines, read before the board shows, as the Analysis board reads its own
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
-        let at = chosen.at, unread = false; // whether the engine failed as it read the line brought
+        let at = chosen.at, failed = false; // whether the engine failed as it read the line brought
         if (chosen.line) {
           try {
             await play(chosen.line);
             at = chosen.line;
           } catch (e) {
             notice = cannotOpen(inSiteWords(e, undefined, again));
-            unread = e instanceof EngineFailed;
-            if (unread) engineError(e, "load"); // the engine's own words go in the report only
+            failed = e instanceof EngineFailed;
+            if (failed) engineError(e, "load"); // the engine's own words go in the report only
+            else again = "page"; // the link would be refused again
           }
         }
-        await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard());
-        if (!unread) again = "page"; // the line is now this browser's, or the rules refuse it
+        // The line is now this browser's, unless the browser refuses it: a new load would lose it then
+        if (await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard()) && !failed) again = "page";
         start = current = known(at) ? at : [];
       });
       if (!g) return; // the session ended, or the analysis did not show

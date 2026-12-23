@@ -282,10 +282,8 @@
         // search is the one that the rules worker names, the network the session's.
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
-        if (chosen.atMain !== undefined) { // a link's board is now this browser's
-          await dbPut(STORES.branches, BOARD_ID, g.keptBoard());
-          again = "page";
-        }
+        // A link's board is now this browser's, unless the browser refuses it: a new load would lose it then
+        if (chosen.atMain !== undefined && await dbPut(STORES.branches, BOARD_ID, g.keptBoard())) again = "page";
         // The place to open: the link's on the main line, or the one kept here when it is still in the tree.
         const at = chosen.atMain !== undefined ? g.mainNames.slice(0, chosen.atMain)
           : chosen.at && (mainIndex(chosen.at, g.mainNames) !== null || pathKey(chosen.at) in g.branches) ? chosen.at : [];
