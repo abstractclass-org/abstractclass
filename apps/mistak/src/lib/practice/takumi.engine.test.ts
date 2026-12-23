@@ -20,7 +20,6 @@ import { botCommands, NETWORKS, playedOf, practiceRecord, startOfGame, type Kept
 // and later have with no flag: without it, the bot's tests are skipped. The bot plays at 1 visit: what it plays means
 // nothing here, as each test checks the game's flow and its ends, not the bot's play. The positions are made by hand.
 const { engineTest: botTest } = engineTests(APP, ["practice-threaded-module", "model"]);
-const skip = NEEDS_JSPI;
 
 /** The practice bot, after `tak-start`: each command's answer, or the bot's refusal as an error. The test's end ends
  *  the evaluator's workers: Node does not exit while they run. */
@@ -50,7 +49,7 @@ async function end(k: KeptPractice) {
 
 for (const size of [5, 6]) {
   botTest(`a whole game on ${size}x${size}: each of the bot's moves is legal, and the record passes the import's check`,
-          { skip }, async t => {
+          { skip: NEEDS_JSPI }, async t => {
     const bot = await startBot(t), k = game({ start: emptyBoard(size), komi: 1.5 });
     for (const line of botCommands(k.bot, size, k.komi)) await bot(line);
     let last = (await positions(k)).at(-1)!;
@@ -72,7 +71,8 @@ for (const size of [5, 6]) {
   });
 }
 
-botTest("each of the first two plies places the opponent's flat, for the player and for the bot", { skip }, async t => {
+botTest("each of the first two plies places the opponent's flat, for the player and for the bot",
+        { skip: NEEDS_JSPI }, async t => {
   const bot = await startBot(t), k = game({ start: emptyBoard(6) });
   for (const line of botCommands(k.bot, 6)) await bot(line);
   const { legal } = await rules!.describe(takQuery(undefined, 6, []));
@@ -85,7 +85,7 @@ botTest("each of the first two plies places the opponent's flat, for the player 
   assert.deepEqual(second.stacks[reply], [["white", "flat"]]);
 });
 
-botTest("a takeback in the first two plies gives the bot the start again", { skip }, async t => {
+botTest("a takeback in the first two plies gives the bot the start again", { skip: NEEDS_JSPI }, async t => {
   const bot = await startBot(t);
   for (const line of botCommands(game({}).bot, 6)) await bot(line);
   await bot("play b a1");
@@ -97,7 +97,7 @@ botTest("a takeback in the first two plies gives the bot the start again", { ski
   await bot("play b a1");
 });
 
-botTest("a game from a set-up start: the bot takes the position, then its moves", { skip }, async t => {
+botTest("a game from a set-up start: the bot takes the position, then its moves", { skip: NEEDS_JSPI }, async t => {
   const bot = await startBot(t), k = game({ start: "x5/x5/x5/2,2,x3/1,1,x3 1 3", moves: ["Ce5", "Sd5"] });
   const { setUp, size } = startOfGame(k), described = await positions(k);
   for (const line of botCommands(k.bot, size)) await bot(line);

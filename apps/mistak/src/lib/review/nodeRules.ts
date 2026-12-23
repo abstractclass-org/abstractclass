@@ -1,5 +1,5 @@
-// The engine's rules in Node, for the engine tests (*.engine.test.ts): Takumi's CPU module from the site's
-// static/engine. The pages use a rules worker (rulesBy).
+// For the engine tests (*.engine.test.ts): their `test`, and the engine's rules in Node, Takumi's CPU module from the
+// site's static/engine. The pages use a rules worker (rulesBy).
 import { join } from "node:path";
 import * as engine from "@abstractclass/engine/nodeRules.ts";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";

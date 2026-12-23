@@ -71,16 +71,16 @@ engineTest("a record from a TPS gets the position check first", async () => {
 });
 
 engineTest("a start alone: the engine's refusal, its check with the squares, or nothing wrong", async () => {
-    const rules = await nodeRules();
-    const unreached = await startChecked(rules, "x5/x5/x5/x5/1C,2,x3 1 2");
-    assert.equal(unreached.refused, null);
-    assert.deepEqual(unreached.reply?.check?.reasons.map(r => [r.code, r.squares]), [["opening", ["a1"]]]);
-    assert.match((await startProblem(rules, "x5/x5/x5/x5/1C,2,x3 1 2"))!, /^no game can reach it\. White has no flat/);
-    assert.equal(await startProblem(rules, "x5/x5/x5/x5/1,2,x3 1 2"), null);
-    assert.equal((await startChecked(rules, "x8/x8/x8/x8/x8/x8/x8/x8 1 1")).refused, "this build reads boards up to 6x6");
-    assert.equal((await startChecked(rules, "x5/x5 1 1")).refused,
-                 "the board has 2 rows: Tak's boards are 3 x 3 to 6 x 6");
-  });
+  const rules = await nodeRules();
+  const unreached = await startChecked(rules, "x5/x5/x5/x5/1C,2,x3 1 2");
+  assert.equal(unreached.refused, null);
+  assert.deepEqual(unreached.reply?.check?.reasons.map(r => [r.code, r.squares]), [["opening", ["a1"]]]);
+  assert.match((await startProblem(rules, "x5/x5/x5/x5/1C,2,x3 1 2"))!, /^no game can reach it\. White has no flat/);
+  assert.equal(await startProblem(rules, "x5/x5/x5/x5/1,2,x3 1 2"), null);
+  assert.equal((await startChecked(rules, "x8/x8/x8/x8/x8/x8/x8/x8 1 1")).refused, "this build reads boards up to 6x6");
+  assert.equal((await startChecked(rules, "x5/x5 1 1")).refused,
+               "the board has 2 rows: Tak's boards are 3 x 3 to 6 x 6");
+});
 
 test("the end that the page shows: the rules' result counts, and the record's other result is named", () => {
   const road = { winner: "white", kind: "road win", result: "R-0" } as const;
