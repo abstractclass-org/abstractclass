@@ -64,8 +64,10 @@ test("results with a draw chance: the bar has three parts, each as wide as its c
                     { message: "each part as wide as its chance" }).toBeLessThan(0.002);
   const parts = await read();
   expect(parts.map(p => p.text)).toEqual(["40.9%", "12.5%", "46.6%"]);
-  // A text shows where its part has room for it and 6 px more, else it hides, and never widens its part
-  await expect.poll(async () => (await read()).map(p => p.shown === p.room >= 6)).toEqual([true, true, true]);
+  // A text shows where its part has room for it, for a side's 6 px of padding, and for 3 px at each edge between two
+  // parts, else it hides, and never widens its part
+  await expect.poll(async () => (await read()).map((p, k) => p.shown === p.room >= [9, 6, 9][k]))
+    .toEqual([true, true, true]);
   expect((await read()).map(p => p.shown), "the sides' texts at 1376 px").toEqual([true, expect.any(Boolean), true]);
 });
 

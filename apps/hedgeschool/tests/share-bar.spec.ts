@@ -6,11 +6,18 @@
 //   so the page shows the stored results. No fixture has a game that Blue wins, so this case covers a share of 1.
 // - The gauge, which has no padding on its parts.
 // - Practice before the first move of a game with a komi: one player has all the points (a share of 0 or 1).
-// A part changes width or height over 200 ms, so each check waits until the bar is at rest. Nothing here measures text
-// room, so the font does not matter.
-// Run: npm run test:layout -- tests/share-bar.spec.ts --project=chromium, with BASE_URL.
+// A part changes width or height over 200 ms, so each check waits until the bar is at rest. The font does not matter to
+// these cases.
+// The last cases are Mistak's (MISTAK_BASE_URL), whose bar has a third part, the draw's: each text of the bar has room
+// or does not show, at 320 pixels and at the layout test's widths. The labels ran past their part's edge in Segoe UI.
+// The line under the bar and the text of an empty bar left their room in DejaVu Sans, which is wider: on Windows, run
+// the cases with HS_TEST_FONTS too (page-log.ts). The Tests workflow draws DejaVu Sans on Linux by itself.
+// Run: npm run test:layout -- tests/share-bar.spec.ts --project=chromium, with BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
+import {
+  MISTAK, NO_MISTAK, atMistak, expectNoSearch, keepEngineOff, openMistakReview, readMistakReview,
+} from "./mistak-review.ts";
 import { FIXTURE, openAtShare, openReview } from "./win-review.ts";
 import { CONSENT_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 
@@ -85,5 +92,90 @@ test("Practice's points bar with all the points on one side is all one color", a
     const points = `${POINTS} Blue ${share ? 300 : 0}, Red ${share ? 0 : 300}`;
     await expect(page.locator(`[title^="${points}"]`)).toBeVisible({ timeout: 120_000 });
     await expectOneColor(page, POINTS, share);
+  }
+});
+
+/** The flat bar: its tooltip starts with WIN, and holds the chances or the empty bar's text after it. */
+const winBar = (page: Page) => page.locator(`[title^="${WIN}"]`);
+/** 320 pixels, and the layout test's widths. */
+const WIDTHS = [320, ...Array.from({ length: (1920 - 360) / 10 + 1 }, (_, k) => 360 + 10 * k)];
+/** The least room between two texts of the bar in one row, in px: 6 between two parts' labels, which are 3 px or more
+ *  from the edge between them, and the line's gap of 4. */
+const APART = { label: 6, line: 4, empty: 0 };
+/** The three chances as the tooltip gives them. The bar's parts are about a third each. */
+const THIRDS = "White wins 35.1% \u00b7 Draw 34.4% \u00b7 Black wins 30.5%";
+
+/** Mistak's stored review with the chances of THIRDS in each result, so that no step of the game changes the bar. */
+function thirds() {
+  const file = readMistakReview();
+  for (const [, value] of file.analyses as [string, { candidates?: unknown; blueWin: number; draw: number }][])
+    if (value.candidates) Object.assign(value, { blueWin: 0.351 + 0.344 / 2, draw: 0.344 });
+  return { name: "thirds.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
+}
+
+/** The texts of the flat bar that show, by their boxes: of the parts' labels, of the line under the bar, or of a bar
+ *  with no share yet (`kind`). A text's room is its part, or the box that the players' row gives the bar: a text wider
+ *  than that box widens the bar over a player's card. Gives how many show, and as text what is wrong: a text that
+ *  leaves its room, that takes a second line, or that is too near to the next one. */
+const barTexts = (page: Page, kind: keyof typeof APART) => winBar(page).evaluate((root, { kind, apart }) => {
+  const [bar, line] = root.children, wrong: string[] = [];
+  const spans = kind === "label" ? [...bar.children].flatMap(part => [...part.children])
+    : [...(kind === "line" ? line : bar).children];
+  const texts = spans.filter(e => getComputedStyle(e).visibility === "visible").map(e => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return { text: e.textContent, box: range.getBoundingClientRect(), lines: range.getClientRects().length,
+             room: (kind === "label" ? e.parentElement! : root).getBoundingClientRect() };
+  });
+  const own = root.getBoundingClientRect();
+  texts.forEach(({ text, box, room, lines }, i) => {
+    const past = Math.max(room.left - box.left, box.right - room.right, own.left - box.left, box.right - own.right);
+    if (past > 0.1) wrong.push(`"${text}" runs ${past.toFixed(1)} px past its room`);
+    if (lines > 1) wrong.push(`"${text}" takes ${lines} lines`);
+    const gap = i ? box.left - texts[i - 1].box.right : Infinity;
+    if (gap < apart - 0.1) wrong.push(`"${text}" is ${gap.toFixed(1)} px after "${texts[i - 1].text}"`);
+  });
+  return { shown: texts.length, wrong };
+}, { kind, apart: APART[kind] });
+
+/** Checks the bar's texts of one kind at each width, and gives the widths where they show. */
+async function sweepTexts(page: Page, kind: keyof typeof APART): Promise<number[]> {
+  const found: string[] = [], shownAt: number[] = [];
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 860 });
+    // Two frames and the page's own measures after them, as the layout test waits
+    await page.evaluate(() => new Promise(r =>
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30)))));
+    const { shown, wrong } = await barTexts(page, kind);
+    if (shown) shownAt.push(width);
+    found.push(...wrong.map(w => `${width} px: ${w}`));
+  }
+  expect(found.join("\n")).toBe("");
+  return shownAt;
+}
+
+for (const [kind, name] of [["label", "each part's label"], ["line", "the three chances under the bar"]] as const) {
+  test(`Mistak's bar of three parts: ${name} fits, or does not show`, async ({ page }) => {
+    test.skip(!MISTAK, NO_MISTAK);
+    await openMistakReview(page, thirds());
+    await expect(page.locator(`[title="${WIN} \u00b7 ${THIRDS}"]`)).toHaveCount(1);
+    expect(await sweepTexts(page, kind), "the widths where the texts show").not.toEqual([]);
+    await expectNoSearch(page);
+  });
+}
+
+test("Mistak's bar with no share yet: its text fits, or does not show and the tooltip gives it", async ({ page }) => {
+  test.skip(!MISTAK, NO_MISTAK);
+  await keepEngineOff(page);
+  await page.goto(atMistak("/analysis"));
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  const shownAt = await sweepTexts(page, "empty");
+  expect(shownAt, "the widths where the text shows").not.toEqual([]);
+  // At the last width the text shows, and at the narrowest one it does or the tooltip has it
+  for (const width of [WIDTHS[0], WIDTHS.at(-1)!]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect(winBar(page)).toHaveAttribute("title",
+                                               shownAt.includes(width) ? WIN : `${WIN} \u00b7 not analyzed yet`);
   }
 });

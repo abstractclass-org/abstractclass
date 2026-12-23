@@ -35,16 +35,36 @@
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
   let height = $state(0);
 
-  // The three parts of a bar with a draw: Blue's, the draw's and Red's, from the left, each as wide as its chance. Each
-  // part keeps its width, and its text shows only where the part has room for it and 6 pixels more (measured), so
-  // that a text never widens its part. The label of each part in `labels`: Blue's, the draw's (third), Red's (second).
+  // The flat bar's texts, but for the two parts' own: each shows only where its box has room for it, measured, and no
+  // text widens its box or leaves it. The box is a content box (contentRect), without the padding, which a text cannot
+  // use, and the widths are in fractions of a pixel. Before the first measure, nothing fits. A text with no room stays
+  // in the page, unseen, so that it is measured again when it, its font or its box changes.
+  type Box = DOMRectReadOnly | null | undefined;
+  /** Whether `texts` in one row have room in `box`, with `spare` pixels more. */
+  const fits = (texts: Box[], box: Box, spare = 0) => !!box && texts.every(t => !!t)
+    && texts.reduce((sum, t) => sum + t!.width, spare) <= box.width;
+
+  // The three parts of a bar with a draw: Blue's, the draw's and Red's, from the left, each as wide as its chance. A
+  // text is EDGE pixels or more from the next part, so that two parts' texts never touch: a side's part has one such
+  // edge (its padding is at the bar's end), and the draw's part two. The label of each part in `labels`: Blue's, the
+  // draw's (third), Red's (second).
   const three = $derived(draw !== undefined && !none);
   const widths = $derived(draw === undefined ? [] : [share, draw, Math.max(0, 1 - share - draw)]);
-  const PARTS = [{ fill: BLUE, label: 0, place: "justify-start pl-1.5" }, { fill: DRAW, label: 2, place: "justify-center" },
-                 { fill: RED, label: 1, place: "justify-end pr-1.5" }] as const;
-  let room = $state([0, 0, 0]), textWidth = $state([0, 0, 0]);
-  // A part's text with no room (a phone's narrow bar): the three numbers then show on a line under the bar
-  const hidden = $derived(PARTS.some((part, i) => !!labels?.[part.label] && textWidth[i] + 6 > room[i]));
+  const PARTS = [{ fill: BLUE, label: 0, edges: 1, place: "justify-start pl-1.5" },
+                 { fill: DRAW, label: 2, edges: 2, place: "justify-center" },
+                 { fill: RED, label: 1, edges: 1, place: "justify-end pr-1.5" }] as const;
+  const EDGE = 3;
+  let room = $state<Box[]>([]), text = $state<Box[]>([]);
+  const shown = $derived(PARTS.map((part, i) => fits([text[i]], room[i], part.edges * EDGE)));
+  // A part's text with no room (a phone's narrow bar): the three numbers then show on a line under the bar, all three
+  // or, where the bar is too narrow for them, none. The bar's tooltip and the gauge's name give them in words.
+  const LINE_GAP = 4; // the line's gap-1
+  let line = $state<Box>(), lineText = $state<Box[]>([]);
+  const under = $derived(PARTS.some((part, i) => !!labels?.[part.label] && !shown[i])
+                         && fits(PARTS.map((_, i) => lineText[i]), line, 2 * LINE_GAP));
+  // The text of a bar with no share yet. Where it has no room, the tooltip gives it.
+  let emptyRoom = $state<Box>(), emptyText = $state<Box>();
+  const emptyShown = $derived(fits([emptyText], emptyRoom));
 </script>
 
 {#if !upright && three}
@@ -54,26 +74,27 @@
         <!-- A part with no width has no padding, as in the two-part bar -->
         <div class={["flex flex-none min-w-0 items-center overflow-hidden text-xs font-bold transition-[width] duration-200",
                      part.fill, widths[i] > 0 && part.place]}
-             style="width: {100 * widths[i]}%" bind:clientWidth={room[i]}>
+             style="width: {100 * widths[i]}%" bind:contentRect={room[i]}>
           <!-- A text with no room is out of the flow and unseen, so that its part hides nothing: it stays measured. -->
-          {#if labels?.[part.label]}<span class={["whitespace-nowrap", textWidth[i] + 6 > room[i] && "invisible absolute"]}
-                bind:offsetWidth={textWidth[i]}>{labels[part.label]}</span>{/if}
+          {#if labels?.[part.label]}<span class={["whitespace-nowrap", !shown[i] && "invisible absolute"]}
+                bind:contentRect={text[i]}>{labels[part.label]}</span>{/if}
         </div>
       {/each}
     </div>
     <!-- Where a part's text has no room, the three numbers on one line under the bar, each under its own end and the
          draw's in the middle. The line keeps its height at every move, its numbers shown or not, so that a step that
-         gives a part room or takes it away does not move the page. The bar's name and tooltip give them in words. -->
+         gives a part room or takes it away does not move the page. Its numbers do not widen the bar (min-w-0). -->
     {#if labels}
-      <div class={["flex justify-between gap-1 text-[0.65rem] leading-none font-semibold tabular-nums whitespace-nowrap text-ink",
-                   !hidden && "invisible"]} aria-hidden="true">
-        <span>{labels[0]}</span><span>{labels[2]}</span><span>{labels[1]}</span>
+      <div class={["flex justify-between gap-1 min-w-0 text-[0.65rem] leading-none font-semibold tabular-nums whitespace-nowrap text-ink",
+                   !under && "invisible"]} aria-hidden="true" bind:contentRect={line}>
+        {#each PARTS as part, i (i)}<span bind:contentRect={lineText[i]}>{labels[part.label]}</span>{/each}
       </div>
     {/if}
   </div>
 {:else if !upright}
-  <div class="grid gap-0.5 min-w-0" title={full}>
-    <div class={["flex rounded-[3px] overflow-hidden", sub ? "h-3" : "h-[1.15rem]", none ? "items-center justify-center bg-panel-2" : "bg-red"]}>
+  <div class="grid gap-0.5 min-w-0" title={none && empty && !emptyShown ? `${title} · ${empty}` : full}>
+    <div class={["flex rounded-[3px] overflow-hidden", sub ? "h-3" : "h-[1.15rem]", none ? "items-center justify-center bg-panel-2" : "bg-red"]}
+         bind:contentRect={emptyRoom}>
       {#if !none}
         <!-- A flex item is never narrower than its padding, so a side with no share has no padding (and no sliver). -->
         <div class={["flex items-center text-xs font-bold transition-[width] duration-200", BLUE, share > 0 && "pl-1.5"]}
@@ -84,7 +105,7 @@
           {#if labels && share <= 0.88}<span>{labels[1]}</span>{/if}
         </div>
       {:else}
-        <span class="text-xs text-muted">{empty}</span>
+        <span class={["text-xs text-muted whitespace-nowrap", !emptyShown && "invisible absolute"]} bind:contentRect={emptyText}>{empty}</span>
       {/if}
     </div>
     {#if sub}
