@@ -15100,3 +15100,19 @@ Mistak with abscls-7e9.5 and abscls-7e9.9.
   there on, because it can hold the answer.
 - **The cost, measured** in Node on a game of 120 moves with 31 mistakes open and 3,600 variation moves: the check of
   every variation move in the move list takes 2.4 ms, and the check of one position under 0.01 ms.
+
+### The charts paint the worse label's dot on top (2026-12-23)
+
+abscls-hbdq. By edge, at a window of 360 pixels, two labelled edges next to each other are 2.6 pixels apart on the
+charts, and a dot is 7 pixels wide. The later dot was on top, so a Great hid most of a Blunder.
+
+- **Decided:** where dots overlap, the order from the top is Blunder, Mistake, Inaccuracy, Great, on the Advantage chart
+  and the Difficulty chart ([design 06](../design/06-review-layout.md), item 3). It is the recommended answer and still
+  under review. Its cost: a Great beside a Blunder can now be the dot that is hidden.
+- **How:** each dot's z-index is its label's place in `LABELS`. The dots stay in the game's order in the page, in a
+  layer of their own, so the pointer's dot and the note stay over them. The charts are shared, so each site has the
+  change.
+- **Checked** in headless Chromium on the three sites, at windows of 360 and 1,260 pixels: each dot has the same
+  rectangle as in the markup before, to 0.01 pixels. Mistak's test game has no move that the charts mark, so its check
+  read a copy of its review with other win chances. `chart-dots.spec.ts` asks the browser which dot is on top, on Hedge
+  School and on Cyanotype.
