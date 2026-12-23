@@ -11,7 +11,9 @@ import { annotatedText, ptnNinjaPage } from "./exportText.ts";
 import { tak, type Played, type Position, type ReviewData } from "./tak.ts";
 
 const RECORD = parseRecord('[Player1 "Ann"]\n[Player2 "Ben"]\n[Size "5"]\n[Komi "2"]\n\n1. a1 e5\n2. Cc3 Sc4\n3. c3+* d2 0-R\n');
-const played = (i: number, edge: string, flattened = false): Played => ({ player: (i % 2) as 0 | 1, edge, flattened });
+// The move that flattens a wall here covers Black's piece
+const played = (i: number, edge: string, flattened = false): Played =>
+  ({ player: (i % 2) as 0 | 1, edge, flattened, covers: flattened });
 const at = (blueWin: number, line: string[] = []): Analysis<string> =>
   ({ blueWin, draw: 0, visits: 32, candidates: line.length ? [{ edge: line[0], visits: 20, blueWin, line }] : [] });
 /** The game with its results. Black's Sc4 loses 0.4 of win chance: a Blunder, where the engine's choice was b2. */
