@@ -739,37 +739,43 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Adds a line from the start to the tree: the positions it adds come from the rules. They are searched only when the
    *  player looks at them, so that a line played to show something costs no search. Keeps the game's variations in the
-   *  browser, unless `keep` is false. Throws the engine's refusal of a move as it is (an EngineError), and a failure of
-   *  the engine as an EngineFailed (startCheck.ts, answered). */
-  async addLine(line: string[], keep = true) {
+   *  browser, unless `keep` is false. Answers whether the tree holds the line: false where the player deleted a position
+   *  of it meanwhile, and the page then stays where it is. Throws the engine's refusal of a move as it is (an
+   *  EngineError), and a failure of the engine as an EngineFailed (startCheck.ts, answered). */
+  async addLine(line: string[], keep = true): Promise<boolean> {
     const claimed = this.claim(line); // a try's positions on the line are the player's from now on
     const added = await this.addPath(line);
     if (keep && (added || claimed)) await this.keepBranches();
+    return this.known(line);
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
-   *  added any. `wanted`, for a try (playTry): whether the try still stands once the rules have answered. The positions
-   *  are then the try's own (tryNodes). */
+   *  added any. It adds none where the player deleted the line's start while the rules answered: the deletion stands.
+   *  `wanted`, for a try (playTry): whether the try still stands then. The positions are then the try's own (tryNodes). */
   private async addPath(line: string[], wanted?: () => boolean): Promise<boolean> {
     const path = [...line]; // a plain array, to keep in the browser
     let k = path.length;
     while (k > 0 && !this.known(path.slice(0, k))) k--;
     if (k === path.length) return false;
+    // Asked again after each wait for the rules. The player's own line does not go on from a try's position (tryNodes),
+    // which leaves with the try
+    const start = path.slice(0, k);
+    const stands = () => (wanted ? wanted() && this.known(start)
+      : mainIndex(start, this.mainNames) !== null || pathKey(start) in this.branches);
     const { reply: { positions } } = await answered(
-      () => this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k), refusal => { throw refusal; });
-    if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false; // also where the player deleted its start
-    const added = positions.map((p, j) => (j ? null : this.positionAt(path.slice(0, k))) ?? this.positionOf(p));
+      () => this.pool.rules.describeGame<G["fields"]>(this.query(start, path.slice(k)), k), refusal => { throw refusal; });
+    if (!stands()) return false;
+    const added = positions.map((p, j) => (j ? null : this.positionAt(start)) ?? this.positionOf(p));
     const moves = path.slice(k).map((m, j) => this.game.played(m, positions[j], positions[j + 1]));
     let from = k, orders: SettledOrder<G["position"]>[] = [];
     if (this.game.otherOrder) {
       // The turns that end on the added positions. The first can start at the tree's last position on the line (added[0]),
       // or one move before it
-      const move = this.moveInto(path.slice(0, k)), start = k ? this.positionAt(path.slice(0, k - 1)) : undefined;
-      const before = move && start; // none where the player deleted them meanwhile
+      const move = this.moveInto(start), before = k ? this.positionAt(path.slice(0, k - 1)) : undefined; // none at the start
       if (before) from = k - 1;
-      orders = await answered(() => ordersOf(this.game, before ? [move, ...moves] : moves, before ? [start, ...added] : added,
+      orders = await answered(() => ordersOf(this.game, before ? [move!, ...moves] : moves, before ? [before, ...added] : added,
         (at, turn) => this.endOf(path.slice(0, from + at), turn)), refusal => { throw refusal; });
-      if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false;
+      if (!stands()) return false;
     }
     const next = { ...(wanted ? this.tryNodes : this.branches) };
     for (let j = 1; j < added.length; j++) {
@@ -926,15 +932,26 @@ export class GameAnalysis<G extends GameTypes> {
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
    *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
    *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
-   *  and the kept tree stays as it was (heldTree). */
+   *  and the kept tree stays as it was (heldTree). A node that the player deletes meanwhile stays deleted, with the lines
+   *  through it that are still to load. */
   private async addNodes(nodes: KeptNode[], main: string[] = []) {
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped. Then each node takes its order.
     const keys = nodes.map(n => n[0]);
-    const taken = (key: string) => this.addLine(key.split(" "), false).then(() => true, e => {
-      if (e instanceof EngineFailed) throw e;
-      return false;
-    });
+    const loaded = new Set<string>();
+    /** Whether the rules refuse nothing of the line `key`, which is then in the tree, or deleted. */
+    const taken = async (key: string) => {
+      const line = key.split(" "), along = prefixKeys(line).slice(1);
+      if (along.some((k, i) => loaded.has(k) && !this.known(line.slice(0, i + 1)))) return true; // deleted since it loaded
+      try {
+        await this.addLine(line, false);
+      } catch (e) {
+        if (e instanceof EngineFailed) throw e;
+        return false;
+      }
+      for (const k of along) loaded.add(k);
+      return true;
+    };
     for (const leaf of keys.filter(k => !keys.some(o => o.startsWith(`${k} `)))) {
       try {
         if (await taken(leaf)) continue;
@@ -996,13 +1013,15 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: plays a line from the start. A line that goes on from the main line's end makes it longer, as on Lichess's
-   *  board, but where the page sets the main line (AnalysisOptions `fixedMain`). Another new line is a variation. */
-  async playLine(path: string[]) {
+   *  board, but where the page sets the main line (AnalysisOptions `fixedMain`). Another new line is a variation. Answers
+   *  as addLine does. */
+  async playLine(path: string[]): Promise<boolean> {
     const n = this.mainNames.length;
     const longer = !this.fixedMain && path.length > n && mainIndex(path.slice(0, n), this.mainNames) === n;
-    await this.addLine(path, false);
+    if (!(await this.addLine(path, false))) return false;
     if (longer) this.reindex(this.treeNodes(), this.mainNames); // the main end's only child: its new line
     await this.keepBranches();
+    return this.known(path);
   }
 
   /** Board: Lichess's "Make main line": the line through `path` becomes the main line, and the main line from where they

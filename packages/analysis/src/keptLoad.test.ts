@@ -80,7 +80,7 @@ test("the lines after the one that the engine failed at still load", async () =>
 
 test("after the engine's failure, no other change of the board writes a shorter tree", async () => {
   type Board = Awaited<ReturnType<typeof openBoard>>;
-  const changes: [string, (g: Board) => Promise<void>][] = [
+  const changes: [string, (g: Board) => Promise<unknown>][] = [
     ["a deletion", g => g.deleteFrom(["a"])],
     ["a promotion", g => g.promote(["x"])],
     ["Make main line", g => g.setMain(["x"])],

@@ -220,7 +220,7 @@
     // shows the site's line, and the error's message goes into the report only.
     onfail?: (error: unknown, kind: "image") => void;
     onposition?: (path: string[]) => void; // the position on screen changed: its path in the game's tree
-    onplay?: (path: string[]) => Promise<void>; // adds a line from the start to the tree
+    onplay?: (path: string[]) => Promise<boolean>; // adds a line from the start to the tree: whether the tree holds it then
     reviewVisits?: number; // the review's depth: a position searched less is a first estimate on the chart
     labelVisits?: number; // the label budget: a move is judged once both its positions have this many visits
     engine?: EngineSettings; // the engine's settings (design 09), shown in the settings panel
@@ -584,13 +584,14 @@
   });
   const play = (k: number) => { if (listLine) playPath([...path, ...listLine.slice(0, k + 1).map(m => view.moveName(m))], "listed line played"); };
   /** Plays a line from the start: along the tree where it is there, as a new variation where it is not, then goes there.
-   *  A review snapshot plays along the tree alone, and its bar says why (nudge). `feature`: what the player used. `stepwise`:
+   *  It goes nowhere where the player deleted the line's start meanwhile (`onplay`). A review snapshot plays along the
+   *  tree alone, and its bar says why (nudge). `feature`: what the player used. `stepwise`:
    *  it goes there edge by edge, at the engine's line's pace (a trap and its refutation, design 32, item 7). */
   async function playPath(target: string[], feature: string, stepwise = false) {
     target = game?.nodesOf(target) ?? target; // a move that gives a node's position goes there
     if (snapshot && !positionOf(target)) { nudge(); return; }
     used(feature);
-    if (onplay) await onplay(target);
+    if (onplay && !(await onplay(target))) return;
     clearInterval(stepping);
     if (!stepwise || matchMedia("(prefers-reduced-motion: reduce)").matches || sharedLength(target, path) !== path.length) {
       setPath(target, true);
@@ -610,7 +611,7 @@
   /** Goes to a line from the start, which the page adds to the tree first where it is not there (`onplay`): Openings'
    *  links to another line and its "Back to the main line" (design 32, item 5). */
   export async function visit(target: string[]) {
-    if (onplay && !positionOf(target)) await onplay(target);
+    if (onplay && !positionOf(target) && !(await onplay(target))) return;
     clearInterval(stepping);
     setPath(target);
   }

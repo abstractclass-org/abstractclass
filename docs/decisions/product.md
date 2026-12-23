@@ -15380,3 +15380,24 @@ abscls-r4d11. A page takes a link's game out of its address as it reads it. When
   the import page: the line, the empty address, and the same link opened again in the tab once the manifest loads. A
   link also opens in the tab of a partner's review that failed, and in a tab whose memory alone holds the player's
   games, which it keeps.
+
+### A move whose variation is deleted while the rules answer is dropped (2026-12-24)
+
+abscls-011jy, found by the reviews of abscls-7e9.2 and abscls-8tl1.26 (abscls-ep9hh). A new move waits for the rules
+before it joins the tree. When the player deleted the variation that it follows in that time, the move joined all the
+same. The tree and the browser's store then held a position without its start. A try in learning from mistakes was
+already safe.
+
+- **The rule:** the deletion stands, and the move is dropped ([design 07](../design/07-lines-and-variations.md), item 7).
+  `addPath` asks after each wait whether the tree still holds the line's start. There are two waits on a game that gives
+  `otherOrder` (Cyanotype), and one on the others. A start on the game's own line is always there.
+- **A try's position is no start for the player's own line.** It leaves the tree with the try.
+- **`addLine` and `playLine` now answer** whether the tree holds the line. What each caller does when it does not:
+  - **The view** (the board's own move, a candidate, a line of the engine, a book move and a link to another line) stays
+    on the position on screen. Before, it went to the line's end.
+  - **The kept lines at the load** (`addNodes`) go on with the next line. They leave out each line through a node that
+    was deleted since it loaded, because that line would bring the node back.
+  - **Openings' main line** is not made the main line. Before, `setMain` would have read a node that is not there.
+  - **Openings' fold** adds no more lines from a position that is gone.
+- **Tests:** `addLine.test.ts` deletes the start at each of the two waits, on the board and during the load. It also
+  checks that a line from the game's own line and two quick moves stay. `tries.test.ts` has the case of a try.

@@ -34,11 +34,11 @@ const analysis = (blueWin: number, visits = DEPTH, line = ["x", "y"]): Analysis<
 const win = (visits: number, blueWin: number) => ({ rootInfo: { ...reply(visits).rootInfo, winrate: blueWin } });
 
 /** The rules of the game: a line that ends with "end" ends the game, with Red ahead. `traps`: the lines at which the
- *  engine fails. `hold` keeps the answers back until it is called again. */
+ *  engine fails. `hold` keeps the answers back until `release`, or until the function that it gives is called. */
 function rulesOf(traps: string[] = []) {
   let held: Promise<void> | null = null, release = () => {};
   return {
-    hold() { held = new Promise(resolve => (release = resolve)); },
+    hold() { held = new Promise(resolve => (release = resolve)); return release; },
     release() { held = null; release(); },
     async describeGame(q: { moves: string[] }, from = 0) {
       await held;
@@ -421,6 +421,18 @@ test("a start of the try's line deleted while the rules answer leaves no positio
   t.rules.release();
   await turns();
   assert.deepEqual([t.step, t.tree()], ["find", []]);
+});
+
+test("the player's own line does not go on from a try's position, where its start was deleted while the rules answer", async () => {
+  const t = await opened({ kept: [["a p", 0]] }), answer = t.rules.hold();
+  const added = t.game.addLine(["a", "p", "q"]);
+  await t.game.deleteFrom(["a", "p"]);
+  t.rules.hold();
+  t.rules.release(); // the rules answer the try at once
+  await t.play("a p");
+  answer();
+  assert.equal(await added, false);
+  assert.deepEqual([t.tree(), t.own(), await t.kept()], [["a p"], [], []]); // the try's position alone
 });
 
 test("the move list's edits of a try's position change nothing: it is not the player's yet", async () => {

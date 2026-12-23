@@ -131,6 +131,11 @@ cut edges that are on the board, so a line drawn over the board can show edges t
    engine fails while the variations load, the review opens with the ones that it read, and the panel shows the engine's
    error. The browser keeps the others as they were, with the player's new moves after them. What a deletion does in
    that visit, and the way out when the engine fails there at each visit, are in [design 21](21-analysis.md), item 6.
+   - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
+     variation that the move follows in that time, the site drops the move, and the position on screen stays where the
+     deletion put it. So neither the tree nor the browser holds a position without its start. The game's own line has no
+     deletion, so a move from it always joins. A variation that the player deletes while the kept ones still load does
+     not come back with the lines after it.
 8. **The candidates' ranks are rounded squares,** on the board, in the table and before the listed line, and the
    line's numbers are circles (Go's numbered stones), so a rank is never read as a line's number. The threat's numbers
    are warning triangles (design 31), so that the threat never reads as an engine's line. No other mark of the board

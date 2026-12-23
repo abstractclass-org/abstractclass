@@ -162,8 +162,7 @@
       if (!line?.length) return;
       main = line;
       if (line.length === g.mainNames.length && line.every((e, k) => e === g.mainNames[k])) return;
-      await g.playLine(line);
-      await g.setMain(line);
+      if (await g.playLine(line)) await g.setMain(line);
     })().finally(() => (mainSetting = null)));
   }
   // A book that loads again after "Try again": the main line once it can
@@ -176,12 +175,13 @@
   const opened = new SvelteSet<string>();
   const links = new SvelteMap<string, LineLink | null>(), asked = new Set<string>();
   /** Adds the book moves' lines from a position to the board (tree.ts, `bookLine`): the lines found together, then
-   *  added one after another. A line that the book or the rules refuse is left out. */
+   *  added one after another. A line that the book or the rules refuse is left out, and so are the rest where the player
+   *  deletes the position meanwhile. */
   async function addLines(b: Book, p: string[], q: BookPosition, moves: BookPosition["moves"]) {
     const g = game;
     if (!g) return;
     const lines = await Promise.all(moves.filter(m => !known([...p, m.move])).map(m => bookLine(b, q, m).catch(() => null)));
-    for (const line of lines) if (line) await g.playLine([...p, ...line]).catch(() => {});
+    for (const line of lines) if (line && known(p)) await g.playLine([...p, ...line]).catch(() => {});
   }
   const fold: MoveFold = {
     at(p, next) {
@@ -227,10 +227,10 @@
   });
 
   /** Plays a line from the start (the view's `onplay`): a book move played goes on to the end of its main line, as
-   *  the fold's lines do. A line that is in the tree already only goes there. */
-  async function play(path: string[]) {
+   *  the fold's lines do. A line that is in the tree already only goes there. Answers whether the board has the line. */
+  async function play(path: string[]): Promise<boolean> {
     const g = game;
-    if (!g || known(path)) return;
+    if (!g || known(path)) return !!g;
     let line = path;
     const b = book?.book;
     if (b) {
@@ -242,7 +242,7 @@
         if (q && m) line = [...path, ...(await bookLine(b, q, m)).slice(1)];
       } catch { /* the book's part did not load: the line alone */ }
     }
-    await g.playLine(line);
+    return g.playLine(line);
   }
 
   /** "Back to the main line" (design 32, item 5): the last position of the path on the main line, where the path left
