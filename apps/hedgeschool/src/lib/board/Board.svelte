@@ -22,8 +22,8 @@
   // The Enclosure board as SVG: the lattice, the area map's shading (design 30), each player's regions, the area map's
   // marks, each player's edges, the invincible edges (the turn just played and the mover's edges of this turn, on the
   // edge itself, with no band behind any edge), the edge just cut, the engine's candidates numbered by rank, a preview
-  // edge, label badges on the edges of the turn just played, and ghost edges (the game's turn, design 35). During edge
-  // input: the first point, the points that complete a legal edge from it (dots), and the edge to the marked point under
+  // edge, label badges on the edges of the turn just played, ghost edges (the game's turn) and a hint's ring (both design
+  // 35). During edge input: the first point, the points that complete a legal edge from it (dots), and the edge to the marked point under
   // the pointer. Points are 0-18 with y up, as in the engine.
   import { pointName, sameEdge } from "#lib/review/enclosure.ts";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
@@ -46,6 +46,7 @@
     previewPlayer?: 0 | 1;
     marks?: BoardMark[];
     ghost?: Edge[]; // edges not on the board, drawn faintly in `previewPlayer`'s colour: the game's turn while the player looks for a better one
+    ring?: [number, number] | null; // the point that a hint marks: where the player starts the edge
     layers?: Partial<BoardLayers>; // the layers that differ from DEFAULT_LAYERS
     pending?: [number, number] | null; // the first point of an edge being entered
     ends?: [number, number][] | null; // the points that complete a legal edge from `pending`: dots, with a ghost edge on hover
@@ -71,7 +72,7 @@
   }
   let {
     position, cut = null, candidates = [], highlight = null, line = null, lineShape = "circle",
-    preview = null, previewPlayer = 0, marks = [], ghost = [],
+    preview = null, previewPlayer = 0, marks = [], ghost = [], ring = null,
     layers: layersSet = {},
     pending = null, ends = null, active = null, view = [0, 0, 18, 18], targets = [], onpoint, rightClicks = false, onlyActive = false,
     oncandidate, oncandidateclick, oncandidatedblclick, notes = [], onnotes,
@@ -495,6 +496,13 @@
     {@render notePopup(bx, by, markHover.mark.note)}
   {/if}
 
+  <!-- A hint's ring (design 35), over the map's signs and the edges, with a halo in the board's colour that keeps it whole.
+       Wider than the player's own rings and the first point's, in the accent colour of a lesson's hint. -->
+  {#if ring}
+    <circle cx={ring[0]} cy={sy(ring[1])} r="0.58" class="ring-halo" />
+    <circle cx={ring[0]} cy={sy(ring[1])} r="0.58" class="ring" />
+  {/if}
+
   {#if pending}
     <circle cx={pending[0]} cy={sy(pending[1])} r="0.35" class="pending" />
     {#each ends ?? [] as [x, y] (pointKey(x, y))}
@@ -559,6 +567,9 @@
   .ghost { stroke-width: 0.13; stroke-dasharray: 0.25 0.2; stroke-linecap: round; opacity: 0.5; }
   .ghost.p0 { stroke: var(--blue); }
   .ghost.p1 { stroke: var(--red); }
+  .ring, .ring-halo { fill: none; pointer-events: none; }
+  .ring { stroke: var(--accent); stroke-width: 0.14; }
+  .ring-halo { stroke: var(--board-bg); stroke-width: 0.26; }
   .preview { stroke-width: 0.16; stroke-dasharray: 0.3 0.15; stroke-linecap: round; }
   .preview.p0 { stroke: var(--blue); }
   .preview.p1 { stroke: var(--red); }

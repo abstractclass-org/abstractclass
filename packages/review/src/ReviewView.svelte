@@ -77,6 +77,7 @@
     judge(path: string[]): Promise<void>; // evaluates a variation move's quality: searches its two positions
     mapAt(path: string[]): number[] | undefined; // a position's ownership: its result's, or the map added to it (design 30)
     winAt(path: string[]): number | undefined; // the board's own win chance of a position, ahead of a search's (Openings: the book's)
+    mapFailed(path: string[]): boolean; // the short search of the position's map failed
     hasNoMap(path: string[]): boolean; // the position gets no map: the engine did not search it (the game ends there)
     // The state of a position's map: there, its search runs, it waits for the engine, none can come, or none is asked
     mapState(path: string[]): MapState;
@@ -172,7 +173,7 @@
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import Glyph from "./Glyph.svelte";
   import LearnCard from "./LearnCard.svelte";
-  import { LearnMode } from "./learn.svelte.ts";
+  import { LearnMode, type MapHint } from "./learn.svelte.ts";
   import { learnText } from "./learnText.ts";
   import LabelBadge from "./LabelBadge.svelte";
   import { fitSizes } from "./nameSize.ts";
@@ -347,8 +348,20 @@
   const learn = untrack(() => (board || view.noLearn ? null : new LearnMode<G>({
     view, review: () => R, game: () => game, unit: () => unit, names: () => mainNames, path: () => path, depth: () => reviewVisits,
     settings: () => `${unit} ${display.reviewFor} ${engine?.network} ${reviewVisits}`,
-    go: p => setPath(p), playLine: p => playPath(p, "listed line played"),
+    mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, "listed line played"),
   })));
+  /** Whether the area map of a mistake's turn can be a hint. Where the review has its two maps, they must mark a fall at the
+   *  player's smallest value, as the card says that the minus signs show where the turn lost area. Else they come from
+   *  the page's short searches (askOwnership), with the engine on. */
+  function mapHint(m: Moment<G>): MapHint {
+    const paths = [m.start, m.end].map(n => mainNames.slice(0, n)), [before, after] = paths.map(p => game?.mapAt(p));
+    if (!view.map || !game) return "none";
+    if (!before || !after) return game.paused || paths.some(p => game.hasNoMap(p) || game.mapFailed(p)) ? "none" : "comes";
+    return differenceMap(view.map.align?.(before, after) ?? before, after, m.player, display.mapMin.difference).some(x => x?.kind === "fall")
+      ? "ready" : "empty";
+  }
+  /** The place that the ring marks, with its name: where the engine's best turn starts. */
+  const hintPlace = $derived(learn?.moment && learn.best ? view.startOf?.(learn.best.move, learn.moment.position, learn.best.before) : undefined);
   // The game's moves and positions: the same arrays from one result to the next, so that what is derived from them is
   // not derived again at each result.
   const moves = $derived(R.data.moves);
@@ -789,10 +802,21 @@
   type Preview = { kind: "move"; index: number } | { kind: "branch"; path: string[] }
     | { kind: "engine"; start: string[]; line: G["move"][]; k: number };
   let preview = $state<Preview | null>(null);
-  $effect(() => { const p = preview; if (p?.kind === "engine") untrack(() => askSteps(p.start, p.line)); });
+  // The preview under the pointer, where the display settings have it. None at the move that the board shows already
+  const pointedPreview = $derived(!preview || !(preview.kind === "move" ? display.previewMoves && preview.index + 1 !== mainAt : display.previewBranches)
+    ? null : preview);
+  // The line that the card of learning from mistakes shows (the enemy's answer to a refused turn, or the game's turn), as
+  // a preview of an engine's line is drawn. It gives way while the pointer shows another line or move, and to an edge that
+  // the player begins.
+  const learnLine = $derived.by((): Preview | null => {
+    const l = learn?.drawn;
+    return l && !pointedPreview && !lineEdges && !input.pending ? { kind: "engine", start: l.start, line: l.line, k: l.line.length - 1 } : null;
+  });
+  const shownPreview = $derived(pointedPreview ?? learnLine);
+  $effect(() => { const p = shownPreview; if (p?.kind === "engine") untrack(() => askSteps(p.start, p.line)); });
   const branchPreview = $derived.by(() => {
-    const p = preview;
-    if (!display.previewBranches || !p || p.kind === "move") return null;
+    const p = shownPreview;
+    if (!p || p.kind === "move") return null;
     if (p.kind === "engine") {
       const { start, line, k } = p, from = positionOf(start);
       if (!from) return null;
@@ -815,8 +839,8 @@
   // move as the last edge. Not Lichess's (its move list has none; it shows a small board only for a move of an engine
   // line, ui/lib/src/ceval/view/main.ts): the board tells apart the moves that the list shows as text. It ends when the
   // pointer leaves the move list, so that the board does not flicker between moves.
-  const movePreview = $derived(preview?.kind !== "move" || preview.index + 1 === mainAt || !display.previewMoves ? null
-    : { index: preview.index, position: gamePositions[preview.index + 1], move: moves[preview.index] });
+  const movePreview = $derived(pointedPreview?.kind !== "move" ? null
+    : { index: pointedPreview.index, position: gamePositions[pointedPreview.index + 1], move: moves[pointedPreview.index] });
   // Either preview: the board shows nothing of the position on screen.
   const previewing = $derived(!!branchPreview || !!movePreview);
   // A preview starts when the pointer comes onto a move and ends a moment after it leaves the move (PREVIEW_END_MS),
@@ -892,8 +916,8 @@
   // While the map of the edge drawn now is searched, the board keeps the latest map of the line before it (mapStep),
   // and the legend names the position that the map is from.
   // The styles' names, by what each compares, in the order of Shift+T
-  const MAP_STYLE_NAME: Record<Display["mapStyle"], string> = { ownership: "Forecast", change: "Forecast vs board", difference: "After vs before" };
-  const MAP_STYLES = Object.keys(MAP_STYLE_NAME) as Display["mapStyle"][];
+  const MAP_STYLE_NAME: Record<MapStyle, string> = { ownership: "Forecast", change: "Forecast vs board", difference: "After vs before" };
+  const MAP_STYLES = Object.keys(MAP_STYLE_NAME) as MapStyle[];
   // How the lists write a move (the display setting `notation`): the game's glyphs while the setting asks for them,
   // else its notation. The candidates' table writes its moves so too, in the table's text colour.
   const glyphs = $derived(display.notation !== "text" ? view.glyphs : undefined);
@@ -912,14 +936,23 @@
   // reads a position, so it is on the page, and on the keys: t shows or hides the map, and Shift+T goes to the next
   // style, which shows the map.
   const MAP_SWITCH = ["off", ...MAP_STYLES] as const;
+  type MapChoice = (typeof MAP_SWITCH)[number];
   const mapPage = $derived<keyof Display["areaMap"]>(board ? "board" : "review"); // each page keeps its map on or off
-  const mapOn = $derived(!!view.map && display.areaMap[mapPage]);
-  function setMap(value: (typeof MAP_SWITCH)[number]) {
+  // The mistake whose map learning from mistakes shows (design 35, item 3): the first hint, or with the game's turn. It
+  // takes the place of the player's own map, whose setting stays as it is: the switch and the keys then choose for this
+  // map alone, which starts in After vs before.
+  const learnMap = $derived(learn?.mapOf && !pointedPreview && (!learn.drawn || learnLine) ? learn.mapOf : null);
+  let learnChoice = $derived.by((): MapChoice => { void learn?.mapOf; return "difference"; });
+  const mapChoice = $derived<MapChoice>(learnMap ? learnChoice : display.areaMap[mapPage] ? display.mapStyle : "off");
+  const mapOn = $derived(!!view.map && mapChoice !== "off");
+  const mapStyle = $derived(mapChoice === "off" ? display.mapStyle : mapChoice);
+  function setMap(value: MapChoice) {
+    if (learnMap) { learnChoice = value; return; }
     if (value !== "off") display.mapStyle = value;
     display.areaMap[mapPage] = value !== "off";
   }
-  const toggleMap = () => (display.areaMap[mapPage] = !mapOn);
-  const nextMapStyle = () => setMap(MAP_STYLES[(MAP_STYLES.indexOf(display.mapStyle) + 1) % MAP_STYLES.length]);
+  const toggleMap = () => setMap(mapOn ? "off" : learnMap ? "difference" : display.mapStyle);
+  const nextMapStyle = () => setMap(MAP_STYLES[(MAP_STYLES.indexOf(mapStyle) + 1) % MAP_STYLES.length]);
   // The review's own work runs: its counts are partial. The map stage, after it, leaves them final.
   const reviewRuns = $derived(!!progress && !progress.maps);
   // The line that the board draws, from its start: its edges, the ones drawn so far, and how the legend names it
@@ -927,9 +960,11 @@
   type MapLine = { kind: "here" | "line" | "threat" | "branch" | "move"; start: string[]; from: G["position"]; all: LineMove<G>[];
                    drawn: LineMove<G>[] };
   const mapLine = $derived.by((): MapLine => {
+    if (learnMap && mapStyle === "difference") // the position after the game's turn, whatever the board draws
+      return { kind: branchPreview ? "move" : "here", start: mainNames.slice(0, learnMap.end), from: gamePositions[learnMap.end], all: [], drawn: [] };
     if (learn?.trying) return { kind: "here", start: valued, from: valuedPosition, all: [], drawn: [] }; // whatever a preview shows
     if (branchPreview && previewLine)
-      return { kind: preview?.kind === "engine" ? "line" : "branch", start: branchPreview.start, from: branchPreview.from,
+      return { kind: shownPreview?.kind === "engine" ? "line" : "branch", start: branchPreview.start, from: branchPreview.from,
                all: branchPreview.edges, drawn: previewLine };
     if (movePreview) return { kind: "move", start: mainNames.slice(0, movePreview.index + 1), from: movePreview.position, all: [], drawn: [] };
     if (line && drawnLine) return threatShown ? { kind: "threat", start: threatPath, from: position, all: line, drawn: drawnLine }
@@ -953,7 +988,7 @@
   // the forecast falls if the player passes.
   type DiffBase = { before: string[]; mover: Player; played: boolean };
   const diffBase = $derived.by((): DiffBase | null => {
-    if (display.mapStyle !== "difference") return null;
+    if (mapStyle !== "difference") return null;
     const l = mapLine;
     if (l.kind === "threat") return { before: path, mover: position.player, played: false };
     if (l.kind === "line" || l.kind === "branch") return { before: l.start, mover: l.from.player, played: false };
@@ -978,13 +1013,13 @@
   const mapFrom = $derived(mapLine.from);
   const mapDrawn = $derived(shownStep ? mapLine.drawn.slice(0, shownStep) : NO_MOVES);
   // The state of that board (the game's `map.now`), for the change style and the point's numbers
-  const boardNow = $derived(shownStep !== null && shownOwnership && view.map && (display.mapStyle === "change" || pointing)
+  const boardNow = $derived(shownStep !== null && shownOwnership && view.map && (mapStyle === "change" || pointing)
     ? view.map.now(mapFrom, mapDrawn, shownOwnership) : null);
   const shownMap = $derived.by(() => {
     if (!shownOwnership) return null;
-    const min = display.mapMin[display.mapStyle];
-    if (display.mapStyle === "ownership") return ownershipMap(shownOwnership, min);
-    if (display.mapStyle === "change") return boardNow && changeMap(shownOwnership, boardNow, min);
+    const min = display.mapMin[mapStyle];
+    if (mapStyle === "ownership") return ownershipMap(shownOwnership, min);
+    if (mapStyle === "change") return boardNow && changeMap(shownOwnership, boardNow, min);
     return beforeMap && diffBase ? differenceMap(beforeMap, shownOwnership, diffBase.mover, min) : null;
   });
   $effect(() => {
@@ -1019,9 +1054,9 @@
   // difference style is in its own colour, as the board draws it (signInk): good or bad for the player who chose.
   type LegendMark = { kind: Exclude<AreaMark["kind"], "hold">; text: string };
   const mapLegend = $derived.by((): { lead: string; marks: LegendMark[] } => {
-    if (display.mapStyle === "ownership")
+    if (mapStyle === "ownership")
       return { lead: `${mapPlace ? `${mapPlace}: who` : "Shade: who"} the engine expects to hold each ${view.map?.point}`, marks: [] };
-    if (display.mapStyle === "change")
+    if (mapStyle === "change")
       return { lead: mapPlace ? `${mapPlace}, forecast vs board:` : "Forecast vs board:",
                marks: [{ kind: "close", text: view.map?.close ?? "" }, { kind: "lose", text: view.map?.lose ?? "" }] };
     const mover = diffBase?.mover ?? 0, name = sideName[mover];
@@ -1046,7 +1081,7 @@
                busy: states.some(working) || (!!diffBase && working(stateOf(diffBase.before))) };
     }
     // The difference style at the game's start: no move comes before it
-    if (display.mapStyle === "difference" && !diffBase) return { text: "No map: the game starts here", busy: false };
+    if (mapStyle === "difference" && !diffBase) return { text: "No map: the game starts here", busy: false };
     // A position: its map, and in the difference style the map before the move, which the board needs too
     const states = [l.start, ...(diffBase?.played ? [diffBase.before] : [])].map(stateOf);
     if (states.includes("searching")) return { text: "Map: searching", busy: true };
@@ -1056,9 +1091,9 @@
     return null;
   });
   // The map stage, for an older review: while the map is on, once the review's stages are done (labelled). The
-  // analysis starts it once, from the position on screen, and stops it when the map goes off.
+  // analysis starts it once, from the position on screen, and stops it when the map goes off. A hint's map starts none.
   $effect(() => {
-    const on = mapOn && !board && !snapshot && !!game && game.labelled >= game.passCount, from = path;
+    const on = !!view.map && display.areaMap[mapPage] && !board && !snapshot && !!game && game.labelled >= game.passCount, from = path;
     untrack(() => game?.passMaps(on, from));
   });
   // The numbers of the point under the pointer while the map shows: the ownership, the state now and the change, or in
@@ -1935,26 +1970,31 @@
     if (snapshot) { nudge(); return; } // no new moves and no searches there (design 20)
     learn?.open(p);
     if (tabbed) stage = "analysis";
-    // On a phone the board is above the Report: it comes back into view, and the status line says what the card says
-    if (phone.current) boardWrap?.scrollIntoView({ block: "nearest" });
+    showBoard();
   }
+  /** On a phone the board is above the Report and the card: it comes back into view, and the status line says what the
+   *  card says. */
+  function showBoard() { if (phone.current) boardWrap?.scrollIntoView({ block: "nearest" }); }
+  const tryWord = $derived(unit === "turn" ? "turn" : view.words.move); // what a try is, in the texts
   const learnWords = $derived.by(() => {
     const s = learn?.state;
     if (!learn || !s) return null;
-    const m = s.moments[s.at], noun = unit === "turn" ? "turn" : view.words.move;
+    const m = s.moments[s.at];
     const names = (moves: G["move"][]) => moves.map(e => view.moveName(e)).join(" ");
     return learnText(s, {
-      side: sideName[learn.player], unit: noun, move: view.words.move, first: learn.first,
+      side: sideName[learn.player], enemy: sideName[learn.player === 0 ? 1 : 0], unit: tryWord, move: view.words.move, first: learn.first,
       played: m ? `${turnBefore(m.start)}${names(m.moves)}` : "", best: m ? names(m.best) : "",
+      ring: hintPlace && learn.best ? { at: hintPlace.name, right: learn.best.right } : undefined, answer: names(learn.line?.answer ?? []),
       wait: learn.error ? engineLine("error", view.engineName) : game?.engineReady ? undefined : NETWORK_LOADS,
     });
   });
   const phone = new MediaQuery(ONE_COLUMN);
+  const previewWords = $derived(branchPreview && `${branchPreview.edges.length} ${branchPreview.edges.length > 1 ? view.words.moves : view.words.move}, numbered from ${
+    branchPreview.start.length ? `the position after ${view.words.move} ${branchPreview.start.length}` : "the start"}.`);
   const statusLine = $derived(
-    branchPreview ? `Variation preview: ${branchPreview.edges.length} ${branchPreview.edges.length > 1 ? view.words.moves : view.words.move}, numbered from ${
-      branchPreview.start.length ? `the position after ${view.words.move} ${branchPreview.start.length}` : "the start"}. Click to go there.`
+    previewWords && !learnLine ? `Variation preview: ${previewWords} Click to go there.`
     : movePreview ? `Preview: the position after ${view.words.move} ${movePreview.index + 1}, ${moveText(movePreview.index)}. Click to go there.`
-    : view.inputStatus(input, mover) ?? (phone.current ? learnWords?.short : undefined) ?? status);
+    : view.inputStatus(input, mover) ?? (phone.current ? learnWords?.short : undefined) ?? (previewWords ? `Preview: ${previewWords}` : status));
   // A played move's preview in glyphs: the status line's text round the move, which the line writes as the move list
   // does (written)
   const statusMove = $derived(!branchPreview && movePreview && glyphs ? {
@@ -2080,6 +2120,8 @@
       title: `What ${name} loses with a ${passWords.noun}: the value now less the value after the ${passWords.noun}.`
         + (threatEdges ? ` ${sideName[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
     };
+    // No search of the threat or its size runs while a mistake is open (design 35, item 4)
+    if (learn?.moment && threatState !== "off" && (!engine || engine.on)) return { text: `Threat: off while you look for a better ${tryWord}`, busy: false };
     if (threatState === "searching") return { text: "Threat: searching", busy: true };
     if (threatState === "waiting") return { text: "Threat: waiting for the engine", busy: true };
     // The threat is there, and its size is not: a result with the threat's settings, of the position or of the threat's
@@ -2439,7 +2481,7 @@
 <!-- The Analysis: the candidates table, or the book's table in its place, and the move list. -->
 {#snippet analysisView()}
   {#if learn && learnWords}
-    <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
+    <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} unit={tryWord} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
                other={learnSides.length > 1 ? sideName[learn.player === 0 ? 1 : 0] : null} />
   {/if}
   {#if hidden}
@@ -2891,7 +2933,7 @@
   <div role="radiogroup" aria-label="Area map style" tabindex="-1" onmousedown={e => e.preventDefault()}
        class="map-switch flex flex-none h-4/5 max-h-6 p-px gap-px rounded border border-line bg-panel-2 pointer-events-auto">
     {#each MAP_SWITCH as value (value)}
-      {@const on = value === "off" ? !mapOn : mapOn && display.mapStyle === value}
+      {@const on = value === mapChoice}
       {@const name = value === "off" ? "Area map off" : MAP_STYLE_NAME[value]}
       <button role="radio" aria-checked={on} aria-label={name} title={name} tabindex={on ? 0 : -1}
               class={["h-full aspect-square p-0.5 border-0 rounded-sm", on ? "bg-accent text-on-accent" : "bg-transparent text-muted hover:text-ink"]}
@@ -2992,7 +3034,7 @@
       {#each view.layers.filter(l => !l.afterMap) as l (l.key)}{@render layer(l)}{/each}
       {#if view.map}
         {@const map = view.map}
-        {@render toggle("Area map", map.help, () => mapOn, v => (display.areaMap[mapPage] = v))}
+        {@render toggle("Area map", map.help, () => display.areaMap[mapPage], v => (display.areaMap[mapPage] = v))}
         {@render choice("Area map style", map.styleHelp,
           Object.entries(MAP_STYLE_NAME), () => display.mapStyle, v => (display.mapStyle = v as MapStyle))}
         <div class="flex items-center justify-between gap-3 py-1.5">
@@ -3290,11 +3332,12 @@
           oncandidateclick={numbers.click}
           oncandidatedblclick={numbers.dblclick}
           {input}
-          inputOn={!!input.rules && !previewing}
+          inputOn={!!input.rules && (!previewing || (!!learnLine && !!learn?.atStart))}
           preview={line || previewing ? null : hover ?? (picked ? view.parseMove(picked.at(-1)!) : null)}
           previewPlayer={mover}
           marks={previewing ? [] : marks}
           ghost={previewing ? [] : learn?.ghost}
+          ring={!previewing && learn?.marksBest ? hintPlace?.point : null}
           layers={display.layers}
           areaMap={shownMap}
           areaOf={shownMap ? shownOwnership ?? null : null}

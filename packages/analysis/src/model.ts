@@ -254,7 +254,7 @@ export type Turns<M, P> = Moves<M> & { turnKey?(moves: M[], before: P): string |
 /** Whether two turns from the position `before` are the same turn by the game's rule: the same moves in their order, or
  *  one key (`turnKey`, where null is not known and so not the same). In a game with no such rule, the same two moves in
  *  either order. */
-export function isSameTurn<M, P>(game: Turns<M, P>, a: M[], b: M[], before: P): boolean {
+export function isSameTurn<M, P>(game: Pick<Turns<M, P>, "equal" | "turnKey">, a: M[], b: M[], before: P): boolean {
   const same = (x: M[], y: M[]) => x.length === y.length && x.every((m, k) => game.equal(m, y[k]));
   if (same(a, b)) return true;
   if (!game.turnKey) return same(a, b.toReversed());

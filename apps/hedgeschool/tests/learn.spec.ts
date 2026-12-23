@@ -1,18 +1,18 @@
 // Learning from mistakes on Hedge School's review (docs/design/35-learning-from-mistakes.md): the Report's buttons,
 // each state of the card, and that the page holds the engine's best turn nowhere while a mistake is not solved: not in
-// its text, its tooltips, its labels for a screen reader, its title or its address, and not on the board. The game is
-// the layout test's, with made-up results where a case names them (learn-review.ts), and the engine is off, so that
-// nothing searches. The last two cases run the real engine on the CPU. Run: npx playwright test tests/learn.spec.ts.
+// its text, its tooltips, its labels for a screen reader, its title or its address, and not on the board, also once a hint
+// shows: the last one gives one point. The game is the layout test's, with made-up results where a case names them
+// (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU. Run: npx playwright test tests/learn.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
 import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, card, cardIs, learnFile, openLearn,
          playEdges } from "./learn-review.ts";
-import { armFault, failOnce } from "./engine-fault.ts";
+import { armFault, failOnce, faultMaps } from "./engine-fault.ts";
 import { toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
-const OFF = { on: false }, SECOND = 39; // the start of Blue's turn 21, a Blunder where `wins` says so
+const OFF = { on: false }, ON = { on: true, gpu: "off", workers: 1 }, SECOND = 39; // the start of Blue's turn 21, a Blunder where `wins` says so
 const TWO = { [SECOND]: 0.5 }; // Blue's win chance there, made up: turn 21 then loses about 0.47
 const TRIES = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
 
@@ -41,6 +41,21 @@ const values = (page: Page) => page.locator("main.review").evaluate(main => {
 const text = (page: Page) => card(page).getByRole("status");
 const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
 const status = (page: Page) => page.locator(".step-dock p").first();
+/** The area map's signs of a fall: the map of After vs before, as the board draws it. */
+const falls = (page: Page) => board(page).locator("rect[fill*='-fall']");
+const ring = (page: Page) => board(page).locator("circle.ring");
+/** The style that the area map's switch shows. */
+const mapStyle = (page: Page) => page.getByRole("radiogroup", { name: "Area map style" }).getByRole("radio", { checked: true });
+const MAP_WORDS = "The minus signs show where the game's turn lost area for Blue. Find a better turn for Blue.";
+/** Fails where the card names an end of `edges`, but for the point `but`, or where the ring is not on that point alone. */
+async function onlyPoint(page: Page, but: string | null, edges: string[]) {
+  const said = await text(page).textContent();
+  for (const point of new Set(edges.flatMap(edge => edge.split("-")))) expect(new RegExp(`\\b${point}\\b`).test(said!), `the card names ${point}`).toBe(point === but);
+  await expect(ring(page)).toHaveCount(but ? 1 : 0);
+  if (!but) return;
+  const centre = (circle: ReturnType<typeof ring>) => circle.evaluate(e => [e.getAttribute("cx"), e.getAttribute("cy")]);
+  expect(await centre(ring(page)), "the ring's point").toEqual(await centre(board(page).locator(`circle.hit[aria-label='${but}']`)));
+}
 
 test("the card goes through its states, and the page holds no answer until a mistake has its outcome", async ({ page }) => {
   await open(page, learnFile({ wins: TWO, tries: TRIES }));
@@ -117,6 +132,168 @@ test("the card goes through its states, and the page holds no answer until a mis
   await expect(text(page)).toHaveText("Red has no Mistakes and no Blunders.");
   await button(page, "Close").click();
   await expect(card(page)).toHaveCount(0);
+});
+
+test("the first hint is the area map of the game's turn, the second one point, and neither gives more of the answer", async ({ page }) => {
+  await open(page, learnFile({ wins: TWO, tries: TRIES }));
+  await openLearn(page);
+  await expect(falls(page)).toHaveCount(0);
+  await button(page, "Hint").click();
+  await expect(text(page)).toHaveText(MAP_WORDS);
+  await expect(falls(page)).not.toHaveCount(0);
+  await expect(mapStyle(page)).toHaveAccessibleName("After vs before");
+  await expect(page.locator(".map-legend")).toContainText("After turn 7 vs before it:");
+  await expect(board(page).locator(".ghost")).toHaveCount(2);
+  await noAnswer(page, "After the first hint");
+  await onlyPoint(page, null, bestTurn(BLUNDER));
+  // The map's switch and keys work on the hint's map, and leave the player's own setting as it is
+  await page.keyboard.press("t");
+  await expect(falls(page)).toHaveCount(0);
+  await page.keyboard.press("t");
+  await expect(falls(page)).not.toHaveCount(0);
+
+  await button(page, "Next hint").click();
+  await expect(text(page)).toHaveText("The engine's best turn starts at D9 (the ring). Find a better turn for Blue.");
+  await expect(falls(page)).not.toHaveCount(0);
+  await noAnswer(page, "After the second hint");
+  await onlyPoint(page, "D9", bestTurn(BLUNDER));
+  await expect(button(page, "Next hint")).toBeDisabled();
+
+  await playEdges(page, GOOD_TRY.slice(0, 1)); // the hint was the first edge's: its ring goes, and the map stays
+  await expect(ring(page)).toHaveCount(0);
+  await expect(falls(page)).not.toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(ring(page)).toHaveCount(1);
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  await expect(text(page)).toHaveText(/^This turn loses/); // the verdict's words, with the hints still on the board
+  await expect(ring(page)).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await cardIs(page, "elsewhere");
+  await expect(falls(page).or(ring(page))).toHaveCount(0);
+  await expect(mapStyle(page)).toHaveAccessibleName("Area map off"); // the player's own setting
+  await button(page, "Back to the mistake").click();
+  await expect(ring(page)).toHaveCount(1);
+  await button(page, "Skip").click();
+  await expect(falls(page).or(ring(page))).toHaveCount(0);
+  await expect(button(page, "Hint")).toBeEnabled();
+  await noAnswer(page, "The next mistake", answerAt(SECOND));
+});
+
+test("a hint after a refused turn takes the place of its words, and by edge the words name the edge", async ({ page }) => {
+  await open(page, learnFile({ tries: TRIES }));
+  await openLearn(page);
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  await button(page, "Hint").click();
+  await cardIs(page, "refused");
+  await expect(text(page)).toHaveText(MAP_WORDS.replace("Find a better turn", "Try another turn"));
+  await page.getByRole("button", { name: "Display settings" }).click();
+  await page.getByRole("radio", { name: "Edge", exact: true }).first().click();
+  await page.getByRole("button", { name: "Display settings" }).click();
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(text(page)).toHaveText(MAP_WORDS.replaceAll("turn", "edge"));
+  await expect(page.locator(".map-legend")).toContainText("After 7... H13-L14 vs before it:");
+});
+
+test("where the game's first edge is right, the last hint names the second one", async ({ page }) => {
+  // Made up: the third candidate as the first choice. The best turn is then G10-J13 F6-G9, whose first edge the game played.
+  // After it, the engine's own first choice is D9-F6
+  const answer = ["D9-F6", "F6-G9"];
+  await open(page, learnFile({ first: { [BLUNDER]: "G10-J13" } }));
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(text(page)).toHaveText(MAP_WORDS); // it does not say yet that an edge is right
+  await noAnswer(page, "After the first hint, the first edge right", answer);
+  await button(page, "Next hint").click();
+  await expect(text(page)).toHaveText("The first edge of the game's turn is right. Find a different second edge. It starts at D9 (the ring).");
+  await noAnswer(page, "After the second hint, the first edge right", answer);
+  await onlyPoint(page, "D9", answer);
+  await playEdges(page, GAME_TURN.slice(0, 1));
+  await expect(ring(page)).toHaveCount(1); // the second edge is still to find
+});
+
+test("with no maps and the engine off, the ring is the first hint and the only one", async ({ page }) => {
+  await open(page, learnFile({ maps: false }));
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await onlyPoint(page, "D9", bestTurn(BLUNDER));
+  await expect(falls(page)).toHaveCount(0);
+  await expect(button(page, "Hint")).toBeDisabled();
+  await noAnswer(page, "The only hint");
+  await button(page, "Show the solution").click();
+  await button(page, "Show the game's turn").click(); // the line alone
+  await expect(board(page).locator(".line-edge")).toHaveCount(4);
+  await expect(falls(page)).toHaveCount(0);
+});
+
+test("the enemy's answer to a refused turn shows on the board until the player plays on", async ({ page }) => {
+  await open(page, learnFile({ tries: TRIES }), { display: { lineSteps: false } });
+  await openLearn(page);
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  const drawn = board(page).locator(".line-edge"), show = button(page, "Show the enemy's answer");
+  await expect(drawn).toHaveCount(0);
+  await expect(show).toHaveAttribute("aria-pressed", "false");
+  await show.click();
+  await expect(show).toHaveAttribute("aria-pressed", "true");
+  await expect(board(page).locator(".line-edge.p0")).toHaveCount(2);
+  await expect(board(page).locator(".line-edge.p1")).toHaveCount(2);
+  await expect(text(page)).toHaveText(/^This turn loses 16\.\d% of win chance\. Red's best answer: N12-Q11 N11-Q11\.$/);
+  await expect(status(page)).toHaveText(`Preview: 4 edges, numbered from the position after edge ${BLUNDER}.`);
+  await noName(page, "The enemy's answer");
+  await expect(board(page).locator(".candidate, .ghost")).toHaveCount(0);
+  // An edge that the player begins takes the line off the board, and Escape brings it back
+  await board(page).locator("circle.hit[aria-label='D9']").click();
+  await expect(drawn).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(drawn).toHaveCount(4);
+  await show.click();
+  await expect(drawn).toHaveCount(0);
+  await expect(text(page)).toHaveText(/Try another turn for Blue\.$/);
+  await show.click();
+  await playEdges(page, GAME_TURN);
+  await cardIs(page, "game");
+  await expect(show).toHaveCount(0);
+  await expect(drawn).toHaveCount(0);
+});
+
+test("after a solved mistake, the game's turn shows with its cost, the answer to it and the area map", async ({ page }) => {
+  // A display setting that draws no variation under the pointer does not hide the line of the card
+  await open(page, learnFile({ tries: TRIES }), { display: { lineSteps: false, previewBranches: false } });
+  await openLearn(page);
+  await playEdges(page, GOOD_TRY);
+  await cardIs(page, "accepted");
+  const drawn = board(page).locator(".line-edge"), show = button(page, "Show the game's turn");
+  await show.click();
+  await expect(text(page)).toHaveText("The game's turn lost 25.8% of win chance. Red's best answer: N12-Q11 N11-Q11.");
+  await expect(drawn).toHaveCount(4);
+  await expect(falls(page)).not.toHaveCount(0);
+  await expect(page.locator(".map-legend")).toContainText("After turn 7 vs before it:");
+  await show.click();
+  await expect(text(page)).toHaveText(/^Good turn\./);
+  await expect(drawn.or(falls(page))).toHaveCount(0);
+  await show.click();
+  await expect(drawn).toHaveCount(4);
+  await page.locator("tr[data-rank]").first().hover(); // pointing at a candidate shows its own line
+  await expect(drawn.first()).toHaveClass(/p1/); // Red's, and not the line of the card
+  await expect(falls(page)).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await expect(drawn).toHaveCount(4);
+  await page.keyboard.press("ArrowLeft"); // the board moves: the line goes, and the card keeps its state
+  await expect(drawn.or(falls(page))).toHaveCount(0);
+  await cardIs(page, "accepted");
+});
+
+test("on a phone, a hint brings the board back into view", async ({ page }) => {
+  await open(page, learnFile(), { width: 360, height: 640 });
+  await openLearn(page);
+  await card(page).evaluate(e => e.scrollIntoView({ block: "center" }));
+  await expect(board(page)).not.toBeInViewport({ ratio: 0.9 });
+  await button(page, "Hint").click();
+  await expect(board(page)).toBeInViewport({ ratio: 0.9 });
+  await expect(status(page)).toHaveText("Find a better turn for Blue.");
 });
 
 test("the engine's best turn is accepted, and a skipped mistake counts as skipped", async ({ page }) => {
@@ -313,9 +490,9 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
     await openLearn(page);
     const heights: Record<string, number> = {};
     /** The card's height, and that each of its parts holds what it shows. */
-    async function measure(step: string) {
+    async function measure(step: string, shown = "") {
       await cardIs(page, step);
-      heights[step] = await card(page).evaluate(e => e.getBoundingClientRect().height);
+      heights[`${step} ${shown}`] = await card(page).evaluate(e => e.getBoundingClientRect().height);
       const cut = await card(page).locator("p, div").evaluateAll(es => es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
         .map(e => e.textContent));
       expect(cut, `${step}: a part of the card is cut`).toEqual([]);
@@ -325,6 +502,10 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
       }
     }
     await measure("find");
+    await button(page, "Hint").click();
+    await measure("find", "the area map");
+    await button(page, "Next hint").click();
+    await measure("find", "the ring");
     await playEdges(page, GOOD_TRY.slice(0, 1));
     await measure("first");
     await page.keyboard.press("Escape");
@@ -332,11 +513,15 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
     await measure("off");
     await page.keyboard.press("Escape");
     await playEdges(page, BAD_TRY);
-    await measure("refused");
+    await measure("refused"); // with the most buttons
+    await button(page, "Show the enemy's answer").click();
+    await measure("refused", "the enemy's answer");
     await playEdges(page, GAME_TURN);
     await measure("game");
     await playEdges(page, GOOD_TRY);
     await measure("accepted");
+    await button(page, "Show the game's turn").click();
+    await measure("accepted", "the game's turn");
     await button(page, "Next mistake").click();
     await page.keyboard.press("ArrowLeft");
     await measure("elsewhere");
@@ -370,7 +555,7 @@ test("Mistak's Report has no button of the mode yet", async ({ page }) => {
 
 // The real engine, on the CPU
 test("a try is evaluated by a search, and its verdict comes", async ({ page }) => {
-  await open(page, learnFile(), { engine: { on: true, gpu: "off", workers: 1 } });
+  await open(page, learnFile(), { engine: ON });
   await openLearn(page);
   await playEdges(page, GOOD_TRY);
   await cardIs(page, "evaluating", 60_000);
@@ -380,9 +565,56 @@ test("a try is evaluated by a search, and its verdict comes", async ({ page }) =
   await expect(card(page)).toHaveAttribute("data-learn", /^(accepted|refused)$/, { timeout: 120_000 });
 });
 
+test("with no maps and the engine on, the first hint's map comes from short searches", async ({ page }) => {
+  await open(page, learnFile({ maps: false }), { engine: ON });
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(text(page)).toHaveText(MAP_WORDS); // at once, whatever the map waits for
+  await onlyPoint(page, null, bestTurn(BLUNDER));
+  await expect(button(page, "Next hint")).toBeEnabled();
+  await expect(falls(page)).not.toHaveCount(0, { timeout: 60_000 });
+  await noAnswer(page, "The map searched");
+});
+
+test("where the map's search fails, the hint is the ring", async ({ page }) => {
+  await faultMaps(page, "fail");
+  await open(page, learnFile({ maps: false }), { engine: ON });
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(ring(page)).toHaveCount(1, { timeout: 60_000 });
+  await onlyPoint(page, "D9", bestTurn(BLUNDER));
+  await expect(button(page, "Hint")).toBeDisabled();
+  await noAnswer(page, "The map's search failed");
+});
+
+test("where the engine goes off before the map comes, the hint is the ring", async ({ page }) => {
+  await faultMaps(page, "hold");
+  await open(page, learnFile({ maps: false }), { engine: ON });
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(text(page)).toHaveText(MAP_WORDS);
+  await expect(page.getByText("Map: searching")).toBeVisible({ timeout: 60_000 }); // the area map's own words
+  await page.keyboard.press("e");
+  await onlyPoint(page, "D9", bestTurn(BLUNDER));
+  await expect(falls(page)).toHaveCount(0);
+  await expect(button(page, "Hint")).toBeDisabled();
+});
+
+test("at another position while a mistake is open, the threat's switch says why no threat shows", async ({ page }) => {
+  await open(page, learnFile(), { engine: ON });
+  await openLearn(page);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("x");
+  const why = page.getByRole("status").filter({ hasText: "Threat: off while you look for a better turn" });
+  await expect(why).toBeVisible();
+  await button(page, "Back to the mistake").click();
+  await button(page, "Show the solution").click(); // the mistake has its outcome: the threat's search starts again
+  await expect(why).toHaveCount(0);
+});
+
 test("where the engine fails in the try's search, the card says so in the page's own words", async ({ page }) => {
   await failOnce(page, "search", false);
-  await open(page, learnFile(), { engine: { on: true, gpu: "off", workers: 1 } });
+  await open(page, learnFile(), { engine: ON });
   await openLearn(page);
   await armFault(page);
   await playEdges(page, GOOD_TRY);

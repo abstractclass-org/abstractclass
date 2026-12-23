@@ -288,6 +288,26 @@ test("every state of a map ends: a variation's position that nothing searches ge
   assert.equal(game.mapState(["a", "x"]), "ready");
 });
 
+test("a map whose short search fails says so until a map comes, and only for its own position", async () => {
+  const { game, searches } = await noMaps(2, "g14");
+  void game.sweep();
+  await turns();
+  const failed = () => [["a"], ["a", "b"]].map(path => game.mapFailed(path));
+  game.askOwnership([["a"], ["a", "b"]]);
+  await turns();
+  assert.deepEqual(failed(), [false, false]); // they run
+  const [first, second] = searches.slice(-2);
+  first.fail(new Error("the engine failed"));
+  second.end(MAP_VISITS, false, { ownership: [0.5] });
+  await turns();
+  assert.deepEqual([game.mapState(["a"]), ...failed()], ["unasked", true, false]);
+  game.askOwnership([["a"]]); // asked for again: it searches again
+  await turns();
+  searches.at(-1)!.end(MAP_VISITS, false, { ownership: [0.6] });
+  await turns();
+  assert.deepEqual([game.mapState(["a"]), ...failed()], ["ready", false, false]);
+});
+
 test("a variation's position on screen waits for its own search, which brings its map, and gets no short search", async () => {
   const { game, searches } = await noMaps(2, "g13");
   void game.sweep();

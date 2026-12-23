@@ -15235,3 +15235,28 @@ ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken
 - **Checked** with 150,000 made-up records. 35,163 read otherwise than before, each with its first branch after the last
   move: 14,049 gave a wrong game before, and 21,114 were refused. All of them read right now. 25,000 records from
   Mistak's own writer read as before.
+
+### The hints of learning from mistakes on Hedge School (2026-12-24)
+
+abscls-7e9.4. The card has "Hint", "Show the enemy's answer" and "Show the game's turn"
+([design 35](../design/35-learning-from-mistakes.md), item 3). The first hint is the area map of the game's turn, and the
+second is a ring on the point where the engine's best turn starts. The words are under review.
+
+- **An older review with no maps keeps the order of the hints.** With the engine on, the first hint asks for the two
+  short searches of 32 visits that the area map uses. The ring first would tell the player more than the first hint
+  may. With the engine off, the ring is the first hint and the only one. When the engine goes off or fails during the
+  searches, the ring takes the place of the hint that the player asked for.
+- **By edge, a refused first edge has no "Show the enemy's answer".** The next move there is the player's own, so the
+  engine's line would often show the edge that the player looks for. For the same reason, the line of the game's first
+  edge stops before the second one while that is a mistake to solve.
+- **The ring goes round an edge of the game's turn** also where the game's second edge is the best turn's first one. The
+  design named only the case of the first edge.
+- **The hint's button stays, disabled, after the last hint.** Without it, "Show the solution" would move under the
+  pointer.
+- **The card is 177 pixels high at every width, 32 more than before at 800 and 1,260 pixels.** Refused has four
+  buttons. They need 408 pixels in one row in Segoe UI and 452 in DejaVu Sans, and the card has 314 to 400 inside in
+  three columns. At 360 pixels in DejaVu Sans they fit two rows only with 6 pixels beside each word in place of 10. The
+  text keeps its size.
+- **At another position, the engine header says why no threat shows** while a mistake is open: "Threat: off while you
+  look for a better turn". The weak walls stay as the player set them, as the area map does.
+- **On a phone, a button that draws on the board brings the board back into view,** because the card is under it.

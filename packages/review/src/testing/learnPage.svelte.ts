@@ -5,14 +5,17 @@
 import { flushSync } from "svelte";
 import type { Words } from "@abstractclass/analysis/testing/game.ts";
 import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
-import type { Review, Unit } from "@abstractclass/analysis/model.ts";
+import type { Analysis, Review, Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey } from "@abstractclass/analysis/tree.ts";
-import { LearnMode, type LearnPage } from "../learn.svelte.ts";
+import { LearnMode, type LearnPage, type MapHint } from "../learn.svelte.ts";
 
 export class LearnTestPage {
   path = $state.raw<string[]>([]);
   settings = $state("turn both lite 512");
+  map = $state<MapHint>("ready"); // the area map of a mistake's turn, as a hint
+  after = $state.raw<Record<string, Analysis<string>>>({}); // the analyses outside the game, by path key
   opened: (Moment<Words> | null)[] = []; // each moment that the mode opened, and null for none
+  looks = 0; // how often the card brought the board into view
   drops = 0; // the tries that ended with no verdict
   played: string[] = []; // the lines that the mode added to the tree
   rules = Promise.resolve(); // what a move of a try waits for
@@ -22,7 +25,7 @@ export class LearnTestPage {
   readonly mode: LearnMode<Words>;
   readonly end: () => void;
 
-  constructor(view: LearnPage<Words>["view"], R: Review<Words>, positionAt: (path: string[]) => Words["position"], unit: Unit = "turn") {
+  constructor(view: LearnPage<Words>["view"], R: Review<Words>, positionAt: (path: string[]) => Words["position"], unit: Unit = "turn", rings = true) {
     const names = R.data.moves.map(m => view.moveName(m.edge));
     const game: ReturnType<LearnPage<Words>["game"]> = {
       openMoment: m => { this.opened.push(m); },
@@ -35,13 +38,14 @@ export class LearnTestPage {
         tell({ type: "play", after: positionAt(path) });
       },
       dropTry: () => { this.#calls++; if (this.#trying) this.drops++; this.#trying = false; },
-      trySeconds: () => 5, tryError: () => "", analysisOf: () => undefined, positionAt,
+      trySeconds: () => 5, tryError: () => "", positionAt,
+      analysisOf: path => this.after[pathKey(path)] ?? (pathKey(path) === pathKey(names.slice(0, path.length)) ? R.data.analysis[path.length] : undefined),
     };
     let mode!: LearnMode<Words>;
     this.end = $effect.root(() => {
       mode = new LearnMode<Words>({
         view, review: () => R, game: () => game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
-        settings: () => this.settings, go: p => this.go(p),
+        settings: () => this.settings, mapHint: () => this.map, rings, showBoard: () => this.looks++, go: p => this.go(p),
         playLine: async p => { this.played.push(pathKey(p)); this.go(p); },
       });
     });

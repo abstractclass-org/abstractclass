@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { Edge } from "#lib/engine/notation.ts";
 import { chartMarks, complexity, distinctCandidates, earlierIndex, endingText, onlyJudged, equalDepth, keepsGain, likelyMoves, judgeBranchEdge, onlyMove,
          otherCandidate, review, roundTogether, rankOf, sameMove, secondChoice, shortNote, shownCandidates, trustedLine, twinsOf, turnCost,
-         valuesAfter, type Analysis, type Candidate, type Move, type Position, type ReviewData, type Unit } from "./enclosure.ts";
+         startPoint, valuesAfter, type Analysis, type Candidate, type Move, type Position, type ReviewData, type Unit } from "./enclosure.ts";
 import { accuracyWeight } from "@abstractclass/analysis/labels.ts";
 
 const edges = (n: number): Edge[] => Array.from({ length: n }, (_, k): Edge => [k, 0, k, 1]);
@@ -350,3 +350,13 @@ test("a game's outcome: by the scores when the rules ended it, else as its recor
   assert.equal(endingText(game(false, 3, 9, null)), "Unfinished after edge 2");
 });
 
+
+test("the point that a player clicks first is a node of the player's, the edge's first where both ends are", () => {
+  const p = { player: 0 as const, edges: [[[0, 9, 3, 9]], [[14, 9, 18, 9]]] as [Edge[], Edge[]] };
+  assert.deepEqual(startPoint([3, 9, 6, 8], p), [3, 9]);
+  assert.deepEqual(startPoint([6, 8, 3, 9], p), [3, 9], "the edge's second end is the node");
+  assert.deepEqual(startPoint([3, 9, 0, 9], p), [3, 9], "both are nodes");
+  assert.deepEqual(startPoint([12, 8, 14, 9], { ...p, player: 1 }), [14, 9], "Red's node, for Red");
+  // An edge from the end of the turn's edge before it
+  assert.deepEqual(startPoint([8, 10, 6, 8], p, [[3, 9, 6, 8]]), [6, 8]);
+});

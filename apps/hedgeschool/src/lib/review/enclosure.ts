@@ -73,6 +73,14 @@ export function lineMovers(p: Position, n: number): Player[] {
   return movers;
 }
 
+/** The point that the mover of `p` clicks first to play `edge`, once the turn's edges `before` it are played: one of the
+ *  mover's nodes (board/edgeInput.svelte.ts), and the edge's first where both ends are nodes. */
+export function startPoint([ax, ay, bx, by]: Edge, p: Pick<Position, "edges" | "player">, before: Edge[] = []): [number, number] {
+  const isNode = (x: number, y: number) =>
+    [...p.edges[p.player], ...before].some(([cx, cy, dx, dy]) => (cx === x && cy === y) || (dx === x && dy === y));
+  return !isNode(ax, ay) && isNode(bx, by) ? [bx, by] : [ax, ay];
+}
+
 /** The threat's turn (design 31): the line of the first choice `first` after a pass, as far as the search trusts it,
  *  cut to the turn of the side to move after the pass (`from`): what the enemy plays if the player does nothing. Its
  *  first edge where the search trusts none of the line. */

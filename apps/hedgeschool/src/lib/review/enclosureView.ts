@@ -26,7 +26,7 @@ import EnclosureBoard, { boardLine } from "./EnclosureBoard.svelte";
 import EdgePill from "./EdgePill.svelte";
 import EmptyBoard from "./EmptyBoard.svelte";
 import { AREA, enclosure, endingText, fmtMargin, LAYERS, lineMovers, MOVE_TEXT, moveNotation, PLAYER_NAME, shortNote,
-         turnShortNote, WORDS, type Enclosure } from "./enclosure.ts";
+         startPoint, turnShortNote, WORDS, type Enclosure } from "./enclosure.ts";
 
 /** The board of an image of a line (@abstractclass/review/boardImage.ts draws it, one SVG, square): the regions always
  *  shown, and the edge cut by the move that led to the position while no edge of the line is drawn. */
@@ -70,6 +70,11 @@ export const enclosureView: ViewGame<Enclosure> = {
   moveText: MOVE_TEXT,
   trainedKomi: TRAINED_KOMI.enclosure, // past it, the notice of a komi that the network did not learn (design 24)
   nameText: "[--name-x:max(4.1,var(--name-em,0))] [--name-fit:calc(90.2cqi/var(--name-x))] w-[calc(var(--name-x)*1em)] truncate text-[length:clamp(0.7em,var(--name-fit),1em)]",
+
+  startOf: (edge, position, before) => {
+    const point = startPoint(edge, position, before);
+    return { point, name: pointName(...point) };
+  },
 
   movesLeft: p => p.movesLeft,
   lineMovers,

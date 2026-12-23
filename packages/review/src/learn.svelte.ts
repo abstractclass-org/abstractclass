@@ -5,15 +5,19 @@
 // effects are the page's.
 import { untrack } from "svelte";
 import type { Game, GameTypes, Player } from "@abstractclass/analysis/game.ts";
-import { learnAfter, learnStart, lookProgress, momentOpen, momentsOf, OPEN, TRIED, turnDone, type LearnEvent,
-         type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
+import { bestStart, DONE, learnAfter, learnStart, lookProgress, momentOpen, momentsOf, OPEN, TRIED, turnDone, withAnswer,
+         type Hint, type LearnEvent, type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
 import { isSameTurn, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
 import type { ReviewGame } from "./ReviewView.svelte";
 
+/** Whether the area map of a moment's turn can be a hint: its two maps are there (`ready`), or come once the board shows
+ *  it, from the page's short searches (`comes`). Else it is none: they mark no fall (`empty`), or cannot come (`none`). */
+export type MapHint = "ready" | "comes" | "empty" | "none";
+
 /** What the mode reads of the view, and how it moves the board. */
 export interface LearnPage<G extends GameTypes> {
-  view: Pick<Game<G>, "equal" | "turnKey" | "moveName" | "parseMove">;
+  view: Pick<Game<G>, "equal" | "turnKey" | "moveName" | "parseMove"> & { lineMovers(position: G["position"], n: number): Player[] };
   review(): Review<G>;
   game(): Pick<ReviewGame<G>, "openMoment" | "playTry" | "dropTry" | "trySeconds" | "tryError" | "analysisOf" | "positionAt"> | undefined;
   unit(): Unit;
@@ -23,6 +27,9 @@ export interface LearnPage<G extends GameTypes> {
   /** What the moments and their labels depend on: "Review by", "Review for", the network and the depth. A change closes
    *  the mode. */
   settings(): string;
+  mapHint(moment: Moment<G>): MapHint;
+  rings: boolean; // the board can mark where a move starts (the view game's `startOf`)
+  showBoard(): void; // the board comes into view, where the card is under it (a phone): the card drew on it
   go(path: string[]): void; // the board goes to a position of the tree
   playLine(path: string[]): Promise<void>; // adds a line to the tree, as a click on the engine's line does, and goes there
 }
@@ -38,6 +45,8 @@ export class LearnMode<G extends GameTypes> {
 
   /** The moment on the card while it has no outcome. */
   readonly moment = $derived.by((): Moment<G> | null => (this.#state && momentOpen(this.#state)));
+  /** The moment on the card, also once it has its outcome. */
+  readonly #shown = $derived.by((): Moment<G> | null => this.#state?.moments[this.#state.at] ?? null);
   /** The path of that moment's start. */
   readonly start = $derived.by(() => this.#page.names().slice(0, this.moment?.start ?? 0));
   readonly trying = $derived.by(() => !!this.#state && TRYING.includes(this.#state.step));
@@ -51,6 +60,11 @@ export class LearnMode<G extends GameTypes> {
       untrack(() => game?.openMoment(moment));
     });
     $effect(() => { const game = page.game(); return () => game?.openMoment(null); }); // the view goes
+    $effect(() => {
+      const m = this.moment;
+      if (!m || !this.#state?.hints.includes("map") || page.mapHint(m) !== "none") return;
+      untrack(() => this.#after({ type: "lost", hint: "map", instead: this.#hintsOf(m)[0] ?? null }));
+    });
     const settings = $derived(page.settings());
     $effect(() => { void settings; untrack(() => this.close()); });
   }
@@ -119,6 +133,7 @@ export class LearnMode<G extends GameTypes> {
    *  follows the position. A move of a try that still waits for the rules ends too: else it would take the board back
    *  to the try when they answer. The view calls it before each such step. */
   moved(path: string[]) {
+    if (!this.moment && this.drawn) this.#after({ type: "line" }); // the game's turn after a solved moment goes with the position
     if (!this.moment || (this.trying && pathKey(path) === pathKey(this.#try))) return;
     this.#after({ type: pathKey(path) === pathKey(this.start) ? "back" : "leave" });
     this.#page.game()?.dropTry();
@@ -134,6 +149,67 @@ export class LearnMode<G extends GameTypes> {
   #after(event: LearnEvent<G>) { if (this.#state) this.#state = learnAfter(this.#state, event); }
   /** Takes back the try on the board, before the mode goes to another state: its positions leave the tree. */
   #leaveTry() { if (this.trying) this.toMistake(); }
+
+  // --- The hints, the enemy's answer and the game's turn (design 35, item 3): from the stored review or the try's own
+  // result. Only a map that the review lacks is searched, as the page searches any map that the board shows.
+
+  /** The hints that the page has for a moment, in the order that they come. */
+  #hintsOf(moment: Moment<G>): Hint[] {
+    const map = this.#page.mapHint(moment);
+    return [...(map === "ready" || map === "comes" ? ["map" as const] : []), ...(this.#page.rings ? ["start" as const] : [])];
+  }
+  /** The next hint of the moment on the card, or null: the page has no more. */
+  readonly nextHint = $derived.by((): Hint | null => {
+    const last = this.#state?.hints.at(-1), hints = this.moment ? this.#hintsOf(this.moment) : [];
+    return hints[last ? hints.indexOf(last) + 1 : 0] ?? null;
+  });
+  hint() {
+    if (!this.nextHint) return;
+    this.#after({ type: "hint", hint: this.nextHint });
+    this.#page.showBoard();
+  }
+  /** What the hint of the best turn's start points at, or null with no open moment. */
+  readonly best = $derived.by(() => this.moment && bestStart(this.#page.view, this.moment, this.#page.review().data.analysis[this.moment.start + 1]));
+  /** The board marks that place: at the moment's start, and after the try's first move only where the hint is about the
+   *  turn's other one. */
+  get marksBest(): boolean {
+    const s = this.#state;
+    return !!s?.hints.includes("start") && s.asked !== "line" && (this.atStart || (s.step === "first" && this.best?.right !== null));
+  }
+
+  /** The line of the card's button: a refused turn and the enemy's answer to it, or after a solved moment the game's turn
+   *  and the answer to that. `answer`: the enemy's part. Null at a step with no such button, and at a refused turn with no
+   *  answer: the game ends there, or the opening book judged it. By edge, a turn's first edge has none either: the
+   *  engine's next move is the player's own there, and it can be the answer that the player looks for. */
+  readonly line = $derived.by((): { start: string[]; line: G["move"][]; answer: G["move"][] } | null => {
+    const m = this.#shown, step = this.#state?.step, { view, names, game } = this.#page;
+    if (!m || !step || (step !== "refused" && !DONE.includes(step))) return null;
+    const start = names().slice(0, m.start), refused = step === "refused", after = refused ? this.#try : names().slice(0, m.end);
+    const played = refused ? after.slice(m.start).map(name => view.parseMove(name) as G["move"]) : m.moves;
+    const { line, answer } = withAnswer(m.player, played, game()?.analysisOf(after), n => view.lineMovers(m.position, n));
+    if (refused && (!answer.length || played.length + answer.length < line.length)) return null;
+    // No answer of the next mistake, which can start before the turn's end, by edge
+    const shown = [...played, ...this.cut(after, line.slice(played.length))];
+    return { start, line: shown, answer: shown.slice(line.length - answer.length) };
+  });
+  /** Shows the line on the board, or hides it again. */
+  toggleLine() {
+    if (!this.line) return;
+    this.#after({ type: "line" });
+    if (this.drawn) this.#page.showBoard();
+  }
+  /** The line while the board shows it. */
+  get drawn() { return this.#state?.asked === "line" ? this.line : null; }
+
+  /** The moment whose turn the area map shows, the forecast before it against after it: as the first hint, at the moment's
+   *  start and during a try, or with the game's turn on the board. */
+  readonly mapOf = $derived.by((): Moment<G> | null => {
+    const s = this.#state, m = this.#shown;
+    if (!s || !m) return null;
+    const shows = s.asked === "line" ? s.step !== "refused" && this.#hintsOf(m).includes("map")
+      : s.hints.includes("map") && (this.atStart || this.trying);
+    return shows ? m : null;
+  });
 
   // --- What the page leaves out while a moment is not solved (design 35, item 3)
 

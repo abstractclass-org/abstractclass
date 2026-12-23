@@ -191,6 +191,7 @@ export interface BoardProps<G extends ViewTypes> {
   // The game's turn, drawn faintly on the position before it, while the player looks for a better one (learning from
   // mistakes, Hedge School's design 35)
   ghost?: G["move"][];
+  ring?: G["point"] | null; // the place that a hint marks, with a ring (`startOf`)
   layers: G["display"]["layers"];
   input: G["input"]; // the player's own moves
   inputOn: boolean; // the board takes them: the rules have come, and no preview shows
@@ -513,6 +514,11 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   /** The Report has no buttons of "learning from mistakes" (Hedge School's design 35), so the mode never opens: the game's
    *  part of it is still to come. None: the Report shows them. */
   noLearn?: boolean;
+  /** Where the player begins to play `move`, a move of the turn that starts at `position`, with the turn's moves `before` it
+   *  on the board, and the place's name: the last hint of "learning from mistakes" rings it (`BoardProps.ring`), and its
+   *  card names it (Hedge School's design 35, item 3). Enclosure's: the point that the player clicks first. None: the game
+   *  has no such hint. */
+  startOf?(move: G["move"], position: G["position"], before: G["move"][]): { point: G["point"]; name: string };
 
   // --- Who plays each move
   /** The moves left in the turn from a position, for its mover. */

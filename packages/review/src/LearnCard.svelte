@@ -2,8 +2,11 @@
   // The card of "learning from mistakes" (docs/design/35-learning-from-mistakes.md, item 3), above the move list: whose
   // mistakes and how far, what the player does next or the verdict, and the buttons of the step. The mode is
   // learn.svelte.ts, and the words are learnText.ts. The card has one height in all its states, so that nothing under
-  // it moves: room for three lines of text, for the search's bar and for the buttons, in one row or, in a narrow card,
-  // in two.
+  // it moves: room for three lines of text, for the search's bar and for the buttons, in two rows, or in one where the
+  // card is as wide as the most buttons of a state (Refused's four, in DejaVu Sans too). In a phone's card the buttons
+  // have less room round their words, so that DejaVu Sans keeps the two rows at 360 pixels. A button that shows
+  // something on the board stays pressed while it shows, and hides it again. The hint's button stays, disabled, once the
+  // last hint shows: else "Show the solution" would come under the pointer.
   import type { GameTypes } from "@abstractclass/analysis/game.ts";
   import type { LearnMode } from "./learn.svelte.ts";
   import { LEARN_BUTTONS, learnButtonText, type LearnButton } from "./learnText.ts";
@@ -13,20 +16,24 @@
     side: string; // the name of the side whose mistakes these are
     other: string | null; // the other side's name, or null where the review does not explain its moves ("Review for")
     text: string; // the state's words
+    unit: string; // the word for what a try is (learnText.ts)
     onother: () => void; // the other side's mistakes
   }
-  let { mode, side, other, text, onother }: Props = $props();
+  let { mode, side, other, text, unit, onother }: Props = $props();
   const id = $props.id();
   const total = $derived(mode.state?.moments.length ?? 0);
   const buttons = $derived.by(() => {
-    const s = mode.state;
-    return !s ? [] : LEARN_BUTTONS[s.step].filter(b => b !== "other" || other !== null)
-      .map(button => ({ button, words: learnButtonText(button, s, other ?? "") }));
+    const s = mode.state, more = mode.nextHint !== null;
+    const has = (b: LearnButton) => (b === "other" ? other !== null : b === "hint" ? more || !!s?.hints.length : b === "line" ? !!mode.line : true);
+    return !s ? [] : LEARN_BUTTONS[s.step].filter(has).map(button => ({
+      button, words: learnButtonText(button, s, other ?? "", unit, more),
+      disabled: button === "hint" && !more, pressed: button === "line" ? !!mode.drawn : undefined,
+    }));
   });
   const ONWARD: LearnButton[] = ["next", "resume"]; // in the accent colour: never the button that gives the answer
   const DO: Record<LearnButton, () => void> = {
     back: () => mode.toMistake(), resume: () => mode.toMistake(), solution: () => void mode.solution(), skip: () => mode.skip(),
-    next: () => mode.next(), again: () => mode.again(), other: () => onother(),
+    hint: () => mode.hint(), line: () => mode.toggleLine(), next: () => mode.next(), again: () => mode.again(), other: () => onother(),
   };
 </script>
 
@@ -49,9 +56,10 @@
       </div>
     {/if}
   </div>
-  <div class="flex flex-wrap content-start gap-1.5 h-[3.625rem] @min-[19.5rem]/learn:h-[1.625rem]">
-    {#each buttons as { button, words } (button)}
-      <button type="button" class={["px-2.5 py-0.5 h-[1.625rem] text-xs whitespace-nowrap", ONWARD.includes(button) && "btn-primary"]} onclick={DO[button]}>
+  <div class="flex flex-wrap content-start gap-1.5 h-[3.625rem] @min-[29rem]/learn:h-[1.625rem]">
+    {#each buttons as { button, words, disabled, pressed } (button)}
+      <button type="button" class={["px-1.5 @min-[17rem]/learn:px-2.5 py-0.5 h-[1.625rem] text-xs whitespace-nowrap aria-pressed:border-accent aria-pressed:text-accent",
+                                    ONWARD.includes(button) && "btn-primary"]} {disabled} aria-pressed={pressed} onclick={DO[button]}>
         {words}
       </button>
     {/each}

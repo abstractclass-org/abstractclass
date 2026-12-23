@@ -34,12 +34,17 @@ export const answerAt = (n: number) => bestTurn(n).filter(e => !MOVES.includes(e
 /** The fixture's review file. `wins`: Blue's win chance at the game's positions, by their number of edges. `tries`:
  *  Blue's win chance after a turn from a position, each with a result of the review's depth, or of `visits` visits.
  *  `branches`: the variations that the browser kept, each move evaluated where `judged` says so. `drop`: the game's
- *  positions with no result, so that the review is not done. */
-export function learnFile({ wins = {}, tries = [], branches = [], judged = false, drop = [] }: {
+ *  positions with no result, so that the review is not done. `first`: the edge of a candidate that becomes the first
+ *  choice at a position, by its number of edges: the engine's best turn there is then another one. `maps`: the results
+ *  have their maps, as those of an older review do not. */
+export function learnFile({ wins = {}, tries = [], branches = [], judged = false, drop = [], first = {}, maps = true }: {
   wins?: Record<number, number>; tries?: { from: number; turn: string[]; blueWin: number; visits?: number }[];
-  branches?: string[][]; judged?: boolean; drop?: number[];
+  branches?: string[][]; judged?: boolean; drop?: number[]; first?: Record<number, string>; maps?: boolean;
 } = {}): ReviewFileInput {
   const file = read();
+  if (!maps) for (const [, value] of file.analyses) delete value.ownership;
+  for (const [n, name] of Object.entries(first))
+    for (const [key, value] of file.analyses) if (isAt(key, main(Number(n)))) value.candidates?.sort((a, b) => Number(edgeName(b.edge) === name) - Number(edgeName(a.edge) === name));
   file.analyses = file.analyses.filter(([key]) => !drop.some(n => isAt(key, main(n))));
   for (const [n, blueWin] of Object.entries(wins))
     for (const [key, value] of file.analyses) if (value.candidates && isAt(key, main(Number(n)))) value.blueWin = blueWin;

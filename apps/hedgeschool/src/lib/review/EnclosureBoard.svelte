@@ -17,7 +17,7 @@
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import { wallMarks } from "./weakWalls.ts";
 
-  let { position, last, candidates, pointed, line, lineShape, preview, previewPlayer, marks, ghost, layers, input, inputOn, areaMap,
+  let { position, last, candidates, pointed, line, lineShape, preview, previewPlayer, marks, ghost, ring, layers, input, inputOn, areaMap,
         walls, notes, onnotes, oncandidate, oncandidateclick, oncandidatedblclick, onpointat, mapControls }: BoardProps<Enclosure> = $props();
   const numbers = $derived(candidates.map(c => ({ edge: c.move, rank: c.rank, note: c.note })));
   const labels = $derived(marks.map(m => ({ edge: m.move, label: m.label, note: m.note, group: m.group })));
@@ -43,6 +43,7 @@
   {previewPlayer}
   marks={labels}
   {ghost}
+  {ring}
   {layers}
   {areaMap}
   walls={wallsShown}

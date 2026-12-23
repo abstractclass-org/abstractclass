@@ -1489,6 +1489,10 @@ export class GameAnalysis<G extends GameTypes> {
     return this.idle && this.ownershipWanted.has(key) ? "waiting" : "unasked";
   }
 
+  /** Whether the short search of the position's map failed, and no map has come since: nothing searches it again by
+   *  itself. */
+  mapFailed(path: string[]): boolean { return this.failed.has(`map ${pathKey(path)}`); }
+
   /** Adds a map to these positions, which the area map shows, where they have none (mapAt): to a position of the tree
    *  whose result has none (stored before the ownership), and to a position of a line from the tree (after a
    *  candidate, or after an edge of the engine's line or of a preview). The map stored for it, or else a short search

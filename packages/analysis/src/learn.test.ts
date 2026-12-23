@@ -11,8 +11,8 @@ import { review, type Analysis, type Candidate, type ReviewData } from "./model.
 import { LABEL_VISITS, readAnalysisKey } from "./cache.ts";
 import { moverOf, turnFromCount } from "./turns.ts";
 import { words, type Words } from "./testing/game.ts";
-import { judgeTry, learnCounts, learnStart, learnAfter, lookProgress, momentOpen, momentsOf, turnDone, type LearnEvent, type LearnState,
-         type LearnStep, type TrySearch, type Verdict } from "./learn.ts";
+import { bestStart, judgeTry, learnCounts, learnStart, learnAfter, lookProgress, momentOpen, momentsOf, turnDone, withAnswer, type LearnEvent,
+         type LearnState, type LearnStep, type Moment, type TrySearch, type Verdict } from "./learn.ts";
 
 /** Enclosure's and Blueprints' turns, with moves as words: the first turn has one move, then each turn two. */
 const twos: Game<Words> = { ...words, turn: turnFromCount };
@@ -321,7 +321,7 @@ const engine = (now: "off" | "waiting" | "running"): Event => ({ type: "engine",
 const judged = (verdict: Verdict | "deeper"): Event => ({ type: "judged", verdict });
 const accepted: Verdict = { kind: "accepted", loss: 0.012, label: "excellent" };
 const refused: Verdict = { kind: "refused", loss: 0.123, label: "mistake" };
-const hint: Event = { type: "hint", of: 2 };
+const hint: Event = { type: "hint", hint: "map" }, start2: Event = { type: "hint", hint: "start" }, drawn: Event = { type: "line" };
 const [back, leave, solution, skip, next, again] =
   (["back", "leave", "solution", "skip", "next", "again"] as const).map((type): Event => ({ type }));
 
@@ -354,17 +354,17 @@ test("a step takes the events of its buttons, and any other event changes nothin
   const LEADS: Record<LearnStep, Record<string, LearnStep>> = {
     none: {}, end: { again: "find" }, elsewhere: { back: "find" },
     find: { first: "first", second: "waiting", hint: "find", solution: "solution", skip: "find", leave: "elsewhere" },
-    refused: { first: "first", second: "waiting", hint: "refused", solution: "solution", skip: "find", leave: "elsewhere" },
+    refused: { first: "first", second: "waiting", hint: "refused", line: "refused", solution: "solution", skip: "find", leave: "elsewhere" },
     game: { first: "first", second: "waiting", hint: "game", solution: "solution", skip: "find", leave: "elsewhere" },
     first: { first: "first", second: "waiting", back: "find", leave: "elsewhere" },
     waiting: { ...ENGINE, ...TRIED, deeper: "waiting", back: "find", leave: "elsewhere" },
     evaluating: { ...ENGINE, ...TRIED, deeper: "deeper", back: "find", leave: "elsewhere" },
     deeper: { ...ENGINE, running: "deeper", ...TRIED, back: "find", leave: "elsewhere" },
     off: { ...ENGINE, ...TRIED, deeper: "off", back: "find", leave: "elsewhere", solution: "solution", skip: "find" },
-    accepted: { next: "find" }, best: { next: "find" }, solution: { next: "find" },
+    accepted: { next: "find", line: "accepted" }, best: { next: "find", line: "best" }, solution: { next: "find", line: "solution" },
   } as Record<LearnStep, Record<string, LearnStep>>;
   const EVENTS: Record<string, Event> = {
-    first, second, back, leave, solution, skip, next, again, hint, off: engine("off"), waiting: engine("waiting"),
+    first, second, back, leave, solution, skip, next, again, hint, line: drawn, off: engine("off"), waiting: engine("waiting"),
     running: engine("running"), best: judged({ kind: "best" }), game: judged({ kind: "game" }), accepted: judged(accepted),
     refused: judged(refused), deeper: judged("deeper"),
   };
@@ -426,14 +426,70 @@ test("the first look comes once for a try, also when the engine stops and starts
   assert.equal(run(looked, judged(refused), first, second, engine("running")).step, "evaluating");
 });
 
-test("the hints come one at a time, up to the ones that the page has, and each moment starts with none", () => {
+test("the hints come one at a time, each once, and each moment starts with none", () => {
   const s = run(start, hint);
-  assert.deepEqual([s.hints, s.hintsShown], [1, 1]);
-  assert.equal(run(s, hint).hints, 2);
-  assert.deepEqual([run(s, hint, hint).hints, run(s, hint, hint).hintsShown], [2, 2]);
-  assert.equal(run(s, { type: "hint", of: 1 }), s);
-  assert.equal(run(s, first, second, judged(refused)).hints, 1); // a refused try keeps the hints that show
-  assert.deepEqual([run(s, skip).hints, run(s, skip, hint).hintsShown], [0, 2]);
+  assert.deepEqual([s.hints, s.hintsShown], [["map"], 1]);
+  assert.deepEqual([run(s, start2).hints, run(s, start2).hintsShown], [["map", "start"], 2]);
+  assert.equal(run(s, hint), s, "a hint that shows is not given again");
+  assert.deepEqual(run(s, first, second, judged(refused)).hints, ["map"]); // a refused try keeps the hints that show
+  assert.deepEqual(run(s, leave, back).hints, ["map"]);
+  assert.deepEqual([run(s, skip).hints, run(s, skip, hint).hintsShown], [[], 2]);
+});
+
+test("a hint that cannot come gives its place to the next one, in each step of an open moment", () => {
+  const lost: Event = { type: "lost", hint: "map", instead: "start" };
+  const s = run(start, hint, lost);
+  assert.deepEqual([s.hints, s.hintsShown, s.asked], [["start"], 1, "hint"]);
+  assert.deepEqual(run(start, hint, start2, lost).hints, ["start"]);
+  assert.deepEqual(run(start, hint, { ...lost, instead: null }).hints, [], "a game with no other hint");
+  assert.deepEqual(run(start, hint, first, second, engine("running"), lost).hints, ["start"]);
+  assert.deepEqual(run(start, hint, leave, lost, back).hints, ["start"]);
+  for (const at of [start, run(start, start2), run(start, hint, solution)]) assert.equal(run(at, lost), at);
+});
+
+test("the card keeps what the player asked for, a hint or the step's line, until the next step", () => {
+  const s = REACHED.refused;
+  assert.equal(s.asked, undefined);
+  assert.equal(run(s, hint).asked, "hint");
+  assert.equal(run(s, hint, drawn).asked, "line", "the line takes the hint's place");
+  assert.equal(run(s, drawn, hint).asked, "hint", "and a hint the line's");
+  assert.equal(run(s, drawn, drawn).asked, undefined, "the button again hides the line");
+  assert.equal(run(s, drawn).verdict, s.verdict);
+  for (const event of [first, solution, skip, leave]) assert.equal(run(s, drawn, event).asked, undefined, event.type);
+  assert.equal(run(REACHED.accepted, drawn, next).asked, undefined);
+});
+
+// --- What the hint of the best turn's start points at, and the answer to a turn ------------------------------------------
+const at = (moves: string, best: string): Moment<Words> => ({ ...three[0], moves: moves.split(" "), best: best.split(" ") });
+const choice = (line: string) => analysis(0.5, [line]);
+
+test("the hint points at the best turn's first move, or at its other one where the game's turn has the first", () => {
+  assert.deepEqual(bestStart(twos, at("d e", "x y")), { move: "x", before: [], right: null });
+  assert.deepEqual(bestStart(twos, at("d e", "x d")), { move: "x", before: [], right: null }, "the game's turn lacks x");
+  // The game's first move is right: the first choice of the search after it, else the best turn's second move
+  assert.deepEqual(bestStart(twos, at("d e", "d y"), choice("z r")), { move: "z", before: ["d"], right: 0 });
+  assert.deepEqual(bestStart(twos, at("d e", "d y")), { move: "y", before: ["d"], right: 0 });
+  // Its second move is the best turn's first
+  assert.deepEqual(bestStart(twos, at("e d", "d y"), choice("z")), { move: "y", before: ["d"], right: 1 });
+  // An edge, and a best turn of one move
+  assert.deepEqual(bestStart(twos, at("d", "x")), { move: "x", before: [], right: null });
+  assert.deepEqual(bestStart(twos, at("d e", "d")), { move: "d", before: [], right: null }, "nothing else is known");
+  // A game whose own rule says that two moves give one position (Blueprints')
+  assert.equal(bestStart({ ...twos, turnKey: () => "K" }, at("d e", "x y")).right, 0);
+});
+
+test("the answer to a turn is the enemy's next turn from the engine's line, and no more", () => {
+  const movers = (...who: Player[]) => (n: number) => who.slice(0, n), turn = movers(0, 0, 1, 1, 0, 0);
+  assert.deepEqual(withAnswer(0, ["a", "b"], choice("r s x y"), turn), { line: ["a", "b", "r", "s"], answer: ["r", "s"] });
+  // By edge, after the turn's first one: the player's own second edge comes before the answer
+  assert.deepEqual(withAnswer(0, ["a"], choice("b r s x"), turn), { line: ["a", "b", "r", "s"], answer: ["r", "s"] });
+  assert.deepEqual(withAnswer(0, ["a"], choice("b"), turn), { line: ["a"], answer: [] }, "the line stops before the enemy's turn");
+  assert.deepEqual(withAnswer(0, ["a", "b"], choice("r"), turn), { line: ["a", "b", "r"], answer: ["r"] });
+  assert.deepEqual(withAnswer(0, ["a", "b"], undefined, turn), { line: ["a", "b"], answer: [] }, "the game ends there");
+  // As far as the search trusts the line
+  const thin = choice("r s");
+  Object.assign(thin.candidates[0], { lineVisits: [300, 3] });
+  assert.deepEqual(withAnswer(0, ["a", "b"], thin, turn).answer, ["r"]);
 });
 
 test("a moment is open until it has an outcome: solved, its solution shown, or skipped", () => {

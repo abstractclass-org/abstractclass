@@ -2,6 +2,7 @@
 // fail by itself, so the page's Worker gives the fault to one request, once in the tab: the worker's own error reply
 // (the engine's worker.ts), and the request never reaches its worker. As practice-stop.spec.ts fails a request.
 import type { Page } from "./page-log.ts";
+import { MAP_VISITS } from "../../../packages/analysis/src/cache.ts";
 
 /** The error's message of the fault: the code's, which the page does not show. */
 export const FAULT_MESSAGE = "the test failed this request";
@@ -32,3 +33,18 @@ export const failOnce = (page: Page, type: "init" | "search", armed = true) => p
 
 /** Arms a fault that failOnce made with `armed` false: it comes at the next load of the page. */
 export const armFault = (page: Page) => page.evaluate(key => sessionStorage.setItem(key, "1"), ARM);
+/** The short searches that add an area map (Hedge School's design 30, item 6) fail with the worker's own error reply, or
+ *  (`hold`) never end, so that a case can act while one runs. */
+export const faultMaps = (page: Page, how: "fail" | "hold") => page.addInitScript(([how, visits, text]) => {
+  const Real = window.Worker;
+  window.Worker = class extends Real {
+    postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
+      const m = message as { id?: number; request?: { maxVisits?: number } } | null;
+      if (m?.request?.maxVisits === visits) {
+        if (how === "fail") setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: { type: "error", id: m.id, message: text } })));
+        return;
+      }
+      if (Array.isArray(options)) super.postMessage(message, options); else super.postMessage(message, options);
+    }
+  };
+}, [how, MAP_VISITS, FAULT_MESSAGE] as const);

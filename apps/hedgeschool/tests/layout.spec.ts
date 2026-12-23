@@ -39,7 +39,7 @@ import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
+import { BAD_TRY, BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
 import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
@@ -1082,26 +1082,35 @@ test("layout of a review with the gauge, at the game's end", async ({ page }) =>
   expect(await sweep(page, "/review with the gauge, at the game's end")).toBe("");
 });
 
-// The card of learning from mistakes (design 35) above the move list: with its most buttons (the engine is off), and
-// with its longest text and the candidates back under it (a turn accepted, by a made-up result: learn-review.ts). Each part
+// The card of learning from mistakes (design 35) above the move list, by made-up results (learn-review.ts): with its most
+// buttons (a turn refused), the hints given and the enemy's answer on the board; with the longest text of a hint, its ring
+// and the area map; and with the game's turn on the board and the candidates back under it (a turn accepted). Each part
 // of the card holds what it shows, so that the card keeps its one height. The case of each state's height is in
 // learn.spec.ts.
 test("layout of learning from mistakes", async ({ page }) => {
-  await openReviewFile(page, learnFile({ tries: [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }] }),
+  const tries = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
+  await openReviewFile(page, learnFile({ tries, first: { [BLUNDER]: "G10-J13" } }), // the first edge of the game's turn is right
                        { engine: { on: false }, consent: { games: "denied" } });
   await page.setViewportSize({ width: 1376, height: 952 });
   const holds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
     es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
-  const reports: string[] = [];
+  const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
+  const swept = async (state: string) => {
+    reports.push(await sweep(page, `/review, learning from mistakes, ${state}`, holds));
+    await page.setViewportSize({ width: 1376, height: 952 });
+  };
   await openLearn(page);
-  await playEdges(page, ["D9-G6", "G10-H12"]);
-  await cardIs(page, "off");
-  reports.push(await sweep(page, "/review, learning from mistakes with the engine off", holds));
-  await page.setViewportSize({ width: 1376, height: 952 });
-  await page.keyboard.press("Escape");
+  await press("Hint");
+  await press("Next hint");
+  await swept("the hints");
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  await press("Show the enemy's answer");
+  await swept("a turn refused, with the enemy's answer");
   await playEdges(page, GOOD_TRY);
   await cardIs(page, "accepted");
-  reports.push(await sweep(page, "/review, learning from mistakes, a turn accepted", holds));
+  await press("Show the game's turn");
+  await swept("a turn accepted, with the game's turn");
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 

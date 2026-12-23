@@ -106,8 +106,9 @@ site asks for the root's alone (item 6).
    and the fall or the rise with its sign, for example "E5 · before Blue 0.80 · after Red 0.60 · fell 1.40 for Blue"
    (`differenceReading`). Touch gives no numbers: a touch on the board is edge input. A legend too long for the
    board's width ends in an ellipsis.
-5. **The map is always the map of the position that the board shows.** That is the position on screen, or, while a
-   line or a preview shows, the position after its last drawn edge (`mapLine`, `mapStep` and `drawnBoard`):
+5. **The map is always the map of the position that the board shows,** but for a hint's (item 11). That is the position
+   on screen, or, while a line or a preview shows, the position after its last drawn edge (`mapLine`, `mapStep` and
+   `drawnBoard`):
    - **The engine's line** (a candidate pointed at, on the board or in the table, or pinned): the map steps with the
      line as it draws one edge at a time ("Lines on the board": Animated). Drawn all at once (Static), the map is the
      map of the line's end. A line pointed at in the list up to an edge shows that edge's map.
@@ -205,6 +206,13 @@ site asks for the root's alone (item 6).
     - **It stops when the engine goes off, and starts again when the engine comes on** (`setPaused` and `askAgain`).
       The engine off stops every search, so the pass lets go of its maps, and the pass that starts again searches
       them. Its part of the progress bar goes while the engine is off.
+
+11. **The map as a hint, in learning from mistakes** ([design 35](35-learning-from-mistakes.md), item 3). The first hint
+    at a mistake is after vs before for the game's turn, on the board as it was before that turn, whatever the player's
+    own map is. It is the one map of a position that the board does not show, and its legend names the turn. It uses
+    this design's marks, legend, numbers and smallest value, and a map that an older review lacks comes as item 6 says.
+    The player's own setting stays as it is: while the hint's map shows, the switch and the keys of item 8 choose for
+    this map alone. It starts no map stage (item 10).
 
 ## Why
 
@@ -345,8 +353,7 @@ The site follows KaTrain's review (design 05). The display departs from it on pu
 - **A general rule for later data:** when the site starts to use a kind of data that a stored review lacks, the review
   gets it added on demand, beside its results, and is not done again. The added data is stored with its source, and
   goes into a review file.
-- "Learning from mistakes" (beads abscls-7e9) can take the map as its hint: the map of the position before the
-  mistake, or of the engine's best candidate there.
+- "Learning from mistakes" takes the map as its first hint: what the game's turn changed (item 11).
 - The weak walls (beads abscls-udwl) show which walls will probably break, beside the map ("The weak walls: a
   prototype").
 
@@ -454,9 +461,9 @@ chance that one of them is cut. So the board marks the points, and names no chan
   patterns of the dots, the hatching and the signs) and the point under the pointer (`onpointat`).
 - `packages/review/src/ReviewView.svelte`: `MAP_STYLE_NAME`, `MAP_SWITCH`, `setMap`, `nextMapStyle`, `mapOn`,
   `toggleMap`, `mapLine`, `shownStep`, `shownOwnership`, `diffBase`, `shownMap`, `mapPlace`, `mapLegend`, `mapWork`,
-  `mapReading`, the switch and the legend (`mapControls`), the settings, and the keys t and Shift+T. Enclosure's board
-  places the switch and the legend in its margin (`src/lib/review/EnclosureBoard.svelte`).
-  `src/lib/review/display.ts`: `areaMap`, `mapStyle`, `mapMin`.
+  `mapReading`, the map of a hint (`learnMap`, `mapChoice`), the switch and the legend (`mapControls`), the settings,
+  and the keys t and Shift+T. Enclosure's board places the switch and the legend in its margin
+  (`src/lib/review/EnclosureBoard.svelte`). `src/lib/review/display.ts`: `areaMap`, `mapStyle`, `mapMin`.
 - `src/routes/review/+page.svelte`: the map stage's part of the review's progress bar.
 - `packages/analysis/src/reply.ts` (the ownership in hundredths), `packages/analysis/src/analysis.svelte.ts` (every
   search asks for the root's map, `askOwnership`, `mapAt`, `hasNoMap`, `freeze`, `mapState`, `passMaps`, `endPass`,

@@ -13,19 +13,22 @@ import { words, type Words } from "@abstractclass/analysis/testing/game.ts";
 
 const { LearnTestPage } = await import("./testing/learnPage.svelte.ts");
 
-const twos: Game<Words> = { ...words, turn: turnFromCount };
+const twos = { ...words, turn: turnFromCount, lineMovers: (p: Words["position"], n: number) => Array.from({ length: n }, (_, k) => moverOf(p.count! + k).player) };
 const position = (count: number) => ({ player: moverOf(count).player, over: false, scores: [0, 0] as [number, number], count });
 const analysis = (blueWin: number): Analysis<string> =>
   ({ blueWin, visits: 512, candidates: [{ edge: "x", visits: 512, blueWin, line: ["x", "y", "r", "s"] }] });
 
 /** Blue's mistakes are the turns "d e" and "h i", from positions 3 and 7. Red has none that this test opens. */
 const MOVES = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], WINS = [0.5, 0.5, 0.5, 0.8, 0.8, 0.5, 0.5, 0.8, 0.8, 0.5, 0.5];
-const R = review(twos, {
+const reviewed = (wins: number[]) => review<Words>(twos, {
   players: { blue: "Blue", red: "Red" }, result: { blue: 0.5, red: 0.5 },
   moves: MOVES.map((edge, i) => ({ player: moverOf(i).player, edge })),
-  positions: WINS.map((_, i) => position(i)), analysis: WINS.map(analysis),
+  positions: wins.map((_, i) => position(i)), analysis: wins.map(analysis),
 }, "lead", LABEL_VISITS);
-const page = (unit: Unit = "turn", view: Game<Words> = twos) => new LearnTestPage(view, R, path => position(path.length), unit);
+const R = reviewed(WINS);
+const page = (unit: Unit = "turn", view: typeof twos & Partial<Game<Words>> = twos, rings = true) =>
+  new LearnTestPage(view, R, path => position(path.length), unit, rings);
+const line = (...moves: string[]): Analysis<string> => ({ blueWin: 0.5, visits: 512, candidates: [{ edge: moves[0], visits: 512, blueWin: 0.5, line: moves }] });
 const main = (n: number) => MOVES.slice(0, n);
 const refused = { type: "judged", verdict: { kind: "refused", loss: 0.123, label: "mistake" } } as const;
 const accepted = { type: "judged", verdict: { kind: "accepted", loss: 0.012, label: "good" } } as const;
@@ -212,4 +215,162 @@ test("an engine's line ends at the start of a mistake that is not solved, in eit
   q.mode.open(0);
   assert.deepEqual(q.mode.cut(main(1), ["c", "b", "x", "y"]), ["c", "b", "x", "y"]);
   q.end();
+});
+
+/** The hints that show, and the next one. */
+const hints = (p: ReturnType<typeof page>) => { void p.step; return [...p.mode.state!.hints, "next", p.mode.nextHint]; };
+
+test("the hints: the area map of the game's turn, then the ring, at the mistake's start and in a try", async () => {
+  const p = page(), start = p.mode;
+  start.open(0);
+  assert.deepEqual([hints(p), start.mapOf, start.marksBest], [["next", "map"], null, false]);
+  start.hint();
+  assert.deepEqual([hints(p), start.mapOf?.start, start.marksBest], [["map", "next", "start"], 3, false]);
+  start.hint();
+  assert.deepEqual([hints(p), start.mapOf?.start, start.marksBest], [["map", "start", "next", null], 3, true]);
+  assert.equal(p.looks, 2);
+  assert.deepEqual(start.best, { move: "x", before: [], right: null });
+  start.hint(); // no more hints: nothing changes
+  assert.deepEqual(hints(p), ["map", "start", "next", null]);
+  await start.play([...main(3), "m"]);
+  assert.deepEqual([start.mapOf?.start, start.marksBest], [3, false], "the ring is about the turn's first move");
+  p.go(main(9));
+  assert.deepEqual([start.mapOf, start.marksBest], [null, false], "another position");
+  p.go(main(3));
+  assert.deepEqual([start.mapOf?.start, start.marksBest], [3, true]);
+  start.skip();
+  assert.deepEqual([hints(p), start.mapOf, start.marksBest], [["next", "map"], null, false], "the next mistake has none yet");
+  p.end();
+});
+
+test("a page with no map gives the ring first, and a page with neither has no hint", () => {
+  for (const map of ["none", "empty"] as const) {
+    const p = page();
+    p.map = map;
+    p.mode.open(0);
+    assert.deepEqual(hints(p), ["next", "start"], map);
+    p.mode.hint();
+    assert.deepEqual([hints(p), p.mode.mapOf, p.mode.marksBest], [["start", "next", null], null, true], map);
+    p.end();
+  }
+  const q = page("turn", twos, false);
+  q.map = "none";
+  q.mode.open(0);
+  assert.equal(q.mode.nextHint, null);
+  q.end();
+});
+
+test("the engine off, or a failed search, while the map comes: the hint is the ring, and no button waits", () => {
+  const p = page();
+  p.map = "comes"; // the engine is on, and the review has no map
+  p.mode.open(0);
+  p.mode.hint();
+  assert.deepEqual([hints(p), p.mode.mapOf?.start], [["map", "next", "start"], 3], "the board shows the map as it comes");
+  p.map = "none"; // the page says so for the engine off and for a failed search alike (ReviewView, mapHint)
+  assert.deepEqual([hints(p), p.mode.mapOf, p.mode.marksBest], [["start", "next", null], null, true]);
+  p.map = "ready"; // the engine on again, and the map there: what the player saw stays
+  assert.deepEqual(hints(p), ["start", "next", null]);
+  p.end();
+  // A map that is there stays the hint, whatever its smallest value marked: no change of a setting gives the ring
+  const q = page();
+  q.mode.open(0);
+  q.mode.hint();
+  q.map = "empty";
+  assert.deepEqual([hints(q), q.mode.marksBest], [["map", "next", "start"], false]);
+  q.end();
+});
+
+test("where the game's first move is right, the ring stays for the try's second move", async () => {
+  const right = { ...R, data: { ...R.data, analysis: R.data.analysis.map((a, i) => (i === 3 ? line("d", "y") : i === 4 ? line("z") : a)) } };
+  const turns = R.turns.map(t => (t.start === 3 ? { ...t, best: ["d", "y"] } : t));
+  const p = new LearnTestPage(twos, { ...right, turns }, path => position(path.length));
+  p.mode.open(0);
+  p.mode.hint();
+  p.mode.hint();
+  assert.deepEqual([p.mode.best, p.mode.marksBest], [{ move: "z", before: ["d"], right: 0 }, true]);
+  await p.mode.play([...main(3), "d"]);
+  assert.ok(p.mode.marksBest);
+  await p.mode.play([...main(3), "d", "m"]);
+  assert.ok(!p.mode.marksBest, "the turn is whole");
+  p.end();
+});
+
+test("a refused turn's line has the enemy's answer, until the next step, a hint or the button again", async () => {
+  const p = page(), whole = [...main(3), "m", "n"];
+  p.after = { [whole.join(" ")]: line("r", "s", "o") };
+  p.mode.open(0);
+  p.mode.toggleLine();
+  assert.equal(p.mode.drawn, null, "no line at Find");
+  const refuse = async () => { await p.mode.play(whole.slice(0, 4)); await p.mode.play(whole); p.tell(refused); };
+  await refuse();
+  assert.equal(p.mode.drawn, null, "only when the player asks");
+  p.mode.toggleLine();
+  assert.deepEqual(p.mode.drawn, { start: main(3), line: ["m", "n", "r", "s"], answer: ["r", "s"] });
+  assert.ok(p.mode.takesMove, "the player can try another turn");
+  p.mode.toggleLine();
+  assert.equal(p.mode.drawn, null);
+  assert.equal(p.looks, 1, "the board comes into view for the line, and not when it goes");
+  p.mode.hint();
+  p.mode.hint();
+  p.mode.toggleLine();
+  assert.deepEqual([p.mode.mapOf, p.mode.marksBest], [null, false], "the line alone");
+  p.mode.toggleLine();
+  assert.deepEqual([p.mode.mapOf?.start, p.mode.marksBest], [3, true]);
+  p.mode.toggleLine();
+  await p.mode.play(whole.slice(0, 4));
+  assert.equal(p.mode.drawn, null, "the next try");
+  p.after = {}; // the game ends after the turn, or the opening book judged it
+  await p.mode.play(whole);
+  p.tell(refused);
+  assert.equal(p.mode.line, null);
+  p.end();
+});
+
+test("by edge, a refused first edge has no answer: the engine's next move is the player's own, and can be the solution", async () => {
+  const p = new LearnTestPage(twos, reviewed(WINS.with(4, 0.5)), path => position(path.length), "edge"), tried = [...main(3), "m"];
+  p.mode.open(0);
+  assert.equal(p.mode.moment!.start, 3); // the turn's first edge
+  p.after = { [tried.join(" ")]: line("x", "r", "s") };
+  await p.mode.play(tried);
+  p.tell(refused);
+  assert.equal(p.step, "refused");
+  assert.equal(p.mode.line, null);
+  p.end();
+});
+
+test("after a solved mistake the card has the game's turn, with the answer and the map, until the board moves", async () => {
+  const p = page();
+  p.mode.open(0);
+  await p.mode.solution();
+  const map = () => p.mode.mapOf?.start;
+  assert.equal(map(), undefined);
+  p.mode.toggleLine();
+  // The engine's line after the game's turn "d e" is x y r s: Red's turn is its first two moves
+  assert.deepEqual(p.mode.drawn, { start: main(3), line: ["d", "e", "x", "y"], answer: ["x", "y"] });
+  assert.equal(map(), 3);
+  p.map = "none";
+  assert.deepEqual([p.mode.drawn?.line.length, map()], [4, undefined], "the line alone, with no map");
+  p.go(main(9));
+  assert.equal(p.mode.drawn, null);
+  assert.equal(p.step, "solution");
+  p.mode.toggleLine();
+  p.mode.next();
+  assert.equal(p.mode.drawn, null);
+  p.end();
+});
+
+test("by edge, the game's first edge shows without the engine's next one while the second edge is a mistake to solve", async () => {
+  const wins = WINS.with(3, 0.9).with(4, 0.7); // both edges of "d e" lose 0.2
+  const p = new LearnTestPage(twos, reviewed(wins), path => position(path.length), "edge");
+  p.mode.open(0);
+  await p.mode.solution();
+  assert.equal(p.mode.moment, null);
+  p.mode.toggleLine();
+  assert.deepEqual(p.mode.drawn, { start: main(3), line: ["d"], answer: [] }, "x is the answer to the next mistake");
+  p.mode.next();
+  assert.equal(p.mode.start.length, 4);
+  await p.mode.solution();
+  p.mode.toggleLine();
+  assert.deepEqual(p.mode.drawn, { start: main(4), line: ["e", "x", "y"], answer: ["x", "y"] });
+  p.end();
 });

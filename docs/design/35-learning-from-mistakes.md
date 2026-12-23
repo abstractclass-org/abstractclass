@@ -1,10 +1,10 @@
 # Learning from mistakes
 
 **Status:** accepted for the build, with the recommended answers to its six questions. The answers are under review
-("Questions under review"), so an answer can still change. Hedge School's review has the card. It has no hints yet, and
-no buttons for them, for the enemy's answer and for the game's turn after a solved moment. Two texts of the card are
-under review too: "Finish" on the last mistake, and no loss in the text where it reads 0.0%. Cyanotype and Mistak keep
-the Report's buttons out.
+("Questions under review"), so an answer can still change. Hedge School's review has the card, with the two hints, the
+enemy's answer to a refused turn and the game's turn after a solved moment. These texts of the card are under review
+too: "Finish" on the last mistake, no loss in the text where it reads 0.0%, and the words of the hints, of the enemy's
+answer and of the game's turn. Cyanotype and Mistak keep the Report's buttons out.
 **Decided:** 2026-12-23.
 
 ## Context
@@ -153,6 +153,8 @@ that a tooltip and a screen reader do not give them either:
 - **On the board and in the panel:** the candidates, the engine's line, the threat, the opening book's table and the
   likely edges' meter. The threat's switch keeps what the player chose before: where nothing is hidden, it is on again.
   Its search starts again once the moment has its outcome (item 4).
+- **Not the weak walls** ([design 30](30-area-maps.md), "The weak walls: a prototype"). They stay as the player set
+  them, as the area map does: the player turned them on, and they name no turn.
 - **In the move list:** the engine's choice in the turn's note, the engine's line under the note, and the variations
   that start in the turn, also where a variation comes to the turn's start by the enemy's two edges in the other order.
   The browser keeps an accepted turn as a variation, so without this rule a review opened again shows the answer.
@@ -186,6 +188,10 @@ sentence of the text, the one that says what to do or what the verdict is.
 | In the Report, before the labels are done | "Ready when the review is done" | |
 | Title | "Blue's mistakes", "2 / 6" | Close |
 | Find | "Blue played 7. G10-J13 H13-L14. Find a better turn for Blue." | Hint, Show the solution, Skip |
+| Find, after the area map | "The minus signs show where the game's turn lost area for Blue. Find a better turn for Blue." | Next hint, Show the solution, Skip |
+| Find, after the ring | "The engine's best turn starts at N9 (the ring). Find a better turn for Blue." | Next hint, Show the solution, Skip |
+| Find, after the ring, where the first edge of the game's turn is right | "The first edge of the game's turn is right. Find a different second edge. It starts at M6 (the ring)." | Next hint, Show the solution, Skip |
+| Find, after the ring, where only its second edge is right | "The second edge of the game's turn is right. Find the edge that starts at M6 (the ring)." | Next hint, Show the solution, Skip |
 | After a first edge | "First edge: N9-Q10. Play the second edge." | Take back |
 | Waiting for a worker | "Waiting for the engine" | Take back |
 | Evaluating | "Evaluating your turn…", with a progress bar | Take back |
@@ -193,10 +199,13 @@ sentence of the text, the one that says what to do or what the verdict is.
 | The engine is off | "The engine is off. To evaluate your turn, set the engine switch to on." | Take back, Show the solution, Skip |
 | Refused | "This turn loses 12.3% of win chance. Try another turn for Blue." | Show the enemy's answer, Hint, Show the solution, Skip |
 | The game's turn | "This is the turn from the game. Try another turn for Blue." | Hint, Show the solution, Skip |
+| Refused, or The game's turn, after a hint there | "The minus signs show where the game's turn lost area for Blue. Try another turn for Blue." | Show the enemy's answer, Next hint, Show the solution, Skip |
+| Refused, with the enemy's answer on the board | "This turn loses 12.3% of win chance. Red's best answer: N12-Q11 Q11-R10." | Show the enemy's answer, Next hint, Show the solution, Skip |
 | Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Accepted, with a loss that reads 0.0% | "Good turn. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | The engine's best turn | "This is the engine's best turn." | Next mistake, Show the game's turn |
 | Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
+| Solved, or Solution, with the game's turn on the board | "The game's turn lost 25.8% of win chance. Red's best answer: N12-Q11 Q11-R10." | Next mistake, Show the game's turn |
 | The last mistake, solved or with its solution shown | The text of its state | Finish, Show the game's turn |
 | Another position | "You are at another position." | Back to the mistake |
 | End | "You finished Blue's mistakes: 4 solved, 1 solution shown, 1 skipped." | Start again, Red's mistakes, Close |
@@ -221,22 +230,57 @@ sentence of the text, the one that says what to do or what the verdict is.
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
+- **By edge, a turn's first edge is refused.** There is no "Show the enemy's answer". The next move is the player's
+  own, and the engine's choice for it can be the edge that the player looks for.
+- **The opening book judged a refused turn,** and the position has no result of a search. There is no line, so there is
+  no "Show the enemy's answer".
 
 **The hints come one at a time (question 4):**
 
 1. **The area map of the game's turn,** in the style After vs before ([design 30](30-area-maps.md)): where the forecast
    fell for the player. It shows what is at stake, and not the answer. The forecast before the turn is about the
    forecast after the engine's best turn: they differ by 0.006 a point on average, on a scale from −1 to 1
-   ([decisions/product.md](../decisions/product.md), "The area maps on real games").
+   ([decisions/product.md](../decisions/product.md), "The area maps on real games"). The board shows it as the area map
+   shows any turn: with its legend ("After turn 7 vs before it:"), the numbers of the point under the pointer and the
+   player's own smallest value.
 2. **The start of the engine's best turn:** a ring on the point that the player clicks first to play its first edge.
    Lichess's puzzles give the same hint, the square of the piece to move
    ([`puzzle/src/ctrl.ts`](https://github.com/lichess-org/lila/blob/6c77a4e067d18dead9bdeafb9c1b9a126b247112/ui/puzzle/src/ctrl.ts#L529-L532)).
 
-**Where the game's turn already has the best turn's first edge,** the hints name the second one: "The first edge of
-the game's turn is right. Find a different second edge." The ring is then on the second edge's first point. This
-second edge is the engine's first choice at the game's position between the two edges, which has a search of its own.
-A hint that names an edge of the game's turn tells the player nothing. This is so at 3 of the 29 moments of Blueprints
-("How many moments a game gives").
+**Where the game's turn already has the best turn's first edge,** the hints name the second one: "The first edge of the
+game's turn is right. Find a different second edge." The ring is then on the second edge's first point. Only the ring's
+hint says so, because the first hint gives nothing of the answer. This second edge is the engine's first choice at the
+game's position between the two edges, which has a search of its own. A hint that names an edge of the game's turn
+tells the player nothing. This is so at 3 of the 29 moments of Blueprints ("How many moments a game gives"). Where the
+game's second edge is the best turn's first one, the ring is on the best turn's other edge, for the same reason.
+
+**What shows, and for how long:**
+
+- **The button** says "Hint", then "Next hint". After the last hint it stays, disabled, so that "Show the solution" does
+  not come under the pointer.
+- **A hint stays on the board** at the mistake's start until the mistake has its outcome, also after a refused turn. The
+  map stays during a try too. The ring stays during a try only where it is about the turn's second edge. Neither shows
+  at another position or while the enemy's answer shows.
+- **The card gives the last hint's words** in Find. After a refused turn, the verdict's words come first, and the hint's
+  take their place when the player asks for one there. The game's turn has the same words, without the button "Show the
+  enemy's answer".
+- **The player's own area map** gives way to the hint's map, and its setting does not change. The map's switch and its
+  keys then work on the hint's map. The player's own map comes back after it.
+- **On a phone,** the card is under the board. A button that draws on the board brings the board back into view.
+
+**The map of the first hint** needs the forecast before the game's turn and after it:
+
+- **The review has both:** the hint costs no search.
+- **An older review lacks one, and the engine is on:** the press gives the hint and its words at once. The page then
+  makes the maps as it makes any map that the board shows ([design 30](30-area-maps.md), item 6: a short search of 32
+  visits each), and the map draws when they come. Until then the area map's own note says what it waits for ("Map:
+  searching"). The next hint does not wait for it. The page drops the search when the player leaves the mistake.
+- **No map can come:** the engine is off, the game's turn ended the game, or a search of its map failed. The ring is
+  then the first hint, and the only one.
+- **The engine goes off, or fails, while the maps are searched:** the ring takes the place of the hint that the player
+  asked for. It stays when the engine is on again.
+- **The maps mark no fall at the player's smallest value:** the ring is the first hint, because the words of the first
+  hint promise minus signs.
 
 The second hint is there because the first one is often not clear. On 10 games of people, the map of a mistake was clear
 on 42 of 128 turns ([decisions/product.md](../decisions/product.md), "The area maps on real games"). On the test
@@ -248,14 +292,22 @@ there. "Show the solution" plays the engine's best turn as a variation, as a cli
 
 **What the game's turn allowed** then has a button, "Show the game's turn". It draws the game's turn and the enemy's
 best answer to it, with the area map of the first hint. The card gives the turn's cost: "The game's turn lost 25.8% of
-win chance." The stored review has all of this, so it costs no search. On Cyanotype and Mistak it has no map.
+win chance." It names the enemy's answer too: "Red's best answer: N12-Q11 Q11-R10." The stored review has all of this,
+so it costs no search, but for the map of an older review, which comes as the first hint's does. On Cyanotype and
+Mistak it has no map. By edge, where the turn's second edge is a mistake that is not solved, the line stops before that
+edge: the engine's next edge is its answer.
 
 **Where the engine's line holds one edge only,** the texts give that edge alone. None of the 30 stored moments below has
 such a line.
 
 **After a refused turn,** the board goes back to the moment's start. "Show the enemy's answer" draws the refused turn
 and the enemy's next turn from the engine's line, as a variation's preview does (question 5). The result of
-the try's search holds that line, so it costs no search.
+the try's search holds that line, so it costs no search. The line goes as far as the search trusts it, as each of the
+engine's lines on the page does.
+
+**The two buttons that draw a line** stay pressed while it shows, and a second press hides it. The line also goes when
+the board moves, when the player begins an edge, and while the pointer shows another line. So the player can play the
+next try from the board with the enemy's answer on it. The board's numbers give the order of the edges.
 
 ### 4. The verdict
 
@@ -343,8 +395,10 @@ The expected waits at Lite, computed from measured speeds and not measured in th
 **While the search runs,** the bar fills toward the next look. After the first look, the player can wait, or take the
 turn back and try another one. A search that waits for a worker shows "Waiting for the engine". The other searches of
 the position on screen stay off while a moment is not solved: the search to the engine settings' Depth, and the threat
-with its size. So the workers are free for the tries, and the value before the mistake does not change between two
-tries. A verdict does not change once it shows, though a deeper search can later change the turn's label.
+with its size. At another position the threat's switch can be on with no threat to show, so the engine header says why:
+"Threat: off while you look for a better turn". So the workers are free for the tries, and the value before the mistake
+does not change between two tries. A verdict does not change once it shows, though a deeper search can later change the
+turn's label.
 
 **The review's own searches go on,** because each comes after a try in the queue:
 
@@ -362,7 +416,8 @@ tries. A verdict does not change once it shows, though a deeper search can later
   no search. Another turn waits on the board, and the card says that the engine is off. The search starts when the
   player sets the switch to on. The mode does not start the engine itself, which departs from Lichess: on this site,
   off means that no search starts. An older review can lack the maps of the first hint. They come from a short search
-  (design 30, item 6), so with the engine off the first hint is then the start of the best turn.
+  (design 30, item 6), so with the engine off the first hint is then the start of the best turn, and the only one
+  (item 3).
 - **The network loads or the engine fails.** The card shows the page's own words ("Loading the engine's network…",
   "The engine has an error. Load the page again."). The try has no verdict, and it is in the state "Waiting for a
   worker", with its button Take back. The page tells this from a wait by the try's own failure (`tryError`), because
@@ -387,7 +442,8 @@ By [design 29](29-shared-packages.md), item 11, the mode is shared from its firs
 | The game's own hints (their words and what they mark), and the word for a turn | the view's game interface (`packages/review/src/game.ts`), filled in by each site |
 | "A move is final now" (item 8) | the view's game interface: the view tells the game's input while a moment is open. Mistak needs it |
 | The switch that keeps the Report's buttons out | the view's game interface: `noLearn`, as `noLead` keeps the lead out. Mistak sets it (item 8) |
-| The mark of a hint, and the game's turn drawn faintly | each site's board |
+| The place that a hint marks, with its name | the view's game interface: `startOf`, an optional function. Without it, the game has no such hint |
+| The mark of a hint (`ring`), and the game's turn drawn faintly (`ghost`) | each site's board |
 
 The player's own moves use the view's `input`, which takes them on the engine's rules on each site.
 
@@ -653,29 +709,35 @@ mistake of its own in the first version.
 Built, with the card on Hedge School's review:
 
 - `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
-  `learnAfter`, `learnCounts`) and the moment that is open (`momentOpen`). The game interface has `turnKey` (item 2).
+  `learnAfter`, `learnCounts`), the moment that is open (`momentOpen`), where the best turn starts for the ring
+  (`bestStart`), and a turn with the enemy's answer to it (`withAnswer`). The game interface has `turnKey` (item 2).
 - `packages/analysis/src/analysis.svelte.ts`: the open moment (`openMoment`), and a try of it (`playTry`, `dropTry`,
-  `trySeconds`, `tryError`). `playTry` tells the page each event that `learnAfter` takes. A view shows the variations
-  with the try from `shownBranches`. All else reads `branches`, the player's own.
+  `trySeconds`, `tryError`), and whether a map's search failed (`mapFailed`). `playTry` tells the page each event that
+  `learnAfter` takes. A view shows the variations with the try from `shownBranches`. All else reads `branches`, the
+  player's own.
 - `packages/review/src/learn.svelte.ts`: the mode on the page (`LearnMode`): its steps, by the board's moves (`moved`,
-  `play`), and what the page leaves out (`hides`, `hidesNote`, `hidesBranch`, `cut`, `valued`).
+  `play`), what the page leaves out (`hides`, `hidesNote`, `hidesBranch`, `cut`, `valued`), the hints (`nextHint`,
+  `mapOf`, `best`, `marksBest`) and the card's line (`line`, `drawn`).
 - `packages/review/src/LearnCard.svelte`: the card. `packages/review/src/learnText.ts`: its words and its buttons, which
   `learnText.test.ts` checks against the table above.
 - `packages/review/src/ReviewView.svelte`: the Report's buttons (`highlights`, `openLearn`), the card's place
-  (`analysisView`), and the questions to the mode where the page shows the engine's choices (`choices`, `openBook`).
-- `packages/review/src/game.ts`: `noLearn`, and the board's `ghost`, the game's turn drawn faintly
-  (`apps/hedgeschool/src/lib/board/Board.svelte`).
+  (`analysisView`), the questions to the mode where the page shows the engine's choices (`choices`, `openBook`), whether
+  a mistake has its map (`mapHint`), the hint's map in the place of the player's own (`learnMap`, `mapChoice`), and the
+  card's line as a preview (`learnLine`).
+- `packages/review/src/game.ts`: `noLearn`, `startOf`, and the board's `ghost` and `ring`
+  (`apps/hedgeschool/src/lib/board/Board.svelte`). Enclosure's `startOf` is `startPoint` in
+  `apps/hedgeschool/src/lib/review/enclosure.ts`.
 - The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, and "layout of learning from mistakes" in
   `tests/layout.spec.ts`.
 
-Not built: the hints, "Show the enemy's answer" and "Show the game's turn" (item 3), the counts (item 6), and the parts
-of Cyanotype and Mistak (items 7 and 8). `packages/review/src/ownership.ts` has the first hint's map (`differenceMap`).
+Not built: the counts (item 6), and the parts of Cyanotype and Mistak (items 7 and 8).
 
 ## Log entries
 
 - [decisions/product.md](../decisions/product.md): "The review wireframe, second feedback" (2026-10-09), "The 'Retry
   mistakes' tab removed" (2026-10-10), "The area maps on real games", "The mistakes' captions removed, and the
   ownership map back" and "The charts mark every label, and every label has the review's depth" (2026-10-21), "The
-  card of learning from mistakes on Hedge School" (2026-12-23).
+  card of learning from mistakes on Hedge School" (2026-12-23), "The hints of learning from mistakes on Hedge School"
+  (2026-12-24).
 - [decisions/engine.md](../decisions/engine.md): "Label agreement by turn" (2026-10-11), "The label rules on games of
   known strength" (2026-10-12), "The engine measure on a visitor's device" (2026-11-08).

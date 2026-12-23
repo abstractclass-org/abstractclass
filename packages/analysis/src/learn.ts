@@ -7,7 +7,8 @@
 import { LABEL_VISITS } from "./cache.ts";
 import type { Game, GameTypes, Player, PositionInfo } from "./game.ts";
 import { BAD_LABELS, type Label } from "./labels.ts";
-import { isSameTurn, judgeTurn, valuesAfter, type AfterValues, type Analysis, type Review, type Unit } from "./model.ts";
+import { isSameTurn, judgeTurn, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
+         type Unit } from "./model.ts";
 
 /** The quality labels that make a turn a moment. */
 const MOMENT_LABELS: readonly (Label | null)[] = ["mistake", "blunder"];
@@ -51,6 +52,36 @@ export function momentsOf<G extends GameTypes>(R: Review<G>, unit: Unit, player:
  *  moves next, or the game is over). By edge, each edge is a whole try. */
 export const turnDone = (moment: { unit: Unit; player: Player }, after: PositionInfo): boolean =>
   moment.unit === "edge" || after.over || after.player !== moment.player;
+
+/** The move that the hint of the best turn's start points at, with the moves of its turn before it. `right`: the move of
+ *  the game's turn that the best turn has too, 0 its first or 1 its second, where the hint goes round it. */
+export interface BestStart<M> { move: M; before: M[]; right: 0 | 1 | null }
+
+/** Where the engine's best turn starts, for the hint: its first move. Where the game's turn already has that move, the hint
+ *  names the best turn's other one, because a move of the game's turn tells the player nothing (design 35, item 3). After
+ *  the game's own first move, that is the first choice of the search there (`middle`). */
+export function bestStart<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, { moves, best, position }: Moment<G>,
+                                               middle?: Analysis<G["move"]>): BestStart<G["move"]> {
+  const [first, second] = best;
+  if (moves.length > 1) {
+    const other = isSameTurn(game, moves.slice(0, 1), [first], position) ? middle?.candidates[0]?.edge ?? second : undefined;
+    if (other !== undefined) return { move: other, before: moves.slice(0, 1), right: 0 };
+    if (second !== undefined && game.equal(moves[1], first)) return { move: second, before: [first], right: 1 };
+  }
+  return { move: first, before: [], right: null };
+}
+
+/** A turn (or an edge) of `player` and what the engine sees after it, up to the end of the enemy's next turn: `line` holds
+ *  the played moves and those after them, and `answer` the enemy's part. `after`: the position's analysis after the played
+ *  moves, whose line counts as far as the search trusts it. `movers`: who plays each of the next `n` moves from the start.
+ *  No answer where the game ends there, or the line does not reach the enemy's turn. */
+export function withAnswer<M>(player: Player, played: M[], after: Analysis<M> | undefined, movers: (n: number) => Player[]): { line: M[]; answer: M[] } {
+  const first = after?.candidates[0], line = [...played, ...(first ? trustedLine(first) : [])], who = movers(line.length);
+  const from = who.findIndex((p, k) => k >= played.length && p !== player);
+  if (from < 0) return { line: played, answer: [] };
+  const back = who.indexOf(player, from), to = back < 0 ? line.length : back;
+  return { line: line.slice(0, to), answer: line.slice(from, to) };
+}
 
 /** The first look at a try's search: after this many seconds, and at LABEL_VISITS or more. It only accepts. Nielsen's
  *  limit for keeping a person's attention on a task (design 35, item 4). */
@@ -135,6 +166,9 @@ export type LearnStep = "none" | "find" | "first" | "waiting" | "evaluating" | "
 /** How a moment ended: the player solved it, saw the solution, or skipped it. */
 export type Outcome = "solved" | "shown" | "skipped";
 
+/** A hint of a moment, by what it shows: the area map of the game's turn, or where the engine's best turn starts. */
+export type Hint = "map" | "start";
+
 /** The mode's state for one side. The moments are fixed when the mode opens. */
 export interface LearnState<G extends GameTypes> {
   moments: readonly Moment<G>[];
@@ -143,7 +177,10 @@ export interface LearnState<G extends GameTypes> {
   outcomes: readonly (Outcome | undefined)[]; // by moment, undefined for one that is still open
   verdict: Verdict | undefined; // the last try's, while the card shows it
   looked: boolean; // the try's first look has been taken (judgeTry's `looked`)
-  hints: number; // the hints that show at this moment
+  hints: readonly Hint[]; // the hints given at this moment, in their order
+  // What the player asked the card for since the step began: a hint, whose words then take the place of the step's, or the
+  // step's line on the board (the enemy's answer to a refused turn, or the game's turn after a solved moment)
+  asked: "hint" | "line" | undefined;
   tries: number; // the tries with a verdict, and the hints shown, at every moment since the start
   hintsShown: number;
 }
@@ -159,39 +196,44 @@ export interface LearnState<G extends GameTypes> {
  *    the moment's start.
  *  - `leave`: the player goes to another position, also by a move after a whole try. A try with no verdict yet is then
  *    dropped.
- *  - `hint`: the next hint, of the `of` hints that the page has here.
+ *  - `hint`: the next hint. The page knows which ones it has here.
+ *  - `lost`: the hint given cannot come: the engine went off, or failed, while the area map was searched. The hint
+ *    `instead` takes its place, or none does.
+ *  - `line`: the card's button for the step's line on the board shows it, or hides it again.
  *  - `solution`, `skip`, `next`, `again`: the card's buttons. `again` starts the same moments from the first. */
 export type LearnEvent<G extends GameTypes> =
   { type: "play"; after: G["position"] } | { type: "engine"; now: "off" | "waiting" | "running" }
-  | { type: "judged"; verdict: Verdict | "deeper" } | { type: "hint"; of: number }
-  | { type: "back" | "leave" | "solution" | "skip" | "next" | "again" };
+  | { type: "judged"; verdict: Verdict | "deeper" } | { type: "hint"; hint: Hint } | { type: "lost"; hint: Hint; instead: Hint | null }
+  | { type: "line" | "back" | "leave" | "solution" | "skip" | "next" | "again" };
 
 /** The moment waits for a try, and the board is at its start. */
 export const OPEN: LearnStep[] = ["find", "refused", "game"];
 /** A whole try waits for its verdict. */
 export const TRIED: LearnStep[] = ["waiting", "evaluating", "deeper", "off"];
+/** The moment is solved, or its solution shows. */
+export const DONE: LearnStep[] = ["accepted", "best", "solution"];
 /** The steps that know each event: the buttons of the design's table. */
 const KNOWN: Record<LearnEvent<GameTypes>["type"], LearnStep[]> = {
   play: [...OPEN, "first"], engine: TRIED, judged: TRIED,
-  hint: OPEN, solution: [...OPEN, "off"], skip: [...OPEN, "off"],
+  hint: OPEN, lost: [...OPEN, "first", ...TRIED, "elsewhere"], line: ["refused", ...DONE], solution: [...OPEN, "off"], skip: [...OPEN, "off"],
   back: ["first", ...TRIED, "elsewhere"], leave: [...OPEN, "first", ...TRIED],
-  next: ["accepted", "best", "solution"], again: ["end"],
+  next: DONE, again: ["end"],
 };
 
 /** The mode opened on a side's moments (momentsOf): at the first one, or at `none`. */
 export const learnStart = <G extends GameTypes>(moments: readonly Moment<G>[]): LearnState<G> => ({
   moments, at: 0, step: moments.length ? "find" : "none", outcomes: moments.map(() => undefined), verdict: undefined,
-  looked: false, hints: 0, tries: 0, hintsShown: 0,
+  looked: false, hints: [], asked: undefined, tries: 0, hintsShown: 0,
 });
 
 /** The state after an event. An event that the step does not know changes nothing: the same state comes back. */
 export function learnAfter<G extends GameTypes>(s: LearnState<G>, event: LearnEvent<G>): LearnState<G> {
   if (!KNOWN[event.type].includes(s.step)) return s;
   /** The step without a try. */
-  const to = (step: LearnStep): LearnState<G> => ({ ...s, step, verdict: undefined, looked: false });
+  const to = (step: LearnStep): LearnState<G> => ({ ...s, step, verdict: undefined, looked: false, asked: undefined });
   const outcome = (o: Outcome) => ({ outcomes: s.outcomes.map((was, k) => (k === s.at ? o : was)) });
   const onward = (): LearnState<G> =>
-    ({ ...to(s.at + 1 < s.moments.length ? "find" : "end"), at: s.at + 1, hints: 0 });
+    ({ ...to(s.at + 1 < s.moments.length ? "find" : "end"), at: s.at + 1, hints: [] });
   switch (event.type) {
     case "play": return to(turnDone(s.moments[s.at], event.after) ? "waiting" : "first");
     case "engine": return { ...s, step: event.now !== "running" ? event.now : s.looked ? "deeper" : "evaluating" };
@@ -203,7 +245,13 @@ export function learnAfter<G extends GameTypes>(s: LearnState<G>, event: LearnEv
       const solved = verdict.kind === "accepted" || verdict.kind === "best";
       return { ...to(verdict.kind), verdict, tries: s.tries + 1, ...(solved ? outcome("solved") : {}) };
     }
-    case "hint": return s.hints < event.of ? { ...s, hints: s.hints + 1, hintsShown: s.hintsShown + 1 } : s;
+    case "hint": return s.hints.includes(event.hint) ? s
+      : { ...s, hints: [...s.hints, event.hint], asked: "hint", hintsShown: s.hintsShown + 1 };
+    case "lost": {
+      const rest = s.hints.map(h => (h === event.hint ? event.instead : h)).filter(h => h !== null);
+      return s.hints.includes(event.hint) ? { ...s, hints: [...new Set(rest)] } : s;
+    }
+    case "line": return { ...s, asked: s.asked === "line" ? undefined : "line" };
     case "solution": return { ...to("solution"), ...outcome("shown") };
     case "skip": return { ...onward(), ...outcome("skipped") };
     case "next": return onward();
