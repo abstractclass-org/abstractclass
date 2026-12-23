@@ -29,8 +29,9 @@
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { BOARD_ID, boardAfter, boardOf, boardsJoin, branchNodes, cutLine, keptNode, leastOrders, mergeBranches, readKept, treeAfter, wholeLines,
-         type BoardSetting, type KeptBoard, type KeptBranches, type KeptNode, type TreeChange } from "./kept.ts";
+import { BOARD_ID, boardAfter, boardOf, boardsJoin, branchNodes, cutLine, isReadBoard, keptNode, leastOrders, mergeBranches, readKept,
+         standingChanges, treeAfter, wholeLines, type BoardSetting, type KeptBoard, type KeptBranches, type KeptNode,
+         type TreeChange } from "./kept.ts";
 import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
@@ -38,7 +39,7 @@ import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { ordersOf, settled, type SettledOrder } from "./orders.ts";
 import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
-import { STORES, asFirstSeen, dbPut, dbUpdate } from "@abstractclass/storage/db.ts";
+import { STORES, dbPut, dbUpdate } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
          warmCache } from "./cache.ts";
@@ -263,12 +264,10 @@ export class GameAnalysis<G extends GameTypes> {
   // That read (readAgain), or the question of which board stays (replaceKept): one for the changes that come meanwhile
   private reading: Promise<boolean> | null = null;
   // The player's changes that no write has taken yet, in order (keepBranches): the ones before a read that still fails,
-  // and the lines that the rules refused, which drop at the next change
+  // the ones that a "no" of the player left out (replaceKept), and the lines that the rules refused, which drop at the
+  // next change
   private unkept: TreeChange[] = [];
   private writing: Promise<void> = Promise.resolve(); // the latest write of the tree
-  // Board: whether a board in the store is the kept one that this new board opened in the place of (openedOver). None
-  // where this one opened as the kept one, or over none
-  private replaces: ((kept: unknown) => boolean) | null = null;
   // The path keys of the kept nodes that the engine failed to read, or that the browser gave after the page showed
   // without them (readFailure)
   private unreadLines = $state.raw<string[]>([]);
@@ -444,20 +443,15 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Describes every position (the rules, no network), and adds the game's variations kept from an earlier visit. */
   async start() {
-    const read = readKept<KeptBranches | KeptBoard>(this.id); // while the rules answer
-    let nodes: KeptNode[] = [];
+    const read = this.board ? null : readKept<KeptBranches>(this.id); // while the rules answer
+    let kept: KeptBranches | null = null;
     try {
       const described = (await this.pool.rules.describeGame<G["fields"]>(this.query([], this.moves))).reply.positions;
       const positions = described.map(d => this.positionOf(d));
       const played = this.moves.map((m, i) => this.game.played(m, described[i], described[i + 1]));
       const orders = await ordersOf(this.game, played, positions, (at, turn) => this.endOf(this.moves.slice(0, at), turn));
       // Before rulesReady: a change from then on finds the kept lines held (addNodes), or not read (readAgain)
-      const { kept, unread } = await read;
-      if (this.board) this.openedOver(kept as KeptBoard | null); // its nodes come from its page (loadBoard)
-      else {
-        this.unread = unread;
-        nodes = branchNodes(kept);
-      }
+      if (read) ({ kept, unread: this.unread } = await read);
       this.played = played;
       this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -468,7 +462,7 @@ export class GameAnalysis<G extends GameTypes> {
       this.refused = e instanceof EngineError;
       return;
     }
-    if (!this.board) await this.addNodes(nodes);
+    if (!this.board) await this.addNodes(branchNodes(kept)); // the board's come from its page (loadBoard)
   }
 
   /** The variations as the screen shows them: the player's own (branches), and the positions of a try with no verdict yet
@@ -1080,29 +1074,23 @@ export class GameAnalysis<G extends GameTypes> {
     return { start: this.startPosition ?? undefined, komi: this.komi, network: this.boardNetwork };
   }
 
-  /** Board: notes the kept board `kept` that this one opened over, where it cannot join it. The page could not open such
-   *  a board, and its notice says that a new one is here instead (kept.ts, keptBoardNotice): the first change replaces
-   *  it, with no question. */
-  private openedOver(kept: KeptBoard | null) {
-    if (!kept || boardsJoin(kept, this.setting)) return;
-    this.replaces = asFirstSeen();
-    this.replaces(kept);
-  }
-
   /** Makes `changes` to the tree in the store. A board that another tab replaced meanwhile by one of another start or
-   *  komi has no place for them: the player says which one stays (replaceKept). */
+   *  komi has no place for them: the player says which one stays (replaceKept). Where it is the board that this page read
+   *  as it opened (isReadBoard), the page put this one in its place: it cannot open (kept.ts, keptBoardNotice), or it
+   *  has no moves (readAgain). It then gives way with no question. */
   private async write(changes: TreeChange[]) {
+    const id = this.id, standing = standingChanges(changes);
     if (!this.board) {
       const game = [...this.mainNames];
-      await dbUpdate<KeptBranches>(STORES.branches, this.id, kept => treeAfter(kept, changes, game), STORES.games);
+      await dbUpdate<KeptBranches>(STORES.branches, id, kept => treeAfter(kept, standing(kept), game), STORES.games);
       return;
     }
-    const own = this.setting, replaces = this.replaces;
+    const own = this.setting;
     let other = false;
-    await dbUpdate<KeptBoard>(STORES.branches, this.id, kept => {
+    await dbUpdate<KeptBoard>(STORES.branches, id, kept => {
       const joins = !kept || boardsJoin(kept, own);
-      other = !joins && !replaces?.(kept);
-      return other ? undefined : boardAfter(joins ? kept : undefined, changes, own);
+      other = !joins && !isReadBoard(id, kept);
+      return other ? undefined : boardAfter(joins ? kept : undefined, standing(kept), own);
     });
     void keepStorage(); // the board's analysis is the player's too
     if (other && !(await this.once(() => this.replaceKept()))) this.unkept.push(...changes);
@@ -1128,7 +1116,6 @@ export class GameAnalysis<G extends GameTypes> {
     const { kept, unread } = await readKept<KeptBranches | KeptBoard>(this.id), nodes = branchNodes(kept);
     const board = this.board ? kept as KeptBoard | null : null;
     if (unread || (board && nodes.length && !boardsJoin(board, this.setting))) return this.replaceKept();
-    this.openedOver(board); // one with no moves
     if (nodes.length) this.heldTree = { nodes, main: board?.main ?? [], failed: true };
     this.unreadLines = nodes.map(n => n[0]); // the screen still lacks them
     this.boardNetwork ??= board?.network;

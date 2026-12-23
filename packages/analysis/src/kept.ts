@@ -1,7 +1,7 @@
 // The tree of a game's analysis as the browser keeps it (analysis.svelte.ts): a game's variations under the game's id,
 // and the Analysis board's tree under BOARD_ID, both in the `branches` store (@abstractclass/storage/db.ts). A site's
 // store of games re-exports these (Hedge School's src/lib/game/store.ts).
-import { STORES, dbRead, dbUpdate } from "@abstractclass/storage/db.ts";
+import { STORES, asFirstSeen, dbRead, dbUpdate } from "@abstractclass/storage/db.ts";
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { keyMoves } from "./cache.ts";
@@ -109,6 +109,24 @@ export interface TreeChange {
   network?: string | null;
 }
 
+/** The changes `changes` for a write that can run more than once (dbUpdate), from the tree that it finds each time. What
+ *  the player chose in them, a first variation, the main line or the network, stands only while the tree has there what
+ *  the first run found. So a choice that waited in the tab's memory gives way to another tab's later one. */
+export function standingChanges(changes: TreeChange[]): (kept: KeptBranches | KeptBoard | undefined) => TreeChange[] {
+  const asFound = changes.map(() => ({ first: asFirstSeen(), main: asFirstSeen(), network: asFirstSeen() }));
+  return kept => {
+    const nodes = branchNodes(kept ?? null), board = kept && "main" in kept ? kept : undefined;
+    const firstAt = (parent: string) =>
+      nodes.filter(n => parentKey(n[0]) === parent).reduce((a: KeptNode | null, b) => (a && a[1] <= b[1] ? a : b), null)?.[0];
+    return changes.map((c, i) => {
+      const { first, main, network, ...rest } = c, same = asFound[i];
+      return { ...rest, ...(first && same.first(firstAt(parentKey(first))) ? { first } : {}),
+               ...(main && same.main(board?.main) ? { main } : {}),
+               ...(network !== undefined && same.network(board?.network) ? { network } : {}) };
+    });
+  };
+}
+
 /** `nodes`, with each variation node that a line needs and that they lack: version 1 kept a line's end alone, and a node
  *  before it takes the order of its first line. `main`: the game's own moves, which are no nodes (a board has none). */
 export function wholeLines(nodes: KeptNode[], main: string[]): KeptNode[] {
@@ -207,11 +225,17 @@ export function boardAfter(kept: KeptBoard | undefined, changes: TreeChange[], o
   return boardOf([...nodes.values()], main, { ...own, network });
 }
 
+// The boards that readKept gave last in this tab, by their ids: a page reads its board once, as it opens
+const readBoards = new Map<string, KeptBoard>();
+/** Whether `kept` is the board that readKept gave last for `id` in this tab. */
+export const isReadBoard = (id: string, kept: KeptBoard): boolean => JSON.stringify(readBoards.get(id)) === JSON.stringify(kept);
+
 /** The tree kept under `id`, or null, and whether the browser failed to read it (`unread`, db.ts's dbRead): a second
  *  read follows a failed one. A caller that then writes the tree reads it again first (analysis.svelte.ts, readAgain),
  *  so that no write takes the place of a tree that nobody has seen. */
 export async function readKept<T extends KeptBranches | KeptBoard>(id: string): Promise<{ kept: T | null; unread: boolean }> {
   let read = await dbRead<T>(STORES.branches, id);
   if (read.unread) read = await dbRead<T>(STORES.branches, id);
+  if (read.value && "main" in read.value) readBoards.set(id, read.value); else readBoards.delete(id);
   return { kept: read.value ?? null, unread: read.unread };
 }

@@ -139,8 +139,8 @@ engine does by itself.
      visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
      take moves away that the player does not see. The panel's line tells the player to load the page again, and the
      change can then be made on the whole tree. The page shows the tree once its load has ended, so each change
-     comes after the failure ([design 07](07-lines-and-variations.md), item 7). A new move that the player promotes in
-     that visit does reach the store as the first there.
+     comes after the failure ([design 07](07-lines-and-variations.md), item 7). The promotion of a new move above other
+     variations does reach the store. A new move made the main line does not become it there.
    - **An engine that fails at the same kept line at each visit** holds the whole tree at each visit. The player's new
      moves are kept, but no deletion reaches the store, and the page has no control that removes that line alone. On a
      board, New is the way out. A reviewed game has one way out: Delete in the list of games, then a new import of the
@@ -149,9 +149,9 @@ engine does by itself.
      failure. When that fails too, a new board opens, and a change of it reads the kept board again before it writes.
      The browser then keeps the kept board, with the new moves after it. A kept board of another start or komi has no
      place for those moves, and a board whose read fails again cannot take them. The page then asks "Replace your
-     analysis?", as for a link. "Replace it" keeps the new board in place of the kept one. "Keep mine" loads the page
-     again, which opens the kept board. A link, a record or a file asks first, as it does over a kept board with moves,
-     and "Keep mine" loads the page again there too.
+     analysis?", as for a link. It does not ask where the kept board has no moves. "Replace it" keeps the new board in
+     place of the kept one. "Keep mine" loads the page again, which opens the kept board. A link, a record or a file
+     asks first, as it does over a kept board with moves, and "Keep mine" loads the page again there too.
      The Openings page has one start and no komi, so its two boards always join, and it asks nothing. It never
      writes its whole board when it opens, because another tab can have changed the kept one.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.

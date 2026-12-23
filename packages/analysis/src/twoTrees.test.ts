@@ -37,8 +37,11 @@ async function openTab(name: string) {
       if (kept && !unread) await g.loadBoard(kept);
       return g;
     },
-    /** A new board, as the page opens one in the place of a kept board that cannot open (kept.ts, keptBoardNotice). */
-    async newBoard(options: AnalysisOptions = {}) {
+    /** A new board, as the page opens one in the place of a kept board that cannot open (kept.ts, keptBoardNotice).
+     *  `loading`: what happens while the engine loads, after the page's read of the kept board. */
+    async newBoard(options: AnalysisOptions = {}, loading = () => {}) {
+      await readKept<KeptBoard>(BOARD_ID);
+      loading();
       const g = new GameAnalysis(words, rulesPool(), [], BOARD_ID, null, options);
       await g.start();
       return g;
@@ -183,6 +186,33 @@ test("a change that a full store refused is made later, to the tree as another t
   assert.deepEqual(keysOf(lines()), ["a m", "a n", "a o", "a y"]);
 });
 
+test("a refused promotion, main line or network gives way to another tab's later one, and stands beside another change", async () => {
+  for (const later of [true, false]) {
+    branches.set(ID, { version: 2, nodes: [...XY, ["a z", 2]] });
+    branches.set(BOARD_ID, BOARD);
+    const a = await A.review(), b = await B.review(), c = await A.board(), d = await B.board();
+    db.full();
+    await a.promote(["a", "y"]);
+    await c.setMain(["a", "c"]);
+    await c.playLine(["a", "c", "e"]); // the main line made longer
+    await c.setBoardNetwork("old");
+    db.full(false);
+    if (later) {
+      await b.promote(["a", "z"]);
+      await d.setMain(["x"]);
+      await d.setBoardNetwork("new");
+    } else {
+      await b.addLine(["a", "n"]);
+      await d.playLine(["a", "n"]);
+    }
+    await a.addLine(["a", "m"]);
+    await c.playLine(["f"]);
+    assert.deepEqual(after(lines()!, "a"), later ? ["z", "x", "y", "m"] : ["y", "x", "z", "n", "m"]);
+    assert.deepEqual([board().main, board().network], later ? [["x"], "new"] : [["a", "c", "e"], "old"]);
+    assert.ok(["a c e", "f"].every(k => board().nodes.some(n => n[0] === k))); // no move is lost
+  }
+});
+
 test("a refused change of a game that another tab deletes goes with the game", async () => {
   const a = await A.review();
   db.full();
@@ -296,6 +326,14 @@ test("a new board in the place of a kept one that cannot open replaces it at its
   }
 });
 
+test("another tab opens a board while a page loads in the place of one that cannot open: the first change asks", async () => {
+  const other: KeptBoard = { ...BOARD, komi: 2 }, no = question(false);
+  branches.set(BOARD_ID, { ...BOARD, komi: 6000 });
+  const a = await A.newBoard(no, () => branches.set(BOARD_ID, other));
+  await a.playLine(["e"]);
+  assert.deepEqual([no.said, board()], [["ask", "reopen"], other]);
+});
+
 test("the changes that wait for one question are made in their order, once the board can take them", async () => {
   let answer = (_: boolean) => {}, asked = 0;
   const a = await A.board({ replace: { ask: () => { asked++; return new Promise(resolve => (answer = resolve)); }, reopen() {} } });
@@ -339,6 +377,15 @@ test("a tab whose engine failed: a move of its own that it promotes is the first
   await a.promote(["a", "m"]);
   await a.promote(["a", "y"]); // a kept one: the screen's alone
   assert.deepEqual(after(lines()!, "a"), ["m", "x", "y"]);
+});
+
+test("a board whose engine failed: the store's main line stays, and a new move promoted among variations goes first there", async () => {
+  const a = await A.board({}, { traps: ["a b"] });
+  await a.playLine(["x", "m"]);
+  await a.playLine(["x", "n"]);
+  await a.promote(["x", "n"]);
+  await a.setMain(["x"]); // the screen's alone
+  assert.deepEqual([board().main, after(board().nodes, "x"), after(board().nodes, "")], [["a", "b"], ["n", "m"], ["a", "x"]]);
 });
 
 test("a tab that did not read the tree at its start, and another tab: each tab's changes stay", async () => {
@@ -395,11 +442,12 @@ const shown = (g: Open) => ({
   variations: Object.entries(g.branches).map(([key, n]) => ({ key, order: n.order, judged: !!n.judged, from: parentKey(key) }))
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.order - b.order)).map(n => n.key + (n.judged ? "!" : "")),
 });
-/** One random change of `g`'s tree. Answers the nodes of a new line, or those that a deletion took away. */
-async function change(g: Open, random: () => number): Promise<{ added?: string[]; deleted?: string[] }> {
+/** One random change of `g`'s tree, or a new line alone (`adds`). Answers the nodes of a new line, or those that a
+ *  deletion took away. */
+async function change(g: Open, random: () => number, adds = false): Promise<{ added?: string[]; deleted?: string[] }> {
   const pick = <T>(of: T[]) => of[Math.floor(random() * of.length)];
   const own = Object.keys(g.branches), all = g.board ? [...own, ...g.mainKeys.slice(1)] : own;
-  const what = all.length ? random() : 0, at = pick(all)?.split(" ");
+  const what = all.length && !adds ? random() : 0, at = pick(all)?.split(" ");
   if (what < 0.5) {
     const from = pick([...g.mainKeys, ...own]).split(" ").filter(Boolean), more = random() < 0.5 ? 1 : 2;
     const path = [...from, ...Array.from({ length: more }, () => pick(["p", "q", "r", "s"]))];
@@ -448,6 +496,25 @@ for (const [what, id, open] of [["review", ID, (tab: typeof A) => tab.review()],
       const again = await open(A); // the rules take the whole tree, and a load takes nothing of it away
       const loaded = [...Object.keys(again.branches), ...(again.board ? again.mainKeys.slice(1) : [])];
       assert.deepEqual(loaded.sort(), (branches.get(id) as KeptBoard).nodes.map(n => n[0]).sort(), `seed ${seed}`);
+    }
+  });
+  test(`random changes of one ${what} in two tabs, with a store that is full at times: no added move is lost`, async () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const tab of [A, B]) await tab.clear();
+      branches.set(id, id === ID ? { version: 2, nodes: XY } : BOARD);
+      const stays = new Set((id === ID ? XY : BOARD.nodes).map(n => n[0]));
+      const tabs = [await open(A), await open(B)], random = numbers(seed);
+      for (let step = 1; step <= 14; step++) {
+        const full = random() < 0.35;
+        db.full(full); // new lines alone then: a refused deletion that is made later can take another tab's same move
+        const { added = [], deleted = [] } = await change(tabs[random() < 0.5 ? 0 : 1], random, full);
+        for (const k of added) stays.add(k);
+        for (const k of deleted) stays.delete(k);
+      }
+      db.full(false);
+      for (const g of tabs) await (g.board ? g.playLine(["t"]) : g.addLine(["a", "t"])); // each tab's next change
+      const keys = new Set((branches.get(id) as KeptBoard).nodes.map(n => n[0]));
+      assert.deepEqual([...stays].filter(k => !keys.has(k)), [], `seed ${seed}`);
     }
   });
 }

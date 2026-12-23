@@ -142,7 +142,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      - A line that one tab deleted does not come back through a change of another line in the other tab.
      - When one tab deletes a line and the other goes on from it, the new moves stay, with the moves before them. This
        holds in either order. A deletion takes only the moves that its own tab had.
-     - Of two promotions, the later one comes first.
+     - Of two promotions, the later one comes first. A promotion, a main line or a network that the browser refused (a
+       full store) waits in its tab, and gives way to another tab's later one.
      - A game deleted in one tab keeps no variations through the other tab. The same transaction looks for the game.
      - A board has one main line, so the later choice of a main line stands. The moves of the other main line stay as
        a variation. When a deletion takes a move of the main line, the kept main line ends before it. The board carries
