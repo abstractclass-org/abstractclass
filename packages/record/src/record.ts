@@ -34,9 +34,10 @@ export interface Place { tags: Record<string, string>; first: boolean }
  *  - a number for each two moves, which the second move can repeat (`1... b`, `1. -- b`), as ptn.ninja reads it. A list
  *    of moves with no numbers reads too,
  *  - ptn.ninja's branches: a comment after a blank line, before a number that is not the next move's, is the name of a
- *    branch (`{3w1}`). So is one before the next move's number, after the main line's last move, when it has the form of
- *    ptn.ninja's own names and ends with that number (BRANCH_NAME). The main line ends there, and a branch can follow
- *    the result. A branch that a player renamed reads as the main line there, as nothing tells its name from a note,
+ *    branch (`{3w1}`). So is one before the next move's number, when it has the form of ptn.ninja's own names and ends
+ *    with that number (BRANCH_NAME): a branch after the main line's last move starts so. The main line ends there, and
+ *    a branch can follow the result. Before the next move's number, only the form tells a name from a note: a branch
+ *    that a player renamed reads as the main line, and a note in the form of a name ends the main line,
  *  - a half komi with no 0 before its point (`.5`), which the record keeps as `0.5`,
  *  - no pass, no variations in ( ), no `[%eval]` or `[%clk]`, and no escapes in a tag's value. */
 export interface Ptn {

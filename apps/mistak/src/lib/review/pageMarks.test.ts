@@ -13,7 +13,7 @@ const marks = pageMarks(REVIEW_PAGE_SCRIPT, ORIGIN);
 
 /** Whether the page's code finds a game in the address (src/routes/review/+page.svelte): a shared review (`packed`) or
  *  a partner's kept review (`from`) after the `#`, else a kept game's id (the first `game`, when it is not empty). The
- *  script must agree with it. */
+ *  script must agree with it. This is a copy of the page's rule, so a change to the page's must come here too. */
 function namesGame(address: string): boolean {
   const hash = new URLSearchParams(new URL(address, ORIGIN).hash.slice(1));
   return hash.has("packed") || hash.has("from") || !!hash.get("game");
