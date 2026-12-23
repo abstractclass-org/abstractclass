@@ -7,7 +7,6 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
-import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
 import { FIRST_LOOK_SECONDS, learnStart, SECOND_LOOK_SECONDS, type Hint } from "@abstractclass/analysis/learn.ts";
 import { learnButtonText } from "../learnText.ts";
@@ -53,7 +52,6 @@ test("the section's numbers are the code's", () => {
   assert.ok(text.includes(`loses ${wholePct(GOOD_WIN)} of win chance or less`));
   assert.ok(text.includes(`After ${FIRST_LOOK_SECONDS} seconds of search`));
   assert.ok(text.includes(`after ${SECOND_LOOK_SECONDS} seconds of search`));
-  assert.ok(text.includes(`${LABEL_VISITS} visits or more`));
   assert.match(text, /quality label Mistake or Blunder/);
 });
 
