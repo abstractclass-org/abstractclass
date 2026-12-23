@@ -142,8 +142,8 @@ look at a past review pays it each time, and the earlier results are still in th
 - **A removal at once after each change** (the end of Review again, a delete): the start is the one place that
   removes, and one removal serves every change since the last one.
 - **A removal at each start:** it reads every key of the store on each load.
-- **A board that takes no change while the new review starts** (item 4): the player chose Review again to play moves,
-  and the board would refuse the first ones with no reason that the player can see.
+- **A board that takes no change while the new review starts** (item 4): the bar says "Review again to explore". The
+  board would then refuse the player's first moves with no reason that the player can see.
 - **An Undo of a delete:** design 11 gives why a question replaced it. It needed a lock across the tabs, which stopped
   the removal while an Undo showed.
 

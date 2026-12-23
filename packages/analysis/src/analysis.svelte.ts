@@ -811,8 +811,11 @@ export class GameAnalysis<G extends GameTypes> {
     const branches: Record<string, BranchNode<G>> = {}, added: string[] = [];
     for (const [key, node] of Object.entries(this.branches)) if (!gone(key)) branches[key] = node;
     for (const [key, { analysis: _, ...node }] of Object.entries(old.branches)) {
-      if (!(key in branches)) added.push(key);
-      branches[key] = { ...(branches[key] ?? node), order: node.order, ...(node.judged ? { judged: true } : {}) };
+      const own = branches[key];
+      if (!own) added.push(key);
+      // Another tab's mark stays too. A move played again after its deletion does not get its earlier mark back
+      const judged = node.judged || (own?.judged && !old.deletedSince(key, 0));
+      branches[key] = { ...(own ?? node), order: node.order, judged };
     }
     this.branches = branches;
     this.nextOrder = Math.max(this.nextOrder, old.nextOrder);
@@ -1072,7 +1075,7 @@ export class GameAnalysis<G extends GameTypes> {
     const keys = [...own], parents = new Set(keys.map(parentKey)), since = this.deletions.length;
     const held = { nodes, main, failed: false };
     this.heldTree = held;
-    const refused: string[] = []; // the nodes that the rules refused: what follows them drops too
+    const refused: string[] = []; // the first node that the rules refused on each such line
     this.nextOrder = Math.max(-1, ...nodes.map(n => n[1])) + 1; // a move of the player's comes after them
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped.
@@ -1090,10 +1093,8 @@ export class GameAnalysis<G extends GameTypes> {
     for (const leaf of keys.filter(k => !parents.has(k))) {
       try {
         if (await taken(leaf)) continue;
-        let last = leaf; // the first node of the line that the rules refuse
-        for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length))
-          if (!(await taken(k))) { last = k; break; }
-        refused.push(last);
+        for (const k of [...keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length), leaf])
+          if (k === leaf || !(await taken(k))) { refused.push(k); break; }
       } catch (e) {
         this.error = errorText(e);
         if (held.failed) continue;
@@ -1102,8 +1103,8 @@ export class GameAnalysis<G extends GameTypes> {
         held.failed = true;
       }
     }
-    if (!held.failed) this.heldTree = null;
-    this.unreadLines = !held.failed ? [] : keys.filter(k => !this.known(k.split(" ")) && !this.deletedSince(k, since) && !refused.some(r => isWithin(k, r)));
+    if (!held.failed) { this.heldTree = null; return; }
+    this.unreadLines = keys.filter(k => !this.known(k.split(" ")) && !this.deletedSince(k, since) && !refused.some(r => isWithin(k, r)));
   }
 
   /** Board: the tree kept in the browser, or brought by a link or a record (design 21): its nodes, then its main line.

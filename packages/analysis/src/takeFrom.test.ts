@@ -2,12 +2,14 @@
 // Review again on a review snapshot (Hedge School's design 20) starts a new analysis, which reads the kept variations at
 // its start, while the board stays and takes the player's changes. Each change made meanwhile is in the new analysis, and
 // stays in the store at its next change: a move, a deletion, a promotion, a move evaluated, and a line that still waits
-// for the rules. A try of learning from mistakes with no verdict is no variation, and does not come. Run: npm test.
+// for the rules. The old board's engine can end meanwhile, and the new analysis then still comes. A try of learning from
+// mistakes with no verdict is no variation, and does not come. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
+import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import type { Game } from "./game.ts";
@@ -77,6 +79,16 @@ test("a deletion on the old board stands in the new review, and a move played ag
   assert.deepEqual(keysOf(await stored()), ["a b z", "a m"]);
 });
 
+test("a move evaluated before, deleted on the old board and played again there, is not evaluated in the new review", async () => {
+  const { old, g } = await again([["a x", 0, 1], ["a y", 1, 1]]);
+  await old.deleteFrom(["a", "x"]);
+  await old.addLine(["a", "x"]);
+  await g.takeFrom(old);
+  assert.deepEqual([!!g.branches["a x"].judged, g.branches["a y"].judged], [false, true]);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual((await stored()).filter(n => n[2]).map(n => n[0]), ["a y"]);
+});
+
 test("a promotion on the old board, and a move evaluated there, are the new review's", async () => {
   const { old, g } = await again([["a x", 0], ["a y", 1]]);
   await old.promote(["a", "y"]);
@@ -110,6 +122,37 @@ test("a line that the old board's engine fails at does not hold the new review b
   await g.takeFrom(old);
   await played;
   assert.deepEqual(shown(g), ["a x"]);
+});
+
+test("the old board's engine ends with questions open: they fail, and the new review comes with the other changes", async () => {
+  const { old, engine, g } = await again([["a x", 0]]);
+  // A worker that never answers. The end of its pool ends it (EnginePool.terminate)
+  const rules = new WorkerChannel<{ id: number }>({ postMessage() {}, terminate() {} } as unknown as Worker);
+  engine.held = rules.send<unknown>({}).done.then(() => {});
+  const position = old.positionAt(["a"])!;
+  old.openMoment({ start: 1, end: 2, player: position.player, unit: "edge", moves: ["b"], best: ["z"], position } as unknown as Moment<Words>);
+  const ended = [old.addLine(["a", "n"]), old.playTry(["a", "t"], () => {})].map(p => assert.rejects(p, /the engine worker ended/));
+  await old.judge(["a", "x"]); // asks the rules nothing
+  let taken = false;
+  const taking = g.takeFrom(old).then(() => { taken = true; });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(taken, false);
+  rules.terminate();
+  await Promise.all([taking, ...ended]);
+  assert.deepEqual([shown(g), g.branches["a x"].judged], [["a x"], true]);
+  await assert.rejects(old.addLine(["a", "m"]), /the engine worker ended/); // a later question fails at once
+  await g.takeFrom(old);
+});
+
+test("a variation that another tab added stays, where the new analysis read it", async () => {
+  const { old } = await again([["a x", 0]]);
+  await dbPut(STORES.branches, ID, { version: 2, nodes: [["a x", 0], ["a y", 1]] } satisfies KeptBranches);
+  const { g } = await analysis();
+  await old.addLine(["a", "n"]); // the old board's write, which lacks it
+  await g.takeFrom(old);
+  assert.deepEqual(shown(g), ["a n", "a x", "a y"]);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual(keysOf(await stored()), ["a m", "a n", "a x", "a y"]);
 });
 
 test("an earlier engine's results do not come with the variations", async () => {
