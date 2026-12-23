@@ -38,7 +38,7 @@
   import { boardOfRecord } from "#lib/game/board.ts";
   import { readPasted } from "#lib/game/paste.ts";
   import { readKept } from "@abstractclass/analysis/kept.ts";
-  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
+  import { STORES, tabChange, tabOnly } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
   import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -323,10 +323,11 @@
             else again = "page"; // the link would be refused again
           }
         }
-        // The line is now this browser's, unless the browser refuses it: a new load would lose it then. Not over lines that
-        // the browser failed to read: a change on the page reads them again first (readAgain), and the link stays the way
-        // back to its line
-        if (!unread && await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard()) && !failed) again = "page";
+        // The line is now this browser's (playLine), unless the browser refused it: a new load would lose it then. No
+        // write of the whole board here: another tab can have changed it since this one read it. After a failed read of
+        // the board, the link stays the way back to its line
+        const refused = tabOnly(STORES.branches, OPENINGS_ID) ?? tabChange(STORES.branches, OPENINGS_ID);
+        if (!unread && !refused && !failed) again = "page";
         start = current = known(at) ? at : [];
       });
       if (!g) return; // the session ended, or the analysis did not show

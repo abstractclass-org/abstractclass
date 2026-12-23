@@ -229,7 +229,7 @@ for (const { site, engine, line, ninja, open } of REVIEWS) {
   });
 }
 
-test("Hedge School's openings page writes its board as it opens: an engine that fails as the kept lines load takes none away", async ({ page, context }) => {
+test("Hedge School's openings page: an engine that fails as the kept lines load takes none away", async ({ page, context }) => {
   await SITES[0].prepare(page, context);
   await page.goto("/about");
   test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
