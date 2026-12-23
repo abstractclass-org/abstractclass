@@ -104,6 +104,10 @@ const WIDTHS = [320, ...Array.from({ length: (1920 - 360) / 10 + 1 }, (_, k) => 
 const APART = { label: 6, line: 4, empty: 0 };
 /** The three chances as the tooltip gives them. The bar's parts are about a third each. */
 const THIRDS = "White wins 35.1% \u00b7 Draw 34.4% \u00b7 Black wins 30.5%";
+/** The line under the bar for them: one decimal where it fits, else whole percents, which add up to 100. */
+const ONE = ["35.1%", "34.4%", "30.5%"], WHOLE = ["35%", "34%", "31%"];
+/** Whether the pages are in Linux's font, DejaVu Sans: in the Tests workflow, or with HS_TEST_FONTS. */
+const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
 
 /** Mistak's stored review with the chances of THIRDS in each result, so that no step of the game changes the bar. */
 function thirds() {
@@ -115,12 +119,12 @@ function thirds() {
 
 /** The texts of the flat bar that show, by their boxes: of the parts' labels, of the line under the bar, or of a bar
  *  with no share yet (`kind`). A text's room is its part, or the box that the players' row gives the bar: a text wider
- *  than that box widens the bar over a player's card. Gives how many show, and as text what is wrong: a text that
+ *  than that box widens the bar over a player's card. Gives the texts that show, and as text what is wrong: a text that
  *  leaves its room, that takes a second line, or that is too near to the next one. */
 const barTexts = (page: Page, kind: keyof typeof APART) => winBar(page).evaluate((root, { kind, apart }) => {
   const [bar, line] = root.children, wrong: string[] = [];
   const spans = kind === "label" ? [...bar.children].flatMap(part => [...part.children])
-    : [...(kind === "line" ? line : bar).children];
+    : [...(kind === "line" ? line : bar).querySelectorAll("span")];
   const texts = spans.filter(e => getComputedStyle(e).visibility === "visible").map(e => {
     const range = document.createRange();
     range.selectNodeContents(e);
@@ -135,12 +139,12 @@ const barTexts = (page: Page, kind: keyof typeof APART) => winBar(page).evaluate
     const gap = i ? box.left - texts[i - 1].box.right : Infinity;
     if (gap < apart - 0.1) wrong.push(`"${text}" is ${gap.toFixed(1)} px after "${texts[i - 1].text}"`);
   });
-  return { shown: texts.length, wrong };
+  return { shown: texts.map(t => t.text!), wrong };
 }, { kind, apart: APART[kind] });
 
-/** Checks the bar's texts of one kind at each width, and gives the widths where they show. */
-async function sweepTexts(page: Page, kind: keyof typeof APART): Promise<number[]> {
-  const found: string[] = [], shownAt: number[] = [];
+/** Checks the bar's texts of one kind at each width, and gives the texts that show at the widths where some do. */
+async function sweepTexts(page: Page, kind: keyof typeof APART): Promise<Map<number, string[]>> {
+  const found: string[] = [], shownAt = new Map<number, string[]>();
   await page.evaluate(() => document.fonts.ready);
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 860 });
@@ -148,7 +152,7 @@ async function sweepTexts(page: Page, kind: keyof typeof APART): Promise<number[
     await page.evaluate(() => new Promise(r =>
       requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30)))));
     const { shown, wrong } = await barTexts(page, kind);
-    if (shown) shownAt.push(width);
+    if (shown.length) shownAt.set(width, shown);
     found.push(...wrong.map(w => `${width} px: ${w}`));
   }
   expect(found.join("\n")).toBe("");
@@ -160,7 +164,13 @@ for (const [kind, name] of [["label", "each part's label"], ["line", "the three 
     test.skip(!MISTAK, NO_MISTAK);
     await openMistakReview(page, thirds());
     await expect(page.locator(`[title="${WIN} \u00b7 ${THIRDS}"]`)).toHaveCount(1);
-    expect(await sweepTexts(page, kind), "the widths where the texts show").not.toEqual([]);
+    const shownAt = await sweepTexts(page, kind);
+    expect(shownAt.size, "how many widths show the texts").toBeGreaterThan(0);
+    if (kind === "line") {
+      // All three or none, in one of the two forms. At 320 pixels one decimal has no room in DejaVu Sans.
+      for (const [width, texts] of shownAt) expect([ONE, WHOLE], `the line at ${width} px`).toContainEqual(texts);
+      expect(shownAt.get(320), "the line at 320 px").toEqual(LINUX_FONT ? WHOLE : ONE);
+    }
     await expectNoSearch(page);
   });
 }
@@ -171,11 +181,11 @@ test("Mistak's bar with no share yet: its text fits, or does not show and the to
   await page.goto(atMistak("/analysis"));
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   const shownAt = await sweepTexts(page, "empty");
-  expect(shownAt, "the widths where the text shows").not.toEqual([]);
+  expect(shownAt.size, "how many widths show the text").toBeGreaterThan(0);
   // At the last width the text shows, and at the narrowest one it does or the tooltip has it
   for (const width of [WIDTHS[0], WIDTHS.at(-1)!]) {
     await page.setViewportSize({ width, height: 860 });
     await expect(winBar(page)).toHaveAttribute("title",
-                                               shownAt.includes(width) ? WIN : `${WIN} \u00b7 not analyzed yet`);
+                                               shownAt.has(width) ? WIN : `${WIN} \u00b7 not analyzed yet`);
   }
 });

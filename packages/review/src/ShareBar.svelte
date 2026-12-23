@@ -18,12 +18,13 @@
     draw?: number; // the draw's part, 0 to 1, between Blue's and Red's. None: two parts
     upright?: boolean;
     labels?: [string, string] | [string, string, string] | null; // Blue's text, then Red's, then the draw's
+    short?: [string, string, string] | null; // `labels` in fewer digits, for the line under a bar of three parts
     empty?: string; // the text of a bar with no share yet
     sub?: [number, number] | null; // each side's part of its own part, 0 to 1 (two parts only)
     title: string; // what the bar shows: its tooltip, and the gauge's name
     note?: string; // the numbers in words, after the title (the three chances). A gauge with one has a tooltip
   }
-  let { share, draw, upright = false, labels = null, empty = "", sub = null, title, note }: Props = $props();
+  let { share, draw, upright = false, labels = null, short = null, empty = "", sub = null, title, note }: Props = $props();
 
   const GAUGE_TEXT_PX = 40; // the length of a side's part of the gauge that has room for its text, written up
   const GAUGE_TEXT = "absolute left-1/2 -translate-x-1/2 rotate-180 [writing-mode:vertical-rl] text-[0.6rem] leading-none font-semibold tracking-[0.1em] tabular-nums";
@@ -57,11 +58,13 @@
   let room = $state<Box[]>([]), text = $state<Box[]>([]);
   const shown = $derived(PARTS.map((part, i) => fits([text[i]], room[i], part.edges * EDGE)));
   // A part's text with no room (a phone's narrow bar): the three numbers then show on a line under the bar, all three
-  // or, where the bar is too narrow for them, none. The bar's tooltip and the gauge's name give them in words.
+  // together: `labels` where they fit, else `short`, else none. The bar's tooltip and the gauge's name give them in
+  // words.
   const LINE_GAP = 4; // the line's gap-1
-  let line = $state<Box>(), lineText = $state<Box[]>([]);
-  const under = $derived(PARTS.some((part, i) => !!labels?.[part.label] && !shown[i])
-                         && fits(PARTS.map((_, i) => lineText[i]), line, 2 * LINE_GAP));
+  let line = $state<Box>(), lineText = $state<Box[][]>([[], []]);
+  const lineTexts = $derived([labels, short]);
+  const under = $derived(PARTS.some((part, i) => !!labels?.[part.label] && !shown[i]) // its place in lineTexts, or -1
+    ? lineText.findIndex(texts => fits(PARTS.map((_, i) => texts[i]), line, 2 * LINE_GAP)) : -1);
   // The text of a bar with no share yet. Where it has no room, the tooltip gives it.
   let emptyRoom = $state<Box>(), emptyText = $state<Box>();
   const emptyShown = $derived(fits([emptyText], emptyRoom));
@@ -83,11 +86,18 @@
     </div>
     <!-- Where a part's text has no room, the three numbers on one line under the bar, each under its own end and the
          draw's in the middle. The line keeps its height at every move, its numbers shown or not, so that a step that
-         gives a part room or takes it away does not move the page. Its numbers do not widen the bar (min-w-0). -->
+         gives a part room or takes it away does not move the page. Its numbers do not widen the bar (min-w-0). The
+         labels and their short texts are in one place, both measured, and one of them or none is seen. -->
     {#if labels}
-      <div class={["flex justify-between gap-1 min-w-0 text-[0.65rem] leading-none font-semibold tabular-nums whitespace-nowrap text-ink",
-                   !under && "invisible"]} aria-hidden="true" bind:contentRect={line}>
-        {#each PARTS as part, i (i)}<span bind:contentRect={lineText[i]}>{labels[part.label]}</span>{/each}
+      <div class="grid grid-cols-[minmax(0,1fr)] min-w-0 text-[0.65rem] leading-none font-semibold tabular-nums whitespace-nowrap text-ink"
+           aria-hidden="true" bind:contentRect={line}>
+        {#each lineTexts as texts, k (k)}
+          {#if texts}
+            <div class={["[grid-area:1/1] flex justify-between gap-1 min-w-0", under !== k && "invisible"]}>
+              {#each PARTS as part, i (i)}<span bind:contentRect={lineText[k][i]}>{texts[part.label]}</span>{/each}
+            </div>
+          {/if}
+        {/each}
       </div>
     {/if}
   </div>

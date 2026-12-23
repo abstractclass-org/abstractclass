@@ -145,6 +145,20 @@ test("the three chances as text: chancePct's rule holds where the largest remain
   assert.deepEqual(winPartsText({ blue: 0, draw: 1, red: 0 }), { blue: "0.0%", draw: "100.0%", red: "0.0%" });
 });
 
+test("the three chances in whole percents: the same rule, adding up to 100%, with its two limits", () => {
+  // 35.1%, 34.4% and 30.5%: the percent left goes to Red's 0.5, the largest remainder
+  assert.deepEqual(winPartsText({ blue: 0.351, draw: 0.344, red: 0.305 }, 0), { blue: "35%", draw: "34%", red: "31%" });
+  // Three equal remainders, and two: the percent goes to the first, Blue's, then to the draw's
+  assert.deepEqual(winPartsText({ blue: 1 / 3, draw: 1 / 3, red: 1 / 3 }, 0), { blue: "34%", draw: "33%", red: "33%" });
+  assert.deepEqual(winPartsText({ blue: 0.25, draw: 0.375, red: 0.375 }, 0), { blue: "25%", draw: "38%", red: "37%" });
+  // 0.4%, 0.3% and 99.3%: the largest remainder gives 1%, 0% and 99%. The draw is above 0, so it reads <1%.
+  assert.deepEqual(winPartsText({ blue: 0.004, draw: 0.003, red: 0.993 }, 0), { blue: "1%", draw: "<1%", red: "99%" });
+  // 99.4%, 0.3% and 0.3%: the largest remainder gives 100%, 0% and 0%, and none of them is exact
+  assert.deepEqual(winPartsText({ blue: 0.994, draw: 0.003, red: 0.003 }, 0), { blue: ">99%", draw: "<1%", red: "<1%" });
+  assert.deepEqual(winPartsText({ blue: 1, draw: 0, red: 0 }, 0), { blue: "100%", draw: "0%", red: "0%" });
+  assert.deepEqual(winPartsText({ blue: 0, draw: 1, red: 0 }, 0), { blue: "0%", draw: "100%", red: "0%" });
+});
+
 test("no draw chance, or no win chance: no three chances, so the bar keeps its two parts", () => {
   assert.equal(winParts(0.5, undefined), null);
   assert.equal(winParts(Number.NaN, 0.2), null);

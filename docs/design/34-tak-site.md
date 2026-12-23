@@ -645,14 +645,18 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   room for it, so that a text never changes a part's size. A text keeps 3 pixels from the next part, so that two
   parts' texts never touch. Where a part's text has no room (a phone's narrow bar), the three texts show on one line
   under the bar. That line keeps its height at every move, shown or not, so that a step through the moves does not
-  move the page. Where the bar is narrower than the three texts, the line does not show, and the tooltip gives the
-  chances. The players' row leaves the bar 96 pixels in many windows, wide ones too: the three texts fit there in
-  Segoe UI (94 pixels), and not in DejaVu Sans (116 pixels). The bar's text before the first result, "not analyzed yet",
-  follows the same rule. Each width is measured in the text's own font. The three texts have one decimal and add up to
-  100.0%, by the largest remainder. The rule of every chance holds over that: a part above 0 that the remainders round
-  to 0.0% reads "<0.1%", and one below 1 that they round to 100.0% reads ">99.9%" (`chancePct`). The tooltip gives the
-  three chances ("White wins 31.0% · Draw 42.0% · Black wins 27.0%"). At the game's end, the meter shows the result: the
-  whole bar to the winner, or to the draw. At an opening book's values, the meter has two parts.
+  move the page. Where the bar is narrower than the three texts, the line gives them in whole percents, which add up
+  to 100% by the same rule as below, with "<1%" and ">99%". Where these have no room too, the line does not show. A
+  touch screen shows no tooltip, so the line keeps the numbers as long as it can. The players' row leaves the bar 96
+  pixels in many windows, wide ones too. The texts with one decimal fit there in Segoe UI (94 pixels), and not in
+  DejaVu Sans (116 pixels). The whole percents fit there in both: they take 83 pixels in DejaVu Sans, and 94 at their
+  widest ("<1%", "<1%" and ">99%"). The bar's text before the first result, "not analyzed yet", shows where it fits,
+  and else the tooltip gives it. Each width is measured in the text's own font. The three texts have one decimal in
+  the bar's parts, in the tooltip and in the gauge's note, and add up to 100.0%, by the largest remainder. The rule of
+  every chance holds over that: a part above 0 that the remainders round to 0.0% reads "<0.1%", and one below 1 that
+  they round to 100.0% reads ">99.9%" (`chancePct`). The tooltip gives the three chances ("White wins 31.0% · Draw
+  42.0% · Black wins 27.0%"). At the game's end, the meter shows the result: the whole bar to the winner, or to the
+  draw. At an opening book's values, the meter has two parts.
 - **The table gives the mover's own win** in its win column, and the draw chance beside it in a column "Draw", so that a
   row adds up with the meter. The win column's heading is "Wins", and its title names the side ("White wins"), so that
   the heading fits its column. The Draw column is as wide as its widest text, ">99.9%" in the first row's weight,

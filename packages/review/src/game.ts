@@ -53,14 +53,18 @@ export function winParts(blueWin: number, draw: number | undefined): WinParts | 
 /** The three chances as text, with one decimal, adding up to 100.0%: each part's tenths of a percent rounded down, and
  *  the tenths left over to the parts with the largest remainders (Blue first, then the draw, on a tie). chancePct's rule
  *  holds over this one: "100.0%" and "0.0%" only for an exact 1 and 0, and ">99.9%" or "<0.1%" for a part that the
- *  remainders round to them. */
-export function winPartsText(p: WinParts): Record<keyof WinParts, string> {
-  const parts = [p.blue, p.draw, p.red], tenths = parts.map(x => 1000 * x), whole = tenths.map(Math.floor);
-  let left = 1000 - whole.reduce((a, b) => a + b, 0);
-  for (const i of [0, 1, 2].sort((a, b) => tenths[b] - whole[b] - (tenths[a] - whole[a])))
-    if (left > 0 && tenths[i] > whole[i]) { whole[i]++; left--; }
-  const text = (x: number, t: number) => (t === 1000 && x !== 1 ? ">99.9%" : t === 0 && x !== 0 ? "<0.1%"
-    : `${(t / 10).toFixed(1)}%`);
+ *  remainders round to them. `decimals` 0, where one decimal has no room: the same rule in whole percents, adding up to
+ *  100%, with "100%", "0%", ">99%" and "<1%". */
+export function winPartsText(p: WinParts, decimals: 0 | 1 = 1): Record<keyof WinParts, string> {
+  // A step is the last digit's: a tenth of a percent, or a whole one
+  const perPercent = 10 ** decimals, all = 100 * perPercent;
+  const parts = [p.blue, p.draw, p.red], steps = parts.map(x => all * x), whole = steps.map(Math.floor);
+  let left = all - whole.reduce((a, b) => a + b, 0);
+  for (const i of [0, 1, 2].sort((a, b) => steps[b] - whole[b] - (steps[a] - whole[a])))
+    if (left > 0 && steps[i] > whole[i]) { whole[i]++; left--; }
+  const pct = (n: number) => `${(n / perPercent).toFixed(decimals)}%`;
+  const text = (x: number, n: number) => (n === all && x !== 1 ? `>${pct(all - 1)}` : n === 0 && x !== 0 ? `<${pct(1)}`
+    : pct(n));
   return { blue: text(p.blue, whole[0]), draw: text(p.draw, whole[1]), red: text(p.red, whole[2]) };
 }
 /** The three chances in words, for the tooltips of the bar and the gauge: "White wins 31.0% · Draw 42.0% · Black wins

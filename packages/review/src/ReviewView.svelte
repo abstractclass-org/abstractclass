@@ -1972,6 +1972,7 @@
   const parts = $derived(valuedOver && drawColumn && !Number.isNaN(blueWin) ? winParts(blueWin, blueWin === 0.5 ? 1 : 0)
     : winParts(blueWin, draw));
   const partsText = $derived(parts && winPartsText(parts));
+  const partsWhole = $derived(parts && winPartsText(parts, 0)); // where the bar has no room for one decimal
   const partsNote = $derived(parts ? winPartsNote(parts, sideName) : undefined);
   // A candidate's chances as the table and its rank's tooltip write them: in a game with draws, the mover's own win and
   // the draw, by the bar's rule (winPartsText); else the mover's win chance, and no draw
@@ -3251,7 +3252,8 @@
       {#snippet red()}{@render player(1)}{/snippet}
       {#snippet bar()}
         <ShareBar share={parts ? parts.blue : blueWin} draw={parts?.draw} labels={partsText ? [partsText.blue, partsText.red, partsText.draw]
-                  : [chancePct(blueWin), chancePct(1 - blueWin)]} empty="not analyzed yet" title="Win chance from the engine's search" note={partsNote} />
+                  : [chancePct(blueWin), chancePct(1 - blueWin)]} short={partsWhole && [partsWhole.blue, partsWhole.red, partsWhole.draw]}
+                  empty="not analyzed yet" title="Win chance from the engine's search" note={partsNote} />
       {/snippet}
     </PlayerRow>
     </div>
