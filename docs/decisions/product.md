@@ -15753,3 +15753,25 @@ refuses nothing" had left it so.
   full store refused, and whose start the engine then fails to read, says to open the link again.
 - **Tests:** `checkReport.test.ts` and `files.test.ts`, and browser cases in the three `check-failure` specs and
   `load-failure.spec.ts`, which run in CI. No browser ran here.
+
+### The Support Us dialog stays in each page's first load (2026-12-24)
+
+abscls-8tl1.106. Each site's root layout imports `SupportDialog.svelte`, so its part of bits-ui loads on every page.
+A lazy import, on the first opening, was built and measured on each site, and taken out again.
+
+The JavaScript of a first load, in kilobytes of 1,000 bytes after gzip, each file compressed alone:
+
+| Site | Page | The dialog in the page | The dialog lazy | Saved | Saved with Brotli |
+| --- | --- | --- | --- | --- | --- |
+| Hedge School | Home | 238.5 | 235.2 | 3.3 | 2.9 |
+| Hedge School | About | 204.2 | 201.0 | 3.2 | 2.9 |
+| Cyanotype | Home | 246.4 | 243.2 | 3.2 | 2.7 |
+| Cyanotype | About | 200.2 | 197.2 | 3.1 | 2.7 |
+| Mistak | Home | 197.8 | 194.6 | 3.2 | 2.9 |
+| Mistak | About | 197.9 | 194.8 | 3.2 | 2.9 |
+
+- **What ran:** the builds of the browser tests, in headless Chromium: each JavaScript file that the page asked for
+  until the network was idle, and for 3 seconds more. The sizes are counted from the files. No load time was measured.
+- **The choice:** the dialog stays as it is. The limit was about 5 KB on each site. A lazy dialog brings a new fault:
+  after a release or with no connection its file does not load, and the button does nothing. A saving of 1.3 to 1.6%
+  does not pay for it. The site's menu, on the same pages, takes bits-ui too, so a part of it stays in any case.
