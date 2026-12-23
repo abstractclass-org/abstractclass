@@ -12,8 +12,12 @@ import { analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cac
 import { toAnalysis } from "../../../packages/analysis/src/reply.ts";
 import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+import { countEngineWork, expectNoSearch } from "./engine-work.ts";
 import { keepBefore } from "./keep-before.ts";
 import { fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+
+// The check of the count that keepEngineAt adds.
+export { expectNoSearch };
 
 export const MISTAK = process.env.MISTAK_BASE_URL;
 export const NO_MISTAK = "MISTAK_BASE_URL gives no Mistak preview";
@@ -186,27 +190,4 @@ export async function choose(page: Page, entry: RegExp) {
 export async function savedExport(page: Page, entry: RegExp): Promise<{ name: string; text: string }> {
   const [file] = await Promise.all([page.waitForEvent("download"), choose(page, entry)]);
   return { name: file.suggestedFilename(), text: readFileSync((await file.path())!, "utf8") };
-}
-
-/** What a page asks of the engine's workers since it opened: every message, and the searches among them. */
-type EngineWork = { messages: number; searches: number };
-/** Counts what the page asks of the engine's workers. A search is a message `search`, or a `call` whose request is an
- *  analysis (packages/engine/src/client.ts, analyse). As cyanotype-review.ts counts it. */
-function countEngineWork() {
-  const work: EngineWork = { messages: 0, searches: 0 };
-  (window as unknown as { engineWork: EngineWork }).engineWork = work;
-  const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
-  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-    const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string } };
-    work.messages++;
-    if (type === "search" || (type === "call" && request?.id === "a")) work.searches++;
-    post.apply(this, args);
-  };
-}
-/** Fails when the page asked the engine for a search since it opened, or when the count saw no message to the
- *  engine's workers (then the count does not work). */
-export async function expectNoSearch(page: Page) {
-  const work = await page.evaluate(() => (window as unknown as { engineWork?: EngineWork }).engineWork);
-  expect(work?.messages ?? 0, "the messages to the engine's workers that the count saw").toBeGreaterThan(0);
-  expect(work?.searches, "the searches that the page asked of the engine").toBe(0);
 }

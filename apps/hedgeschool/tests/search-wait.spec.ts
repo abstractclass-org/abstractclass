@@ -19,6 +19,7 @@ import { chooseReviewFile, noReview, STORED, storeReview } from "./cyanotype-rev
 import { declineGames } from "./cyanotype-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
@@ -110,29 +111,22 @@ type Holds = { sendHeldSearch?: () => void };
 /** Makes the page's first search of the position after `moves` fail with the engine's error reply: the request never
  *  reaches the engine worker. Every later search of the position runs. `held`: the moves of another position, whose
  *  first search waits in the page until releaseSearch. The search's worker is busy until then. */
-const failFirstSearch = (page: Page, moves: string[], held?: string[]) => page.addInitScript(({ target, held }) => {
+const failFirstSearch = (page: Page, moves: string[], held?: string[]) => answerRequests(page, ({ target, held }) => {
   let failed = false;
   const holds = window as Holds;
-  const Real = window.Worker;
-  window.Worker = class extends Real {
-    postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
-      const m = message as { id: number; request?: { maxVisits?: number; moves?: string[] } };
-      if (!failed && m.request?.maxVisits && m.request.moves?.join(" ") === target) {
-        failed = true;
-        // The engine's error reply, as the worker sends it (packages/engine/src/worker.ts, and channel.ts's
-        // searchInSlices, which sends the search as `q` and the message's id): the channel's message keeps that id too.
-        const reply = { id: `q${m.id}`, error: "the test failed this search" };
-        const data = { type: "reply", id: m.id, reply, ms: 0, memory: 0 };
-        setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));
-        return;
-      }
-      // Both of Worker's forms, as in cyanotype-home.spec.ts: the if only picks super's overload for each form.
-      const send = () => {
-        if (Array.isArray(options)) super.postMessage(message, options); else super.postMessage(message, options);
-      };
-      if (held !== undefined && !holds.sendHeldSearch && m.request?.maxVisits && m.request.moves?.join(" ") === held)
-        holds.sendHeldSearch = send;
-      else send();
+  return (m, send) => {
+    const position = m.request?.maxVisits ? m.request.moves?.join(" ") : undefined;
+    if (position === undefined) return;
+    if (!failed && position === target) {
+      failed = true;
+      // The engine's error reply, as the worker sends it (packages/engine/src/worker.ts, and channel.ts's
+      // searchInSlices, which sends the search as `q` and the message's id): the channel's message keeps that id too.
+      const reply = { id: `q${m.id}`, error: "the test failed this search" };
+      return { type: "reply", id: m.id, reply, ms: 0, memory: 0 };
+    }
+    if (position === held && !holds.sendHeldSearch) {
+      holds.sendHeldSearch = send;
+      return "held";
     }
   };
 }, { target: moves.join(" "), held: held?.join(" ") }); // an object: in an array, JSON makes a missing `held` null

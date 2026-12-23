@@ -16,10 +16,13 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { DISPLAY_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord } from "./cyanotype-fixture.ts";
+import { countEngineWork, engineWork, expectNoSearch } from "./engine-work.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 
 // The stored reviews and the games' records: in a module with no Playwright import, for Cyanotype's label snapshot.
 export { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord };
+// The count of what the pages of keepSettings ask of the engine's workers.
+export { countEngineWork, engineWork, expectNoSearch };
 
 export const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 export const MOVES = 1 + 2 * (TURNS - 1); // the first turn has one move, each other turn two
@@ -256,31 +259,4 @@ export function putResults(page: Page, entries: readonly (readonly [string, unkn
       tx.onerror = tx.onabort = () => reject(tx.error);
     };
   }), [STORE, Object.values(STORES), entries] as const);
-}
-
-/** What a page asks of the engine's workers since it opened: every message, and the searches among them. */
-type EngineWork = { messages: number; searches: number };
-/** What the page asked of the engine's workers since it opened, when its settings came from keepSettings. */
-export const engineWork = (page: Page) =>
-  page.evaluate(() => (window as unknown as { engineWork?: EngineWork }).engineWork);
-/** Counts what the page asks of the engine's workers (keepSettings adds it, and a test of another site's pages adds
- *  it with addInitScript). A search is a message `search`, or a `call` whose request is an analysis
- *  (packages/engine/src/client.ts, analyse). */
-export function countEngineWork() {
-  const work: EngineWork = { messages: 0, searches: 0 };
-  (window as unknown as { engineWork: EngineWork }).engineWork = work;
-  const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
-  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-    const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string } };
-    work.messages++;
-    if (type === "search" || (type === "call" && request?.id === "a")) work.searches++;
-    post.apply(this, args);
-  };
-}
-/** Fails when the page asked the engine for a search since it opened, or when the count saw no message to the
- *  engine's workers (then the count does not work). */
-export async function expectNoSearch(page: Page) {
-  const work = await engineWork(page);
-  expect(work?.messages ?? 0, "the messages to the engine's workers that the count saw").toBeGreaterThan(0);
-  expect(work?.searches, "the searches that the page asked of the engine").toBe(0);
 }

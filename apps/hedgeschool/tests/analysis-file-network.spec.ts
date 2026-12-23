@@ -25,7 +25,8 @@ import { boardLink } from "../src/lib/game/board.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, LITE, expectNoSearch, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
+import { countEngineWork, expectNoSearch } from "./engine-work.ts";
 import { fileInput } from "./review-file.ts";
 // Hedge School's keys in local storage: the engine's settings, the display settings, and the consent notice's answer
 import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } from "../src/lib/keys.ts";
@@ -65,20 +66,6 @@ const HS_BOARD = boardOfLine(parseRecord(FIXTURE.record).moves);
 const HS_FILE = analysisFile("hedge-school-analysis", HS_BOARD, FIXTURE.analyses, {
   network: FIXTURE.review.network, networkName: FIXTURE.review.networkName, model: FIXTURE.review.model,
   search: readAnalysisKey(FIXTURE.analyses[0][0]).search });
-
-/** Counts what a page asks of the engine's workers, as cyanotype-review.ts counts it for expectNoSearch: every
- *  message, and the searches among them (a message `search`, or a `call` whose request is an analysis). */
-function countEngineWork() {
-  const work = { messages: 0, searches: 0 };
-  (window as unknown as { engineWork: typeof work }).engineWork = work;
-  const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
-  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-    const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string } };
-    work.messages++;
-    if (type === "search" || (type === "call" && request?.id === "a")) work.searches++;
-    post.apply(this, args);
-  };
-}
 
 /** Keeps `settings` (keys and values) in the local storage of the site at `origin`, once, from its About page: a
  *  change that a page makes later stays. Each page that opens next counts what it asks of the engine's workers. */

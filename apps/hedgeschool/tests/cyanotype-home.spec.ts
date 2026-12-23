@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { countEngineWork, engineWork } from "./engine-work.ts";
 import { CYANOTYPE, OTHER_STORED, STORED, TEST_GAME, TURNS, noReview, pasteRecord, readStored, storeReview,
          testRecord } from "./cyanotype-review.ts";
 import { turnFromCount } from "../../../packages/analysis/src/turns.ts";
@@ -45,20 +46,7 @@ test.beforeEach(async ({ context, page }) => {
 
 test("the home board asks the engine for nothing", async ({ page }) => {
   // Each worker that the page makes, each message to one, and each request for the engine's files
-  await page.addInitScript(() => {
-    const work = { workers: 0, messages: 0 };
-    (window as unknown as { engineWork: typeof work }).engineWork = work;
-    const Base = window.Worker;
-    window.Worker = class extends Base {
-      constructor(...args: ConstructorParameters<typeof Worker>) { super(...args); work.workers++; }
-      // Both of Worker's forms: a list of transfers, or the options. The if only picks super's overload for each form:
-      // the two calls are the same.
-      postMessage(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions) {
-        work.messages++;
-        if (Array.isArray(transfer)) super.postMessage(message, transfer); else super.postMessage(message, transfer);
-      }
-    };
-  });
+  await page.addInitScript(countEngineWork);
   const engine: string[] = [];
   page.on("request", r => { if (new URL(r.url()).pathname.startsWith("/engine/")) engine.push(r.url()); });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -69,8 +57,8 @@ test("the home board asks the engine for nothing", async ({ page }) => {
   const still = await board.innerHTML();
   await expect.poll(() => board.innerHTML(), { timeout: 30_000 }).not.toBe(still);
   await page.waitForTimeout(8_000);
-  const work = await page.evaluate(() => (window as unknown as { engineWork: object }).engineWork);
-  expect(work, "the workers that the home page made, and the messages to them").toEqual({ workers: 0, messages: 0 });
+  expect(await engineWork(page), "the workers that the home page made, and the messages to them")
+    .toEqual({ workers: 0, messages: 0, searches: 0 });
   expect(engine, "the home page's requests for the engine's files").toEqual([]);
 });
 

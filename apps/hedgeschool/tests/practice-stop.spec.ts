@@ -23,6 +23,7 @@ import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
 import { practiceBot } from "./practice-bot.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -133,29 +134,18 @@ type Later = Exclude<Stop, "unstarted">;
  *  out of memory ("crashed"). The page's fault ("page") comes at the rules engine's first `describe` once the game has
  *  started: its error reply. The replies are the workers' own forms (the engine's channel.ts, the practice package's
  *  botWorker.ts). */
-const failOnce = (page: Page, fault: Later) => page.addInitScript(fault => {
+const failOnce = (page: Page, fault: Later) => answerRequests(page, fault => {
   const ONCE = "practice-stop-test";
   let started = false; // a command went to the bot: the game has started
-  const Real = window.Worker;
-  window.Worker = class extends Real {
-    postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
-      const m = message as { id: number; type?: string; line?: string; request?: { action?: string } };
-      if (m.type === "command") started = true;
-      const target = fault === "page" ? started && m.type === "call" && m.request?.action === "describe"
-        : m.type === "command" && !!m.line?.startsWith("genmove");
-      if (target && !sessionStorage.getItem(ONCE)) {
-        sessionStorage.setItem(ONCE, fault);
-        const reply = (data: object) => this.dispatchEvent(new MessageEvent("message", { data }));
-        setTimeout(() => {
-          if (fault === "crashed") this.dispatchEvent(new ErrorEvent("error", { message: "the test failed the worker" }));
-          else if (fault === "refused") reply({ type: "reply", id: m.id, reply: "? the test refused it", ms: 0, memory: 0 });
-          else reply({ type: "error", id: m.id, message: "the test failed this request" });
-        });
-        return;
-      }
-      // Both of Worker's forms, as in cyanotype-home.spec.ts: the if only picks super's overload for each form.
-      if (Array.isArray(options)) super.postMessage(message, options); else super.postMessage(message, options);
-    }
+  return m => {
+    if (m.type === "command") started = true;
+    const target = fault === "page" ? started && m.type === "call" && m.request?.action === "describe"
+      : m.type === "command" && !!m.line?.startsWith("genmove");
+    if (!target || sessionStorage.getItem(ONCE)) return;
+    sessionStorage.setItem(ONCE, fault);
+    if (fault === "crashed") return new ErrorEvent("error", { message: "the test failed the worker" });
+    if (fault === "refused") return { type: "reply", id: m.id, reply: "? the test refused it", ms: 0, memory: 0 };
+    return { type: "error", id: m.id, message: "the test failed this request" };
   };
 }, fault);
 
