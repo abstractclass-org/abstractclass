@@ -14,23 +14,14 @@ import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
 
-/** The Review tab has started: Hedge School's and Cyanotype's say so (ReviewHome.svelte, data-ready). */
+/** The Review tab has started: each site's says so (ReviewHome.svelte, data-ready). */
 const tabReady = (page: Page) => expect(page.locator("[data-ready]")).toHaveCount(1, { timeout: 60_000 });
-/** Mistak's Review tab has no data-ready. Its button is disabled until the page's code has read the box. */
-const boxReady = async (page: Page) => {
-  const button = page.getByRole("button", { name: "Review", exact: true });
-  await expect(async () => {
-    await page.locator("#game").fill("");
-    await page.locator("#game").fill("1. a1 f6");
-    await expect(button).toBeEnabled({ timeout: 1_000 });
-  }).toPass({ timeout: 60_000 });
-};
 
-/** Each site's preview, and where its cases differ: whether the home page has a replay, and how the Review tab shows
- *  that it has started. The defaults are Hedge School's and Cyanotype's (the loop below). */
+/** Each site's preview, and whether its home page has a replay: Hedge School's and Cyanotype's do (the default, in the
+ *  loop below). */
 const SITES = [
   { site: "Hedge School", base: "" }, { site: "Cyanotype", base: CYANOTYPE },
-  { site: "Mistak", base: process.env.MISTAK_BASE_URL, replay: false, ready: boxReady },
+  { site: "Mistak", base: process.env.MISTAK_BASE_URL, replay: false },
 ];
 
 const notice = (page: Page) => page.locator("[data-load-notice]");
@@ -48,7 +39,7 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
   return new Set([...links].map(m => new URL(m[1], response.url()).href));
 }
 
-for (const { site, base, replay = true, ready = tabReady } of SITES) {
+for (const { site, base, replay = true } of SITES) {
   test.describe(site, () => {
     test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
     test.beforeEach(({ context }) => context.route(/^https:\/\/([^/]+\.)?posthog\.com\//, route => route.abort()));
@@ -70,7 +61,7 @@ for (const { site, base, replay = true, ready = tabReady } of SITES) {
       }
       await button.click();
       // The page loads now: the Review tab opens, and no notice shows.
-      await ready(page);
+      await tabReady(page);
       await expect(notice(page)).toHaveCount(0);
     });
 

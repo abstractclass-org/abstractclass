@@ -10,15 +10,14 @@ import { expect, test, type Page } from "./page-log.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { boardMoves as moves, keepBoard as keep, loadAnalysisFile, savedBoard } from "./keep-board.ts";
+import { keepAll } from "./keep-before.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 
-/** A context's script before each page: the visitor has answered the consent notice, and the engine is off. */
-test.beforeEach(({ context }) => context.addInitScript(([consent, engine]) => {
-  localStorage.setItem(consent, JSON.stringify({ games: "denied" }));
-  localStorage.setItem(engine, JSON.stringify({ on: false, gpu: "off" }));
-}, [CONSENT_KEY, ENGINE_KEY]));
+/** Before each page of the context: the visitor has answered the consent notice, and the engine is off. */
+test.beforeEach(({ context }) =>
+  keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } }));
 
 /** A board of one move at `komi`. */
 const board = (komi: number) => ({ version: 2 as const, main: ["D10-G10"], nodes: [["D10-G10", -1]] as [string, number][], komi });

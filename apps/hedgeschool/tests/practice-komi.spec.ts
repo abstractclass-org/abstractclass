@@ -6,9 +6,9 @@
 // engine is off: the review shows the game's positions and its stored results, and searches nothing. Run:
 // npm run test:layout -- tests/practice-komi.spec.ts --project=chromium, with BASE_URL.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page, type Request } from "./page-log.ts";
+import { expect, test, type BrowserContext, type Page, type Request } from "./page-log.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { keepBefore } from "./keep-before.ts";
+import { keepAll, keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
@@ -31,15 +31,11 @@ async function keepGame(page: Page, komi: number, moves: string[]) {
   await page.reload();
 }
 
-/** A context's script before each page: the visitor has answered the consent notice, which covers the page's foot until
- *  they choose. The engine's GPU is off, and so is the review's engine. */
-const answeredAndOff = ([consent, engine]: readonly [string, string]) => {
-  localStorage.setItem(consent, JSON.stringify({ games: "denied" }));
-  localStorage.setItem(engine, JSON.stringify({ on: false, gpu: "off" }));
-};
-/** answeredAndOff's keys. */
-const ANSWERED_AND_OFF = [CONSENT_KEY, ENGINE_KEY] as const;
-test.beforeEach(({ context }) => context.addInitScript(answeredAndOff, ANSWERED_AND_OFF));
+/** Before each page of a context: the visitor has answered the consent notice, which covers the page's foot until they
+ *  choose. The engine's GPU is off, and so is the review's engine. */
+const answeredAndOff = (context: BrowserContext) =>
+  keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } });
+test.beforeEach(({ context }) => answeredAndOff(context));
 
 /** The players' row's text: each card's name and numbers. */
 const row = (page: Page) => page.getByLabel(/^Players(,| and) scores/).first();
@@ -151,7 +147,7 @@ test("the Analysis board at a komi: its annotated record and its analysis file k
   // Back in, in another browser: the record, then the analysis file, each in a new store
   const another = async () => {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
-    await context.addInitScript(answeredAndOff, ANSWERED_AND_OFF);
+    await answeredAndOff(context);
     return { context, page: await context.newPage() };
   };
   const first = await another();

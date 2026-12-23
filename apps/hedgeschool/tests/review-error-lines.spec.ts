@@ -6,6 +6,7 @@
 // BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Locator } from "./page-log.ts";
 import { CYANOTYPE } from "./cyanotype-review.ts";
+import { inEachTheme } from "./each-theme.ts";
 import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 
@@ -14,12 +15,8 @@ const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
 
 /** Waits until a line (or, with `property`, another of its colours) has the error's colour, in the light theme and
  *  then the dark. */
-async function expectErrorColour(line: Locator, property = "color") {
-  for (const theme of ["light", "dark"] as const) {
-    await line.page().evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    await expect(line, theme).toHaveCSS(property, ERROR[theme]);
-  }
-}
+const expectErrorColour = (line: Locator, property = "color") =>
+  inEachTheme(line.page(), theme => expect(line, theme).toHaveCSS(property, ERROR[theme]));
 
 const SITES = [
   { name: "Hedge School", origin: () => undefined, skip: "" },
