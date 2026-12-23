@@ -27,7 +27,7 @@ const parse = (text: string): Words => {
 };
 const start = (record: Words) => record.setUp;
 const store = gameStore<Words>({ parse, id: record => `w-${record.setUp ?? ""}-${record.moves.join("")}`, start,
-                                 lastReviewKey: "words:last-review:1" });
+                                 result: () => null, lastReviewKey: "words:last-review:1" });
 const files = reviewFiles<Words>({
   name: "Words", format: "words-review", prefix: "words", parse, start, players: () => ({ blue: "Ann", red: "Bo" }),
   networkName: id => id, loadGame: store.loadGame,

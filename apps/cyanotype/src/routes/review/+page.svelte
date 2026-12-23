@@ -54,8 +54,8 @@
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { captureMarksStep, startChecked } from "#lib/review/storedReview.ts";
   import { gamePage, playerNames, type GameRecord } from "#lib/game/record.ts";
-  import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
-           type ReviewMark } from "#lib/game/store.ts";
+  import { gameResult, loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark,
+           setGameSettings, type ReviewMark } from "#lib/game/store.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { deliverExport, reviewExports } from "#lib/review/reviewExports.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
@@ -123,7 +123,7 @@
   }
 
   const players = $derived<ReviewData["players"]>(kept ? playerNames(kept.record.tags) : { blue: "Blue", red: "Red" });
-  const ending = $derived<GameEnding | undefined>(kept ? { result: kept.record.result ?? kept.record.tags.Result ?? null,
+  const ending = $derived<GameEnding | undefined>(kept ? { result: gameResult(kept.record),
                                                            termination: kept.record.tags.Termination } : undefined);
   const siteLink = $derived(kept && gamePage(kept.record.tags));
   const budget = $derived(reviewVisits(settings)); // the label stage's

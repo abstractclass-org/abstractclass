@@ -34,5 +34,6 @@ export const gameStart = (record: GameRecord) => startOf(record.tags);
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
     parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart,
+    result: record => record.result, // the reader's: playtak's `0-0` is `*`, and a Result tag's counts (record.ts)
     id: record => gameId(record.moves, record.komi, gameStart(record)),
   });

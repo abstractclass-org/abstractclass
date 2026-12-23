@@ -4,11 +4,12 @@
 // its last review (gameStore): Hedge School's src/lib/game/store.ts and Cyanotype's. The id covers what makes the game
 // (its moves, a set-up start, a komi), so the same game imported twice is one game. A game keeps the mark of its
 // deepest review that ran to its end, and the review settings it came with (Hedge School's designs 09 and 13). Each
-// site's import keeps a game here (keepGame). When the browser refuses its store, the tab's memory holds the game
-// (db.ts): the game opens and its review works until the tab closes, and each page that shows it says so (gameTabOnly,
-// tabOnlyLines). A game that the browser does not keep for another reason, a fault, throws why (NotKept), in the same
-// words on each site, so that its page can show the line that helps (keepHelp) and report the failure. The
-// tab's memory holds that game too (NotKept's `held`), and its page then opens its review.
+// site's import keeps a game here (keepGame). A kept game with no result takes the record of the same game brought
+// again with one (save). When the browser refuses its store, the tab's memory holds the game (db.ts): the game opens
+// and its review works until the tab closes, and each page that shows it says so (gameTabOnly, tabOnlyLines). A game
+// that the browser does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so
+// that its page can show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too
+// (NotKept's `held`), and its page then opens its review.
 import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreFailure,
          type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -204,13 +205,14 @@ export async function markReviewed(id: string, { modules, ...mark }: WantedRevie
 }
 
 /** What a site gives its store of games: its record's reader, which throws on a record that it cannot read, a game's
- *  id from its record, the game's start from its record, and the local storage key that names the last game reviewed
- *  in this browser. The start is the one that the game's id and its results' keys name (cache.ts, keyMoves): a set-up
- *  start, or a game of several board sizes' empty board (game.ts, BoardSize). None (null or undefined): the standard
- *  start. */
+ *  id from its record, the result that its record gives (`*`, null or undefined: no result), the game's start from
+ *  its record, and the local storage key that names the last game reviewed in this browser. The start is the one that
+ *  the game's id and its results' keys name (cache.ts, keyMoves): a set-up start, or a game of several board sizes'
+ *  empty board (game.ts, BoardSize). None (null or undefined): the standard start. */
 export interface GameSite<R extends { moves: string[] }> {
   parse(text: string): R;
   id(record: R): string | Promise<string>;
+  result(record: R): string | null | undefined;
   start(record: R): string | null | undefined;
   lastReviewKey: string;
 }
@@ -262,12 +264,26 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     keep?.set(game.record, read);
     return { game, record: read.record, start: read.start };
   }
-  /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is. A game
-   *  that the browser refused is in the tab's memory (gameTabOnly). */
+  /** Whether a record gives the game's result, as its site reads it (GameSite, result). */
+  const hasResult = (record: R) => (site.result(record) ?? "*") !== "*";
+  /** Whether the kept game `game` takes the record of the same game brought again, `again`: only when `again` has a
+   *  result and the kept record has none (Hedge School's design 04, item 1). A kept record that does not read stays. */
+  function takesRecord(game: StoredGame, again: R): boolean {
+    if (!hasResult(again)) return false;
+    try { return !hasResult(readGame(game).record); } catch { return false; }
+  }
+  /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is, but for
+   *  one with no result, which takes the whole record of the same game brought again with its result (takesRecord): its
+   *  id, the time it came, its review's mark, its settings and its partner stay. A write of that record that fails is
+   *  no failure to keep the game, which is kept: the tab's memory then holds the new record. A game that the browser
+   *  refused is in the tab's memory (gameTabOnly). */
   async function save(text: string, record: R): Promise<{ id: string; failure: StoreFailure | null }> {
     const id = await site.id(record);
     const existing = await dbGet<StoredGame>(STORES.games, id);
-    if (existing) return { id, failure: null };
+    if (existing) {
+      if (takesRecord(asStored(id, existing), record)) await dbPut(STORES.games, id, { ...existing, record: text });
+      return { id, failure: null };
+    }
     const game: StoredGame = { version: 1, id, record: text, added: new Date().toISOString() };
     const failure = await dbKeep(STORES.games, id, game);
     if (!failure) void keepStorage(); // the player now has something to lose
@@ -277,7 +293,7 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     lastReview, rememberReview, readGames,
 
     /** Saves a game. Returns its id, and whether the browser kept it (storage can be blocked or full). A game kept
-     *  already stays as it is. */
+     *  already stays as it is, or takes this record for its result (save). */
     async saveGame(text: string, record: R): Promise<{ id: string; kept: boolean }> {
       const { id, failure } = await save(text, record);
       return { id, kept: !failure };

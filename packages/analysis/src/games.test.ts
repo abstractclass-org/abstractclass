@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed, setGameSettings,
-         tabOnlyLines, type StoredGame } from "./games.ts";
+import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed, setGamePartner,
+         setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -23,7 +23,8 @@ type Words = { moves: string[] };
 const LAST = "words:last-review:1";
 const store = gameStore<Words>({
   parse: text => { if (text.includes("!")) throw new Error("not a record"); return { moves: text.split(" ") }; },
-  id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: LAST,
+  id: record => `w-${record.moves.join("")}`, start: () => null, result: () => null,
+  lastReviewKey: LAST,
 });
 
 test("a game that a full store refuses: the tab holds it, keepGame gives its id, and the page's words say so", async () => {
@@ -157,7 +158,8 @@ const counted = gameStore<Words>({
     if (text.includes("!")) throw new Error("not a record");
     return { moves: text.split(" ") };
   },
-  id: record => `w-${record.moves.join("")}`, start: () => null, lastReviewKey: "words:last-review:counted",
+  id: record => `w-${record.moves.join("")}`, start: () => null, result: () => null,
+  lastReviewKey: "words:last-review:counted",
 });
 const kept = (id: string, record: string): StoredGame =>
   ({ version: 1, id, record, added: "2026-12-01T10:00:00.000Z" });
@@ -229,7 +231,7 @@ type Tak = GameRecord<null>;
 const takStore = gameStore<Tak>({
   parse: text => { parses++; return readRecord(text, tak); },
   id: record => `t-${record.tags.Size}-${record.komi}-${record.moves.join("")}`,
-  start: record => `x${record.tags.Size}`, lastReviewKey: "tak:last-review:test",
+  start: record => `x${record.tags.Size}`, result: record => record.result, lastReviewKey: "tak:last-review:test",
 });
 
 test("two Tak records with one move list and other tags parse as two records, each with its own size and komi",
@@ -250,4 +252,81 @@ test("two Tak records with one move list and other tags parse as two records, ea
     assert.deepEqual(read.map(g => g.record.moves), [["a1", "e5", "b2", "c3"], ["a1", "e5", "b2", "c3"],
                                                     ["a1", "e5", "b2", "c3"]]);
   }
+});
+
+// A kept game with no result takes the record of the same game brought again with one (gameStore's save). The Tak
+// records above give a result, which the game's id does not take.
+const inPlay = '[Player1 "Ann"]\n[Size "5"]\n\n1. a1 e5 2. b2 c3', ended = `${inPlay} R-0`;
+const ID = "t-5-0-a1e5b2c3";
+const bring = (text: string) => takStore.keepGame(text, readRecord(text, tak));
+
+test("a kept game with no result takes the record of the same game brought with one, and keeps the rest", async () => {
+  // No result, and the record's own `*` for none
+  for (const first of [inPlay, `${inPlay} *`]) {
+    db.rows(STORES.games).clear();
+    assert.equal(await bring(first), ID);
+    const mark = { module: "m1", model: "n1", network: "lite", visits: 512, search: "s1", modules: ["m1"] };
+    await markReviewed(ID, mark);
+    await setGameSettings(ID, { network: "n1", visits: 1024 });
+    await setGamePartner(ID, { name: "Partner", save: "https://partner.example/save" });
+    const lines = { version: 2, nodes: [["a1 e5 x", 0]] };
+    await dbPut(STORES.branches, ID, lines);
+    await takStore.listGames(); // the first text's record is parsed, as in a visit that showed the list
+    const before = await dbGet<StoredGame>(STORES.games, ID);
+    assert.ok(before?.reviewed && before.settings && before.partner);
+    assert.equal(await bring(ended), ID);
+    assert.deepEqual(await dbGet(STORES.games, ID), { ...before, record: ended });
+    assert.deepEqual(await dbGet(STORES.branches, ID), lines);
+    // The page's parsed records are by text: the list and the review read the new one
+    assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
+    assert.deepEqual((await takStore.listGames()).map(g => g.record.result), ["R-0"]);
+  }
+});
+
+test("a kept game with a result never changes, and one with none changes for no copy without a result", async () => {
+  const other = ended.replace("Ann", "Bo");
+  for (const [first, ...again] of [[ended, other.replace("R-0", "0-R"), other, inPlay, `${inPlay} *`],
+                                   [inPlay, `${inPlay.replace("Ann", "Bo")} *`, inPlay.replace("Ann", "Bo")]]) {
+    db.rows(STORES.games).clear();
+    await bring(first);
+    const before = await dbGet(STORES.games, ID);
+    for (const text of again) {
+      assert.equal(await bring(text), ID);
+      assert.deepEqual(await dbGet(STORES.games, ID), before);
+    }
+  }
+});
+
+test("a kept game whose record does not read stays, and the import of its copy with a result does not fail",
+     async () => {
+  db.rows(STORES.games).clear();
+  const broken = kept(ID, "not a record");
+  db.rows(STORES.games).set(ID, broken);
+  assert.equal(await bring(ended), ID);
+  assert.deepEqual(db.rows(STORES.games).get(ID), broken);
+});
+
+test("a game in the tab's memory takes the result there, and a kept game whose write is refused stays kept",
+     async () => {
+  db.rows(STORES.games).clear();
+  db.full();
+  try {
+    assert.equal(await bring(inPlay), ID);
+    assert.equal(await bring(ended), ID);
+    assert.deepEqual(gameTabOnly(ID), { why: "full", fault: false });
+    assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
+    assert.equal(db.rows(STORES.games).has(ID), false);
+  } finally { db.full(false); }
+  await takStore.deleteGame(ID);
+  // The store holds the first copy and is then full: the import opens the game, the tab shows the result, and the
+  // store's copy stays as it was. The store takes the result when the game is brought again with room.
+  await bring(inPlay);
+  db.full();
+  try {
+    assert.equal(await bring(ended), ID);
+    assert.equal(gameTabOnly(ID), null);
+    assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
+    assert.equal((db.rows(STORES.games).get(ID) as StoredGame).record, inPlay);
+  } finally { db.full(false); }
+  await takStore.deleteGame(ID);
 });

@@ -23,6 +23,12 @@ come first, and the look. The site is static, and the engine runs in the visitor
    the fault as an error, with the line that helps (`keepHelp`), then until when the tab holds the game. A fault
    sends no `store_refused`: it is no refusal. A value that the browser cannot copy keeps nothing: the fault is in
    the code, and the console shows it.
+   The same game brought again is one game: its id names its start, its komi and its moves, and not its result. The kept
+   copy stays as it is, with one exception. A kept game whose record gives no result takes the record of the same game
+   brought again, when that record gives one: a game brought in progress, then again after a resignation or a loss on
+   time (`gameStore`'s `save`). The game keeps its id, the time it came, its review's mark and results, its variations,
+   its settings and its partner site. A kept game with a result never changes. Each site's own reader says what a
+   result is.
 2. **Explanations from templates over engine facts.** The guided review writes short sentences built only from
    checked facts: labels, points lost, the better edge, its line, and tags. No free-form text from a language model.
 3. **Desktop first, phone usable.** The design aims at a wide screen. On a phone the columns stack, and reading a
@@ -37,6 +43,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
    browser can hold one player's history.
    A player who cannot keep data still gets a review of each game: the review needs the game only while the tab is
    open. Lichess's analysis board works the same way with no account.
+   A game brought again with its result gives its whole record, not the result alone. The end of a game is more than its
+   result: the way it ended (`Termination`), the scores and the last clocks come with it, and one record from one source
+   does not contradict itself. The cost: a tag that only the first copy had, such as a player's name, goes.
 2. **Explanations:** a language model without tools gets about a fifth of its chess claims wrong (Hebbar et al., in
    [design 01](01-analysis-tool.md), principle 11). Text from facts is always correct. Lichess writes such text
    ("Inaccuracy. e6 was best.") in its move list.
@@ -48,6 +57,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
 ## Alternatives
 
 - **Static forever:** the cheapest, but puzzle ratings stay predicted and history stays on one device.
+- **The result alone from a game brought again:** the first copy's names stay, but each notation needs a writer that
+  puts a result into a record's text, and the way the game ended and its last clocks stay out.
 - **A server from the start:** real puzzle ratings sooner, at a cost before the product has players.
 - **No text at first:** less work, but the guided review loses its main help for learners.
 - **A language model with the engine as a tool:** richer text, but a cost for each review, a server or an API, and
@@ -65,3 +76,5 @@ come first, and the look. The site is static, and the engine runs in the visitor
 ## Log entries
 
 - [decisions/product.md](../decisions/product.md), "The product's shape" (2026-10-09).
+- [decisions/product.md](../decisions/product.md), "A kept game with no result takes the record that has one"
+  (2026-12-24).

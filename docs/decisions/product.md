@@ -15309,3 +15309,23 @@ asks for the manifest once in a visit, so a manifest that does not load leaves E
   whether the review is finished with the engine and the settings of now.
 - **Tests:** `exportReady.test.ts` (each site's line, a manifest that loads, that did not load and that is there, and a
   game whose review is finished, is not finished, is of an earlier engine, or was never made). No browser ran.
+
+### A kept game with no result takes the record that has one (2026-12-24)
+
+abscls-soan6, found by the review of abscls-shfz.18.37. A player brings a game in progress, and brings it again after a
+resignation or a loss on time. The moves are the same, so the id is the same, and the store kept the first copy: the
+review still said "Unfinished". The rule is in [design 04](../design/04-product-shape.md), item 1, for the three sites.
+
+- **The rule** is in the shared store (`packages/analysis/src/games.ts`, `save`). Each site gives its reader of a result
+  (`GameSite`, `result`). Hedge School and Cyanotype take the result that ends the moves, else the `Result` tag's, as
+  their reviews do (`gameResult`). Mistak takes its record's `result`: `*` and playtak's `0-0` are none.
+- **The whole record comes,** not the result alone. Design 04 gives the reason and the cost.
+- **Each way in keeps its game through `save`,** so the rule holds for a paste, a file, a site's link, a partner's link,
+  a shared review and a practice game. A shared review gives the result of its `Result` tag alone (abscls-5pfpl).
+- **A write that fails:** the import still opens the game, which is kept. The tab's memory holds the new record until
+  the tab closes or the page loads again, and the store holds the first copy.
+- **Two tabs:** a tab that shows the review keeps the record that it read, "Unfinished" too, until its next load. What
+  it writes meanwhile (the review's mark, the settings) goes onto the stored game as it is then, so the result stays.
+- **A kept record that no longer reads** stays as it is.
+- **Tests:** `games.test.ts`, each case seen to fail on a rule broken on purpose, and `kept-result.spec.ts` on Hedge
+  School: a second tab brings the result while the first shows the review.

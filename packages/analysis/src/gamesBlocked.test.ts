@@ -10,7 +10,8 @@ globalThis.indexedDB = { open: () => { throw new DOMException("blocked", "Securi
 
 test("blocked storage: keepGame gives the game's id, the game opens from the tab, and the words say so", async () => {
   const store = gameStore<{ moves: string[] }>({ parse: text => ({ moves: text.split(" ") }),
-                                                 id: r => r.moves.join(""), start: () => null, lastReviewKey: "words" });
+                                                 id: r => r.moves.join(""), start: () => null, result: () => null,
+                                                 lastReviewKey: "words" });
   assert.equal(await store.keepGame("a b", { moves: ["a", "b"] }), "ab");
   assert.deepEqual(gameTabOnly("ab"), { why: "blocked", fault: false });
   assert.deepEqual((await store.loadGame("ab"))?.record, { moves: ["a", "b"] });

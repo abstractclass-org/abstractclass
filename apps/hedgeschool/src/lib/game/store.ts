@@ -32,6 +32,10 @@ export async function gameId(moves: string[], start?: string, komi = 0): Promise
  *  (gameId) and its results' keys name it so: the board's start is the same tag's (board.ts, boardOfRecord). */
 export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position);
 
+/** The result that a game's record gives: the one that ends its moves (`*` for a game with no result yet), or without
+ *  one its `Result` tag's, or null. The review says how the game ended by it. */
+export const gameResult = (record: GameRecord): string | null => record.result ?? record.tags.Result ?? null;
+
 // The game the Review link opens: the last one reviewed in this browser. Storage can be blocked, so a read or a write
 // may fail, and the link then asks for a game. The review page's head reads it too (review/pageMarks.ts).
 export const LAST_REVIEW = "learn-enclosure:last-review:1";
@@ -45,5 +49,5 @@ export const LAST_REVIEW = "learn-enclosure:last-review:1";
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
     parse: parseRecord, lastReviewKey: LAST_REVIEW,
-    id: record => gameId(record.moves, gameStart(record), record.komi), start: gameStart,
+    id: record => gameId(record.moves, gameStart(record), record.komi), start: gameStart, result: gameResult,
   });

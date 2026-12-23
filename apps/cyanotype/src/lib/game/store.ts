@@ -28,6 +28,10 @@ export function gameId(moves: string[], komi = 0, start?: string): string {
  *  Its id (gameId) and its results' keys name it so: the board's start is the same tag's (board.ts). */
 export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position);
 
+/** The result that a game's record gives: the one that ends its moves (`*` for a game with no result yet), or without
+ *  one its `Result` tag's, or null. The review says how the game ended by it. */
+export const gameResult = (record: GameRecord): string | null => record.result ?? record.tags.Result ?? null;
+
 /** The store's calls (games.ts): `saveGame` keeps a game and answers its id and whether the browser kept it (storage
  *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame`
  *  reads one, `listGames` reads them all, newest first, leaving out a game whose record does not read. `deleteGame`
@@ -36,6 +40,6 @@ export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position
  *  the records of stored games, for the removal of earlier results (earlierResults.ts). */
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
-    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart,
+    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart, result: gameResult,
     id: record => gameId(record.moves, record.komi, gameStart(record)),
   });
