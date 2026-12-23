@@ -106,9 +106,9 @@ site asks for the root's alone (item 6).
    and the fall or the rise with its sign, for example "E5 · before Blue 0.80 · after Red 0.60 · fell 1.40 for Blue"
    (`differenceReading`). Touch gives no numbers: a touch on the board is edge input. A legend too long for the
    board's width ends in an ellipsis.
-5. **The map is always the map of the position that the board shows,** but for a hint's (item 11). That is the position
-   on screen, or, while a line or a preview shows, the position after its last drawn edge (`mapLine`, `mapStep` and
-   `drawnBoard`):
+5. **The map is always the map of the position that the board shows,** but for the one of learning from mistakes
+   (item 11). That is the position on screen, or, while a line or a preview shows, the position after its last drawn
+   edge (`mapLine`, `mapStep` and `drawnBoard`):
    - **The engine's line** (a candidate pointed at, on the board or in the table, or pinned): the map steps with the
      line as it draws one edge at a time ("Lines on the board": Animated). Drawn all at once (Static), the map is the
      map of the line's end. A line pointed at in the list up to an edge shows that edge's map.
@@ -209,10 +209,11 @@ site asks for the root's alone (item 6).
 
 11. **The map as a hint, in learning from mistakes** ([design 35](35-learning-from-mistakes.md), item 3). The first hint
     at a mistake is after vs before for the game's turn, on the board as it was before that turn, whatever the player's
-    own map is. It is the one map of a position that the board does not show, and its legend names the turn. It uses
-    this design's marks, legend, numbers and smallest value, and a map that an older review lacks comes as item 6 says.
-    The player's own setting stays as it is: while the hint's map shows, the switch and the keys of item 8 choose for
-    this map alone. It starts no map stage (item 10).
+    own map is. After the mistake is solved, "Show the game's turn" shows the same map, while the board draws that turn
+    and the enemy's answer to it. It is the one map of a position that the board does not show, and its legend names the
+    turn. It uses this design's marks, legend, numbers and smallest value, and a map that an older review lacks comes as
+    item 6 says. The player's own setting stays as it is: while this map shows, the switch and the keys of item 8 choose
+    for it alone, until the mistake has its outcome. It starts no map stage (item 10).
 
 ## Why
 

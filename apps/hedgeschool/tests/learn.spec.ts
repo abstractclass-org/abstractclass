@@ -2,11 +2,13 @@
 // each state of the card, and that the page holds the engine's best turn nowhere while a mistake is not solved: not in
 // its text, its tooltips, its labels for a screen reader, its title or its address, and not on the board, also once a hint
 // shows: the last one gives one point. The game is the layout test's, with made-up results where a case names them
-// (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU. Run: npx playwright test tests/learn.spec.ts.
+// (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU.
+// Run: npx playwright test tests/learn.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
 import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, card, cardIs, learnFile, openLearn,
          playEdges } from "./learn-review.ts";
 import { armFault, failOnce, faultMaps } from "./engine-fault.ts";
+import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { loadStoredFile, noReview } from "./cyanotype-review.ts";
@@ -195,6 +197,40 @@ test("the first hint is the area map of the game's turn, the second one point, a
   await expect(falls(page).or(ring(page))).toHaveCount(0);
   await expect(button(page, "Hint")).toBeEnabled();
   await noAnswer(page, "The next mistake", answerAt(SECOND));
+});
+
+test("a hint's map that the player hides stays hidden until the mistake is solved, and the player's own setting stays", async ({ page }) => {
+  await open(page, learnFile({ tries: TRIES }));
+  const own = () => page.evaluate(key => localStorage.getItem(key), DISPLAY_KEY), before = await own();
+  await openLearn(page);
+  await button(page, "Hint").click();
+  await expect(falls(page)).not.toHaveCount(0);
+  await page.keyboard.press("t");
+  const hidden = async (when: string) => {
+    await expect(mapStyle(page), when).toHaveAccessibleName("Area map off");
+    await expect(falls(page), when).toHaveCount(0);
+  };
+  await hidden("after the key t");
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  await hidden("after a try");
+  await button(page, "Show the enemy's answer").click();
+  await button(page, "Show the enemy's answer").click();
+  await hidden("after the enemy's answer");
+  await page.keyboard.press("ArrowLeft");
+  await button(page, "Back to the mistake").click();
+  await hidden("after another position");
+  await page.keyboard.press("Shift+T"); // the next style shows the map again
+  await expect(mapStyle(page)).not.toHaveAccessibleName("Area map off");
+  await page.keyboard.press("t");
+  await playEdges(page, GOOD_TRY);
+  await cardIs(page, "accepted");
+  await button(page, "Show the game's turn").click();
+  await expect(mapStyle(page)).toHaveAccessibleName("After vs before"); // the button's own map
+  await expect(falls(page)).not.toHaveCount(0);
+  await button(page, "Close").click();
+  await hidden("after the mode");
+  expect(await own()).toBe(before);
 });
 
 test("a hint after a refused turn takes the place of its words, and by edge the words name the edge", async ({ page }) => {

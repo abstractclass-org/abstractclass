@@ -350,7 +350,6 @@ test("a game's outcome: by the scores when the rules ended it, else as its recor
   assert.equal(endingText(game(false, 3, 9, null)), "Unfinished after edge 2");
 });
 
-
 test("the point that a player clicks first is a node of the player's, the edge's first where both ends are", () => {
   const p = { player: 0 as const, edges: [[[0, 9, 3, 9]], [[14, 9, 18, 9]]] as [Edge[], Edge[]] };
   assert.deepEqual(startPoint([3, 9, 6, 8], p), [3, 9]);

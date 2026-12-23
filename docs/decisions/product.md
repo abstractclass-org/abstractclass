@@ -15260,3 +15260,11 @@ second is a ring on the point where the engine's best turn starts. The words are
 - **At another position, the engine header says why no threat shows** while a mistake is open: "Threat: off while you
   look for a better turn". The weak walls stay as the player set them, as the area map does.
 - **On a phone, a button that draws on the board brings the board back into view,** because the card is under it.
+- **A map that comes after the press and marks no fall gives its place to the ring.** Else the card promises minus signs
+  that the board does not have.
+- **What the player chooses for the hint's map holds until the mistake has its outcome.** So a map that the player hides
+  does not come back after the enemy's answer or another position.
+- **The hint's second edge is not always the solution's.** The hint reads the search after the game's first edge, and
+  the solution is the line of the search before it. In the review files of the tests, at the turns of two moves that
+  start with the engine's first choice, the two differ at 12 of 38 in Enclosure and at 26 of 104 in Blueprints. These
+  are all the turns of both sides, and not mistakes alone. The page accepts both.

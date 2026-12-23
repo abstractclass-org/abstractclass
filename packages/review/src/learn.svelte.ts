@@ -60,10 +60,14 @@ export class LearnMode<G extends GameTypes> {
       untrack(() => game?.openMoment(moment));
     });
     $effect(() => { const game = page.game(); return () => game?.openMoment(null); }); // the view goes
+    // The map of a hint given: it cannot come any more, or it came and marks no fall, so that the card's words would not be
+    // true. A map that was there stays the hint, also where the player then sets a smallest value that marks no fall.
+    let had: MapHint | null = null;
     $effect(() => {
-      const m = this.moment;
-      if (!m || !this.#state?.hints.includes("map") || page.mapHint(m) !== "none") return;
-      untrack(() => this.#after({ type: "lost", hint: "map", instead: this.#hintsOf(m)[0] ?? null }));
+      const m = this.moment, now = m && this.#state?.hints.includes("map") ? page.mapHint(m) : null;
+      const lost = now === "none" || (now === "empty" && had === "comes");
+      had = now;
+      if (m && lost) untrack(() => this.#after({ type: "lost", hint: "map", instead: this.#hintsOf(m)[0] ?? null }));
     });
     const settings = $derived(page.settings());
     $effect(() => { void settings; untrack(() => this.close()); });
@@ -133,7 +137,8 @@ export class LearnMode<G extends GameTypes> {
    *  follows the position. A move of a try that still waits for the rules ends too: else it would take the board back
    *  to the try when they answer. The view calls it before each such step. */
   moved(path: string[]) {
-    if (!this.moment && this.drawn) this.#after({ type: "line" }); // the game's turn after a solved moment goes with the position
+    // The game's turn after a solved moment goes with the position
+    if (!this.moment && this.drawn) this.#after({ type: "line" });
     if (!this.moment || (this.trying && pathKey(path) === pathKey(this.#try))) return;
     this.#after({ type: pathKey(path) === pathKey(this.start) ? "back" : "leave" });
     this.#page.game()?.dropTry();

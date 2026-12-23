@@ -255,6 +255,12 @@ game's position between the two edges, which has a search of its own. A hint tha
 tells the player nothing. This is so at 3 of the 29 moments of Blueprints ("How many moments a game gives"). Where the
 game's second edge is the best turn's first one, the ring is on the best turn's other edge, for the same reason.
 
+**The hint's second edge and the solution's can differ.** The solution is the line of the search at the turn's start,
+and the hint reads the search after the first edge. In the stored reviews, the two name different second edges at 12 of
+the 38 turns of Enclosure that start with the engine's first choice, and at 26 of 104 of Blueprints. After the first
+edge, the page accepts each of the two at once, with no search (item 4). Where the player plays the hint's second edge
+first, the turn is searched as any other.
+
 **What shows, and for how long:**
 
 - **The button** says "Hint", then "Next hint". After the last hint it stays, disabled, so that "Show the solution" does
@@ -266,7 +272,8 @@ game's second edge is the best turn's first one, the ring is on the best turn's 
   take their place when the player asks for one there. The game's turn has the same words, without the button "Show the
   enemy's answer".
 - **The player's own area map** gives way to the hint's map, and its setting does not change. The map's switch and its
-  keys then work on the hint's map. The player's own map comes back after it.
+  keys then work on the hint's map, and what they choose holds until the mistake has its outcome. The player's own map
+  comes back after it.
 - **On a phone,** the card is under the board. A button that draws on the board brings the board back into view.
 
 **The map of the first hint** needs the forecast before the game's turn and after it:
@@ -281,7 +288,8 @@ game's second edge is the best turn's first one, the ring is on the best turn's 
 - **The engine goes off, or fails, while the maps are searched:** the ring takes the place of the hint that the player
   asked for. It stays when the engine is on again.
 - **The maps mark no fall at the player's smallest value:** the ring is the first hint, because the words of the first
-  hint promise minus signs.
+  hint promise minus signs. Where the maps come after the press and mark no fall, the ring takes the hint's place. A
+  higher smallest value that the player sets after the hint changes no hint, because the ring tells more.
 
 The second hint is there because the first one is often not clear. On 10 games of people, the map of a mistake was clear
 on 42 of 128 turns ([decisions/product.md](../decisions/product.md), "The area maps on real games"). On the test
@@ -440,7 +448,8 @@ By [design 29](29-shared-packages.md), item 11, the mode is shared from its firs
 | When two turns are the same turn (item 2) | the analysis's game interface (`packages/analysis/src/game.ts`), an optional function. Without it, the same moves in either order (Enclosure). Cyanotype gives its own (item 7) |
 | The mode's state on the page, and the card | `packages/review/src/learn.svelte.ts`, `packages/review/src/LearnCard.svelte` (new) |
 | The Report's buttons, the hidden answers, the keys | `packages/review/src/ReviewView.svelte` |
-| The game's own hints (their words and what they mark), and the word for a turn | the view's game interface (`packages/review/src/game.ts`), filled in by each site |
+| The words of the two hints of item 3 | `packages/review/src/learnText.ts` |
+| The game's own hints of items 7 and 8 (their words and what they mark), and the word for a turn | the view's game interface (`packages/review/src/game.ts`), filled in by each site |
 | "A move is final now" (item 8) | the view's game interface: the view tells the game's input while a moment is open. Mistak needs it |
 | The switch that keeps the Report's buttons out | the view's game interface: `noLearn`, as `noLead` keeps the lead out. Mistak sets it (item 8) |
 | The place that a hint marks, with its name | the view's game interface: `startOf`, an optional function. Without it, the game has no such hint |

@@ -59,7 +59,8 @@ export interface BestStart<M> { move: M; before: M[]; right: 0 | 1 | null }
 
 /** Where the engine's best turn starts, for the hint: its first move. Where the game's turn already has that move, the hint
  *  names the best turn's other one, because a move of the game's turn tells the player nothing (design 35, item 3). After
- *  the game's own first move, that is the first choice of the search there (`middle`). */
+ *  the game's own first move, that is the first choice of the search there (`middle`). It can differ from the second move
+ *  of `best`, which the solution shows: judgeTry accepts both. */
 export function bestStart<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, { moves, best, position }: Moment<G>,
                                                middle?: Analysis<G["move"]>): BestStart<G["move"]> {
   const [first, second] = best;
@@ -197,8 +198,8 @@ export interface LearnState<G extends GameTypes> {
  *  - `leave`: the player goes to another position, also by a move after a whole try. A try with no verdict yet is then
  *    dropped.
  *  - `hint`: the next hint. The page knows which ones it has here.
- *  - `lost`: the hint given cannot come: the engine went off, or failed, while the area map was searched. The hint
- *    `instead` takes its place, or none does.
+ *  - `lost`: the hint given cannot come: the engine went off, or failed, while the area map was searched, or the map came
+ *    and marks no fall. The hint `instead` takes its place, or none does.
  *  - `line`: the card's button for the step's line on the board shows it, or hides it again.
  *  - `solution`, `skip`, `next`, `again`: the card's buttons. `again` starts the same moments from the first. */
 export type LearnEvent<G extends GameTypes> =

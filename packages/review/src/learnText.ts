@@ -4,11 +4,11 @@ import type { GameTypes } from "@abstractclass/analysis/game.ts";
 import { learnAfter, learnCounts, type LearnState, type LearnStep } from "@abstractclass/analysis/learn.ts";
 import { pct } from "@abstractclass/analysis/model.ts";
 
-/** What the texts name: the side's name and the enemy's, the word for what a try is (`unit`: "turn", or by edge the game's word for a
- *  move) and for a move, the game's turn with its number, the try's first move and the engine's best turn. `ring`: the
- *  place that the hint of the best turn's start marks, and the move of the game's turn that is right (learn.ts,
- *  BestStart). `answer`: the enemy's moves in the line on the board, or "". `wait`: why the try waits, in the page's own
- *  words, where it does not wait for a worker (the network loads, or the engine failed). */
+/** What the texts name: the side's name and the enemy's, the word for what a try is (`unit`: "turn", or by edge the
+ *  game's word for a move) and for a move, the game's turn with its number, the try's first move and the engine's best
+ *  turn. `ring`: the place that the hint of the best turn's start marks, and the move of the game's turn that is right
+ *  (learn.ts, BestStart). `answer`: the enemy's moves in the line on the board, or "". `wait`: why the try waits, in the
+ *  page's own words, where it does not wait for a worker (the network loads, or the engine failed). */
 export interface LearnWords {
   side: string; enemy: string; unit: string; move: string; played: string; first: string; best: string;
   ring?: { at: string; right: 0 | 1 | null }; answer?: string; wait?: string;

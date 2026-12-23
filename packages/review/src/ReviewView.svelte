@@ -357,8 +357,7 @@
     const paths = [m.start, m.end].map(n => mainNames.slice(0, n)), [before, after] = paths.map(p => game?.mapAt(p));
     if (!view.map || !game) return "none";
     if (!before || !after) return game.paused || paths.some(p => game.hasNoMap(p) || game.mapFailed(p)) ? "none" : "comes";
-    return differenceMap(view.map.align?.(before, after) ?? before, after, m.player, display.mapMin.difference).some(x => x?.kind === "fall")
-      ? "ready" : "empty";
+    return differenceMap(aligned(before, after), after, m.player, display.mapMin.difference).some(x => x?.kind === "fall") ? "ready" : "empty";
   }
   /** The place that the ring marks, with its name: where the engine's best turn starts. */
   const hintPlace = $derived(learn?.moment && learn.best ? view.startOf?.(learn.best.move, learn.moment.position, learn.best.before) : undefined);
@@ -803,8 +802,8 @@
     | { kind: "engine"; start: string[]; line: G["move"][]; k: number };
   let preview = $state<Preview | null>(null);
   // The preview under the pointer, where the display settings have it. None at the move that the board shows already
-  const pointedPreview = $derived(!preview || !(preview.kind === "move" ? display.previewMoves && preview.index + 1 !== mainAt : display.previewBranches)
-    ? null : preview);
+  const pointedPreview = $derived(preview && (preview.kind === "move" ? display.previewMoves && preview.index + 1 !== mainAt : display.previewBranches)
+    ? preview : null);
   // The line that the card of learning from mistakes shows (the enemy's answer to a refused turn, or the game's turn), as
   // a preview of an engine's line is drawn. It gives way while the pointer shows another line or move, and to an edge that
   // the player begins.
@@ -940,9 +939,10 @@
   const mapPage = $derived<keyof Display["areaMap"]>(board ? "board" : "review"); // each page keeps its map on or off
   // The mistake whose map learning from mistakes shows (design 35, item 3): the first hint, or with the game's turn. It
   // takes the place of the player's own map, whose setting stays as it is: the switch and the keys then choose for this
-  // map alone, which starts in After vs before.
+  // map alone. It starts in After vs before at each mistake and at its outcome, and the player's choice holds between
+  // them, also after the enemy's answer or another position showed.
   const learnMap = $derived(learn?.mapOf && !pointedPreview && (!learn.drawn || learnLine) ? learn.mapOf : null);
-  let learnChoice = $derived.by((): MapChoice => { void learn?.mapOf; return "difference"; });
+  let learnChoice = $derived.by((): MapChoice => { void learn?.moment; return "difference"; });
   const mapChoice = $derived<MapChoice>(learnMap ? learnChoice : display.areaMap[mapPage] ? display.mapStyle : "off");
   const mapOn = $derived(!!view.map && mapChoice !== "off");
   const mapStyle = $derived(mapChoice === "off" ? display.mapStyle : mapChoice);
@@ -998,10 +998,12 @@
     if (unit === "turn") while (b > 0 && !moveFrom(p.slice(0, b)).first) b--;
     return { before: p.slice(0, b), mover, played: true };
   });
-  // The forecast before, at the points of the map shown (the game's `map.align`, where its maps hold other points)
+  /** The map `before` at the points of the map `after` (the game's `map.align`, where its maps hold other points). */
+  const aligned = (before: number[], after: number[]) => view.map?.align?.(before, after) ?? before;
+  // The forecast before, at the points of the map shown
   const beforeMap = $derived.by(() => {
     const before = diffBase ? mapOf(diffBase.before) : undefined;
-    return before && shownOwnership && view.map?.align ? view.map.align(before, shownOwnership) : before;
+    return before && shownOwnership ? aligned(before, shownOwnership) : before;
   });
   // The point under the pointer, for its numbers, and each point's state on the board shown (occupancy): for the change
   // style, and for the numbers
@@ -2120,8 +2122,10 @@
       title: `What ${name} loses with a ${passWords.noun}: the value now less the value after the ${passWords.noun}.`
         + (threatEdges ? ` ${sideName[passed!.player]} then plays ${threatEdges.map(m => view.moveName(m)).join(" ")}.` : ""),
     };
-    // No search of the threat or its size runs while a mistake is open (design 35, item 4)
-    if (learn?.moment && threatState !== "off" && (!engine || engine.on)) return { text: `Threat: off while you look for a better ${tryWord}`, busy: false };
+    // No search of the threat or its size runs while a mistake is open (design 35, item 4). A threat found before still
+    // shows, without a size that nothing searches now
+    if (learn?.moment && threatState !== "off" && (!engine || engine.on))
+      return threat ? null : { text: `Threat: off while you look for a better ${tryWord}`, busy: false };
     if (threatState === "searching") return { text: "Threat: searching", busy: true };
     if (threatState === "waiting") return { text: "Threat: waiting for the engine", busy: true };
     // The threat is there, and its size is not: a result with the threat's settings, of the position or of the threat's

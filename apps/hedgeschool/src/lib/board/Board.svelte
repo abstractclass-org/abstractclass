@@ -23,8 +23,8 @@
   // marks, each player's edges, the invincible edges (the turn just played and the mover's edges of this turn, on the
   // edge itself, with no band behind any edge), the edge just cut, the engine's candidates numbered by rank, a preview
   // edge, label badges on the edges of the turn just played, ghost edges (the game's turn) and a hint's ring (both design
-  // 35). During edge input: the first point, the points that complete a legal edge from it (dots), and the edge to the marked point under
-  // the pointer. Points are 0-18 with y up, as in the engine.
+  // 35). During edge input: the first point, the points that complete a legal edge from it (dots), and the edge to the
+  // marked point under the pointer. Points are 0-18 with y up, as in the engine.
   import { pointName, sameEdge } from "#lib/review/enclosure.ts";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
   import { signInk, type AreaMark, type SignKind } from "@abstractclass/review/ownership.ts";

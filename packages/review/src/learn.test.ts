@@ -280,6 +280,19 @@ test("the engine off, or a failed search, while the map comes: the hint is the r
   q.end();
 });
 
+test("a map that comes after the press and marks no fall gives its place to the ring, and one that marks a fall stays", () => {
+  for (const [came, given] of [["empty", ["start", "next", null]], ["ready", ["map", "next", "start"]]] as const) {
+    const p = page();
+    p.map = "comes";
+    p.mode.open(0);
+    p.mode.hint();
+    void p.step; // the page's effects run
+    p.map = came;
+    assert.deepEqual([hints(p), p.mode.state!.hintsShown], [given, 1], came);
+    p.end();
+  }
+});
+
 test("where the game's first move is right, the ring stays for the try's second move", async () => {
   const right = { ...R, data: { ...R.data, analysis: R.data.analysis.map((a, i) => (i === 3 ? line("d", "y") : i === 4 ? line("z") : a)) } };
   const turns = R.turns.map(t => (t.start === 3 ? { ...t, best: ["d", "y"] } : t));

@@ -33,6 +33,7 @@ export const failOnce = (page: Page, type: "init" | "search", armed = true) => p
 
 /** Arms a fault that failOnce made with `armed` false: it comes at the next load of the page. */
 export const armFault = (page: Page) => page.evaluate(key => sessionStorage.setItem(key, "1"), ARM);
+
 /** The short searches that add an area map (Hedge School's design 30, item 6) fail with the worker's own error reply, or
  *  (`hold`) never end, so that a case can act while one runs. */
 export const faultMaps = (page: Page, how: "fail" | "hold") => page.addInitScript(([how, visits, text]) => {
