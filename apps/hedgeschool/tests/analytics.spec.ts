@@ -3,7 +3,7 @@
 // Function the previews do not run. No request reaches PostHog: tests/posthog.ts answers the path and PostHog's
 // addresses in PostHog's place, and keeps what the pages sent. That a build without the key holds none of PostHog's
 // code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key.
-import { test, expect, type Page } from "./page-log.ts";
+import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
@@ -13,6 +13,8 @@ import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { LITE, keepSettings, noReview, testRecord } from "./cyanotype-review.ts";
+import { BAD_TRY, BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
+import { openReviewFile } from "./review-file.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -75,6 +77,86 @@ test("Hedge School: the consent banner asks only about the practice games' rando
   await banner.getByRole("button", { name: "Accept" }).click();
   await expect(banner).toHaveCount(0);
   expect(await page.evaluate(k => localStorage.getItem(k), CONSENT_KEY)).toBe(JSON.stringify({ games: "granted" }));
+});
+
+// Learning from mistakes (design 35, item 6): `learn_end`, once for each time that the mode was open with a try, and the
+// feature `learning started`. The game is the layout test's (learn-review.ts), where Blue has one or two mistakes to
+// find. The engine is off and the tries' results are in the file, so each verdict comes with no search. The beacons keep
+// the events that a page sends as it goes (tests/posthog.ts).
+const LEARN_END = {
+  learn_side: "blue", learn_unit: "turn", learn_moments: "1", learn_solved: "1", learn_shown: "0", learn_skipped: "0",
+  learn_tries: "1", learn_hints: "0", verdict_seconds: "none",
+};
+/** Opens the review and the mode on Blue's mistakes. `events` gives the parameters of the events of a name so far. */
+async function learning(context: BrowserContext, wins: Record<number, number> = {}) {
+  const sent = await answerPostHog(context);
+  await keepBeacons(context);
+  const page = await context.newPage();
+  const tries = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
+  await openReviewFile(page, learnFile({ wins, tries }), { engine: { on: false }, consent: { games: "denied" } });
+  await openLearn(page);
+  await cardIs(page, "find");
+  const events = async (name: string) => named(await withBeacons(page, sent), name);
+  return { page, events, press: (name: string) => card(page).getByRole("button", { name, exact: true }).click() };
+}
+
+test("learning from mistakes, closed after a try: learn_end once, and learning started once in the review", async ({ context }) => {
+  const { page, events, press } = await learning(context);
+  await playEdges(page, BAD_TRY);
+  await cardIs(page, "refused");
+  await press("Show the solution");
+  await cardIs(page, "solution");
+  await press("Close");
+  await expect.poll(() => events("learn_end"), { timeout: 15_000 }).toEqual([{ ...LEARN_END, learn_solved: "0", learn_shown: "1" }]);
+  await openLearn(page); // again, with no try
+  await cardIs(page, "find");
+  await press("Close");
+  await page.goto("/about");
+  expect(await events("learn_end")).toHaveLength(1);
+  // A try's edges and the solution are no features of their own: learn_end counts them
+  const features = (await events("feature")).map(e => e.feature_name);
+  expect(features.filter(name => name === "learning started")).toHaveLength(1);
+  expect(features).not.toContain("listed line played");
+  expect(features).not.toContain("own edge played");
+});
+
+test("learning from mistakes, to its end: learn_end at the last mistake, and none as the card closes or the page goes", async ({ context }) => {
+  const { page, events, press } = await learning(context, { 39: 0.5 }); // a second mistake, Blue's turn 21
+  await playEdges(page, GOOD_TRY);
+  await cardIs(page, "accepted");
+  await press("Next mistake");
+  await cardIs(page, "find");
+  await press("Skip");
+  await cardIs(page, "end");
+  const end = { ...LEARN_END, learn_moments: "2-4", learn_skipped: "1" };
+  await expect.poll(() => events("learn_end"), { timeout: 15_000 }).toEqual([end]);
+  await press("Close");
+  await expect(card(page)).toHaveCount(0);
+  await page.goto("/about");
+  expect(await events("learn_end")).toEqual([end]);
+});
+
+test("learning from mistakes, a page that goes after a try: learn_end goes with the page's last events", async ({ context }) => {
+  const { page, events } = await learning(context);
+  await playEdges(page, GOOD_TRY);
+  await cardIs(page, "accepted");
+  expect(await events("learn_end")).toEqual([]);
+  await page.goto("/about"); // a load of the page, not the site's router
+  await expect.poll(() => events("learn_end"), { timeout: 15_000 }).toEqual([LEARN_END]);
+});
+
+test("learning from mistakes, with no try: no learn_end, by Close or as the page goes", async ({ context }) => {
+  const { page, events, press } = await learning(context);
+  await press("Close");
+  await openLearn(page);
+  await cardIs(page, "find");
+  await playEdges(page, GOOD_TRY.slice(0, 1)); // half a turn is no try
+  await cardIs(page, "first");
+  await page.goto("/about");
+  // The review's page leave comes by the beacons alone, so its last events are here
+  await expect.poll(() => events("$pageleave").then(all => all.length), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+  expect(await events("learn_end")).toEqual([]);
+  expect((await events("feature")).filter(e => e.feature_name === "learning started")).toHaveLength(1);
 });
 
 test("Cyanotype, a build with PostHog's key: its page views carry internal: true after ?internal=on, it asks only for the games' link, and keeps nothing for PostHog", async ({ context }) => {

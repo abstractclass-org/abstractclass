@@ -8,6 +8,7 @@ import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
 import type { Analysis, Review, Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey } from "@abstractclass/analysis/tree.ts";
 import { LearnMode, type LearnPage, type MapHint } from "../learn.svelte.ts";
+import type { LearnEnd } from "../learnEvents.ts";
 
 export class LearnTestPage {
   path = $state.raw<string[]>([]);
@@ -18,6 +19,7 @@ export class LearnTestPage {
   looks = 0; // how often the card brought the board into view
   drops = 0; // the tries that ended with no verdict
   played: string[] = []; // the lines that the mode added to the tree
+  ended: LearnEnd[] = []; // the `learn_end` events
   rules = Promise.resolve(); // what a move of a try waits for
   tell: (event: LearnEvent<Words>) => void = () => {}; // the try's listener
   #calls = 0; // another move of a try, or its end, makes a move that waits for the rules stale, as in playTry
@@ -46,7 +48,7 @@ export class LearnTestPage {
       mode = new LearnMode<Words>({
         view, review: () => R, game: () => game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
         settings: () => this.settings, mapHint: () => this.map, rings, showBoard: () => this.looks++, go: p => this.go(p),
-        playLine: async p => { this.played.push(pathKey(p)); this.go(p); },
+        playLine: async p => { this.played.push(pathKey(p)); this.go(p); }, ended: end => { this.ended.push(end); },
       });
     });
     this.mode = mode;

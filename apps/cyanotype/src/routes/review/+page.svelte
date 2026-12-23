@@ -416,6 +416,7 @@
               reviewVisits={depth} labelVisits={LABEL_VISITS} engine={settings} onengine={changeEngine}
               onfail={siteError}
               onfeature={name => kept && trackOnce(`${kept.id} ${name}`, "feature", { feature_name: name })}
+              onlearnend={end => track("learn_end", end)}
               ownSettings={own?.from} gpu={session.gpuView}>
     {#snippet tools(unit)}
       <!-- Export (Hedge School's design 13): once the review is done, "Save to …" first for a partner's game, a link

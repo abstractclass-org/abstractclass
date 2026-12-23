@@ -15521,3 +15521,20 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
 - **The words:** "not analyzed" has the long text's own words, so a player reads one state and not two. "no result yet"
   can read as the game's result, and "no data" does not say what is missing.
 - **Test:** `share-bar.spec.ts`, "Mistak's bar with no share yet".
+
+### The counts of learning from mistakes (2026-12-24)
+
+abscls-7e9.6. The mode sends `learn_end` and the feature `learning started`
+([design 35](../design/35-learning-from-mistakes.md), item 6, [design 17](../design/17-measurement.md)). The shared
+review view sends both, so Cyanotype and Mistak have them with the mode.
+
+- **`learn_end` goes once for each time that the mode was open** with a whole try or more. Design 35 lists the ways that
+  the mode ends and what sends the event at each.
+- **As the page goes, the event comes before PostHog's own `pagehide` listener,** in the capture phase. The client
+  sends its queue there, and an event captured later is lost (read in posthog-js 1.447.4).
+- **A try with no verdict yet counts as a try.** Else a player who gives up in the first wait would be in no count, and
+  the event is there to tell whether the wait is bearable.
+- **The average wait leaves out the verdicts that came at once,** and the time with the engine off.
+- **"Show the solution" no longer counts as `listed line played`.** It counted so because it plays the engine's line as
+  a click does. `learn_shown` counts it. A try's edges stay out of `own edge played`.
+- **Two insights** in the report "Features": the mistakes solved, and the tries with the waits.

@@ -1041,6 +1041,180 @@
        "version": 4
       }
      }
+    },
+    {
+     "name": "Learning from mistakes: mistakes solved and shown",
+     "report": 4,
+     "row": "Mistakes solved",
+     "description": "How each session of learning from mistakes went (learn_end), by the mistakes to find, the mistakes solved and the solutions shown. A session is one time that a player opened the mode and tried a turn or more. Few solved or shown out of many says that players stop early or skip.",
+     "id": null,
+     "short_id": null,
+     "url": null,
+     "tile": {
+      "id": null,
+      "layout_sm": {
+       "x": 0,
+       "y": 69,
+       "w": 6,
+       "h": 5
+      }
+     },
+     "query": {
+      "kind": "InsightVizNode",
+      "source": {
+       "breakdownFilter": {
+        "breakdown_type": "event",
+        "breakdowns": [
+         {
+          "property": "learn_moments",
+          "type": "event"
+         },
+         {
+          "property": "learn_solved",
+          "type": "event"
+         },
+         {
+          "property": "learn_shown",
+          "type": "event"
+         }
+        ]
+       },
+       "dateRange": {
+        "date_from": "-30d",
+        "excludeIncompletePeriods": false,
+        "explicitDate": false
+       },
+       "filterTestAccounts": true,
+       "interval": "day",
+       "kind": "TrendsQuery",
+       "properties": [],
+       "series": [
+        {
+         "custom_name": "Count",
+         "event": "learn_end",
+         "kind": "EventsNode",
+         "math": "total",
+         "name": "learn_end"
+        },
+        {
+         "custom_name": "Visitors",
+         "event": "learn_end",
+         "kind": "EventsNode",
+         "math": "dau",
+         "name": "learn_end"
+        }
+       ],
+       "trendsFilter": {
+        "aggregationAxisFormat": "numeric",
+        "display": "ActionsTable",
+        "excludeBoxPlotOutliers": true,
+        "hideWeekends": false,
+        "legendPosition": "bottom",
+        "metricColorByDirection": false,
+        "metricShowChange": true,
+        "metricSummary": "total",
+        "resultCustomizationBy": "value",
+        "showAlertThresholdLines": false,
+        "showAnnotations": true,
+        "showLegend": false,
+        "showMultipleYAxes": false,
+        "showPercentStackView": false,
+        "showValuesOnSeries": false,
+        "smoothingIntervals": 1,
+        "stackBreakdownValues": false,
+        "yAxisScaleType": "linear",
+        "yAxisStartAtZero": true
+       },
+       "version": 4
+      }
+     }
+    },
+    {
+     "name": "Learning from mistakes: tries, hints and waits",
+     "report": 4,
+     "row": "Tries and waits",
+     "description": "How each session of learning from mistakes went (learn_end), by the tries with a verdict, the hints and the average seconds that a verdict took. Many tries say that the margin for a good turn may be too strict. Tries at 0 are players who left before the first verdict.",
+     "id": null,
+     "short_id": null,
+     "url": null,
+     "tile": {
+      "id": null,
+      "layout_sm": {
+       "x": 6,
+       "y": 69,
+       "w": 6,
+       "h": 5
+      }
+     },
+     "query": {
+      "kind": "InsightVizNode",
+      "source": {
+       "breakdownFilter": {
+        "breakdown_type": "event",
+        "breakdowns": [
+         {
+          "property": "learn_tries",
+          "type": "event"
+         },
+         {
+          "property": "learn_hints",
+          "type": "event"
+         },
+         {
+          "property": "verdict_seconds",
+          "type": "event"
+         }
+        ]
+       },
+       "dateRange": {
+        "date_from": "-30d",
+        "excludeIncompletePeriods": false,
+        "explicitDate": false
+       },
+       "filterTestAccounts": true,
+       "interval": "day",
+       "kind": "TrendsQuery",
+       "properties": [],
+       "series": [
+        {
+         "custom_name": "Count",
+         "event": "learn_end",
+         "kind": "EventsNode",
+         "math": "total",
+         "name": "learn_end"
+        },
+        {
+         "custom_name": "Visitors",
+         "event": "learn_end",
+         "kind": "EventsNode",
+         "math": "dau",
+         "name": "learn_end"
+        }
+       ],
+       "trendsFilter": {
+        "aggregationAxisFormat": "numeric",
+        "display": "ActionsTable",
+        "excludeBoxPlotOutliers": true,
+        "hideWeekends": false,
+        "legendPosition": "bottom",
+        "metricColorByDirection": false,
+        "metricShowChange": true,
+        "metricSummary": "total",
+        "resultCustomizationBy": "value",
+        "showAlertThresholdLines": false,
+        "showAnnotations": true,
+        "showLegend": false,
+        "showMultipleYAxes": false,
+        "showPercentStackView": false,
+        "showValuesOnSeries": false,
+        "smoothingIntervals": 1,
+        "stackBreakdownValues": false,
+        "yAxisScaleType": "linear",
+        "yAxisStartAtZero": true
+       },
+       "version": 4
+      }
+     }
     }
    ]
   },

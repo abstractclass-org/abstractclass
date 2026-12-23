@@ -83,6 +83,7 @@ The events use the site's words (design 22), each for one thing:
 | `export` | an export, from the review or the Analysis board (the page's address tells which) | `export_kind` (share_link, review_file, analysis_file, record_copy, record_file, partner_save: the review file saved to a partner site, design 18), `link_length`, `link_too_long` | whether players share, and whether links fit a Discord message |
 | `game_delete`, `game_delete_cancel` | a game deleted after its question (design 11), or the question answered with Cancel, Escape or a click outside it. A click outside or on Cancel within 500 ms of the question's opening, the second click of a double click, counts as neither | none | how often players delete games, and how often the question stops a delete |
 | `practice_start` | a practice game starts (design 24), once the bot has the game: a new one, one from the Analysis board's Play, or one kept from an earlier visit | `practice_from` (new, analysis_board, set_up_start: the Analysis board's Play from a set-up start, resumed), `network`, `bot_visits`, `bot_variety` (low, medium, high), `practice_side` (blue, red: on each site, blue is the player who moves first, so blue is White on Mistak), `bot_form` (gpu, cpu, single), `cores` | which settings players choose: the defaults, then the levels; and whether the bot starts on their machines, in which form |
+| `learn_end` | learning from mistakes ends, after one try or more (design 35, item 6): the mode closes or reaches its end, or the page goes. It goes once for each time that the mode was open. A try is a whole turn, or an edge with Review by at Edge, also one that has no verdict yet | `learn_side` (blue, red: on each site, blue is the player who moves first), `learn_unit` (turn, edge), as ranges `learn_moments` (the mistakes to find), `learn_solved`, `learn_shown` (the solution shown), `learn_skipped`, `learn_tries` (the tries with a verdict) and `learn_hints`, and `verdict_seconds` (the average wait for the verdicts that needed a search, as a range; none where none did) | whether players finish, whether the margin for a good turn is too strict, whether the hints help, and whether the wait for a verdict is bearable |
 | `practice_end` | a practice game ends: by the rules, by Resign, or by Abort. Not a game whose bot started in no form (design 24, item 14): it sent no `practice_start`, and its error report (`engine_error`) tells of it | as `practice_start` but `practice_from`, and `practice_outcome` (won, lost, draw, resigned, aborted: the player's), `edges`, `practice_takebacks`, `bot_seconds` (the bot's average seconds a turn, as a range; none before its first turn) | the levels: which settings players beat, lose to, or give up on (design 24's games by setting); and whether a number of visits is bearable on a machine |
 | `support_open` | the Support Us dialog opens: Ko-fi's tip panel (design 22) | none | whether visitors open it. The tips are counted on Ko-fi: its panel is Ko-fi's page, which the site cannot see into |
 
@@ -91,9 +92,10 @@ The features, by their `feature_name` (`ReviewView.svelte`, `used`). Each counts
 | `feature_name` | The use |
 |---|---|
 | `candidate played` | a candidate of the engine played, from the Analysis table or by a double click on the board |
-| `listed line played` | an edge of the listed line under the Analysis table played |
+| `listed line played` | an edge of the listed line under the Analysis table played. Not "Show the solution" of learning from mistakes, which `learn_end` counts |
 | `engine line played` | an edge of the engine's line played |
-| `own edge played` | an edge drawn on the board by the player |
+| `own edge played` | an edge drawn on the board by the player. Not an edge of a try in learning from mistakes, which `learn_end` counts |
+| `learning started` | learning from mistakes opened, on a side's mistakes (design 35) |
 | `note drawn` | a note drawn on the board |
 | `quality evaluated` | "Evaluate quality" chosen in a move's menu (a variation's, or any on the Analysis board) |
 | `main line made` | "Make main line" chosen on the Analysis board (design 21) |
@@ -328,6 +330,13 @@ How many players use each feature, against how many players open a review. `$pat
 | Review users | Trends | `review_open` | visitors | none |
 | Board users | Trends | `analysis_open` | visitors | none |
 | Editor users | Trends | `editor_open`, `editor_analyze` | visitors | none |
+| Mistakes solved | Trends | `learn_end` | count, and visitors | `learn_moments`, `learn_solved`, `learn_shown` |
+| Tries and waits | Trends | `learn_end` | count, and visitors | `learn_tries`, `learn_hints`, `verdict_seconds` |
+
+"Mistakes solved" shows whether players finish: far fewer mistakes solved or shown than there were to find says that
+they stop early or skip. "Tries and waits" shows what a session costs them. Many tries say that the margin for a good
+turn may be too strict. `learn_tries` at 0 is a player who left before the first verdict. How many players start is
+in "Feature users" (`learning started`).
 
 #### 5. Settings: do the defaults fit?
 
@@ -421,7 +430,9 @@ Cyanotype's.
   `src/routes/openings/+page.svelte` (`openings_open`, `openings_positions`, Openings' features),
   `src/lib/book/place.svelte.ts` (`book shown`), `src/routes/review/+page.svelte`
   (the review's events, settings, features, `game_missing`, the address), `packages/review/src/ReviewView.svelte`
-  (`onfeature`), `trackExport` in `src/lib/game/sources.ts` (`export`, from the Export menu, on
+  (`onfeature`, `onlearnend`), `packages/review/src/learn.svelte.ts` (when `learn_end` goes) with its parameters in
+  `packages/review/src/learnEvents.ts`, tested in `learn.test.ts` beside them,
+  `trackExport` in `src/lib/game/sources.ts` (`export`, from the Export menu, on
   `packages/review/src/exportEvents.ts`), the settings' changes in `src/lib/analysis/settingChanges.ts` (on
   `packages/analysis/src/settingChanges.ts`),
   `packages/analysis/src/gpu.svelte.ts` (`gpu_test`, the GPU's failure), `workerSpeed` in
@@ -461,3 +472,5 @@ Cyanotype's.
 - [decisions/product.md](../decisions/product.md): "The six reports as PostHog insights" (2026-11-19).
 - [decisions/product.md](../decisions/product.md): "A page left while its engine downloads sends no engine failure"
   (2026-12-12).
+- [decisions/product.md](../decisions/product.md): "The counts of learning from mistakes" (2026-12-24): `learn_end` and
+  the feature `learning started`.

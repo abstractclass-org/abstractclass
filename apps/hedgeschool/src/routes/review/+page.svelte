@@ -426,7 +426,8 @@
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}
               reviewVisits={depth} labelVisits={LABEL_VISITS} engine={settings} onengine={changeEngine} ownSettings={own?.from}
               onfail={siteError}
-              onfeature={name => kept && trackOnce(`${kept.id} ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}>
+              onfeature={name => kept && trackOnce(`${kept.id} ${name}`, "feature", { feature_name: name })}
+              onlearnend={end => track("learn_end", end)} gpu={session.gpuView}>
     {#snippet tools(unit)}
       <!-- Export (design 13): the review file, with the engine's results, or the annotated record, labelled by the
            view's unit. -->

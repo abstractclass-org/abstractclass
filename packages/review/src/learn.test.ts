@@ -10,6 +10,7 @@ import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { review, type Analysis, type Unit } from "@abstractclass/analysis/model.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { words, type Words } from "@abstractclass/analysis/testing/game.ts";
+import type { LearnEnd } from "./learnEvents.ts";
 
 const { LearnTestPage } = await import("./testing/learnPage.svelte.ts");
 
@@ -385,5 +386,143 @@ test("by edge, the game's first edge shows without the engine's next one while t
   await p.mode.solution();
   p.mode.toggleLine();
   assert.deepEqual(p.mode.drawn, { start: main(4), line: ["e", "x", "y"], answer: ["x", "y"] });
+  p.end();
+});
+
+// --- The count `learn_end` (design 35, item 6)
+
+const TRY = [...main(3), "m", "n"];
+/** A whole try at the first mistake, with no verdict yet. */
+const tryIt = async (p: InstanceType<typeof LearnTestPage>) => { await p.mode.play(TRY.slice(0, -1)); await p.mode.play(TRY); };
+/** What `learn_end` says after one accepted try that needed no search, but for `changes`. */
+const ended = (changes: Partial<LearnEnd> = {}): LearnEnd => ({
+  learn_side: "blue", learn_unit: "turn", learn_moments: "2-4", learn_solved: "1", learn_shown: "0", learn_skipped: "0",
+  learn_tries: "1", learn_hints: "0", verdict_seconds: "none", ...changes,
+});
+
+test("each way that the mode ends after a try sends learn_end, once", async () => {
+  const ways: Record<string, (p: InstanceType<typeof LearnTestPage>) => void> = {
+    "its button": p => p.mode.close(),
+    "a change of Review by": p => { p.settings = "edge both lite 512"; },
+    "the same side again": p => p.mode.open(0),
+    "the page goes": p => p.mode.ends(),
+    "the view goes": p => p.end(),
+  };
+  for (const [way, go] of Object.entries(ways)) {
+    const p = page();
+    p.mode.open(0);
+    await tryIt(p);
+    p.tell(accepted);
+    assert.equal(p.step, "accepted"); // the page has shown it: a teardown reads each state as of the last flush
+    assert.deepEqual(p.ended, [], `${way}: not before`);
+    go(p);
+    void p.step;
+    assert.deepEqual(p.ended, [ended()], way);
+    p.mode.ends();
+    p.mode.close();
+    p.end();
+    assert.equal(p.ended.length, 1, `${way}: no second one`);
+  }
+});
+
+test("the last mistake's end sends learn_end, and Start again counts afresh", async () => {
+  const p = page();
+  p.mode.open(0);
+  p.mode.hint();
+  await tryIt(p);
+  p.tell(refused);
+  await p.mode.solution();
+  p.mode.next();
+  assert.deepEqual(p.ended, []);
+  p.mode.skip();
+  assert.equal(p.step, "end");
+  const first = ended({ learn_solved: "0", learn_shown: "1", learn_skipped: "1", learn_hints: "1" });
+  assert.deepEqual(p.ended, [first]);
+  p.mode.again();
+  p.mode.close();
+  assert.equal(p.ended.length, 1, "no try since Start again");
+  p.mode.open(0);
+  p.mode.skip();
+  p.mode.skip();
+  p.mode.again();
+  await tryIt(p);
+  p.tell(accepted);
+  assert.equal(p.step, "accepted");
+  p.end();
+  assert.deepEqual(p.ended, [first, ended()]);
+});
+
+test("no whole try, no learn_end: also after a hint, a turn's first edge, the solution and a skip", async () => {
+  const p = page();
+  p.mode.close(); // it was never open
+  p.mode.open(0);
+  p.mode.hint();
+  await p.mode.play(TRY.slice(0, -1));
+  p.mode.toMistake();
+  await p.mode.solution();
+  p.mode.next();
+  p.mode.skip();
+  assert.equal(p.step, "end");
+  p.mode.open(1); // the other side
+  p.mode.close();
+  p.end();
+  assert.deepEqual(p.ended, []);
+});
+
+test("a player who closes the mode in the first wait counts, with no verdict", async () => {
+  const p = page();
+  p.mode.open(0);
+  await tryIt(p);
+  p.tell({ type: "engine", now: "waiting" });
+  p.mode.close();
+  assert.deepEqual(p.ended, [ended({ learn_solved: "0", learn_tries: "0" })]);
+  p.end();
+});
+
+test("verdict_seconds is the average wait of the tries that needed a search, without the time with the engine off", async t => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const p = page();
+  const wait = (ms: number) => { now += ms; };
+  p.mode.open(0);
+  await tryIt(p);
+  p.tell({ type: "engine", now: "waiting" });
+  wait(2000);
+  p.tell({ type: "engine", now: "running" });
+  wait(10_000);
+  p.tell({ type: "judged", verdict: "deeper" });
+  wait(2000);
+  p.tell(refused); // 14 s
+  await tryIt(p);
+  wait(500);
+  p.tell({ type: "judged", verdict: { kind: "game" } }); // no search
+  await tryIt(p);
+  p.tell({ type: "engine", now: "waiting" });
+  wait(500);
+  p.tell(refused); // the store had the result: the search never ran
+  await tryIt(p);
+  p.tell({ type: "engine", now: "running" });
+  wait(60_000);
+  p.go(main(3)); // taken back: no verdict
+  await tryIt(p);
+  p.tell({ type: "engine", now: "off" });
+  wait(60_000);
+  p.tell({ type: "engine", now: "running" });
+  wait(5000);
+  p.tell(accepted); // 5 s
+  p.mode.close();
+  assert.deepEqual(p.ended, [ended({ learn_tries: "2-4", verdict_seconds: "3-9" })], "19 s over 2 tries");
+  p.end();
+});
+
+test("learn_end has the other side and the edge as its unit", async () => {
+  // Red's turn "f g" loses 0.3 by its first edge
+  const p = new LearnTestPage(twos, reviewed(WINS.with(6, 0.8)), path => position(path.length), "edge");
+  p.mode.open(1);
+  assert.equal(p.step, "find");
+  await p.mode.play([...p.path, "m"]);
+  p.tell(accepted);
+  p.mode.open(0); // the other side: this one ends
+  assert.deepEqual(p.ended.map(e => [e.learn_side, e.learn_unit]), [["red", "edge"]]);
   p.end();
 });

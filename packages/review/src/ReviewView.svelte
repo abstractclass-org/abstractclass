@@ -154,6 +154,7 @@
   // with the summary on its left from 1,260 pixels (Lichess's three columns), and the analysis on its right.
   import { ContextMenu, Dialog, Switch, Tabs } from "bits-ui";
   import { untrack, type ComponentProps, type Snippet } from "svelte";
+  import { on } from "svelte/events";
   import { MediaQuery } from "svelte/reactivity";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
   import { CUSTOM_REVIEW, DEPTHS, REVIEW_PRESETS, TIME_LIMITS, maxWorkers, nearestStep, type EngineSettings, type GpuMode,
@@ -174,6 +175,7 @@
   import Glyph from "./Glyph.svelte";
   import LearnCard from "./LearnCard.svelte";
   import { LearnMode, type MapHint } from "./learn.svelte.ts";
+  import type { LearnEnd } from "./learnEvents.ts";
   import { learnText } from "./learnText.ts";
   import LabelBadge from "./LabelBadge.svelte";
   import { fitSizes } from "./nameSize.ts";
@@ -216,6 +218,7 @@
     // own network, from an analysis file ("analysis_file", Hedge School's design 21).
     ownSettings?: "stored" | "mark" | "analysis_file";
     onfeature?: (name: string) => void; // a feature used (design 17): the page counts its first use in each review
+    onlearnend?: (end: LearnEnd) => void; // learning from mistakes ended after a try (design 17, `learn_end`): the page sends it
     // A failure that the view caught, for the site's error report (design 17): an image that it did not make. The view
     // shows the site's line, and the error's message goes into the report only.
     onfail?: (error: unknown, kind: "image") => void;
@@ -237,7 +240,7 @@
   }
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
         deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null, openIn = null,
-        ownSettings, onfeature, onfail, fold = null, engineNote = null }: Props = $props();
+        ownSettings, onfeature, onlearnend, onfail, fold = null, engineNote = null }: Props = $props();
   const branches = $derived(game?.shownBranches ?? {});
   const used = (name: string) => onfeature?.(name);
   const last = $derived(R.data.positions.length - 1);
@@ -348,8 +351,12 @@
   const learn = untrack(() => (board || view.noLearn ? null : new LearnMode<G>({
     view, review: () => R, game: () => game, unit: () => unit, names: () => mainNames, path: () => path, depth: () => reviewVisits,
     settings: () => `${unit} ${display.reviewFor} ${engine?.network} ${reviewVisits}`,
-    mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, "listed line played"),
+    mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
+    ended: end => onlearnend?.(end),
   })));
+  // As the page goes, PostHog's client sends the events that it holds, in a `pagehide` listener of its own: `learn_end`
+  // comes before that, in the capture phase
+  $effect(() => (learn ? on(window, "pagehide", () => learn.ends(), { capture: true }) : undefined));
   /** Whether the area map of a mistake's turn can be a hint. Where the review has its two maps, they must mark a fall at the
    *  player's smallest value, as the card says that the minus signs show where the turn lost area. Else they come from
    *  the page's short searches (askOwnership), with the engine on. */
@@ -585,12 +592,13 @@
   const play = (k: number) => { if (listLine) playPath([...path, ...listLine.slice(0, k + 1).map(m => view.moveName(m))], "listed line played"); };
   /** Plays a line from the start: along the tree where it is there, as a new variation where it is not, then goes there.
    *  It goes nowhere where the player deleted the line's start meanwhile (`onplay`). A review snapshot plays along the
-   *  tree alone, and its bar says why (nudge). `feature`: what the player used. `stepwise`:
-   *  it goes there edge by edge, at the engine's line's pace (a trap and its refutation, design 32, item 7). */
-  async function playPath(target: string[], feature: string, stepwise = false) {
+   *  tree alone, and its bar says why (nudge). `feature`: what the player used, or null for
+   *  a mistake's solution, which `learn_end` counts (`learn_shown`). `stepwise`: it goes there edge by edge, at the
+   *  engine's line's pace (a trap and its refutation, design 32, item 7). */
+  async function playPath(target: string[], feature: string | null, stepwise = false) {
     target = game?.nodesOf(target) ?? target; // a move that gives a node's position goes there
     if (snapshot && !positionOf(target)) { nudge(); return; }
-    used(feature);
+    if (feature) used(feature);
     if (onplay && !(await onplay(target))) return;
     clearInterval(stepping);
     if (!stepwise || matchMedia("(prefers-reduced-motion: reduce)").matches || sharedLength(target, path) !== path.length) {
@@ -1972,6 +1980,7 @@
   function openLearn(p: Player) {
     if (snapshot) { nudge(); return; } // no new moves and no searches there (design 20)
     learn?.open(p);
+    used("learning started");
     if (tabbed) stage = "analysis";
     showBoard();
   }

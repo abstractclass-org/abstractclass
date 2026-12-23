@@ -9,6 +9,7 @@ import { bestStart, DONE, learnAfter, learnStart, lookProgress, momentOpen, mome
          type Hint, type LearnEvent, type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
 import { isSameTurn, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
+import { learnEndParams, type LearnEnd } from "./learnEvents.ts";
 import type { ReviewGame } from "./ReviewView.svelte";
 
 /** Whether the area map of a moment's turn can be a hint: its two maps are there (`ready`), or come once the board shows
@@ -32,6 +33,7 @@ export interface LearnPage<G extends GameTypes> {
   showBoard(): void; // the board comes into view, where the card is under it (a phone): the card drew on it
   go(path: string[]): void; // the board goes to a position of the tree
   playLine(path: string[]): Promise<void>; // adds a line to the tree, as a click on the engine's line does, and goes there
+  ended(end: LearnEnd): void; // one time that the mode was open has ended, after one try or more (the event `learn_end`)
 }
 
 /** A try is on the board, with no verdict yet. */
@@ -42,6 +44,10 @@ export class LearnMode<G extends GameTypes> {
   #state = $state.raw<LearnState<G> | null>(null); // null: the mode is closed
   #try = $state.raw<string[]>([]); // the last try: its line from the game's start
   player = $state<Player>(0); // whose mistakes
+  /** What `learn_end` needs beside the state, for this time that the mode is open: whether it went, whether the player
+   *  played a whole try, the waits for the verdicts, since when the try on the board waits (performance.now), and
+   *  whether its search has run. */
+  #count = this.#newCount();
 
   /** The moment on the card while it has no outcome. */
   readonly moment = $derived.by((): Moment<G> | null => (this.#state && momentOpen(this.#state)));
@@ -60,6 +66,7 @@ export class LearnMode<G extends GameTypes> {
       untrack(() => game?.openMoment(moment));
     });
     $effect(() => { const game = page.game(); return () => game?.openMoment(null); }); // the view goes
+    $effect(() => () => this.ends());
     // The map of a hint given: it cannot come any more, or it came and marks no fall, so that the card's words would not be
     // true. A map that was there stays the hint, also where the player then sets a smallest value that marks no fall.
     let had: MapHint | null = null;
@@ -92,14 +99,18 @@ export class LearnMode<G extends GameTypes> {
 
   // --- The steps
 
-  /** Opens the mode on a side's mistakes, as the review has them now, at the first one. */
+  /** Opens the mode on a side's mistakes, as the review has them now, at the first one. The other side's, while it is
+   *  open, end there. */
   open(player: Player) {
+    this.ends();
     this.#leaveTry();
     this.player = player;
+    this.#count = this.#newCount();
     this.#state = learnStart(momentsOf(this.#page.review(), this.#page.unit(), player));
     this.toMistake();
   }
   close() {
+    this.ends();
     this.#leaveTry();
     this.#state = null;
   }
@@ -108,7 +119,7 @@ export class LearnMode<G extends GameTypes> {
   toMistake() { if (this.moment) this.#page.go(this.start); }
   skip() { this.#leaveTry(); this.#after({ type: "skip" }); this.toMistake(); }
   next() { this.#after({ type: "next" }); this.toMistake(); }
-  again() { this.#after({ type: "again" }); this.toMistake(); }
+  again() { this.#count = this.#newCount(); this.#after({ type: "again" }); this.toMistake(); }
   /** Shows the solution: the engine's best turn, played as a variation, as a click on the engine's line plays it. */
   async solution() {
     const moment = this.moment;
@@ -127,6 +138,7 @@ export class LearnMode<G extends GameTypes> {
     await this.#page.game()?.playTry(target, event => {
       if (event.type === "play") this.#try = target;
       this.#state = this.#state && learnAfter(this.#state, event);
+      this.#time(event);
       // The board has the try once the rules have played it, and leaves a refused one before its positions go
       if (event.type === "play") this.#page.go(target);
       else if (event.type === "judged" && this.atStart) this.toMistake();
@@ -151,9 +163,43 @@ export class LearnMode<G extends GameTypes> {
     this.#page.game()?.dropTry();
   }
 
-  #after(event: LearnEvent<G>) { if (this.#state) this.#state = learnAfter(this.#state, event); }
+  #after(event: LearnEvent<G>) {
+    if (this.#state) this.#state = learnAfter(this.#state, event);
+    if (this.#state?.step === "end") this.ends();
+  }
   /** Takes back the try on the board, before the mode goes to another state: its positions leave the tree. */
   #leaveTry() { if (this.trying) this.toMistake(); }
+
+  // --- The count of design 35, item 6
+
+  /** This time that the mode is open ends: its event goes, once, where the player played a whole try. The mode calls it
+   *  at its last mistake's end, as it closes (its button, or a change of `settings`), as it opens again, and as the view
+   *  goes. The view calls it as the page goes (`pagehide`), which ends no effect. A page that the browser brings back
+   *  after that has the mode still open, and what the player does then counts no more. */
+  ends() {
+    const s = this.#state, c = this.#count;
+    if (!s || !c.tried || c.sent) return;
+    c.sent = true;
+    this.#page.ended(learnEndParams(s, this.player, c.waits));
+  }
+  #newCount() { return { sent: false, tried: false, waits: { count: 0, ms: 0 }, since: null as number | null, ran: false }; }
+  /** Times a whole try from the ask for its search to its verdict, with the wait for a worker or the network. A verdict
+   *  whose search never ran (the store had its result) has no wait and leaves the average alone. The wait starts afresh
+   *  when the engine comes back on: the player had turned it off. */
+  #time(event: LearnEvent<G>) {
+    const c = this.#count;
+    if (event.type === "play") {
+      c.since = null;
+      c.ran = false;
+      c.tried ||= this.#state?.step === "waiting";
+    } else if (event.type === "engine") {
+      c.since = event.now === "off" ? null : c.since ?? performance.now();
+      c.ran = event.now === "running" || (c.ran && event.now === "waiting");
+    } else if (event.type === "judged" && event.verdict !== "deeper" && c.since !== null && c.ran) {
+      c.waits.count++;
+      c.waits.ms += performance.now() - c.since;
+    }
+  }
 
   // --- The hints, the enemy's answer and the game's turn (design 35, item 3): from the stored review or the try's own
   // result. Only a map that the review lacks is searched, as the page searches any map that the board shows.

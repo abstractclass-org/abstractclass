@@ -471,10 +471,35 @@ for the visit only, as on Lichess.
 | Event | When | Parameters | The decision it serves |
 |---|---|---|---|
 | `feature` with `learning started` | the mode's first opening in a review | none | whether players use it, beside the other features |
-| `learn_end` | the mode closes, reaches its end, or the page goes, after one try or more | `learn_side` (blue, red), `learn_unit` (turn, edge), and as ranges `learn_moments`, `learn_solved`, `learn_shown`, `learn_skipped`, `learn_tries`, `learn_hints`, and `verdict_seconds` (the average wait) | whether players finish, whether the margin is too strict, whether the hints help, and whether the wait is bearable |
+| `learn_end` | the mode closes, reaches its end, or the page goes, after one try or more: once for each time that the mode was open | `learn_side` (blue, red), `learn_unit` (turn, edge), and as ranges `learn_moments`, `learn_solved`, `learn_shown`, `learn_skipped`, `learn_tries`, `learn_hints`, and `verdict_seconds` (the average wait, or none) | whether players finish, whether the margin is too strict, whether the hints help, and whether the wait is bearable |
 
 The ranges are ones that `packages/site/src/measure.ts` has: 0, 1, 2-4, 5-9, 10-24 and 25+ for the counts, and 0, 1-2,
 3-9, 10-29 and 30+ for the seconds. The privacy page needs no change: these are counts of the kind that it names.
+
+**Each way that the mode ends, and what sends `learn_end`:**
+
+| The way | What sends it |
+|---|---|
+| "Close" | the mode as it closes |
+| the last mistake, by "Finish" or "Skip" | the mode as it reaches its end. "Close" after that sends nothing |
+| "Start again" at the end | nothing: the end sent it. The new round counts afresh |
+| the other side's mistakes, or the Report's button again | the mode as it opens again |
+| a change of Review by, Review for, the network or the depth, which starts another review in the same page | the mode as it closes |
+| another page of the site, or another review in the same page with no load | the view as it goes |
+| a reload, another site, a closed tab, or another game's review | the page as it goes (`pagehide`), before PostHog's client sends its last events |
+| the Report's tab in the review, or another tab of the browser | nothing: the mode stays open |
+
+- **A phone can end a hidden tab with no `pagehide`.** That time is not counted.
+- **A page that the browser brings back** (Back, from the browser's own copy) has the mode still open. Its event went,
+  and what the player does then counts no more.
+- **A try is a whole one,** also with no verdict yet: a player who leaves in the first wait is one that the question on
+  the wait is about. `learn_tries` has the tries with a verdict, so it is 0 there. The first edge of a turn is no try.
+- **`verdict_seconds` averages the waits of the verdicts that needed a search,** from the ask for the search to the
+  verdict, with the wait for a worker or the network. The game's turn, the engine's best and a stored result have their
+  verdict at once and would hide a long wait. The time with the engine off does not count.
+- **"Show the solution" and a try's edges are no features of their own.** The solution plays the engine's line, but the
+  player asked for the answer and did not use the listed line. `learn_shown` counts it. `learn_tries` counts the
+  tries, and `own edge played` stays the player's own variations.
 
 ### 7. What differs on Cyanotype
 
@@ -727,7 +752,8 @@ Built, with the card on Hedge School's review:
   player's own.
 - `packages/review/src/learn.svelte.ts`: the mode on the page (`LearnMode`): its steps, by the board's moves (`moved`,
   `play`), what the page leaves out (`hides`, `hidesNote`, `hidesBranch`, `cut`, `valued`), the hints (`nextHint`,
-  `mapOf`, `best`, `marksBest`) and the card's line (`line`, `drawn`).
+  `mapOf`, `best`, `marksBest`) and the card's line (`line`, `drawn`), and when `learn_end` goes (`ends`). Its
+  parameters are in `packages/review/src/learnEvents.ts`.
 - `packages/review/src/LearnCard.svelte`: the card. `packages/review/src/learnText.ts`: its words and its buttons, which
   `learnText.test.ts` checks against the table above.
 - `packages/review/src/ReviewView.svelte`: the Report's buttons (`highlights`, `openLearn`), the card's place
@@ -737,10 +763,11 @@ Built, with the card on Hedge School's review:
 - `packages/review/src/game.ts`: `noLearn`, `startOf`, and the board's `ghost` and `ring`
   (`apps/hedgeschool/src/lib/board/Board.svelte`). Enclosure's `startOf` is `startPoint` in
   `apps/hedgeschool/src/lib/review/enclosure.ts`.
-- The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, and "layout of learning from mistakes" in
-  `tests/layout.spec.ts`.
+- The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, the counts in `tests/analytics.spec.ts`,
+  and "layout of learning from mistakes" in `tests/layout.spec.ts`.
 
-Not built: the counts (item 6), and the parts of Cyanotype and Mistak (items 7 and 8).
+Not built: the parts of Cyanotype and Mistak (items 7 and 8). Their review pages already send the counts, once their
+mode opens.
 
 ## Log entries
 
@@ -748,6 +775,6 @@ Not built: the counts (item 6), and the parts of Cyanotype and Mistak (items 7 a
   mistakes' tab removed" (2026-10-10), "The area maps on real games", "The mistakes' captions removed, and the
   ownership map back" and "The charts mark every label, and every label has the review's depth" (2026-10-21), "The
   card of learning from mistakes on Hedge School" (2026-12-23), "The hints of learning from mistakes on Hedge School"
-  (2026-12-24).
+  (2026-12-24), "The counts of learning from mistakes" (2026-12-24).
 - [decisions/engine.md](../decisions/engine.md): "Label agreement by turn" (2026-10-11), "The label rules on games of
   known strength" (2026-10-12), "The engine measure on a visitor's device" (2026-11-08).
