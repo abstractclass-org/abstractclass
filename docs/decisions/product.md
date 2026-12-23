@@ -15018,3 +15018,21 @@ did not start.
 - **`loadFailure` replaces the last tests of `EngineFailed`** on the pages (each Review tab's paste and Hedge School's
   import page), with the same values.
 - **A break in the counts.** From this release a part of `load_failed`'s `file` and `link` moves to `engine`.
+
+### At a book position of Openings, only the position's own search waits (2026-12-23)
+
+abscls-cpjl. "Openings after a look" left this for a later issue. The page gave the engine session its settings with the
+engine off, so at a book position the threat and a move asked to evaluate waited too. The page now holds the search of
+the position on screen alone (`SessionOptions.holds`, `GameAnalysis.holdFocus`). Design 32, item 5, gives the rule.
+
+- **The threat's size still waits.** It compares the threat with the position's own result at the same visits, and that
+  result is the one that waits. So the threat's line gives the waiting note in the place of the size, and the threat's
+  own values and its turn on the board show. A search for the size alone would be the position's own search by another
+  name.
+- **A move evaluated from the position on screen gives that position a result:** its label needs the searches before and
+  after the move, as on the Analysis board.
+- **No short search for the area map** starts for the position held, in the moment before its part of the book has
+  loaded: it counts as a position whose own search is still to come.
+- **The other boards ask for their searches in the same order.** A test of the session records the order for the
+  position on screen, the threat, a move evaluated, and the engine off and on. It passed on the code before the change
+  and passes after it.

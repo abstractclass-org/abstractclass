@@ -155,8 +155,9 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
    - **The first view** opens at the start with the area map on: the book's table, and the move list, whose main line
      is the line to learn. The win chance above the board is the book's at a book position, as in the table's title
      row.
-   - **The live engine waits** at a book position, because the book's searches are deeper. "Candidates" starts it, and
-     "Book" stops it. Outside the book it searches, as on the Analysis board.
+   - **The search of the position on screen waits** at a book position, because the book's searches are deeper.
+     "Candidates" starts it, and "Book" stops it. Only that search waits: the threat and a move that the player asks to
+     evaluate are searched, as on the Analysis board. Outside the book the engine searches the position on screen too.
    - **The move list holds the book's tree.** The main line is the best move at each position. The other book moves
      hang under the move before them, folded under a chevron: down when folded, up when open. The path to the position
      on screen is always open, and every other variation stays folded until the player opens it. Traps hang with the
@@ -715,12 +716,16 @@ browser.
 - **The table** is `OpeningsBookTable.svelte` on `OpeningsPlace` (`openings.svelte.ts`): the review's table
   (`ReviewBookTable.svelte`), which starts on "Book" at each visit, with "Also reached by" under its title row. It
   lists the move orders across turns, each a link to its line.
-- **The engine waits** while the table shows the book at a book position: the page gives the engine session its
-  settings with the engine off there. Where the position's part of the book did not load, it searches (item 11).
-  While the engine's switch is on, the engine header says "The engine waits at a
-  book position. To search, select Candidates." With the switch off, it says what it says on the Analysis board.
+- **The position's own search waits** while the table shows the book at a book position: the page holds it
+  (`SessionOptions.holds` in `packages/analysis/src/session.svelte.ts`, `GameAnalysis.holdFocus`). Every other search
+  runs. A move evaluated is searched before and after it, so a move from the position on screen gives that position a
+  result. Where the position's part of the book did not load, its search runs (item 11).
+- **The waiting note:** while the engine's switch is on and the position has no result, the engine header says "The
+  engine waits at a book position. To search, select Candidates." The threat's values show without it. The threat's
+  size compares with the position's own result, so the threat's line gives the note in the place of the size until the
+  position has a result as deep. With the switch off, the header says what it says on the Analysis board.
 - **The book's values on the board:** at each book position, the board shows the book's area map and win chance
-  (`AnalysisOptions.viewValues` in `packages/analysis/src/analysis.svelte.ts`), so they show while the engine waits. The
+  (`AnalysisOptions.viewValues` in `packages/analysis/src/analysis.svelte.ts`), so they show while its search waits. The
   win chance above the board is the one in the table's title row. The board takes no other book value: the moves
   evaluated are searched, as on the Analysis board.
 - **The area map is on at each visit** (item 5). The page keeps no choice of the map, and the Analysis board's choice

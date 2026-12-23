@@ -212,9 +212,10 @@
     // engine settings do not show it.
     gpu?: { status: GpuStatus; downloadMB: string };
     fold?: MoveFold | null; // the move list's tree folded around the path (Openings)
-    // Why the engine searches nothing while its switch is on: the page holds it (Openings: the engine waits at a book
-    // position, design 32, item 5). The engine header's values line says it while the position has no result, and the
-    // threat's line and a move asked to evaluate say it in the place of "the engine is off".
+    // Why the engine does not search the position on screen while its switch is on: the page holds that search
+    // (Openings, at a book position: design 32, item 5). The engine header's values line says it while the position has
+    // no result, and the threat's line while the threat's size waits for the position's result. The threat itself and a
+    // move asked to evaluate do not wait.
     engineNote?: string | null;
   }
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
@@ -2008,8 +2009,10 @@
     // The threat is there, and its size is not: a result with the threat's settings, of the position or of the threat's
     // position, is still to come (GameAnalysis.threatCost)
     if (threat && snapshot) return { text: "No threat size saved: review snapshots do no searches", busy: false };
-    // A page that holds the engine with its switch on says why (`engineNote`)
-    if (threatState === "off" || (threat && engine && !engine.on)) return { text: engineNote ?? "Threat: the engine is off", busy: false };
+    if (threatState === "off" || (threat && engine && !engine.on)) return { text: "Threat: the engine is off", busy: false };
+    // The size compares with the position's own result, whose search the page holds (`engineNote`). A result deeper than
+    // the Depth does not wait: the threat then searches the position for its size (GameAnalysis.askSizeResult).
+    if (threat && engineNote && (analysis?.visits ?? 0) < deepVisits) return { text: engineNote, busy: false };
     if (threat) return { text: "Threat size: searching", busy: true };
     return null;
   });
@@ -2019,12 +2022,10 @@
   // Why no search for a move can run now (searchWait.ts), or null when one can run or runs: a move that the player
   // asked to evaluate says "Evaluating…" and pulses only then (design 07, item 11). The engine's switch is its pause
   // (the session gives the analysis the switch), and a network that loads still counts: its search starts when it is
-  // loaded. A page that holds the engine with its switch on says why (`engineNote`): its switch is not off. `keys`: the
-  // path keys of the move's edges (a turn's, by turn). The move says that the engine has an error only where a search
-  // that it waits for failed (judgeFailed): another move's failed search does not stop its own.
+  // loaded. `keys`: the path keys of the move's edges (a turn's, by turn). The move says that the engine has an error
+  // only where a search that it waits for failed (judgeFailed): another move's failed search does not stop its own.
   const whyNoSearch = (keys: string[]) =>
-    noSearchReason({ snapshot: !!snapshot, paused: !!game?.paused && !engineNote, failed: keys.some(k => !!game?.judgeFailed(k)) })
-    ?? (game?.paused ? engineNote : null);
+    noSearchReason({ snapshot: !!snapshot, paused: !!game?.paused, failed: keys.some(k => !!game?.judgeFailed(k)) });
   // The text of an asked-for move with no label yet. A review's game moves keep "Not analyzed yet": the review is
   // under way, and they are not asked for.
   const mainUnlabeled = (keys: string[]) => (board ? unlabeledText(whyNoSearch(keys)) : NOT_ANALYZED);

@@ -159,6 +159,7 @@ export class GameAnalysis<G extends GameTypes> {
   private stored = $state.raw<Record<string, number>>({});
   private stopFocus: (() => void) | null = null;
   private focusGeneration = 0; // a new focus makes every earlier focus search stale
+  private held = $state<string | null>(null); // the path key of the position whose search the page holds (holdFocus)
   private passes = 0; // a new run of the stages, or another network, makes the earlier one stop after its sweep
   private greatSearches = new Set<string>(); // the Greats' searches queued or running (searchOnce)
   private pauses = 0; // how many times the engine went off (searchOnce)
@@ -1214,6 +1215,14 @@ export class GameAnalysis<G extends GameTypes> {
       .catch(keptBySearch)
       .finally(() => this.afterBatch(() => { if (generation === this.focusGeneration) this.focusing = null; }));
   }
+  /** Holds the search of the position on screen, at `path`, or none (null). It stops if it runs, and what it found
+   *  stays. No other search changes. The page asks for no focus while it holds one (EngineSession). */
+  holdFocus(path: string[] | null) {
+    const key = path && pathKey(path);
+    if (key === this.held) return;
+    this.held = key;
+    if (key !== null) this.dropFocus();
+  }
   /** Whether a search of the position at `path` with the focus settings has nothing to add: its result is that deep,
    *  or such a search stopped at the time limit. */
   private focusMet(path: string[]) {
@@ -1566,12 +1575,12 @@ export class GameAnalysis<G extends GameTypes> {
     if (this.ownershipWanted.has(pathKey(path)) && !this.mapAt(path)) this.askOwnership(this.askedPaths);
   }
   /** Whether a position that has no result yet gets one from a search of its own, with its ownership: in the tree, the
-   *  position on screen's (focus), one that runs, or a pass of the review that is still to search it (pending). Off
-   *  the tree, the threat's position, while its search waits or runs (askThreat). */
+   *  position on screen's (focus), one that runs or that the page holds (holdFocus), or a pass of the review that is
+   *  still to search it (pending). Off the tree, the threat's position, while its search waits or runs (askThreat). */
   private ownSearchComes(path: string[]) {
     if (this.analysisOf(path)) return false;
     if (!this.known(path)) return this.threatWork?.key === pathKey(path);
-    return this.focusing === pathKey(path) || this.pending(path);
+    return this.focusing === pathKey(path) || this.held === pathKey(path) || this.pending(path);
   }
 
   /** The map stage (Hedge School's design 30): while the area map is on (`on`), once the review's stages are done, the

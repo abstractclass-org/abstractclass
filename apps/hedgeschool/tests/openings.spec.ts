@@ -2,8 +2,8 @@
 // the header's fourth tab, the first view (the table and the move list's book tree folded around the path, the book's
 // win chance above the board, the area map on), a trap and its refutation, a move order's link, a mirror image, the
 // way back, "Open in Analysis" and "Study in Openings", at a desktop's and a phone's sizes, and with the keyboard only.
-// The engine is off, so that nothing searches, but in one test: at a book position it waits, and "Candidates" starts
-// it, on the CPU only.
+// The engine is off, so that nothing searches, but in two tests, on the CPU only: at a book position the search of the
+// position on screen waits, and "Candidates" starts it, and the threat and a move evaluated do not wait.
 // The test book is served by the dev and preview servers only, and Openings is in the early edition's builds that they
 // serve (edition.ts, OPENINGS): elsewhere the tests are skipped.
 import { test, expect, type Page } from "./page-log.ts";
@@ -263,6 +263,36 @@ test.describe("desktop", () => {
     await page.getByRole("switch", { name: "Engine" }).click();
     await expect(page.getByText(WAITS)).toHaveCount(0);
     await expect(page.getByText("Not analyzed yet", { exact: true }).first()).toBeVisible();
+  });
+
+  test("at a book position the threat and a move evaluated get their values, and the position's own search waits (CPU)", async ({ page }) => {
+    await setUp(page, { on: true, visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 }, { judge: "edge" });
+    await open(page);
+    // A book position that neither search below gives a result: Red's, in the middle of its turn
+    const path = MAIN.slice(0, 2).join(" ");
+    await moveAt(page, path).click();
+    await expect(here(page)).toHaveAttribute("data-path", path);
+    const waits = async () => {
+      await expect(page.getByText(WAITS, { exact: true })).toBeVisible();
+      await expect(page.getByText(/ visits/)).toHaveCount(0);
+    };
+    await waits();
+    // The threat: its values come. Its size compares with the position's own result, so its note says what waits.
+    await page.keyboard.press("x");
+    await expect(page.getByText(/^If Red passes: margin/)).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText(/^256 visits/)).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByRole("status").filter({ hasText: WAITS })).toBeVisible();
+    await page.keyboard.press("x");
+    await waits();
+    // The first move, evaluated from here: its label comes from the searches of its own two positions
+    const first = moveAt(page, MAIN[0]);
+    const label = first.getByRole("img", { name: /^(Best|Great|Excellent|Good|Inaccuracy|Mistake|Blunder)$/ });
+    await expect(label).toHaveCount(0);
+    await first.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Evaluate quality" }).click();
+    await expect(label).toBeVisible({ timeout: 120_000 });
+    await expect(here(page)).toHaveAttribute("data-path", path);
+    await waits();
   });
 });
 

@@ -21,6 +21,10 @@ export interface SessionOptions<G extends GameTypes> {
   game: () => GameAnalysis<G> | null;
   /** The position on screen: its path in the tree (tree.ts). */
   position: () => string[];
+  /** The page holds the search of the position on screen: that search alone waits, and every other search runs, such as
+   *  the threat's and a move's that the player asks to evaluate (Hedge School's Openings, at a book position: its
+   *  design 32, item 5). Never by default. */
+  holds?: () => boolean;
   /** The analysis searches nothing, and the settings wait: a review by an earlier engine shown as it was (design 20). */
   frozen?: () => boolean;
   /** Runs when the analysis drops its results for another network: the page's own state of them starts again. */
@@ -66,10 +70,10 @@ export class EngineSession<G extends GameTypes> {
   #gpuMode = $derived.by(() => this.#o.settings().gpu);
 
   constructor(options: SessionOptions<G>) {
-    this.#o = { frozen: () => false, dropped: () => {}, choice: () => () => {},
+    this.#o = { holds: () => false, frozen: () => false, dropped: () => {}, choice: () => () => {},
                 tracker: { track: () => {}, engineError: () => {}, networkName: id => id },
                 pool: (size, rules) => new EnginePool(size, rules), ...options };
-    const { game, settings, position, frozen } = this.#o;
+    const { game, settings, position, holds, frozen } = this.#o;
     // The engine's settings, given to the analysis as they change. The analysis ignores a value it already has.
     $effect(() => {
       const g = game(), s = settings(), off = !s.on, visits = s.visits, seconds = s.seconds, labels = this.#budget;
@@ -94,10 +98,12 @@ export class EngineSession<G extends GameTypes> {
     });
     // The position on screen is searched once the network is loaded, and again when the player moves (on the game's
     // line or in a variation), when the engine is on again, when its depth changes, or when no moment of learning from
-    // mistakes is open any more.
+    // mistakes is open any more. While the page holds it, it waits (SessionOptions's `holds`).
     $effect(() => {
-      const g = game(), path = position();
-      if (!g?.engineReady || g.paused || g.learning) return;
+      const g = game(), path = position(), held = holds();
+      if (!g) return;
+      untrack(() => g.holdFocus(held ? path : null));
+      if (held || !g.engineReady || g.paused || g.learning) return;
       void g.focusVisits; void g.focusSeconds; // a new depth focuses again
       untrack(() => g.focus(path));
     });

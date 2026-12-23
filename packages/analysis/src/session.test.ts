@@ -31,6 +31,7 @@ class FakePool {
   readonly search = "test";
   model: { sha256: string } | null = null;
   searches: (() => void)[] = [];
+  asked: string[] = []; // each search's task tag and its position's moves, in the order that they came
   released = false;
   terminated = false;
   onGpuLost: ((error: unknown) => void) | null = null;
@@ -56,16 +57,17 @@ class FakePool {
   fail(e: Error) { this.settle.fail(e); }
 
   readonly rules = wordRules;
-  private engine = {
-    analyse: (query: { maxVisits: number }) => {
+  private engine = (tag: string) => ({
+    analyse: (query: { maxVisits: number; moves: string[] }) => {
+      this.asked.push([tag, ...query.moves].join(" "));
       let end!: () => void;
       const done = new Promise(resolve => { end = () => resolve({ reply: reply(query.maxVisits) }); });
       this.searches.push(end);
       return { done, stop() {} };
     },
-  };
-  run<T>(_priority: number, _tag: string, work: Work<T>): Promise<T> {
-    return work(this.engine as never, () => {});
+  });
+  run<T>(_priority: number, tag: string, work: Work<T>): Promise<T> {
+    return work(this.engine(tag) as never, () => {});
   }
   readonly waiting = 0; // each task runs at once
   cancel() {}
@@ -571,5 +573,78 @@ test("the position on screen is searched again once no moment of learning from m
   g.openMoment(null);
   p.show(g);
   assert.equal(g.focusing, "");
+  p.end();
+});
+
+/** The Analysis board on a page, its engine ready: an analysis with the moves of MOVES, and what it asked its pool to
+ *  search (FakePool's `asked`). `since` gives the searches asked since the last call. */
+async function board(on = true) {
+  const { page: p, pools } = page();
+  p.turn(on);
+  const answered = p.session.start(pool => new GameAnalysis(words, pool, MOVES, "board", null, { board: true }), async g => {
+    await g.start();
+    p.show(g);
+  });
+  pools[0].load();
+  const g = (await answered)!;
+  await p.session.sweep(g);
+  await turns();
+  let read = 0;
+  const since = async () => {
+    await turns();
+    const asked = pools[0].asked.slice(read);
+    read = pools[0].asked.length;
+    return asked;
+  };
+  return { p, g, since };
+}
+
+test("a page that holds no search: the order of the position's search, the threat's and an evaluated move's", async () => {
+  const { p, g, since } = await board();
+  assert.deepEqual(await since(), ["focus"]);
+  p.go(["a"]);
+  g.askThreat(["a"]);
+  assert.deepEqual(await since(), ["focus a", "threat a pass"]);
+  await g.judge(["a", "b"]);
+  assert.deepEqual(await since(), ["judge a", "judge a b"]);
+  p.turn(false);
+  p.go(["a", "b"]);
+  g.askThreat(["a", "b"]);
+  assert.deepEqual(await since(), []);
+  p.turn(true);
+  assert.deepEqual(await since(), ["focus a b", "judge a", "judge a b", "threat a b pass"]);
+  p.end();
+});
+
+test("a page that holds the position's search: the threat and a move evaluated are searched, and only they", async () => {
+  const { p, g, since } = await board();
+  await since(); // the start's search
+  p.go(["a"], true);
+  g.askOwnership([["a"]]); // the area map, before the page has its own: no short search of the position held
+  assert.deepEqual([await since(), g.paused, g.focusing, g.mapState(["a"])], [[], false, null, "waiting"]);
+  g.askThreat(["a"]);
+  assert.deepEqual(await since(), ["threat a pass"]);
+  await g.judge(["a", "b"]);
+  assert.deepEqual(await since(), ["judge a", "judge a b"]);
+  // Another position that the page holds, then one that it does not hold
+  p.go(["a", "b"], true);
+  assert.deepEqual(await since(), []);
+  p.go(["a", "b", "c"]);
+  assert.deepEqual(await since(), ["focus a b c"]);
+  p.end();
+});
+
+test("a page that holds the position on screen while its search runs stops it, and searches it once it lets go", async () => {
+  const { p, g, since } = await board();
+  p.go(["a"]);
+  assert.deepEqual([(await since()).at(-1), g.focusing], ["focus a", "a"]);
+  p.go(["a"], true);
+  assert.equal(g.focusing, null);
+  // The engine off and on again: the position held still waits
+  p.turn(false);
+  p.turn(true);
+  assert.deepEqual([await since(), g.focusing], [[], null]);
+  p.go(["a"]);
+  assert.deepEqual([await since(), g.focusing], [["focus a"], "a"]);
   p.end();
 });

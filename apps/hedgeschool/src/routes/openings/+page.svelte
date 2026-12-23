@@ -2,9 +2,10 @@
   // Openings (design 32, items 2 and 5): the opening book's own page. It has the Analysis board's layout and controls
   // (ReviewView in its board form, design 21), with a board of its own (OPENINGS_ID), so that a visit never changes the
   // player's lines on the Analysis board. The book is always on: its table starts on "Book" at each visit, and the
-  // live engine waits at a book position while the table shows the book, because the book's searches are deeper.
-  // "Candidates" starts it. Outside the book it searches, as on the Analysis board. At a book position the board shows
-  // the book's area map and win chance. The area map is on at each visit.
+  // live engine does not search a book position on screen while the table shows the book, because the book's searches
+  // are deeper. "Candidates" starts that search. The threat and a move asked to evaluate are searched there all the
+  // same. Outside the book the engine searches, as on the Analysis board. At a book position the board shows the book's
+  // area map and win chance. The area map is on at each visit.
   //
   // The move list holds the book's tree (book/tree.ts): the main line, and under each move the other book moves at the
   // position after it, folded. A fold opens for this visit only: the page adds each of its moves' lines to the board,
@@ -90,11 +91,11 @@
     },
   };
   const place = $derived((view?.bookPlace() ?? null) as OpeningsPlace | null);
-  // The engine waits while the table shows the book at a book position (design 32, item 5). It searches where the
-  // position's part of the book did not load: the boards work while the book fails (item 11).
+  // The search of the position on screen waits while the table shows the book at a book position (design 32, item 5).
+  // It runs where the position's part of the book did not load: the boards work while the book fails (item 11).
   const waits = $derived(!!place?.showsBook && place.at.state !== "failed");
-  const session = new EngineSession({ settings: () => (waits ? { ...engine, on: false } : engine), game: () => game,
-                                      position: () => current, tracker: { track, engineError, networkName },
+  const session = new EngineSession({ settings: () => engine, game: () => game,
+                                      position: () => current, holds: () => waits, tracker: { track, engineError, networkName },
                                       // The network in use, put back when the one chosen does not load
                                       choice: () => {
                                         const held = engine.network;
@@ -123,7 +124,7 @@
   }
   const known = (p: string[]) => !!game?.positionAt(p); // a position of the board's tree
   // The book's values at each position that it holds, which the board shows ahead of a search's (GameAnalysis
-  // `viewValues`): its area map and its win chance, also while the engine waits. They give no label.
+  // `viewValues`): its area map and its win chance, also while its search waits. They give no label.
   const maps = new Map<string, number[]>();
   function bookValues(path: string[]) {
     const q = bookAt(path);
@@ -334,8 +335,8 @@
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}
-  <!-- The engine header's note says why the engine waits, only while its switch is on: with the switch off, the header
-       says what it says on the Analysis board. -->
+  <!-- The engine header's note says why the position's search waits, only while the engine's switch is on: with the
+       switch off, the header says what it says on the Analysis board. -->
   <ReviewView bind:this={view} view={openingsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={play} reviewVisits={budget} labelVisits={LABEL_VISITS} {engine} {fold} engineNote={waits && engine.on ? WAITS : null}
               onengine={(change: Partial<EngineSettings>) => { trackSettingChange(change, engine, false); Object.assign(engine, change); }}
