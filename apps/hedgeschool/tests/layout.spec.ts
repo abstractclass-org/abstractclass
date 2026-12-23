@@ -239,11 +239,12 @@ const bothCards = (cards: Locator): OwnRules => async () => {
 
 /** The engine header's state at each size, as a page's own rule: its line (`line`, from headerLine) has the words
  *  while the network loads (`loads`), and only then. A line that the page hides or removes is a problem at that size:
- *  the rule does not wait for it. It reads the line in one call with no time limit of its own: a loaded machine can hold
- *  the browser and the test still for seconds. */
+ *  the rule does not wait for it. A second line is a problem too. It reads the line in one call with no time limit of
+ *  its own: a loaded machine can hold the browser and the test still for seconds. */
 const headerSays = (line: Locator, loads: boolean): OwnRules => async () => {
-  const [text] = await line.allTextContents();
+  const [text, ...more] = await line.allTextContents();
   if (text === undefined) return ["the engine header's line is hidden or gone"];
+  if (more.length) return [`the page shows ${1 + more.length} lines of the engine header`];
   if (text.includes(NETWORK_WORDS) === loads) return [];
   return [loads ? "the engine header does not say that the network loads"
     : "the engine header still says that the network loads"];
