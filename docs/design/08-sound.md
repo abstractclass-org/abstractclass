@@ -121,7 +121,8 @@ How the sound was chosen (decisions/product.md, "Move sounds, and progress bars 
 
 - The site ships four small sound files (`static/sounds/button/` and `static/sounds/pencil/`, `edge.mp3` and
   `cut.mp3` in each, about 11 KB), and downloads the chosen set's when sound is on. A browser without Web Audio stays
-  silent. Cyanotype ships the same files at the same paths (design 33, "The move sounds").
+  silent. A file that does not load leaves its move silent, and the next move requests it again. Cyanotype
+  ships the same files at the same paths (design 33, "The move sounds").
 - A set adds its two files to each site and a line in `MOVE_SOUNDS`, with each sound's speed.
 - Another game's site takes the sounds from `packages/site`, and its view says which of its moves have the cut's
   sound. The shared code calls it the removal's sound: the sound of a move that removes the other player's edges or

@@ -38,6 +38,7 @@ export const COMPUTED_PATHS = new Map([
   ["packages/practice/src/botWorker.ts", "the practice bot's libraries, by their URLs in the site's static/engine"],
   ["packages/practice/src/botFormsWorker.ts", "the practice bot's libraries, by their URLs in the site's static/engine"],
   ["packages/storage/src/persist.test.ts", "its own module again, with a query"],
+  ["packages/site/src/sound.test.ts", "its own module again, with a query"],
 ]);
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;

@@ -1,7 +1,8 @@
 // Move sounds (Hedge School's design 08), on every site: a move has one sound, and a move that removes the other
-// player's edges or cells has another, the removal's (Enclosure's edge that cuts, Blueprints' placement that captures),
-// from a set that the display settings choose. Each site serves the clips from its own static folder, at the paths
-// below: Cyanotype's are Hedge School's, byte for byte (its sound.test.ts).
+// player's edges or cells has another, the removal's (Enclosure's edge that cuts, Blueprints' placement that captures,
+// Tak's stack move that covers an opponent's piece), from a set that the display settings choose. Each site serves the
+// clips from its own static folder, at the paths below: Cyanotype's are Hedge School's, byte for byte (its
+// sound.test.ts).
 // - Button (the default), from Pixabay under the Pixabay Content License: "Button Press" by DRAGON-STUDIO (382713) for
 //   a move, "Select Button UI" by Emilianodleon (395763) for a removal.
 // - Pencil: two strokes from "Pencil_lines" by tmkappelt (freesound.org/s/85702, CC0), each without its first 60 ms
@@ -29,8 +30,9 @@ export const isMoveSound = (s: unknown): s is MoveSound => typeof s === "string"
 
 const KINDS = ["move", "removal"] as const;
 let ctx: AudioContext | null = null;
-const files: Partial<Record<MoveSound, Promise<ArrayBuffer>[]>> = {};
-const buffers: Partial<Record<MoveSound, Promise<AudioBuffer>[]>> = {};
+/** A clip's download, and its decoded sound from the first move on. */
+interface Load { file: Promise<ArrayBuffer>; sound?: Promise<AudioBuffer> }
+const loads = new Map<string, Load>(); // by the clip's address: under way, or done
 
 function audio(): AudioContext | null {
   try {
@@ -42,9 +44,40 @@ function audio(): AudioContext | null {
   }
 }
 
+async function download(url: string): Promise<ArrayBuffer> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.arrayBuffer();
+}
+
+/** A clip's load, started if there is none. One whose download or decoding fails is dropped, so that the next move
+ *  starts it again. */
+function load(url: string): Load {
+  let l = loads.get(url);
+  if (!l) {
+    l = { file: download(url) };
+    loads.set(url, l);
+    dropIfFails(url, l, l.file);
+  }
+  return l;
+}
+function dropIfFails(url: string, l: Load, part: Promise<unknown>) {
+  part.catch(() => { if (loads.get(url) === l) loads.delete(url); });
+}
+
 /** Fetches a set's two sounds ahead, so that the first move's sound is not late. Decoding waits for the first sound. */
 export function preload(set: MoveSound) {
-  files[set] ??= KINDS.map(kind => fetch(MOVE_SOUNDS[set][kind].url).then(r => r.arrayBuffer()));
+  for (const kind of KINDS) load(MOVE_SOUNDS[set][kind].url);
+}
+
+/** A clip's sound, decoded once. */
+function decoded(a: AudioContext, url: string): Promise<AudioBuffer> {
+  const l = load(url);
+  if (!l.sound) {
+    l.sound = l.file.then(data => a.decodeAudioData(data));
+    dropIfFails(url, l, l.sound);
+  }
+  return l.sound;
 }
 
 /** A move's sound at a volume from 0 to 1: the set's sound for a move, or for a move that removes the other player's
@@ -52,18 +85,17 @@ export function preload(set: MoveSound) {
 export async function playMove(volume: number, set: MoveSound, removal = false) {
   const a = audio();
   if (!a || volume <= 0) return;
-  preload(set);
-  const decoded = buffers[set] ??= files[set]!.map(f => f.then(data => a.decodeAudioData(data.slice(0))));
-  const kind = removal ? 1 : 0;
+  for (const kind of KINDS) void decoded(a, MOVE_SOUNDS[set][kind].url); // the other sound too, ready for its move
+  const clip = MOVE_SOUNDS[set][removal ? "removal" : "move"];
   try {
     const src = a.createBufferSource();
-    src.buffer = await decoded[kind];
-    src.playbackRate.value = MOVE_SOUNDS[set][KINDS[kind]].rate;
+    src.buffer = await decoded(a, clip.url);
+    src.playbackRate.value = clip.rate;
     const gain = a.createGain();
     gain.gain.value = volume;
     src.connect(gain).connect(a.destination);
     src.start();
   } catch {
-    // a sound that does not load stays silent
+    // this move is silent, and the next one tries the clip again (load)
   }
 }
