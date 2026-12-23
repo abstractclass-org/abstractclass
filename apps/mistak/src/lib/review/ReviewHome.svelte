@@ -70,6 +70,8 @@
   $effect(() => { if (chosen) untrack(() => void open()); });
   async function open() {
     manifestLoad = loadManifest();
+    // A failure shows where a file or an export needs the manifest. Here it is no error to report.
+    manifestLoad.then(m => (manifest = m), () => {});
     // A file chosen before the page's code ran: the prerendered page shows the input before Svelte attaches a handler.
     if (fileInput) loadInputFile(fileInput);
     [games, kept] = await Promise.all([listGames(), storageKept().then(Boolean)]); // the list with its line on storage
@@ -77,7 +79,6 @@
     read = true;
     setVisitor({ games_stored: range(games.length, GAME_RANGES) }); // how many games a visitor keeps
     if (games.length && !kept) void keepStorage().then(k => (kept = k));
-    manifest = await manifestLoad;
   }
 
   /** A confirmed delete (GameList): the game goes from the store, and its row at once. A "no" counts as a delete that

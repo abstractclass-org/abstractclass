@@ -105,12 +105,9 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   },
 }];
 
-/** The ways that the engine's manifest does not load, each with the answer to its request (null: no answer comes). */
-const NO_MANIFEST: [string, { status: number; body: string } | null][] = [
-  ["does not come", null],
-  ["answers 404", { status: 404, body: "<!doctype html>" }],
-  ["is not JSON", { status: 200, body: "<!doctype html>" }],
-];
+/** The ways that the engine's manifest does not load, each with the status of its answer (null: no answer comes). A
+ *  manifest that is not JSON fails to the page as one that does not come (packages/engine's client.test.ts). */
+const NO_MANIFEST: [string, number | null][] = [["does not come", null], ["answers 404", 404]];
 
 lookLikeAVisitor();
 
@@ -166,18 +163,24 @@ for (const site of SITES) {
 
     // The engine's manifest does not load, on each way in. The partner's case calls sendKept, kept and review below: a
     // case runs after they are there.
-    for (const [how, answer] of NO_MANIFEST) {
+    for (const [how, status] of NO_MANIFEST) {
       test.describe(`the engine's manifest ${how}`, () => {
         test.beforeEach(({ context }) => context.route("**/engine/manifest.json", route =>
-          (answer ? route.fulfill({ ...answer, contentType: "text/html" }) : route.abort("internetdisconnected"))));
+          (status ? route.fulfill({ status, contentType: "text/html", body: "<!doctype html>" })
+            : route.abort("internetdisconnected"))));
 
+        // The tab asks for the manifest as it opens: that failure alone is no error of the page, which the error report
+        // would count beside the load (PostHog's capture_unhandled_rejections).
         test("a review file counts as `engine`", async ({ page, baseURL }) => {
+          const errors: string[] = [];
+          page.on("pageerror", e => errors.push(String(e)));
           await page.goto(at("/review", baseURL));
           await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
                                        buffer: Buffer.from(site.file) });
           await expect(alert(page)).toHaveText(`${site.name} could not load this file: ${site.unstarted}`,
                                                { timeout: 60_000 });
           await expectFailed(page, "review_file", "engine");
+          expect(errors).toEqual([]);
         });
 
         // The tab asks for the manifest before it reads the file's board, which is an empty one here.
