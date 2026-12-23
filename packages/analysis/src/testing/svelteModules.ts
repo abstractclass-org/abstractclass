@@ -13,7 +13,7 @@ registerHooks({
     return next(specifier, /^svelte(\/|$)/.test(specifier) ? { ...context, conditions: ["browser", ...context.conditions] } : context);
   },
   load(url, context, next) {
-    if (!url.endsWith(".svelte.ts")) return next(url, context);
+    if (!/\.svelte\.ts(\?|$)/.test(url)) return next(url, context); // a tab's copy too (tabs.ts)
     const file = fileURLToPath(url);
     const js = ts.transpileModule(readFileSync(file, "utf8"), {
       fileName: file, compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },

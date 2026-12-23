@@ -256,3 +256,26 @@ test("a put that throws in the transaction is a fault that the memory holds, and
     assert.deepEqual(tabOnly(STORES.games, "t"), { why: "blocked", fault: true });
   } finally { database.transaction = transaction; console.error = shown; }
 });
+
+test("a record that belongs to another store's: written while that one is there, in the store or in the memory", async () => {
+  const add = (n: number) => dbUpdate<number[]>(STORES.branches, "o", v => [...(v ?? []), n], STORES.games);
+  const kept = () => db.rows(STORES.branches).get("o");
+  assert.equal(await add(1), null);
+  assert.equal(kept(), undefined); // no game
+  rowsOf().set("o", { a: 1 });
+  await add(2);
+  assert.deepEqual(kept(), [2]);
+  db.full();
+  assert.equal(await add(3), "full");
+  assert.deepEqual(await dbGet(STORES.branches, "o"), [2, 3]);
+  db.full(false);
+  rowsOf().delete("o"); // another tab deletes the game alone: the change that waited goes too
+  assert.equal(await add(4), null);
+  assert.deepEqual([kept(), tabOnly(STORES.branches, "o"), tabChange(STORES.branches, "o")], [[2], null, null]);
+  db.full();
+  await dbKeep(STORES.games, "o", { a: 1 }); // the memory alone has the game
+  db.full(false);
+  await add(5);
+  assert.deepEqual(kept(), [2, 5]);
+  for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "o");
+});

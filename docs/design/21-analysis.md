@@ -129,6 +129,11 @@ engine does by itself.
      kept main line. So a new load of the page brings the analysis back whole, with the new moves. The board stays open
      because a module that fails at one kept line each time would else lock the player out of the board and its New
      menu. A new board, a link, a record or a file that the player opens replaces the kept board whole, as always.
+   - **Two tabs with the board open** keep the changes of both ([design 07](07-lines-and-variations.md), item 7). A link,
+     a record, a file or New in one tab replaces the kept board whole. A move in the other tab then joins the new board,
+     with the moves before it, when the two boards have the same start and komi. The rest of the old board does not come
+     back. A new board of another start or komi has no place for the move. The other tab's page then asks "Replace your
+     analysis?", as below. A network chosen for the board in one tab stays through a move in the other.
    - **A deletion, a promotion, "Make main line" and "Evaluate quality" of a kept move** show on the screen in that
      visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
      take moves away that the player does not see. The panel's line tells the player to load the page again, and the
@@ -145,8 +150,8 @@ engine does by itself.
      analysis?", as for a link. "Replace it" keeps the new board in place of the kept one. "Keep mine" loads the page
      again, which opens the kept board. A link, a record or a file asks first, as it does over a kept board with moves,
      and "Keep mine" loads the page again there too.
-     The Openings page has one start and no komi, so its two boards always join, and it asks nothing. It does not write
-     its board when it opens after such a failure.
+     The Openings page has one start and no komi, so its two boards always join, and it asks nothing. It never
+     writes its whole board when it opens, because another tab can have changed the kept one.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
      The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in

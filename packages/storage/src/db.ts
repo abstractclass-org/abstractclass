@@ -329,14 +329,18 @@ export const dbPut = async (store: string, key: string, value: unknown) => (awai
  *  one moment, of two tabs too, both stay. The changes that the tab's memory holds of the record go before it. `change`
  *  can run more than once, and changes nothing in place. Answers as dbKeep: null when the browser kept the record, also
  *  when nothing changed. After a refusal or a fault the tab's memory holds the change (tabOnly), where it gives a
- *  value. */
-export async function dbUpdate<T>(store: string, key: string, change: (value: T | undefined) => T | undefined): Promise<StoreFailure | null> {
+ *  value. `owner`: the store whose record of the same key this one belongs to (a game, for its variations). The same
+ *  transaction reads it: where it is gone, nothing is written, and the memory's changes go too. */
+export async function dbUpdate<T>(store: string, key: string, change: (value: T | undefined) => T | undefined,
+                                  owner?: string): Promise<StoreFailure | null> {
   const own = change as Change;
-  let sent: Change[] = [];
+  let sent: Change[] = [], gone = false;
   let thrown = null as { error: unknown } | null; // the change's own error, which is the caller's
   const outcome = await attempt(store, "readwrite", (s, tx, fail) => {
-    const get = s.get(key);
+    const owned = owner ? tx.objectStore(owner).get(key) : null, get = s.get(key); // the answers come in this order
     get.onsuccess = () => {
+      gone = !!owned && present(tab.get(owner!)?.get(key), owned.result) === undefined;
+      if (gone) return;
       const row = tab.get(store)?.get(key);
       sent = row?.changes ?? [];
       let next: unknown;
@@ -356,8 +360,12 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
       }
     };
     return () => null;
-  });
+  }, owner ? [owner] : []);
   if (thrown) throw thrown.error;
+  if (gone || (owner && "atOpen" in outcome && outcome.atOpen && !tab.get(owner)?.has(key))) {
+    forget(store, [key]);
+    return null;
+  }
   if ("value" in outcome) {
     // A change that came to the memory after this transaction read it stays there
     const row = tab.get(store)?.get(key), left = row?.changes.filter(c => !sent.includes(c));

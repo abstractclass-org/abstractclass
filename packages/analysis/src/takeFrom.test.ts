@@ -178,7 +178,7 @@ test("the new review's engine fails at a kept line: the changes of the old board
   await g.takeFrom(old);
   assert.deepEqual(shown(g), ["a n", "a x", "a y"]); // the old board had read it
   await g.addLine(["a", "m"]);
-  assert.deepEqual(await stored(), [["a x", 0], ["a y", -1], ["a n", 1], ["a m", 2]]);
+  assert.deepEqual(await stored(), [["a x", 0], ["a y", -1], ["a n", 2], ["a m", 3]]);
 });
 
 test("a kept line that the new review's engine failed to read is missing there, until the old board gives or deletes it", async () => {

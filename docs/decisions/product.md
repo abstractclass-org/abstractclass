@@ -15653,3 +15653,34 @@ variations, and the next change wrote the shorter tree over the kept one. The ru
   newer one.
 - **Tests:** `keptLoad.test.ts`, on a review and on a board: one failure, two failures, a failure at the change too, a
   kept board of another komi, one with no moves, and no kept board. No browser ran.
+
+### A change of a kept tree carries the change, not the tree (2026-12-24)
+
+abscls-f1r3g. Two tabs with one review or one board open each wrote their whole tree, so the last write took the other
+tab's moves away. The rules are in [design 07](../design/07-lines-and-variations.md), item 7, and
+[design 21](../design/21-analysis.md), item 6.
+
+- **The write carries the change** (`TreeChange` in `packages/analysis/src/kept.ts`), and `dbUpdate` makes it to the
+  tree that the store holds then. The other way was a tab that remembers the tree that it had read, and compares three
+  trees at each write. It would have to find out from the difference what the player did. It cannot tell a promotion
+  from the order of another tab's new move. A carried change also fits a refused write: the tab's memory makes it
+  again on the store's present tree.
+- **A deletion names the moves that its tab had.** A move that another tab added after them stays, with the moves
+  before it: nobody deleted that move. The cost is that a deleted line can stay in part. The player can delete it
+  again.
+- **A change adds only what it touches.** A promotion or an evaluation of a line that another tab deleted changes
+  nothing in the store. New moves after such a line bring back the moves before them, because a move without its start
+  has no place.
+- **Two main lines:** the later choice stands, and the other's moves are a variation. No move is lost.
+- **The game's check is in the write's transaction** (`dbUpdate`, `owner`). Before, a game deleted between the check and
+  the write got its variations back. A change that waits in the tab's memory goes with a deleted game too.
+- **Openings wrote its whole board at each opening,** after a load in which another tab can change it. It now writes
+  its changes only.
+- **After a failure of the engine,** the promotion of a move that the player added in that visit now reaches the store.
+  Before, the move stayed after all the kept ones.
+- **A review's mark that the browser refused** gives way to a newer one since abscls-hggyu. Nothing changed for it here.
+- **Not changed:** the stored shape, and what a tab shows before it loads again.
+- **Tests:** `twoTrees.test.ts` opens two analyses with their own modules on one store. All 23 of its first cases failed
+  on the old code. A temporary test made random changes. In one tab, 300 runs of 12 steps: a new load gave the tree on
+  the screen after each step. In two tabs, 400 runs of 14 changes: no added move was lost, and a deleted move came back
+  only with a move after it. No browser ran.

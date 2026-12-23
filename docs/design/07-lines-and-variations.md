@@ -132,9 +132,22 @@ cut edges that are on the board, so a line drawn over the board can show edges t
    error. The browser keeps the others as they were, with the player's new moves after them. What a deletion does in
    that visit, and the way out when the engine fails there at each visit, are in [design 21](21-analysis.md), item 6.
    - **The review and the board show once the variations have loaded,** so the player changes no tree that is still
-     incomplete. The analysis does not rely on that. A change during the load would lose none of the variations: the
-     browser then keeps the changed variations and the ones still to come, at once. A board's main line stays the kept
-     one. The load itself writes nothing.
+     incomplete. The analysis does not rely on that. A change during the load would lose none of the variations: its
+     write carries the change alone. A board's main line stays the kept one. The load itself writes nothing.
+   - **Two tabs with one review or one board open lose none of each other's changes**
+     (`packages/analysis/src/kept.ts`, `TreeChange`). A write carries what the player changed: a line added, a
+     deletion, a promotion, a move evaluated, a main line. One transaction reads the tree that the browser holds then,
+     makes the change to it and writes it. A tab shows the other tab's changes when it loads again.
+     - A line that both tabs add is there once. A new variation comes after all the others, also the other tab's.
+     - A line that one tab deleted does not come back through a change of another line in the other tab.
+     - When one tab deletes a line and the other goes on from it, the new moves stay, with the moves before them. This
+       holds in either order. A deletion takes only the moves that its own tab had.
+     - Of two promotions, the later one comes first.
+     - A game deleted in one tab keeps no variations through the other tab. The same transaction looks for the game.
+     - A board has one main line, so the later choice of a main line stands. The moves of the other main line stay as
+       a variation. When a deletion takes a move of the main line, the kept main line ends before it. The board carries
+       it on along the first variation there when it opens.
+     - [Design 21](21-analysis.md), item 6, says what happens when one tab opens another board.
    - **A browser that fails to read the variations takes none of them away** (`packages/analysis/src/kept.ts`,
      `readKept`). The site reads a second time after a failure. When that fails too, the review opens without the
      variations. A change then reads them again before it writes. The browser keeps the variations as they were, with

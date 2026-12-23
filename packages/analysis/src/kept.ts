@@ -5,7 +5,7 @@ import { STORES, dbRead, dbUpdate } from "@abstractclass/storage/db.ts";
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { keyMoves } from "./cache.ts";
-import { pathKey, prefixKeys } from "./tree.ts";
+import { branchLine, isWithin, parentKey, pathKey, prefixKeys } from "./tree.ts";
 
 /** A game's variations as kept in the browser (analysis.svelte.ts): each node's path key (its moves, as the review's
  *  tree names them), its order, and 1 when its move was evaluated. Version 1 kept the lines. */
@@ -87,6 +87,116 @@ export function mergeBranches(kept: KeptBranches | null, added: KeptBranches | n
 /** Adds variations to the ones kept for the game `id` (mergeBranches), in one transaction of the store (dbUpdate). */
 export const addBranches = (id: string, added: KeptBranches) =>
   dbUpdate<KeptBranches>(STORES.branches, id, kept => mergeBranches(kept ?? null, added) ?? undefined);
+
+/** What a player changed in a kept tree. A write carries it, and makes it to the tree that the store has then (treeAfter,
+ *  boardAfter), so that the changes of two tabs both stay. A node is named by its path key. */
+export interface TreeChange {
+  /** The nodes of a line that the player added. The ones before the new moves are there too: they come back with the new
+   *  moves where another tab deleted them. A node that the store has stays as it is. */
+  add?: KeptNode[];
+  /** The nodes that a deletion took off the screen. A node after them that this tab never had stays, with the ones before
+   *  it: another tab's player went on from there, and nobody deleted that move. */
+  deleted?: string[];
+  /** The nodes that the rules refuse: each goes with every node after it. */
+  refused?: string[];
+  /** The node that becomes the first of its parent's variations. */
+  first?: string;
+  /** The nodes evaluated on request. */
+  judged?: string[];
+  /** The board's new main line. */
+  main?: string[];
+  /** The board's own network, or null for none. */
+  network?: string | null;
+}
+
+/** `nodes`, with each variation node that a line needs and that they lack: version 1 kept a line's end alone, and a node
+ *  before it takes the order of its first line. `main`: the game's own moves, which are no nodes (a board has none). */
+export function wholeLines(nodes: KeptNode[], main: string[]): KeptNode[] {
+  const all = [...nodes], have = new Set(nodes.map(n => n[0]));
+  for (const [key, order] of nodes)
+    for (const k of branchLine(key.split(" "), main).keys) if (!have.has(k)) { have.add(k); all.push([k, order]); }
+  return all;
+}
+
+type Nodes = Map<string, KeptNode>;
+const nodesOf = (kept: KeptBranches | null | undefined, main: string[]): Nodes =>
+  new Map(wholeLines(branchNodes(kept ?? null), main).map(n => [n[0], n]));
+const reorder = (nodes: Nodes, key: string, order: number) => nodes.set(key, keptNode(key, order, nodes.get(key)![2]));
+
+/** Makes the change `c` to `nodes`, but for the board's main line and network. */
+function change(nodes: Nodes, c: TreeChange) {
+  if (c.deleted?.length) {
+    const seen = new Set(c.deleted), stays = new Set<string>();
+    for (const key of nodes.keys()) if (!seen.has(key)) for (const k of prefixKeys(key.split(" "))) stays.add(k);
+    for (const key of seen) if (!stays.has(key)) nodes.delete(key);
+  }
+  for (const from of c.refused ?? []) for (const key of [...nodes.keys()]) if (isWithin(key, from)) nodes.delete(key);
+  if (c.add?.length) {
+    let next = Math.max(-1, ...[...nodes.values()].map(n => n[1])) + 1; // after every node, also another tab's
+    for (const [key, order, mark] of c.add) {
+      if (nodes.has(key)) continue;
+      nodes.set(key, keptNode(key, Math.max(next, order), mark));
+      next = Math.max(next, order) + 1;
+    }
+  }
+  if (c.first && nodes.has(c.first)) {
+    const others = [...nodes.values()].filter(([k]) => k !== c.first && parentKey(k) === parentKey(c.first!)).map(n => n[1]);
+    const least = Math.min(...others);
+    if (nodes.get(c.first)![1] >= least) reorder(nodes, c.first, least - 1);
+  }
+  for (const key of c.judged ?? []) if (nodes.has(key)) nodes.set(key, keptNode(key, nodes.get(key)![1], 1));
+}
+
+/** A game's kept variations after the changes `changes`, in their order. `game`: the game's own moves. Undefined where
+ *  there was no tree and there is none after them. */
+export function treeAfter(kept: KeptBranches | undefined, changes: TreeChange[], game: string[]): KeptBranches | undefined {
+  const nodes = nodesOf(kept, game);
+  for (const c of changes) change(nodes, c);
+  return kept || nodes.size ? { version: 2, nodes: [...nodes.values()] } : undefined;
+}
+
+/** Whether a board of `start` and `komi` can take the moves of the kept board, and the kept board its moves: the two are
+ *  of one start and one komi, or the kept one has no moves. */
+export const boardsJoin = (kept: KeptBoard | null | undefined, { start, komi }: Pick<KeptBoard, "start" | "komi">): boolean =>
+  !kept?.nodes.length || ((kept.start ?? null) === (start ?? null) && (kept.komi ?? 0) === (komi ?? 0));
+
+/** `main` up to its first move that `nodes` lack. */
+function cut(main: string[], nodes: Nodes): string[] {
+  const at = prefixKeys(main).slice(1).findIndex(k => !nodes.has(k));
+  return at < 0 ? main : main.slice(0, at);
+}
+/** Puts each move of the main line `main` before its siblings, as the board's tree has them (analysis.svelte.ts,
+ *  treeNodes). A move that leaves the main line is so the first variation there. */
+function mainFirst(nodes: Nodes, main: string[]) {
+  const keys = new Set(prefixKeys(main).slice(1)), least = new Map<string, number>(); // by the parent, 0 or lower
+  for (const [key, order] of nodes.values())
+    if (!keys.has(key)) least.set(parentKey(key), Math.min(least.get(parentKey(key)) ?? 0, order));
+  for (const key of keys) reorder(nodes, key, (least.get(parentKey(key)) ?? 0) - 1);
+}
+
+/** The kept board after the changes `changes`, in their order. `own`: the start, the komi and the network of the board on
+ *  the screen, which joins the kept one (boardsJoin). A board has one main line: the one that a player made last. The
+ *  moves of the other stay as a variation. Where a main line's move is gone, the main line ends before it, and the board
+ *  carries it on as it opens. */
+export function boardAfter(kept: KeptBoard | undefined, changes: TreeChange[],
+                           own: Pick<KeptBoard, "start" | "komi" | "network">): KeptBoard {
+  let main = kept?.main ?? [], network = kept ? kept.network : own.network;
+  const nodes = nodesOf(kept, []); // the main line's moves are nodes too
+  for (const c of changes) {
+    change(nodes, c);
+    main = cut(main, nodes);
+    if (c.network !== undefined) network = c.network ?? undefined;
+    if (!c.main) continue;
+    const next = cut(c.main, nodes);
+    // Another tab deleted the rest of the line: what is left of it does not make the main line shorter
+    if (next.length < c.main.length && next.every((m, i) => m === main[i])) continue;
+    mainFirst(nodes, main);
+    main = next;
+  }
+  mainFirst(nodes, main);
+  return { version: 2, nodes: [...nodes.values()], main: [...main], ...(own.start ? { start: own.start } : {}),
+           ...(own.komi ? { komi: own.komi } : {}), ...(network ? { network } : {}) };
+}
 
 /** The tree kept under `id`, or null, and whether the browser failed to read it (`unread`, db.ts's dbRead): a second
  *  read follows a failed one. A caller that then writes the tree reads it again first (analysis.svelte.ts, readAgain),

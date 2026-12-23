@@ -182,7 +182,7 @@ test("a worker that ends as the kept board loads: each later line fails at once,
   assert.deepEqual(game.keptBoard().nodes, lines);
 });
 
-test("two tabs with the kept board: a tab whose engine failed writes over the other's moves no more than one that did not", async () => {
+test("two tabs with the kept board: each tab's moves stay, also where one tab's engine failed", async () => {
   const after = async (engine?: Engine) => {
     await dbPut(STORES.branches, BOARD_ID, BOARD);
     const [tab, other] = [await openBoard(engine), await openBoard()];
@@ -193,8 +193,8 @@ test("two tabs with the kept board: a tab whose engine failed writes over the ot
     return [both, (await stored())!].map(b => [keysOf(b.nodes), b.main]);
   };
   const failed = await after({ traps: ["a b"] });
-  assert.deepEqual(failed, await after()); // the last write is the board, as the tab that wrote it has it
-  assert.deepEqual(failed, [[[...KEPT, "f"].sort(), BOARD.main], [[...KEPT, "e", "g"].sort(), BOARD.main]]);
+  assert.deepEqual(failed, await after());
+  assert.deepEqual(failed, [[[...KEPT, "e", "f"].sort(), BOARD.main], [[...KEPT, "e", "f", "g"].sort(), BOARD.main]]);
 });
 
 test("a link's board that the engine failed to read is kept whole, and nothing of the board that it replaces", async () => {
@@ -250,7 +250,8 @@ for (const [where, engine] of [["at the first call", { traps: ["a x y"] }], ["in
     assert.deepEqual(await variations(), [["a x", 0], ["a x y", 0], ["b", 1], ["a z", 2]]);
     await game.promote(["a", "z"]);
     await game.judge(["a", "z"]);
-    assert.deepEqual(await variations(), [...VARIATIONS.nodes, ["a z", 2, 1]]);
+    // The kept ones as they were. The new move goes before "a x" where that is on the screen
+    assert.deepEqual(await variations(), [...VARIATIONS.nodes, ["a z", "a x" in game.branches ? -1 : 2, 1]]);
     await game.deleteFrom(["a", "z"]);
     assert.deepEqual(await variations(), VARIATIONS.nodes);
     const again = await openReview();
@@ -368,11 +369,11 @@ test("a move played as soon as the review shows is kept beside the kept lines", 
   assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
 });
 
-test("a load alone writes nothing over another tab's moves; a change writes this tab's tree, as after the load", async () => {
+test("another tab's moves stay through a load, and through a change during it", async () => {
   const other = async () => { await dbPut(STORES.branches, "g", { version: 2, nodes: [...LINES, ["a o", 2]] }); };
   assert.deepEqual(marks((await changed(false, other)).seen[1].nodes), [...marks(LINES), "a o"].sort());
   const { seen } = await changed(false, async g => { await other(); await g.addLine(["a", "n"]); });
-  assert.deepEqual(marks(seen[1].nodes), [...marks(LINES), "a n"].sort());
+  assert.deepEqual(marks(seen[1].nodes), [...marks(LINES), "a n", "a o"].sort());
 });
 
 test("a store that is full refuses a change during the load: the tab holds the whole tree, and the store its older one", async () => {
@@ -444,13 +445,15 @@ test("variations that the browser still does not read at a change: it writes not
   assert.deepEqual(marks(await variations()), [...marks(LINES), "a m", "a n", "a o"].sort());
 });
 
-test("a read of the game that fails at a change does not count as a deleted game: the change is kept", async () => {
+test("a write that fails at a change does not count as a deleted game: the next change keeps both", async () => {
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
   const game = await openReview();
-  db.fail(1, "readonly", STORES.games);
+  const left = db.fail(1, "readwrite", STORES.branches); // the transaction that reads the game too
   await game.addLine(["a", "n"]);
-  assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
+  assert.equal(left(), 0);
+  await game.addLine(["a", "m"]);
+  assert.deepEqual(marks((db.rows(STORES.branches).get("g") as { nodes: KeptNode[] }).nodes), [...marks(LINES), "a m", "a n"].sort());
 });
 
 /** A new board that opens in place of a kept board that the browser did not read. */

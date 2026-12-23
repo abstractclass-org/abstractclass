@@ -16,6 +16,9 @@ export function prefixKeys(names: string[]): string[] {
   return keys;
 }
 
+/** Whether the path key `key` is the node `from`, or a position after it. */
+export const isWithin = (key: string, from: string) => `${key} `.startsWith(`${from} `);
+
 /** How many moves the path shares with the game's from the start. */
 export function sharedLength(path: string[], main: string[]): number {
   let k = 0;
