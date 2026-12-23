@@ -15445,3 +15445,20 @@ for a page that shows its tree earlier.
   number still waits. Design 25 now says what happens to the waiting games.
 - **Checked:** both cases fail when `deletePractice` forgets the number at a refusal, and when it leaves the games in
   the queue.
+
+### Mistak's tests hold the engine's network (2026-12-24)
+
+- **The gap** (abscls-fmdad): Mistak shows the engine header of the two other sites, but no test of its held the
+  network, so its cases saw "Loading the engine's network…" only by chance.
+- **The pages with the header** are the two that draw `ReviewView.svelte`: `/review` with a game, and `/analysis`.
+  "layout of Mistak's review" and "layout of Mistak's Analysis board" now sweep every size while the network's file is
+  held, and again once it has loaded. They keep the checks that they had.
+- **The loading test** is one body in `tests/network-loading.spec.ts` for Cyanotype and Mistak, with each site's own
+  review, addresses and count of searches. `holdNetworks` matches Mistak's file (`model-float16.bin`) as it is.
+- **No held sweep** for the rest. A review snapshot has the header but never waits for the network. The gauge's case
+  and the threat on the Analysis board show the same line. The board editor and the import page load the rules alone.
+  Practice has its own frame, with no such line.
+- **Time,** on Windows with 2 threads: the review's case went from 1.6 to 3.0 minutes, the Analysis board's from 38 to
+  78 seconds, so about 2 minutes more together. The loading test takes 2 seconds. The limit of a case is 10 minutes.
+- **Checked** with temporary faults. A loading line at least 40rem wide under 500 pixels fails both layout cases, in the
+  held sweep only. With the words taken away, and with a hold that matches no file, all three cases fail.

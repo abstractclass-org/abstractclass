@@ -18,10 +18,11 @@
 // page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
-// page leads. One sweeps Mistak's review twice, the second time with its Analysis tab, one its Analysis board, and one
-// its board editor with a position that no game reaches. One sweeps Mistak's threat, on a review snapshot and on the
-// Analysis board. Three check the site's menu open on a narrow
-// window, on each site. Three check the Support Us dialog, on each site, in a wide window and on a phone. Six check the header's "Early Access" link, on each site in each
+// page leads. One sweeps Mistak's review while the engine's network loads, once it has loaded, and with its Analysis
+// tab. One sweeps its Analysis board in the same two states of the network, and one its board editor with a position
+// that no game reaches. One sweeps Mistak's threat, on a review snapshot and on the Analysis board. Three check the
+// site's menu open on a narrow window, on each site. Three check the Support Us dialog, on each site, in a wide window
+// and on a phone. Six check the header's "Early Access" link, on each site in each
 // theme. Two check Cyanotype's Practice (CYANOTYPE_BASE_URL): its page, and a game in progress when the site has its
 // practice bot. Two check Mistak's in the same way, its game with a piece chosen in the reserve. Five check that a
 // practice game's one column (on each site) and a review's (on Hedge School and Cyanotype) agree with themselves between
@@ -465,10 +466,14 @@ test("Mistak's import page takes a game out of its address into its review, and 
 // phone and in the narrow panel of a wide window. It has no result, so the line on playtak's moves is under them. In
 // one column, the sweep goes again with the panel's Analysis tab open. The Analysis board: the empty 5x5 board, the
 // engine off. Each sweep checks the header's row, with its Review and Analysis tabs.
+// The engine header has two states (design 06, item 7), as in the case "layout of /openings". So the review's case and
+// the Analysis board's sweep every size while the network's file is held and the header says that the network loads,
+// then again once the network has loaded.
 const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
 test("layout of Mistak's review", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  const release = await holdNetworks(page);
   await page.goto(new URL("/review", MISTAK).href);
   const stored = JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
   const numbered = { ...stored, record: stored.record.replace("\n\n", '\n[PlayTakID "123"]\n\n') };
@@ -477,6 +482,11 @@ test("layout of Mistak's review", async ({ page }) => {
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   // The flat bar, the only element with this title here: the gauge, which shares it, shows with its own display setting
   await expect(page.locator('div[title^="Win chance"]')).toHaveAttribute("title", / · Draw \d/);
+  const line = await headerLine(page);
+  await expect(line).toContainText(NETWORK_WORDS);
+  const reports = [await sweep(page, "Mistak's review, while the network loads", headerSays(line, true))];
+  release();
+  await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
   const links = ["View this game on playtak.com", "Open in PTN Ninja"].map(name => page.getByRole("link", { name }));
   for (const [width, lines] of [[360, 2], [700, 1], [1400, 2]]) {
     await page.setViewportSize({ width, height: 800 });
@@ -489,7 +499,7 @@ test("layout of Mistak's review", async ({ page }) => {
       return `${new Set(boxes.map(b => Math.round(b.y))).size} lines${whole ? "" : `, not whole: ${JSON.stringify(boxes)}`}`;
     }, `the two links at ${width} px`).toBe(`${lines} lines`);
   }
-  const reports = [await sweep(page, "Mistak's review")];
+  reports.push(await sweep(page, "Mistak's review", headerSays(line, false)));
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("tab", { name: "Analysis", exact: true }).click();
   await expect(page.locator("table").filter({ hasText: "Visits" }).first()).toBeVisible();
@@ -554,9 +564,16 @@ test("layout of Mistak's review with the gauge, at the game's start and end", as
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  const release = await holdNetworks(page);
   await page.goto(new URL("/analysis", MISTAK).href);
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
-  expect(await sweep(page, "Mistak's Analysis board")).toBe("");
+  const line = await headerLine(page);
+  await expect(line).toContainText(NETWORK_WORDS);
+  const reports = [await sweep(page, "Mistak's Analysis board, while the network loads", headerSays(line, true))];
+  release();
+  await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
+  reports.push(await sweep(page, "Mistak's Analysis board", headerSays(line, false)));
+  expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 // Mistak's board editor (its design 34, "The board editor"), the engine's rules in its own worker: a 6x6 position made by
 // hand, with tall stacks, a wall and capstones, that no game reaches. The panel lists the engine's two long reasons,
