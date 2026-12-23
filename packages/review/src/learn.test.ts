@@ -421,6 +421,8 @@ test("each way that the mode ends after a try sends learn_end, once: with a verd
   const ways: Record<string, (p: InstanceType<typeof LearnTestPage>) => void> = {
     "its button": p => p.mode.close(),
     "a change of Review by": p => { p.settings = "edge both lite 512"; },
+    "another analysis (Review again)": p => { p.another(); },
+    "another analysis with another setting": p => { p.settings = "edge both lite 512"; p.another(); },
     "the same side again": p => p.mode.open(0),
     "the other side": p => p.mode.open(1),
     "the page goes": p => p.mode.ends(),

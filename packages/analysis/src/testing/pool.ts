@@ -1,5 +1,7 @@
-// An engine pool for the analysis's tests, whose searches end when the test says, and the waits for its promises.
-import type { AnalysisQuery, AnalysisReply } from "@abstractclass/engine/protocol.ts";
+// The engine pools for the analysis's tests: one whose searches end when the test says, and one of the rules alone, which
+// can fail. And the waits for their promises.
+import { EngineError } from "@abstractclass/engine/channel.ts";
+import type { AnalysisQuery, AnalysisReply, PositionQuery } from "@abstractclass/engine/protocol.ts";
 import { Cancelled, type EnginePool, type Work } from "@abstractclass/engine/pool.ts";
 import { reply, wordFields, wordRules } from "./game.ts";
 import type { Player } from "../game.ts";
@@ -65,6 +67,22 @@ export function fakePool(engines = Infinity) {
   };
   return { pool: pool as unknown as EnginePool, searches, cpu };
 }
+
+/** A pool whose rules trap on each line of `traps` (a trap of the module: a plain error) and refuse each of `refuses`.
+ *  `reached` hears each line, and the rules wait for what it answers. */
+export const rulesPool = ({ traps = [], refuses = [], reached }:
+                          { traps?: string[]; refuses?: string[]; reached?: (line: string) => Promise<void> | void } = {}) => ({
+  halt() {}, cancel() {},
+  rules: {
+    describeGame: async (q: PositionQuery) => {
+      const line = q.moves.join(" ");
+      await reached?.(line);
+      if (traps.includes(line)) throw new Error("RuntimeError: unreachable");
+      if (refuses.includes(line)) throw new EngineError({ id: "1", error: "illegal move", field: "moves" });
+      return wordRules.describeGame(q);
+    },
+  },
+}) as unknown as EnginePool;
 
 /** Lets the promises in flight settle: the reads of the store, and the writes that it does not hold. */
 export const settle = () => new Promise(resolve => setImmediate(resolve));

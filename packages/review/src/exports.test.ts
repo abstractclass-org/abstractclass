@@ -75,7 +75,7 @@ test("an export that failed: the engine's line for its failure, the player's own
   assert.deepEqual(exportFailure(trap), { line: EXPORT_FAILED, report: true });
 });
 
-test("an open page's record: the variations on the screen, or the engine's line where it failed to read one", async () => {
+test("an open page's record: the variations on the screen, or a line where the engine or the browser failed to give one", async () => {
   const branches = { "a x": 1 }, readFailure = new EngineFailed("error", new Error("RuntimeError: unreachable"));
   assert.equal(wholeBranches({ branches, readFailure: null }), branches);
   const lineOf = (engine?: string) => deliverBoardExport("record_copy", { ...BOARD, annotated: () => String(wholeBranches({ branches, readFailure }, engine)) })
@@ -83,6 +83,11 @@ test("an open page's record: the variations on the screen, or the engine's line 
   copied.length = 0;
   assert.deepEqual(await lineOf(), { line: "The engine has an error. Load the page again.", report: true });
   assert.deepEqual(await lineOf("StampDuty"), { line: "StampDuty has an error. Load the page again.", report: true });
+  const unread = { branches, readFailure: new Error("the browser did not give the kept variations") }; // no engine's failure
+  assert.throws(() => wholeBranches(unread, "StampDuty"), e => {
+    assert.deepEqual(exportFailure(e), { line: EXPORT_FAILED, report: true });
+    return true;
+  });
   assert.deepEqual(copied, []);
 });
 

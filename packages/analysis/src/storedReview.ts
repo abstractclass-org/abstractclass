@@ -70,7 +70,8 @@ export async function annotatedFromStore<G extends GameTypes>(stored: ReviewFrom
     await pool.start(manifest, network).catch(e => { throw new EngineFailed("unstarted", e); });
     const game = new GameAnalysis(stored.game, pool, stored.moves, stored.id, stored.start, { komi: stored.komi });
     const problem = await stored.open(game, visits, pool.search!, model.sha256);
-    // Before `problem`: the engine can fail at the game, or at a variation while the game opens
+    // Before `problem`: the engine can fail at the game, or at a variation while the game opens, and the browser can fail
+    // to give the variations
     if (game.readFailure) throw game.readFailure;
     if (problem !== null) throw new Error(problem);
     const data = game.data(players);

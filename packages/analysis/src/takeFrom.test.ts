@@ -3,57 +3,52 @@
 // its start, while the board stays and takes the player's changes. Each change made meanwhile is in the new analysis, and
 // stays in the store at its next change: a move, a deletion, a promotion, a move evaluated, and a line that still waits
 // for the rules. The old board's engine can end meanwhile, and the new analysis then still comes. A try of learning from
-// mistakes with no verdict is no variation, and does not come. Run: npm test.
+// mistakes with no verdict is no variation, and does not come. The browser can fail to read the kept variations for one of
+// the two analyses, or for both: none of them goes, and neither does a change. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
-import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
-import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import type { Game } from "./game.ts";
 import type { KeptBranches, KeptNode } from "./kept.ts";
 import type { Moment } from "./learn.ts";
-import { wordRules, words, type Words } from "./testing/game.ts";
+import { words, type Words } from "./testing/game.ts";
+import { rulesPool } from "./testing/pool.ts";
 
-memoryDb();
+const db = memoryDb();
 const { GameAnalysis } = await import("./analysis.svelte.ts");
 type Analysis = InstanceType<typeof GameAnalysis<Words>>;
-
-/** A pool whose rules trap on each line of `traps`, and wait for `held` where it is set. */
-function poolOf(traps: string[] = []) {
-  const engine = { held: null as Promise<void> | null };
-  const pool = {
-    halt() {}, cancel() {},
-    rules: {
-      describeGame: async (q: PositionQuery) => {
-        await engine.held;
-        if (traps.includes(q.moves.join(" "))) throw new Error("RuntimeError: unreachable");
-        return wordRules.describeGame(q);
-      },
-    },
-  } as unknown as EnginePool;
-  return { engine, pool };
-}
 
 const MOVES = ["a", "b", "c"], ID = "g";
 const stored = async () => (await dbGet<KeptBranches & { version: 2 }>(STORES.branches, ID))!.nodes;
 const keysOf = (nodes: KeptNode[]) => nodes.map(n => n[0]).sort();
 const shown = (g: Analysis) => Object.keys(g.branches).sort();
+/** Waits for the changes of `g` under way, with their writes. */
+const written = async (g: Analysis) => { while (g["changes"].size) await Promise.allSettled(g["changes"]); };
 
-/** An analysis of the game a b c, started, and its engine. */
+/** The browser fails to read the kept variations at the next time that an analysis asks: a read and its second try. */
+const failRead = () => db.fail(2, "readonly", STORES.branches);
+
+/** An analysis of the game a b c, started, and its engine, whose rules wait for `held` where it is set. */
 async function analysis(traps?: string[], game: Game<Words> = words) {
-  const { engine, pool } = poolOf(traps), g = new GameAnalysis(game, pool, MOVES, ID);
+  const engine = { held: null as Promise<void> | null };
+  const g = new GameAnalysis(game, rulesPool({ traps, reached: () => engine.held ?? undefined }), MOVES, ID);
   await g.start();
   return { g, engine };
 }
 /** The review snapshot of the game whose variations `kept` are in the store, then Review again: the new analysis has
- *  read the store. The board still shows `old`. `traps`: where each one's engine fails. */
-async function again(kept: KeptNode[], { oldTraps, newTraps }: { oldTraps?: string[]; newTraps?: string[] } = {}) {
+ *  read the store. The board still shows `old`. `traps`: where each one's engine fails. `unread`: the analyses that the
+ *  browser fails to give the variations. */
+async function again(kept: KeptNode[], { oldTraps, newTraps, unread = [] }:
+                                         { oldTraps?: string[]; newTraps?: string[]; unread?: ("old" | "new")[] } = {}) {
   await dbPut(STORES.games, ID, {});
   await dbPut(STORES.branches, ID, { version: 2, nodes: kept } satisfies KeptBranches);
+  if (unread.includes("old")) failRead();
   const { g: old, engine } = await analysis(oldTraps);
+  if (unread.includes("new")) failRead();
   const { g } = await analysis(newTraps);
   return { old, engine, g };
 }
@@ -207,4 +202,79 @@ test("the old board's engine failed at a kept line: the new review keeps it, and
   assert.deepEqual(shown(g), ["a b z", "a n", "a x"]);
   await g.addLine(["a", "m"]);
   assert.deepEqual(keysOf(await stored()), ["a b z", "a m", "a n", "a x"]);
+});
+
+const XY: KeptNode[] = [["a x", 0], ["a y", 1]];
+
+test("the browser gave the kept variations to the old board alone: the new review takes them from there", async () => {
+  const { old, g } = await again(XY, { unread: ["new"] });
+  assert.notEqual(g.readFailure, null);
+  await old.addLine(["a", "n"]);
+  await old.deleteFrom(["a", "y"]);
+  await g.takeFrom(old);
+  assert.deepEqual([shown(g), g.readFailure], [["a n", "a x"], null]);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual(await stored(), [["a x", 0], ["a n", 2], ["a m", 3]]); // the deletion stands
+});
+
+test("the same, and the old board's engine failed at a line: it stays missing, with the panel's line, and in the store", async () => {
+  const { old, g } = await again(XY, { oldTraps: ["a x"], unread: ["new"] });
+  await g.takeFrom(old);
+  assert.deepEqual([shown(g), g.readFailure instanceof EngineFailed, g.engineError], [["a y"], true, old.engineError]);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual(await stored(), [...XY, ["a m", 2]]);
+});
+
+test("the browser gave the kept variations to the new review alone: it writes the old board's changes, once and after them", async () => {
+  const { old, g } = await again(XY, { unread: ["old"] });
+  for (const change of [() => old.addLine(["a", "n"]), () => old.addLine(["a", "k"]), () => old.promote(["a", "k"])]) {
+    failRead();
+    await change();
+  }
+  assert.deepEqual(await stored(), XY); // no change reached the store
+  const writes = db.puts(STORES.branches).length;
+  await g.takeFrom(old);
+  assert.deepEqual([shown(g), g.readFailure], [["a k", "a n", "a x", "a y"], null]);
+  await written(g);
+  assert.deepEqual((await stored()).sort((a, b) => a[1] - b[1]), [...XY, ["a k", 2], ["a n", 3]]);
+  assert.equal(db.puts(STORES.branches).length, writes + 1);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual((await stored()).at(-1), ["a m", 4]);
+});
+
+test("the same, and a move of the old board that is a kept one: deleted there, it stays, and nothing is written", async () => {
+  const { old, g } = await again([["a x", 0, 1]], { unread: ["old"] });
+  for (const change of [() => old.addLine(["a", "x"]), () => old.deleteFrom(["a", "x"])]) {
+    failRead();
+    await change();
+  }
+  const writes = db.puts(STORES.branches).length;
+  await g.takeFrom(old);
+  await written(g);
+  assert.deepEqual([shown(g), g.branches["a x"].judged, db.puts(STORES.branches).length], [["a x"], true, writes]);
+});
+
+test("the browser gave the kept variations to the old board at its change: its moves come after them in the new review", async () => {
+  const { old, g } = await again(XY, { unread: ["old"] });
+  await old.addLine(["a", "n"]);
+  assert.deepEqual(await stored(), [...XY, ["a n", 2]]);
+  await g.takeFrom(old);
+  assert.equal(g.readFailure, null);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual(await stored(), [...XY, ["a n", 2], ["a m", 3]]);
+});
+
+test("the browser gave neither the kept variations: the new review reads them again to write the old board's change", async () => {
+  for (const fails of [false, true]) {
+    const { old, g } = await again(XY, { unread: ["old", "new"] });
+    failRead();
+    await old.addLine(["a", "n"]);
+    if (fails) failRead();
+    await g.takeFrom(old);
+    await written(g);
+    assert.deepEqual(await stored(), fails ? XY : [...XY, ["a n", 2]]);
+    assert.notEqual(g.readFailure, null); // the screen lacks them
+    await g.addLine(["a", "m"]); // reads them again where that failed too
+    assert.deepEqual(await stored(), [...XY, ["a n", 2], ["a m", 3]]);
+  }
 });

@@ -161,7 +161,8 @@ engine does by itself.
    - **The record,** copied or as a file: the main line, the variations, the result `*` (unfinished, engine design
      04), the marks of the moves evaluated, and the evaluations of the positions searched (design 13's marks and
      `[%eval]` comments). It is written from the lines on the screen. When the engine failed to read a kept line, no
-     record comes, and the menu shows the engine's line (design 13, "An engine that fails").
+     record comes, and the menu shows the engine's line (design 13, "An engine that fails"). No record comes either
+     while the board on the screen lacks a kept board that the browser did not give (design 13).
 8. **Unfinished games:** the notation's result `*` marks a game not finished or not known. A record with `*` can be
    reviewed as any game, or opened on the board.
 9. **A start from another position:**

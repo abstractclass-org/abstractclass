@@ -3,7 +3,8 @@
 // node. Any other failure says nothing of the line: the panel shows the engine's error, no later change writes a shorter
 // tree over the kept one, and a new load brings it back whole, with the moves that the player added meanwhile. So does a
 // change that the player makes while the lines still load: the store keeps the lines still to come. The annotated record
-// of an open page reads the lines on the screen, so the analysis says whether a kept one is missing there (readFailure).
+// of an open page reads the lines on the screen, so the analysis says whether a kept one is missing there (readFailure),
+// also where the browser failed to read the tree.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +19,7 @@ import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
 import type { AnalysisOptions } from "./analysis.svelte.ts";
 import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { fakePool, settle, turns } from "./testing/pool.ts";
+import { fakePool, rulesPool, settle, turns } from "./testing/pool.ts";
 
 const db = memoryDb();
 // The database that db.ts opens, whose reads a test can hold (nextRead)
@@ -43,22 +44,7 @@ function nextRead() {
 
 const { GameAnalysis } = await import("./analysis.svelte.ts");
 
-/** A pool whose rules trap on each line of `traps` (a trap of the module: a plain error) and refuse each of `refuses`.
- *  `reached` hears each line, and the rules wait for what it answers. */
-const poolOf = ({ traps = [], refuses = [], reached }:
-                { traps?: string[]; refuses?: string[]; reached?: (line: string) => Promise<void> | void } = {}) => ({
-  halt() {}, cancel() {},
-  rules: {
-    describeGame: async (q: PositionQuery) => {
-      const line = q.moves.join(" ");
-      await reached?.(line);
-      if (traps.includes(line)) throw new Error("RuntimeError: unreachable");
-      if (refuses.includes(line)) throw new EngineError({ id: "1", error: "illegal move", field: "moves" });
-      return wordRules.describeGame(q);
-    },
-  },
-}) as unknown as EnginePool;
-type Engine = Parameters<typeof poolOf>[0];
+type Engine = Parameters<typeof rulesPool>[0];
 
 /** The board kept: the main line a b, and the variations a c d and x. Its lines load in this order: a b, a c d, x. */
 const BOARD: KeptBoard = { version: 2, main: ["a", "b"], nodes: [["a", -1], ["a b", -1], ["a c", 0], ["a c d", 0], ["x", 0]] };
@@ -71,7 +57,7 @@ const FAILURES: [string, NonNullable<Engine>][] = [
 ];
 
 /** The board kept in the store, opened by an engine, as the page opens it. */
-async function openBoard(engine?: Engine, pool = poolOf(engine), rules = words) {
+async function openBoard(engine?: Engine, pool = rulesPool(engine), rules = words) {
   const game = new GameAnalysis(rules, pool, [], BOARD_ID);
   await game.start();
   await game.loadBoard((await stored())!);
@@ -213,7 +199,7 @@ test("two tabs with the kept board: a tab whose engine failed writes over the ot
 
 test("a link's board that the engine failed to read is kept whole, and nothing of the board that it replaces", async () => {
   await dbPut(STORES.branches, BOARD_ID, { version: 2, main: ["p"], nodes: [["p", 0], ["p q", 0]] } satisfies KeptBoard);
-  const game = new GameAnalysis(words, poolOf({ traps: ["a b", "a c d", "x"] }), [], BOARD_ID);
+  const game = new GameAnalysis(words, rulesPool({ traps: ["a b", "a c d", "x"] }), [], BOARD_ID);
   await game.start();
   await game.loadBoard(BOARD);
   await dbPut(STORES.branches, BOARD_ID, game.keptBoard()); // as the page keeps a link's board when it opens
@@ -226,7 +212,7 @@ test("a new board after the engine's failure replaces the kept one whole: the ol
   await dbPut(STORES.branches, BOARD_ID, BOARD);
   await (await openBoard({ traps: ["a b"] })).playLine(["e"]);
   // New loads the page again, with an empty board that the player agreed to
-  const fresh = new GameAnalysis(words, poolOf(), [], BOARD_ID);
+  const fresh = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
   await fresh.start();
   await fresh.loadBoard({ version: 2, main: [], nodes: [] });
   await dbPut(STORES.branches, BOARD_ID, fresh.keptBoard());
@@ -246,7 +232,7 @@ test("a move of the kept board that the engine refuses drops, with the rest of i
 /** A reviewed game's variations, in the order that they load: a x y, then b. */
 const VARIATIONS: KeptBranches = { version: 2, nodes: [["a x", 0], ["a x y", 0], ["b", 1]] };
 async function openReview(engine?: Engine) {
-  const game = new GameAnalysis(words, poolOf(engine), ["a", "b", "c"], "g");
+  const game = new GameAnalysis(words, rulesPool(engine), ["a", "b", "c"], "g");
   await game.start();
   return game;
 }
@@ -295,7 +281,7 @@ async function changed(board: boolean, change: (g: InstanceType<typeof GameAnaly
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, id, { version: 2, nodes: kept, ...(board ? { main } : {}) });
   const open = async (e?: Engine) => {
-    const game = new GameAnalysis(words, poolOf(e), board ? [] : ["a", "b", "c"], id);
+    const game = new GameAnalysis(words, rulesPool(e), board ? [] : ["a", "b", "c"], id);
     const loaded = game.start().then(() => (board ? game.loadBoard({ version: 2, nodes: kept, main }) : undefined));
     return { game, loaded };
   };
@@ -371,7 +357,7 @@ test("a move played as soon as the review shows is kept beside the kept lines", 
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
   let release = () => {};
   const held = new Promise<void>(resolve => (release = resolve));
-  const pool = poolOf({ reached: line => (line === "a x y" ? held : undefined) }); // the first line
+  const pool = rulesPool({ reached: line => (line === "a x y" ? held : undefined) }); // the first line
   const game = new GameAnalysis(words, pool, ["a", "b", "c"], "g"), started = game.start();
   while (!game.rulesReady) await settle();
   await game.addLine(["a", "n"]);
@@ -410,7 +396,7 @@ test("variations kept as lines, version 1, load in their order", async () => {
 test("a read of the kept variations that comes long after the rules: the game shows with them, and a move takes none away", async () => {
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
-  const read = nextRead(), game = new GameAnalysis(words, poolOf(), ["a", "b", "c"], "g"), started = game.start();
+  const read = nextRead(), game = new GameAnalysis(words, rulesPool(), ["a", "b", "c"], "g"), started = game.start();
   await turns();
   assert.deepEqual([game.rulesReady, game.error], [false, ""]); // no tree that a move could be kept from without them
   read.end();
@@ -422,7 +408,7 @@ test("a read of the kept variations that comes long after the rules: the game sh
 test("a read of the kept variations that fails once: a second read gives them, and the game shows with them", async () => {
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
-  const read = nextRead(), game = new GameAnalysis(words, poolOf(), ["a", "b", "c"], "g"), started = game.start();
+  const read = nextRead(), game = new GameAnalysis(words, rulesPool(), ["a", "b", "c"], "g"), started = game.start();
   await turns();
   read.end(false);
   await started;
@@ -469,7 +455,7 @@ test("a read of the game that fails at a change does not count as a deleted game
 
 /** A new board that opens in place of a kept board that the browser did not read. */
 async function boardUnread(options: Pick<AnalysisOptions, "replace"> = {}) {
-  const game = new GameAnalysis(words, poolOf(), [], BOARD_ID, null, { ...options, unread: true });
+  const game = new GameAnalysis(words, rulesPool(), [], BOARD_ID, null, { ...options, unread: true });
   await game.start();
   return game;
 }
@@ -539,11 +525,13 @@ test("a line that the rules refuse stays in the store through a change during th
   assert.deepEqual(marks((await inStore()).nodes), ["a k", "a m", "a n", "a x", "a x y", "a x z"]);
 });
 
-/** What a record of the open game would lack: null where the tree has every kept line, else the engine's own error. */
-const missing = (game: { readFailure: EngineFailed | null }) => {
+/** What a record of the open game would lack: null where the tree has every kept line, else the engine's own error, or
+ *  "unread" where the browser did not give the lines, which is no failure of the engine. */
+const missing = (game: { readFailure: Error | null }) => {
   const e = game.readFailure;
-  if (e) assert.deepEqual([e instanceof EngineFailed, e.fault], [true, "error"]);
-  return e && (e.cause as Error).message;
+  if (!(e instanceof EngineFailed)) return e && "unread";
+  assert.equal(e.fault, "error");
+  return (e.cause as Error).message;
 };
 const TRAP = "RuntimeError: unreachable";
 
@@ -616,4 +604,39 @@ test("an engine that fails at the game itself gives its failure, and a game that
   await dbDelete(STORES.branches, "g");
   assert.equal(missing(await openReview({ traps: ["a b c"] })), TRAP);
   assert.equal(missing(await openReview({ refuses: ["a b c"] })), null);
+});
+
+test("variations that the browser did not read are missing, also once a change has read them, until a new load", async () => {
+  const game = await openUnread();
+  assert.equal(missing(game), "unread");
+  failReads(2);
+  await game.addLine(["a", "n"]);
+  assert.equal(missing(game), "unread"); // still not read
+  await game.addLine(["a", "m"]);
+  assert.equal(missing(game), "unread"); // read, and not on the screen
+  for (const [key] of LINES) await game.addLine(key.split(" "));
+  assert.equal(missing(game), null); // the player played each one
+  const again = await openReview();
+  assert.deepEqual([missing(again), Object.keys(again.branches).length], [null, LINES.length + 2]);
+});
+
+test("a game with no variations that the browser did not read: none is missing once a change has read that", async () => {
+  await dbDelete(STORES.branches, "g");
+  failReads(2);
+  const game = await openReview();
+  assert.equal(missing(game), "unread");
+  await game.addLine(["a", "n"]);
+  assert.equal(missing(game), null);
+});
+
+test("a kept board that the browser did not read is missing on the new board, until the new board replaces it", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const joined = await boardUnread();
+  assert.equal(missing(joined), "unread");
+  await joined.playLine(["e"]);
+  assert.equal(missing(joined), "unread"); // the kept board's lines are not on the screen
+  await dbPut(STORES.branches, BOARD_ID, { ...BOARD, komi: 2 });
+  const replaced = await boardUnread(question(true));
+  await replaced.playLine(["e"]);
+  assert.equal(missing(replaced), null);
 });

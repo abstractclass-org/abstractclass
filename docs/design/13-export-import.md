@@ -49,6 +49,10 @@ searching it again, and to share it as text that others can read.
      - A variation that the rules refuse is not a failure. The record comes without it.
      - A search that fails takes no line away. The panel shows the engine's line, and the record has every variation.
      - A line that the player plays again on the screen is there again.
+   - **A browser that does not give the kept variations** gives no annotated record either, by the same check. It is no
+     failure of the engine, so the menu shows "The site did not complete the export. Try again." The Review tab reads
+     the variations again at each try. An open page brings them back at a new load. Until then the page does not show
+     them, also when a change has read them since ([design 07](07-lines-and-variations.md), item 7).
    - **The Review tab** (design 22): the same menu beside each game, and "Load a review file", which takes a file
      chosen or dropped anywhere on the page. A file is loaded, not imported: it is Hedge School's own saved work
      (design 22, the words). The tab builds its annotated record from the stored results, with no

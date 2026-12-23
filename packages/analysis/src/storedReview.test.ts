@@ -1,7 +1,8 @@
 // Checks the annotated record of a stored game (storedReview.ts, annotatedFromStore) when the engine does not start, or
 // fails at one of the game's variations: no record comes, since one without that variation would say nothing of it. The
 // failure is the engine's (EngineFailed), which each site gives in its own words. A variation that the rules refuse is
-// another case: it drops, and the record comes without it. Run: npm test.
+// another case: it drops, and the record comes without it. Nor does a record come where the browser does not give the
+// variations, which is no failure of the engine. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -14,7 +15,7 @@ import { analysisKey, keyMoves } from "./cache.ts";
 import type { KeptBranches } from "./kept.ts";
 import { wordFields, words } from "./testing/game.ts";
 
-memoryDb();
+const db = memoryDb();
 
 /** The lines that the engine's module traps on, and those that its rules refuse. */
 let traps: string[] = [], refuses: string[] = [];
@@ -100,4 +101,10 @@ test("an engine that fails at the game itself is the engine's failure too, and a
 
 test("a variation that the rules refuse drops, and the record comes with the others", async () => {
   assert.equal(await exported({ refuse: ["a y"] }), "a 0, b 1, c 2; x, a b z");
+});
+
+test("a browser that does not give the variations: no record, no failure of the engine, and the next export has them", async () => {
+  db.fail(2, "readonly", STORES.branches); // the read and its second try
+  await assert.rejects(exported(), (e: unknown) => e instanceof Error && !(e instanceof EngineFailed) && /did not give/.test(e.message));
+  assert.ok(await exported());
 });

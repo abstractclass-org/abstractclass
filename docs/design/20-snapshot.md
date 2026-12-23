@@ -52,6 +52,10 @@ look at a past review pays it each time, and the earlier results are still in th
    - **It takes no results.** The review snapshot's results are an earlier engine's. The site's engine
      searches a variation again when the player looks at it, and the moves evaluated once it is ready.
    - **A variation that another tab added meanwhile stays,** where the new analysis read it from the store.
+   - **A browser that fails to read the kept variations** ([design 07](07-lines-and-variations.md), item 7) for one of the
+     two analyses takes none of them away. When only the review snapshot's analysis has them, the new analysis takes
+     them from it. When only the new analysis has them, the store lacks the changes made on the board meanwhile. The new
+     analysis then writes them, after the kept variations.
    - **Learning from mistakes closes** when the new analysis comes, because its moments come from the earlier results.
      A try with no verdict yet goes with it, as when the player closes the mode (design 35).
 5. **Without the earlier results** (another browser, data cleared, or results of an older shape), the game is reviewed

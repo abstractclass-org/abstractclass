@@ -257,10 +257,11 @@ export class GameAnalysis<G extends GameTypes> {
   private heldTree: { nodes: KeptNode[]; main: string[]; failed: boolean } | null = null;
   // The browser failed to read the kept tree (readKept), so the screen lacks it: a change reads it again before it
   // writes
-  private unread = false;
+  private unread = $state(false);
   private readonly replace: AnalysisOptions["replace"];
   private reading: Promise<boolean> | null = null; // that read, one for the changes that come meanwhile (readAgain)
-  // The path keys of the kept nodes that the engine failed to read (readFailure)
+  // The path keys of the kept nodes that the engine failed to read, or that the browser gave after the page showed
+  // without them (readFailure)
   private unreadLines = $state.raw<string[]>([]);
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
   private changes = new Set<Promise<unknown>>(); // the tree's changes under way, with their writes (changing, takeFrom)
@@ -566,15 +567,17 @@ export class GameAnalysis<G extends GameTypes> {
     return [...this.failed.values()].at(-1) ?? this.error;
   }
 
-  /** The engine's failure that leaves a gap in what the page writes from the lines on the screen (the annotated record,
-   *  Hedge School's design 13): the engine failed to read the game, or a kept line that the tree still lacks. Else null,
-   *  also where a search failed (engineError), and where the tree lacks a line because the rules refused it or the player
-   *  deleted it. A new load of the page reads the lines again. */
-  get readFailure(): EngineFailed | null {
+  /** The failure that leaves a gap in what the page writes from the lines on the screen (the annotated record, Hedge
+   *  School's design 13): the engine failed to read the game, or a kept line that the tree still lacks (an EngineFailed),
+   *  or the browser did not give the kept tree (another error), also where a change has read it since (readAgain) and the
+   *  screen still lacks a line of it. Else null, also where a search failed (engineError), and where the tree lacks a line
+   *  because the rules refused it or the player deleted it. A new load of the page reads the lines again. */
+  get readFailure(): Error | null {
     const { branches } = this;
-    const gap = this.rulesReady ? this.unreadLines.some(k => !(k in branches) && mainIndex(k.split(" "), this.mainNames) === null)
-      : !!this.error && !this.refused;
-    return gap ? new EngineFailed("error", new Error(this.error)) : null;
+    const lacks = (k: string) => !(k in branches) && mainIndex(k.split(" "), this.mainNames) === null;
+    const gap = this.rulesReady ? this.unread || this.unreadLines.some(lacks) : !!this.error && !this.refused;
+    if (!gap) return null;
+    return this.error ? new EngineFailed("error", new Error(this.error)) : new Error("the browser did not give the kept variations");
   }
 
   /** Notes that the engine task under `key` (failed) failed with the error `text`, the latest failure, or (`text` null)
@@ -800,25 +803,36 @@ export class GameAnalysis<G extends GameTypes> {
    *  kept variations at its start, and the old board takes changes until the page shows this one. So call it last, with
    *  nothing to wait for between its end and the change of the page's analysis. It waits for the changes under way, whose
    *  lines wait for the old rules and whose writes this analysis's next write would else cross. Then the variations are
-   *  the old board's: those that the player added, without the ones deleted, in their order and with their marks. Their
-   *  results do not come: they are an earlier engine's. A try with no verdict is no variation (tryNodes), and stays
-   *  behind. The store has each change already, so nothing is written. */
+   *  the old board's: those that the player added, without the ones deleted, in the order that the browser keeps and with
+   *  their marks. Their results do not come: they are an earlier engine's. A try with no verdict is no variation
+   *  (tryNodes), and stays behind. The store has each change already, so nothing is written, but where the browser failed
+   *  to give the old board the kept variations (unread): it then wrote no change, and this analysis writes them. */
   async takeFrom(old: GameAnalysis<G>) {
     while (old.changes.size) await Promise.allSettled(old.changes);
     if (!this.rulesReady) return; // the page shows why, and the store has the variations
-    const kept = new Map(old.nodesToKeep(old.branches).map(n => [n[0], n]));
+    if (this.unread && !old.unread) { // the browser gave the kept tree to the old board alone: this one takes it from there
+      this.unread = false;
+      this.heldTree = old.heldTree && { ...old.heldTree };
+      this.unreadLines = old.unreadLines;
+      this.error = old.error; // the engine's, where it failed at some of the lines
+    }
+    // The variations as the browser keeps them. The moves of an old board that never read the kept ones come after those
+    const theirs = old.nodesToKeep(old.branches);
+    const nodes = !old.unread ? theirs : branchNodes(mergeBranches({ version: 2, nodes: this.nodesToKeep(this.branches) },
+                                                                   { version: 2, nodes: theirs }));
+    const kept = new Map(nodes.map(n => [n[0], n]));
     const gone = (key: string) => !kept.has(key) && old.deletedSince(key, 0);
     const branches: Record<string, BranchNode<G>> = {}, added: string[] = [];
     for (const [key, node] of Object.entries(this.branches)) if (!gone(key)) branches[key] = node;
     for (const [key, { analysis: _, ...node }] of Object.entries(old.branches)) {
-      const own = branches[key];
+      const own = branches[key], [, order, mark] = kept.get(key)!;
       if (!own) added.push(key);
       // Another tab's mark stays too. A move played again after its deletion does not get its earlier mark back
-      const judged = node.judged || (own?.judged && !old.deletedSince(key, 0));
-      branches[key] = { ...(own ?? node), order: node.order, judged };
+      const judged = node.judged || !!mark || (own?.judged && !old.deletedSince(key, 0));
+      branches[key] = { ...(own ?? node), order, judged };
     }
     this.branches = branches;
-    this.nextOrder = Math.max(this.nextOrder, old.nextOrder);
+    this.nextOrder = Math.max(this.nextOrder, ...nodes.map(n => n[1] + 1));
     if (this.heldTree) { // the engine failed at a kept line here: the tree held is the store's, which has the changes
       this.heldTree.nodes = this.heldTree.nodes.filter(n => !gone(n[0])).map(n => kept.get(n[0]) ?? n);
       this.unreadLines = this.unreadLines.filter(k => !gone(k));
@@ -828,6 +842,7 @@ export class GameAnalysis<G extends GameTypes> {
       if (this.game.otherOrder && before && this.known(start)) this.settleAt(start, () => before); // the rules' answer on the turn
       void this.askBook(key);
     }
+    if (old.unread && Object.keys(old.branches).length) void this.keepBranches(); // no wait: the page shows this one first
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
@@ -1042,6 +1057,7 @@ export class GameAnalysis<G extends GameTypes> {
       }
     } else {
       if (nodes.length) this.heldTree = { nodes, main: board?.main ?? [], failed: true };
+      this.unreadLines = nodes.map(n => n[0]); // the screen still lacks them
       this.boardNetwork ??= board?.network;
     }
     this.unread = false;

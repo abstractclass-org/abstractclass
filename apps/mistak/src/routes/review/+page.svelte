@@ -146,7 +146,8 @@
                               frozen: () => !!snapshot, stale: () => game === snapshotGame });
   // The annotated record in PTN Ninja, at the position on screen. It waits for the review's end, as the Export menu does.
   // A link that is too long leaves the engine's notes out, and a line under it says so. Where the engine failed to read
-  // a kept variation, no link shows (the menu's wholeBranches): the panel has the engine's line.
+  // a kept variation, or the browser did not give them, no link shows (the menu's wholeBranches). The panel has the
+  // engine's line, and the menu has the line for either.
   const ninja = $derived(R && kept && game && !game.readFailure && bar.done
     ? ptnNinjaPage(R, "turn", kept.record, game.branches, session.network, current) : null);
   const openIn = $derived(ninja && { href: ninja.href, name: "PTN Ninja", note: ninja.notesLeftOut
