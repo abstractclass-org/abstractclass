@@ -15679,8 +15679,14 @@ tab's moves away. The rules are in [design 07](../design/07-lines-and-variations
 - **After a failure of the engine,** the promotion of a move that the player added in that visit now reaches the store.
   Before, the move stayed after all the kept ones.
 - **A review's mark that the browser refused** gives way to a newer one since abscls-hggyu. Nothing changed for it here.
+- **A kept board that cannot open** (its komi or its start) gives way to the new board at the first change, with no
+  question, as before. A first form of this change asked "Replace your analysis?" there, because it took the kept board
+  for one that another tab had opened. The analysis now reads which board the store has as it starts
+  (`GameAnalysis.atStart`).
+- **A board of another start or komi that another tab opened** asks also when it has no moves. Without the question, a
+  move would take its set-up start away, and would keep one line alone of the board on the screen.
 - **Not changed:** the stored shape, and what a tab shows before it loads again.
 - **Tests:** `twoTrees.test.ts` opens two analyses with their own modules on one store. All 23 of its first cases failed
-  on the old code. A temporary test made random changes. In one tab, 300 runs of 12 steps: a new load gave the tree on
-  the screen after each step. In two tabs, 400 runs of 14 changes: no added move was lost, and a deleted move came back
-  only with a move after it. No browser ran.
+  on the old code. It also makes random changes with a fixed seed, on a review and on a board. In one tab, 40 runs of 12
+  changes: a new load gives the tree on the screen after each one. In two tabs, 60 runs of 14 changes: no move that a
+  player added and nobody deleted is lost. No browser ran.

@@ -132,13 +132,15 @@ engine does by itself.
    - **Two tabs with the board open** keep the changes of both ([design 07](07-lines-and-variations.md), item 7). A link,
      a record, a file or New in one tab replaces the kept board whole. A move in the other tab then joins the new board,
      with the moves before it, when the two boards have the same start and komi. The rest of the old board does not come
-     back. A new board of another start or komi has no place for the move. The other tab's page then asks "Replace your
-     analysis?", as below. A network chosen for the board in one tab stays through a move in the other.
+     back. A new board of another start or komi has no place for the move, also when it has no moves yet. The other
+     tab's page then asks "Replace your analysis?", as below. A network chosen for the board in one tab stays through a
+     move in the other.
    - **A deletion, a promotion, "Make main line" and "Evaluate quality" of a kept move** show on the screen in that
      visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
      take moves away that the player does not see. The panel's line tells the player to load the page again, and the
      change can then be made on the whole tree. The page shows the tree once its load has ended, so each change
-     comes after the failure ([design 07](07-lines-and-variations.md), item 7).
+     comes after the failure ([design 07](07-lines-and-variations.md), item 7). A new move that the player promotes in
+     that visit does reach the store as the first there.
    - **An engine that fails at the same kept line at each visit** holds the whole tree at each visit. The player's new
      moves are kept, but no deletion reaches the store, and the page has no control that removes that line alone. On a
      board, New is the way out. A reviewed game has one way out: Delete in the list of games, then a new import of the

@@ -127,7 +127,7 @@ const reorder = (nodes: Nodes, key: string, order: number) => nodes.set(key, kep
 function change(nodes: Nodes, c: TreeChange) {
   if (c.deleted?.length) {
     const seen = new Set(c.deleted), stays = new Set<string>();
-    for (const key of nodes.keys()) if (!seen.has(key)) for (const k of prefixKeys(key.split(" "))) stays.add(k);
+    for (const key of nodes.keys()) if (!seen.has(key)) for (let k = key; k && !stays.has(k); k = parentKey(k)) stays.add(k);
     for (const key of seen) if (!stays.has(key)) nodes.delete(key);
   }
   for (const from of c.refused ?? []) for (const key of [...nodes.keys()]) if (isWithin(key, from)) nodes.delete(key);
@@ -155,22 +155,33 @@ export function treeAfter(kept: KeptBranches | undefined, changes: TreeChange[],
   return kept || nodes.size ? { version: 2, nodes: [...nodes.values()] } : undefined;
 }
 
-/** Whether a board of `start` and `komi` can take the moves of the kept board, and the kept board its moves: the two are
- *  of one start and one komi, or the kept one has no moves. */
-export const boardsJoin = (kept: KeptBoard | null | undefined, { start, komi }: Pick<KeptBoard, "start" | "komi">): boolean =>
-  !kept?.nodes.length || ((kept.start ?? null) === (start ?? null) && (kept.komi ?? 0) === (komi ?? 0));
+/** What a board has besides its moves. */
+export type BoardSetting = Pick<KeptBoard, "start" | "komi" | "network">;
+/** A board as the browser keeps it, with the setting's fields that it has. */
+export const boardOf = (nodes: KeptNode[], main: string[], { start, komi, network }: BoardSetting): KeptBoard =>
+  ({ version: 2, nodes, main: [...main], ...(start ? { start } : {}), ...(komi ? { komi } : {}), ...(network ? { network } : {}) });
+/** Whether two boards can take each other's moves: they are of one start and one komi. */
+export const boardsJoin = (a: BoardSetting, b: BoardSetting): boolean =>
+  (a.start ?? null) === (b.start ?? null) && (a.komi ?? 0) === (b.komi ?? 0);
 
-/** `main` up to its first move that `nodes` lack. */
-function cut(main: string[], nodes: Nodes): string[] {
-  const at = prefixKeys(main).slice(1).findIndex(k => !nodes.has(k));
+/** The main line `main` up to its first move that the tree lacks (`has`, by path key). */
+export function cutLine(main: string[], has: (key: string) => boolean): string[] {
+  const at = prefixKeys(main).slice(1).findIndex(k => !has(k));
   return at < 0 ? main : main.slice(0, at);
 }
-/** Puts each move of the main line `main` before its siblings, as the board's tree has them (analysis.svelte.ts,
- *  treeNodes). A move that leaves the main line is so the first variation there. */
+/** The least order of the variations from each position, by the position's key, 0 or lower. A board's main-line move
+ *  has the order before it, so that it comes first, on the screen (analysis.svelte.ts, treeNodes) and in the store
+ *  (mainFirst). */
+export function leastOrders(variations: Iterable<[key: string, order: number]>): Map<string, number> {
+  const least = new Map<string, number>();
+  for (const [key, order] of variations) least.set(parentKey(key), Math.min(least.get(parentKey(key)) ?? 0, order));
+  return least;
+}
+/** Puts each move of the main line `main` before its siblings (leastOrders). A move that leaves the main line is so the
+ *  first variation there. */
 function mainFirst(nodes: Nodes, main: string[]) {
-  const keys = new Set(prefixKeys(main).slice(1)), least = new Map<string, number>(); // by the parent, 0 or lower
-  for (const [key, order] of nodes.values())
-    if (!keys.has(key)) least.set(parentKey(key), Math.min(least.get(parentKey(key)) ?? 0, order));
+  const keys = new Set(prefixKeys(main).slice(1));
+  const least = leastOrders([...nodes.values()].filter(n => !keys.has(n[0])).map(([key, order]) => [key, order]));
   for (const key of keys) reorder(nodes, key, (least.get(parentKey(key)) ?? 0) - 1);
 }
 
@@ -178,24 +189,22 @@ function mainFirst(nodes: Nodes, main: string[]) {
  *  the screen, which joins the kept one (boardsJoin). A board has one main line: the one that a player made last. The
  *  moves of the other stay as a variation. Where a main line's move is gone, the main line ends before it, and the board
  *  carries it on as it opens. */
-export function boardAfter(kept: KeptBoard | undefined, changes: TreeChange[],
-                           own: Pick<KeptBoard, "start" | "komi" | "network">): KeptBoard {
+export function boardAfter(kept: KeptBoard | undefined, changes: TreeChange[], own: BoardSetting): KeptBoard {
   let main = kept?.main ?? [], network = kept ? kept.network : own.network;
-  const nodes = nodesOf(kept, []); // the main line's moves are nodes too
+  const nodes = nodesOf(kept, []), has = (key: string) => nodes.has(key); // the main line's moves are nodes too
   for (const c of changes) {
     change(nodes, c);
-    main = cut(main, nodes);
+    main = cutLine(main, has);
     if (c.network !== undefined) network = c.network ?? undefined;
     if (!c.main) continue;
-    const next = cut(c.main, nodes);
+    const next = cutLine(c.main, has);
     // Another tab deleted the rest of the line: what is left of it does not make the main line shorter
     if (next.length < c.main.length && next.every((m, i) => m === main[i])) continue;
     mainFirst(nodes, main);
     main = next;
   }
   mainFirst(nodes, main);
-  return { version: 2, nodes: [...nodes.values()], main: [...main], ...(own.start ? { start: own.start } : {}),
-           ...(own.komi ? { komi: own.komi } : {}), ...(network ? { network } : {}) };
+  return boardOf([...nodes.values()], main, { ...own, network });
 }
 
 /** The tree kept under `id`, or null, and whether the browser failed to read it (`unread`, db.ts's dbRead): a second
