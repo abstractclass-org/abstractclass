@@ -15335,3 +15335,21 @@ review still said "Unfinished". The rule is in [design 04](../design/04-product-
 - **A kept record that no longer reads** stays as it is.
 - **Tests:** `games.test.ts`, each case seen to fail on a rule broken on purpose, and `kept-result.spec.ts` on Hedge
   School: a second tab brings the result while the first shows the review.
+
+### The kept store, the one column's names and a check that never ran (2026-12-24)
+
+abscls-8tl1.91, the later steps of abscls-8tl1.88.
+
+- **The base practice game takes the kept store itself** (`packages/practice/src/game.svelte.ts`, `keptStore`), in
+  place of a `keep()` that each of the three sites wrote alike. Each site's page gives its `keptGame`.
+- **The variants' names:** `one-column`, on a screen only, is now `one-column-on-screen`. `one-column-layout`, on a
+  screen and on paper, keeps its name.
+- **The lab's book table** turns at the one column's query, as the other pages do. At 799.33 pixels it has two columns.
+- **The query keeps its several places:** a script (`ONE_COLUMN`), Tailwind's variants and the review's own styles each
+  need its text, and a media query takes no CSS variable. One source needs a build step. The layout test guards that
+  they agree.
+- **The review's case at 799.33 pixels never checked the side column's height.** It waited for `main.review .side`,
+  which the review's skeleton has too. The skeleton's `--side-h` is a CSS `max()`, so the check read no number and
+  passed over it. The case now waits for the review. The check fails on a skeleton, and on a height that is not
+  measured. With a fault that gives the side column the board column's height, the old case passes, and the new one
+  reports 623 pixels in place of 820.
