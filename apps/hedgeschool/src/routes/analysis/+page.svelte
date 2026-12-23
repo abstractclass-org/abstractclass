@@ -47,9 +47,9 @@
   import { variantProblem } from "#lib/game/import.ts";
   import { answeredStartProblem, checkMoves, checkPosition } from "#lib/game/check.ts";
   import type { Unreached } from "@abstractclass/engine/protocol.ts";
-  import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
-  import { keptBoardNotice, keptShipped } from "@abstractclass/analysis/kept.ts";
+  import { keptBoardNotice, keptShipped, readKept } from "@abstractclass/analysis/kept.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { isImportSource, trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed, type ImportSource,
            type LoadSource } from "#lib/game/sources.ts";
@@ -136,15 +136,17 @@
   /** The board kept in this browser as it opens (`board`), or why it cannot open (`gone`: a komi beyond the limit, or a
    *  start that no game reaches). A new board then opens, as Cyanotype's does for a kept board that it cannot open (its
    *  design 33), and replaces it in the store at its first change. A board brought replaces it at once: the notice
-   *  then names no new board. */
-  interface KeptOpening { board: KeptBoard | null; gone: string | null }
+   *  then names no new board. `unread`: the browser failed to read the kept board. A new board opens then too, and a
+   *  change of it is written only once the kept one is read (analysis.svelte.ts, readAgain). A board brought asks
+   *  before it replaces the one that was not read. */
+  interface KeptOpening { board: KeptBoard | null; gone: string | null; unread: boolean }
   /** The board kept in this browser: its own network only while the site ships it (kept.ts, keptShipped). A kept board
    *  beyond the komi's limit (design 24), kept from a link before the link's check, does not open: the engine's numbers
    *  mean nothing beyond its cap, and a link or a file of the board would not open again. */
   async function keptBoard(): Promise<KeptOpening> {
-    const kept = keptShipped((await dbGet<KeptBoard>(STORES.branches, BOARD_ID)) ?? null, shipsNetwork);
+    const read = await readKept<KeptBoard>(BOARD_ID), kept = keptShipped(read.kept, shipsNetwork);
     const gone = keptKomiProblem(kept);
-    return { board: gone ? null : kept, gone };
+    return { board: gone ? null : kept, gone, unread: read.unread };
   }
   /** The kept board (`kept`, from keptBoard), once the engine's `rules` find that a game can reach its set-up start:
    *  one kept before the check does not open (design 21). An engine that fails in the check says nothing of the start
@@ -153,7 +155,7 @@
     const setUp = kept.board?.start;
     if (!setUp) return kept;
     const gone = await answeredStartProblem(await rules, setUp).catch(() => null);
-    return gone ? { board: null, gone } : kept;
+    return gone ? { board: null, gone, unread: false } : kept;
   }
   /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
    *  imported one replaces the kept one, after the player agrees when the kept one has moves. It leaves the address at
@@ -201,7 +203,7 @@
       return { board: kept.board, at: keptAt };
     }
     const kept = await reached;
-    if (kept.board?.nodes.length && !(await question.ask())) {
+    if ((kept.unread || kept.board?.nodes.length) && !(await question.ask())) {
       again = "page";
       return { board: kept.board, at: keptAt };
     }
@@ -269,8 +271,9 @@
       // The board's start and komi (design 24) are the chosen board's.
       const g = await session.start(async pool => {
         rulesReady(pool.rules);
-        const board = (await opening).board;
-        return new GameAnalysis(enclosure, pool, [], BOARD_ID, board?.start ?? null, { komi: board?.komi });
+        const { board, atMain } = await opening;
+        return new GameAnalysis(enclosure, pool, [], BOARD_ID, board?.start ?? null,
+                                { komi: board?.komi, unread: kept.unread && atMain === undefined }); // no board brought
       }, async (g, pool) => {
         const chosen = await opening;
         own = chosen.board?.network ?? null;

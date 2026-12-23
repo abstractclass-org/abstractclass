@@ -31,7 +31,7 @@
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
-  import { BOARD_ID, boardOfLine, keptBoardNotice, keptShipped, type KeptBoard } from "@abstractclass/analysis/kept.ts";
+  import { BOARD_ID, boardOfLine, keptBoardNotice, keptShipped, readKept, type KeptBoard } from "@abstractclass/analysis/kept.ts";
   import { onlyJudged, review } from "@abstractclass/analysis/model.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
@@ -49,7 +49,7 @@
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
-  import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
@@ -145,13 +145,18 @@
   const OWN: string[] = ["editor", "new", "practice", "your_games"];
   /** Why the board kept here could not open, or null: openingNotice gives it. */
   let keptGone: string | null = null;
+  /** The browser failed to read the board kept here: a new board opens, and a change of it is written only once the
+   *  kept one is read (analysis.svelte.ts, readAgain). A board brought asks before it replaces the one that was not
+   *  read. */
+  let keptUnread = false;
   /** Why a board brought could not open (refuse), or null: the board kept here opens in its place. */
   let refused: string | null = null;
   /** The board kept here, as it opens: its own network only while the site ships it (kept.ts, keptShipped). A kept
    *  board with no start of a trained size, or beyond its size's komi limit (game/board.ts, keptBoardProblem), does
    *  not open: a new board opens, and replaces it in the store at its first change. */
   async function keptBoard(): Promise<KeptBoard | null> {
-    const kept = keptShipped((await dbGet<KeptBoard>(STORES.branches, BOARD_ID)) ?? null, shipsNetwork);
+    const read = await readKept<KeptBoard>(BOARD_ID), kept = keptShipped(read.kept, shipsNetwork);
+    keptUnread = read.unread;
     const problem = keptBoardProblem(kept);
     if (!problem) return kept;
     keptGone = problem;
@@ -264,14 +269,14 @@
           why = e;
         }
         if (b && problem) refuse(problem, b.kind, why);
-        brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
+        brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
         if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept ?? NEW_BOARD;
         own = board.network ?? null;
         keptAt = chosen.at;
         // The board's start (its size) and komi are the chosen board's.
-        return new GameAnalysis(tak, pool, [], BOARD_ID, board.start ?? null, { komi: board.komi });
+        return new GameAnalysis(tak, pool, [], BOARD_ID, board.start ?? null, { komi: board.komi, unread: keptUnread && !brought });
       }, async (g, pool) => {
         await g.start();
         await g.loadBoard(board);

@@ -15626,3 +15626,18 @@ wrote it in another. The rule is in [design 04](../design/04-product-shape.md), 
   its last answer, as IndexedDB does.
 - **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Seven of its eight tests
   fail on the old code. `tabStore.test.ts` checks `dbUpdate` alone. No browser ran.
+
+### A failed read of the kept variations is no empty tree (2026-12-24)
+
+abscls-hggyu. `dbGet` answers the same for a failed read and for a missing record. The review then opened without the
+variations, and the next change wrote the shorter tree over the kept one. The rules are in
+[design 07](../design/07-lines-and-variations.md), item 7, and [design 21](../design/21-analysis.md), item 6.
+
+- **`dbRead` tells the two apart.** A store that does not open is no failed read: the tab's memory takes its place.
+- **The same fault was in the three Analysis boards and in Openings.** Openings was the worst case: it wrote its board
+  right after the load, with no change of the player's.
+- **A failed read of the game** counted as a deleted game, and the change of its variations was not kept. It is kept
+  now.
+- **No new text.** After two failed reads the page does not say that variations are missing.
+- **Tests:** `keptLoad.test.ts`, on a review and on a board: one failure, two failures, a failure at the change too, a
+  kept board of another komi, and no kept board. No browser ran.

@@ -37,7 +37,8 @@
   import { OPENINGS_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardOfRecord } from "#lib/game/board.ts";
   import { readPasted } from "#lib/game/paste.ts";
-  import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+  import { readKept } from "@abstractclass/analysis/kept.ts";
+  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
   import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -296,10 +297,13 @@
     const mainLoad = bookMain(); // the book's main line loads while the engine does
     try {
       await session.load();
-      const opening = chooseOpening(), kept = dbGet<KeptBoard>(STORES.branches, OPENINGS_ID);
+      const opening = chooseOpening(), read = readKept<KeptBoard>(OPENINGS_ID);
       const options = { board: true, fixedMain: true, viewValues: bookValues };
-      const g = await session.start(pool => new GameAnalysis(enclosure, pool, [], OPENINGS_ID, null, options), async (g, pool) => {
-        const [chosen, board] = await Promise.all([opening, kept]);
+      const g = await session.start(async pool => {
+        const { unread } = await read;
+        return new GameAnalysis(enclosure, pool, [], OPENINGS_ID, null, { ...options, unread });
+      }, async (g, pool) => {
+        const [chosen, { kept: board, unread }] = await Promise.all([opening, read]);
         await g.start();
         if (board) await g.loadBoard(board);
         game = g; // the main line's book moves need the tree's notation (notationAt)
@@ -319,8 +323,10 @@
             else again = "page"; // the link would be refused again
           }
         }
-        // The line is now this browser's, unless the browser refuses it: a new load would lose it then
-        if (await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard()) && !failed) again = "page";
+        // The line is now this browser's, unless the browser refuses it: a new load would lose it then. Not over lines that
+        // the browser failed to read: a change on the page reads them again first (readAgain), and the link stays the way
+        // back to its line
+        if (!unread && await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard()) && !failed) again = "page";
         start = current = known(at) ? at : [];
       });
       if (!g) return; // the session ended, or the analysis did not show

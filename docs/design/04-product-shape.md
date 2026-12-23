@@ -41,6 +41,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
      the game itself stays. When the tab loads again, the old record is back, and the player can bring the game again.
      After another failure of that write the review says nothing: the site's words for blocked storage are not true of
      a browser that keeps the game.
+   - **A read that fails is not a missing record** (`db.ts`, `dbRead`). Nothing is written over kept variations, or
+     over a kept board, that the browser did not read ([design 07](07-lines-and-variations.md), item 7).
 2. **Explanations from templates over engine facts.** The guided review writes short sentences built only from
    checked facts: labels, points lost, the better edge, its line, and tags. No free-form text from a language model.
 3. **Desktop first, phone usable.** The design aims at a wide screen. On a phone the columns stack, and reading a
@@ -101,3 +103,4 @@ come first, and the look. The site is static, and the engine runs in the visitor
 - [decisions/product.md](../decisions/product.md), "A kept game with no result takes the record that has one"
   (2026-12-24).
 - [decisions/product.md](../decisions/product.md), "A stored game changes in one transaction" (2026-12-24).
+- [decisions/product.md](../decisions/product.md), "A failed read of the kept variations is no empty tree" (2026-12-24).

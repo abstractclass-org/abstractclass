@@ -29,7 +29,8 @@
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { BOARD_ID, branchNodes, keptNode, mergeBranches, type KeptNode, type KeptBoard, type KeptBranches } from "./kept.ts";
+import { BOARD_ID, branchNodes, keptNode, mergeBranches, readKept, type KeptNode, type KeptBoard,
+         type KeptBranches } from "./kept.ts";
 import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
@@ -37,7 +38,7 @@ import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { ordersOf, settled, type SettledOrder } from "./orders.ts";
 import { branchLine, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { STORES, dbPut, dbRead } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
          warmCache } from "./cache.ts";
@@ -105,6 +106,9 @@ export interface AnalysisOptions {
   /** The game's komi, Red's starting score (Hedge School's design 24): a record's `Komi` tag. Every search asks the
    *  engine at it, the stored results' keys hold it, and the positions' scores count it. 0 by default. */
   komi?: number;
+  /** The browser failed to read the board kept under the same id (kept.ts, readKept), and a new board opens in its
+   *  place: no change is written before that board is read (readAgain). */
+  unread?: boolean;
 }
 
 export class GameAnalysis<G extends GameTypes> {
@@ -247,6 +251,10 @@ export class GameAnalysis<G extends GameTypes> {
   // What the analysis keeps is then this tree with the player's changes (nodesToKeep), so that no change writes a
   // shorter tree over it, and a new load of the page brings it back whole.
   private heldTree: { nodes: KeptNode[]; main: string[]; failed: boolean } | null = null;
+  // The browser failed to read the kept tree (readKept), so the screen lacks it: a change reads it again before it
+  // writes
+  private unread = false;
+  private reading: Promise<boolean> | null = null; // that read, one for the changes that come meanwhile (readAgain)
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
@@ -281,6 +289,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.fixedMain = !!options.fixedMain;
     this.startPosition = startPosition;
     this.komi = options.komi || 0;
+    this.unread = !!options.unread;
     this.analysis = Array(moves.length + 1).fill(undefined);
   }
 
@@ -416,14 +425,15 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Describes every position (the rules, no network), and adds the game's variations kept from an earlier visit. */
   async start() {
-    const read = this.board ? null : dbGet<KeptBranches>(STORES.branches, this.id); // while the rules answer
+    const read = this.board ? null : readKept<KeptBranches>(this.id); // while the rules answer
     let kept: KeptBranches | null = null;
     try {
       const described = (await this.pool.rules.describeGame<G["fields"]>(this.query([], this.moves))).reply.positions;
       const positions = described.map(d => this.positionOf(d));
       const played = this.moves.map((m, i) => this.game.played(m, described[i], described[i + 1]));
       const orders = await ordersOf(this.game, played, positions, (at, turn) => this.endOf(this.moves.slice(0, at), turn));
-      kept = (await read) ?? null; // before rulesReady: a change from then on finds the kept lines held (addNodes)
+      // Before rulesReady: a change from then on finds the kept lines held (addNodes), or not read (readAgain)
+      if (read) ({ kept, unread: this.unread } = await read);
       this.played = played;
       this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -932,15 +942,35 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Keeps the game's variations in the browser: each node's key and order. Not for a game deleted meanwhile (in the
-   *  Review tab, in another tab): its variations would come back with a later import of the game. */
+   *  Review tab, in another tab): its variations would come back with a later import of the game. Nothing is written
+   *  over a kept tree that the browser failed to read: the change stays on the screen, and the next one tries again. */
   private async keepBranches() {
+    if (this.unread && !(await (this.reading ??= this.readAgain().finally(() => (this.reading = null))))) return;
     if (this.board) {
       await dbPut(STORES.branches, this.id, this.keptBoard());
       void keepStorage(); // the board's analysis is the player's too
       return;
     }
-    if (!(await dbGet(STORES.games, this.id))) return;
+    const game = await dbRead(STORES.games, this.id);
+    if (!game.value && !game.unread) return; // a failed read says nothing of the game
     await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
+  }
+
+  /** Reads the kept tree that the browser failed to read. From then on what the browser keeps is that tree with the
+   *  player's changes, as after a failure of the engine (heldTree), less the positions deleted since. Answers whether
+   *  the tree can be written: not when the read fails again, and not for a kept board of another start or komi, which
+   *  has no place for the moves of the board on the screen. */
+  private async readAgain(): Promise<boolean> {
+    const { kept, unread } = await readKept<KeptBranches | KeptBoard>(this.id);
+    if (unread) return false;
+    const board = this.board ? kept as KeptBoard | null : null;
+    if (board && ((board.start ?? null) !== this.startPosition || (board.komi ?? 0) !== this.komi)) return false;
+    this.unread = false;
+    if (!kept) return true;
+    this.heldTree = { nodes: branchNodes(kept as KeptBranches).filter(([k]) => !this.deletedSince(k, 0)),
+                      main: board?.main ?? [], failed: true };
+    this.boardNetwork ??= board?.network;
+    return true;
   }
 
   /** The nodes of `tree` as the browser keeps them. While the kept tree loads (heldTree), its nodes that are still to come

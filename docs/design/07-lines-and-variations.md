@@ -135,6 +135,11 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      incomplete. The analysis does not rely on that. A change during the load would lose none of the variations: the
      browser then keeps the changed variations and the ones still to come, at once. A board's main line stays the kept
      one. The load itself writes nothing.
+   - **A browser that fails to read the variations takes none of them away** (`packages/analysis/src/kept.ts`,
+     `readKept`). The site reads a second time after a failure. When that fails too, the review opens without the
+     variations. A change then reads them again before it writes. The browser keeps the variations as they were, with
+     the player's new moves after them, as after a failure of the engine. While the read still fails, the change stays
+     on the screen alone, and the next change tries again.
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped
