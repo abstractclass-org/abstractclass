@@ -68,12 +68,12 @@
          narrower gaps below 940. Below 900, the links go into the site's menu at the left (SiteMenu), as Hedge School's
          below 1,024 pixels, and the header keeps the logo, the name, "Early Access", "Support Us" and the theme menu.
          Below 640 pixels, "Support Us" goes into the menu too, as on Hedge School. -->
-    <span class="min-[900px]:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
-    <SiteName class="max-[900px]:mr-auto"><Logo size={28} />{SITE_NAME}</SiteName>
-    <nav class="flex gap-2.5 min-[940px]:gap-4.5 max-[900px]:hidden">
+    <span class="header-links:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
+    <SiteName class="max-header-links:mr-auto"><Logo size={28} />{SITE_NAME}</SiteName>
+    <nav class="flex gap-2.5 header-gaps:gap-4.5 max-header-links:hidden">
       {#each NAV as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
     </nav>
-    <nav class="flex gap-2.5 min-[940px]:gap-4.5 ml-auto text-sm max-[900px]:hidden">
+    <nav class="flex gap-2.5 header-gaps:gap-4.5 ml-auto text-sm max-header-links:hidden">
       {#each ABOUT as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
     </nav>
     <SupportButton onclick={support.show} />

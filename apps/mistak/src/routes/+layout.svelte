@@ -65,12 +65,12 @@
          name, in the accent colour, which leads to the About page's section on it (SiteName). Below 900 pixels, the
          links go into the site's menu at the left (SiteMenu), as Cyanotype's, and the header keeps the logo, the name,
          "Early Access", "Support Us" and the theme menu. Below 640 pixels, "Support Us" goes into the menu too. -->
-    <span class="min-[900px]:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
-    <SiteName class="max-[900px]:mr-auto"><Logo size={28} />{SITE_NAME}</SiteName>
-    <nav class="flex gap-2.5 min-[940px]:gap-4.5 max-[900px]:hidden">
+    <span class="header-links:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
+    <SiteName class="max-header-links:mr-auto"><Logo size={28} />{SITE_NAME}</SiteName>
+    <nav class="flex gap-2.5 header-gaps:gap-4.5 max-header-links:hidden">
       {#each NAV as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
     </nav>
-    <nav class="flex gap-2.5 min-[940px]:gap-4.5 ml-auto text-sm max-[900px]:hidden">
+    <nav class="flex gap-2.5 header-gaps:gap-4.5 ml-auto text-sm max-header-links:hidden">
       {#each ABOUT as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
     </nav>
     <SupportButton onclick={support.show} />

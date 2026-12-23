@@ -40,3 +40,10 @@
   --color-board: var(--board-bg);
   --color-area: var(--area);
 }
+
+/* The header's widths (src/routes/+layout.svelte, design 33), as Tailwind's breakpoints: from `header-links`
+   the links are in the header, and below it in the site's menu, and from `header-gaps` the links have their wide gaps. */
+@theme {
+  --breakpoint-header-links: 900px;
+  --breakpoint-header-gaps: 940px;
+}
