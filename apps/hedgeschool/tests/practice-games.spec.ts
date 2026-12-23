@@ -8,7 +8,8 @@
 // (its review then opens from the tab) and after a fault of the store (the end says the fault, then its review opens
 // from the tab, and no store_refused goes while the game's practice_end does: check:all's build has a made-up PostHog
 // key, posthog.ts). After the visitor's Decline on the banner, a game goes with no number. The Privacy page deletes the
-// games sent with the browser's number, and forgets it. While the site has no database, a game waits in the browser.
+// games sent with the browser's number, and forgets it. The games with the number that still wait in the browser never
+// go then, and one with no number goes on a later visit. While the site has no database, a game waits in the browser.
 // The cases that answer the banner have the tag @consent. The bot plays first at 1 visit, and the engine is off: no
 // case depends on what it plays. The cases skip when the preview has no practice bot, and fail in CI. Run: npm run
 // test:layout -- tests/practice-games.spec.ts --project=chromium, with BASE_URL.
@@ -170,6 +171,10 @@ test.describe("the games stored on the site", () => {
     expect(deletes).toEqual([{ browser: NUMBER }]);
     expect(await store.number(page)).toBeNull();
     await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
+  });
+
+  test("the Privacy page's delete also takes the waiting games with the number, and no other", async ({ page }) => {
+    await store.expectDeleteTakesWaiting(page, "/privacy");
   });
 
   test("while the site has no database (503), the game waits in the browser, and no line tells of an error", async ({ page }) => {

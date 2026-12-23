@@ -524,9 +524,9 @@ test("a game that ends goes into Your games and to the site, and its review open
 
 // The games stored on the site, as Mistak's cases (mistak-practice.spec.ts, "the games stored on the site", and
 // practice-store.ts). After the visitor's Accept on the consent banner, a game goes with the browser's number, also when
-// the store fails. After the visitor's Decline on the banner, it goes with none. The Privacy page deletes the games, and
-// a game waits while the site has no database. The bot plays at 1 visit and the engine is off: no case depends on what
-// it plays.
+// the store fails. After the visitor's Decline on the banner, it goes with none. The Privacy page deletes the games,
+// also those with the number that wait to go, and a game waits while the site has no database. The bot plays at 1 visit
+// and the engine is off: no case depends on what it plays.
 test.describe("the games stored on the site", () => {
   const store = practiceStore({ consent: "Help Cyanotype get better", consentKey: CONSENT_KEY,
                                 numberKey: BROWSER_NUMBER_KEY, outboxKey: PRACTICE_OUTBOX_KEY });
@@ -615,6 +615,11 @@ test.describe("the games stored on the site", () => {
     expect(deletes).toEqual([{ browser: number }]);
     expect(await store.number(page)).toBeNull();
     await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
+  });
+
+  test("the Privacy page's delete also takes the waiting games with the number, and no other", async ({ page }) => {
+    test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+    await store.expectDeleteTakesWaiting(page, at("/privacy"));
   });
 
   test("while the site has no database (503), the game waits in the browser, and no line tells of an error", async ({ page }) => {

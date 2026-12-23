@@ -11,9 +11,10 @@
 // practice-komi-row and layout. The games stored on the site (Hedge School's design 25), in a build that stores them,
 // as check:all's and CI's: with the browser's number after the card's Accept, also when the browser keeps no site data
 // (its review then opens from the tab) and after a fault of the store (the end says the fault, then its review opens
-// from the tab, and no store_refused goes), with none after its Decline, deleted from the Privacy page, and a game that
-// waits while the site has no database (practice-store.ts, which Cyanotype's cases share). Each other case declines the
-// games' link before the page loads: the card would cover the board. Run: npx playwright test
+// from the tab, and no store_refused goes), with none after its Decline, deleted from the Privacy page, also those
+// with the number that wait to go, and a game that waits while the site has no database (practice-store.ts, which
+// Cyanotype's cases share). Each other case declines the games' link before the page loads: the card would cover the
+// board. Run: npx playwright test
 // tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
@@ -507,6 +508,11 @@ test.describe("the games stored on the site", () => {
     expect(deletes).toEqual([{ browser: number }]);
     expect(await store.number(page)).toBeNull();
     await expect(page.getByRole("button", { name: "Delete my practice games" })).toHaveCount(0);
+  });
+
+  test("the Privacy page's delete also takes the waiting games with the number, and no other", async ({ page }) => {
+    test.skip(!MISTAK, NO_MISTAK);
+    await store.expectDeleteTakesWaiting(page, atMistak("/privacy"));
   });
 
   test("while the site has no database (503), the game waits in the browser, and no line tells of an error", async ({ page }) => {
