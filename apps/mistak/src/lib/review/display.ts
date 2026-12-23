@@ -1,7 +1,7 @@
 // The review's display settings on Mistak (Hedge School's design 06), kept in this browser
 // (@abstractclass/review/display.ts). They are the view's (@abstractclass/review/game.ts, Display, which says what each
-// does), with Hedge School's defaults. The move sounds are ticket abscls-shfz.18.14's: until then the view offers
-// none, and the setting keeps Hedge School's default set (@abstractclass/site/sound.ts).
+// does), with Hedge School's defaults and its sets of move sounds (@abstractclass/site/sound.ts, Hedge School's
+// design 08). Practice shares them.
 import { displayStore } from "@abstractclass/review/display.ts";
 import type { Display as ViewDisplay } from "@abstractclass/review/game.ts";
 import { isMoveSound, type MoveSound } from "@abstractclass/site/sound.ts";

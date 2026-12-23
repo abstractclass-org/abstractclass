@@ -20,6 +20,7 @@ import { PLAYER_NAMES, type BoardPosition } from "../board/position.ts";
 import type { TakInput } from "../board/takInput.svelte.ts";
 import { readMove } from "../game/notation.ts";
 import { emptyBoard } from "../game/tps.ts";
+import { covers } from "../sound.ts";
 import type { Display } from "./display.ts";
 
 /** Tak's word for a move: the shared glossary's (a ply is a move). The status line counts the positions in plies and
@@ -55,8 +56,9 @@ export interface Step {
   squares: BoardPosition["squares"];
 }
 
-/** A move played: its player, its name (no move is a pass: Tak has none), and whether it flattened a wall. */
-export interface Played { player: Player; edge: string | null; flattened: boolean }
+/** A move played: its player, its name (no move is a pass: Tak has none), whether it flattened a wall, and whether it
+ *  covered an opponent's piece (its sound, sound.ts). */
+export interface Played { player: Player; edge: string | null; flattened: boolean; covers: boolean }
 
 /** Tak's types (GameTypes): a move is its name, a position the board's with the analysis's fields, the engine's fields
  *  are describe_game's and describe's, the rules are the board's input's, and a line's step is what the move did. And
@@ -132,7 +134,8 @@ export const tak: Game<Tak> = {
   parseMove,
   sizes: SIZES,
   position: positionOf,
-  played: (name, before, after) => ({ player: PLAYER_OF[before.mover], edge: name, flattened: !!after.flattened }),
+  played: (name, before, after) => ({ player: PLAYER_OF[before.mover], edge: name, flattened: !!after.flattened,
+                                      covers: covers(boardOf(before), name) }),
   rules: d => ({ position: boardOf(d), legal: d.legal }),
   step: stepOfAfter,
   // A turn is one move: each move has its own turn, and the notation's numbers give the move list's rows

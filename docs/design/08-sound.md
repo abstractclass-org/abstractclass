@@ -1,10 +1,11 @@
 # Move sounds
 
-**Status:** in force, built in the review and on Practice, on Hedge School and on Cyanotype. **Decided:** 2026-10-11,
-from Lichess's move sounds, the browsers' rules for sound, and a choice by ear among recorded strokes.
+**Status:** in force, built in the review and on Practice, on Hedge School, on Cyanotype and on Mistak. **Decided:**
+2026-10-11, from Lichess's move sounds, the browsers' rules for sound, and a choice by ear among recorded strokes.
 **Changed:** 2026-10-12, the crayon replaced by a button (the default) and a pencil, chosen in the display settings,
 each with one sound for an edge and another for an edge that cuts. 2026-11-13, the code shared in `packages/site`, and
-Cyanotype's sounds: a placement that captures has the cut's sound (design 33, "The move sounds").
+Cyanotype's sounds: a placement that captures has the cut's sound (design 33, "The move sounds"). Then Mistak's: a stack
+move that covers an opponent's piece has it (design 34, "The sounds").
 
 ## Context
 

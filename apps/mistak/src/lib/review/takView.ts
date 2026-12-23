@@ -1,12 +1,16 @@
 // Tak's view for the shared review (@abstractclass/review/game.ts, ViewGame; docs/design/34-tak-site.md, "The
 // review"): the game (tak.ts), its board with the review's marks (ReviewBoard.svelte), the move's shape in the lists,
-// the players' names and numbers, the texts and the image. The players are White and Black. The score is the flat
-// count, in flats: the cards show each player's flats on top, and the pieces left in reserve under them, which have no
-// line on the chart. No move sounds yet (abscls-shfz.18.14), no area map, no weak walls and no opening book.
+// the players' names and numbers, the texts, the move sounds and the image. The players are White and Black. The
+// score is the flat count, in flats: the cards show each player's flats on top, and the pieces left in reserve under
+// them, which have no line on the chart. The move sounds are Hedge School's (@abstractclass/site/sound.ts), and a stack
+// move that covers an opponent's piece has the removal's sound (sound.ts). No area map, no weak walls and no opening
+// book.
 import type { CardText, ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
 import type { ComponentProps } from "svelte";
 import { imageParts, joinedSvg } from "@abstractclass/review/boardImage.ts";
 import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
+import { playMove, preload } from "@abstractclass/site/sound.ts";
+import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
 import { inputStatus } from "../board/input.ts";
 import { PLAYER_NAMES } from "../board/position.ts";
 import { TakInput } from "../board/takInput.svelte.ts";
@@ -122,6 +126,11 @@ export const takView: ViewGame<Tak> = {
   turnShortNote,
 
   display: { load: loadDisplay, save: saveDisplay },
+  sounds: {
+    Settings: SoundSettings,
+    play: (volume, set, played) => void playMove(volume, set, played?.covers),
+    preload,
+  },
 
   networks: {
     offered: NETWORKS,

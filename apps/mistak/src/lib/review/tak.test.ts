@@ -1,5 +1,5 @@
-// Checks Tak's game for the shared packages: the position from the engine's fields, the moves' numbers, the flat margin,
-// the record's own results and the game's ending in words. Run: npm test.
+// Checks Tak's game for the shared packages: the position from the engine's fields, what a move did, the moves' numbers,
+// the flat margin, the record's own results and the game's ending in words. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GamePosition } from "../board/described.ts";
@@ -35,6 +35,16 @@ test("a road and the 50-ply rule give the position's own result; a flat ending i
     const flat = positionOf(fields({ outcome: { winner: kind === "flat win" ? "white" : null, kind, result: "F-0" } }));
     assert.deepEqual([flat.over, flat.result], [true, undefined]);
   }
+});
+
+test("a move played: its player, and whether it covered an opponent's piece on the position before it", () => {
+  const stacks: GamePosition["stacks"] = { a1: [["white", "flat"]], b1: [["black", "flat"]] };
+  const covers = (name: string, before: Partial<GamePosition>) => tak.played(name, fields(before), fields()).covers;
+  assert.equal(covers("a1>", { ply: 4, stacks }), true);
+  assert.equal(covers("a1+", { ply: 4, stacks }), false); // onto an empty square
+  assert.equal(covers("c3", { ply: 4, stacks }), false); // a placement
+  assert.equal(covers("b1<", { ply: 5, mover: "black", stacks }), true); // Black's move onto White's flat
+  assert.equal(tak.played("b1<", fields({ mover: "black", stacks }), fields()).player, 1);
 });
 
 test("the notation's numbers: White's and Black's move after it share one", () => {

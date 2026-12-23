@@ -575,8 +575,10 @@ flats within the limit of the record's size, the same table as the card's (`src/
 
 Two sounds, as on both sites (design 08): the move's sound, and the removal's sound for the move that changes the board
 most. In Tak, that is a move that covers an opponent's top piece, a flattening too. A placement and a stack move that
-covers only the mover's pieces play the move's sound. The settings and the clips are the shared ones. Practice plays
-them. The review's and the Analysis board's sounds wait for their ticket (abscls-shfz.18.14).
+covers only the mover's pieces play the move's sound. The settings and the clips are the shared ones. Practice, the
+review and the Analysis board play them, by one choice in the display settings. The review and the Analysis board play a
+sound where design 08 says (item 5): on a step one move on, on a move played and on a move clicked in the move list,
+in a variation too. A step back and the other jumps are silent.
 
 ## The tools for playtak's pages
 

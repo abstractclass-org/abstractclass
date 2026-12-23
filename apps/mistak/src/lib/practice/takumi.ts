@@ -9,13 +9,12 @@ import {
 import type { BotMode } from "@abstractclass/practice/botMessages.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NETWORKS, networkName, offersNetwork } from "../analysis/engineSettings.ts";
-import { boardOf, PLAYER_OF, type GamePosition } from "../board/described.ts";
+import type { GamePosition } from "../board/described.ts";
 import { komiLimit } from "../game/komi.ts";
 import { writeRecord } from "../game/record.ts";
 import { readPosition, setUpStart } from "../game/tps.ts";
-import { flatsText, SIZES, type Played } from "../review/tak.ts";
+import { flatsText, SIZES, tak, type Played } from "../review/tak.ts";
 import { ENGINE_NAME, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, SITE_NAME } from "../site.ts";
-import { covers } from "../sound.ts";
 
 /** The networks that the site ships, the first one first: the settings card offers them (engineSettings.ts). */
 export { NETWORKS, networkName, offersNetwork };
@@ -69,15 +68,12 @@ export function botName(bot: BotSettings): string {
  *  `practice_game`). */
 export const PRACTICE_EVENT = `${SITE_NAME} practice`;
 
-/** A move played: what the board draws of it, its text with the mark of a flattening, and whether it covered an
- *  opponent's piece (its sound). */
-export interface PlayedMove extends Played { text: string; covers: boolean }
+/** A move played, as the review has it (tak.ts), with its text, which has the mark of a flattening. */
+export interface PlayedMove extends Played { text: string }
 
 /** A move with what it did, from the engine's positions before and after it. */
-export const playedOf = (name: string, before: GamePosition, after: GamePosition): PlayedMove => ({
-  player: PLAYER_OF[before.mover], edge: name, flattened: !!after.flattened,
-  text: name + (after.flattened ? "*" : ""), covers: covers(boardOf(before), name),
-});
+export const playedOf = (name: string, before: GamePosition, after: GamePosition): PlayedMove =>
+  ({ ...tak.played(name, before, after), text: name + (after.flattened ? "*" : "") });
 
 /** PTN's result when the player resigns: the bot's win (`0-1` when Black wins). PTN has no sign of its own for a
  *  resignation: the record's Termination tag gives it. */
