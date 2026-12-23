@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed, setGamePartner,
-         setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
+import { NotKept, gameResult, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed,
+         setGamePartner, setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -255,7 +255,7 @@ test("two Tak records with one move list and other tags parse as two records, ea
 });
 
 // A kept game with no result takes the record of the same game brought again with one (gameStore's save). The Tak
-// records above give a result, which the game's id does not take.
+// store's id leaves the result out, so `inPlay` and `ended` are one game.
 const inPlay = '[Player1 "Ann"]\n[Size "5"]\n\n1. a1 e5 2. b2 c3', ended = `${inPlay} R-0`;
 const ID = "t-5-0-a1e5b2c3";
 const bring = (text: string) => takStore.keepGame(text, readRecord(text, tak));
@@ -294,6 +294,40 @@ test("a kept game with a result never changes, and one with none changes for no 
       assert.equal(await bring(text), ID);
       assert.deepEqual(await dbGet(STORES.games, ID), before);
     }
+  }
+});
+
+// A record in Hedge School's form, whose Result tag is any text: the reader checks PTN's alone.
+const words: Notation<null> = {
+  read: word => (/^[a-z]\d$/.test(word) ? { name: word, mark: null, markAt: word.length } : "not a move"),
+  mark: () => "", none: null,
+};
+const wordStore = gameStore<GameRecord<null>>({
+  parse: text => readRecord(text, words), id: record => `g-${record.moves.join("")}`, start: () => null,
+  result: gameResult, lastReviewKey: "words:last-review:results",
+});
+
+test("a record's result: the one that ends the moves, else the tag's, and a tag that says no ending is none",
+     async () => {
+  const text = (tag: string | null, end = "") => `${tag === null ? "" : `[Result "${tag}"]\n\n`}1. a1 2. b2 c3${end}`;
+  const result = (...given: Parameters<typeof text>) => gameResult(readRecord(text(...given), words));
+  for (const tag of ["b+28.5", "r+R", "b+F", "0"]) assert.equal(result(tag), tag);
+  assert.equal(result(null, " b+R"), "b+R");
+  assert.equal(result("b+R", " *"), "*"); // the moves' end wins, as in the review's words
+  const none = ["?", "-", "", "unknown", "1-0"];
+  for (const tag of [null, ...none]) assert.equal(result(tag), null);
+  // A kept game with such a tag takes the result, and a copy with such a tag takes no kept game's place
+  const keep = (record: string) => wordStore.keepGame(record, readRecord(record, words));
+  const kept = async () => (await dbGet<StoredGame>(STORES.games, "g-a1b2c3"))?.record;
+  for (const tag of none) {
+    db.rows(STORES.games).clear();
+    await keep(text(tag));
+    await keep(text("b+R", " b+R"));
+    assert.equal(await kept(), text("b+R", " b+R"));
+    db.rows(STORES.games).clear();
+    await keep(text("*", " *"));
+    await keep(text(tag));
+    assert.equal(await kept(), text("*", " *"));
   }
 });
 

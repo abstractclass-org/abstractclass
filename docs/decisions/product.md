@@ -15316,9 +15316,11 @@ abscls-soan6, found by the review of abscls-shfz.18.37. A player brings a game i
 resignation or a loss on time. The moves are the same, so the id is the same, and the store kept the first copy: the
 review still said "Unfinished". The rule is in [design 04](../design/04-product-shape.md), item 1, for the three sites.
 
-- **The rule** is in the shared store (`packages/analysis/src/games.ts`, `save`). Each site gives its reader of a result
-  (`GameSite`, `result`). Hedge School and Cyanotype take the result that ends the moves, else the `Result` tag's, as
-  their reviews do (`gameResult`). Mistak takes its record's `result`: `*` and playtak's `0-0` are none.
+- **The rule** is in the shared store (`packages/analysis/src/games.ts`, `save`). Each site gives its reader of a
+  result (`GameSite`, `result`). Hedge School and Cyanotype take the result that ends the moves, else the `Result`
+  tag's, as their reviews do (`gameResult`, one function in the same file). Their reader takes any text in that tag. A
+  value that the review cannot say (`?`, an empty value) is no result, else such a kept game would never take the real
+  one. Mistak takes its record's `result`: `*` and playtak's `0-0` are none.
 - **The whole record comes,** not the result alone. Design 04 gives the reason and the cost.
 - **Each way in keeps its game through `save`,** so the rule holds for a paste, a file, a site's link, a partner's link,
   a shared review and a practice game. A shared review gives the result of its `Result` tag alone (abscls-5pfpl).
@@ -15326,6 +15328,10 @@ review still said "Unfinished". The rule is in [design 04](../design/04-product-
   the tab closes or the page loads again, and the store holds the first copy.
 - **Two tabs:** a tab that shows the review keeps the record that it read, "Unfinished" too, until its next load. What
   it writes meanwhile (the review's mark, the settings) goes onto the stored game as it is then, so the result stays.
+  Two rare cases can still lose it, as they can lose any change of a stored game. The read and the write of a stored
+  game are two transactions, so the writes of two tabs at one moment can cross. A tab whose earlier write of the game
+  the browser refused holds the whole game in its memory, and its next write that the browser takes puts that older
+  record back.
 - **A kept record that no longer reads** stays as it is.
 - **Tests:** `games.test.ts`, each case seen to fail on a rule broken on purpose, and `kept-result.spec.ts` on Hedge
   School: a second tab brings the result while the first shows the review.

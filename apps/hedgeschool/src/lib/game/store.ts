@@ -2,7 +2,7 @@
 // (@abstractclass/analysis/games.ts), with Hedge School's part. A game is stored as its record's text, so an export is
 // the record itself, and a later server can import it as it is. The id is the first 12 hex digits of the SHA-256 of its
 // moves: the same game imported twice is one game.
-import { gameStore } from "@abstractclass/analysis/games.ts";
+import { gameResult, gameStore } from "@abstractclass/analysis/games.ts";
 import { parseRecord, type GameRecord } from "./record.ts";
 import { komiPrefix } from "@abstractclass/record/record.ts";
 import { sha256Hex } from "@abstractclass/engine/artifacts.ts";
@@ -12,9 +12,9 @@ import { setUpStart } from "#lib/engine/notation.ts";
 // (@abstractclass/analysis/kept.ts). A kept node is a BranchNode here.
 export { BOARD_ID, branchNodes, keptNode, type KeptBoard, type KeptBranches, type KeptNode as BranchNode }
   from "@abstractclass/analysis/kept.ts";
-// The marks of a game's review and its own settings: the shared store's.
-export { markReviewed, replacesAnother, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings, type GameSettings,
-         type ReviewMark, type WantedReview } from "@abstractclass/analysis/games.ts";
+// A record's result, the marks of a game's review and its own settings: the shared store's.
+export { gameResult, markReviewed, replacesAnother, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
+         type GameSettings, type ReviewMark, type WantedReview } from "@abstractclass/analysis/games.ts";
 // A stored game, with the partner site it came from by a link (design 18), and the call that keeps that partner: the
 // shared store's.
 export { setGamePartner, type StoredGame } from "@abstractclass/analysis/games.ts";
@@ -31,10 +31,6 @@ export async function gameId(moves: string[], start?: string, komi = 0): Promise
 /** A game's start: its record's `Position` tag, a set-up start (design 21), or none from the standard start. Its id
  *  (gameId) and its results' keys name it so: the board's start is the same tag's (board.ts, boardOfRecord). */
 export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position);
-
-/** The result that a game's record gives: the one that ends its moves (`*` for a game with no result yet), or without
- *  one its `Result` tag's, or null. The review says how the game ended by it. */
-export const gameResult = (record: GameRecord): string | null => record.result ?? record.tags.Result ?? null;
 
 // The game the Review link opens: the last one reviewed in this browser. Storage can be blocked, so a read or a write
 // may fail, and the link then asks for a game. The review page's head reads it too (review/pageMarks.ts).

@@ -3,14 +3,14 @@
 // the last game reviewed. A game's variations are in the `branches` store under the same id
 // (@abstractclass/analysis/kept.ts). The review kept each game that it opened in the same store before the list
 // existed, under the same id: the list shows those games too.
-import { gameStore } from "@abstractclass/analysis/games.ts";
+import { gameResult, gameStore } from "@abstractclass/analysis/games.ts";
 import { komiPrefix } from "@abstractclass/record/record.ts";
 import { parseRecord, type GameRecord } from "./record.ts";
 import { setUpStart } from "./position.ts";
 import { LAST_REVIEW_KEY } from "../site.ts";
-// The marks of a game's review and its own settings: the shared store's.
-export { markReviewed, reviewAgainWhy, reviewCovers, reviewMark, setGamePartner, setGameSettings, type ReviewMark,
-         type StoredGame } from "@abstractclass/analysis/games.ts";
+// A record's result, the marks of a game's review and its own settings: the shared store's.
+export { gameResult, markReviewed, reviewAgainWhy, reviewCovers, reviewMark, setGamePartner, setGameSettings,
+         type ReviewMark, type StoredGame } from "@abstractclass/analysis/games.ts";
 
 /** A short name of a game's moves, its key in this browser's store: two games with the same moves are one game, and
  *  share their variations, as their positions share the engine's results. A komi comes before the moves (Hedge
@@ -27,10 +27,6 @@ export function gameId(moves: string[], komi = 0, start?: string): string {
 /** A game's start: its record's `Position` tag in its one spelling, a set-up start, or none from the standard start.
  *  Its id (gameId) and its results' keys name it so: the board's start is the same tag's (board.ts). */
 export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position);
-
-/** The result that a game's record gives: the one that ends its moves (`*` for a game with no result yet), or without
- *  one its `Result` tag's, or null. The review says how the game ended by it. */
-export const gameResult = (record: GameRecord): string | null => record.result ?? record.tags.Result ?? null;
 
 /** The store's calls (games.ts): `saveGame` keeps a game and answers its id and whether the browser kept it (storage
  *  can be blocked or full), `keepGame` keeps an imported game and throws why the browser did not keep it, `loadGame`
