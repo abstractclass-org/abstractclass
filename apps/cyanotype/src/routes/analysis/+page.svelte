@@ -46,6 +46,7 @@
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -107,7 +108,7 @@
   }
   // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
-  let again: Again = "page";
+  let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, ENGINE_NAME));
   const failure = $derived(error || lines.failure);
@@ -257,7 +258,7 @@
           if (problem) why = refusedGame(new Error(problem));
         } catch (e) {
           problem = errorText(inSiteWords(e, ENGINE_NAME, again));
-          if (!alone && e instanceof EngineFailed) engineError(e, "load"); // its own words go in the report only
+          reportCheck(e, engineError); // the engine's own words go in the report only
           why = e;
         }
         if (b && problem) refuse(problem, b.kind, why);
@@ -319,16 +320,21 @@
   // engine's rules in a worker of their own, as an import is. Then they go after the `#`, and the page loads again, so
   // that its opening checks them with the board's rules and asks before it replaces the analysis kept here.
   let importing = $state(false);
+  /** An engine that fails in the Import's check: its report, and the line that the dialog shows. */
+  function failedCheck(e: unknown): string {
+    reportCheck(e, engineError);
+    return errorText(e);
+  }
   async function importPasted(position: string, pasted: string) {
     if (!pasted.trim()) {
       // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
-      const start = setUpStart(position), problem = start ? await checkStart(start).catch(errorText) : null;
+      const start = setUpStart(position), problem = start ? await checkStart(start).catch(failedCheck) : null;
       if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
       importAddress(new URLSearchParams({ position: start ?? STANDARD_START, via: "pasted_position" }));
       return;
     }
     const read = readPasted(pasted, position || null);
-    const problem = await checkRecord(read.record, "their start").catch(errorText);
+    const problem = await checkRecord(read.record, "their start").catch(failedCheck);
     if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
     importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
                                         via: position ? "pasted_position" : "pasted_record" }));
@@ -378,7 +384,7 @@
 {#if failure}
   <p class="{MESSAGE} text-error" role="alert">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME)}</p>
+  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME, again)}</p>
 {:else if R && game && start}
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}

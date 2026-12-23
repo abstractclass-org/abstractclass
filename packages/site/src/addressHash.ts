@@ -18,6 +18,7 @@ export function holdsGame(hash: string): boolean {
   return !p || [...p.keys()].some(k => k !== "game" && k !== "at"); // none: an older tool's bare record
 }
 
-/** Whether a link with the part `hash` after its `#`, opened in this tab, has something to open: a game that it holds
- *  (holdsGame), or a game kept in this browser, by its id (`game`). A place on the board alone (`at`) has not. */
+/** Whether a link with the part `hash` after its `#`, opened in this tab, has something for the review page to open: a
+ *  game that it holds (holdsGame), or a game kept in this browser, by its id (`game`), which no other page opens. A
+ *  place on the board alone (`at`) has not. */
 export const opensGame = (hash: string) => holdsGame(hash) || !!hashParams(hash.replace(/^#/, ""))?.get("game");

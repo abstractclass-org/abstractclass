@@ -21,8 +21,9 @@
   import { deliverExport, loadReviewFile, reviewExports, type ExportKind } from "#lib/game/reviewFile.ts";
   import { loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
   import { annotatedFromStore } from "#lib/review/exportText.ts";
-  import { setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
+  import { engineError, setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
   import { trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import GameList, { type GameRow } from "@abstractclass/review/GameList.svelte";
@@ -99,6 +100,7 @@
       problem = errorText(e);
       pasteHelp = keepHelp(e);
       trackImportFailed("review", pasted.source, loadFailure(e, "rejected")); // design 17
+      reportCheck(e, engineError);
       openHeld(e, id => location.assign(`/review#game=${id}`)); // a fault: the tab's memory holds the game
       return;
     } finally {
@@ -135,7 +137,10 @@
         trackLoad("review_file", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
         location.assign(`/review#game=${id}`); // the review loads it (hashchange)
       },
-      failed: trackLoadFailed,
+      failed: (source, failure, e) => {
+        trackLoadFailed(source, failure);
+        reportCheck(e, engineError);
+      },
       held: id => location.assign(`/review#game=${id}`),
     });
     loadingFile = false;

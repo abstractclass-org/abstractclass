@@ -49,6 +49,7 @@
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -112,7 +113,7 @@
   }
   // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
-  let again: Again = "page";
+  let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, ENGINE_NAME));
   const failure = $derived(error || lines.failure);
@@ -267,7 +268,7 @@
           if (problem) why = refusedGame(new Error(problem));
         } catch (e) {
           problem = errorText(inSiteWords(e, ENGINE_NAME, again));
-          if (!alone && e instanceof EngineFailed) engineError(e, "load"); // its own words go in the report only
+          reportCheck(e, engineError); // the engine's own words go in the report only
           why = e;
         }
         if (b && problem) refuse(problem, b.kind, why);
@@ -332,6 +333,11 @@
   let importing = $state(false);
   /** The Import's refusal of `what` ("this position", "these moves"), and why, as one sentence. */
   const importRefusal = (what: string, why: unknown) => new Error(`${SITE_NAME} cannot open ${what}: ${errorSentence(why)}`);
+  /** An engine that fails in the Import's check of `what`: its report, and the refusal that the dialog shows. */
+  function failedCheck(what: string, e: unknown): Error {
+    reportCheck(e, engineError);
+    return importRefusal(what, e);
+  }
   async function importPasted(position: string, pasted: string) {
     if (!pasted.trim()) {
       let start: string;
@@ -342,14 +348,14 @@
       }
       // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
       const problem = setUpStart(start)
-        ? await checkStart(start).catch(e => { throw importRefusal("this position", e); }) : null;
+        ? await checkStart(start).catch(e => { throw failedCheck("this position", e); }) : null;
       if (problem) throw importRefusal("this position", problem);
       importAddress(new URLSearchParams({ position: start, via: "pasted_position" }));
       return;
     }
     const read = readPasted(pasted, position || null, boardSize);
     const { problem } = await checkRecord(read.record, "their start")
-      .catch(e => { throw importRefusal("these moves", e); });
+      .catch(e => { throw failedCheck("these moves", e); });
     if (problem) throw importRefusal("these moves", problem);
     importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
   }
@@ -401,7 +407,7 @@
 {#if failure}
   <p class="{MESSAGE} text-error" role="alert">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME)}</p>
+  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME, again)}</p>
 {:else if R && game && start}
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}

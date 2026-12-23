@@ -7,6 +7,7 @@ import { analysisKey } from "./cache.ts";
 import { ANALYSIS_FILE_VERSION, addressNetwork, belongs, boardNetwork, boardRefusal, exportAnalysis, fileEngine, fileKind,
          fileNetwork, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
+import { errorText } from "@abstractclass/engine/errors.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { keptKomiProblem, type KeptBoard } from "./kept.ts";
 import { NotKept, refusedGame } from "./games.ts";
@@ -183,7 +184,10 @@ test("the Review tab opens an analysis file on the board and a review file in it
         if (fail === "fault") throw new NotKept("blocked", "g-held"); // a fault: the tab's memory holds the game
         done.push("review");
       },
-      failed: (source, failure) => { done.push(`failed ${source} ${failure}`); },
+      failed: (source, failure, e) => {
+        done.push(`failed ${source} ${failure}`);
+        if (e instanceof EngineFailed) done.push(`report ${errorText(e.cause)}`);
+      },
       held: id => { done.push(`held ${id}`); },
     });
   assert.equal(await load({ format: "test-analysis" }), null);
@@ -209,9 +213,10 @@ test("the Review tab opens an analysis file on the board and a review file in it
                    { text: "Test could not load this file: This browser's storage for the site is full.",
                      help: "Make space on this device, or delete the data of other sites in the browser's settings. "
                        + "Then try again." });
-  // Each failure counts by its source and why (games.ts, loadFailure)
+  // Each failure counts by its source and why (games.ts, loadFailure), and comes with its error, for the report
   assert.deepEqual(done, ["failed analysis_file file", "failed analysis_file file", "failed review_file file",
-                          "failed review_file rejected", "failed review_file engine", "failed review_file rejected"]);
+                          "failed review_file rejected", "failed review_file engine", "report a trap",
+                          "failed review_file rejected"]);
   done.length = 0;
   // A fault of the store: the problem and its event as before, then the review of the game that the tab holds
   assert.deepEqual(await load({ format: "test-review" }, "fault"),

@@ -32,7 +32,7 @@ ask where it goes (design 21): with that choice, "import" again names what the p
    | `/analysis#position=<position>` | a set-up start, from the board editor or another site; with `record=`, the record's start |
    | `/analysis#packed=<code>` | a shared analysis, or an analysis file loaded |
    | `…&at=<n>` | the position the board opens at: n edges from the start |
-   | `…&via=<source>` | the way in that this site's own page names, for the analytics only: a pasted record, a tool's game, an analysis file, the board editor, Openings (design 17) |
+   | `…&via=<source>` | the way in that this site's own page names: a pasted record, a tool's game, an analysis file, the board editor, Openings. The analytics count it (design 17). The board's failure line reads it too (`boardAgain`), to say whether the player opens the link again or loads the page again |
    | `/openings` | Openings, the opening book's page (design 32): its board kept in this browser, at its last position |
    | `/openings#record=<record>` | a line from the start in the book's tree, at its end: "Study in Openings" in the review and on the Analysis board |
    | `…&at=<n>` | Openings' position: n edges from the start |

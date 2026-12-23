@@ -11,7 +11,7 @@
 // While the memory holds nothing, each call is the browser's own load, as before the memory. The router's calls come
 // from SiteFrame (useRouter), so that a package that uses these needs no SvelteKit of its own.
 import { holdsTabOnly } from '@abstractclass/storage/db.ts';
-import { opensGame } from './addressHash.ts';
+import { holdsGame, opensGame } from './addressHash.ts';
 
 /** The router's calls that the page's ways use: SvelteKit's goto and replaceState ($app/navigation). */
 export type Router = {
@@ -50,9 +50,12 @@ export function reloadPage() {
 }
 
 /** For `hashchange` on a page that has taken a link's game out of its address: a link with a game opened in this tab
- *  (the same one again after a failure, or another), or a kept game's address, loads the page again for it. A change of
- *  the `#` alone loads nothing. */
-export const openLinked = () => { if (opensGame(location.hash)) reloadPage(); };
+ *  (the same one again after a failure, or another) loads the page again for it. A change of the `#` that holds no game
+ *  loads nothing: a kept game's address (`#game=`) opens nothing on such a page. */
+export const openLinked = () => { if (holdsGame(location.hash)) reloadPage(); };
+/** The same on the review's arrivals (a shared review, a partner's review), for a kept game's address (`#game=`) too:
+ *  an arrival shows no game yet, and the page's load opens the kept one. */
+export const openArrived = () => { if (opensGame(location.hash)) reloadPage(); };
 
 const otherPage = (url: URL) => url.origin !== location.origin || url.pathname !== location.pathname;
 

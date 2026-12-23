@@ -25,6 +25,7 @@
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
@@ -39,7 +40,7 @@
   import { turnFromCount } from "#lib/game/notation.ts";
   import { parseRecord, playerNames, setUpProblem, type GameRecord } from "#lib/game/record.ts";
   import { checkRecordMarks } from "#lib/review/recordCheck.ts";
-  import { startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
   import { toolSource, trackImport, trackImportFailed, type ImportFailure, type ImportSource } from "#lib/game/sources.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
@@ -91,6 +92,7 @@
       checked = await checkRecordMarks(record);
     } catch (e) { // an engine that failed in the check refused nothing: StampDuty's line for it, for a link
       trackImportFailed("review", source, "engine");
+      reportCheck(e, engineError);
       phase = { at: "failed", keeping: false, help: null,
                 message: `${SITE_NAME} cannot open this game: ${errorSentence(inLinkWords(e, ENGINE_NAME))}` };
       return;

@@ -34,6 +34,7 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
@@ -96,7 +97,7 @@
   }
   // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
-  let again: Again = "page";
+  let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
@@ -198,8 +199,8 @@
         const kind = loaded === "analysis_file" ? "file" : "link";
         refuse(boardRefusal("load", kind, problem), kept.gone);
         trackLoadFailed(loaded!, loadFailure(e, kind));
-        if (e instanceof EngineFailed) engineError(e, "load"); // the engine's own words go in the report only
       }
+      reportCheck(e, engineError); // the engine's own words go in the report only
       if (!(e instanceof EngineFailed)) again = "page"; // the link would be refused again
       return { board: kept.board, at: keptAt };
     }
@@ -332,8 +333,17 @@
   function importAddress(hash: string) {
     void openPage(`/analysis#${hash}`);
   }
-  /** The Import's position and moves (ImportDialog), checked: a problem throws, and the dialog shows it. */
+  /** The Import's position and moves (ImportDialog), checked: a problem throws, and the dialog shows it. An engine that
+   *  fails in the check sends its report too. */
   async function importPasted(position: string, pasted: string) {
+    try {
+      await importChecked(position, pasted);
+    } catch (e) {
+      reportCheck(e, engineError);
+      throw e;
+    }
+  }
+  async function importChecked(position: string, pasted: string) {
     if (!pasted.trim()) {
       await positionBoard(position);
       importAddress(String(new URLSearchParams({ position, via: "pasted_position" })));
@@ -378,7 +388,7 @@
 {#if failure}
   <p class="{MESSAGE} text-error">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error">{unreadLine(game, "board")}</p>
+  <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
 {:else if R && game && start}
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}

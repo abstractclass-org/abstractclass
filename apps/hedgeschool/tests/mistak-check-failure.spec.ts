@@ -5,8 +5,9 @@
 // "error" reply, as a trap of the module gives it (keep-board.ts): to the position's describe, or to the record's
 // describe_game. Mistak's own refusals stay refusals, with their words, on the Analysis board and in the Review tab's
 // form: a set-up start that no game reaches, a reserve tag that is not the size's, a move that the rules refuse and a
-// mark * on a move that flattens no wall. The board's engine is off. The Import's dialog counts no event, for a refusal
-// as for a failure. Practice checks a record or a position brought on its own rules worker: a failure there stops the
+// mark * on a move that flattens no wall. The board's engine is off. The Import's dialog counts no import_failed, for a
+// refusal as for a failure. Each of these ways in, the dialog too, sends the engine's error as a `load` report
+// (abscls-6w2qz). Practice checks a record or a position brought on its own rules worker: a failure there stops the
 // page with the line for an engine that did not start, as any failure of the page's engine does (@abstractclass/
 // practice's PracticePage.mount). The cases run on check:all's build of Mistak, which has a made-up PostHog key
 // (cyanotype-events.spec.ts). They skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
@@ -54,6 +55,8 @@ test.beforeEach(async ({ page, context }) => {
 
 /** The parameters of each import_failed that the pages of the tab sent so far. */
 const importFailed = async (page: Page) => named(await withBeacons(page, sent), "import_failed");
+/** The kind of each error report that the pages of the tab sent so far (@abstractclass/site's checkReport.ts). */
+const reports = async (page: Page) => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind);
 /** The Review tab's form, with `record` sent. */
 async function reviewPasted(page: Page, record: string) {
   await reviewTab(page);
@@ -72,6 +75,7 @@ test("a link's position that the engine fails to check: Takumi's line, and impor
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("a link's record that the engine fails to check: Takumi's line, and import_failed counts engine", async ({ page }) => {
@@ -84,6 +88,7 @@ test("a link's record that the engine fails to check: Takumi's line, and import_
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Import of a position and of moves that the engine fails to check: Takumi's line in the Import's frame", async ({ page }) => {
@@ -101,6 +106,7 @@ test("the Import of a position and of moves that the engine fails to check: Taku
   await dialog.getByRole("button", { name: "Import" }).click();
   await expect(problem).toHaveText(`Mistak cannot open these moves: ${FAILED}`, { timeout: 120_000 });
   expect(await trapped(page)).toBe(true);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load", "load"]); // one for each check
   expect(await importFailed(page)).toEqual([]);
 });
 
@@ -113,6 +119,7 @@ test("the import page's record that the engine fails to check: Takumi's line, an
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Review tab's record that the engine fails to check: Takumi's line, and import_failed counts engine", async ({ page }) => {
@@ -122,6 +129,7 @@ test("the Review tab's record that the engine fails to check: Takumi's line, and
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 for (const [what, brought, trap] of [
@@ -135,8 +143,7 @@ for (const [what, brought, trap] of [
     await page.goto(atMistak(`/practice#${new URLSearchParams(brought)}`));
     await expect(page.getByRole("alert")).toHaveText("Takumi did not start. Open the link again.", { timeout: 120_000 });
     expect(await trapped(page)).toBe(true);
-    await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
-                      { timeout: 30_000 }).toEqual(["practice"]);
+    await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["practice"]);
     expect(await importFailed(page)).toEqual([]);
   });
 }

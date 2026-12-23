@@ -5,7 +5,8 @@
 // here opens in its place. The failure is the engine module's "error" reply, as a trap of the module gives it
 // (keep-board.ts): to the position's describe, or to the record's describe_game. The board's engine is off: the check
 // runs in a rules worker of its own (check.ts). Hedge School's import page takes a record only: a position alone comes
-// by the Analysis board's link or its Import. The Import's dialog counts no event, for a refusal as for a failure.
+// by the Analysis board's link or its Import. The Import's dialog counts no import_failed, for a refusal as for a
+// failure. Each of these ways in, the dialog too, sends the engine's error as a `load` report (abscls-6w2qz).
 // An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
 // The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts. Run:
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
@@ -44,6 +45,8 @@ test.beforeEach(async ({ page, context }) => {
 
 /** The parameters of each import_failed that the pages of the tab sent so far. */
 const importFailed = async (page: Page) => named(await withBeacons(page, sent), "import_failed");
+/** The kind of each error report that the pages of the tab sent so far (@abstractclass/site's checkReport.ts). */
+const reports = async (page: Page) => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind);
 
 test("a link's position that the engine fails to check: the failure's line, and import_failed counts engine", async ({ page }) => {
   // Before, the notice read "cannot read the position: RuntimeError: unreachable", counted as rejected
@@ -55,6 +58,7 @@ test("a link's position that the engine fails to check: the failure's line, and 
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("a link's record that the engine fails to check: the failure's line, and import_failed counts engine", async ({ page }) => {
@@ -67,6 +71,7 @@ test("a link's record that the engine fails to check: the failure's line, and im
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Import of a position and of moves that the engine fails to check: the failure's line", async ({ page }) => {
@@ -85,6 +90,7 @@ test("the Import of a position and of moves that the engine fails to check: the 
   await expect(dialog.getByRole("button", { name: "Import" })).toBeEnabled({ timeout: 60_000 }); // checked again
   await expect(problem).toHaveText(FAILED);
   expect(await trapped(page)).toBe(true);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load", "load"]); // one for each check
   expect(await importFailed(page)).toEqual([]);
 });
 
@@ -97,6 +103,7 @@ test("the import page's record that the engine fails to check: the failure's lin
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Review tab's paste that the engine fails to check: the failure's line, and import_failed counts engine", async ({ page }) => {
@@ -109,6 +116,7 @@ test("the Review tab's paste that the engine fails to check: the failure's line,
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test.describe("the engine's manifest answers 404", () => {

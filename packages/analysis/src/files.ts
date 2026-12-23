@@ -93,8 +93,9 @@ export interface ReviewTabSteps {
   go: (address: string) => Promise<unknown>;
   /** Keeps a review file's game and opens its review. */
   review: (text: string) => Promise<void>;
-  /** Counts a load that failed, by its source and why (games.ts, loadFailure). */
-  failed: (source: "analysis_file" | "review_file", failure: LoadFailure) => void;
+  /** Counts a load that failed, by its source and why (games.ts, loadFailure). `e`: its error, which the site reports
+   *  when the engine failed in a check (@abstractclass/site's checkReport.ts). */
+  failed: (source: "analysis_file" | "review_file", failure: LoadFailure, e: unknown) => void;
   /** Opens the review of the game `id`, which the tab's memory holds after a fault (games.ts, heldGame). */
   held: (id: string) => void;
 }
@@ -122,7 +123,7 @@ export async function loadReviewTabFile(file: Blob, site: string, kind: (text: s
     }
     return null;
   } catch (e) {
-    steps.failed(analysis ? "analysis_file" : "review_file", loadFailure(e));
+    steps.failed(analysis ? "analysis_file" : "review_file", loadFailure(e), e);
     heldThen(e, steps.held);
     return { text: `${site} could not load this file: ${errorText(e)}`, help: keepHelp(e) };
   }

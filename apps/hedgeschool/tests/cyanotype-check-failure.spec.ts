@@ -4,7 +4,8 @@
 // (`rejected`). On the Analysis board the board kept here opens in its place. The failure is the engine module's
 // "error" reply, as a trap of the module gives it (keep-board.ts): to the position's describe, or to the record's
 // describe_game. The board's engine is off. The start is StampDuty's own (the lab's games,
-// apps/cyanotype/src/lib/board/fixtures.json). The Import's dialog counts no event, for a refusal as for a failure.
+// apps/cyanotype/src/lib/board/fixtures.json). The Import's dialog counts no import_failed, for a refusal as for a
+// failure. Each of these ways in, the dialog too, sends the engine's error as a `load` report (abscls-6w2qz).
 // Practice checks a record brought on its own rules worker: a failure there stops the page with the line for an engine
 // that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). The
 // cases run on check:all's build of Cyanotype, which has a made-up PostHog key (cyanotype-events.spec.ts). They skip,
@@ -49,6 +50,8 @@ test.beforeEach(async ({ page, context }) => {
 
 /** The parameters of each import_failed that the pages of the tab sent so far. */
 const importFailed = async (page: Page) => named(await withBeacons(page, sent), "import_failed");
+/** The kind of each error report that the pages of the tab sent so far (@abstractclass/site's checkReport.ts). */
+const reports = async (page: Page) => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind);
 
 test("a link's position that the engine fails to check: StampDuty's line, and import_failed counts engine", async ({ page }) => {
   // Before, the notice read "cannot open this position: RuntimeError: unreachable", counted as rejected
@@ -61,6 +64,7 @@ test("a link's position that the engine fails to check: StampDuty's line, and im
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("a link's record that the engine fails to check: StampDuty's line, and import_failed counts engine", async ({ page }) => {
@@ -73,6 +77,7 @@ test("a link's record that the engine fails to check: StampDuty's line, and impo
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Import of a position and of moves that the engine fails to check: StampDuty's line in the Import's frame", async ({ page }) => {
@@ -90,6 +95,7 @@ test("the Import of a position and of moves that the engine fails to check: Stam
   await dialog.getByRole("button", { name: "Import" }).click();
   await expect(problem).toHaveText(`Cyanotype cannot open these moves: ${FAILED}`, { timeout: 120_000 });
   expect(await trapped(page)).toBe(true);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load", "load"]); // one for each check
   expect(await importFailed(page)).toEqual([]);
 });
 
@@ -102,6 +108,7 @@ test("the import page's record that the engine fails to check: StampDuty's line,
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("the Review tab's paste that the engine fails to check: StampDuty's line, and import_failed counts engine", async ({ page }) => {
@@ -111,6 +118,7 @@ test("the Review tab's paste that the engine fails to check: StampDuty's line, a
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
 
 test("Practice's record brought that the engine fails to check: the page stops as for any failure of its engine", async ({ page }) => {
@@ -119,7 +127,6 @@ test("Practice's record brought that the engine fails to check: the page stops a
   await page.goto(at(`/practice#${new URLSearchParams({ record: RECORD })}`));
   await expect(page.getByRole("alert")).toHaveText("StampDuty did not start. Open the link again.", { timeout: 120_000 });
   expect(await trapped(page)).toBe(true);
-  await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
-                    { timeout: 30_000 }).toEqual(["practice"]);
+  await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["practice"]);
   expect(await importFailed(page)).toEqual([]);
 });

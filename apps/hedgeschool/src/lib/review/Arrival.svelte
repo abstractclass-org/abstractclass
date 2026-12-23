@@ -14,7 +14,7 @@
   // - a partner's page that kept a review (`from=`): it sends the review file once this page asks.
   // The game leaves the address at once, then the analytics start. Once the game is kept, the review opens it. An
   // engine that fails before that leaves no game for a new load, so its line says to open the link again
-  // (inLinkWords), which works in this tab too (openLinked).
+  // (inLinkWords), which works in this tab too (openArrived).
   import { onMount } from "svelte";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { manifestToLoad } from "#lib/game/check.ts";
@@ -25,8 +25,9 @@
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
-  import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { openArrived, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
@@ -39,7 +40,7 @@
   import { importShare, loadReviewFile } from "#lib/game/reviewFile.ts";
   import { sameSearch } from "@abstractclass/engine/client.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
-  import { startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
   import { trackImport, trackImportFailed, trackLoad, trackLoadFailed, type ImportFailure,
            type ImportSource } from "#lib/game/sources.ts";
 
@@ -106,6 +107,7 @@
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
     phase = { at: "failed", load: false, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
     trackImportFailed("review", source, loadFailure(e, failure));
+    reportCheck(e, engineError);
     openHeld(e);
   }
 
@@ -133,6 +135,7 @@
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: null };
       trackLoadFailed("review_share_link", loadFailure(e, "link"));
+      reportCheck(e, engineError);
     }
   }
 
@@ -146,6 +149,7 @@
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
       trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
+      reportCheck(e, engineError);
       openHeld(e);
     }
   }
@@ -164,12 +168,13 @@
     } catch (e) {
       phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
       trackLoadFailed("partner_review", loadFailure(e));
+      reportCheck(e, engineError);
       openHeld(e);
     }
   }
 </script>
 
-<svelte:window onhashchange={openLinked} />
+<svelte:window onhashchange={openArrived} />
 
 <main class={MESSAGE}>
   {#if phase.at === "importing"}

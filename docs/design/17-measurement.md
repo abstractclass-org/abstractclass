@@ -77,7 +77,7 @@ The events use the site's words (design 22), each for one thing:
 | `editor_analyze` | the board editor's Analyze: a position that a game can reach goes to the Analysis board | none | whether an editor's position reaches the board |
 | `review_done` | the review ends, in this visit (a review that opened done, `done_before`, sends none) | as `review_open`, and `review_seconds` (a number), `minutes`, `worker_speed` (a CPU worker's visits a second, by 5), `gpu_used` | the engine's defaults: how long a review takes on real machines, by settings and cores |
 | `gpu_test` | Auto's first test of a GPU | `gpu_outcome` (faster, slower), `gpu_ratio` (the GPU's speed over a worker's), `gpu` (maker and kind, as WebGPU gives them), `network` | the GPU's default, and whether it pays off on laptops and phones |
-| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a shared analysis or an analysis file, or as it read a line brought to Openings, rules, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
+| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a record, a position, a file or a link that the player brought, or as it read a line brought to Openings, rules, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
 | `setting_change` | an engine setting changes | `setting`, `setting_value`, `setting_scope` (browser, game) | whether the defaults fit |
 | `feature` | a feature's first use in a review, or on the Analysis board or in Openings in a visit | `feature_name` (the feature, below) | what to keep, to improve, or to explain |
 | `export` | an export, from the review or the Analysis board (the page's address tells which) | `export_kind` (share_link, review_file, analysis_file, record_copy, record_file, partner_save: the review file saved to a partner site, design 18), `link_length`, `link_too_long` | whether players share, and whether links fit a Discord message |
@@ -148,9 +148,16 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      an idle release. Such a worker that fails while it loads sends one `worker` report with no `rerun`, because no
      task ran on it. A worker that fails in the pool's start makes the start fail, and the page sends the `load`
      report.
-   - A Board editor whose engine does not start sends one `load` report. So does an engine that fails in the check of a
-     shared analysis or an analysis file, or as it reads a line brought to Openings. The page's notice shows the site's
-     line.
+   - A Board editor whose engine does not start sends one `load` report. So does an engine that fails as it reads a
+     line brought to Openings, or in the check of what the player brings (`reportCheck`,
+     `packages/site/src/checkReport.ts`):
+     - on the Analysis board, a record, a position, a shared analysis or an analysis file, and the Import dialog's
+       position and moves. The dialog counts no `import_failed`, but it sends the report.
+     - on the import page and in the Review tab, a record or a review file.
+     - a shared review, and a review that a partner's page sends.
+
+     The page shows the site's line, and the engine's own words go in the report only. A refusal by the rules sends no
+     report. Practice sends its `practice` report for such a check.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.

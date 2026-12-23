@@ -11,12 +11,14 @@
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
-  import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
+  import { openArrived } from "@abstractclass/site/tabPage.svelte.ts";
   import { receiveKeptReview } from "#lib/game/partners.ts";
   import { parseRecord } from "#lib/game/record.ts";
   import { loadReviewFile } from "#lib/game/reviewFile.ts";
   import { setGamePartner } from "#lib/game/store.ts";
+  import { engineError } from "#lib/analytics.svelte.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { manifestToLoad } from "./recordCheck.ts";
@@ -39,6 +41,7 @@
       phase = { at: "failed", help: keepHelp(e),
                 message: `${SITE_NAME} could not load the review: ${errorSentence(inLinkWords(e, ENGINE_NAME))}` };
       trackLoadFailed("partner_review", loadFailure(e));
+      reportCheck(e, engineError);
       openHeld(e); // a fault: the tab's memory holds the game
     }
   });
@@ -46,7 +49,7 @@
 
 <!-- The link has left the address. Its line for an engine that failed says to open it again (inLinkWords), which
      works in this tab too, on the review page as on the import page, whose own listener asks for the same load. -->
-<svelte:window onhashchange={openLinked} />
+<svelte:window onhashchange={openArrived} />
 
 <!-- The lines go in the page's message box (the review's or the import page's), which is a grid. -->
 {#if phase.at === "reading"}

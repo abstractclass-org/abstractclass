@@ -12,14 +12,15 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
-  import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
+  import { openArrived } from "@abstractclass/site/tabPage.svelte.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
   import { playerNames } from "#lib/game/record.ts";
   import { decodeShare, type SharedReview } from "#lib/game/share.ts";
   import { importShare } from "#lib/game/import.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
-  import { track } from "#lib/analytics.svelte.ts";
+  import { engineError, track } from "#lib/analytics.svelte.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
   import { WORDS } from "./tak.ts";
@@ -44,6 +45,7 @@
       phase = { at: "failed", help: null,
                 message: `${SITE_NAME} could not load the review: ${errorText(inLinkWords(e, ENGINE_NAME))}` };
       trackLoadFailed("review_share_link", loadFailure(e, "link"));
+      reportCheck(e, engineError);
     }
   });
 
@@ -57,6 +59,7 @@
     } catch (e) {
       phase = { at: "failed", message: errorText(inLinkWords(e, ENGINE_NAME)), help: keepHelp(e) };
       trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
+      reportCheck(e, engineError);
       openHeld(e); // a fault: the tab's memory holds the game
     }
   }
@@ -64,7 +67,7 @@
 
 <!-- The link has left the address. Its line for an engine that failed says to open it again (inLinkWords), which
      works in this tab too. -->
-<svelte:window onhashchange={openLinked} />
+<svelte:window onhashchange={openArrived} />
 
 <main class={["grid gap-4", box]}>
   {#if phase.at === "reading"}

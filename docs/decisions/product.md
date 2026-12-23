@@ -15714,3 +15714,30 @@ The rule is in [design 20](../design/20-snapshot.md), item 4.
 - **An idle tab:** the idle release ends search workers and the GPU, and the old pool has neither. The rules worker
   stays in an idle tab in any case.
 - **Tests:** `session.test.ts` and `pool.test.ts`, with fakes. No browser ran.
+
+### Each check that the engine fails sends its error report (2026-12-24)
+
+abscls-6w2qz, found by the review of abscls-utjmu. The Analysis board sent a `load` report when the engine failed in the
+check of a shared analysis or an analysis file. For a record or a position it counted `import_failed` as `engine` and
+sent no report, so the engine's own error was lost. The entry "An engine that fails in a record's or a position's check
+refuses nothing" had left it so.
+
+- **One rule:** `reportCheck` in `packages/site/src/checkReport.ts` sends an `EngineFailed` as a `load` report, and
+  nothing for any other failure. A page calls it where it counts the failure. It is a function apart from `Analytics`,
+  so that the layout of each page does not load the engine's check.
+- **The places with the same gap:** the board's Import dialog, the import pages, the Review tab's record and files, a
+  shared review and a partner's review, on the three sites. Each sends the report now. The Import dialog still counts
+  no `import_failed`. `ReviewTabSteps.failed` gives the error with the count.
+- **Right before:** Practice (`practice` reports), the Board editors and Openings. A game of Your games opens the board
+  by a link with `via=your_games`, so the board's change covers it.
+- **Not changed:** an engine that fails in the check of the kept board's own start sends no report. The board opens, as
+  before the check.
+- **The player's record:** the report is the error, and `scrub.ts` takes the texts and the moves of a record out of each
+  event (design 17).
+- **The links in the tab:** `openLinked` loaded the page again for `#game=` on pages that open no kept game. It now
+  takes a link that holds a game only, and the review's arrivals have `openArrived`. Hedge School's import page has
+  the same arrival, so `#game=` there still loads the page once.
+- **The board's line:** the Analysis pages now give `again` to `unreadLine`, as Openings does. A link's board that a
+  full store refused, and whose start the engine then fails to read, says to open the link again.
+- **Tests:** `checkReport.test.ts` and `files.test.ts`, and browser cases in the three `check-failure` specs and
+  `load-failure.spec.ts`, which run in CI. No browser ran here.
