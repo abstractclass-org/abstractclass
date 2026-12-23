@@ -15437,3 +15437,11 @@ for a page that shows its tree earlier.
     (`mergeBranches` joins trees only at an import). A load with no change writes nothing over the other tab's.
   - **The store refuses the write:** the tab's memory holds the whole tree for the visit, and the store its older one.
 - **Tests:** `keptLoad.test.ts`, on a review and on a board, at once after each change and at the load's end.
+
+### A unit test of the practice games' delete that the site refuses (2026-12-24)
+
+- **What:** `packages/practice/src/send.test.ts` calls `deletePractice` when the site answers 503, and when the request
+  fails. The call throws, the number stays, the waiting games with the number leave the queue, and the game with no
+  number still waits. Design 25 now says what happens to the waiting games.
+- **Checked:** both cases fail when `deletePractice` forgets the number at a refusal, and when it leaves the games in
+  the queue.
