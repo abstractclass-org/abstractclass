@@ -25,10 +25,7 @@
 //   node --test --test-update-snapshots src/lib/review/labels.snapshot.test.ts
 // in apps/hedgeschool, read the diff of tests/snapshots/review-labels/, and commit it with the change. The commit
 // message says why each label moved. Without that flag, a missing snapshot file fails the test. The test reads the
-// engine from static/engine (`npm run engine` first). Without it, the test skips, and in CI (the variable CI set) it
-// fails: there the step `engine` of check:all fetches it first, so a missing engine is a fault, not a skip.
-// Run: npm test.
-import { test } from "node:test";
+// engine from static/engine, and fails without it (@abstractclass/engine/testing/engineTests.ts). Run: npm test.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +33,8 @@ import { fileURLToPath } from "node:url";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { LABEL_VISITS, analysisKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
 import { STORES, dbPutMany } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
@@ -55,9 +53,8 @@ const fixtures = join(root, "tests", "fixtures"), snapshots = join(root, "tests"
 /** The stored reviews, by file name. */
 const REVIEWS = ["hedgefund", "book-left", "book-never", "book-trap", "book-turn-label", "twin-turn"];
 
-const missing = hasEngine(root) ? null : "no engine in static/engine: run `npm run engine` first";
-const skip = missing && !process.env.CI ? missing : false;
-const engine = missing ? null : await nodeEngine(root);
+const { engineTest, manifest } = engineTests(root);
+const engine = manifest && await nodeEngine(root);
 /** The engine's rules, as the pool's rules worker answers them (@abstractclass/engine/client.ts, describeGame). */
 const rules = {
   asked: 0, // the calls of describe_game
@@ -74,7 +71,6 @@ interface Labelled { plain: Review; booked: Review; inBook: boolean[] }
 
 /** A stored review as the review page labels it from the store alone. */
 async function labelled(name: string): Promise<Labelled> {
-  if (missing) throw new Error(`${missing}. In CI, the label snapshot needs the engine and does not skip`);
   const file = readReviewFile(readFileSync(join(fixtures, `${name}-review.json`), "utf8"));
   const record = parseRecord(file.record), { model, visits } = file.review!;
   // How the record says the game ended, as the page gives it
@@ -148,15 +144,15 @@ function snapshotOf(name: string, labels: Labelled): string {
 }
 
 for (const name of REVIEWS) {
-  test(`${name}-review.json: every quality label, by edge and by turn, with no book and with the test book, is the `
-       + "label snapshot's", { skip }, async t => {
+  engineTest(`${name}-review.json: every quality label, by edge and by turn, with no book and with the test book, is the `
+             + "label snapshot's", async t => {
     t.assert.fileSnapshot(snapshotOf(name, await labelledOnce(name)), join(snapshots, `${name}.txt`),
                           { serializers: [s => s] });
   });
 }
 
-test("the stored reviews reach the turn rules, the twins, the Greats and the book that the label snapshot is for",
-     { skip }, async () => {
+engineTest("the stored reviews reach the turn rules, the twins, the Greats and the book that the label snapshot is for",
+           async () => {
   const all = await Promise.all(REVIEWS.map(async name => reaches(await labelledOnce(name))));
   const some = (f: (r: ReturnType<typeof reaches>) => number) => all.some(r => f(r) > 0);
   assert.ok(some(r => r.swapped), "no turn plays the engine's best turn in the other order");

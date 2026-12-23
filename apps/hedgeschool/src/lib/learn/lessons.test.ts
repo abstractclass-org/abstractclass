@@ -1,18 +1,19 @@
 // Checks the Learn page's course (lessons.ts): each step's board as the page reads its line without the engine, and
 // each step's task test on the engine's boards, with the engine's CPU module in Node
-// (@abstractclass/engine/node-engine.mjs). The engine's tests need its files (`npm run engine`), and are skipped
-// without them. Run: npm test.
+// (@abstractclass/engine/node-engine.mjs). The engine's tests need its files, and fail without them
+// (@abstractclass/engine/testing/engineTests.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { parseEdge } from "#lib/engine/notation.ts";
 import type { DescribeGameReply, DescribeReply } from "#lib/engine/position.ts";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { COURSE, lineBoard, type Played, type Step } from "./lessons.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
-const skip = hasEngine(root) ? false : "no engine: run `npm run engine` first";
-const engine = skip ? null : await nodeEngine(root);
+const { engineTest, manifest } = engineTests(root);
+const engine = manifest && await nodeEngine(root);
 
 const STEPS = COURSE.flatMap(s => s.lessons.flatMap(l => l.steps));
 const step = (title: string) => STEPS.find(s => s.title === title)!;
@@ -42,7 +43,7 @@ test("a step's line keeps its marks: an invincible edge of the player not to mov
   assert.deepEqual(b.placed, []);
 });
 
-test("the engine reads each step's line as it is written, with Blue to move", { skip }, () => {
+engineTest("the engine reads each step's line as it is written, with Blue to move", () => {
   for (const s of STEPS) {
     const d = describe(s);
     assert.equal(d.position, s.position, s.title); // the notation's one spelling
@@ -59,7 +60,7 @@ const CASES: Record<string, { does: string[]; fails: string[] }> = {
   "Invincible edges": { does: ["C7-C9", "A7-A9"], fails: ["C7-D6", "C7-E5"] },
 };
 
-test("each step's task takes the edges that do it, and gives its hint for the others", { skip }, () => {
+engineTest("each step's task takes the edges that do it, and gives its hint for the others", () => {
   const tasks = STEPS.filter(s => s.task);
   assert.deepEqual(tasks.map(s => s.title).sort(), Object.keys(CASES).sort());
   for (const s of tasks) {
@@ -70,12 +71,12 @@ test("each step's task takes the edges that do it, and gives its hint for the ot
   }
 });
 
-test("only the edge that joins the square's open ends closes it", { skip }, () => {
+engineTest("only the edge that joins the square's open ends closes it", () => {
   const s = step("Close a region");
   assert.deepEqual(legal(s).filter(m => s.task!(play(s, m)) === null), ["C7-C10"]);
 });
 
-test("a legal edge does a cut step's task when it cuts the red edge of the goal, and only then", { skip }, () => {
+engineTest("a legal edge does a cut step's task when it cuts the red edge of the goal, and only then", () => {
   // The red edge that each goal names. No legal edge cuts F5-F8, the invincible one.
   const named: Record<string, string> = { "Cut an enemy edge": "E6-E9", "Invincible edges": "A9-D9" };
   for (const [title, edge] of Object.entries(named)) {
@@ -90,7 +91,7 @@ test("a legal edge does a cut step's task when it cuts the red edge of the goal,
   }
 });
 
-test("the boards after the edges show what the steps' texts say", { skip }, () => {
+engineTest("the boards after the edges show what the steps' texts say", () => {
   // "The square encloses an area of 9. Blue's score increases by 9 after this turn": the turn is not over.
   const square = play(step("Close a region"), "C7-C10").after;
   assert.equal(square.areas[0], 9);

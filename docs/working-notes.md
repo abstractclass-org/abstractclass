@@ -8,6 +8,10 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   (the repository's own checks, README.md) run at the root. The shared packages' type checks and tests run in each
   package's folder, or all from the root: `npm run check --workspace=packages` and `npm test --workspace=packages`
   (design 29).
+- **A site's unit tests need its engine files.** Run `npm run engine -- --deploy` in the site's folder first. Without
+  the files, each engine test fails, and its message gives this command. To run the other tests alone, set
+  `SKIP_ENGINE_TESTS=1`: the engine tests then skip. A new engine test takes its `test` from
+  `@abstractclass/engine/testing/engineTests.ts`. The packages' tests need no engine files.
 - **Before a commit, run `npm run check:all` at the root.** It runs the Tests workflow's checks before its browser
   tests, with the workflow's settings (the list is in `scripts/check-all.mjs`), and its last line gives each step's
   result. It takes minutes and builds the site: start it through `scripts/machine run` in the planning folder. Its

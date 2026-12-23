@@ -1,8 +1,8 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { resultOfRecord, resultOfScores, resultText } from "@abstractclass/review/game.ts";
 import { sitePosition, type GamePosition } from "../board/described.ts";
@@ -13,13 +13,11 @@ import { endResult } from "./stampduty.ts";
 // A practice game's result at its end, at a komi (Hedge School's design 24): on the review's test game
 // (../review/fixtures/stampduty.txt, StampDuty against itself, `r+730`), whose end the engine's rules give. The komi
 // is Red's starting score, added to Red's final margin. The engine runs on the CPU in Node from the site's
-// static/engine: without its files, this is skipped.
+// static/engine: without its files, this test fails (engineTests.ts).
 const app = join(import.meta.dirname, "..", "..", "..");
 const record = parseRecord(readFileSync(join(import.meta.dirname, "..", "review", "fixtures", "stampduty.txt"), "utf8"));
 
-test("a game's result at its end counts the komi", {
-  skip: hasEngine(app) ? false : "no engine in static/engine (npm run engine)",
-}, async () => {
+engineTests(app).engineTest("a game's result at its end counts the komi", async () => {
   const { call } = await nodeEngine(app);
   const reply = call({ id: "g", action: "describe_game", moves: record.moves });
   if (reply.error) throw new Error(reply.error);

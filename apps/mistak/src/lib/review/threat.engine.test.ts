@@ -1,25 +1,21 @@
 // The threat on Tak's board (design 34, "The threat"), with Takumi's CPU module in Node from the site's static/engine
 // and the network that the site ships first: the search with the other player to move (the move `pass`), and the
 // positions where the engine refuses it, which the site gives as `noPass`. The positions are made by hand. Without the
-// engine's files (npm run engine), this is skipped.
-import { test } from "node:test";
+// engine's files, these tests fail (engineTests.ts).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileOf } from "@abstractclass/engine/client.ts";
 import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import type { AnalysisReply } from "@abstractclass/engine/protocol.ts";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { toAnalysis } from "@abstractclass/analysis/reply.ts";
 import { moverWin } from "@abstractclass/analysis/model.ts";
-import { APP, NEEDS_ENGINE } from "./nodeRules.ts";
+import { APP } from "./nodeRules.ts";
 import { noPass, tak } from "./tak.ts";
 
-// The network that the site ships first (its manifest), which the review searches with
-const network = NEEDS_ENGINE ? undefined
-  : (JSON.parse(readFileSync(join(APP, "static", "engine", "manifest.json"), "utf8")).artifacts as
-      { kind: string; id: string }[]).find(a => a.kind === "model")?.id;
-const skip = NEEDS_ENGINE || (network ? false : "no network in static/engine's manifest");
-// One engine for both tests, loaded once
-const engine = skip ? null : nodeEngine(APP, { network });
+const { engineTest, manifest } = engineTests(APP, ["model"]);
+// One engine for both tests, loaded once, with the network that the site ships first (its manifest), which the review
+// searches with
+const engine = manifest && nodeEngine(APP, { network: fileOf(manifest, "model")!.id });
 
 // Black to move at ply 7, on 5x5: White's flats a2 to d2 are one move from a road (e2), and Black's three flats make
 // none. After a pass of Black, White completes the road.
@@ -38,9 +34,7 @@ function search(call: (r: object) => any, position: string, moves: string[], vis
   return reply;
 }
 
-test("the threat with a road one move away: the other player's best move completes it, and the pass costs", {
-  skip,
-}, async () => {
+engineTest("the threat with a road one move away: the other player's best move completes it, and the pass costs", async () => {
   const { call } = (await engine)!;
   const before = call({ id: "d", action: "describe", position: ROAD_NEXT, moves: [] });
   const position = tak.position(before);
@@ -56,9 +50,7 @@ test("the threat with a road one move away: the other player's best move complet
   assert.ok(cost > 0.2, `the cost of the pass ${cost}: Black ${moverWin(now.blueWin, 1)} now`);
 });
 
-test("the engine refuses the position after a pass where noPass gives the reason, and searches it elsewhere", {
-  skip,
-}, async () => {
+engineTest("the engine refuses the position after a pass where noPass gives the reason, and searches it elsewhere", async () => {
   const { call } = (await engine)!;
   const START = "x5/x5/x5/x5/x5 1 1";
   // The first two plies, a position after them, and the end of a game (White's road with e2)

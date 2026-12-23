@@ -704,6 +704,9 @@ edit in the same commit), so their changes still apply.
   Each site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
   `engineLock.ts`: whether a lock ships the engine on the GPU (`shipsGpu`). The engine step stores ONNX Runtime's files
   by it, and the Notices page of the site package names ONNX Runtime by it, so the module imports nothing of Node.
+  `testing/engineTests.ts`: the one rule of the engine tests of every site and package. `engineTests` gives a test file
+  its `test`. Where the engine's files are missing, each such test fails, and its message gives the command that
+  fetches them. With `SKIP_ENGINE_TESTS=1`, it skips.
   `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's code is
   written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the site's
   `engine.lock.json` and its manifest.

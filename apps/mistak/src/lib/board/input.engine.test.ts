@@ -1,6 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NEEDS_ENGINE, nodeRules } from "../review/nodeRules.ts";
+import { engineTest, nodeRules } from "../review/nodeRules.ts";
 import { boardOf } from "./described.ts";
 import { FIXTURES, GAME_DATA } from "./fixtures.ts";
 import { choosePiece, clickSquare, countKey, IDLE, legalOf, squareAlong, type Click, type InputRules } from "./input.ts";
@@ -12,13 +11,12 @@ import { choosePiece, clickSquare, countKey, IDLE, legalOf, squareAlong, type Cl
 // ways: by clicks (the stack, the stack again for fewer pieces, then each square of the path), and by the count keys
 // on the stack and on each square of the path. The input takes no right click: on every board, the right button draws
 // the player's notes (design 34, "The board"). The engine runs on the CPU in Node from the site's static/engine:
-// without its files, this is skipped.
+// without its files, this test fails (engineTests.ts).
 const STARTS = [...GAME_DATA.positions.filter(p => p.size === 5 || p.size === 6).map(p => p.tps),
                 "x5/x5/x5/x5/x5 1 1", "x6/x6/x6/x6/x6/x6 1 1", "x6/x6/x6/x6/x6/2,x5 2 1",
                 FIXTURES.find(f => f.name === "6x6, stacks of 10 and 20")!.tps];
 
-test("every legal move of the engine is entered by clicks and keys, with no right click", { skip: NEEDS_ENGINE },
-     async () => {
+engineTest("every legal move of the engine is entered by clicks and keys, with no right click", async () => {
   const rules = await nodeRules();
   let moves = 0, stackMoves = 0;
   for (const tps of STARTS) {

@@ -1,12 +1,13 @@
 // Checks the shared review's link with Blueprints' moves (share.ts): each kind of move comes back as it was, every legal
 // move of every position of a game by the engine's rules, the variations with their order and their marks, the record
 // with the game's turns, and a cut or broken link says so. Run: npm test. The engine's rules come from the site's
-// static/engine (CPU, no network): without its files (npm run engine), that test skips.
+// static/engine (CPU, no network): without its files, that test fails (engineTests.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import type { KeptNode } from "@abstractclass/analysis/kept.ts";
 import type { DescribeReply } from "../board/described.ts";
 import { decodeShare, encodeShare, reviewLink, sharedRecord, type SharedReview } from "./share.ts";
@@ -149,9 +150,8 @@ test("a changed letter gives an Error that says what is wrong, or a game whose m
 });
 
 const app = join(import.meta.dirname, "..", "..", "..");
-test("every legal move of every position of a game, by the engine's rules, comes back from a link as it was", {
-  skip: hasEngine(app) ? false : "no engine in static/engine (npm run engine)",
-}, async () => {
+engineTests(app).engineTest("every legal move of every position of a game, by the engine's rules, comes back from a link as it was",
+                            async () => {
   const { call } = await nodeEngine(app);
   const kinds = new Set<string>();
   let legal = 0;

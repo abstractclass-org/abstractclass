@@ -1,10 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileOf, type Manifest } from "@abstractclass/engine/client.ts";
+import { fileOf } from "@abstractclass/engine/client.ts";
 import { gtpText } from "@abstractclass/engine/gtp.ts";
-import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { hasJspi } from "@abstractclass/engine/library.ts";
 import { SPREAD } from "./spreadGame.ts";
 
@@ -12,24 +11,23 @@ import { SPREAD } from "./spreadGame.ts";
 // build engine-217be61f) answered "genmove returned null location or illegal move": its passes of one visit found no
 // candidate. Since protocol 0.7.1 (engine-70dfdc0f) the search gives its first pass's policy move, so the page offers 1
 // to 8,192 visits. The bot runs on the CPU in Node, as the page runs it, from the site's static/engine: without its
-// files, this is skipped. The threaded bot (abscls-8tl1.29) runs on its CPU evaluator, with the network's sizes of the
-// manifest, as the site's worker sets it up (packages/practice/src/botFormsWorker.ts). Below 16 visits it searches with
-// one thread. At this position, with two threads and the seed 1, it plays the one-thread bot's moves at 1, 4 and 8
-// visits; with more threads a few positions get another move (design 33, "Practice against StampDuty"). With
-// Enclosure's sizes, the library's default, its evaluations are wrong, and it plays other moves or traps. It needs
-// JSPI, which Node 24.21 and later have with no flag: without it, its test is skipped.
+// files, these tests fail (engineTests.ts). The threaded bot (abscls-8tl1.29) runs on its CPU evaluator, with the
+// network's sizes of the manifest, as the site's worker sets it up (packages/practice/src/botFormsWorker.ts). Below 16
+// visits it searches with one thread. At this position, with two threads and the seed 1, it plays the one-thread bot's
+// moves at 1, 4 and 8 visits; with more threads a few positions get another move (design 33, "Practice against
+// StampDuty"). With Enclosure's sizes, the library's default, its evaluations are wrong, and it plays other moves or
+// traps. It needs JSPI, which Node 24.21 and later have with no flag: without it, its test is skipped.
 //
 // The position: the game SPREAD (spreadGame.ts), in which Blue's placements spread to the left until its legal
 // placements needed two views. Blue moves next.
 
 const app = join(import.meta.dirname, "..", "..", "..");
-const manifest: Manifest | null = hasEngine(app) ? JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8")) : null;
+const { engineTest, manifest } = engineTests(app, ["practice-module", "practice-threaded-module"]);
 const file = (kind: Parameters<typeof fileOf>[1]) => manifest && fileOf(manifest, kind);
 /** A GTP reply's text, `= TEXT`: an error with the command and the reply when the bot refuses it. */
 const answer = (line: string, reply: string) => gtpText(reply, r => new Error(`${line}: ${r}`));
 
-test("the bot gives a legal move at 1 and 2 visits on a position of more views",
-     { skip: file("practice-module") ? false : "no practice bot in static/engine (npm run engine)" }, async () => {
+engineTest("the bot gives a legal move at 1 and 2 visits on a position of more views", async () => {
   const { call } = await nodeEngine(app);
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   assert.equal(position.mover, "b");
@@ -46,9 +44,8 @@ test("the bot gives a legal move at 1 and 2 visits on a position of more views",
   }
 });
 
-test("the threaded bot on its CPU evaluator, with the manifest's sizes, plays the one-thread bot's moves below 16 visits",
-     { skip: !file("practice-threaded-module") ? "no threaded bot in static/engine (npm run engine)"
-       : !hasJspi() ? "no JSPI in this Node (Node 24.21 and later have it)" : false }, async () => {
+engineTest("the threaded bot on its CPU evaluator, with the manifest's sizes, plays the one-thread bot's moves below 16 visits",
+           { skip: hasJspi() ? false : "no JSPI in this Node (Node 24.21 and later have it)" }, async () => {
   const { call } = await nodeEngine(app);
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   const model = file("model")!;

@@ -2,18 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { takeRecord } from "../game/record.ts";
-import { NEEDS_ENGINE, nodeRules } from "./nodeRules.ts";
+import { engineTest, nodeRules } from "./nodeRules.ts";
 import { endOf, engineProblem, recordChecked, startChecked, startProblem } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts) on hand-made games of 5x5: a road in 5 turns, a capstone that
 // flattens a wall, a false flattening mark, a move that the rules refuse, a reserve tag that is not the engine's, and
 // set-up starts that the engine refuses or that no game reaches. The engine runs on the CPU in Node from the site's
-// static/engine: without its files, this is skipped.
+// static/engine: without its files, these tests fail (engineTests.ts).
 const FIVE = '[Size "5"]\n\n';
 /** White's road along the first row: Black places White's first flat at a1 (the swap opening). */
 const ROAD = "1. e5 a1 2. b1 a2 3. c1 a3 4. d1 a4 5. e1";
 
-test("the rules confirm a record, give each flattening and the end of the game", { skip: NEEDS_ENGINE }, async () => {
+engineTest("the rules confirm a record, give each flattening and the end of the game", async () => {
   const rules = await nodeRules();
   const road = await recordChecked(rules, takeRecord(FIVE + ROAD + " R-0"));
   assert.deepEqual(road, { problem: null, flattens: Array(9).fill(false),
@@ -27,13 +27,13 @@ test("the rules confirm a record, give each flattening and the end of the game",
   assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5' a1\" 2. b1'' a2"))).problem, null);
 });
 
-test("a false flattening mark refuses the record", { skip: NEEDS_ENGINE }, async () => {
+engineTest("a false flattening mark refuses the record", async () => {
   const rules = await nodeRules();
   assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 c1 3. b1<*"))).problem,
                "move 3. b1<* has the mark *, but the move flattens no wall");
 });
 
-test("a move that the rules refuse names the record's move", { skip: NEEDS_ENGINE }, async () => {
+engineTest("a move that the rules refuse names the record's move", async () => {
   const rules = await nodeRules();
   assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 b1"))).problem,
                "the rules refuse move 2... b1: b1 is not empty");
@@ -45,7 +45,7 @@ test("a move that the rules refuse names the record's move", { skip: NEEDS_ENGIN
   assert.equal((await recordChecked(rules, black)).problem, "the rules refuse move 2... a1: a1 is not empty");
 });
 
-test("the reserve tags must be the engine's reserve of the size", { skip: NEEDS_ENGINE }, async () => {
+engineTest("the reserve tags must be the engine's reserve of the size", async () => {
   const rules = await nodeRules();
   const tags = '[Size "5"]\n[Flats "21"]\n[Caps "1"]\n[Flats2 "21"]\n\n';
   assert.equal((await recordChecked(rules, takeRecord(tags + ROAD))).problem, null);
@@ -56,7 +56,7 @@ test("the reserve tags must be the engine's reserve of the size", { skip: NEEDS_
     .problem, "the Caps1 tag must be 1, each player's capstones on 5 × 5: 0");
 });
 
-test("a record from a TPS gets the position check first", { skip: NEEDS_ENGINE }, async () => {
+engineTest("a record from a TPS gets the position check first", async () => {
   const rules = await nodeRules();
   // White's capstone in the opening: no game reaches the start, and the move after it is not checked
   const opening = takeRecord('[TPS "x5/x5/x5/x5/1C,2,x3 1 2"]\n\n2. a1');
@@ -70,8 +70,7 @@ test("a record from a TPS gets the position check first", { skip: NEEDS_ENGINE }
     + "colour: no flat becomes a wall or a capstone, and no piece leaves the board.");
 });
 
-test("a start alone: the engine's refusal, its check with the squares, or nothing wrong", { skip: NEEDS_ENGINE },
-  async () => {
+engineTest("a start alone: the engine's refusal, its check with the squares, or nothing wrong", async () => {
     const rules = await nodeRules();
     const unreached = await startChecked(rules, "x5/x5/x5/x5/1C,2,x3 1 2");
     assert.equal(unreached.refused, null);

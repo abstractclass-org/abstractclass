@@ -2,8 +2,8 @@
 // and preview servers serve them (vite.config.ts, `testBook`): the form, the lookups with mirror images, the parts that
 // load on demand and the part that fails, and the time limit on a file that does not answer (over HTTP, with the
 // loader's own fetch: no headers, half a body, a server error). The engine's tests check the books' positions against
-// the engine's rules, with its CPU module in Node (@abstractclass/engine/node-engine.mjs). They need its files
-// (`npm run engine`), and are skipped without them. Run: npm test.
+// the engine's rules, with its CPU module in Node (@abstractclass/engine/node-engine.mjs). They need its files, and
+// fail without them (@abstractclass/engine/testing/engineTests.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -19,7 +19,8 @@ import { mirrorEdge, mirrorPosition } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
 import { turnFromCount } from "#lib/review/enclosure.ts";
 import { moverWin } from "@abstractclass/analysis/model.ts";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { CASES, TEST_BOOK, files, fixture, readJson } from "./testing/testBook.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url)); // the engine's files
@@ -401,13 +402,13 @@ test("a position's mirror image: each edge turns over, and the lists keep the no
 });
 
 // --- With the engine --------------------------------------------------------------------------------------------
-const skip = hasEngine(root) ? false : "no engine: run `npm run engine` first";
-const engine = skip ? null : await nodeEngine(root);
+const { engineTest, manifest } = engineTests(root);
+const engine = manifest && await nodeEngine(root);
 const positionsAfter = (moves: string[]): string[] =>
   engine!.call({ id: "g", action: "describe_game", moves, from: 0 }).positions.map((p: { position: string }) => p.position);
 const positionAfter = (moves: string[]) => positionsAfter(moves).at(-1);
 
-test("the engine reaches each book position by its book moves, and its mirror image by the moves' images", { skip }, async () => {
+engineTest("the engine reaches each book position by its book moves, and its mirror image by the moves' images", async () => {
   const book = await openBook(TEST_BOOK, files());
   // From a position as the lookup gives it, by each book move: the engine's position after the moves is the move's
   // `to`. With `image`, the engine's position after the moves' images is the position's mirror image.
@@ -429,7 +430,7 @@ test("the engine reaches each book position by its book moves, and its mirror im
   assert.deepEqual([...turned], [...stored].map(mirrorPosition));
 });
 
-test("the engine gives the cases' line as the converter and these tests write it", { skip }, () => {
+engineTest("the engine gives the cases' line as the converter and these tests write it", () => {
   assert.deepEqual(positionsAfter(LINE_B), LINE_B_POSITIONS);
   assert.equal(positionAfter(["D10-G11"]), AFTER_G11);
 });

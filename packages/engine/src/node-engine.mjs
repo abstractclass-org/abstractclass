@@ -127,7 +127,8 @@ export async function nodePracticeBot(root, manifest, { model, maxBatch, workers
   }
 }
 
-/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran): the checks that need it skip without it.
+/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran). The engine tests fail without it
+ *  (testing/engineTests.ts), and a script that needs it stops.
  *  @param {string} root */
 export const hasEngine = root => existsSync(join(root, "static", "engine", "manifest.json"));
 

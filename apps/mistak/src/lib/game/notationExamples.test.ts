@@ -1,9 +1,9 @@
 // Checks the Notation page's examples (notationExamples.ts): Mistak's own reader reads each one and gives the main line
 // back, the site's writer (review/ptn.ts) writes the annotated ones as the page shows them, and the engine's rules take
-// each move (without the engine's files, npm run engine, that test is skipped). Run: npm test.
+// each move (without the engine's files, that test fails: engineTests.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NEEDS_ENGINE, nodeRules } from "../review/nodeRules.ts";
+import { engineTest, nodeRules } from "../review/nodeRules.ts";
 import { writePtn, type PtnGame, type PtnMove } from "../review/ptn.ts";
 import { recordChecked } from "../review/recordCheck.ts";
 import { readMove } from "./notation.ts";
@@ -75,7 +75,7 @@ test("the reader takes the notes at the game's last move, which are as the site 
   assert.equal(takeRecord(link).result, null);
 });
 
-test("the engine's rules take each move of the page's records", { skip: NEEDS_ENGINE }, async () => {
+engineTest("the engine's rules take each move of the page's records", async () => {
   const rules = await nodeRules(), record = takeRecord(examples.RECORD);
   const { problem, flattens } = await recordChecked(rules, record);
   assert.deepEqual({ problem, flattens }, { problem: null, flattens: record.marked });

@@ -31,7 +31,7 @@ npm run engine                        # get the engine's release that engine.loc
 npm run dev                           # the dev server
 npm run check                         # the type check of src
 npm run check:tests                   # the type check of tests/ (tests/tsconfig.json)
-npm test                              # the unit tests
+npm test                              # the unit tests (they need the engine's files: npm run engine)
 npm run build                         # the full site, into build/
 VITE_EDITION=early npm run build      # the early access
 npm run preview                       # serve build/

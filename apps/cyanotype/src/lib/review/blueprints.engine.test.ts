@@ -1,8 +1,8 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { checkCaptures } from "../game/check.ts";
 import { parseRecord } from "../game/record.ts";
 import { isSameTurn, review, type Analysis } from "@abstractclass/analysis/model.ts";
@@ -15,10 +15,10 @@ import { enginePosition, STANDARD_START } from "../game/position.ts";
 // Blueprints' game (blueprints.ts) on the review's test game, a game of StampDuty against itself
 // (fixtures/stampduty.txt, scripts/selfplay.mjs), through the engine's describe_game, the request that the review's
 // analysis sends: each move with what it did, and the record's capture marks confirmed by it. The engine runs on the
-// CPU in Node from the site's static/engine: without its files, this is skipped.
+// CPU in Node from the site's static/engine: without its files, these tests fail (engineTests.ts).
 const app = join(import.meta.dirname, "..", "..", "..");
 const text = readFileSync(join(import.meta.dirname, "fixtures", "stampduty.txt"), "utf8");
-const skip = hasEngine(app) ? false : "no engine in static/engine (npm run engine)";
+const { engineTest } = engineTests(app);
 
 /** The review's data of the game of `moves` from the engine's positions, with no analysis, and the engine's fields of
  *  each position. */
@@ -31,9 +31,7 @@ function reviewDataOf(call: Awaited<ReturnType<typeof nodeEngine>>["call"], move
   return { fields, data };
 }
 
-test("the review's game reads each move of a game of StampDuty from the engine", {
-  skip,
-}, async () => {
+engineTest("the review's game reads each move of a game of StampDuty from the engine", async () => {
   const { call } = await nodeEngine(app);
   const record = parseRecord(text);
   const { fields, data } = reviewDataOf(call, record.moves), { positions, moves: played } = data;
@@ -53,9 +51,7 @@ test("the review's game reads each move of a game of StampDuty from the engine",
   assert.equal(record.result, `${blue > red ? "b" : "r"}+${Math.abs(blue - red)}`);
 });
 
-test("each position of an unfinished game says that it is not over, and the review judges its end by its search", {
-  skip,
-}, async () => {
+engineTest("each position of an unfinished game says that it is not over, and the review judges its end by its search", async () => {
   const { call } = await nodeEngine(app);
   // The game is the test game to the end of turn 20 (move 39), as in the review's stored test game
   // (cyanotype-review.json).
@@ -69,9 +65,7 @@ test("each position of an unfinished game says that it is not over, and the revi
   assert.equal(endingText(data), "Unfinished after move 39");
 });
 
-test("the key of the position after a move (afterKey) groups the legal moves as the engine's positions after them", {
-  skip,
-}, async () => {
+engineTest("the key of the position after a move (afterKey) groups the legal moves as the engine's positions after them", async () => {
   const { call } = await nodeEngine(app);
   const moves = parseRecord(text).moves;
   const sorted = (o: object) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -96,9 +90,7 @@ test("the key of the position after a move (afterKey) groups the legal moves as 
   }
 });
 
-test("the engine's two placements in the other order are its turn only where the rules give them its score", {
-  skip,
-}, async () => {
+engineTest("the engine's two placements in the other order are its turn only where the rules give them its score", async () => {
   const { call } = await nodeEngine(app);
   const moves = parseRecord(text).moves;
   // Turns of the test game that play the engine's best turn of its stored review (cyanotype-whole-review.json) in the
@@ -132,7 +124,7 @@ test("the engine's two placements in the other order are its turn only where the
   }
 });
 
-test("two placements that fill the hexes of two others, cut in another way, are another turn at another score", { skip }, async () => {
+engineTest("two placements that fill the hexes of two others, cut in another way, are another turn at another score", async () => {
   const { call } = await nodeEngine(app);
   // Blue's blueprints are three rows: 1 (3 cells) then 2 (11 cells) fill the hexes of 3 (7 cells) placed twice, with the
   // same kinds. Four stars of Red touch the row. The position is made for this test: no game can reach it.
@@ -156,7 +148,7 @@ test("two placements that fill the hexes of two others, cut in another way, are 
   assert.ok(!isSameTurn(blueprints, a, b, before));
 });
 
-test("two turns with one key (turnKey) give one position and one score, by the engine's rules", { skip }, async () => {
+engineTest("two turns with one key (turnKey) give one position and one score, by the engine's rules", async () => {
   const { call } = await nodeEngine(app);
   const moves = parseRecord(text).moves, { data, fields } = reviewDataOf(call, moves);
   const seen = { oneKey: 0, otherKey: 0, otherScore: 0 };

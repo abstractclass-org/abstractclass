@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine } from "@abstractclass/engine/node-engine.mjs";
 import * as engine from "@abstractclass/engine/nodeRules.ts";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { sitePosition } from "../board/described.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../board/hex.ts";
 import { moveText } from "../game/notation.ts";
@@ -18,16 +18,15 @@ import { engineProblem, recordProblem, rulesBy, startChecked, startProblem } fro
 // they open a record: on the review's test game (fixtures/stampduty.txt, StampDuty against itself), on that game
 // with a wrong capture mark, on a move that the rules refuse, and on the game's later moves from a set-up start (its
 // position after 40 moves), that start without a cell, and starts that no game reaches (the engine's position check,
-// protocol 0.8.0). The engine runs on the CPU in Node from the site's static/engine: without its files, this is
-// skipped.
+// protocol 0.8.0). The engine runs on the CPU in Node from the site's static/engine: without its files, these
+// tests fail (engineTests.ts).
 const app = join(import.meta.dirname, "..", "..", "..");
+const { engineTest } = engineTests(app);
 const text = readFileSync(join(import.meta.dirname, "fixtures", "stampduty.txt"), "utf8");
 /** The site's rules (rulesBy) on the engine in Node. */
 const nodeRules = async () => rulesBy(await engine.nodeRules(app));
 
-test("the engine's rules confirm a record, or say what is wrong with it", {
-  skip: hasEngine(app) ? false : "no engine in static/engine (npm run engine)",
-}, async () => {
+engineTest("the engine's rules confirm a record, or say what is wrong with it", async () => {
   const rules = await nodeRules();
   assert.equal(await recordProblem(rules, parseRecord(text)), null);
   // The first three turns, with an x on 2@1,-5, which captures nothing: the move's name gives its turn too
@@ -84,9 +83,7 @@ test("the engine's rules confirm a record, or say what is wrong with it", {
                /^no game can reach their start\. Blue's cell/);
 });
 
-test("a start alone: the engine's refusal, or whether a game can reach it, with the hexes that each reason names", {
-  skip: hasEngine(app) ? false : "no engine in static/engine (npm run engine)",
-}, async () => {
+engineTest("a start alone: the engine's refusal, or whether a game can reach it, with the hexes that each reason names", async () => {
   const rules = await nodeRules();
   assert.deepEqual(await startChecked(rules, STANDARD_START), { refused: null, check: { possible: true, reasons: [] } });
   // A cell more at the standard start, with no move played: only the start is a position of 0 moves

@@ -385,7 +385,7 @@ the early build: only the file's header, which names the build, changed. The dat
 network changes.
 
 - **The build and the tests read the stored file.** `fixtures.engine.test.ts` runs the engine again and compares, in
-  the Tests workflow too. It is skipped when the site has no engine (`npm run engine` was not run).
+  the Tests workflow too. It fails when the site has no engine (`npm run engine` was not run).
 - **The engine's own library starts the module,** through `@abstractclass/engine/node-engine.mjs`, which both sites'
   checks take. It loads the build's `gpu_engine.mjs` (the manifest's asset of kind `gpu-library`) and calls only its
   `createCpuEngine`, which drives the CPU module with the few WASI imports that it needs: the clocks, random bytes and
@@ -449,9 +449,10 @@ their manifest. The page loads them from there.
    each deployment has its engine. The Tests workflow takes them too (the step `cyanotype-engine` of
    `npm run check:all`, and a step of the Windows job), so the checks that need the engine run there: the fixtures'
    test, the bot's test at few visits, the review's tests and the browser tests that play against the bot. Without
-   `static/engine`, they skip with a message, and `/practice` says that the engine is not on the site. In CI, the
-   browser tests of the review and of Practice fail instead of skipping, so that a build without the files cannot pass
-   there.
+   `static/engine`, the unit tests among them fail, with the command that fetches the files ([design
+   29](29-shared-packages.md), `testing/engineTests.ts`). The browser tests skip with a message, and `/practice` says
+   that the engine is not on the site. In CI, the browser tests of the review and of Practice fail instead of skipping,
+   so that a build without the files cannot pass there.
 4. **The GPU and the threaded bot, as Hedge School's** (designs 09, 15 and 24). The engine settings offer the GPU
    (Auto, On and Off, Auto by default, `src/lib/analysis/engineSettings.ts`). The shared engine session starts the GPU
    worker for the review and the Analysis board, with Auto's first-use test (`packages/analysis/src/gpu.svelte.ts`).

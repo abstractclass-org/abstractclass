@@ -1,12 +1,12 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blueprintsEngine, describeGames, engineHere } from "../../../scripts/board-fixtures.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
+import { app, blueprintsEngine, describeGames } from "../../../scripts/board-fixtures.mjs";
 import { FIXTURE_DATA as stored } from "./fixtures.ts";
 
 // The data file (fixtures.json) against the engine itself: the site's build (`npm run engine`) plays each game again.
-// Without the engine's files, this is skipped. A difference means that the build or the games changed: run
-// `npm run fixtures` and look at the change.
-test("the lab's positions and legal moves are what the engine gives now", { skip: engineHere() ? false : "no engine" }, async () => {
+// Without the engine's files, this test fails (engineTests.ts). A difference means that the build or the games changed:
+// run `npm run fixtures` and look at the change.
+engineTests(app).engineTest("the lab's positions and legal moves are what the engine gives now", async () => {
   const { engine, call } = await blueprintsEngine();
   assert.deepEqual(engine, stored.engine);
   const now = describeGames(call);

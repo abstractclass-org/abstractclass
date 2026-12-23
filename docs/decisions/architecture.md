@@ -645,3 +645,19 @@ public repository and the history rewrites.
   some for up to about 30 minutes. The mean run is then 9 minutes shorter, and the last of the four 2 minutes longer.
 - **The limits:** 75 minutes for each part on Linux and on Windows. The longest part is now `layout`, with up to 42.7
   minutes on Linux and 41.0 on Windows. The comments in `tests.yml` give the reasons.
+
+### An engine test fails without the engine's files (2026-12-24)
+
+- **What:** `engineTests` in `packages/engine/src/testing/engineTests.ts` gives every engine test of the three sites its
+  `test` (abscls-x2dd.75). Where the site's engine files are missing, the test fails, and its message gives the command
+  that fetches them. `SKIP_ENGINE_TESTS=1` allows the skip. Each file had its own skip before, and a run with no engine
+  files was green with 60 tests skipped: 14 of Hedge School's, 27 of Cyanotype's and 19 of Mistak's. No test of
+  `packages/` skipped. The label snapshots' own rule for CI (the variable `CI`) is gone.
+- **A failed engine step of check:all skips only the steps that need its files** (abscls-shfz.18.38): the site's unit
+  tests, its builds and the checks of those builds. Before, it stopped every step after it. A build needs the files
+  because its Notices page links the engine's `LICENSE.txt` and `NOTICES.txt`: a build of Hedge School and one of Mistak
+  with no `static/engine` failed on those links (`prerender_http_error`). The type checks, the packages' steps, the
+  hub's checks and the other sites' steps still run, so one run shows their results too.
+- **One rule for the engine on the GPU:** `shipsGpu` and its type `Lock` are in `packages/engine/src/engineLock.ts`. The
+  engine step stores ONNX Runtime's files by it, and the Notices page names ONNX Runtime by it.
+- **Mistak's `squareOf`** is in `apps/mistak/src/lib/board/squares.ts`, beside `squareName`.

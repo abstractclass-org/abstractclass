@@ -1,8 +1,8 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { fileOf } from "@abstractclass/engine/client.ts";
+import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { toAnalysis } from "@abstractclass/analysis/reply.ts";
 import { blueprints, moveBefore } from "./blueprints.ts";
 import { indexOfHex, placeOf } from "./blueprintsMap.ts";
@@ -14,18 +14,15 @@ import { SPREAD } from "../practice/spreadGame.ts";
 // as the review reads a reply (toAnalysis with Blueprints' game): none is dropped, and each keeps its anchor. An edit
 // moves a cell within the hand, so it lies in no view. The position is the practice bot's test position, the game
 // SPREAD (practice/spreadGame.ts): Blue's placements spread to the left until its legal placements needed two views.
-// The engine runs on the CPU in Node from the site's static/engine: without its files, this is skipped.
+// The engine runs on the CPU in Node from the site's static/engine: without its files, this test fails
+// (engineTests.ts).
 
 const app = join(import.meta.dirname, "..", "..", "..");
-// The network that the site ships first (its manifest), which the review searches with
-const network = hasEngine(app)
-  ? (JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8")).artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")?.id
-  : undefined;
+const { engineTest, manifest } = engineTests(app, ["model"]);
 
-test("on a position of more views, a candidate lies outside the rule's view, and each placement reads as one", {
-  skip: network ? false : "no engine in static/engine (npm run engine)",
-}, async () => {
-  const { call } = await nodeEngine(app, { network });
+engineTest("on a position of more views, a candidate lies outside the rule's view, and each placement reads as one", async () => {
+  // The network that the site ships first (its manifest), which the review searches with
+  const { call } = await nodeEngine(app, { network: fileOf(manifest!, "model")!.id });
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   assert.ok(position.views.length >= 2, `a cover of ${position.views.length} views`);
   // The review's search, as the engine's worker runs it: in slices, until it ends

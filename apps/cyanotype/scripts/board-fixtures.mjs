@@ -9,7 +9,7 @@
 // The build is the one that the site's engine.lock.json pins, which `npm run engine` puts in static/engine with its
 // SHA-256 checked (@abstractclass/engine's fetch-engine.mjs). Its files are not in this repository: the build and the
 // tests read the stored data file, and the test that runs the engine again and compares
-// (src/lib/board/fixtures.engine.test.ts) is skipped without them.
+// (src/lib/board/fixtures.engine.test.ts) fails without them.
 //
 // The module runs on the CPU in Node, through the engine's own library, as both sites' checks run their modules
 // (@abstractclass/engine/node-engine.mjs). describe and describe_game need no network.
@@ -18,10 +18,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 
-const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** The site's folder. */
+export const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DATA_FILE = join(app, "src", "lib", "board", "fixtures.json");
-/** Whether the site has its engine (`npm run engine`): the test that compares with it skips without it. */
-export const engineHere = () => hasEngine(app);
 
 /** The site's CPU module: `call(request)` sends one request of the engine protocol and parses its reply. A reply with
  *  an error throws. `engine` names the build: its tag, build and protocol, and the module's SHA-256. */
@@ -122,7 +121,7 @@ export function dataText(engine, fixtures) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!engineHere()) throw new Error("no engine in static/engine: run `npm run engine` first");
+  if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
   const { engine, call } = await blueprintsEngine();
   const fixtures = describeGames(call);
   writeFileSync(DATA_FILE, dataText(engine, fixtures));
