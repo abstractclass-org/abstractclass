@@ -54,8 +54,8 @@ function openDb(): Promise<IDBDatabase | StoreFailure> {
 /** A change of a record: the new value from the one before (undefined: no record), or undefined to leave it as it is.
  *  It changes nothing in place, and it can run more than once. */
 type Change = (value: unknown) => unknown;
-/** A record that the tab's memory holds: its value as the tab last had it, why (TabOnly), whether the store holds an
- *  older value of its key (`stored`), and the changes that the store lacks, in their order. */
+/** A record that the tab's memory holds: its value as the tab last had it, why (TabOnly), whether the store has held a
+ *  value of its key (`stored`: an older one, or another tab's), and the changes that the store lacks, in their order. */
 interface Row extends TabOnly { value: unknown; stored: boolean; changes: Change[] }
 /** What the browser gave for a record of the store (none: undefined), or null when it gave no answer. */
 type Answer = { value: unknown } | null;
@@ -65,9 +65,13 @@ const tab = new Map<string, Map<string, Row>>();
 const tabRows = (store: string) => tab.get(store) ?? tab.set(store, new Map()).get(store)!;
 const apply = (value: unknown, changes: Change[]) => changes.reduce((v, change) => change(v) ?? v, value);
 /** A record as the memory's `row` of it and the store's own value `stored` give it now: the row's changes, made to that.
- *  None for a record that the store had and that is deleted meanwhile. The store's own where the memory has no row. */
-const present = (row: Row | undefined, stored: unknown) =>
-  (!row ? stored : row.stored && stored === undefined ? undefined : apply(stored, row.changes));
+ *  None for a record that the store had and that is deleted meanwhile, also one that another tab kept after this tab's
+ *  refusal (the row then notes that the store has it). The store's own where the memory has no row. */
+function present(row: Row | undefined, stored: unknown): unknown {
+  if (!row) return stored;
+  if (stored !== undefined) row.stored = true;
+  return row.stored && stored === undefined ? undefined : apply(stored, row.changes);
+}
 /** A record as a reader gets it (present), with a copy of what the memory holds. Where the store gave no answer, the
  *  row's value stands as the tab last had it. */
 const shown = (row: Row | undefined, answer: Answer) =>

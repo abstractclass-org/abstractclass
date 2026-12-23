@@ -8,15 +8,14 @@
 	// the page said the fault and its help already (`told`: Practice's NotKeptLine), only until when shows, in the
 	// words of the last game. For a change that the browser refused of a game that it keeps (`why.change`: the result that
 	// the game was brought again with), the line has no until when: the game stays.
-	import type { TabOnly } from '@abstractclass/storage/db.ts';
-	import { tabOnlyLines } from '@abstractclass/analysis/games.ts';
+	import { tabOnlyLines, type HeldOfGame } from '@abstractclass/analysis/games.ts';
 
 	let {
 		why,
 		last = false,
 		told = false,
 		class: cls = ''
-	}: { why: TabOnly & { change?: boolean }; last?: boolean; told?: boolean; class?: string } = $props();
+	}: { why: HeldOfGame; last?: boolean; told?: boolean; class?: string } = $props();
 	const words = $derived(tabOnlyLines(why.why, last || told));
 </script>
 

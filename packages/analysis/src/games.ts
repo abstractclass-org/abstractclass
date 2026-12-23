@@ -6,7 +6,8 @@
 // deepest review that ran to its end, and the review settings it came with (Hedge School's designs 09 and 13). Each
 // site's import keeps a game here (keepGame). A kept game with no result takes the record of the same game brought
 // again with one (save). When the browser refuses its store, the tab's memory holds the game (db.ts): the game opens
-// and its review works until the tab closes, and each page that shows it says so (gameTabOnly, tabOnlyLines). A game
+// and its review works until the tab closes, and each page that shows it says so (gameTabOnly, tabOnlyLines). The review
+// also says that a full store refused a change of a game that the browser keeps (heldOfGame). A game
 // that the browser does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so
 // that its page can show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too
 // (NotKept's `held`), and its page then opens its review.
@@ -49,11 +50,13 @@ const KEEP_GAMES: Record<StoreFailure, string> = {
  *  else null. */
 export const gameTabOnly = (id: string): TabOnly | null => tabOnly(STORES.games, id);
 
+/** Why this tab alone holds a game, or a change of a game that the browser keeps (`change`), such as the result that it
+ *  was brought again with. */
+export interface HeldOfGame extends TabOnly { change?: boolean }
 /** What this tab alone holds of the game `id`, for the review's line over it (TabOnlyLine.svelte), else null: the game
- *  (gameTabOnly), or a change of a game that the browser keeps (`change`), such as the result that it was brought again
- *  with, which the browser refused because its store is full. Another failure has no line: the words of a browser that
- *  blocks its storage are not true of one that keeps the game. */
-export function heldOfGame(id: string): (TabOnly & { change?: boolean }) | null {
+ *  (gameTabOnly), or any change of a kept game that the browser refused because its store is full. Another failure has
+ *  no line: the words of a browser that blocks its storage are not true of one that keeps the game. */
+export function heldOfGame(id: string): HeldOfGame | null {
   const change = tabChange(STORES.games, id);
   if (!change) return gameTabOnly(id);
   return change.why === "full" ? { ...change, change: true } : null;

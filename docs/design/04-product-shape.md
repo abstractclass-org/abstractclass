@@ -40,6 +40,7 @@ come first, and the look. The site is static, and the engine runs in the visitor
      the game with its result. The line over the review says why the browser did not keep it and how to keep games
      (`heldOfGame`, `TabOnlyLine.svelte`). The line gives no time until which the player can review the game, because
      the game itself stays. When the tab loads again, the old record is back, and the player can bring the game again.
+     The line shows for every change of a kept game that a full store refused, such as its review's mark.
      After another failure of that write the review says nothing: the site's words for blocked storage are not true of
      a browser that keeps the game.
    - **A read that fails is not a missing record** (`db.ts`, `dbRead`). Nothing is written over kept variations, or

@@ -109,9 +109,9 @@ export interface AnalysisOptions {
   /** The browser failed to read the board kept under the same id (kept.ts, readKept), and a new board opens in its
    *  place: no change is written before that board is read (readAgain). */
   unread?: boolean;
-  /** Asks the player whether the board on the screen replaces the kept one, where the two cannot join (readAgain).
-   *  Answers false for "no": the page then opens the kept board. */
-  replace?: () => Promise<boolean>;
+  /** Where the board on the screen and the unread kept one cannot join (readAgain): `ask` asks the player whether the one
+   *  on the screen replaces the kept one, and `reopen` opens the kept one after a "no". */
+  replace?: { ask: () => Promise<boolean>; reopen: () => void };
 }
 
 export class GameAnalysis<G extends GameTypes> {
@@ -251,6 +251,7 @@ export class GameAnalysis<G extends GameTypes> {
   private stalePool = false;
   // The kept tree as the store had it, less what was deleted meanwhile, while its lines load, and from then on where the
   // engine failed to read one (`failed`, with the changes up to then): its nodes, and a board's main line (addNodes).
+  // `failed` too for a tree that the browser gave only after the page showed without it (readAgain).
   // What the analysis keeps is then this tree with the player's changes (nodesToKeep), so that no change writes a
   // shorter tree over it, and a new load of the page brings it back whole.
   private heldTree: { nodes: KeptNode[]; main: string[]; failed: boolean } | null = null;
@@ -965,14 +966,19 @@ export class GameAnalysis<G extends GameTypes> {
    *  player's changes, as after a failure of the engine (heldTree): the player never saw the kept lines, so a deletion
    *  takes none of them. Answers whether the tree can be written. A kept board of another start or komi has no place for
    *  the moves of the board on the screen, and neither has one whose read fails again: the player says which one stays
-   *  (`replace`). With no such question (a game's variations, Openings), nothing is written after a read that fails, and
+   *  (AnalysisOptions, `replace`). With no such question (a game's variations, Openings), nothing is written after a read that fails, and
    *  the next change tries again. */
   private async readAgain(): Promise<boolean> {
     const { kept, unread } = await readKept<KeptBranches | KeptBoard>(this.id), nodes = branchNodes(kept);
     const board = this.board ? kept as KeptBoard | null : null;
-    const joins = !board || !nodes.length || ((board.start ?? null) === this.startPosition && (board.komi ?? 0) === this.komi);
+    const joins = !board || !nodes.length
+      || ((board.start ?? null) === this.startPosition && (board.komi ?? 0) === this.komi);
     if (unread || !joins) {
-      if (!(await this.replace?.())) return false;
+      if (!this.replace) return false;
+      if (!(await this.replace.ask())) {
+        this.replace.reopen();
+        return false;
+      }
     } else {
       if (nodes.length) this.heldTree = { nodes, main: board?.main ?? [], failed: true };
       this.boardNetwork ??= board?.network;
@@ -982,8 +988,8 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** The nodes of `tree` as the browser keeps them. While the kept tree loads (heldTree), its nodes that are still to come
-   *  too. Where the engine failed to read it, that tree as it was then, then the nodes of `tree` that it lacks, as an import
-   *  adds variations to the kept ones (mergeBranches). */
+   *  too. Where the engine or the browser failed to read it (`failed`), that tree as it was then, then the nodes of `tree`
+   *  that it lacks, as an import adds variations to the kept ones (mergeBranches). */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
     const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
     const held = this.heldTree;
@@ -1051,7 +1057,7 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: the tree as the browser keeps it: every node, the main line's too, the main line, and the board's own
-   *  network. Where the engine failed to read the kept tree (heldTree), its main line stays the board's. */
+   *  network. Where the engine or the browser failed to read the kept tree (heldTree), its main line stays the board's. */
   keptBoard(): KeptBoard {
     const main = [...(this.heldTree?.main ?? this.mainNames)];
     return { version: 2, nodes: this.nodesToKeep(this.treeNodes()), main, ...(this.startPosition ? { start: this.startPosition } : {}),

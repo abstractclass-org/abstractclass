@@ -107,6 +107,16 @@ test("a game brought again once the store has room is kept, in the tab that held
   assert.deepEqual([inStore()?.record, A.gameTabOnly("ab")], ["a b", null]);
 });
 
+test("a game that one tab alone held, and that another tab kept and deleted, stays deleted", async () => {
+  await A.deleteGame("ab");
+  await whileFull(() => A.bring("a b"));
+  await B.bring("a b");
+  assert.deepEqual([(await A.loadGame("ab"))?.record.moves, A.gameTabOnly("ab")], [["a", "b"], null]);
+  await B.deleteGame("ab");
+  await A.setGamePartner("ab", partner);
+  assert.equal(inStore(), undefined);
+});
+
 test("a game deleted in another tab stays deleted after a change that the browser refused here", async () => {
   await whileFull(() => A.setGameSettings("ab", lite));
   await B.deleteGame("ab");

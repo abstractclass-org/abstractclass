@@ -12,6 +12,7 @@ import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { BOARD_ID, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
+import type { AnalysisOptions } from "./analysis.svelte.ts";
 import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { settle, turns } from "./testing/pool.ts";
@@ -464,7 +465,7 @@ test("a read of the game that fails at a change does not count as a deleted game
 });
 
 /** A new board that opens in place of a kept board that the browser did not read. */
-async function boardUnread(options: { komi?: number; replace?: () => Promise<boolean> } = {}) {
+async function boardUnread(options: Pick<AnalysisOptions, "replace"> = {}) {
   const game = new GameAnalysis(words, poolOf(), [], BOARD_ID, null, { ...options, unread: true });
   await game.start();
   return game;
@@ -478,10 +479,10 @@ test("a kept board that the browser did not read: a move on the new board in its
   assert.deepEqual([keysOf(kept.nodes), kept.main, kept.network], [[...KEPT, "e"].sort(), BOARD.main, "own"]);
 });
 
-/** The question of whether the board on the screen replaces the kept one, answered `yes`, with how often it came. */
+/** The question of whether the board on the screen replaces the kept one, answered `yes`: `said` lists its calls. */
 const question = (yes: boolean) => {
-  const asked = { times: 0, replace: async () => { asked.times++; return yes; } };
-  return asked;
+  const said: string[] = [];
+  return { said, replace: { ask: async () => { said.push("ask"); return yes; }, reopen: () => void said.push("reopen") } };
 };
 
 test("a kept board of another komi that the browser did not read: the new board replaces it by the player's word alone", async () => {
@@ -489,27 +490,27 @@ test("a kept board of another komi that the browser did not read: the new board 
   await dbPut(STORES.branches, BOARD_ID, other);
   const no = question(false), kept = await boardUnread(no);
   await kept.playLine(["e"]);
-  assert.deepEqual([no.times, await stored()], [1, other]); // the page then opens the kept board
+  assert.deepEqual([no.said, await stored()], [["ask", "reopen"], other]);
   const yes = question(true), game = await boardUnread(yes);
   await game.playLine(["e"]);
   await game.playLine(["e", "f"]);
-  assert.deepEqual([yes.times, await stored()], [1, { version: 2, main: ["e", "f"], nodes: [["e", -1], ["e f", -1]] }]);
+  assert.deepEqual([yes.said, await stored()], [["ask"], { version: 2, main: ["e", "f"], nodes: [["e", -1], ["e f", -1]] }]);
 });
 
 test("a kept board whose read fails again at a change: the player says which board stays", async () => {
   await dbPut(STORES.branches, BOARD_ID, BOARD);
   const no = question(false), game = await boardUnread(no), left = failReads(2);
   await game.playLine(["e"]);
-  assert.deepEqual([left(), no.times, await stored()], [0, 1, BOARD]);
+  assert.deepEqual([left(), no.said, await stored()], [0, ["ask", "reopen"], BOARD]);
   await game.playLine(["e", "f"]); // the browser reads it again: the two join, with no question
-  assert.deepEqual([no.times, keysOf((await stored())!.nodes)], [1, [...KEPT, "e", "e f"].sort()]);
+  assert.deepEqual([no.said.length, keysOf((await stored())!.nodes)], [2, [...KEPT, "e", "e f"].sort()]);
 });
 
 test("a kept board with no moves that the browser did not read: the new board's main line stays its main line", async () => {
   await dbPut(STORES.branches, BOARD_ID, { version: 2, main: [], nodes: [], komi: 2, network: "own" });
   const none = question(false), game = await boardUnread(none);
   await game.playLine(["e"]);
-  assert.deepEqual([none.times, (await stored())!.main, (await stored())!.network], [0, ["e"], "own"]);
+  assert.deepEqual([none.said, (await stored())!.main, (await stored())!.network], [[], ["e"], "own"]);
 });
 
 test("a kept variation that the browser did not read: the player's own move there, deleted, takes no unseen line away", async () => {

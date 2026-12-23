@@ -15627,9 +15627,9 @@ wrote it in another. The rule is in [design 04](../design/04-product-shape.md), 
   game keep the last tree, as before.
 - **The test store** (`memoryDb.ts`) now runs the transactions of one store in IndexedDB's order. It ends each one after
   its last answer, and refuses a request after that end.
-- **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Nine of its ten tests fail
-  on the old code. `tabStore.test.ts` checks `dbUpdate` alone. `kept-result.spec.ts` has two browser cases, for two tabs
-  at one moment and for the line of a refused result.
+- **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Ten of its eleven tests
+  fail on the old code. `tabStore.test.ts` checks `dbUpdate` alone. `kept-result.spec.ts` has two browser cases, for
+  two tabs at one moment and for the line of a refused result.
 
 ### A failed read of the kept variations is no empty tree (2026-12-24)
 

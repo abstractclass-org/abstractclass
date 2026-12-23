@@ -146,7 +146,7 @@
   /** Why the board kept here could not open, or null: openingNotice gives it. */
   let keptGone: string | null = null;
   /** The browser failed to read the board kept here: a new board opens, and a change of it is written only once the
-   *  kept one is read (analysis.svelte.ts, readAgain), or the player replaces it (replaceKept). A board brought asks
+   *  kept one is read (analysis.svelte.ts, readAgain), or the player replaces it (`replace`). A board brought asks
    *  before it replaces the one that was not read. */
   let keptUnread = false;
   /** Why a board brought could not open (refuse), or null: the board kept here opens in its place. */
@@ -223,9 +223,7 @@
   }
   // A board brought, when the board kept here has moves of its own: the player chooses which to keep.
   const question = new ReplaceQuestion();
-  /** The kept board that the browser failed to read, and a change of the new board in its place, where the two cannot join
-   *  (analysis.svelte.ts, readAgain): the same question. "Keep mine" loads the page again, which opens the kept board. */
-  const replaceKept = async () => (await question.ask()) || (reloadPage(), false);
+  const replace = { ask: question.ask, reopen: reloadPage }; // for a kept board not read (analysis.svelte.ts, readAgain)
   // An analysis file of several networks, or of a network that the site no longer ships: the player chooses one.
   const networkChoice = new NetworkChoice();
 
@@ -274,13 +272,15 @@
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
         if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own
+        // "Keep mine" over a kept board that the browser did not read: the page loads again, to read and open it
+        if (keptUnread && b && !problem && !brought) reloadPage();
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept ?? NEW_BOARD;
         own = board.network ?? null;
         keptAt = chosen.at;
         // The board's start (its size) and komi are the chosen board's.
         return new GameAnalysis(tak, pool, [], BOARD_ID, board.start ?? null,
-                                { komi: board.komi, unread: keptUnread && !brought, replace: replaceKept });
+                                { komi: board.komi, unread: keptUnread && !brought, replace });
       }, async (g, pool) => {
         await g.start();
         await g.loadBoard(board);

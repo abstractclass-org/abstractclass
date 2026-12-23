@@ -138,9 +138,9 @@ cut edges that are on the board, so a line drawn over the board can show edges t
    - **A browser that fails to read the variations takes none of them away** (`packages/analysis/src/kept.ts`,
      `readKept`). The site reads a second time after a failure. When that fails too, the review opens without the
      variations. A change then reads them again before it writes. The browser keeps the variations as they were, with
-     the player's new moves after them, as after a failure of the engine. The player did not see the kept variations, so
-     a deletion in that visit takes none of them away. While the read still fails, the change stays on the screen alone,
-     and the next change tries again.
+     the player's new moves after them, as after a failure of the engine. A deletion in that visit takes none of the
+     kept variations away, because the player did not see them all. While the read still fails, the change stays on the
+     screen alone, and the next change tries again.
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped

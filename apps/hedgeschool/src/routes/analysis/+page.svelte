@@ -120,9 +120,7 @@
 
   // A link's board, when the board kept here has moves of its own: the player chooses which to keep.
   const question = new ReplaceQuestion();
-  /** The kept board that the browser failed to read, and a change of the new board in its place, where the two cannot join
-   *  (analysis.svelte.ts, readAgain): the same question. "Keep mine" loads the page again, which opens the kept board. */
-  const replaceKept = async () => (await question.ask()) || (reloadPage(), false);
+  const replace = { ask: question.ask, reopen: reloadPage }; // for a kept board not read (analysis.svelte.ts, readAgain)
   // An analysis file of several networks, or of a network that the site no longer ships: the player chooses one.
   const networkChoice = new NetworkChoice();
 
@@ -141,7 +139,7 @@
    *  design 33), and replaces it in the store at its first change. A board brought replaces it at once: the notice
    *  then names no new board. `unread`: the browser failed to read the kept board. A new board opens then too, and a
    *  change of it is written only once the kept one is read (analysis.svelte.ts, readAgain), or the player
-   *  replaces it (replaceKept). A board brought asks before it replaces the one that was not read. */
+   *  replaces it (`replace`). A board brought asks before it replaces the one that was not read. */
   interface KeptOpening { board: KeptBoard | null; gone: string | null; unread: boolean }
   /** The board kept in this browser: its own network only while the site ships it (kept.ts, keptShipped). A kept board
    *  beyond the komi's limit (design 24), kept from a link before the link's check, does not open: the engine's numbers
@@ -208,6 +206,7 @@
     const kept = await reached;
     if ((kept.unread || kept.board?.nodes.length) && !(await question.ask())) {
       again = "page";
+      if (kept.unread) reloadPage(); // to read and open the kept board
       return { board: kept.board, at: keptAt };
     }
     if (kept.gone) notice = keptBoardNotice(kept.gone, true);
@@ -277,7 +276,7 @@
         const { board, atMain } = await opening;
         return new GameAnalysis(enclosure, pool, [], BOARD_ID, board?.start ?? null,
                                 { komi: board?.komi, unread: kept.unread && atMain === undefined, // no board brought
-                                  replace: replaceKept });
+                                  replace });
       }, async (g, pool) => {
         const chosen = await opening;
         own = chosen.board?.network ?? null;

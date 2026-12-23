@@ -191,6 +191,20 @@ test("a record deleted meanwhile stays deleted, for each read and for the next c
   assert.equal(rowsOf().has("u"), false);
 });
 
+test("a record that this tab alone held, which another tab then kept and deleted, stays deleted", async () => {
+  db.full();
+  await dbUpdate<Row>(STORES.games, "n", () => ({ a: 1 }));
+  db.full(false);
+  assert.deepEqual([tabOnly(STORES.games, "n"), tabChange(STORES.games, "n")], [{ why: "full", fault: false }, null]);
+  rowsOf().set("n", { b: 1 });
+  assert.deepEqual(await dbGet(STORES.games, "n"), { a: 1 }); // the change, made to the other tab's record
+  assert.deepEqual([tabOnly(STORES.games, "n"), tabChange(STORES.games, "n")], [null, { why: "full", fault: false }]);
+  rowsOf().delete("n");
+  assert.equal(await dbGet(STORES.games, "n"), undefined);
+  assert.equal(await dbUpdate<Row>(STORES.games, "n", r => r && { ...r, b: 2 }), null);
+  assert.equal(rowsOf().has("n"), false);
+});
+
 test("a read that fails is told from a record that is not there", async () => {
   rowsOf().set("r", { a: 1 });
   db.fail(1, "readonly", STORES.games);
