@@ -7,8 +7,9 @@ import { rulesBy, type Rules } from "./recordCheck.ts";
 
 /** The site's folder, which holds static/engine. */
 export const APP = join(import.meta.dirname, "..", "..", "..");
-/** A test that needs the engine's files: it fails without them (engineTests.ts). */
-export const { engineTest } = engineTests(APP);
+/** A test that needs the engine's files, which fails without them, and the files' manifest, null without them
+ *  (engineTests.ts). */
+export const { engineTest, manifest } = engineTests(APP);
 
 /** The engine's rules on its CPU module in Node. */
 export const nodeRules = async (): Promise<Rules> => rulesBy(await engine.nodeRules(APP));

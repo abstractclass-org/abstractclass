@@ -9,13 +9,24 @@ import { Worker } from "node:worker_threads";
 import { fileOf, libraryOf, modelOf, moduleOf } from "./client.ts";
 import { loadLibrary, sizesOption } from "./library.ts";
 
+/** @param {string} root */
+const manifestPath = root => join(root, "static", "engine", "manifest.json");
+/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran). The engine tests fail without it
+ *  (testing/engineTests.ts), and a script that needs it stops.
+ *  @param {string} root */
+export const hasEngine = root => existsSync(manifestPath(root));
+/** The manifest of static/engine under `root`.
+ *  @param {string} root
+ *  @returns {import("./client.ts").Manifest} */
+export const readManifest = root => JSON.parse(readFileSync(manifestPath(root), "utf8"));
+
 /** The manifest of static/engine under `root`, and `call`, which sends a request to the CPU module and parses its reply.
  *  With `network` (a network's id in the manifest), the module has that network, for analyses. The types are for the
  *  sites' tests, which import this module (TypeScript checks it there).
  *  @param {string} root
  *  @param {{ network?: string }} [options] */
 export async function nodeEngine(root, { network } = {}) {
-  const manifest = JSON.parse(readFileSync(join(root, "static", "engine", "manifest.json"), "utf8"));
+  const manifest = readManifest(root);
   const module = moduleOf(manifest), library = libraryOf(manifest);
   if (!module || !library) throw new Error("static/engine/manifest.json lacks the CPU module or its library");
   const lib = await loadLibrary(pathToFileURL(join(root, "static", library.url)).href);
@@ -126,11 +137,6 @@ export async function nodePracticeBot(root, manifest, { model, maxBatch, workers
     throw e;
   }
 }
-
-/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran). The engine tests fail without it
- *  (testing/engineTests.ts), and a script that needs it stops.
- *  @param {string} root */
-export const hasEngine = root => existsSync(join(root, "static", "engine", "manifest.json"));
 
 /** The engine repository's checkout beside this repository's, found from `from` up: `engines/` beside an ancestor,
  *  as the organization's folder holds both (also from a worktree, which is deeper). Null when there is none (CI).

@@ -38,7 +38,8 @@
 // It reads public pages only, and a site's own checks may send a request that stores nothing. Each line says PASS,
 // FAIL or INFO. The last line is `release-check: PASS` or `release-check: FAIL`.
 //
-// It runs in Node only, and no page imports it: it is why this package depends on @abstractclass/engine (design 29).
+// It runs in Node only, and no page imports it. This package depends on @abstractclass/engine for it, and for the two
+// small modules that the pages take (engineLock.ts and startCheck.ts, design 29).
 import { fetchArtifact } from "@abstractclass/engine/artifacts.ts";
 import { fetchReason } from "@abstractclass/engine/errors.ts";
 import { realpathSync } from "node:fs";

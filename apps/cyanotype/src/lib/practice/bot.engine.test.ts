@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { fileOf } from "@abstractclass/engine/client.ts";
 import { gtpText } from "@abstractclass/engine/gtp.ts";
 import { nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
-import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
-import { hasJspi } from "@abstractclass/engine/library.ts";
+import { engineTests, NEEDS_JSPI } from "@abstractclass/engine/testing/engineTests.ts";
 import { SPREAD } from "./spreadGame.ts";
 
 // The practice bot at 1 and 2 visits on a position of more views, where the bot before the engine's fix (abscls-csmy,
@@ -23,7 +22,6 @@ import { SPREAD } from "./spreadGame.ts";
 
 const app = join(import.meta.dirname, "..", "..", "..");
 const { engineTest, manifest } = engineTests(app, ["practice-module", "practice-threaded-module"]);
-const file = (kind: Parameters<typeof fileOf>[1]) => manifest && fileOf(manifest, kind);
 /** A GTP reply's text, `= TEXT`: an error with the command and the reply when the bot refuses it. */
 const answer = (line: string, reply: string) => gtpText(reply, r => new Error(`${line}: ${r}`));
 
@@ -32,7 +30,7 @@ engineTest("the bot gives a legal move at 1 and 2 visits on a position of more v
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   assert.equal(position.mover, "b");
   assert.ok(position.views.length >= 2, `a cover of ${position.views.length} views`);
-  const { bot } = await nodePracticeBot(app, manifest!, { model: file("model")! });
+  const { bot } = await nodePracticeBot(app, manifest!, { model: fileOf(manifest!, "model")! });
   const command = (line: string) => answer(line, bot.command(line) as string);
   command("blueprints-start 1");
   command(`blueprints-set-game ${SPREAD.join(" ")}`);
@@ -45,10 +43,10 @@ engineTest("the bot gives a legal move at 1 and 2 visits on a position of more v
 });
 
 engineTest("the threaded bot on its CPU evaluator, with the manifest's sizes, plays the one-thread bot's moves below 16 visits",
-           { skip: hasJspi() ? false : "no JSPI in this Node (Node 24.21 and later have it)" }, async () => {
+           { skip: NEEDS_JSPI }, async () => {
   const { call } = await nodeEngine(app);
   const position = call({ id: "d", action: "describe", moves: SPREAD });
-  const model = file("model")!;
+  const model = fileOf(manifest!, "model")!;
   assert.deepEqual(manifest!.sizes, { board: 67, policyChannels: 6 });
   // The one-thread bot's moves at 1, 4 and 8 visits, each taken back, from the seed 1
   const { bot: one } = await nodePracticeBot(app, manifest!, { model });

@@ -20,9 +20,10 @@ const run: EngineTest = async (name: string, a: TestOptions | TestFn, b?: TestFn
   given.push(typeof a === "function" ? { name, options: {}, fn: a } : { name, options: a, fn: b! });
 };
 const body = () => assert.fail("the test's own body");
-/** What node:test gets for one test of a file that asks for `kinds`. */
+/** What node:test gets for one test of a file that asks for `kinds`, with SKIP_ENGINE_TESTS=1 when `skips`. */
 function one(folder: string, kinds: ArtifactKind[], skips: boolean) {
-  const { engineTest, manifest } = engineTests(folder, kinds, { skips, run });
+  process.env.SKIP_ENGINE_TESTS = skips ? "1" : "";
+  const { engineTest, manifest } = engineTests(folder, kinds, run);
   engineTest("a test", { timeout: 5 }, body);
   return { manifest, ...given.pop()! };
 }
@@ -36,16 +37,16 @@ test("with its files, an engine test is node:test's own, with the variable too",
 });
 
 test("without its files, an engine test fails with the command and the variable", () => {
-  const cases: [string, ArtifactKind, string][] = [[empty, "model", "no engine"],
-                                                   [site, "practice-module", "no practice-module"]];
+  const cases = [[empty, "model", "engine"], [site, "practice-module", "practice-module"]] as const;
   for (const [folder, kind, lacks] of cases) {
     const { manifest, name, options, fn } = one(folder, [kind], false);
     assert.equal(manifest, null);
     assert.equal(name, "a test");
     assert.equal(options.skip, undefined);
     assert.throws(fn as () => void, {
-      message: `${lacks} in ${join(folder, "static", "engine")}. Run \`npm run engine -- --deploy\` in ${folder} first. `
-        + "To skip the engine tests on purpose, set SKIP_ENGINE_TESTS=1.",
+      message: `There is no ${lacks} in ${join(folder, "static", "engine")}. `
+        + `Run \`npm run engine -- --deploy\` in ${folder} first. `
+        + "To skip the engine tests on purpose, set the environment variable SKIP_ENGINE_TESTS to 1.",
     });
   }
 });
@@ -53,5 +54,5 @@ test("without its files, an engine test fails with the command and the variable"
 test("without its files, with the variable, an engine test skips and says why", () => {
   const { manifest, options } = one(empty, ["model"], true);
   assert.equal(manifest, null);
-  assert.equal(options.skip, `no engine in ${join(empty, "static", "engine")} (SKIP_ENGINE_TESTS=1)`);
+  assert.equal(options.skip, `There is no engine in ${join(empty, "static", "engine")} (SKIP_ENGINE_TESTS=1)`);
 });

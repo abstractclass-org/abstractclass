@@ -1,16 +1,15 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { fileOf } from "@abstractclass/engine/client.ts";
-import { hasJspi } from "@abstractclass/engine/library.ts";
 import { nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
-import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
+import { engineTests, NEEDS_JSPI } from "@abstractclass/engine/testing/engineTests.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { gtpAnswer, gtpColor, practiceOutcome } from "@abstractclass/practice/practice.ts";
 import { resultAt } from "@abstractclass/analysis/result.ts";
 import { PLAYER_OF } from "../board/described.ts";
 import { parseRecord } from "../game/record.ts";
 import { emptyBoard } from "../game/tps.ts";
-import { APP, engineTest, nodeRules } from "../review/nodeRules.ts";
+import { APP, engineTest, manifest, nodeRules } from "../review/nodeRules.ts";
 import { recordChecked, takQuery } from "../review/recordCheck.ts";
 import { ownResult, positionOf } from "../review/tak.ts";
 import { botCommands, NETWORKS, playedOf, practiceRecord, startOfGame, type KeptPractice } from "./takumi.ts";
@@ -20,8 +19,8 @@ import { botCommands, NETWORKS, playedOf, practiceRecord, startOfGame, type Kept
 // on its CPU evaluator, with two search threads (packages/engine's nodePracticeBot). It needs JSPI, which Node 24.21
 // and later have with no flag: without it, the bot's tests are skipped. The bot plays at 1 visit: what it plays means
 // nothing here, as each test checks the game's flow and its ends, not the bot's play. The positions are made by hand.
-const { engineTest: botTest, manifest } = engineTests(APP, ["practice-threaded-module", "model"]);
-const skip = hasJspi() ? false : "no JSPI in this Node (Node 24.21 and later have it)";
+const { engineTest: botTest } = engineTests(APP, ["practice-threaded-module", "model"]);
+const skip = NEEDS_JSPI;
 
 /** The practice bot, after `tak-start`: each command's answer, or the bot's refusal as an error. The test's end ends
  *  the evaluator's workers: Node does not exit while they run. */
