@@ -187,8 +187,8 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    07, item 17; design 13, item 2; design 25), and the error's message goes into the report only. A failure that the
    player can mend, and that is no fault of the site's, sends no report: its error carries its own line (`LineError`,
    `packages/site/src/lineError.ts`), such as a browser that blocks a partner's tab (design 18). An engine that fails
-   during an export is an `export` too: the menu shows the engine's line, and the report holds the engine's own error as
-   the cause.
+   during an export is an `export` too: the menu shows the engine's line, and the report's cause holds the text of the
+   engine's own error.
 4. **Every event loses a game before it goes** (`packages/site/src/scrub.ts`, PostHog's `before_send`). A report
    holds text that the site does not write: the error's message, the stack's addresses and the page's address. So the
    rules apply to each string of each event, the properties that PostHog's client adds too:
