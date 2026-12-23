@@ -12,10 +12,13 @@ type EngineWork = { workers: number; messages: number; searches: number };
 export function countEngineWork() {
   const work: EngineWork = { workers: 0, messages: 0, searches: 0 };
   (window as unknown as { engineWork: EngineWork }).engineWork = work;
-  const Base = window.Worker;
-  window.Worker = class extends Base {
-    constructor(...args: ConstructorParameters<typeof Worker>) { super(...args); work.workers++; }
-  };
+  // Not a subclass: Worker keeps its own prototype, which other init scripts read and change (cyanotype-notes.spec.ts,
+  // delayWorkers), and Playwright promises no order between init scripts.
+  window.Worker = new Proxy(Worker, { construct(target, args, newTarget) {
+    const worker = Reflect.construct(target, args, newTarget) as Worker;
+    work.workers++;
+    return worker;
+  } });
   const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
   Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
     const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string } };
