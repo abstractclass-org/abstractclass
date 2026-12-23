@@ -18,7 +18,7 @@ export const GPU_SEARCHES = 16;
 export const TEST_SECONDS = 20;
 /** The losses of a running GPU that keep it off until the setting changes. One loss is no reason: a lost GPU can work
  *  again. The number is our own choice (design 15, item 7). */
-export const GPU_LOSSES = 2;
+const GPU_LOSSES = 2;
 
 /** How the analysis reports to the site's analytics (design 17): an event with its parameters, an engine's failure
  *  that it caught (the event engine_error and the error report, with the parameters of its kind), and a network's name

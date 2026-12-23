@@ -53,14 +53,14 @@ which Chrome and Edge have from version 137.
    compressed bytes: a browser keeps each file for a year, and a new version of Node can compress a file to other
    bytes. No file needs parts now.
 7. **A GPU that is lost while it runs gets one more try.** A GPU is lost when a search on it fails for another reason
-   than the engine's own reply: the browser lost the GPU device, or the GPU worker ended. The GPU worker then leaves the
-   review, its searches run again on the CPU workers, and one error report goes. The line says "Off: the GPU failed
-   during a search. The workers do all the searches. The page tries the GPU again after a pause in the searches." The
-   pause is the idle release (item 1): after it the line says "Waiting", and the next backlog starts the GPU. A second
-   loss in the same review keeps the GPU off, with a second error report, and a release no longer tries it again. The
-   line then says "Off: the GPU failed again during a search. The workers do all the searches. To try the GPU again,
-   change this setting." A change of the setting starts the count again, and so does the control of a new pool, as for
-   a GPU that did not start (item 1).
+   than the engine's own reply. For example, the browser lost the GPU device, or the GPU worker ended. The GPU worker
+   then leaves the review, its searches run again on the CPU workers, and one error report goes. The line says "Off: the
+   GPU failed during a search. The workers do all the searches. The page tries the GPU again after a pause in the
+   searches." The pause is the idle release (item 1): after it the line says "Waiting", and the next backlog starts the
+   GPU. A second loss in the same review keeps the GPU off, with a second error report, and a release no longer tries it
+   again. The line then says "Off: the GPU failed again during a search. The workers do all the searches. To try the GPU
+   again, change this setting." A change of the setting starts the count again, and so does the control of a new pool,
+   as for a GPU that did not start (item 1).
 
 ## Why
 
@@ -138,7 +138,7 @@ which Chrome and Edge have from version 137.
 - **Not yet measured:** a laptop's integrated GPU and a phone.
 - **A GPU that is lost each time sends two error reports in one review.** With no limit, it sent one for each idle
   release: three losses gave three reports. A second loss long after the first counts too: the GPU then stays off until
-  one of the new tries of item 7.
+  the setting changes or a new pool starts (item 7).
 - **Off ends the GPU worker at once,** and so does a test that finds the GPU slower. Its unfinished searches run again
   on the CPU workers, and their partial work is lost. Each of them runs at a sixteenth of the GPU's speed, so a new
   search on a CPU worker ends sooner where the GPU is slower than a worker. And Off frees the GPU for the visitor's
