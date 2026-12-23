@@ -56,8 +56,8 @@
     <li><strong>A game in an address.</strong> A link to the import page can hold a game, or its number, after the
       <code>#</code>. Your browser sends that part of an address to no server. The page takes the game out of its address
       before it counts the visit.</li>
-    <li><strong>Open in PTN Ninja.</strong> This link holds the game, the review's notes and your lines in its address.
-      When you open it, ptn.ninja receives them.</li>
+    <li><strong>Open in PTN Ninja.</strong> This link holds the game with its players' names, the review's notes and your
+      lines in its address. When you open it, ptn.ninja receives them.</li>
   </ul>
   <p>Your browser keeps the games that you import, as the section above says. The site sends them to no server.</p>
   <p>A link that shares a review holds the game's record and the moves of your variations, after the <code>#</code>.
