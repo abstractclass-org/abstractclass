@@ -111,9 +111,9 @@ kept in this browser, and each applies at once, without a reload.
      network and then take work, or removes them: a free worker ends at once, a busy one when its task ends.
      **An idle review keeps no search engine:** after a minute with no search (15 seconds in a hidden tab), the
      review ends its workers and the GPU worker, and keeps the rules worker, so that the board still answers at once.
-     The next search starts them again, in about a second (`releaseWhenIdle` in `packages/engine/src/pool.ts`). The
-     page keeps the network's checked file, so the new workers do not download or check it again (`checked` in
-     `packages/engine/src/client.ts`).
+     The next search starts the workers again, in about a second (`releaseWhenIdle` in `packages/engine/src/pool.ts`),
+     and the GPU worker starts again at the next backlog ([design 15](15-gpu.md), item 1). The page keeps the network's
+     checked file, so the new workers do not download or check it again (`checked` in `packages/engine/src/client.ts`).
      The work in progress goes on. "GPU": Auto, On or Off, Auto by default. The GPU searches many positions at once
      beside the workers, and Auto keeps it where its first-use test finds it faster than a worker
      ([design 15](15-gpu.md)). The help line gives its first download for the chosen network, and says that it uses

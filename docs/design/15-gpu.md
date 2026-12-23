@@ -20,7 +20,9 @@ which Chrome and Edge have from version 137.
    finished review loads no GPU, and neither does one search after the workers' idle release. That release ends the GPU
    worker too ([design 09](09-engine-settings.md), "An idle review keeps no search engine"). A GPU worker that still
    loads then ends when it has loaded, unless a new search came first. The setting's line then says "Waiting", and the
-   next backlog starts the GPU again.
+   next backlog starts the GPU again. A GPU that did not start stays off through the release, and the line still says
+   that it did not start. The page tries it again when the setting changes, and a new review or a new load of the page
+   tries it once.
 2. **A task takes a free CPU worker first,** and a free GPU engine when no CPU worker is free.
 3. **A setting: Auto, On or Off.** It is in the engine settings, under the workers. Auto is the default.
 4. **Auto tests the GPU on its first use, on the review's own work.** The GPU joins the review at once. When the GPU

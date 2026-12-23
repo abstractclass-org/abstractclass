@@ -15059,3 +15059,24 @@ the position on screen alone (`SessionOptions.holds`, `GameAnalysis.holdFocus`).
   GPU ends, Off, a load that fails (one error report, and the line says that the GPU did not start) and the end of the
   pool. Without the change, the pool's test and the cases in which the GPU has to end for the release fail. The cases
   of Off, the failed load and the pool's end pass without it.
+
+### A GPU that did not start stays off after an idle release (2026-12-23)
+
+- **The problem** (abscls-m0em7, found by the review of abscls-a8vh7): after a GPU load that failed, the engine settings
+  say "Off: the GPU did not start. The workers do all the searches." The pool's idle release then applied the setting
+  again. The line said "Waiting", the next backlog loaded the GPU again, and it failed again with one more
+  `engine_error` and its error report. So a GPU that cannot start counted once for each idle release.
+- **The change:** `GpuControl` keeps that the GPU did not start (`startFailed`), and a release no longer tries it again.
+  The line stays. A change of the setting tries again, and so does the control of a new review or a new load of the
+  page. A GPU module of another search than the workers' counts as a GPU that did not start: the same files would
+  give the same module.
+- **Why no second try after a release:** no record asks for one. The start after a release is for a GPU that worked and
+  that the release ended ([engine.md](engine.md), "A review's memory, and its engines released when idle"). A GPU that
+  was busy for a moment stays off until the setting changes or the page loads again, and the workers do its searches.
+- **What does not change:** a GPU that was lost while it ran still goes to "Waiting" at a release, and the next backlog
+  starts it again. A GPU that is off because it is slower stays off, as before.
+- **The sites:** Hedge School and Cyanotype have the setting. Mistak keeps the GPU at Off, so nothing changes there.
+- **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/gpu.test.ts` drives a failed load
+  through two releases, each with a backlog after it, under Auto and On: one load and one report. It also covers a
+  change of the setting, a module of another search, a load that fails as the release comes, a slower GPU and a lost
+  one. On the code before the change, the cases of a failed start fail, and those of the slower and the lost GPU pass.

@@ -4,7 +4,8 @@
 // searches. The line follows the test to its end. Once the GPU has left the pool, or the control has ended, the test's
 // searches change the line no more. Under On the test goes on, and the line does not show it. A change between Auto and
 // On while the GPU loads keeps the one load. A GPU that loads during the pool's idle release ends, and the line waits
-// for more work. Run: npm test.
+// for more work. A GPU that did not start stays off through the idle releases, until the setting changes.
+// Run: npm test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -52,13 +53,14 @@ const engine = (kind: "cpu" | "gpu") => ({ kind, terminate() {}, analyse: () => 
   done: new Promise((resolve, fail) => runs.push({ kind, fail, end: ms => resolve({ ms, reply: { rootInfo: { visits: ms / 10 } } }) })) }) });
 
 // The GPU worker starts once `loaded` resolves (at once, unless a test holds it), with one engine, in the workers'
-// search. `starts` counts the GPU workers that a test starts, `ends` those that end, and `onEnd` runs as one ends.
-let loaded = Promise.resolve(), starts = 0, ends = 0, onEnd = () => {};
+// search, or in `gpuSearch`. `starts` counts the GPU workers that a test starts, `ends` those that end, and `onEnd`
+// runs as one ends.
+let loaded = Promise.resolve(), gpuSearch = "the search", starts = 0, ends = 0, onEnd = () => {};
 mock.method(GpuEngines.prototype, "start", async function (this: InstanceType<typeof GpuEngines>) {
   starts++;
   await loaded;
   this.slots.push(engine("gpu") as never);
-  this.version = { search: "the search" } as never;
+  this.version = { search: gpuSearch } as never;
 });
 mock.method(GpuEngines.prototype, "evaluations", async () => 0);
 mock.method(GpuEngines.prototype, "terminate", () => { ends++; onEnd(); });
@@ -74,13 +76,15 @@ const storeSlower = () => saveGpuTest(TEST_FOR, { gpu: 5, cpu: 10, at: "" });
 function setup() {
   runs.length = 0;
   loaded = Promise.resolve();
+  gpuSearch = "the search";
   starts = ends = 0;
   onEnd = () => {};
   stored.clear();
   const pool = new EnginePool(0, new EngineWorker());
   pool.search = "the search";
   const internals = pool as unknown as { speed: SpeedMeter; free: unknown[] };
-  internals.free.push(engine("cpu"), engine("cpu"));
+  const addWorkers = () => { internals.free.push(engine("cpu"), engine("cpu")); };
+  addWorkers();
   const tracked: string[] = [];
   const control = new GpuControl(pool, MANIFEST, "net", { track: name => tracked.push(name),
                                                                    engineError: () => tracked.push("engine_error"),
@@ -90,6 +94,8 @@ function setup() {
   performance.now = () => now;
   return {
     pool, control, tracked,
+    /** Two CPU workers again, after a release ended them: the pool's own size is 0. */
+    addWorkers,
     line: () => gpuStatusText(control.status),
     /** Starts `n` searches: the CPU workers take the first two, the GPU the next. */
     search: async (n: number) => {
@@ -395,30 +401,41 @@ test("a result that another tab stores while the GPU loads: the GPU joins with i
 type Setup = ReturnType<typeof setup>;
 type Load = Awaited<ReturnType<typeof beginLoad>>;
 
-/** The idle release while the GPU loads, as beginLoad gives it with no backlog: the searches end, and the pool releases
- *  its engines once. The line keeps the load. `body` goes on from there. */
-async function releasedInLoad(mode: "auto" | "on", body: (t: Setup, l: Load) => Promise<void>) {
+/** Runs `body` with a setup in a page in view, which the pool's idle release needs. */
+async function inPage(body: (t: Setup) => Promise<void>) {
   const t = setup();
   const page = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
   Object.assign(globalThis, { document: page });
   try {
-    const l = await beginLoad(t, mode, false);
-    let released = 0;
-    const onRelease = t.pool.onRelease!;
-    t.pool.onRelease = () => { released++; onRelease(); };
-    await t.end(1); // no search runs or waits
-    t.pool.releaseWhenIdle({ shown: 0, hidden: 0 });
-    await new Promise(r => setTimeout(r, 5));
-    await settle();
-    assert.equal(released, 1);
-    assert.equal(t.line(), LOADING);
-    t.pool.releaseWhenIdle({ shown: 60_000, hidden: 60_000 }); // no other release in this test
-    await body(t, l);
+    await body(t);
   } finally {
     t.done();
     Reflect.deleteProperty(globalThis, "document");
   }
 }
+
+/** The searches that run end, and the pool releases its engines once. No other release comes by itself. */
+async function idleRelease(t: Setup) {
+  while (runs.length) await t.end(1);
+  let released = 0;
+  const onRelease = t.pool.onRelease!;
+  t.pool.onRelease = () => { released++; onRelease(); };
+  t.pool.releaseWhenIdle({ shown: 0, hidden: 0 });
+  await new Promise(r => setTimeout(r, 5));
+  await settle();
+  assert.equal(released, 1);
+  t.pool.onRelease = onRelease;
+  t.pool.releaseWhenIdle({ shown: 60_000, hidden: 60_000 });
+}
+
+/** The idle release while the GPU loads, as beginLoad gives it with no backlog. The line keeps the load. `body` goes on
+ *  from there. */
+const releasedInLoad = (mode: "auto" | "on", body: (t: Setup, l: Load) => Promise<void>) => inPage(async t => {
+  const l = await beginLoad(t, mode, false);
+  await idleRelease(t);
+  assert.equal(t.line(), LOADING);
+  await body(t, l);
+});
 
 test("the idle release while the GPU loads, then a backlog before it has loaded: it joins, and no other starts", () =>
   releasedInLoad("auto", async (t, { load }) => {
@@ -482,6 +499,91 @@ test("the idle release while the GPU loads, then a load that fails: one error re
     assert.deepEqual(t.tracked, ["engine_error"]);
     assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
   }));
+
+/** Two idle releases, each with a backlog after it: the line stays `line`, and no GPU starts. */
+async function staysOff(t: Setup, line: string) {
+  const before = starts;
+  for (let k = 0; k < 2; k++) {
+    await idleRelease(t);
+    assert.equal(t.line(), line);
+    t.addWorkers();
+    await t.search(3);
+    assert.equal(t.pool.backlogged, true);
+    assert.equal(t.line(), line);
+  }
+  assert.equal(starts, before);
+}
+
+for (const mode of ["auto", "on"] as const) {
+  test(`a GPU that did not start, under ${mode}: it stays off through the idle releases, with one error report, and ` +
+       "a change of the setting tries again", () => inPage(async t => {
+    const { fail } = await beginLoad(t, mode, false);
+    await fail();
+    await staysOff(t, FAILED);
+    assert.deepEqual(t.tracked, ["engine_error"]);
+    await t.control.apply(mode === "auto" ? "on" : "auto"); // the GPU fails again, with the backlog that waits
+    await settle();
+    assert.equal(starts, 2);
+    await staysOff(t, FAILED);
+    assert.deepEqual(t.tracked, ["engine_error", "engine_error"]);
+    loaded = Promise.resolve();
+    await t.control.apply(mode);
+    await settle();
+    assert.equal(t.line(), mode === "auto" ? MEASURING : ON);
+    assert.equal(starts, 3);
+    await idleRelease(t); // a GPU that started: the next backlog starts it again
+    assert.equal(t.line(), NO_BACKLOG);
+  }));
+}
+
+test("a GPU module of another search than the workers': it stays off through the idle releases, with one report", () =>
+  inPage(async t => {
+    gpuSearch = "another search";
+    await t.control.apply("auto");
+    await t.search(3);
+    assert.equal(t.line(), FAILED);
+    await staysOff(t, FAILED);
+    assert.deepEqual(t.tracked, ["engine_error"]);
+    assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+  }));
+
+// The control hears of the failure some microtasks after it, and the release's own step takes one: they can interleave.
+for (const microtasks of [0, 1, 2, 3, 4, 5]) {
+  test(`a load that fails ${microtasks} microtasks before the release: no other GPU starts`, () => inPage(async t => {
+    const { fail } = await beginLoad(t, "auto", false);
+    const failing = fail();
+    for (let k = 0; k < microtasks; k++) await null;
+    t.pool.onRelease!();
+    await failing;
+    assert.equal(t.line(), FAILED);
+    await t.search(3);
+    assert.equal(t.line(), FAILED);
+    assert.equal(starts, 1);
+    assert.deepEqual(t.tracked, ["engine_error"]);
+  }));
+}
+
+test("a GPU that an earlier test found slower stays off through the idle releases", () => inPage(async t => {
+  storeSlower();
+  await t.control.apply("auto");
+  await staysOff(t, SLOWER);
+  assert.equal(starts, 0);
+}));
+
+test("a GPU that was lost while it ran: after a release, the next backlog starts another", () => inPage(async t => {
+  await t.control.apply("on");
+  await t.search(3);
+  runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
+  await settle();
+  assert.equal(t.control.status.state, "failed");
+  await idleRelease(t);
+  assert.equal(t.line(), NO_BACKLOG);
+  t.addWorkers();
+  await t.search(3);
+  assert.equal(t.line(), ON);
+  assert.equal(starts, 2);
+  assert.deepEqual(t.tracked, ["engine_error"]);
+}));
 
 /** The pool's end while the GPU loads, as the session ends both (EngineSession: the control, then the pool). */
 async function endedInLoad(t: Setup, { load }: Load) {

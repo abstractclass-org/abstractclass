@@ -103,6 +103,9 @@ export class GpuControl {
   status = $state<GpuStatus>({ state: "off" });
   private mode: GpuMode = "off";
   private starting = false;
+  /** The GPU did not start under the setting as it is: only a change of the setting tries again. A GPU that cannot
+   *  start would else load after each idle release, and send one more error report. */
+  private startFailed = false;
   private ended = false;
   /** Auto's first-use test of the pool's GPU, while it runs: whether it measures now (SpeedMeter.measured). Under On the
    *  test goes on, so its phase stays here and not in the status. */
@@ -111,14 +114,21 @@ export class GpuControl {
   constructor(private pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
     pool.onGpuLost = e => this.fail(e);
     // The pool released its idle engines, the GPU's among them: the GPU starts again at the next backlog, with its
-    // stored test (apply).
-    pool.onRelease = () => { if (!this.ended && this.mode !== "off") void this.apply(this.mode); };
+    // stored test. One that did not start stays off (startFailed).
+    pool.onRelease = () => { if (!this.ended && this.mode !== "off") void this.follow(); };
   }
 
-  /** Applies the setting: drops the GPU, keeps it, or starts it once the pool has a backlog. */
-  async apply(mode: GpuMode) {
+  /** Applies the setting that the page gives, at its start or after a change: a GPU that did not start gets another
+   *  try. */
+  apply(mode: GpuMode): Promise<void> {
     this.mode = mode;
-    const p = this.pool;
+    this.startFailed = false;
+    return this.follow();
+  }
+
+  /** Follows the setting: drops the GPU, keeps it, or starts it once the pool has a backlog. */
+  private async follow() {
+    const p = this.pool, mode = this.mode;
     p.onBacklog = null;
     if (mode === "off") {
       p.dropGpu();
@@ -136,6 +146,7 @@ export class GpuControl {
     if (this.keepOffIfSlower(adapter, test)) { p.dropGpu(); return; }
     if (p.hasGpu) { this.inUse(adapter, test); return; }
     if (this.starting) { this.status = { state: "loading" }; return; } // a GPU loads already: no second start
+    if (this.startFailed) { this.status = { state: "failed" }; return; }
     const start = () => { p.onBacklog = null; void this.start(testFor, mode === "auto"); };
     if (p.backlogged) start();
     else { p.onBacklog = start; this.status = { state: "waiting" }; }
@@ -163,8 +174,7 @@ export class GpuControl {
     try {
       await gpu.start(this.manifest, testFor.network, GPU_SEARCHES);
     } catch (e) {
-      gpu.terminate();
-      this.fail(e);
+      this.failStart(gpu, e);
       return;
     } finally {
       this.starting = false;
@@ -172,14 +182,14 @@ export class GpuControl {
     if (this.ended || this.mode === "off") { gpu.terminate(); return; } // another pool, or the GPU turned off meanwhile
     // Its results go in the store under the workers' search: a GPU module of another search would mix two.
     if (gpu.version?.search !== this.pool.search) {
-      gpu.terminate();
-      this.fail(new Error(`the GPU module searches as ${gpu.version?.search}, the workers as ${this.pool.search}`));
+      this.failStart(gpu, new Error(`the GPU module searches as ${gpu.version?.search}, ` +
+                                    `the workers as ${this.pool.search}`));
       return;
     }
     const adapter = testFor.adapter, stored = loadGpuTest(testFor);
     if (this.keepOffIfSlower(adapter, stored)) { gpu.terminate(); return; } // On turned to Auto meanwhile
     // The pool released its idle engines while the GPU loaded, and ended this one too: the next backlog starts another.
-    if (!this.pool.addGpu(gpu)) return this.apply(this.mode);
+    if (!this.pool.addGpu(gpu)) return this.follow();
     this.measuring = null; // the test of an earlier GPU ended when that GPU left the pool
     if (stored || !(beganUnderAuto || this.mode === "auto")) {
       this.status = { state: "on", adapter, test: stored };
@@ -202,6 +212,13 @@ export class GpuControl {
     if (this.ended) return;
     if (this.mode === "on" || gpuFaster(test)) this.status = { state: "on", adapter, test };
     else { this.pool.dropGpu(); this.status = { state: "slower", adapter, test }; }
+  }
+
+  /** The GPU did not start, or its module is of another search: it ends, and stays off until the setting changes. */
+  private failStart(gpu: GpuEngines, error: unknown) {
+    gpu.terminate();
+    this.startFailed = true;
+    this.fail(error);
   }
 
   /** The GPU did not start, or it left the pool after a search failed: the line says so, and the error goes into the
