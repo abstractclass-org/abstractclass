@@ -3,16 +3,19 @@
 // packages/review/src/searchWait.test.ts, which also holds the states where a search can run ("Evaluating…"). On the
 // Analysis board, a link with the main line's first move and a variation of three moves (the first turn's other move,
 // then a turn of two), each evaluated. In a review, the same variation, with "Review for" set to Blue: Red's moves show
-// no wait, by edge and by turn. The last case turns the engine on, on the CPU, and fails one move's search. Only that
+// no wait, by edge and by turn. One case turns the engine on, on the CPU, and fails one move's search. Only that
 // move says that the engine has an error, and the panel says the engine's error. A new search of its position clears
 // both (GameAnalysis.judgeFailed and engineError). No position of the game makes the engine fail by itself. So the
 // page's Worker gives the engine's error reply to the first search of that position, and that search never reaches
-// the engine (failFirstSearch).
+// the engine (failFirstSearch). Cyanotype's cases open its stored review, with two variation moves in the place of the
+// game's first move, on its preview (CYANOTYPE_BASE_URL): they skip, with a message, without its engine's files.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { openReviewFile } from "./review-file.ts";
+import { chooseReviewFile, noReview, STORED, storeReview } from "./cyanotype-review.ts";
+import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
@@ -137,4 +140,54 @@ test("with the engine on, a failed search marks only its own move, until a new s
   await expect.poll(() => title(page, "D10-G12"), { timeout: 60_000 }).not.toContain(ERROR);
   // No failure holds: the panel's line goes too (GameAnalysis.engineError)
   await expect(page.getByRole("alert").filter({ hasText: "The engine has an error." })).toHaveCount(0);
+});
+
+test.describe("Cyanotype's review", () => {
+  /** Two first moves in the place of the game's 1:-1,1>2:0,-1, both evaluated: the review's results hold the position
+   *  before them, and not the positions after them. */
+  const FAILS = "1:0,0>2:-2,3", RUNS = "1:1,1>2:2,1";
+
+  /** Opens the stored review with the two moves, by edge, with the engine on (Lite, on the CPU) or off, and waits until
+   *  the list shows them. The game's own moves take their stored results. */
+  async function openVariations(page: Page, on: boolean) {
+    await storeReview(page, { judge: "edge", branchForm: "text", areaMap: { review: false, board: false } }, { on });
+    const file = JSON.parse(readFileSync(STORED, "utf8"));
+    await chooseReviewFile(page, {
+      name: "search-wait-review.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ ...file, branches: { version: 2, nodes: [[FAILS, 0, 1], [RUNS, 1, 1]] } })),
+    });
+    for (const path of [FAILS, RUNS])
+      await expect(page.locator(`button.mv[data-path="${path}"]`)).toBeVisible({ timeout: 120_000 });
+  }
+
+  test.beforeEach(async ({ page, context }) => {
+    test.setTimeout(300_000);
+    const skip = await noReview(page);
+    test.skip(!!skip, skip);
+    await declineGames(context);
+  });
+
+  test("Cyanotype: a failed search marks only its own move, until a new search of its position", async ({ page }) => {
+    await failFirstSearch(page, [FAILS]);
+    await openVariations(page, true);
+    await expect(page.locator(`button.mv[data-path="${FAILS}"]`))
+      .toHaveAttribute("title", new RegExp(ERROR), { timeout: 120_000 });
+    // The other move's search takes seconds: the move still waits for it, with its own text
+    expect(await title(page, RUNS), "the move whose search runs").toContain("Evaluating…");
+    await expect(page.locator(`[title*="${ERROR}"]`), "the game's moves too say no error").toHaveCount(1);
+    const alert = page.getByRole("alert").filter({ hasText: "StampDuty has an error. Load the page again." });
+    await expect(alert).toBeVisible();
+    await expect(page.getByText("the test failed this search")).toHaveCount(0); // the code's message: the report only
+    // The position on screen gets a new search: the move says the error no more, and the panel's line goes
+    await page.locator(`button.mv[data-path="${FAILS}"]`).click();
+    await expect.poll(() => title(page, FAILS), { timeout: 60_000 }).not.toContain(ERROR);
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("Cyanotype: with the engine off, each evaluated move with no label says why, and none pulses", async ({ page }) => {
+    await openVariations(page, false);
+    await expect(offTitles(page)).toHaveCount(2);
+    for (const path of [FAILS, RUNS]) expect(await title(page, path), path).toContain(OFF);
+    await noWait(page);
+  });
 });
