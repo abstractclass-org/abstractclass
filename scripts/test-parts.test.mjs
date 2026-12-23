@@ -15,6 +15,7 @@ const lists = [...workflow.matchAll(/^ *LONG_SPECS: (\S+)$/gm)].map(match => mat
 function partsOf(job) {
   const text = workflow.split(/^(?= {2}[\w-]+:$)/m).find(block => block.startsWith(`  ${job}:\n`));
   assert.ok(text, `tests.yml has the job ${job}`);
+  assert.ok(text.includes('npx playwright test --project=chromium "${part[@]}"'), `${job}'s command takes its part`);
   const arms = [...text.matchAll(/^ *(\w+)\) part=\((--grep|--grep-invert) "([^"]+)"\) ;;$/gm)];
   return {
     matrix: text.match(/^ *part: \[(.+)\]$/m)?.[1].split(", "),

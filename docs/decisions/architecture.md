@@ -641,7 +641,7 @@ public repository and the history rewrites.
   | 4, each 10 minutes after the last | 55, 66 | 41, 43 |
   | 4, in the same minute | 56, 66 | 47, 68 |
 
-  So the seventh job makes a run about 14 minutes shorter. It costs 2 minutes, for the last of four runs, only when
-  the four start together.
+  So the seventh job makes a run about 14 minutes shorter. When four runs start together, eight of their 28 jobs wait,
+  some for up to about 30 minutes. The mean run is then 9 minutes shorter, and the last of the four 2 minutes longer.
 - **The limits:** 75 minutes for each part on Linux and on Windows. The longest part is now `layout`, with up to 42.7
   minutes on Linux and 41.0 on Windows. The comments in `tests.yml` give the reasons.

@@ -31,11 +31,12 @@ export const MACHINE_FAULT = /request failed: (\S+ \S+): net::(ERR_NO_BUFFER_SPA
 
 /** The most failed cases that the rerun takes. On Windows the sweep's longest case ("layout of a review") took 2.9 to
  *  3.4 minutes, and the next ones about 1.3. So a rerun of three cases takes about 6 to 7 minutes, and about 9 on a
- *  slow runner. The sweep's job without a rerun takes 37 to 41 minutes, and 44 on a slow runner, so it stays inside
- *  its limit of 75. The other parts' longest cases took 3.6, 3.0 and 2.5 minutes on a slow runner, in jobs shorter
- *  than the sweep's. The cases that a failure leaves unrun are not counted here, and they add little: the one file
- *  with a beforeAll or a serial group, cyanotype-review.spec.ts, takes about half a minute. A rerun that reached the
- *  limit would end the job as cancelled, with no artifacts. More failed cases than this are seldom one fault. */
+ *  slow runner. The sweep's job without a rerun takes 37 to 41 minutes. It took 43 on a slow runner, when the sweep had
+ *  fewer cases. So it stays inside its limit of 75. The other parts' longest cases took 3.6, 3.0 and 2.5 minutes on a
+ *  slow runner, in jobs shorter than the sweep's. The cases that a failure leaves unrun are not counted here, and they
+ *  add little: the one file with a beforeAll or a serial group, cyanotype-review.spec.ts, takes about half a minute. A
+ *  rerun that reached the limit would end the job as cancelled, with no artifacts. More failed cases than this are
+ *  seldom one fault. */
 export const MAX_RERUN = 3;
 
 /** Each test of a Playwright JSON report: { file, line, title, test }. The title joins the describe blocks' titles
