@@ -167,7 +167,7 @@
     const via = p.get("via"), brings = text !== null || position !== null; // moves or a start, not saved work
     imported = !brings || OWN.includes(via ?? "") ? undefined : isImportSource(via) ? via : "site_link";
     loaded = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
-    again = boardAgain(imported ?? loaded);
+    again = boardAgain(via);
     await replaceState("/analysis", {}); // async: the address changes only once it resolves
     startAnalytics();
     if (text === null && position === null) {

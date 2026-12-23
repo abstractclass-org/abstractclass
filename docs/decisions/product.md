@@ -15548,6 +15548,8 @@ the player's own board, or Practice without the start. Openings lost a line brou
   | Way in | Address after the failure | A new load shows | The line |
   |---|---|---|---|
   | A link or a tool to the board | `/analysis` | the kept board, or an empty one | Open the link again. |
+  | "Open in Analysis" on Openings, a game in Your games | `/analysis` | the kept board, or an empty one | Open the link again. |
+  | "Analyze the game" at a practice game's end | `/analysis` | the kept board, or an empty one | Load the page again. |
   | The board's Import, New, the editor | `/analysis` | the kept board, or an empty one | Load the page again. |
   | An analysis file | `/analysis` | the kept board, or an empty one | Load the page again. |
   | The player's own moves | `/analysis` | the kept board, with the moves | Load the page again. |
@@ -15575,8 +15577,12 @@ the player's own board, or Practice without the start. Openings lost a line brou
 - **A browser that refuses the board or the line** (a full store) leaves it in the tab's memory alone, and a new load
   loses it. An engine that fails after that still says to open the link again: `dbPut` answers whether the browser kept
   the board.
-- **One rule:** `boardAgain` in `packages/site/src/engineLines.ts` tells a link's board from the others by the source
-  that the site's events name. For Practice, `PracticePage.again` in `packages/practice` holds it.
+- **One rule:** `boardAgain` in `packages/site/src/engineLines.ts` tells a link's board from the others by the way in
+  that the address names (`via`, design 22). For Practice, `PracticePage.again` in `packages/practice` holds it.
+- **The site's own links to the board** are links too: "Open in Analysis" on Openings, and a game with a set-up start in
+  Your games, on the three sites. The player goes back and opens the same link again. The board editor's Analyze and New
+  are buttons, so their line stays "Load the page again." So does the line of "Analyze the game" at a practice game's
+  end: a new load of Practice shows its settings, and no longer that link. The game itself is in Your games.
 - **The link in the same tab** loads the board again for it (`openLinked`). This holds for a board that works too: the
   page asks before it replaces the player's analysis. In Practice it holds only on the page that stopped, so a link
   does not end a game in progress.
@@ -15584,9 +15590,7 @@ the player's own board, or Practice without the start. Openings lost a line brou
   did nothing. The arrival shows no game yet, so the review's own handler passed over it. `openLinked` now takes that
   address too.
 - **What stays:** the paste of the board's Import, and the lines of an analysis file, are lost with the failure, and
-  the player gives them again. There is no link to name. The site's own links to the board ("Open in Analysis" on
-  Openings, a game with a set-up start in Your games) also say to load the page again, because `boardAgain` counts them
-  as the site's own pages, but a new load does not bring their line back.
+  the player gives them again. There is no link to name.
 - **Tests:** `engineLines.test.ts` and `addressHash.test.ts`. In `load-failure.spec.ts`: a link to Hedge School's board
   whose engine does not start, a line brought to Openings whose engine does not start or fails to read the line, and on
   the three sites a start brought to Practice and a kept game's address opened over an arrival. The `check-failure`

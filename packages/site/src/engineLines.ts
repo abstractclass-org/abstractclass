@@ -21,12 +21,17 @@ const THE_ENGINE = "The engine";
 export type Again = "page" | "link";
 const AGAIN: Record<Again, string> = { page: "Load the page again.", link: "Open the link again." };
 
+/** The ways to the Analysis board, by the `via` of its address, that leave no link to open again: the board editor's
+ *  Analyze and New, which are buttons, an analysis file, and "Analyze the game" at a practice game's end, which a new
+ *  load of Practice does not show. A paste has none either (boardAgain). */
+const NO_LINK = ["editor", "new", "analysis_file", "practice"];
+
 /** What the player opens again when the engine fails before the browser keeps a board that came after the `#`: the link
- *  that brought it, a tool's too (inLinkWords), or the page. `source`: the import's or the load's, as the site's events
- *  name it (design 17), or undefined for the site's own pages (the board editor, New). The site's own pages, a pasted
- *  record and an analysis file have no link to open. */
-export const boardAgain = (source: string | undefined): Again =>
-  source === undefined || source === "analysis_file" || source.startsWith("pasted_") ? "page" : "link";
+ *  that brought it, or the page where no link did. `via`: the way in that the address names (design 22), or null for
+ *  another site's link and a shared analysis. A tool's game has a link (inLinkWords), and so have the site's own pages
+ *  that link to the board: "Open in Analysis" on Openings, and a game in Your games. */
+export const boardAgain = (via: string | null): Again =>
+  via !== null && (NO_LINK.includes(via) || via.startsWith("pasted_")) ? "page" : "link";
 
 /** The line for an engine that failed (`fault`), with the site's name for its engine (`engine`): Cyanotype's is
  *  "StampDuty". `again`: what the player opens again. */

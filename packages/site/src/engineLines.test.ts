@@ -28,11 +28,14 @@ test("a game that has left the address: the player opens the link again, not the
 });
 
 test("a board that a link brought: the player opens the link again, and the page for each way in with no link", () => {
-  for (const source of ["analysis_share_link", "site_link", "bookmarklet", "strategyjam_userscript", "older_tool"])
-    assert.equal(boardAgain(source), "link", source);
-  // A pasted record, a file, and the site's own pages (the editor, New, Practice's game), which count as no import
-  for (const source of ["pasted_record", "pasted_position", "analysis_file", undefined])
-    assert.equal(boardAgain(source), "page", String(source));
+  // No `via`: another site's link or a shared analysis. Then each site's tools, and the site's own links to the board
+  for (const via of [null, "site_link", "bookmarklet", "userscript", "strategyjam_bookmarklet", "strategyjam_userscript",
+                     "playtak_bookmarklet", "playtak_userscript", "older_tool", "openings", "your_games"])
+    assert.equal(boardAgain(via), "link", String(via));
+  // A paste, a file, the site's own buttons, and a practice game's end, which a player cannot open again
+  for (const via of ["pasted_record", "pasted_constellation", "pasted_position", "pasted_link", "pasted_playtak",
+                     "analysis_file", "editor", "new", "practice"])
+    assert.equal(boardAgain(via), "page", via);
 });
 
 test("a game that the engine did not read: the rules' reason when they refused it, else the engine's error line", () => {

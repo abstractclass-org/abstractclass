@@ -171,13 +171,13 @@
       return { board: kept.board, at: keptAt };
     }
     const p = new URLSearchParams(hash), record = p.get("record"), position = p.get("position"), via = p.get("via");
+    again = boardAgain(via);
+    await replaceState("/analysis", {}); // async: the address changes only once it resolves
+    startAnalytics();
     const brings = record !== null || position !== null; // moves or a start, not saved work
     const imported: ImportSource | undefined = !brings || OWN.includes(via ?? "") ? undefined
       : isImportSource(via) ? via : "site_link";
     const loaded: LoadSource | undefined = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
-    again = boardAgain(imported ?? loaded);
-    await replaceState("/analysis", {}); // async: the address changes only once it resolves
-    startAnalytics();
     let brought: { board: KeptBoard; at: number };
     try {
       brought = record !== null ? await recordBoard(record, p.get("at"), position, "its start")
