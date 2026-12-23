@@ -5,13 +5,14 @@
 // shows the review while a second tab brings the copy. The engine is off: only stored results can give a move its lead.
 // Two cases need a browser's own store. Two tabs change one stored game at one moment (db.ts, dbUpdate). And a full store
 // refuses the new record: the tab shows the result, and the review's line says that the browser did not keep it
-// (games.ts, heldOfGame). The full store is Chromium's (not-kept.ts, fillStorage).
+// (games.ts, heldOfGame). The full store is Chromium's (not-kept.ts, fillStorageAfterWrites: the case has just kept
+// the game and its review).
 // Run: npx playwright test tests/kept-result.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
-import { NOT_KEPT, fillStorage } from "./not-kept.ts";
+import { NOT_KEPT, fillStorageAfterWrites } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 
 const FIXTURE = "tests/fixtures/twin-turn-review.json", EDGES = 12;
@@ -122,7 +123,7 @@ test("a full store refuses the result: the review shows it, says that the browse
   test.skip(browserName !== "chromium", "the full store is Chromium's");
   await openReviewFile(page, FIXTURE, { engine: { on: false }, consent: { games: "denied" } });
   const id = gameOf(page), before = await keptGame(page, id), review = await pasteRecord(page, endedBy("b+R"));
-  await fillStorage(page);
+  await fillStorageAfterWrites(page);
   await review.click();
   await page.waitForURL(url => url.hash === `#game=${id}`, { timeout: 60_000 });
   await expect(page.getByText(RESIGNED)).toBeVisible({ timeout: 60_000 });

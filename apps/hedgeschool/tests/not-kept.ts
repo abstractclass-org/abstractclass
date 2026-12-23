@@ -120,6 +120,25 @@ export async function fillStorage(page: Page) {
                                                         { origin: new URL(page.url()).origin, quotaSize: 1 });
 }
 
+/** A full store (fillStorage) for a page whose site has just written to its store. Chromium takes the free space that it
+ *  read at a write as right for 30 seconds, and refuses nothing meanwhile (measured in Chromium 153: writes over a
+ *  quota of 1 byte were kept until 30.4 s after it). So this waits until Chromium refuses a write, to a database of its
+ *  own in the same origin. */
+export async function fillStorageAfterWrites(page: Page) {
+  await fillStorage(page);
+  await expect.poll(() => page.evaluate(() => new Promise<string>(resolve => {
+    const open = indexedDB.open("test:full-store");
+    open.onupgradeneeded = () => { open.result.createObjectStore("writes"); };
+    open.onerror = () => resolve(open.error!.name);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("writes", "readwrite"), end = (what: string) => { open.result.close(); resolve(what); };
+      tx.objectStore("writes").put("a write", "key");
+      tx.oncomplete = () => end("kept");
+      tx.onabort = () => end(tx.error!.name);
+    };
+  })), { message: "Chromium refuses a write", intervals: [1_000], timeout: 60_000 }).toBe("QuotaExceededError");
+}
+
 /** For a case of each failure: the part of the failure `failure` that comes before the page loads, blocked site data
  *  (blockStorage), in `target`. A full store comes once a page of the site has loaded (failAfterLoad). */
 export async function failBeforeLoad(failure: StoreFailure, target: Page | BrowserContext) {
