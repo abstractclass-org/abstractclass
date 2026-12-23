@@ -69,6 +69,12 @@ export class TestPage {
     flushSync();
   }
 
+  /** The number of workers. */
+  useWorkers(workers: number) {
+    this.settings.workers = workers;
+    flushSync();
+  }
+
   /** The player chooses the network `network` in the engine settings. */
   choose(network: string) {
     this.settings.network = network;

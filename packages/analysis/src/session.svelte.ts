@@ -250,6 +250,7 @@ export class EngineSession<G extends GameTypes> {
     }
     if (this.#ended || this.network !== id) { next.terminate(); return; } // ended, or another network was chosen
     next.releaseWhenIdle();
+    next.resize(this.#workers); // the settings' number can have changed as it loaded: the old pool alone took that
     this.pool = next;
     this.#poolNetwork = id;
     this.#poolState = "loaded";

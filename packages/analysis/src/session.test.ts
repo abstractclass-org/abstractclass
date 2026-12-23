@@ -27,9 +27,10 @@ const MANIFEST: Manifest = { artifacts: [] }; // the test's pools read none of i
 
 /** A pool in EnginePool's place. Its rules work at once, and its network loads when the test says (`load`), or fails
  *  (`fail`). Each engine search waits for the test (`searches`, which end it). It keeps what the session asked of it:
- *  its release when idle, its end, and the GPU's control (gpu.svelte.ts, GpuControl), which sets its `onGpuLost`. */
+ *  its release when idle, its end, its number of workers (`size`), and the GPU's control (gpu.svelte.ts, GpuControl),
+ *  which sets its `onGpuLost`. */
 class FakePool {
-  readonly size: number;
+  size: number;
   readonly search = "test";
   model: { sha256: string } | null = null;
   searches: (() => void)[] = [];
@@ -76,6 +77,7 @@ class FakePool {
   cancel() {}
   halt() {}
   dropGpu() { this.gpuDrops++; }
+  resize(size: number) { this.size = size; }
   releaseWhenIdle() { this.released = true; }
   terminate() { this.terminated = true; }
 }
@@ -491,6 +493,75 @@ test("the GPU's setting changed before the page's first sweep applies, once", as
   void p.session.sweep(g!);
   await turns();
   assert.deepEqual(spy.calls.map(c => c.arguments[0]), ["on"]);
+  p.end();
+});
+
+test("the workers' number changed while a network loads: the pool that comes into use has it", async () => {
+  // The network chosen loads, another one chosen in its place does, or it fails and the old pool stays in use
+  for (const way of ["loads", "replaced", "fails"]) {
+    const { page: p, pools } = page();
+    const review = startReview(p);
+    await turns();
+    pools[0].load();
+    await turns();
+    await review.answered;
+    p.choose("n2");
+    p.useWorkers(5);
+    assert.equal(pools[0].size, 5, way); // the pool in use takes it at once
+    if (way === "replaced") {
+      p.choose("n3"); // its pool starts with 5
+      p.useWorkers(3);
+    }
+    const want = way === "replaced" ? 3 : 5, last = pools.at(-1)!;
+    if (way === "fails") last.fail(new Error("n2 did not load"));
+    else last.load();
+    await turns();
+    const used = way === "fails" ? pools[0] : last;
+    assert.deepEqual([p.session.pool, used.size], [asPool(used), want], way);
+    p.useWorkers(4); // a later change applies as before
+    assert.equal(used.size, 4, way);
+    p.end();
+  }
+});
+
+test("the workers' number changed while the first network loads: the pool in use has it", async () => {
+  // Before the analysis shows, and after. The first network loads, or the one chosen meanwhile takes over first.
+  for (const snapshot of [true, false]) for (const takeover of [true, false]) {
+    const at = `${snapshot ? "Review again" : "the first start"}, ${takeover ? "a takeover" : "the first network"}`;
+    const { page: p, pools } = page();
+    if (snapshot) {
+      await openSnapshot(p);
+      p.reviewAgain();
+    }
+    const review = startReview(p);
+    p.useWorkers(5); // the analysis does not show yet
+    assert.equal(pools[0].size, 5, at);
+    await turns();
+    if (takeover) p.choose("n2");
+    p.useWorkers(3);
+    pools.at(-1)!.load();
+    await turns();
+    await review.answered;
+    assert.deepEqual([p.session.pool, pools.at(-1)!.size], [asPool(pools.at(-1)!), 3], at);
+    p.end();
+  }
+});
+
+test("the workers' number changed on a review snapshot: its rules pool stays, and Review again takes it", async () => {
+  const { page: p, pools } = page();
+  await openSnapshot(p);
+  const rules = p.session.pool as unknown as FakePool;
+  p.useWorkers(5);
+  p.choose("n2"); // no pool starts while the analysis is frozen
+  assert.deepEqual([rules.size, pools.length], [0, 0]);
+  p.reviewAgain();
+  const review = startReview(p);
+  await turns();
+  assert.deepEqual([rules.size, rules.terminated, pools.map(pool => pool.size)], [0, true, [5]]);
+  pools[0].load();
+  await turns();
+  await review.answered;
+  assert.equal(pools[0].size, 5);
   p.end();
 });
 

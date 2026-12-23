@@ -15136,8 +15136,25 @@ charts, and a dot is 7 pixels wide. The later dot was on top, so a Great hid mos
   sweep was lost too. It now applies at once.
 - **The other settings, when the network fails:** none is lost. The analysis takes the engine's switch, the visits,
   the time limit and the review's depth at once, and the old pool takes the workers' number at once.
-- **Still open:** a change of the workers' number that comes while a network loads is lost when that network loads. The
-  old pool takes the change, and the new pool keeps the number from the start of its load until the next change.
+- **Left for a change of its own:** a change of the workers' number that came while a network loaded was lost when that
+  network loaded. The next entry has the fix (abscls-mp7jp).
 - **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/session.test.ts` changes the
   setting while a network loads that fails, while one loads that works, and before the first sweep. The three tests
   fail on the code before the change. They also fail when the control never gets the change, or gets it twice.
+
+### A change of the workers' number is kept when another network loads (2026-12-23)
+
+- **The problem** (abscls-mp7jp, found by the build of abscls-007qj): a player chose another network, and changed the
+  number of workers while it loaded. The old pool took the change. The new pool had the number from the start of its
+  load, and nothing gave it the new one when it came into use. The settings said 5, and the analysis ran with 2 workers
+  until the next change.
+- **The change:** the new pool takes the settings' number as it comes into use
+  (`packages/analysis/src/session.svelte.ts`, `#useNetwork`). With no change meanwhile, that does nothing. After a
+  larger number, the added workers load the network then, and the analysis starts with the workers that it has.
+- **The start had the fault in one case only:** another network chosen during the start takes over by the same path.
+  The first network's own pool is the pool in use from its first moment, so it takes each change at once.
+- **A review snapshot's pool** has the rules alone, and still takes no change. Review again starts a pool with the
+  number as it is then.
+- **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/session.test.ts` changes the number
+  while a network loads that works, that fails, and that another one replaces, during the start, and on a review
+  snapshot. The tests of a network that loads and of the start fail on the code before the change.
