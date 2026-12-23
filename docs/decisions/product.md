@@ -15365,7 +15365,8 @@ abscls-r4d11. A page takes a link's game out of its address as it reads it. When
   Cyanotype's line names StampDuty, and Mistak's names Takumi. Where the address still holds the game, or the browser
   keeps it, the line stays "Load the page again."
 - **Where it shows,** on the three sites: a shared review (before and after "Review it"), a partner's review, and the
-  import page. `inLinkWords` in `packages/site/src/engineLines.ts` is the one place that gives it.
+  import page. On Hedge School, also an older tool's game on the review. `inLinkWords` in
+  `packages/site/src/engineLines.ts` is the one place that gives it.
 - **The link in the same tab:** a link opened over the page that failed changes only the `#`, which loads nothing. The
   page now loads itself again for it (`openLinked` in `packages/site/src/tabPage.svelte.ts`). Mistak's import page did
   so before.

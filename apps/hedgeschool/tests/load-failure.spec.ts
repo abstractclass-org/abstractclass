@@ -64,9 +64,9 @@ interface Site {
 
 /** The site's lines for an engine that fails in a check, and for one that did not start. The player loads the page
  *  again for a file, and opens the link again for a game that a link or a partner's page brought. */
-type Again = "Load the page" | "Open the link";
-const failed = (site: Site, again: Again) => `${site.engine} has an error. ${again} again.`;
-const unstarted = (site: Site, again: Again) => `${site.engine} did not start. ${again} again.`;
+type Advice = "Load the page" | "Open the link";
+const failed = (site: Site, advice: Advice) => `${site.engine} has an error. ${advice} again.`;
+const unstarted = (site: Site, advice: Advice) => `${site.engine} did not start. ${advice} again.`;
 
 /** A link's engine and depth: an engine and a network that the site lacks, and no variations. */
 const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };

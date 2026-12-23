@@ -407,12 +407,12 @@ edit in the same commit), so their changes still apply.
     own answer (`EngineError`) refuses, and a failure (a worker that does not start, fails or ends, a trap of the
     module) throws an `EngineFailed`. `inOwnWorker` takes it, and each site's check of a record and a position
     alone takes it too. The site package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
-    the page counts the import as `engine` (design 17). The line says to load the page again. For a game that has left
-    the address before the browser keeps it (a shared review, a partner's review, the import page), a new load shows no
-    game. There `inLinkWords` gives the line that says to open the link again, and `openLinked` loads the page again
-    when the player opens the link in the same tab. A manifest that does not load is an engine that did not start,
+    the page counts the import as `engine` (design 17). A manifest that does not load is an engine that did not start,
     by one rule for the checks and for the Review tab's loads (`neededManifest`). A site with no engine files is one
-    too. The review's Export menu (`exports.ts`) holds the review link's
+    too. The line says to load the page again. For a game that has left the address before the browser keeps it (a
+    shared review, a partner's review, the import page), a new load shows no game. There `inLinkWords` gives the line
+    that says to open the link again, and `openLinked` loads the page again when the player opens the link in the same
+    tab. The review's Export menu (`exports.ts`) holds the review link's
     note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's exports (`deliverBoardExport`,
     `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load
