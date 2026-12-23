@@ -18,7 +18,11 @@
   let { mode, side, other, text, onother }: Props = $props();
   const id = $props.id();
   const total = $derived(mode.state?.moments.length ?? 0);
-  const buttons = $derived((mode.state ? LEARN_BUTTONS[mode.state.step] : []).filter(b => b !== "other" || other !== null));
+  const buttons = $derived.by(() => {
+    const s = mode.state;
+    return !s ? [] : LEARN_BUTTONS[s.step].filter(b => b !== "other" || other !== null)
+      .map(button => ({ button, words: learnButtonText(button, s, other ?? "") }));
+  });
   const ONWARD: LearnButton[] = ["next", "resume"]; // in the accent colour: never the button that gives the answer
   const DO: Record<LearnButton, () => void> = {
     back: () => mode.toMistake(), resume: () => mode.toMistake(), solution: () => void mode.solution(), skip: () => mode.skip(),
@@ -46,9 +50,9 @@
     {/if}
   </div>
   <div class="flex flex-wrap content-start gap-1.5 h-[3.625rem] @min-[19.5rem]/learn:h-[1.625rem]">
-    {#each buttons as button (button)}
+    {#each buttons as { button, words } (button)}
       <button type="button" class={["px-2.5 py-0.5 h-[1.625rem] text-xs whitespace-nowrap", ONWARD.includes(button) && "btn-primary"]} onclick={DO[button]}>
-        {learnButtonText(button, other ?? "")}
+        {words}
       </button>
     {/each}
   </div>

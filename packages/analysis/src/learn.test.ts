@@ -96,7 +96,7 @@ test("a moment holds the game's turn, its cost, the engine's best turn and the p
   const [m] = momentsOf(hedgefund, "turn", BLUE);
   assert.deepEqual([m.start, m.end, m.player, m.label, m.moves], [11, 13, BLUE, "blunder", ["G10-J13", "H13-L14"]]);
   assert.equal(m.loss.toFixed(3), "0.258"); // design 35: "The game's turn lost 25.8% of win chance"
-  assert.equal(m.best?.length, 2);
+  assert.equal(m.best.length, 2);
   assert.equal(m.position, hedgefund.data.positions[11]);
   assert.equal(m.analysis, hedgefund.data.analysis[11]);
   const [e] = momentsOf(hedgefund, "edge", BLUE);
@@ -113,6 +113,14 @@ test("a turn with a pass is no moment, and by edge the pass is none", () => {
   assert.deepEqual(momentsOf(passed, "turn", BLUE).map(m => m.moves), [["a"]]);
   assert.deepEqual(passed.edges.map(e => e.label), ["blunder", "inaccuracy", "mistake", "inaccuracy", "mistake"]);
   assert.deepEqual(momentsOf(passed, "edge", BLUE).map(m => m.moves), [["a"]]);
+});
+
+test("a turn from a position with no best turn is no moment", () => { // an opening book's position can lack it
+  const { data } = reviewed(["a", "b", "c", "d", "e"], [0.8, 0.5, 0.6, 0.8, 0.7, 0.5]);
+  const analysis = data.analysis.map((a, i) => (a && i === 3 ? { ...a, candidates: [] } : a));
+  const R = review(twos, { ...data, analysis }, "lead", LABEL_VISITS);
+  assert.equal(R.turns[2].label, "blunder");
+  assert.deepEqual(momentsOf(R, "turn", BLUE).map(m => m.moves), [["a"]]);
 });
 
 test("by edge, the edge before a pass is judged alone: it stays a moment with a label of its own", () => {

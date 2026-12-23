@@ -5,8 +5,8 @@
 // effects are the page's.
 import { untrack } from "svelte";
 import type { Game, GameTypes, Player } from "@abstractclass/analysis/game.ts";
-import { isSameTurn, learnAfter, learnStart, lookProgress, momentOpen, momentsOf, turnDone, type LearnEvent, type LearnState,
-         type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
+import { isSameTurn, learnAfter, learnStart, lookProgress, momentOpen, momentsOf, OPEN, TRIED, turnDone, type LearnEvent,
+         type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
 import type { Review, Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
 import type { ReviewGame } from "./ReviewView.svelte";
@@ -27,10 +27,8 @@ export interface LearnPage<G extends GameTypes> {
   playLine(path: string[]): Promise<void>; // adds a line to the tree, as a click on the engine's line does, and goes there
 }
 
-/** The moment waits for a try, and the board is at its start. */
-const OPEN: LearnStep[] = ["find", "refused", "game"];
 /** A try is on the board, with no verdict yet. */
-const TRYING: LearnStep[] = ["first", "waiting", "evaluating", "deeper", "off"];
+const TRYING: LearnStep[] = ["first", ...TRIED];
 
 export class LearnMode<G extends GameTypes> {
   readonly #page: LearnPage<G>;
@@ -81,23 +79,24 @@ export class LearnMode<G extends GameTypes> {
     this.#leaveTry();
     this.player = player;
     this.#state = learnStart(momentsOf(this.#page.review(), this.#page.unit(), player));
-    this.#toStart();
+    this.toMistake();
   }
   close() {
     this.#leaveTry();
     this.#state = null;
   }
-  /** Back to the moment's start: the try is taken back, or the player comes back from another position (moved). */
-  toMistake() { this.#toStart(); }
-  skip() { this.#leaveTry(); this.#after({ type: "skip" }); this.#toStart(); }
-  next() { this.#after({ type: "next" }); this.#toStart(); }
-  again() { this.#after({ type: "again" }); this.#toStart(); }
+  /** The board goes to the start of the moment on the card, if one is open: the try is taken back, or the player comes
+   *  back from another position (moved). */
+  toMistake() { if (this.moment) this.#page.go(this.start); }
+  skip() { this.#leaveTry(); this.#after({ type: "skip" }); this.toMistake(); }
+  next() { this.#after({ type: "next" }); this.toMistake(); }
+  again() { this.#after({ type: "again" }); this.toMistake(); }
   /** Shows the solution: the engine's best turn, played as a variation, as a click on the engine's line plays it. */
   async solution() {
     const moment = this.moment;
     if (!moment) return;
     this.#leaveTry();
-    const line = [...this.start, ...(moment.best ?? []).map(m => this.#page.view.moveName(m))];
+    const line = [...this.start, ...moment.best.map(m => this.#page.view.moveName(m))];
     this.#after({ type: "solution" });
     await this.#page.playLine(line);
   }
@@ -112,17 +111,17 @@ export class LearnMode<G extends GameTypes> {
       this.#state = this.#state && learnAfter(this.#state, event);
       // The board has the try once the rules have played it, and leaves a refused one before its positions go
       if (event.type === "play") this.#page.go(target);
-      else if (event.type === "judged" && this.atStart) this.#toStart();
+      else if (event.type === "judged" && this.atStart) this.toMistake();
     });
   }
 
   /** The board goes to `path`, by any key, click or button: the try that it leaves ends with no verdict, and the card
-   *  follows the position. The view calls it before each such step. */
+   *  follows the position. A move of a try that still waits for the rules ends too: else it would take the board back
+   *  to the try when they answer. The view calls it before each such step. */
   moved(path: string[]) {
     if (!this.moment || (this.trying && pathKey(path) === pathKey(this.#try))) return;
-    const tried = this.trying;
     this.#after({ type: pathKey(path) === pathKey(this.start) ? "back" : "leave" });
-    if (tried) this.#page.game()?.dropTry();
+    this.#page.game()?.dropTry();
   }
 
   /** The player goes on from a whole try with a move of their own: the try ends with no verdict. */
@@ -133,9 +132,8 @@ export class LearnMode<G extends GameTypes> {
   }
 
   #after(event: LearnEvent<G>) { if (this.#state) this.#state = learnAfter(this.#state, event); }
-  #toStart() { if (this.moment) this.#page.go(this.start); }
   /** Takes back the try on the board, before the mode goes to another state: its positions leave the tree. */
-  #leaveTry() { if (this.trying) this.#toStart(); }
+  #leaveTry() { if (this.trying) this.toMistake(); }
 
   // --- What the page leaves out while a moment is not solved (design 35, item 3)
 
@@ -160,11 +158,12 @@ export class LearnMode<G extends GameTypes> {
    *  the engine shows under it. */
   hidesNote(index: number): boolean { return this.#unsolved.some(m => m.start === index); }
   /** Whether the variation move into `path` starts in the turn of a moment that is not solved: a turn found in an
-   *  earlier visit is a variation. The line on screen stays, a try with it. */
+   *  earlier visit is a variation. So does one that comes to the moment's start by a turn in another order. The line on
+   *  screen stays, a try with it: it is read last, so that the move list's other rows do not follow each step. */
   hidesBranch(path: string[]): boolean {
-    if (!this.#unsolved.length || sharedLength(path, this.#page.path()) === path.length) return false;
     const from = sharedLength(path, this.#page.names());
-    return this.#unsolved.some(m => from >= m.start && from < m.end);
+    return this.#unsolved.some(m => from < m.end && path.length > m.start && this.#reaches(path, m.start))
+      && sharedLength(path, this.#page.path()) < path.length;
   }
   /** Whether the variation move into `path` is a move of the try on the board: it shows no label before the verdict. */
   onTry(path: string[]): boolean {
@@ -182,11 +181,11 @@ export class LearnMode<G extends GameTypes> {
    *  of them is the same turn in another order (learn.ts, isSameTurn). */
   #reaches(path: string[], n: number): boolean {
     if (path.length < n) return false;
-    const { view, names, review } = this.#page, main = names();
-    if (sharedLength(path, main) >= n) return true;
+    const { view, names, review } = this.#page, main = names(), shared = sharedLength(path, main);
+    if (shared >= n) return true;
     const pass = view.moveName(null), R = review();
     return R.turns.every(t => {
-      if (t.start >= n) return true;
+      if (t.start >= n || t.end <= shared) return true;
       const theirs = path.slice(t.start, Math.min(t.end, n)), own = main.slice(t.start, Math.min(t.end, n));
       if (pathKey(theirs) === pathKey(own)) return true;
       if ([...theirs, ...own].includes(pass)) return false;

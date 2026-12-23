@@ -109,7 +109,7 @@ test("the card goes through its states, and the page holds no answer until a mis
   await cardIs(page, "solution");
   await expect(text(page)).toHaveText(`The engine's best turn: ${bestTurn(SECOND).join(" ")}.`);
   await expect(status(page)).toContainText(`A variation from edge ${SECOND + 1}`);
-  await button(page, "Next mistake").click();
+  await button(page, "Finish").click(); // the last mistake: the summary comes
   await cardIs(page, "end");
   await expect(text(page)).toHaveText("You finished Blue's mistakes: 1 solved, 1 solution shown, 0 skipped.");
   await button(page, "Red's mistakes").click();
@@ -153,6 +153,24 @@ test("the keys give no answer and do not leave the mistake, and the left arrow t
   // The other keys work as before
   await page.keyboard.press("End");
   await cardIs(page, "elsewhere");
+});
+
+test("a candidate pinned and a threat asked for before the mode opens give no answer in it", async ({ page }) => {
+  await open(page, learnFile());
+  const threat = page.getByRole("button", { name: "Show threat" }), drawn = board(page).locator(".line-edge");
+  await toMove(page, BLUNDER);
+  await page.locator("tr[data-rank]").first().click(); // pinned: its line stays on the board
+  await expect(drawn).not.toHaveCount(0);
+  await page.keyboard.press("x");
+  await expect(threat).toHaveAttribute("aria-pressed", "true");
+  await openLearn(page);
+  await cardIs(page, "find");
+  await noAnswer(page, "Find, with a candidate pinned and the threat on before");
+  await expect(threat).toBeDisabled();
+  await expect(threat).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("ArrowLeft");
+  await cardIs(page, "elsewhere");
+  await expect(threat).toHaveAttribute("aria-pressed", "true"); // the switch is as the player left it
 });
 
 test("a move of the player's own after a whole try leaves it, and its line stays as a variation", async ({ page }) => {
@@ -325,7 +343,7 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
     await button(page, "Back to the mistake").click();
     await button(page, "Show the solution").click();
     await measure("solution");
-    await button(page, "Next mistake").click();
+    await button(page, "Finish").click();
     await measure("end");
     await button(page, "Red's mistakes").click();
     await measure("none");
@@ -339,14 +357,14 @@ test("Cyanotype's Report has no button of the mode yet", async ({ page }) => {
   test.skip(!!skip, skip);
   await page.setViewportSize({ width: 1376, height: 952 });
   await loadStoredFile(page);
-  await expect(page.getByRole("cell", { name: "Accuracy" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("cell", { name: "Accuracy", exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/^Learn from/)).toHaveCount(0);
 });
 test("Mistak's Report has no button of the mode yet", async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await page.setViewportSize({ width: 1376, height: 952 });
   await openMistakReview(page);
-  await expect(page.getByRole("cell", { name: "Accuracy" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("cell", { name: "Accuracy", exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/^Learn from/)).toHaveCount(0);
 });
 

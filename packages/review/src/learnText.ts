@@ -3,7 +3,7 @@
 // of the hints, of the enemy's answer and of the game's turn come with those parts (abscls-7e9.4): until then no step
 // has them.
 import type { GameTypes } from "@abstractclass/analysis/game.ts";
-import { learnCounts, type LearnState, type LearnStep } from "@abstractclass/analysis/learn.ts";
+import { learnAfter, learnCounts, type LearnState, type LearnStep } from "@abstractclass/analysis/learn.ts";
 import { pct } from "@abstractclass/analysis/model.ts";
 
 /** What the texts name: the side's name, the word for what a try is (`unit`: "turn", or by edge the game's word for a
@@ -14,16 +14,17 @@ export interface LearnWords { side: string; unit: string; move: string; played: 
 
 /** The card's buttons, by what they do. `other`: the other side's mistakes. Close is beside the card's title. */
 export type LearnButton = "back" | "solution" | "skip" | "next" | "resume" | "again" | "other";
-const OPEN: LearnButton[] = ["solution", "skip"];
+const OPEN_BUTTONS: LearnButton[] = ["solution", "skip"]; // while the moment waits for a try
 export const LEARN_BUTTONS: Record<LearnStep, LearnButton[]> = {
-  none: ["other"], find: OPEN, refused: OPEN, game: OPEN, first: ["back"], waiting: ["back"], evaluating: ["back"],
-  deeper: ["back"], off: ["back", ...OPEN], accepted: ["next"], best: ["next"], solution: ["next"], elsewhere: ["resume"],
+  none: ["other"], find: OPEN_BUTTONS, refused: OPEN_BUTTONS, game: OPEN_BUTTONS, first: ["back"], waiting: ["back"], evaluating: ["back"],
+  deeper: ["back"], off: ["back", ...OPEN_BUTTONS], accepted: ["next"], best: ["next"], solution: ["next"], elsewhere: ["resume"],
   end: ["again", "other"],
 };
-/** A button's words. `other`: the other side's name. */
-export const learnButtonText = (button: LearnButton, other: string): string => ({
-  back: "Take back", solution: "Show the solution", skip: "Skip", next: "Next mistake", resume: "Back to the mistake",
-  again: "Start again", other: `${other}'s mistakes`,
+/** A button's words in the state `s`. `next` says where it leads: on the last mistake, to the summary. `other`: the other
+ *  side's name. */
+export const learnButtonText = <G extends GameTypes>(button: LearnButton, s: LearnState<G>, other: string): string => ({
+  back: "Take back", solution: "Show the solution", skip: "Skip", resume: "Back to the mistake", again: "Start again",
+  next: learnAfter(s, { type: "next" }).step === "end" ? "Finish" : "Next mistake", other: `${other}'s mistakes`,
 })[button];
 
 /** The words of the state `s`: the card's text, and `short`, the sentence of it that the status line repeats on a
@@ -44,7 +45,8 @@ export function learnText<G extends GameTypes>(s: LearnState<G>, w: LearnWords):
     case "off": return parts("", "The engine is off.", `To evaluate your ${unit}, set the engine switch to on.`);
     case "refused": return parts("", `This ${unit} loses ${loss} of win chance.`, again);
     case "game": return parts("", `This is the ${unit} from the game.`, again);
-    case "accepted": return parts("", `Good ${unit}. It loses ${loss} of win chance.`, best);
+    // No loss that reads 0.0%: the text of the number decides, also for one that rounding writes as -0.0%
+    case "accepted": return parts("", `Good ${unit}.${parseFloat(loss) ? ` It loses ${loss} of win chance.` : ""}`, best);
     case "best": return same(`This is the engine's best ${unit}.`);
     case "solution": return same(best);
     case "elsewhere": return same("You are at another position.");

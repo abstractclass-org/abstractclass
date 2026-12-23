@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { edgeName } from "../src/lib/engine/notation.ts";
+import { parseRecord } from "../src/lib/game/record.ts";
 import type { ReviewFileInput } from "./review-file.ts";
 
 export const FIXTURE = "tests/fixtures/hedgefund-review.json";
@@ -14,7 +15,7 @@ interface Stored { blueWin: number; visits: number; candidates?: { edge: Edge; l
 interface File { record: string; branches: unknown; analyses: [string, Stored][] }
 const read = (): File => JSON.parse(readFileSync(FIXTURE, "utf8"));
 /** The game's edges by their names. */
-export const MOVES = read().record.replace(/\[[^\]]*\]/g, "").split(/\s+/).filter(t => /^[A-T]\d+-[A-T]\d+$/.test(t));
+export const MOVES = parseRecord(read().record).moves;
 const main = (n: number) => MOVES.slice(0, n).join(" ");
 const isAt = (key: string, moves: string) => readAnalysisKey(key).moves === moves;
 
@@ -65,12 +66,8 @@ export async function openLearn(page: Page, side = "Blue") {
 /** Plays edges on the board as a player does: a click on each end. */
 export async function playEdges(page: Page, edges: string[]) {
   for (const edge of edges) {
-    const point = (name: string) => ({ x: "ABCDEFGHJKLMNOPQRST".indexOf(name[0]), y: Number(name.slice(1)) - 1 });
     const before = await page.locator("[data-learn] [role=status]").textContent();
-    for (const { x, y } of edge.split("-").map(point)) {
-      const hit = board(page).locator(`circle.hit[aria-label='${"ABCDEFGHJKLMNOPQRST"[x]}${y + 1}']`);
-      await hit.click(); // the rules have come: the point takes the click
-    }
+    for (const point of edge.split("-")) await board(page).locator(`circle.hit[aria-label='${point}']`).click(); // once the rules have come
     await expect(page.locator("[data-learn] [role=status]")).not.toHaveText(before ?? "");
   }
 }

@@ -103,6 +103,20 @@ test("the board's way to the start takes a try back, and its way elsewhere leave
   p.end();
 });
 
+test("a move of a try that waits for slow rules ends when the player goes elsewhere", async () => {
+  const p = page();
+  let answer = () => {};
+  p.mode.open(0);
+  p.rules = new Promise(resolve => (answer = resolve));
+  const played = p.mode.play([...main(3), "m"]);
+  p.go(main(9));
+  answer();
+  await played;
+  assert.equal(p.step, "elsewhere");
+  assert.deepEqual(p.path, main(9)); // the board does not go back to the try
+  p.end();
+});
+
 test("the solution plays the engine's best turn, a skipped mistake goes on, and the end keeps the position", async () => {
   const p = page();
   p.mode.open(0);
@@ -171,6 +185,9 @@ test("the notes and the variations of a mistake's turn are hidden until it is so
   assert.ok(p.mode.hidesNote(3) && p.mode.hidesNote(7) && !p.mode.hidesNote(5));
   assert.ok(p.mode.hidesBranch([...main(3), "x"]) && p.mode.hidesBranch([...main(4), "y"]));
   assert.ok(!p.mode.hidesBranch([...main(2), "x"]) && !p.mode.hidesBranch([...main(5), "x"]));
+  // Red's turn "b c" in the other order comes to the mistake's start: the move after it is hidden, and Red's are not
+  assert.ok(p.mode.hidesBranch(["a", "c", "b", "x"]) && p.mode.hidesBranch(["a", "c", "b", "x", "y"]));
+  assert.ok(!p.mode.hidesBranch(["a", "c", "b"]) && !p.mode.hidesBranch(["a", "c", "z", "x"]));
   await p.mode.play([...main(3), "m"]);
   assert.ok(!p.mode.hidesBranch([...main(3), "m"]) && p.mode.onTry([...main(3), "m"]));
   assert.ok(p.mode.hidesBranch([...main(3), "m", "y"]), "a turn found before that the try begins with");

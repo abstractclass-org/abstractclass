@@ -2,8 +2,9 @@
 
 **Status:** accepted for the build, with the recommended answers to its six questions. The answers are under review
 ("Questions under review"), so an answer can still change. Hedge School's review has the card. It has no hints yet, and
-no buttons for them, for the enemy's answer and for the game's turn after a solved moment. Cyanotype and Mistak keep the
-Report's buttons out.
+no buttons for them, for the enemy's answer and for the game's turn after a solved moment. Two texts of the card are
+under review too: "Finish" on the last mistake, and no loss in the text where it reads 0.0%. Cyanotype and Mistak keep
+the Report's buttons out.
 **Decided:** 2026-12-23.
 
 ## Context
@@ -110,6 +111,9 @@ passes (below).
 - **A turn with a pass is no moment.** The player's clock ran out, so the player did not choose the turn. By edge, only
   the pass itself is no moment. The player chose the turn's other edge, and its label judges it alone: its loss counts
   the best second edge after it, not the pass ([design 10](10-labels.md), items 3 and 7).
+- **A turn from a position with no best turn is no moment,** because the page has no solution to show. The engine's
+  results always have a best turn. A position of the opening book can lack it by the book's form. No position of the
+  test book does.
 - **No limit on the number.** The old limit of 8 had no source. The player can leave at any time.
 - **The order is the game's,** as on Lichess, with the opening's mistakes too (question 6).
 - **The mode opens when the label stage is done,** the searches that give every turn its quality label. Until then a
@@ -147,10 +151,11 @@ status line repeats the state in short.
 that a tooltip and a screen reader do not give them either:
 
 - **On the board and in the panel:** the candidates, the engine's line, the threat, the opening book's table and the
-  likely edges' meter.
+  likely edges' meter. The threat's switch keeps what the player chose before: where nothing is hidden, it is on again.
+  Its search starts again once the moment has its outcome (item 4).
 - **In the move list:** the engine's choice in the turn's note, the engine's line under the note, and the variations
-  that start in the turn. The browser keeps an accepted turn as a variation, so without this rule a review opened again
-  shows the answer.
+  that start in the turn, also where a variation comes to the turn's start by the enemy's two edges in the other order.
+  The browser keeps an accepted turn as a variation, so without this rule a review opened again shows the answer.
 - **The values of a try, before its verdict:** the win-chance bar, the gauge, the engine header and the area map keep
   the values of the moment's start, and the board shows no quality label.
 - **The keys:** Space (plays the engine's choice), x (the threat) and o (the book) do nothing. → and j at the start of
@@ -158,12 +163,13 @@ that a tooltip and a screen reader do not give them either:
   start they work, so that a player can walk through the game. A hidden variation is no fork, so the keys for forks and
   lines pass it. The other keys work as now.
 
-This holds for each moment that is not solved, not only for the one on the card, as on Lichess. It holds at the turn's
-start, at each position of a try, and at the game's own position between the turn's two edges. Where the first edge was
-good, the engine's first choice there is the answer. An engine's line from an earlier position can go through the
-moment's start, also by the enemy's two edges in the other order: the page cuts it there. At every other position the
-page is as usual, with the candidates table under the card. So the player can go to the position after the game's turn
-and turn the area map on there. That map is the first hint, and not the answer.
+This holds for each moment that is not solved, not only for the one on the card, as on Lichess. A moment that the
+player skipped, or whose solution showed, is not hidden any more. The rule holds at the turn's start, at each position
+of a try, and at the game's own position between the turn's two edges. Where the first edge was good, the engine's
+first choice there is the answer. An engine's line from an earlier position can go through the moment's start, also by
+the enemy's two edges in the other order: the page cuts it there. At every other position the page is as usual, with
+the candidates table under the card. So the player can go to the position after the game's turn and turn the area map
+on there. That map is the first hint, and not the answer.
 
 The game's turn shows at the moment's start as faint dashed lines on the board. The Advantage chart stays as it is. By
 turn it has one point for each turn, so it does not show which edge was bad. The page's address and title hold nothing
@@ -188,8 +194,10 @@ sentence of the text, the one that says what to do or what the verdict is.
 | Refused | "This turn loses 12.3% of win chance. Try another turn for Blue." | Show the enemy's answer, Hint, Show the solution, Skip |
 | The game's turn | "This is the turn from the game. Try another turn for Blue." | Hint, Show the solution, Skip |
 | Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
+| Accepted, with a loss that reads 0.0% | "Good turn. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | The engine's best turn | "This is the engine's best turn." | Next mistake, Show the game's turn |
 | Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
+| The last mistake, solved or with its solution shown | The text of its state | Finish, Show the game's turn |
 | Another position | "You are at another position." | Back to the mistake |
 | End | "You finished Blue's mistakes: 4 solved, 1 solution shown, 1 skipped." | Start again, Red's mistakes, Close |
 | No moments | "Blue has no Mistakes and no Blunders." | Red's mistakes, Close |
@@ -206,6 +214,8 @@ sentence of the text, the one that says what to do or what the verdict is.
 - **The player deletes a position of the try's line,** or the variation that the try starts with. The try ends in the
   same way, and the board goes to the position before the deleted one. The card follows it: it is Find at the moment's
   start, and Another position elsewhere.
+- **The player leaves while a move of a try waits for the rules.** The move ends, and the board stays where the player
+  went.
 - **The player goes on from a whole try with a move of their own.** The try ends in the same way, its line stays as a
   variation, and the card shows that the player is at another position.
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
@@ -646,7 +656,6 @@ Built, with the card on Hedge School's review:
 - `packages/analysis/src/analysis.svelte.ts`: the open moment (`openMoment`), and a try of it (`playTry`, `dropTry`,
   `trySeconds`, `tryError`). `playTry` tells the page each event that `learnAfter` takes. A view shows the variations
   with the try from `shownBranches`. All else reads `branches`, the player's own.
-
 - `packages/review/src/learn.svelte.ts`: the mode on the page (`LearnMode`): its steps, by the board's moves (`moved`,
   `play`), and what the page leaves out (`hides`, `hidesNote`, `hidesBranch`, `cut`, `valued`).
 - `packages/review/src/LearnCard.svelte`: the card. `packages/review/src/learnText.ts`: its words and its buttons, which
@@ -664,7 +673,8 @@ of Cyanotype and Mistak (items 7 and 8). `packages/review/src/ownership.ts` has 
 ## Log entries
 
 - [decisions/product.md](../decisions/product.md): "The review wireframe, second feedback" (2026-10-09), "The 'Retry
-  mistakes' tab removed" (2026-10-10), "The area maps on real games", "The mistakes' captions removed, and the ownership
-  map back" and "The charts mark every label, and every label has the review's depth" (2026-10-21).
+  mistakes' tab removed" (2026-10-10), "The area maps on real games", "The mistakes' captions removed, and the
+  ownership map back" and "The charts mark every label, and every label has the review's depth" (2026-10-21), "The
+  card of learning from mistakes on Hedge School" (2026-12-23).
 - [decisions/engine.md](../decisions/engine.md): "Label agreement by turn" (2026-10-11), "The label rules on games of
   known strength" (2026-10-12), "The engine measure on a visitor's device" (2026-11-08).

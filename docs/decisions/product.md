@@ -15080,3 +15080,23 @@ the position on screen alone (`SessionOptions.holds`, `GameAnalysis.holdFocus`).
   through two releases, each with a backlog after it, under Auto and On: one load and one report. It also covers a
   change of the setting, a module of another search, a load that fails as the release comes, a slower GPU and a lost
   one. On the code before the change, 8 cases fail, each of a failed start. Those of the slower and the lost GPU pass.
+
+### The card of learning from mistakes on Hedge School (2026-12-23)
+
+abscls-7e9.3. The review's Report has a button for each side, and the mode's card stands in the candidates' place above
+the move list ([design 35](../design/35-learning-from-mistakes.md), items 3 to 5). While a mistake is not solved, the page
+leaves out what gives its answer. The hints and two more buttons come with abscls-7e9.4, and the mode on Cyanotype and
+Mistak with abscls-7e9.5 and abscls-7e9.9.
+
+- **Three answers on the card, each the recommended one and still under review:**
+  - The button after the last mistake's outcome says "Finish" and not "Next mistake", because it opens the summary.
+  - An accepted turn whose loss reads 0.0% leaves out the sentence "It loses 0.0% of win chance."
+  - On a phone the card keeps its second row of buttons, which is empty until the hints' buttons come.
+- **Settled in the build:** ← and Escape take a whole try back, and not its last edge. "Show the solution" plays the
+  engine's best turn as a variation. With "Review by" set to Edge, the texts say "edge" for "turn".
+- **A move of a try ends when the player leaves before the rules answer.** Without this rule, the board went back to the
+  try, and the card said "You are at another position."
+- **A variation can come to a mistake's start by the enemy's two edges in the other order.** The move list hides it from
+  there on, because it can hold the answer.
+- **The cost, measured** in Node on a game of 120 moves with 31 mistakes open and 3,600 variation moves: the check of
+  every variation move in the move list takes 2.4 ms, and the check of one position under 0.01 ms.

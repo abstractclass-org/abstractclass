@@ -851,6 +851,9 @@
     const paths = line.map((_, k) => [...start, ...line.slice(0, k + 1).map(m => view.moveName(m))]);
     return { search, start, line, paths, steps: new Map(paths.map((p, k) => [pathKey(p), { k, mover: movers[k], turn: turns[k] }])) };
   }
+  /** A turn or an edge as its note names it: without the engine's best where that is the answer of a mistake that is not
+   *  solved. `start`: the index of its first move. */
+  const forNote = <T extends { best: unknown }>(played: T, start: number): T => (learn?.hidesNote(start) ? { ...played, best: undefined } : played);
   const bad = (l: Label | null) => l === "mistake" || l === "blunder";
   /** A turn's variations, a group for each of its edges: the lines from the position before the edge. Under a Mistake's
    *  or a Blunder's note, the engine's best line from where it started (by turn, from the turn's start) joins the
@@ -1919,15 +1922,16 @@
       view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${t.edges.length}`}`;
   });
   // Learning from mistakes: the Report's buttons, one for each side that the review explains, each with its number of
-  // mistakes, once the label stage is done (until then a label can change), and the card's words.
+  // mistakes, once the label stage is done (until then a label can change), and the card's words. A review snapshot's
+  // buttons only say why the mode does not open.
   const learnSides = $derived(learn ? ([0, 1] as Player[]).filter(forSide) : []);
-  const learnReady = $derived(!!game && game.labelled >= game.passCount);
+  const learnReady = $derived(!!snapshot || (!!game && game.labelled >= game.passCount));
   function openLearn(p: Player) {
     if (snapshot) { nudge(); return; } // no new moves and no searches there (design 20)
     learn?.open(p);
     if (tabbed) stage = "analysis";
     // On a phone the board is above the Report: it comes back into view, and the status line says what the card says
-    if (matchMedia(ONE_COLUMN).matches) boardWrap?.scrollIntoView({ block: "nearest" });
+    if (phone.current) boardWrap?.scrollIntoView({ block: "nearest" });
   }
   const learnWords = $derived.by(() => {
     const s = learn?.state;
@@ -1936,7 +1940,7 @@
     const names = (moves: G["move"][]) => moves.map(e => view.moveName(e)).join(" ");
     return learnText(s, {
       side: sideName[learn.player], unit: noun, move: view.words.move, first: learn.first,
-      played: m ? `${turnBefore(m.start)}${names(m.moves)}` : "", best: names(m?.best ?? []),
+      played: m ? `${turnBefore(m.start)}${names(m.moves)}` : "", best: m ? names(m.best) : "",
       wait: learn.error ? engineLine("error", view.engineName) : game?.engineReady ? undefined : NETWORK_LOADS,
     });
   });
@@ -2275,10 +2279,10 @@
   {#if learnSides.length}
     <div class="flex flex-col items-start gap-1.5 mt-4" data-learn-buttons>
       {#each learnSides as p (p)}
-        <button type="button" class="px-3 py-1 text-sm text-left" disabled={!learnReady && !snapshot} onmousedown={e => e.preventDefault()}
+        <button type="button" class="px-3 py-1 text-sm text-left" disabled={!learnReady} onmousedown={e => e.preventDefault()}
                 onclick={() => openLearn(p)}>Learn from {sideName[p]}'s mistakes ({momentsOf(R, unit, p).length})</button>
       {/each}
-      <p class="min-h-4 text-xs text-muted">{learnReady || snapshot ? "" : "Ready when the review is done"}</p>
+      <p class="min-h-4 text-xs text-muted">{learnReady ? "" : "Ready when the review is done"}</p>
     </div>
   {/if}
   <!-- The game's opening in the book (design 32, item 4): where the game left the book, then each trap that it played.
@@ -2422,7 +2426,7 @@
 
 <!-- The Analysis: the candidates table, or the book's table in its place, and the move list. -->
 {#snippet analysisView()}
-  {#if learn?.state && learnWords}
+  {#if learn && learnWords}
     <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
                other={learnSides.length > 1 ? sideName[learn.player === 0 ? 1 : 0] : null} />
   {/if}
@@ -2520,8 +2524,8 @@
            so on the text's baseline it would stand higher than the move beside it (a turn's two moves). In glyphs, a
            middle dot stands between a turn's two moves (inGlyphs): a move there has spaces of its own. -->
       {@const notes = !display.notes ? [] : row.turns.flatMap(t => unit === "turn" ? (t.label && COMMENTED.includes(t.label) && forSide(t.player)
-        ? [partsOf(view.turnShortNote(learn?.hidesNote(t.start) ? { ...t, best: undefined } : t, R.data.positions[t.start]))] : [])
-        : onceEach(t.edges.filter(e => !!e.label && COMMENTED.includes(e.label) && forSide(e.player)).map(e => partsOf(view.shortNote(learn?.hidesNote(e.index) ? { ...e, best: undefined } : e, R.data.positions[e.index])))))}
+        ? [partsOf(view.turnShortNote(forNote(t, t.start), R.data.positions[t.start]))] : [])
+        : onceEach(t.edges.filter(e => !!e.label && COMMENTED.includes(e.label) && forSide(e.player)).map(e => partsOf(view.shortNote(forNote(e, e.index), R.data.positions[e.index])))))}
       {@const groups = row.turns.flatMap(turnGroups)}
       <!-- With a fold (Openings), each edge's fold of the other moves at the position before it comes before that
            position's variations. -->
