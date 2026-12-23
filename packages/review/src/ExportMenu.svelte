@@ -6,9 +6,10 @@
   // done (`ready`): before, `why` says what to do. In the step bar its button is an icon (`icon`), as New's beside it,
   // so that the bar's tools fit beside the steps on a phone (Hedge School's design 06, item 4). In a game's row it keeps
   // its word. `ontrack` takes each export done, for a site's analytics. An export that fails shows the site's line, in
-  // strict Simplified Technical English: a failure that the player can mend gives its own (LineError), such as a
-  // browser that blocks the partner's tab. Any other gives EXPORT_FAILED, and `onfail` takes its error for the site's
-  // error report: the error's message is the code's, and the page does not show it.
+  // strict Simplified Technical English (exports.ts, exportFailure): a failure that the player can mend gives its own,
+  // such as a browser that blocks the partner's tab, and an engine that failed gives the engine's. Any other gives
+  // EXPORT_FAILED: its message is the code's, and the page does not show it. `onfail` takes the error for the site's
+  // error report, but not of a failure that the player can mend.
   // `light`, for a list with a menu in each row (GameList.svelte): a plain button with the trigger's look, name and
   // attributes stands in for the menu until its first use, so that a list of 500 games builds no menu that nobody
   // opens. The button's own click (a native button's click comes from a mouse, a tap, Enter and Space) puts the menu in
@@ -19,8 +20,7 @@
   import { DropdownMenu } from "bits-ui";
   import Icon from "@abstractclass/site/Icon.svelte";
   import Toast from "@abstractclass/site/Toast.svelte";
-  import { LineError } from "@abstractclass/site/lineError.ts";
-  import { EXPORT_FAILED, type ExportItem, type ExportKind, type ExportResult } from "./exports.ts";
+  import { exportFailure, type ExportItem, type ExportKind, type ExportResult } from "./exports.ts";
   let { run, items, side = "top", icon = false, ready = true, why = "", light = false, ontrack, onfail }:
     { run: (kind: ExportKind) => Promise<ExportResult | void>; items: ExportItem[]; side?: "top" | "bottom"; icon?: boolean;
       ready?: boolean; why?: string; light?: boolean;
@@ -48,12 +48,10 @@
       note = r?.note || done;
       ontrack?.(kind, r);
     } catch (e) {
-      if (e instanceof LineError) note = e.line;
-      else {
-        note = EXPORT_FAILED;
-        onfail?.(e, "export");
-      }
+      const { line, report } = exportFailure(e);
+      note = line;
       failed = true;
+      if (report) onfail?.(e, "export");
     } finally {
       busy = false;
     }

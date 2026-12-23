@@ -3,17 +3,28 @@
 // every site's pages share are here, so that their words stay one, with the delivery of the review's files, of its
 // link and of the Analysis board's exports.
 import { DISCORD_LIMIT } from "@abstractclass/analysis/share.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { download } from "@abstractclass/site/download.ts";
+import { LineError } from "@abstractclass/site/lineError.ts";
 
 /** What an export makes, by name (Hedge School's design 17): a share link, a review file or an analysis file, the
  *  annotated record copied or as a file, or the review file saved to a partner site. */
 export type ExportKind = "share_link" | "review_file" | "analysis_file" | "record_copy" | "record_file" | "partner_save";
 
-/** The Export menu's line for an export that failed, where the failure gives no line of its own (LineError): text that
- *  a player follows, in strict Simplified Technical English. Its causes go away on a second try: a clipboard that
+/** The Export menu's line for an export that failed, where the failure gives no line of its own (exportFailure): text
+ *  that a player follows, in strict Simplified Technical English. Its causes go away on a second try: a clipboard that
  *  refuses the text while the page does not have the focus, the browser's storage that does not give the game, or a
  *  partner's page that did not answer. */
 export const EXPORT_FAILED = "The site did not complete the export. Try again.";
+
+/** What the Export menu shows for an export that failed with `e`, and whether the error goes into the site's error
+ *  report. A failure that the player can mend gives its own line and no report (LineError). A failure of the engine
+ *  (EngineFailed) gives the site's line for it, its message in the site's words (@abstractclass/site's engineLines.ts,
+ *  inSiteWords), with a report. Any other gives EXPORT_FAILED, with a report. */
+export function exportFailure(e: unknown): { line: string; report: boolean } {
+  if (e instanceof LineError) return { line: e.line, report: false };
+  return { line: e instanceof EngineFailed ? e.message : EXPORT_FAILED, report: true };
+}
 
 /** An entry of the Export menu: what it makes, its label, a line on what the other end gets, and the note after it. */
 export type ExportItem = [ExportKind, string, string, string];

@@ -1,10 +1,13 @@
-// Checks the Export menu's shared deliveries (exports.ts): the note after a review's link, and what the review's and
-// the Analysis board's exports copy and save. Run: npm test.
+// Checks the Export menu's shared deliveries (exports.ts): the note after a review's link, what the review's and the
+// Analysis board's exports copy and save, and the line of an export that failed. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
-import { boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, shareNote, type BoardExport }
-  from "./exports.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
+import { LineError } from "@abstractclass/site/lineError.ts";
+import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure, shareNote,
+         type BoardExport } from "./exports.ts";
 
 /** The clipboard, as the browser gives it: the texts written to it. */
 const copied: string[] = [];
@@ -62,6 +65,14 @@ test("the Analysis board's link is copied with its length alone, its file saved,
   await deliverBoardExport("analysis_file", BOARD);
   await deliverBoardExport("record_file", BOARD);
   assert.deepEqual(await files(), [["test-analysis.json", '{"format":"test"}'], ["analysis.txt", "1. a b *"]]);
+});
+
+test("an export that failed: the engine's line for its failure, the player's own line with no report, else the site's", () => {
+  const trap = new Error("RuntimeError: unreachable");
+  assert.deepEqual(exportFailure(inSiteWords(new EngineFailed("error", trap), "StampDuty")),
+                   { line: "StampDuty has an error. Load the page again.", report: true });
+  assert.deepEqual(exportFailure(new LineError("Let this site open pop-ups.")), { line: "Let this site open pop-ups.", report: false });
+  assert.deepEqual(exportFailure(trap), { line: EXPORT_FAILED, report: true });
 });
 
 test("the Analysis board's record names the site and the network", () => {

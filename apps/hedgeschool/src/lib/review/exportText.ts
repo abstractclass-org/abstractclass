@@ -6,6 +6,7 @@ import { annotatedText as textOf } from "@abstractclass/analysis/annotate.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { loadEngine, networkName, settingsFor } from "#lib/analysis/engineSettings.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { EARLY_ACCESS, SITE_NAME } from "#lib/edition.ts";
 import { playerNames } from "#lib/game/record.ts";
 import { loadGame } from "#lib/game/store.ts";
@@ -21,7 +22,8 @@ export const annotatedText = textOf<Enclosure>({ name: SITE_NAME, networkName, w
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game
  *  reviews with (settingsFor), with the labels by turn or by edge as the review shows them. Loads the engine's rules,
- *  not its network (@abstractclass/analysis/storedReview.ts, annotatedFromStore). */
+ *  not its network (@abstractclass/analysis/storedReview.ts, annotatedFromStore). An engine that fails there throws in
+ *  the site's line for it (inSiteWords), which the Export menu shows. */
 export async function annotatedFromStore(id: string, manifest: Manifest | null): Promise<string> {
   const stored = await loadGame(id);
   if (!stored) throw new Error(`This browser has no game ${id}.`);
@@ -34,5 +36,6 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
     open: async (g, v, search, model) =>
       ((await openStored(g, v, search, model, EARLY_ACCESS && g.takesBook ? siteBook() : null)) ? null : g.error),
   }, manifest, network, visits, playerNames(record.tags), (data, branches) =>
-    annotatedText(review(data, "lead", LABEL_VISITS), loadDisplay().judge, record, branches, network));
+    annotatedText(review(data, "lead", LABEL_VISITS), loadDisplay().judge, record, branches, network))
+    .catch(e => { throw inSiteWords(e); });
 }

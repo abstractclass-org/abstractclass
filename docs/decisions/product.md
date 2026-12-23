@@ -15268,3 +15268,23 @@ second is a ring on the point where the engine's best turn starts. The words are
   the solution is the line of the search before it. In the review files of the tests, at the turns of two moves that
   start with the engine's first choice, the two differ at 12 of 38 in Enclosure and at 26 of 104 in Blueprints. These
   are all the turns of both sides, and not mistakes alone. The page accepts both.
+
+### An engine that fails at a variation gives no annotated record (2026-12-24)
+
+abscls-42sad, found after abscls-4fbhy. The Export menu beside a game in the Review tab builds the annotated record from
+the store, with the engine's rules. When the engine failed at one variation, `annotatedFromStore`
+(`packages/analysis/src/storedReview.ts`) wrote the record without it, and the menu said that the export was done.
+
+- **The rule** (design 13, item 2): a failure of the engine there throws an `EngineFailed`, and no record comes. The
+  check is `GameAnalysis.error` with a game that the rules did not refuse. It comes before the check of the stored
+  results, so an engine that fails at the game's own moves gives the same line.
+- **The words** are the ones that a failed check of a record shows: "The engine has an error. Load the page again.",
+  with StampDuty on Cyanotype and Takumi on Mistak. Each site's `exportText.ts` puts the failure in them
+  (`inSiteWords`), because `packages/analysis` does not import `packages/site`.
+- **The menu** (`exportFailure` in `packages/review/src/exports.ts`) shows the message of an `EngineFailed`. Before, it
+  showed "The site did not complete the export. Try again." for each error but a `LineError`. A `LineError` was not
+  used: it sends no error report, and an engine that fails is a fault to report.
+- **A variation that the rules refuse** still drops with no word, and the record comes with the others.
+- **Tests:** `storedReview.test.ts` (a failure at each of three variations while the two others load, with the store's
+  variations unchanged, a failure at the game itself, a refused variation, and the record of a game with no failure) and
+  `exports.test.ts` (the menu's line and its report). No browser ran.

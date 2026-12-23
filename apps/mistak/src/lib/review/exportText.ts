@@ -8,10 +8,11 @@ import { annotatedInput, annotatedText as textOf } from "@abstractclass/analysis
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { review, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { loadEngine, networkName, settingsFor } from "../analysis/engineSettings.ts";
 import { playerNames, startOf, type GameRecord } from "../game/record.ts";
 import { loadGame } from "../game/store.ts";
-import { SITE_NAME } from "../site.ts";
+import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { annotatedRecord, ptnGame, type AnnotateInput } from "./annotate.ts";
 import { openInPtnNinja, type NinjaLink } from "./ptnNinja.ts";
 import { openStored } from "./storedReview.ts";
@@ -31,7 +32,8 @@ export function ptnNinjaPage(R: Review<Tak>, unit: Unit, record: GameRecord, bra
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game
  *  reviews with (settingsFor), with the labels by turn, as the review page writes it: a turn is one move in Tak. Loads
- *  the engine's rules, not its network. */
+ *  the engine's rules, not its network. An engine that fails there throws in Takumi's line for it (inSiteWords), which
+ *  the Export menu shows. */
 export async function annotatedFromStore(id: string, manifest: Manifest | null): Promise<string> {
   const stored = await loadGame(id);
   if (!stored) throw new Error(`This browser has no game ${id}.`);
@@ -44,5 +46,6 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
       return problem === false ? g.error : problem;
     },
   }, manifest, network, visits, playerNames(record.tags), (data, branches) =>
-    annotatedText(review(tak, data, "margin", LABEL_VISITS), "turn", record, branches, network));
+    annotatedText(review(tak, data, "margin", LABEL_VISITS), "turn", record, branches, network))
+    .catch(e => { throw inSiteWords(e, ENGINE_NAME); });
 }

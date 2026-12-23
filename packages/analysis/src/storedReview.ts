@@ -12,6 +12,7 @@ import type { ReviewMark } from "./games.ts";
 import type { ReviewData } from "./model.ts";
 import { EnginePool } from "@abstractclass/engine/pool.ts";
 import { modelOf, type Manifest } from "@abstractclass/engine/client.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 
 /** A site's step after the rules on `g`, the game's analysis: why the site cannot review the game, in a sentence for
  *  the player, or null when it can. */
@@ -54,7 +55,8 @@ export interface ReviewFromStore<G extends GameTypes> {
 /** The annotated record of a stored game (Hedge School's design 13), from the stored results of the network `network`
  *  at the review depth `visits`: the ones that the game reviews with. `write` writes it from the review's data and
  *  the game's variations. Loads the engine's rules, not its network. Throws when the store lacks a result of the game's
- *  line: a record without the engine's values would still say that the game was reviewed. */
+ *  line: a record without the engine's values would still say that the game was reviewed. Throws an EngineFailed when
+ *  the engine failed as it read the game or a variation: a record without that variation would not say so. */
 export async function annotatedFromStore<G extends GameTypes>(stored: ReviewFromStore<G>, manifest: Manifest | null,
                                                               network: string, visits: number,
                                                               players: ReviewData<G>["players"],
@@ -67,6 +69,8 @@ export async function annotatedFromStore<G extends GameTypes>(stored: ReviewFrom
     await pool.start(manifest, network);
     const game = new GameAnalysis(stored.game, pool, stored.moves, stored.id, stored.start, { komi: stored.komi });
     const problem = await stored.open(game, visits, pool.search!, model.sha256);
+    // Before `problem`: the engine can fail at a variation while the game opens (GameAnalysis.error)
+    if (game.error && !game.refused) throw new EngineFailed("error", new Error(game.error));
     if (problem !== null) throw new Error(problem);
     const data = game.data(players);
     if (!data) throw new Error("the engine could not read this game");

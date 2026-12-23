@@ -7,10 +7,11 @@ import { annotatedText as textOf } from "@abstractclass/analysis/annotate.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { review } from "@abstractclass/analysis/model.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { loadEngine, networkName, settingsFor } from "../analysis/engineSettings.ts";
 import { playerNames } from "../game/record.ts";
 import { loadGame } from "../game/store.ts";
-import { SITE_NAME } from "../site.ts";
+import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { annotatedRecord } from "./annotate.ts";
 import { blueprints, type Blueprints } from "./blueprints.ts";
 import { loadDisplay } from "./display.ts";
@@ -22,7 +23,8 @@ export const annotatedText = textOf<Blueprints>({ name: SITE_NAME, networkName, 
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game
  *  reviews with (settingsFor), with the labels by turn or by move as the review shows them. Loads the engine's rules,
- *  not its network. */
+ *  not its network. An engine that fails there throws in StampDuty's line for it (inSiteWords), which the Export
+ *  menu shows. */
 export async function annotatedFromStore(id: string, manifest: Manifest | null): Promise<string> {
   const stored = await loadGame(id);
   if (!stored) throw new Error(`This browser has no game ${id}.`);
@@ -35,5 +37,6 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
       return problem === false ? g.error : problem;
     },
   }, manifest, network, visits, playerNames(record.tags), (data, branches) =>
-    annotatedText(review(blueprints, data, "lead", LABEL_VISITS), loadDisplay().judge, record, branches, network));
+    annotatedText(review(blueprints, data, "lead", LABEL_VISITS), loadDisplay().judge, record, branches, network))
+    .catch(e => { throw inSiteWords(e, ENGINE_NAME); });
 }
