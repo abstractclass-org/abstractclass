@@ -23,7 +23,7 @@
   // The page counts its events as Hedge School's board does (its design 17): the board's open, a line brought (an
   // import, or a load of saved work) and its failure, the engine's errors, the settings changed, the features used and
   // the exports. The analytics start once a line brought has left the address.
-  import { assignPage, openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { assignPage, openLinked, openPage, reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
@@ -139,8 +139,8 @@
    *  openingNotice gives it. */
   let keptGone: string | null = null;
   /** The browser failed to read the board kept here: a new board opens, and a change of it is written only once the
-   *  kept one is read (analysis.svelte.ts, readAgain). A board brought asks before it replaces the one that was not
-   *  read. */
+   *  kept one is read (analysis.svelte.ts, readAgain), or the player replaces it (replaceKept). A board brought asks
+   *  before it replaces the one that was not read. */
   let keptUnread = false;
   /** Why a board brought could not open (refuse), or null: the board kept here opens in its place. */
   let refused: string | null = null;
@@ -215,6 +215,9 @@
   }
   // A board brought, when the board kept here has moves of its own: the player chooses which to keep.
   const question = new ReplaceQuestion();
+  /** The kept board that the browser failed to read, and a change of the new board in its place, where the two cannot join
+   *  (analysis.svelte.ts, readAgain): the same question. "Keep mine" loads the page again, which opens the kept board. */
+  const replaceKept = async () => (await question.ask()) || (reloadPage(), false);
   // An analysis file of several networks, or of a network that the site no longer ships: the player chooses one.
   const networkChoice = new NetworkChoice();
 
@@ -267,7 +270,8 @@
         own = board?.network ?? null;
         keptAt = chosen.at;
         // The board's start and komi (Hedge School's design 24) are the chosen board's.
-        return new GameAnalysis(blueprints, pool, [], BOARD_ID, board?.start ?? null, { komi: board?.komi, unread: keptUnread && !brought });
+        return new GameAnalysis(blueprints, pool, [], BOARD_ID, board?.start ?? null,
+                                { komi: board?.komi, unread: keptUnread && !brought, replace: replaceKept });
       }, async (g, pool) => {
         await g.start();
         if (board) await g.loadBoard(board);

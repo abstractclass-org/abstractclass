@@ -6,38 +6,49 @@
 // written. A test can hold the writes: their transactions complete, or fail and keep nothing, when it releases them.
 // It can make the store full: each write then fails as WebKit's does when the site's quota is used up. A failed write's
 // request error reaches the transaction first, while the transaction's error is still null, then the transaction
-// aborts with it (IndexedDB's "fire an error event"). A transaction that writes waits for the earlier ones on a store
-// of its own, as IndexedDB's do, so that a test of two tabs' writes at one moment sees their real order.
-// Call it before the first read or write: db.ts opens the store once. A cursor's steps answer in microtasks: a test of
-// dbEntriesWhere takes the default timer, so that its transaction completes after them.
+// aborts with it (IndexedDB's "fire an error event"). It can fail the next transactions, reads too, as a fault of the
+// browser does: their requests get no answer. Transactions run in IndexedDB's order: one that writes waits for the
+// earlier ones on a store of its own, and one that reads waits for the earlier writes there, but for held ones, which a
+// test reads past. A transaction ends once no request of it waits for an answer, and a request made after that throws,
+// as the browser's does (TransactionInactiveError).
+// Call it before the first read or write: db.ts opens the store once.
 
 export function memoryDb(later: (step: () => void) => void = step => setTimeout(step)) {
   const stores = new Map<string, Map<IDBValidKey, unknown>>(), written = new Map<string, IDBValidKey[]>();
   const held: ((ok: boolean) => void)[] = [];
   let scans = 0, holding = false, isFull = false;
-  const writing = new Set<{ names: string[]; ended: Promise<void> }>(); // the transactions that write and have not ended
+  let failing = { left: 0, mode: "", store: "" }; // the transactions to fail (fail)
+  // The transactions that have not ended, in the order they began
+  const live = new Set<{ names: string[]; writes: boolean; ended: Promise<void> }>();
   const rows = (name: string) => stores.get(name) ?? stores.set(name, new Map()).get(name)!;
   const puts = (name: string) => written.get(name) ?? written.set(name, []).get(name)!;
   const transaction = (names: string[], mode: IDBTransactionMode = "readonly") => {
     const undo: (() => void)[] = []; // its writes, undone when it fails
     const writes = mode === "readwrite";
-    const before = writes ? [...writing].filter(t => t.names.some(name => names.includes(name))) : [];
+    const fails = failing.left > 0 && failing.mode === mode && names[0] === failing.store;
+    if (fails) failing.left--;
+    const before = [...live].filter(t => (writes || (t.writes && !holding)) && t.names.some(name => names.includes(name)));
     let waiting: (() => void)[] | null = before.length ? [] : null; // its requests, until the transactions `before` it end
     let open = 0, atEnd: (() => void) | null = null, over = false; // its requests with no answer yet, and its end after them
-    /** A request that runs `run`, and answers its `onsuccess` in a microtask, when the caller sets one. Every request
-     *  but a cursor's answers so, in the order the requests were made, as IndexedDB's do (dbReadThenDelete reads in
-     *  that order). The transaction ends after the last answer. */
-    const answered = <T>(run: () => T) => {
-      const req: { result: T; onsuccess?: () => void } = { result: undefined as T };
+    /** Makes a request: `run` runs once the transaction starts, then `answer` in a microtask, in the order the requests
+     *  were made, as IndexedDB's do (dbReadThenDelete reads in that order). The transaction ends after the last answer. */
+    const request = (run: () => void, answer: () => void) => {
+      if (over) throw new DOMException("The transaction has finished.", "TransactionInactiveError");
+      if (fails) return;
       const go = () => {
-        req.result = run();
+        run();
         queueMicrotask(() => {
-          if (!over) req.onsuccess?.();
+          if (!over) answer();
           if (!--open) atEnd?.();
         });
       };
       open++;
       if (waiting) waiting.push(go); else go();
+    };
+    /** A request whose result is `run`'s, with its `onsuccess`, when the caller sets one. */
+    const answered = <T>(run: () => T) => {
+      const req: { result: T; onsuccess?: () => void } = { result: undefined as T };
+      request(() => { req.result = run(); }, () => req.onsuccess?.());
       return req;
     };
     const objectStore = (name: string) => {
@@ -52,18 +63,16 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
           undo.push(() => { if (had) r.set(key, old); });
           r.delete(key);
         }),
-        // A cursor over the keys in order (dbEntriesWhere): each step answers in a microtask, before the transaction
-        // completes in its timer. It counts as a read of every key.
+        // A cursor over the keys in order (dbEntriesWhere): each step is a request. It counts as a read of every key.
         openKeyCursor: () => {
           scans++;
-          const keys = [...r.keys()].sort();
-          let i = 0;
+          let keys: IDBValidKey[] | null = null, i = 0;
           const req: { result: { key: IDBValidKey; continue(): void } | null; onsuccess?: () => void } = { result: null };
-          const step = () => {
-            req.result = i < keys.length ? { key: keys[i], continue: () => { i++; queueMicrotask(step); } } : null;
-            req.onsuccess?.();
-          };
-          queueMicrotask(step);
+          const step = () => request(() => {
+            keys ??= [...r.keys()].sort();
+            req.result = i < keys.length ? { key: keys[i], continue: () => { i++; step(); } } : null;
+          }, () => req.onsuccess?.());
+          step();
           return req;
         },
         put: (value: unknown, key: IDBValidKey) => {
@@ -79,13 +88,13 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
       };
     };
     let ended = () => {};
-    const me = { names, ended: new Promise<void>(resolve => (ended = resolve)) };
-    if (writes) writing.add(me);
+    const me = { names, writes, ended: new Promise<void>(resolve => (ended = resolve)) };
+    live.add(me);
     const finish = (ok: boolean, error: DOMException | null, fire = true) => {
       if (over) return;
       over = true;
       if (!ok) undo.reverse().forEach(u => u());
-      writing.delete(me);
+      live.delete(me);
       ended();
       if (ok) { tx.oncomplete?.(); return; }
       if (fire) tx.onerror?.({ target: { error } });
@@ -102,7 +111,8 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
       const requests = waiting ?? [];
       waiting = null;
       for (const go of requests) go();
-      if (isFull && writes) end(false, new DOMException("The quota has been exceeded.", "QuotaExceededError"));
+      if (fails) end(false, new DOMException("The browser failed.", "UnknownError"));
+      else if (isFull && writes) end(false, new DOMException("The quota has been exceeded.", "QuotaExceededError"));
       else if (holding && writes) held.push(end); else end(true);
     };
     if (before.length) void Promise.all(before.map(t => t.ended)).then(begin); else begin();
@@ -126,5 +136,11 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
     /** Makes the store full from now on, or no longer full (`on` false): a write fails and keeps nothing, with the
      *  browser's error for a full store (QuotaExceededError). */
     full(on = true) { isFull = on; },
+    /** Fails the next `left` transactions of `mode` whose first store is `store`, as a fault of the browser does.
+     *  Answers a call that gives how many are left. */
+    fail(left: number, mode: IDBTransactionMode, store: string) {
+      const wanted = (failing = { left, mode, store });
+      return () => wanted.left;
+    },
   };
 }

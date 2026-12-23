@@ -18,7 +18,6 @@
 		class: cls = ''
 	}: { why: TabOnly & { change?: boolean }; last?: boolean; told?: boolean; class?: string } = $props();
 	const words = $derived(tabOnlyLines(why.why, last || told));
-	const rest = $derived(why.change ? words.help : `${words.until} ${words.help}`);
 </script>
 
 {#if told}
@@ -26,8 +25,8 @@
 {:else if why.fault}
 	<div class={['text-sm', cls]} data-tab-only={why.why} data-fault>
 		<p class="text-error" role="alert">{words.why}</p>
-		<p class="mt-1" role="status">{rest}</p>
+		<p class="mt-1" role="status">{words.until} {words.help}</p>
 	</div>
 {:else}
-	<p class={['text-sm', cls]} role="status" data-tab-only={why.why}>{words.why} {rest}</p>
+	<p class={['text-sm', cls]} role="status" data-tab-only={why.why}>{why.change ? words.why : words.line} {words.help}</p>
 {/if}

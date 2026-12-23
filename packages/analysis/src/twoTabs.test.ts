@@ -16,13 +16,14 @@ const parse = (text: string): Record => {
   return { moves: moves.split(" "), result };
 };
 async function openTab(name: string) {
-  const games = await inTab<typeof import("./games.ts")>(new URL("./games.ts", import.meta.url), name);
+  const games = await inTab(name, () => import("./games.ts"));
   const store = games.gameStore<Record>({ parse, id: r => r.moves.join(""), start: () => null, result: r => r.result,
                                           lastReviewKey: `last-${name}` });
   const share = (nodes: string[]) => games.keepShare({ branches: nodes.map((k, i) => [k, i]) } as never, null, async () => "ab");
   return { ...games, ...store, share, bring: (text: string) => store.keepGame(text, parse(text)) };
 }
 const A = await openTab("a"), B = await openTab("b");
+assert.notEqual(A.keepShare, B.keepShare); // two copies of the module, so two memories
 const inStore = () => db.rows(STORES.games).get("ab") as StoredGame | undefined;
 const linesInStore = () => (db.rows(STORES.branches).get("ab") as KeptBranches & { version: 2 }).nodes.map(n => n[0]);
 const mark = { module: "m1", model: "n1", network: "lite", visits: 512, search: "s1", modules: ["m1"] };
@@ -71,6 +72,24 @@ test("a tab's refused settings do not replace the newer ones of another tab", as
   await B.setGameSettings("ab", deep);
   await A.setGamePartner("ab", partner);
   assert.deepEqual([inStore()?.settings, inStore()?.partner], [deep, partner]);
+});
+
+test("a tab's refused mark of an earlier engine does not replace another tab's mark of the engine now", async () => {
+  await whileFull(() => A.markReviewed("ab", mark));
+  await B.markReviewed("ab", { ...mark, module: "m2", modules: ["m2"] });
+  await A.setGamePartner("ab", partner);
+  assert.deepEqual([inStore()?.reviewed?.module, inStore()?.partner], ["m2", partner]);
+  // Of one engine and network, the deeper mark stays, whichever came first
+  await whileFull(() => A.markReviewed("ab", { ...mark, module: "m2", modules: ["m2"], visits: 4096 }));
+  await A.setGamePartner("ab", { ...partner, name: "Other" });
+  assert.deepEqual([inStore()?.reviewed?.module, inStore()?.reviewed?.visits], ["m2", 4096]);
+});
+
+test("a review file's refused settings do not replace the newer ones of another tab", async () => {
+  await whileFull(() => A.markReviewed("ab", mark, { settings: lite }));
+  await B.setGameSettings("ab", deep);
+  await A.setGamePartner("ab", partner);
+  assert.deepEqual([inStore()?.settings, inStore()?.reviewed?.visits], [deep, 512]);
 });
 
 test("a refused result reaches the store with the tab's next change that the browser keeps", async () => {

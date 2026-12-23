@@ -109,6 +109,9 @@ export interface AnalysisOptions {
   /** The browser failed to read the board kept under the same id (kept.ts, readKept), and a new board opens in its
    *  place: no change is written before that board is read (readAgain). */
   unread?: boolean;
+  /** Asks the player whether the board on the screen replaces the kept one, where the two cannot join (readAgain).
+   *  Answers false for "no": the page then opens the kept board. */
+  replace?: () => Promise<boolean>;
 }
 
 export class GameAnalysis<G extends GameTypes> {
@@ -254,6 +257,7 @@ export class GameAnalysis<G extends GameTypes> {
   // The browser failed to read the kept tree (readKept), so the screen lacks it: a change reads it again before it
   // writes
   private unread = false;
+  private readonly replace: AnalysisOptions["replace"];
   private reading: Promise<boolean> | null = null; // that read, one for the changes that come meanwhile (readAgain)
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
   private readonly game: Game<G>;
@@ -290,6 +294,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.startPosition = startPosition;
     this.komi = options.komi || 0;
     this.unread = !!options.unread;
+    this.replace = options.replace;
     this.analysis = Array(moves.length + 1).fill(undefined);
   }
 
@@ -957,19 +962,22 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Reads the kept tree that the browser failed to read. From then on what the browser keeps is that tree with the
-   *  player's changes, as after a failure of the engine (heldTree), less the positions deleted since. Answers whether
-   *  the tree can be written: not when the read fails again, and not for a kept board of another start or komi, which
-   *  has no place for the moves of the board on the screen. */
+   *  player's changes, as after a failure of the engine (heldTree): the player never saw the kept lines, so a deletion
+   *  takes none of them. Answers whether the tree can be written. A kept board of another start or komi has no place for
+   *  the moves of the board on the screen, and neither has one whose read fails again: the player says which one stays
+   *  (`replace`). With no such question (a game's variations, Openings), nothing is written after a read that fails, and
+   *  the next change tries again. */
   private async readAgain(): Promise<boolean> {
-    const { kept, unread } = await readKept<KeptBranches | KeptBoard>(this.id);
-    if (unread) return false;
+    const { kept, unread } = await readKept<KeptBranches | KeptBoard>(this.id), nodes = branchNodes(kept);
     const board = this.board ? kept as KeptBoard | null : null;
-    if (board && ((board.start ?? null) !== this.startPosition || (board.komi ?? 0) !== this.komi)) return false;
+    const joins = !board || !nodes.length || ((board.start ?? null) === this.startPosition && (board.komi ?? 0) === this.komi);
+    if (unread || !joins) {
+      if (!(await this.replace?.())) return false;
+    } else {
+      if (nodes.length) this.heldTree = { nodes, main: board?.main ?? [], failed: true };
+      this.boardNetwork ??= board?.network;
+    }
     this.unread = false;
-    if (!kept) return true;
-    this.heldTree = { nodes: branchNodes(kept as KeptBranches).filter(([k]) => !this.deletedSince(k, 0)),
-                      main: board?.main ?? [], failed: true };
-    this.boardNetwork ??= board?.network;
     return true;
   }
 

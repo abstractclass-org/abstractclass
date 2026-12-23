@@ -10,7 +10,7 @@
 // that the browser does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so
 // that its page can show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too
 // (NotKept's `held`), and its page then opens its review.
-import { STORES, dbDelete, dbEntries, dbGet, dbUpdate, tabChange, tabOnly,
+import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, tabChange, tabOnly,
          type StoreFailure, type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -149,16 +149,11 @@ export interface StoredGame {
 export interface KeptPartner { name: string; save: string }
 
 /** Sets one field of a stored game. A write that the browser refuses waits in the tab's memory, which makes the change
- *  again later (dbUpdate): it stands only while the field is as this change first found it, so that a value that
- *  another tab set meanwhile stays. */
+ *  again later (dbUpdate): it stands only while the field is as this change first found it (asFirstSeen), so that a
+ *  value that another tab set meanwhile stays. */
 function setField<K extends "partner" | "settings">(id: string, field: K, value: StoredGame[K]) {
-  let found: string | null = null;
-  return dbUpdate<StoredGame>(STORES.games, id, game => {
-    if (!game) return undefined;
-    const now = JSON.stringify(game[field]) ?? "";
-    found ??= now;
-    return now === found ? { ...game, [field]: value } : undefined;
-  });
+  const same = asFirstSeen();
+  return dbUpdate<StoredGame>(STORES.games, id, game => (game && same(game[field]) ? { ...game, [field]: value } : undefined));
 }
 
 /** Keeps the partner site that a game came from, and its save page (@abstractclass/import/partners.ts). */
@@ -215,18 +210,22 @@ export const replacesAnother = (before: ReviewMark | undefined, mark: Omit<Revie
 /** Marks a game's review as done. A deeper mark of the same search and network stays: it takes the search's name when
  *  it has none (an older mark), so that its review snapshot after a later release reads its keys. `settings` go to the
  *  game with the mark, and `over` says whether the review counts over the mark that the game has: a review that comes
- *  with the game (reviewFile.ts). */
+ *  with the game (reviewFile.ts). A mark that the browser refused waits in the tab's memory (dbUpdate). It then gives
+ *  way to a mark of another engine or network that another tab made meanwhile, and its settings to newer ones, as
+ *  setField's do. */
 export async function markReviewed(id: string, { modules, ...mark }: WantedReview,
                                    { settings, over = () => true }: { settings?: GameSettings; over?: (before?: ReviewMark) => boolean } = {}) {
-  const at = new Date().toISOString();
+  const at = new Date().toISOString(), sameMark = asFirstSeen(), sameSettings = asFirstSeen();
   let replaces = false;
   await dbUpdate<StoredGame>(STORES.games, id, stored => {
     replaces = false;
-    if (!stored || !over(stored.reviewed)) return undefined;
-    const before = stored.reviewed, game = settings ? { ...stored, settings } : stored;
+    if (!stored) return undefined;
+    const before = stored.reviewed, another = replacesAnother(before, mark), asBefore = sameMark(before);
+    const game = settings && sameSettings(stored.settings) ? { ...stored, settings } : stored;
+    if (!over(before) || (another && !asBefore)) return undefined;
     if (before && reviewCovers(before, { ...mark, modules }))
       return !before.search && mark.search ? { ...game, reviewed: { ...before, search: mark.search } } : game;
-    replaces = replacesAnother(before, mark);
+    replaces = another;
     return { ...game, reviewed: { ...mark, at } };
   });
   if (replaces) makeEarlierRemovalDue();

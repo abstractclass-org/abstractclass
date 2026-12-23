@@ -23,18 +23,7 @@ let database!: { transaction(names: string[], mode: string): Transaction };
 const factory = globalThis.indexedDB as unknown as { open(): { result: typeof database } }, openDb = factory.open;
 factory.open = () => { const request = openDb(); database = request.result; return request; };
 /** Fails the next `n` reads of the kept variations alone, as a browser's error does. Answers how many are left. */
-function failReads(n: number) {
-  const { transaction } = database;
-  database.transaction = (names, mode) => {
-    const real = transaction(names, mode);
-    if (names[0] !== STORES.branches || mode !== "readonly") return real;
-    if (!--n) database.transaction = transaction;
-    const failed: Transaction = { ...real, oncomplete: undefined, onabort: undefined };
-    setTimeout(() => failed.onabort!());
-    return failed;
-  };
-  return () => n;
-}
+const failReads = (n: number) => db.fail(n, "readonly", STORES.branches);
 /** Holds the next read of the kept variations until `end`, which completes it, or fails it (`ok` false). */
 function nextRead() {
   const { transaction } = database;
@@ -468,21 +457,14 @@ test("variations that the browser still does not read at a change: it writes not
 test("a read of the game that fails at a change does not count as a deleted game: the change is kept", async () => {
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
-  const game = await openReview(), { transaction } = database;
-  database.transaction = (names, mode) => {
-    const real = transaction(names, mode);
-    if (names[0] !== STORES.games) return real;
-    database.transaction = transaction;
-    const failed: Transaction = { ...real, oncomplete: undefined, onabort: undefined };
-    setTimeout(() => failed.onabort!());
-    return failed;
-  };
+  const game = await openReview();
+  db.fail(1, "readonly", STORES.games);
   await game.addLine(["a", "n"]);
   assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
 });
 
 /** A new board that opens in place of a kept board that the browser did not read. */
-async function boardUnread(options: { komi?: number } = {}) {
+async function boardUnread(options: { komi?: number; replace?: () => Promise<boolean> } = {}) {
   const game = new GameAnalysis(words, poolOf(), [], BOARD_ID, null, { ...options, unread: true });
   await game.start();
   return game;
@@ -496,12 +478,46 @@ test("a kept board that the browser did not read: a move on the new board in its
   assert.deepEqual([keysOf(kept.nodes), kept.main, kept.network], [[...KEPT, "e"].sort(), BOARD.main, "own"]);
 });
 
-test("a kept board of another komi that the browser did not read: the new board never replaces it", async () => {
-  await dbPut(STORES.branches, BOARD_ID, { ...BOARD, komi: 2 });
-  const game = await boardUnread();
+/** The question of whether the board on the screen replaces the kept one, answered `yes`, with how often it came. */
+const question = (yes: boolean) => {
+  const asked = { times: 0, replace: async () => { asked.times++; return yes; } };
+  return asked;
+};
+
+test("a kept board of another komi that the browser did not read: the new board replaces it by the player's word alone", async () => {
+  const other = { ...BOARD, komi: 2 };
+  await dbPut(STORES.branches, BOARD_ID, other);
+  const no = question(false), kept = await boardUnread(no);
+  await kept.playLine(["e"]);
+  assert.deepEqual([no.times, await stored()], [1, other]); // the page then opens the kept board
+  const yes = question(true), game = await boardUnread(yes);
   await game.playLine(["e"]);
-  await game.playLine(["f"]);
-  assert.deepEqual(await stored(), { ...BOARD, komi: 2 });
+  await game.playLine(["e", "f"]);
+  assert.deepEqual([yes.times, await stored()], [1, { version: 2, main: ["e", "f"], nodes: [["e", -1], ["e f", -1]] }]);
+});
+
+test("a kept board whose read fails again at a change: the player says which board stays", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const no = question(false), game = await boardUnread(no), left = failReads(2);
+  await game.playLine(["e"]);
+  assert.deepEqual([left(), no.times, await stored()], [0, 1, BOARD]);
+  await game.playLine(["e", "f"]); // the browser reads it again: the two join, with no question
+  assert.deepEqual([no.times, keysOf((await stored())!.nodes)], [1, [...KEPT, "e", "e f"].sort()]);
+});
+
+test("a kept board with no moves that the browser did not read: the new board's main line stays its main line", async () => {
+  await dbPut(STORES.branches, BOARD_ID, { version: 2, main: [], nodes: [], komi: 2, network: "own" });
+  const none = question(false), game = await boardUnread(none);
+  await game.playLine(["e"]);
+  assert.deepEqual([none.times, (await stored())!.main, (await stored())!.network], [0, ["e"], "own"]);
+});
+
+test("a kept variation that the browser did not read: the player's own move there, deleted, takes no unseen line away", async () => {
+  const game = await openUnread();
+  failReads(2);
+  await game.addLine([...LINES[0][0].split(" ")]);
+  await game.deleteFrom(LINES[0][0].split(" "));
+  assert.deepEqual(marks(await variations()), marks(LINES));
 });
 
 test("no board kept, and a read that failed: the new board is kept as it is", async () => {

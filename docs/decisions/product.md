@@ -15612,8 +15612,11 @@ wrote it in another. The rule is in [design 04](../design/04-product-shape.md), 
   game take it. A review file's mark and its settings are now one change.
 - **A write refused before:** the tab's memory held the whole game, and the next accepted write put it over a newer one.
   The memory now holds the changes, and makes them again on the store's present record. The settings and the partner
-  stand only while the field is as the change first found it.
-- **A whole value that was refused** (`dbKeep`) stands while the store holds what it held then. A newer value wins.
+  stand only while the field is as the change first found it. A review's mark gives way to a newer mark of another
+  engine or network. Of one engine and network, the deeper mark stays.
+- **A whole value that was refused** (`dbKeep`) stands while the store holds what it held then. A newer value wins,
+  also one that the same tab wrote while the older one failed. The memory compares the values by their JSON text. That
+  takes 0.02 to 0.09 ms for the largest results of three review files (13 to 19 KB), and runs only after a refusal.
 - **A refused result:** the review shows "This browser's storage for the site is full." and "To keep your games, make
   space on this device, or delete the data of other sites in the browser's settings." Both texts are there already. The
   line shows when the review opens, for any change of a kept game that a full store refused.
@@ -15622,10 +15625,11 @@ wrote it in another. The rule is in [design 04](../design/04-product-shape.md), 
 - **A held game brought again** goes to the store once the store has room. Before, it stayed in the tab's memory.
 - **Not changed:** a review or a board writes its whole tree at each change. Two tabs that change the variations of one
   game keep the last tree, as before.
-- **The test store** (`memoryDb.ts`) now runs the writes of one store one after the other, and ends a transaction after
-  its last answer, as IndexedDB does.
-- **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Seven of its eight tests
-  fail on the old code. `tabStore.test.ts` checks `dbUpdate` alone. No browser ran.
+- **The test store** (`memoryDb.ts`) now runs the transactions of one store in IndexedDB's order. It ends each one after
+  its last answer, and refuses a request after that end.
+- **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Nine of its ten tests fail
+  on the old code. `tabStore.test.ts` checks `dbUpdate` alone. `kept-result.spec.ts` has two browser cases, for two tabs
+  at one moment and for the line of a refused result.
 
 ### A failed read of the kept variations is no empty tree (2026-12-24)
 
@@ -15638,6 +15642,12 @@ variations, and the next change wrote the shorter tree over the kept one. The ru
   right after the load, with no change of the player's.
 - **A failed read of the game** counted as a deleted game, and the change of its variations was not kept. It is kept
   now.
-- **No new text.** After two failed reads the page does not say that variations are missing.
+- **Two boards that cannot join:** the kept board has another start or komi, or its read fails again at the change. A
+  board that then stayed on the screen alone would lose the player's moves with no word. The page asks the question
+  that a link asks, "Replace your analysis?", because its text is true here: "This browser keeps one analysis."
+- **No new text.** After two failed reads the page does not say that variations are missing. A review has no such
+  question: while its reads fail, the player's new variations are on the screen alone.
+- **A failed read counts as failed also where the tab's memory holds a value,** because another tab can have written a
+  newer one.
 - **Tests:** `keptLoad.test.ts`, on a review and on a board: one failure, two failures, a failure at the change too, a
-  kept board of another komi, and no kept board. No browser ran.
+  kept board of another komi, one with no moves, and no kept board. No browser ran.

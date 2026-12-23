@@ -34,7 +34,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
      shared review) join the kept ones in the same way.
    - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
      next write of that game makes the change again, on the game as the store has it then. So an old value never goes
-     over a newer one of another tab. A game that another tab deleted meanwhile stays deleted.
+     over a newer one of another tab: the settings, the partner site, and a review's mark of another engine or network
+     give way to the newer ones. A game that another tab deleted meanwhile stays deleted.
    - **A refused result shows in the review.** When a full store refuses the new record of a kept game, the tab shows
      the game with its result. The line over the review says why the browser did not keep it and how to keep games
      (`heldOfGame`, `TabOnlyLine.svelte`). The line gives no time until which the player can review the game, because

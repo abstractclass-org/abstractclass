@@ -10,7 +10,7 @@ import { STORES, dbRead, dbUpdate, dbDelete, dbDeleteWhere, dbEntries, dbEntries
 import { memoryDb } from "./memoryDb.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
-// The database that db.ts opens, whose transactions a test can fail (failing)
+// The database that db.ts opens, whose puts a test can make throw
 let database!: { transaction(names: string[], mode?: IDBTransactionMode): IDBTransaction };
 const factory = globalThis.indexedDB as unknown as { open(): { result: typeof database } }, openDb = factory.open;
 factory.open = () => { const request = openDb(); database = request.result; return request; };
@@ -113,19 +113,7 @@ test("removals take a key from the store and from the memory", async () => {
 
 type Row = { a?: number; b?: number };
 const rowsOf = () => db.rows(STORES.games);
-/** Fails the next `n` transactions of `mode`, as a browser's error does. */
-async function failing(n: number, mode: string, during: () => Promise<unknown>) {
-  const { transaction } = database;
-  database.transaction = (names, m) => {
-    if (m !== mode || n-- <= 0) return transaction(names, m);
-    // Its requests get no answer, and it aborts
-    const failed = { error: null, abort() {}, objectStore: () => ({ get: () => ({}), put: () => ({}) }) } as unknown as IDBTransaction;
-    setTimeout(() => failed.onabort!(new Event("abort")));
-    return failed;
-  };
-  try { await during(); } finally { database.transaction = transaction; }
-}
-
+const turn = () => new Promise(step => setTimeout(step));
 test("a change reads and writes in one transaction: changes at one moment all stay, and one that changes nothing "
      + "writes nothing", async () => {
   await Promise.all([dbUpdate<Row>(STORES.games, "u", r => ({ ...r, a: 1 })), dbUpdate<Row>(STORES.games, "u", r => ({ ...r, b: 2 }))]);
@@ -147,6 +135,37 @@ test("refused changes wait in the memory, and go onto the record as the store ha
   assert.deepEqual(await dbGet(STORES.games, "u"), { a: 6, b: 9 });
   assert.equal(await dbUpdate<Row>(STORES.games, "u", () => undefined), null); // the store has room
   assert.deepEqual([rowsOf().get("u"), tabChange(STORES.games, "u")], [{ a: 6, b: 9 }, null]);
+});
+
+test("two changes at one moment that a full store refuses: the memory holds both", async () => {
+  rowsOf().set("both", {});
+  db.full();
+  const set = (change: Row) => dbUpdate<Row>(STORES.games, "both", r => ({ ...r, ...change }));
+  assert.deepEqual(await Promise.all([set({ a: 1 }), set({ b: 2 })]), ["full", "full"]);
+  db.full(false);
+  assert.deepEqual([rowsOf().get("both"), await dbGet(STORES.games, "both")], [{}, { a: 1, b: 2 }]);
+  await dbDelete(STORES.games, "both");
+});
+
+test("a whole value that fails while the tab keeps a newer one: the newer one stands", async () => {
+  await dbKeep(STORES.branches, "k", "first");
+  db.fail(1, "readwrite", STORES.branches);
+  const answers = await Promise.all([dbKeep(STORES.branches, "k", "older"), dbKeep(STORES.branches, "k", "newer")]);
+  assert.deepEqual([answers, db.rows(STORES.branches).get("k"), await dbGet(STORES.branches, "k"), tabChange(STORES.branches, "k")],
+                   [["blocked", null], "newer", "newer", null]);
+  // Both refused: the memory holds the newer one
+  db.full();
+  await Promise.all([dbKeep(STORES.branches, "k", "older"), dbKeep(STORES.branches, "k", "newest")]);
+  db.full(false);
+  assert.deepEqual([db.rows(STORES.branches).get("k"), await dbGet(STORES.branches, "k")], ["newer", "newest"]);
+  await dbDelete(STORES.branches, "k");
+});
+
+test("the stand-in refuses a request on a transaction that ended, as a browser does", async () => {
+  const store = database.transaction([STORES.games], "readwrite").objectStore(STORES.games);
+  await turn(); // nothing was asked in a turn of the event loop
+  await turn();
+  assert.throws(() => store.put({}, "late"), { name: "TransactionInactiveError" });
 });
 
 test("a whole value that was refused gives way to a newer one of another tab", async () => {
@@ -174,15 +193,30 @@ test("a record deleted meanwhile stays deleted, for each read and for the next c
 
 test("a read that fails is told from a record that is not there", async () => {
   rowsOf().set("r", { a: 1 });
-  await failing(1, "readonly", async () => assert.deepEqual(await dbRead(STORES.games, "r"), { value: undefined, unread: true }));
+  db.fail(1, "readonly", STORES.games);
+  assert.deepEqual(await dbRead(STORES.games, "r"), { value: undefined, unread: true });
   assert.deepEqual(await dbRead(STORES.games, "r"), { value: { a: 1 }, unread: false });
   assert.deepEqual(await dbRead(STORES.games, "none"), { value: undefined, unread: false });
+  // Also where the memory holds a value: another tab can have written a newer one, which this tab has not seen
+  db.full();
+  await dbUpdate<Row>(STORES.games, "r", r => ({ ...r, b: 1 }));
+  db.full(false);
+  rowsOf().set("r", { a: 5 });
+  db.fail(1, "readonly", STORES.games);
+  assert.deepEqual(await dbRead(STORES.games, "r"), { value: { a: 1, b: 1 }, unread: true });
+  assert.deepEqual(await dbRead(STORES.games, "r"), { value: { a: 5, b: 1 }, unread: false });
+  await dbDelete(STORES.games, "r");
 });
 
 test("a change made while the browser reads and writes nothing goes onto the record once it reads", async () => {
-  await failing(1, "readwrite", () => failing(1, "readonly", async () => {
-    assert.equal(await dbUpdate<Row>(STORES.games, "r", r => ({ ...r, b: 2 })), "blocked");
-  }));
+  rowsOf().set("r", { a: 1 });
+  db.hold();
+  const change = dbUpdate<Row>(STORES.games, "r", r => ({ ...r, b: 2 }));
+  while (!db.puts(STORES.games).length) await turn();
+  await turn();
+  db.fail(1, "readonly", STORES.games);
+  db.release(false);
+  assert.equal(await change, "blocked");
   assert.deepEqual(await dbGet(STORES.games, "r"), { a: 1, b: 2 });
   assert.equal(await dbUpdate<Row>(STORES.games, "r", () => undefined), null);
   assert.deepEqual(rowsOf().get("r"), { a: 1, b: 2 });
@@ -198,6 +232,8 @@ test("a put that throws in the transaction is a fault that the memory holds, and
   const shown = console.error;
   console.error = () => {};
   try {
+    assert.equal(await dbUpdate<Row>(STORES.games, "t", () => ({ a: () => 1 }) as never), "blocked"); // no browser copies it
+    assert.equal(tabOnly(STORES.games, "t"), null);
     database.transaction = throwing("DataCloneError");
     assert.equal(await dbUpdate<Row>(STORES.games, "t", () => ({ a: 1 })), "blocked");
     assert.equal(tabOnly(STORES.games, "t"), null);

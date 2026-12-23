@@ -141,9 +141,11 @@ engine does by itself.
    - **A browser that fails to read the kept board takes nothing of it away.** The page reads a second time after a
      failure. When that fails too, a new board opens, and a change of it reads the kept board again before it writes.
      The browser then keeps the kept board, with the new moves after it. A kept board of another start or komi has no
-     place for those moves, so it stays as it is, and the new board is on the screen alone. A link, a record or a file
-     asks first, as it does over a kept board with moves. The Openings page does not write its board when it opens
-     after such a failure.
+     place for those moves, and a board whose read fails again cannot take them. The page then asks "Replace your
+     analysis?", as for a link. "Replace it" keeps the new board in place of the kept one. "Keep mine" loads the page
+     again, which opens the kept board. A link, a record or a file asks first, as it does over a kept board with moves.
+     The Openings page has one start and no komi, so its two boards always join, and it asks nothing. It does not write
+     its board when it opens after such a failure.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
      The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in
