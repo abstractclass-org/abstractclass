@@ -6,8 +6,7 @@
   import { goto } from "$app/navigation";
   import { playerNames, parseRecord, type GameRecord } from "#lib/game/record.ts";
   import { setUpStart } from "#lib/engine/notation.ts";
-  import { deleteGame, lastReview, listGames, reviewAgainWhy, reviewCovers, reviewMark,
-           type StoredGame } from "#lib/game/store.ts";
+  import { deleteGame, lastReview, listGames, type StoredGame } from "#lib/game/store.ts";
   import { loadEngine, settingsFor } from "#lib/analysis/engineSettings.ts";
   import { manifestToLoad } from "#lib/game/check.ts";
   import { importRecord } from "#lib/game/import.ts";
@@ -27,6 +26,7 @@
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import GameList, { type GameRow } from "@abstractclass/review/GameList.svelte";
+  import { exportReady } from "@abstractclass/review/exportReady.ts";
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
 
@@ -41,15 +41,10 @@
   let games = $state.raw<{ game: StoredGame; record: GameRecord }[]>([]); // raw: replaced, never changed in place
   let lastId = $state<string | null>(null);
   const last = $derived(games.find(g => g.game.id === lastId) ?? null); // the game reviewed last, when it is still kept
-  // The review a game's export needs (design 13): with this site's engine, and the network and review depth that the
-  // game reviews with (engineSettings.ts, settingsFor).
-  let manifest = $state.raw<Manifest | null>(null);
+  // The engine's manifest, for the games' exports (exportReady.ts): undefined while it loads, null when it did not load.
+  let manifest = $state.raw<Manifest | null>();
   let manifestLoad: Promise<Manifest | null> = Promise.resolve(null); // asked for as the tab opens, for the exports too
   const engine = loadEngine();
-  const wanted = (g: StoredGame) => {
-    const s = settingsFor(g, engine);
-    return manifest && reviewMark(manifest, s.network, s.visits);
-  };
   // Whether the browser keeps the games for good (@abstractclass/storage/persist.ts): it asked when a game was kept.
   let kept = $state(false);
   // The tab's fixed parts are in the prerendered page: the heading, the text, the import and the footer. "Continue your
@@ -62,8 +57,8 @@
   $effect(() => { if (chosen) untrack(() => void open()); });
   async function open() {
     manifestLoad = loadManifest();
-    // A failure shows where a file or an export needs the manifest. Here it is no error to report.
-    manifestLoad.then(m => (manifest = m), () => {});
+    // A failure shows where a file needs the manifest, and in the exports' tooltips. Here it is no error to report.
+    manifestLoad.then(m => (manifest = m), () => (manifest = null));
     // A file chosen before the page's code ran: the prerendered page shows the input before Svelte attaches a handler.
     if (fileInput) loadInputFile(fileInput);
     [games, kept] = await Promise.all([listGames(), storageKept().then(Boolean)]); // the list with its line on storage
@@ -166,7 +161,7 @@
   // The list's rows (GameList): a game from a set-up start (a practice game from the Analysis board's Play) opens on the
   // Analysis board, since the Review tab reviews games from the standard start.
   const rows = $derived(games.map(({ game, record }): GameRow => {
-    const setUp = !!setUpStart(record.tags.Position), want = wanted(game);
+    const setUp = !!setUpStart(record.tags.Position);
     return {
       id: game.id, title: title(record),
       href: setUp ? `/analysis#${new URLSearchParams({ record: game.record, via: "your_games" })}` : `/review#game=${game.id}`,
@@ -174,11 +169,7 @@
         + `added ${new Date(game.added).toLocaleDateString()}`,
       exports: { run: kind => exportGame(game.id, game.record, kind), items: reviewExports(), ontrack: trackExport,
         onfail: siteError,
-        ready: reviewCovers(game.reviewed, want),
-        why: setUp ? "A game from a set-up start opens on the Analysis board: export it there."
-          : !game.reviewed ? "Open the game to review it, then export."
-          : reviewAgainWhy(game.reviewed, want) ? "The engine has a new version: open the game, choose Review again, then export."
-          : "Open the game to finish its review with the engine settings now, then export." },
+        ...exportReady({ mark: game.reviewed, setUp, settings: settingsFor(game, engine), manifest }) },
     };
   }));
 </script>

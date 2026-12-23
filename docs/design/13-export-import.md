@@ -52,6 +52,11 @@ searching it again, and to share it as text that others can read.
    (design 06). Until the review is finished, the Export button is off, and its tooltip says why: "Export once the
    review is done." on the review page, and "Open the game to review it, then export." (or "to finish its review") in
    the Review tab.
+   - **Without the engine's manifest** the Review tab cannot tell whether a review is finished, so Export is off for
+     each game. When the manifest did not load, the tooltip of a reviewed game says the site's line for an engine that
+     did not start ("The engine did not start. Load the page again.", with each site's name for its engine). While the
+     manifest loads, that tooltip is empty. A game with no review says "Open the game to review it, then export." in
+     each case. The three sites share the rule (`exportReady` in `packages/review/src/exportReady.ts`).
    - **The mark of a finished review:** when a review ends, the browser keeps it with the game
      (`StoredGame.reviewed` in `src/lib/game/store.ts`): the CPU module's and the network's SHA-256 (from the site's
      manifest), the module's search, the network's id, the review's depth, and the time. The mark names the CPU module

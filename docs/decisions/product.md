@@ -15288,3 +15288,21 @@ the store, with the engine's rules. When the engine failed at one variation, `an
 - **Tests:** `storedReview.test.ts` (a failure at each of three variations while the two others load, with the store's
   variations unchanged, a failure at the game itself, a refused variation, and the record of a game with no failure) and
   `exports.test.ts` (the menu's line and its report). No browser ran.
+
+### Export's tooltip says when the engine did not start (2026-12-24)
+
+abscls-xhfub. The issue names an export of the Review tab that fails because the engine's manifest does not load. That
+failure cannot happen: Export opens only for a review that is finished with the manifest's engine and network. The tab
+asks for the manifest once in a visit, so a manifest that does not load leaves Export off for the whole visit.
+
+- **The fault that a player sees** was the tooltip of the button that is off. For a finished review it said "Open the
+  game to finish its review with the engine settings now, then export."
+- **The rule now** (design 13, item 3): when the manifest did not load, or answered 404, the tooltip of a reviewed game
+  is "The engine did not start. Load the page again.", with StampDuty on Cyanotype and Takumi on Mistak. The text is not
+  new. While the manifest loads, the tooltip is empty: the site does not know yet which reason is true.
+- **One function for the three sites,** `exportReady` (`packages/review/src/exportReady.ts`), holds the rule and the
+  texts. Each site's `ReviewHome.svelte` had its own copy.
+- **Not taken:** Export that opens with no manifest, for the link and the review file. The site could then not tell
+  whether the review is finished with the engine and the settings of now.
+- **Tests:** `exportReady.test.ts` (each site's line, a manifest that loads, that did not load and that is there, and a
+  game whose review is finished, is not finished, is of an earlier engine, or was never made). No browser ran.
