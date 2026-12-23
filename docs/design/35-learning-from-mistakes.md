@@ -179,8 +179,9 @@ of the answer. A record or an image that the player exports holds the engine's c
 status region, so a screen reader says each new state.
 
 The text is text that a player follows, so it is strict Simplified Technical English. The moves and the numbers in it
-are examples. With "Review by" set to Edge, the texts say "edge" for "turn". On a phone the status line repeats one
-sentence of the text, the one that says what to do or what the verdict is.
+are examples. A line of the card never breaks inside a move's name. With "Review by" set to Edge, the texts say "edge"
+for "turn". On a phone the status line repeats one sentence of the text, the one that says what to do or what the
+verdict is.
 
 | State | Text | Buttons |
 |---|---|---|

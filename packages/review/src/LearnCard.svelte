@@ -38,7 +38,9 @@
 </script>
 
 <!-- A click does not focus a button, as in the move list, so that the page's keys stay on the game. The Tab key reaches the
-     buttons. The text is the status region: a screen reader says each new state, and not the buttons with it. -->
+     buttons. The text is the status region: a screen reader says each new state, and not the buttons with it. A line of it
+     never breaks inside a move's name, whose hyphen would let it (N9-Q10): each word with a hyphen is in a span of its own,
+     and the text stays as it is, so that a copied name is valid. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="@container/learn flex-none mb-3 px-3 py-2 border border-line rounded-md text-sm bg-(--table-bg) [--muted:var(--table-muted)]" aria-labelledby="{id}-title"
          data-learn={mode.state?.step} onmousedown={e => e.preventDefault()}>
@@ -47,7 +49,7 @@
     {#if total}<span class="flex-none text-muted tabular-nums">{Math.min((mode.state?.at ?? 0) + 1, total)} / {total}</span>{/if}
     <button type="button" class="flex-none ml-auto px-2 py-0.5 text-xs" onclick={() => mode.close()}>Close</button>
   </div>
-  <p id="{id}-text" class="h-[3.75rem] mt-1 leading-5" role="status">{text}</p>
+  <p id="{id}-text" class="h-[3.75rem] mt-1 leading-5" role="status">{#each text.split(/(\S*-\S*)/) as part, i (i)}{#if i % 2}<span class="whitespace-nowrap">{part}</span>{:else}{part}{/if}{/each}</p>
   <div class="h-[3px] my-1.5 rounded-sm overflow-hidden">
     {#if mode.progress !== null}
       <div class="h-full rounded-sm bg-panel-2" role="progressbar" aria-labelledby="{id}-text" aria-valuemin="0" aria-valuemax="100"

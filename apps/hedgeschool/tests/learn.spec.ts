@@ -46,6 +46,23 @@ const falls = (page: Page) => board(page).locator("rect[fill*='-fall']");
 const ring = (page: Page) => board(page).locator("circle.ring");
 /** The style that the area map's switch shows. */
 const mapStyle = (page: Page) => page.getByRole("radiogroup", { name: "Area map style" }).getByRole("radio", { checked: true });
+/** The edges' names in the card's text that a line breaks at some width up to the text's own. The widths are many, so that
+ *  the answer does not depend on where the lines of one font end. */
+const brokenNames = (page: Page) => text(page).evaluate(p => {
+  const broken = new Set<string>(), full = p.clientWidth, walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), nodes: Node[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (let width = full; width >= 90; width -= 4) {
+    p.style.width = `${width}px`;
+    for (const node of nodes) for (const name of node.textContent!.matchAll(/\b[A-T]\d+-[A-T]\d+/g)) {
+      const range = document.createRange();
+      range.setStart(node, name.index);
+      range.setEnd(node, name.index + name[0].length);
+      if (new Set([...range.getClientRects()].map(r => r.top)).size > 1) broken.add(name[0]);
+    }
+  }
+  p.style.width = "";
+  return [...broken];
+});
 const MAP_WORDS = "The minus signs show where the game's turn lost area for Blue. Find a better turn for Blue.";
 /** Fails where the card names an end of `edges`, but for the point `but`, or where the ring is not on that point alone. */
 async function onlyPoint(page: Page, but: string | null, edges: string[]) {
@@ -499,6 +516,7 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
       if (width === 360) { // the fixed bar repeats the state, in a sentence of the card's
         const short = (await status(page).textContent())!.trim();
         expect(await text(page).textContent(), step).toContain(short);
+        expect(await brokenNames(page), `${step} ${shown}: a line breaks inside an edge's name`).toEqual([]);
       }
     }
     await measure("find");
