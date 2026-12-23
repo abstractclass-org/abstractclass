@@ -180,8 +180,8 @@ export function moveLabel(record: Pick<GameRecord, "tags" | "moves" | "marked">,
   return `${turn}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
 }
 
-/** A record's tags as it writes them, a line for each, in PTN's order. The `Result` tag is the result's, and a game with
- *  no result has none, as ptn.ninja takes no `*` there. A tag's value holds no `"`, because PTN has no escapes: it is
+/** A record's tags as it writes them, a line for each, in PTN's order. The `Result` tag is `result` as given, and null
+ *  or `*` writes none, as ptn.ninja takes no `*` there. A tag's value holds no `"`, because PTN has no escapes: it is
  *  written as two `'`, as ptn.ninja writes it. */
 export function writeTags(tags: Record<string, string>, result: string | null): string {
   const all: Record<string, string> = { ...tags };

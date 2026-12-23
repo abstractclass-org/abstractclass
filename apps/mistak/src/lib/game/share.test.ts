@@ -87,3 +87,12 @@ test("a Result tag that is no result opens as a game with no result, and the tag
   const held = received(UNKNOWN);
   assert.deepEqual([held.moves, held.result, held.tags.Result, held.tags.Player1], [["a1", "f6", "Cc3"], "*", "?", "Ann"]);
 });
+
+test("a result in another spelling in a link's tag is the result, and the tag stays", () => {
+  // Today's link takes the reader's spelling. An older link can hold the record's own.
+  for (const [tag, result] of [["r-0", "R-0"], [" R-0 ", "R-0"], ["1/2", "1/2-1/2"], ["0-0", "*"]]) {
+    const tags = { Size: "6", Result: tag };
+    const back = parseRecord(sharedRecord({ ...RUN, tags, moves: ["a1", "f6", "Cc3"], branches: [] }));
+    assert.deepEqual([back.result, back.tags.Result], [result, tag], `"${tag}"`);
+  }
+});
