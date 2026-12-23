@@ -26,7 +26,7 @@ class FakeAudioContext {
   state = "running";
   destination = {};
   async decodeAudioData(data: ArrayBuffer) {
-    const clip = new TextDecoder().decode(data);
+    const clip = new TextDecoder().decode(structuredClone(data, { transfer: [data] })); // takes the bytes, as a browser
     if (!clip.startsWith("/sounds/")) throw new DOMException("Unable to decode audio data", "EncodingError");
     return { clip };
   }
@@ -69,6 +69,13 @@ test("each clip is requested once, however many moves play it", async () => {
   assert.deepEqual(requests, [MOVE, REMOVAL]);
 });
 
+test("a move with no preload requests both clips of its set, so that the other sound is ready", async () => {
+  const { playMove } = await openPage();
+  await playMove(VOLUME, "button");
+  assert.deepEqual(played, [MOVE]);
+  assert.deepEqual(requests, [MOVE, REMOVAL]);
+});
+
 for (const [name, answer] of [["a dropped connection", dropped], ["a 404", status(404)], ["a 500", status(500)],
                               ["a file that does not decode", broken]] as const)
   test(`${name}: the move is silent, and the next one requests the clip again and plays it`, async () => {
@@ -101,6 +108,24 @@ test("a clip that fails each time: one request for each move, and none between t
   }
   assert.deepEqual(played, []);
   assert.deepEqual(unhandled, []);
+});
+
+// The failed load's two promises settle one after the other: the later one must not drop the new move's load. In
+// Node 26 a move shares the failed load up to 5 microtasks after the failure, and the later one settles after the 6th
+test("a move that starts right after a failure keeps its own load, at whichever microtask it starts", async () => {
+  for (let ticks = 0; ticks <= 12; ticks++) {
+    requests = [];
+    let fail!: () => void;
+    const failed = new Promise<void>(done => { fail = done; });
+    answers[MOVE] = [() => failed.then(dropped)];
+    const { playMove } = await openPage();
+    const first = playMove(VOLUME, "button");
+    fail();
+    for (let i = 0; i < ticks; i++) await null;
+    await Promise.all([first, playMove(VOLUME, "button")]);
+    await playMove(VOLUME, "button");
+    assert.equal(count(MOVE), 2, `${ticks} microtasks after the failure`);
+  }
 });
 
 for (const [name, answer] of [["download", dropped], ["decoding", broken]] as const)
