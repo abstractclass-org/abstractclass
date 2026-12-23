@@ -238,7 +238,7 @@ Worker: the free plan's daily request limit would apply, and `_headers` does not
 **The caches of the Tests workflow:** each job keeps npm's cache, the engines' files and Playwright's browsers. The jobs
 of one system share them, but WebKit has a browser cache of its own. A run finds the caches of its own branch and of
 `main` alone, and Tests never runs on `main`. So a branch's first run downloads these files and saves a set of its own,
-which costs 10 to 19 seconds a job ([decisions/architecture.md](decisions/architecture.md), "A branch's first Tests run
+which costs about 10 to 20 seconds a job ([decisions/architecture.md](decisions/architecture.md), "A branch's first Tests run
 finds no cache"). GitHub removes the caches that were used longest ago when the repository's caches pass 10 GB. That
 needs no work.
 
@@ -861,9 +861,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
   sets `CYANOTYPE_BASE_URL=http://127.0.0.1:4174`. The build is the early access (`VITE_EDITION=early`), as the site's
   is. It has the engine's release files that `apps/cyanotype/engine.lock.json` pins, so the tests that need them run,
   such as the review of Cyanotype's test game. Each job takes the build and the files that its own `check:all` made (its
-  steps `cyanotype-engine` and `cyanotype-build`). `test (long)` runs all the steps, and the other jobs run these with
-  the option `--only`, so every job tests the same builds. Each job keeps
-  Cyanotype's downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview. In CI,
+  steps `cyanotype-engine` and `cyanotype-build`), so every job tests the same builds. Each job keeps Cyanotype's
+  downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview. In CI,
   `playwright.config.ts` stops the run with a message when `CYANOTYPE_BASE_URL` is missing. Outside CI, the Cyanotype
   tests skip without it ([working-notes.md](working-notes.md), "The tests on Cyanotype").
 

@@ -666,10 +666,11 @@ public repository and the history rewrites.
 
 - **The question** (abscls-6wfss): a run finds the caches of its own branch and of `main` alone, and Tests never runs on
   `main`. So the first run of each branch downloads the engines' files and the browsers, and saves a set of its own.
-- **Decided:** no workflow on `main` that fills the caches. A run with no cache costs each job 10 to 19 seconds, and the
-  jobs run at the same time. The limit for a change was one minute a job.
-- **Measured** from the steps' times and the logs of 67 runs that ended from 2026-12-22 23:51 to 2026-12-23 23:05 UTC,
-  26 of them with no cache of the engines and the browsers. The steps are the caches with their post steps,
+- **Decided:** no workflow on `main` that fills the caches. A run with no cache costs a job 10 to 19 seconds more, and
+  the jobs run at the same time. For `test (long)` the difference is not known, but all these steps took it 45 seconds.
+  A cost under one minute a job does not justify a workflow of its own.
+- **Measured** from the steps' times and the logs of 67 runs. They ended from 2026-12-23 07:51 to 2026-12-24 07:05, and
+  26 of them had no cache of the engines and the browsers. The steps are the caches with their post steps,
   `setup-node`, `npm ci`, the engine steps of `check:all` and the install of the browsers. In seconds, as the median,
   the range and the number of jobs:
 
@@ -695,17 +696,18 @@ public repository and the history rewrites.
 
   On Linux, npm's cache saves no time: its restore (212 MB) takes longer than the downloads that it replaces. In 7 of
   the 24 runs that count for `test (layout)` with no cache, the job still found npm's.
-- **The caches on GitHub** at about 22:55 UTC: 139 entries, 10.16 GiB, against the default limit of 10 GB. They belong
-  to `dev` and 12 branches, and none to `main`. A branch's set was 944 MB: the engines 112 MB on each system, npm 212 MB
-  (Linux) and 79 MB (Windows), and the browsers 108 MB for each Linux part, 95 MB (WebKit) and 119 MB (Windows).
+- **The caches on GitHub** at about 06:55 on 2026-12-24: 139 entries, 10.16 GiB, against the default limit of 10 GB.
+  They belong to `dev` and 12 branches, and none to `main`. A branch's set was 944 MB, from the runs with two Linux
+  parts: the engines 112 MB on each system, npm 212 MB (Linux) and 79 MB (Windows), and the browsers 108 MB for each
+  Linux part, 95 MB (WebKit) and 119 MB (Windows).
 - **No set was removed before its branch used it again** in these runs. All 25 runs of `dev` found their caches. The
   other branches' later runs came up to 6.4 hours after the one before, and found each cache that a job had saved. Two
   missed a browser cache that no job had saved, because the job that would save it was red. Most branches have one run
   (19 of 28), so most sets are never read. One branch had one entry left 5.5 hours after its last use.
 - **One browser cache for the three Linux parts:** they install the same browser and had a cache each. Now they share
   the key `playwright-chromium-…`, as the parts on Windows share theirs. That saves 215 MB for each branch, of 1,052 MB
-  with the three parts. The part that ends first saves it. In the others the save stops with a warning, as it does on
-  Windows, and the job stays green.
+  with the three parts. The first part that passes saves it. In the others the save stops with the line "Failed to
+  save: Unable to reserve cache" in the log, as it does on Windows, and the job stays green.
 - **`check:all` runs whole in one Linux part.** Each part ran it, for 178 seconds as the median (131 to 295, 122 jobs).
   The browser tests need only its engine and build steps (42 seconds). `test-windows` shows it: its three parts run
   every spec file after these steps alone. So `long` runs the whole `check:all`, and `layout` and `other` run the engine

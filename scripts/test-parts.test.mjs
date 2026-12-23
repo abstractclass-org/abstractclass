@@ -11,7 +11,9 @@ import { join } from "node:path";
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
 const specs = readdirSync(join(root, "apps/hedgeschool/tests")).filter(name => name.endsWith(".spec.ts"));
-const lists = [...workflow.matchAll(/^ *LONG_SPECS: (\S+)$/gm)].map(match => match[1]);
+/** The values that the workflow gives a variable of its env: one for each line that sets it. */
+const envValues = name => [...workflow.matchAll(new RegExp(`^ *${name}: (\\S+)$`, "gm"))].map(match => match[1]);
+const lists = envValues("LONG_SPECS");
 
 /** The text of each job, by its name. */
 const jobs = Object.fromEntries(workflow.slice(workflow.indexOf("\njobs:\n")).split(/^(?= {2}[\w-]+:$)/m).slice(1)
@@ -85,8 +87,8 @@ test("test (long) runs the whole check:all, and each other job its engine and bu
 test("BUILD_STEPS holds each engine and build step of check:all that the browser tests need", () => {
   const checkAll = readFileSync(join(root, "scripts/check-all.mjs"), "utf8");
   const names = [...checkAll.matchAll(/\bname: "([\w-]+)"/g)].map(match => match[1]);
-  const lists = [...workflow.matchAll(/^ *BUILD_STEPS: (\S+)$/gm)].map(match => match[1].split(","));
-  assert.deepEqual(lists, [names.filter(name => /^(\w+-)?(engine|build)$/.test(name))]);
+  // A site's name can hold a hyphen too.
+  assert.deepEqual(envValues("BUILD_STEPS"), [names.filter(name => /(^|-)(engine|build)$/.test(name)).join(",")]);
 });
 
 test("the parts of a job share one cache of Playwright's browsers, and no two jobs do", () => {

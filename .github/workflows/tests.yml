@@ -35,9 +35,8 @@ permissions:
 # list. scripts/test-parts.test.mjs checks that the parts take each file once.
 env:
   LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race
-  # The steps of check:all that make what the browser tests read: each site's engine files and its build. "test (long)"
-  # runs the whole check:all, and each other job runs these steps alone, so each other check runs once in a run.
-  # scripts/test-parts.test.mjs checks both, and that the list has each site's two steps.
+  # The steps of check:all that make what the browser tests read: each site's engine files and its build. The job test
+  # says which jobs run these alone. scripts/test-parts.test.mjs checks that, and that the list has each site's two.
   BUILD_STEPS: engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
 
 # The site's folder (design 26). npm ci runs at the root, with the workspace's one lockfile. The actions' paths (the
@@ -151,10 +150,10 @@ jobs:
         run: npm run check:all -- --only ${{ env.BUILD_STEPS }}
         working-directory: .
 
-      # One key for the three parts, which install the same browser: the first part that ends saves the cache, and the
-      # save of each other part stops with a warning. The job test-webkit has a key of its own: actions/cache does not
-      # save again a key that it found, so a job that shared a key with a job of other browsers would download its own
-      # browser in each run.
+      # One key for the three parts, which install the same browser: the first part that passes saves the cache, and
+      # the save of each other part stops with a line in its log. The job test-webkit has a key of its own:
+      # actions/cache does not save again a key that it found, so a job that shared a key with a job of other browsers
+      # would download its own browser in each run.
       - name: Cache Playwright's browsers
         uses: actions/cache@v6
         continue-on-error: true
