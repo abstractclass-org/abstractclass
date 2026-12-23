@@ -26,7 +26,7 @@ export interface LearnPage<G extends GameTypes> {
   path(): string[]; // the position on screen
   depth(): number; // the review's depth, in visits
   /** What the moments and their labels depend on: "Review by", "Review for", the network and the depth. A change closes
-   *  the mode. */
+   *  the mode, and so does another analysis of the game (Review again), whose results the moments did not come from. */
   settings(): string;
   mapHint(moment: Moment<G>): MapHint;
   rings: boolean; // the board can mark where a move starts (the view game's `startOf`)
@@ -67,6 +67,10 @@ export class LearnMode<G extends GameTypes> {
 
   constructor(page: LearnPage<G>) {
     this.#page = page;
+    // First, so that no other effect opens a moment of the old results on the new analysis. A try on the board ends: the
+    // new analysis lacks its positions
+    const settings = $derived(page.settings());
+    $effect(() => { void settings; void page.game(); untrack(() => this.close()); });
     $effect(() => {
       const moment = this.moment, game = page.game();
       untrack(() => game?.openMoment(moment));
@@ -82,8 +86,6 @@ export class LearnMode<G extends GameTypes> {
       had = now;
       if (m && lost) untrack(() => this.#after({ type: "lost", hint: "map", instead: this.#hintsOf(m)[0] ?? null }));
     });
-    const settings = $derived(page.settings());
-    $effect(() => { void settings; untrack(() => this.close()); });
   }
 
   /** The mode's state, or null while it is closed. */

@@ -108,6 +108,22 @@ test("the board's way to the start takes a try back, and its way elsewhere leave
   p.end();
 });
 
+test("another analysis of the game closes the mode, and a try on the board goes back to the start", async () => {
+  const p = page();
+  p.mode.open(0);
+  await p.mode.play([...main(3), "m"]);
+  assert.equal(p.step, "first");
+  const opened = p.another(); // Review again: the new review shows
+  assert.equal(p.step, "closed");
+  assert.deepEqual(p.path, main(3)); // the new analysis lacks the try's position
+  assert.deepEqual(opened.filter(m => m), []); // no moment of the old results opens on it
+  assert.equal(p.opened.at(-1), null);
+  p.mode.open(0); // the mode works on the new one
+  assert.equal(p.step, "find");
+  assert.equal(opened.at(-1)?.start, 3);
+  p.end();
+});
+
 test("a move of a try that waits for slow rules ends when the player goes elsewhere", async () => {
   const p = page();
   let answer = () => {};

@@ -231,6 +231,8 @@ verdict is.
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
+- **Review again on a review snapshot closes the mode too,** when the new review's analysis replaces the earlier one
+  ([design 20](20-snapshot.md), item 4). A try on the board goes back to the moment's start, as at a close.
 - **By edge, a turn's first edge is refused.** There is no "Show the enemy's answer". The next move is the player's
   own, and the engine's choice for it can be the edge that the player looks for.
 - **The opening book judged a refused turn,** and the position has no result of a search. There is no line, so there is

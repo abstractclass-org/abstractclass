@@ -1255,8 +1255,9 @@ labels are the ones that these show.
    engine." The review searches nothing, and the Export waits ("Review again to export: this review used an earlier
    engine.").
    "Review again" reviews the game with the site's engine, and the earlier review stays on the board until the new
-   results replace it. When the store lacks the earlier review's results, the review runs again at once, with the
-   notice of "The player's games", item 9. When the record's capture marks are wrong, the page opens no review
+   results replace it. The new review takes the moves that the player makes there meanwhile (design 20, item 4).
+   When the store lacks the earlier review's results, the review runs again at once, with the notice of "The player's
+   games", item 9. When the record's capture marks are wrong, the page opens no review
    snapshot and reviews nothing. It says why, as for any record with wrong capture marks: "Cyanotype cannot review
    this game: …".
 2. **The annotated record:** the review's Export menu and the Export beside each game in the Review tab have "Copy the

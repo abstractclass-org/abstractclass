@@ -261,6 +261,7 @@ export class GameAnalysis<G extends GameTypes> {
   private readonly replace: AnalysisOptions["replace"];
   private reading: Promise<boolean> | null = null; // that read, one for the changes that come meanwhile (readAgain)
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
+  private changes = new Set<Promise<unknown>>(); // the tree's changes under way, with their writes (changing, takeFrom)
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
   private nextOrder = 0;
@@ -764,11 +765,51 @@ export class GameAnalysis<G extends GameTypes> {
    *  browser, unless `keep` is false. Answers whether the tree holds the line: false where the player deleted a position
    *  of it meanwhile, and the page then stays where it is. Throws the engine's refusal of a move as it is (an
    *  EngineError), and a failure of the engine as an EngineFailed (startCheck.ts, answered). */
-  async addLine(line: string[], keep = true): Promise<boolean> {
-    const claimed = this.claim(line); // a try's positions on the line are the player's from now on
-    const added = await this.addPath(line);
-    if (keep && (added || claimed)) await this.keepBranches();
-    return this.known(line);
+  addLine(line: string[], keep = true): Promise<boolean> {
+    return this.changing(async () => {
+      const claimed = this.claim(line); // a try's positions on the line are the player's from now on
+      const added = await this.addPath(line);
+      if (keep && (added || claimed)) await this.keepBranches();
+      return this.known(line);
+    });
+  }
+
+  /** Runs a change of the tree, or its write, which takeFrom waits for. */
+  private changing<T>(change: () => Promise<T>): Promise<T> {
+    const work = change(), done = () => { this.changes.delete(work); };
+    this.changes.add(work);
+    work.then(done, done);
+    return work;
+  }
+
+  /** Takes the changes that the player made to the variations of `old`, the analysis of the same game that the page shows
+   *  until this one takes its place: Review again on a review snapshot (Hedge School's design 20). This analysis read the
+   *  kept variations at its start, and the old board takes changes until the page shows this one. So call it last, with
+   *  nothing to wait for between its end and the change of the page's analysis. It waits for the changes under way, whose
+   *  lines wait for the old rules and whose writes this analysis's next write would else cross. Then the variations are
+   *  the old board's: those that the player added, without the ones deleted, in their order and with their marks. Their
+   *  results do not come: they are an earlier engine's. A try with no verdict is no variation (tryNodes), and stays
+   *  behind. The store has each change already, so nothing is written. */
+  async takeFrom(old: GameAnalysis<G>) {
+    while (old.changes.size) await Promise.allSettled(old.changes);
+    if (!this.rulesReady) return; // the page shows why, and the store has the variations
+    const kept = new Map(old.nodesToKeep(old.branches).map(n => [n[0], n]));
+    const gone = (key: string) => !kept.has(key) && old.deletedSince(key, 0);
+    const branches: Record<string, BranchNode<G>> = {}, added: string[] = [];
+    for (const [key, node] of Object.entries(this.branches)) if (!gone(key)) branches[key] = node;
+    for (const [key, { analysis: _, ...node }] of Object.entries(old.branches)) {
+      if (!(key in branches)) added.push(key);
+      branches[key] = { ...(branches[key] ?? node), order: node.order, ...(node.judged ? { judged: true } : {}) };
+    }
+    this.branches = branches;
+    this.nextOrder = Math.max(this.nextOrder, old.nextOrder);
+    if (this.heldTree) // the engine failed at a kept line here: the tree held is the store's, which has the changes
+      this.heldTree.nodes = this.heldTree.nodes.filter(n => !gone(n[0])).map(n => kept.get(n[0]) ?? n);
+    for (const key of added) {
+      const start = key.split(" ").slice(0, -2), before = old.positionAt(start);
+      if (this.game.otherOrder && before && this.known(start)) this.settleAt(start, () => before); // the rules' answer on the turn
+      void this.askBook(key);
+    }
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
@@ -950,16 +991,18 @@ export class GameAnalysis<G extends GameTypes> {
   /** Keeps the game's variations in the browser: each node's key and order. Not for a game deleted meanwhile (in the
    *  Review tab, in another tab): its variations would come back with a later import of the game. Nothing is written
    *  over a kept tree that the browser failed to read: the change stays on the screen, and the next one tries again. */
-  private async keepBranches() {
-    if (this.unread && !(await (this.reading ??= this.readAgain().finally(() => (this.reading = null))))) return;
-    if (this.board) {
-      await dbPut(STORES.branches, this.id, this.keptBoard());
-      void keepStorage(); // the board's analysis is the player's too
-      return;
-    }
-    const game = await dbRead(STORES.games, this.id);
-    if (!game.value && !game.unread) return; // a failed read says nothing of the game
-    await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
+  private keepBranches(): Promise<void> {
+    return this.changing(async () => {
+      if (this.unread && !(await (this.reading ??= this.readAgain().finally(() => (this.reading = null))))) return;
+      if (this.board) {
+        await dbPut(STORES.branches, this.id, this.keptBoard());
+        void keepStorage(); // the board's analysis is the player's too
+        return;
+      }
+      const game = await dbRead(STORES.games, this.id);
+      if (!game.value && !game.unread) return; // a failed read says nothing of the game
+      await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
+    });
   }
 
   /** Reads the kept tree that the browser failed to read. From then on what the browser keeps is that tree with the
@@ -1002,9 +1045,9 @@ export class GameAnalysis<G extends GameTypes> {
    *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
    *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
    *  and the kept tree stays as it was (heldTree). The load itself writes nothing. No page shows the tree before its load
-   *  ends, so no player changes it meanwhile. A change in that time would lose no variation all the same: what the browser
-   *  keeps then has the nodes still to come (nodesToKeep), and a node deleted then stays deleted, with the lines through
-   *  it. */
+   *  ends, so no player changes it meanwhile: on Review again they change the old board's, whose changes come then
+   *  (takeFrom). A change in that time would lose no variation all the same: what the browser keeps then has the nodes
+   *  still to come (nodesToKeep), and a node deleted then stays deleted, with the lines through it. */
   private async addNodes(kept: KeptNode[], main: string[] = []) {
     // Version 1 kept a line's end alone: each node before it takes the order of its first line
     const nodes = [...kept], own = new Set(kept.map(n => n[0]));

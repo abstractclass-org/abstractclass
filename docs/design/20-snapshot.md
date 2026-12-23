@@ -44,6 +44,16 @@ look at a past review pays it each time, and the earlier results are still in th
    and the board stays where it is. A network chosen as the new review starts applies to the new review, and the review
    snapshot's analysis searches nothing (design 05, "Another network"). When the new review ends, the game's mark names
    the site's engine. A later start then removes the earlier results that no other game needs (item 8).
+   - **The board takes the player's changes while the new review starts.** The new review's analysis reads the kept
+     variations at its start. It replaces the review snapshot's analysis on the board once the engine's rules and the
+     stored results have answered. Just before that, it takes the player's variations from the review snapshot's
+     analysis: the moves made meanwhile, the deletions, the promotions and the moves evaluated (`takeFrom`). It
+     waits for a change that is still under way. So no change is lost, and the store keeps each one.
+   - **It takes no results.** The review snapshot's results are an earlier engine's. The site's engine
+     searches a variation again when the player looks at it, and the moves evaluated once it is ready.
+   - **A variation that another tab added meanwhile stays,** where the new analysis read it from the store.
+   - **Learning from mistakes closes** when the new analysis comes, because its moments come from the earlier results.
+     A try with no verdict yet goes with it, as when the player closes the mode (design 35).
 5. **Without the earlier results** (another browser, data cleared, or results of an older shape), the game is reviewed
    again, as before, and the dialog and the line under the progress say why (design 11).
 6. **Imports:** a review file keeps its mark when the site ships its network file (the same SHA-256), whatever its
@@ -132,6 +142,8 @@ look at a past review pays it each time, and the earlier results are still in th
 - **A removal at once after each change** (the end of Review again, a delete): the start is the one place that
   removes, and one removal serves every change since the last one.
 - **A removal at each start:** it reads every key of the store on each load.
+- **A board that takes no change while the new review starts** (item 4): the player chose Review again to play moves,
+  and the board would refuse the first ones with no reason that the player can see.
 - **An Undo of a delete:** design 11 gives why a question replaced it. It needed a lock across the tabs, which stopped
   the removal while an Undo showed.
 
@@ -168,7 +180,8 @@ look at a past review pays it each time, and the earlier results are still in th
 
 - `src/routes/review/+page.svelte` (the choice of a review snapshot, its rules-only engine, Review again),
   `packages/review/src/ReviewView.svelte` (the bar, the controls off), `packages/analysis/src/cache.ts`
-  (`snapshotSearch`, the read by keys: `warmCache`), `packages/analysis/src/analysis.svelte.ts` (`fromStore`),
+  (`snapshotSearch`, the read by keys: `warmCache`), `packages/analysis/src/analysis.svelte.ts` (`fromStore`, and
+  `takeFrom`, the player's changes on Review again, with `takeFrom.test.ts` and `tests/review-again-moves.spec.ts`),
   `src/lib/book/reviewBook.ts` (`giveBook`, the book's values),
   `src/lib/game/reviewFile.ts` (`readReviewFile`, the file's search, and `importReview`, the mark kept),
   `src/lib/game/store.ts` (`reviewAgainWhy`, the mark's `search`: `reviewMark`, `markReviewed`).

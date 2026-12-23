@@ -125,6 +125,17 @@ test("a variation's turn asks once, with its second move, from a position of the
   assert.ok(same(["a"], ["r", "s"]) && same(["a"], ["x", "y"]) && same(["a", "r", "s"], ["t", "u"]));
 });
 
+test("a new analysis takes the answers with the variations of the old one (takeFrom)", async () => {
+  const { g: old, started } = await loaded(), { g, asked, started: again } = await loaded();
+  await Promise.all([started, again]);
+  await old.addLine(["a", "x", "y", "p", "q"], false);
+  asked.length = 0;
+  await g.takeFrom(old);
+  assert.ok(isSameTurn(swaps, ["x", "y"], ["y", "x"], g.positionAt(["a"])!)); // a position of the game
+  assert.ok(isSameTurn(swaps, ["p", "q"], ["q", "p"], g.positionAt(["a", "x", "y"])!)); // a variation's
+  assert.deepEqual(asked, []);
+});
+
 test("two lines added at once keep each turn's answer, on a position that the other line added too", async () => {
   const { g, started } = await loaded();
   await started;

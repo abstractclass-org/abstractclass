@@ -313,6 +313,7 @@
       if (problem) { error = problem; return; }
       await warm;
       if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
+      if (game) await g.takeFrom(game); // Review again: the changes made on the old board meanwhile. Nothing waits after it
       preloaded = true;
       game = g;
     });

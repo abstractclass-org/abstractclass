@@ -25,11 +25,12 @@ export class LearnTestPage {
   #calls = 0; // another move of a try, or its end, makes a move that waits for the rules stale, as in playTry
   #trying = false; // a try has no verdict yet
   readonly mode: LearnMode<Words>;
+  #game = $state.raw() as ReturnType<LearnPage<Words>["game"]>;
   readonly end: () => void;
 
   constructor(view: LearnPage<Words>["view"], R: Review<Words>, positionAt: (path: string[]) => Words["position"], unit: Unit = "turn", rings = true) {
     const names = R.data.moves.map(m => view.moveName(m.edge));
-    const game: ReturnType<LearnPage<Words>["game"]> = {
+    this.#game = {
       openMoment: m => { this.opened.push(m); },
       playTry: async (path, tell) => {
         const call = ++this.#calls;
@@ -46,7 +47,7 @@ export class LearnTestPage {
     let mode!: LearnMode<Words>;
     this.end = $effect.root(() => {
       mode = new LearnMode<Words>({
-        view, review: () => R, game: () => game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
+        view, review: () => R, game: () => this.#game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
         settings: () => this.settings, mapHint: () => this.map, rings, showBoard: () => this.looks++, go: p => this.go(p),
         playLine: async p => { this.played.push(pathKey(p)); this.go(p); }, ended: end => { this.ended.push(end); },
       });
@@ -56,6 +57,14 @@ export class LearnTestPage {
   }
   /** The board goes to a position, as the view's setPath takes it there. */
   go(path: string[]) { this.mode.moved(path); this.path = path; }
+  /** Another analysis of the game takes the place of the page's (Review again). It answers the moments that the mode opens
+   *  on it. */
+  another(): (Moment<Words> | null)[] {
+    const opened: (Moment<Words> | null)[] = [];
+    this.#game = { ...this.#game!, openMoment: m => { opened.push(m); } };
+    flushSync();
+    return opened;
+  }
   /** The state of the mode once its effects have run. */
   get step() { flushSync(); return this.mode.state?.step ?? "closed"; }
 }
