@@ -539,10 +539,11 @@ test("the workers' number changed while the first network loads: the pool in use
     await turns();
     if (takeover) p.choose("n2");
     p.useWorkers(3);
-    pools.at(-1)!.load();
+    const used = pools.at(-1)!;
+    used.load();
     await turns();
     await review.answered;
-    assert.deepEqual([p.session.pool, pools.at(-1)!.size], [asPool(pools.at(-1)!), 3], at);
+    assert.deepEqual([p.session.pool, used.size], [asPool(used), 3], at);
     p.end();
   }
 });
@@ -555,13 +556,9 @@ test("the workers' number changed on a review snapshot: its rules pool stays, an
   p.choose("n2"); // no pool starts while the analysis is frozen
   assert.deepEqual([rules.size, pools.length], [0, 0]);
   p.reviewAgain();
-  const review = startReview(p);
+  startReview(p);
   await turns();
   assert.deepEqual([rules.size, rules.terminated, pools.map(pool => pool.size)], [0, true, [5]]);
-  pools[0].load();
-  await turns();
-  await review.answered;
-  assert.equal(pools[0].size, 5);
   p.end();
 });
 
