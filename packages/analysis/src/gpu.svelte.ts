@@ -16,6 +16,9 @@ import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
 export const GPU_SEARCHES = 16;
 /** How long each kind searches before the test compares them. */
 export const TEST_SECONDS = 20;
+/** The losses of a running GPU that keep it off until the setting changes. One loss is no reason: a lost GPU can work
+ *  again. The number is our own choice (design 15, item 7). */
+export const GPU_LOSSES = 2;
 
 /** How the analysis reports to the site's analytics (design 17): an event with its parameters, an engine's failure
  *  that it caught (the event engine_error and the error report, with the parameters of its kind), and a network's name
@@ -49,7 +52,8 @@ export type GpuStatus =
   | { state: "testing"; measuring: boolean } // measuring: false while the test waits for searches (SpeedMeter.measured)
   | { state: "on"; adapter: string; test: GpuTest | null }
   | { state: "slower"; adapter: string; test: GpuTest }
-  | { state: "failed" }; // its error goes into the error report only (GpuControl.fail)
+  | { state: "failed" } // it did not start. Its error goes into the error report only (GpuControl.fail)
+  | { state: "lost"; again: boolean }; // it failed while it ran. again: the page tries it again after an idle release
 
 /** The GPU's speed as a multiple of a worker's, to two figures: "9.6", "0.94". */
 const gpuRatio = (t: GpuTest) => String(Number((t.gpu / t.cpu).toPrecision(2)));
@@ -64,6 +68,9 @@ export function gpuStatusText(s: GpuStatus): string {
     case "on": return s.test ? `In use, ${s.adapter}: ${gpuRatio(s.test)} times a worker's speed.` : `In use, ${s.adapter}.`;
     case "slower": return `Off: ${s.adapter} is slower than a worker (${gpuRatio(s.test)} times its speed).`;
     case "failed": return "Off: the GPU did not start. The workers do all the searches.";
+    case "lost": return s.again
+      ? "Off: the GPU failed during a search. The workers do all the searches. The page tries the GPU again after a pause in the searches."
+      : "Off: the GPU failed again during a search. The workers do all the searches. To try the GPU again, change this setting.";
   }
 }
 
@@ -103,26 +110,30 @@ export class GpuControl {
   status = $state<GpuStatus>({ state: "off" });
   private mode: GpuMode = "off";
   private starting = false;
-  /** The GPU did not start under the setting as it is: only a change of the setting tries again. A GPU that cannot
-   *  start would else load after each idle release, and send one more error report. */
-  private startFailed = false;
+  /** The line of a GPU that stays off under the setting as it is: it did not start, or it was lost GPU_LOSSES times.
+   *  Only a change of the setting tries again. The GPU would else load after each idle release, and could send one more
+   *  error report each time. */
+  private keptOff: GpuStatus | null = null;
+  /** How many times a running GPU was lost under the setting as it is. */
+  private losses = 0;
   private ended = false;
   /** Auto's first-use test of the pool's GPU, while it runs: whether it measures now (SpeedMeter.measured). Under On the
    *  test goes on, so its phase stays here and not in the status. */
   private measuring: boolean | null = null;
 
   constructor(private pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
-    pool.onGpuLost = e => this.fail(e);
+    pool.onGpuLost = e => this.lose(e);
     // The pool released its idle engines, the GPU's among them: the GPU starts again at the next backlog, with its
-    // stored test. One that did not start stays off (startFailed).
+    // stored test, also after one loss. One that did not start, or was lost again, stays off (keptOff).
     pool.onRelease = () => { if (!this.ended && this.mode !== "off") void this.follow(); };
   }
 
-  /** Applies the setting that the page gives, at its start or after a change: a GPU that did not start gets another
-   *  try. */
+  /** Applies the setting that the page gives, at its start or after a change: a GPU that stays off (keptOff)
+   *  gets another try. */
   apply(mode: GpuMode): Promise<void> {
     this.mode = mode;
-    this.startFailed = false;
+    this.keptOff = null;
+    this.losses = 0;
     return this.follow();
   }
 
@@ -146,7 +157,7 @@ export class GpuControl {
     if (this.keepOffIfSlower(adapter, test)) { p.dropGpu(); return; }
     if (p.hasGpu) { this.inUse(adapter, test); return; }
     if (this.starting) { this.status = { state: "loading" }; return; } // a GPU loads already: no second start
-    if (this.startFailed) { this.status = { state: "failed" }; return; }
+    if (this.keptOff) { this.status = this.keptOff; return; }
     const start = () => { p.onBacklog = null; void this.start(testFor, mode === "auto"); };
     if (p.backlogged) start();
     else { p.onBacklog = start; this.status = { state: "waiting" }; }
@@ -217,16 +228,24 @@ export class GpuControl {
   /** The GPU did not start, or its module is of another search: it ends, and stays off until the setting changes. */
   private failStart(gpu: GpuEngines, error: unknown) {
     gpu.terminate();
-    this.startFailed = true;
-    this.fail(error);
+    this.keptOff = { state: "failed" };
+    this.fail(this.keptOff, error);
   }
 
-  /** The GPU did not start, or it left the pool after a search failed: the line says so, and the error goes into the
-   *  error report only. Its message is the code's, and the workers do the searches without the GPU. When the setting or
-   *  the stored test turned the GPU off while it loaded, the line stays as it is: the GPU is off for that reason. */
-  private fail(error: unknown) {
+  /** A search failed on the running GPU (a lost device, its worker ended), and it left the pool. After an idle release
+   *  the next backlog starts it again, until it is lost GPU_LOSSES times. */
+  private lose(error: unknown) {
+    const again = ++this.losses < GPU_LOSSES, status: GpuStatus = { state: "lost", again };
+    if (!again) this.keptOff = status;
+    this.fail(status, error);
+  }
+
+  /** The GPU failed: the line says how, and the error goes into the error report only. Its message is the code's, and
+   *  the workers do the searches without the GPU. When the setting or the stored test turned the GPU off while it
+   *  loaded, the line stays as it is: the GPU is off for that reason. */
+  private fail(status: GpuStatus, error: unknown) {
     if (this.ended) return;
-    if (this.status.state !== "off" && this.status.state !== "slower") this.status = { state: "failed" };
+    if (this.status.state !== "off" && this.status.state !== "slower") this.status = status;
     this.tracker.engineError(error, "gpu");
   }
 

@@ -5,6 +5,7 @@
 // searches change the line no more. Under On the test goes on, and the line does not show it. A change between Auto and
 // On while the GPU loads keeps the one load. A GPU that loads during the pool's idle release ends, and the line waits
 // for more work. A GPU that did not start stays off through the idle releases, until the setting changes.
+// A GPU that was lost while it ran starts again after a release, and a second loss keeps it off in the same way.
 // Run: npm test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,6 +44,10 @@ const TESTED = "In use, test gpu: 3 times a worker's speed.";
 const NO_BACKLOG = "Waiting: it starts when there is more work than the workers can take.";
 const LOADING = "Loading the GPU's files…";
 const FAILED = "Off: the GPU did not start. The workers do all the searches.";
+const LOST = "Off: the GPU failed during a search. The workers do all the searches. " +
+  "The page tries the GPU again after a pause in the searches.";
+const LOST_AGAIN = "Off: the GPU failed again during a search. The workers do all the searches. " +
+  "To try the GPU again, change this setting.";
 const SLOWER = "Off: test gpu is slower than a worker (0.5 times its speed).";
 const MANIFEST = { artifacts: [{ kind: "gpu-module", id: "gpu-module" }] } as unknown as Manifest;
 
@@ -66,6 +71,12 @@ mock.method(GpuEngines.prototype, "evaluations", async () => 0);
 mock.method(GpuEngines.prototype, "terminate", () => { ends++; onEnd(); });
 
 const settle = async () => { for (let k = 0; k < 5; k++) await new Promise(r => setImmediate(r)); };
+
+/** The running GPU is lost under its search. */
+async function loseGpu() {
+  runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
+  await settle();
+}
 
 /** The network, the GPU and the GPU module that a stored result belongs to here. */
 const TEST_FOR = { network: "net", adapter: "test gpu", module: "gpu-module" };
@@ -159,13 +170,12 @@ test("the line stays once the GPU has left the pool (lost, or Off), or the contr
     assert.equal(t.line(), WAITING); // a GPU search that the engine refused: the GPU stays, and its count falls
     await t.search(3);
     assert.equal(t.line(), MEASURING);
-    runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
-    await settle();
-    assert.equal(t.control.status.state, "failed");
+    await loseGpu();
+    assert.equal(t.line(), LOST);
     assert.deepEqual(t.tracked, ["engine_error"]); // the lost GPU's error goes into one report: the line does not show it
     await t.end(10); // the workers' searches end, and the GPU's search runs again on a worker
     await t.end(10);
-    assert.equal(t.control.status.state, "failed");
+    assert.equal(t.line(), LOST);
 
     await t.control.apply("auto"); // the setting again: a new GPU at the next backlog, and its test
     await t.search(3);
@@ -569,19 +579,76 @@ test("a GPU that an earlier test found slower stays off through the idle release
   await staysOff(t, SLOWER);
 }));
 
-test("a GPU that was lost while it ran: after a release, the next backlog starts another", () => inPage(async t => {
-  await t.control.apply("on");
-  await t.search(3);
-  runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
-  await settle();
-  assert.equal(t.control.status.state, "failed");
+/** An idle release, then a backlog. */
+async function nextBacklog(t: Setup) {
   await idleRelease(t);
-  assert.equal(t.line(), NO_BACKLOG);
   t.addWorkers();
   await t.search(3);
-  assert.equal(t.line(), ON);
-  assert.equal(starts, 2);
-  assert.deepEqual(t.tracked, ["engine_error"]);
+}
+
+for (const mode of ["auto", "on"] as const) {
+  const running = mode === "auto" ? MEASURING : ON;
+
+  test(`a GPU that is lost while it runs, under ${mode}: it starts again after a release, a second loss keeps it off ` +
+       "with no more error reports, and a change of the setting tries again", () => inPage(async t => {
+    await t.control.apply(mode);
+    await t.search(3);
+    assert.equal(t.line(), running);
+    await loseGpu();
+    assert.equal(t.line(), LOST);
+    await t.search(3); // a backlog with no release before it: the GPU stays off
+    assert.equal(t.line(), LOST);
+    assert.equal(starts, 1);
+    await idleRelease(t);
+    assert.equal(t.line(), NO_BACKLOG);
+    t.addWorkers();
+    await t.search(3);
+    assert.equal(t.line(), running);
+    assert.equal(starts, 2);
+    assert.deepEqual(t.tracked, ["engine_error"]);
+
+    await loseGpu();
+    assert.equal(t.line(), LOST_AGAIN);
+    await staysOff(t, LOST_AGAIN);
+    assert.equal(starts, 2);
+    assert.deepEqual(t.tracked, ["engine_error", "engine_error"]); // one for each loss
+
+    const other = mode === "auto" ? "on" : "auto"; // the backlog waits: the GPU starts at once
+    await t.control.apply(other);
+    await settle();
+    assert.equal(t.line(), other === "auto" ? MEASURING : ON);
+    assert.equal(starts, 3);
+    await loseGpu(); // the first loss under the new setting
+    assert.equal(t.line(), LOST);
+    await nextBacklog(t);
+    assert.equal(starts, 4);
+    assert.equal(t.pool.hasGpu, true);
+  }));
+}
+
+test("a GPU that is lost and then does not start: it stays off, and its line says that it did not start", () =>
+  inPage(async t => {
+    await t.control.apply("on");
+    await t.search(3);
+    await loseGpu();
+    loaded = Promise.reject(new Error("no GPU"));
+    loaded.catch(() => {}); // no unhandled rejection before the next GPU loads
+    await nextBacklog(t);
+    assert.equal(t.line(), FAILED);
+    await staysOff(t, FAILED);
+    assert.equal(starts, 2);
+    assert.deepEqual(t.tracked, ["engine_error", "engine_error"]);
+  }));
+
+test("a GPU that no search loses starts again after each release, with no error report", () => inPage(async t => {
+  await t.control.apply("on");
+  await t.search(3);
+  for (let k = 2; k <= 4; k++) {
+    await nextBacklog(t);
+    assert.equal(t.line(), ON);
+    assert.equal(starts, k);
+  }
+  assert.deepEqual(t.tracked, []);
 }));
 
 /** The pool's end while the GPU loads, as the session ends both (EngineSession: the control, then the pool). */
@@ -660,7 +727,7 @@ for (const left of ["Off", "lost"]) {
       await begin(t, true);
       t.tick(7); // 6 s of the first GPU
       if (left === "Off") await t.control.apply("off");
-      else runs.find(r => r.kind === "gpu")!.fail(new Error("the device was lost"));
+      else await loseGpu();
       await t.end(20); // the workers' searches end after their GPU left: they have their 20 s
       await t.end(6); // the lost GPU's search, run again on a worker
       t.tracked.length = 0; // the lost GPU's report

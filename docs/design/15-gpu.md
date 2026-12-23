@@ -52,6 +52,15 @@ which Chrome and Edge have from version 137.
    parts. The page joins the parts, decompresses them and checks the SHA-256. A part's name holds a hash of the
    compressed bytes: a browser keeps each file for a year, and a new version of Node can compress a file to other
    bytes. No file needs parts now.
+7. **A GPU that is lost while it runs gets one more try.** A GPU is lost when a search on it fails for another reason
+   than the engine's own reply: the browser lost the GPU device, or the GPU worker ended. The GPU worker then leaves the
+   review, its searches run again on the CPU workers, and one error report goes. The line says "Off: the GPU failed
+   during a search. The workers do all the searches. The page tries the GPU again after a pause in the searches." The
+   pause is the idle release (item 1): after it the line says "Waiting", and the next backlog starts the GPU. A second
+   loss in the same review keeps the GPU off, with a second error report, and a release no longer tries it again. The
+   line then says "Off: the GPU failed again during a search. The workers do all the searches. To try the GPU again,
+   change this setting." A change of the setting starts the count again, and so does the control of a new pool, as for
+   a GPU that did not start (item 1).
 
 ## Why
 
@@ -76,6 +85,16 @@ which Chrome and Edge have from version 137.
   visits of the searches that end would see almost none of that work in 20 seconds. The first build counted so, and
   gave the Radeon 2 visits a second. The GPU's library counts its evaluations as they happen, and the page samples
   that count once a second. A visit needs at most one evaluation, so the comparison leans to the CPU a little.
+- **Two losses, and not one or many.** WebGPU tells a page only that a device is lost, with the reason "destroyed"
+  when the page itself ended it, and else no cause. The [best practices for device
+  loss](https://toji.dev/webgpu-best-practices/device-loss.html) name a crash or an update of the driver, too much
+  load on the GPU, and a shader that runs too long, and say that a new try can work. So one loss is no reason to stop.
+  A second one makes a lasting cause more likely, and each loss costs the player: up to 16 searches start again on the
+  CPU workers, and the GPU's files load again. No source that we read gives a number for a page such as ours. Chrome
+  refuses a page a new adapter after a second crash of its GPU process within two minutes, until the page loads again
+  (the same page says so). Babylon.js makes at most 5 tries in a row to start its device, and web-llm makes none.
+  **Two is our own choice:** the simplest rule that gives a lost GPU another chance. The error reports were not
+  counted for it.
 - **One cache.** The two modules are one build of the engine and differ only in the network's arithmetic. They agree
   on the top move in 332 of 332 positions, with the win chance within 2.1e-6. The site does not need reproducible
   searches (request 06): a search on more threads varies from run to run in KaTrain and KataGo too.
@@ -113,6 +132,9 @@ which Chrome and Edge have from version 137.
   a second, against 62 visits a second for a CPU worker (6.5 times). The CPU's integrated AMD Radeon (2 compute units)
   made 38, against 59 (0.64 times), and Auto turned it off.
 - **Not yet measured:** a laptop's integrated GPU and a phone.
+- **A GPU that is lost each time sends two error reports in one review.** With no limit, it sent one for each idle
+  release: three losses gave three reports. A second loss long after the first counts too: the GPU then stays off until
+  one of the new tries of item 7.
 - **Off ends the GPU worker at once,** and so does a test that finds the GPU slower. Its unfinished searches run again
   on the CPU workers, and their partial work is lost. Each of them runs at a sixteenth of the GPU's speed, so a new
   search on a CPU worker ends sooner where the GPU is slower than a worker. And Off frees the GPU for the visitor's

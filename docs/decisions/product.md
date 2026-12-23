@@ -15182,3 +15182,25 @@ ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken
 - **An engine that starts and then fails** is another case, and does as before (abscls-75zv4).
 - **Tests:** `check.test.ts`, and the cases "the engine's manifest answers 404" of `check-failure.spec.ts`, one for each
   way in, and one for the board whose own load answers 404: a new load opens the link.
+
+### A GPU that was lost while it ran has its own line, and one more try (2026-12-24)
+
+- **The problem** (abscls-512w8, found by the build of abscls-m0em7): a GPU that was lost while it ran had the line of
+  a GPU that did not start, "Off: the GPU did not start. The workers do all the searches.", which was not true of it.
+  And each idle release let the next backlog start it again, so a GPU that was lost each time sent one more error
+  report for each release.
+- **The change:** `GpuControl` has a state `lost`. After the first loss, the line says that the GPU failed during a
+  search and that the page tries it again after a pause in the searches. The second loss in one review keeps the GPU
+  off through the releases, and the line says to change the setting to try it again. The count starts again with a
+  change of the setting, and with a new pool: a new review, another network or a new load of the page ([design
+  15](../design/15-gpu.md), item 7).
+- **The number is our own choice.** No source that we read gives one, and the error reports were not counted. Design
+  15, "Why", has what the sources say.
+- **Error reports for three losses in one review:** three before. Now two, and the third loss does not come, because
+  no third GPU starts.
+- **What does not change:** a GPU that did not start, also one that started before and was lost, stays off at once. A
+  GPU that no search lost starts again after each release.
+- **The sites:** Hedge School and Cyanotype have the setting. Mistak keeps the GPU at Off, so nothing changes there.
+- **Checked,** with fakes only (no GPU ran): `packages/analysis/src/gpu.test.ts` drives a loss, a release, a backlog,
+  a second loss, two more releases and a change of the setting, under Auto and On, and a lost GPU that then does not
+  start. Each of these rules, broken on purpose, fails at least one test.
