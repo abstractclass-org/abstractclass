@@ -195,10 +195,10 @@ edit in the same commit), so their changes still apply.
      analysis searches the position after the last move when that position is not the end (an unfinished game), and
      the review judges the last move from that search. At the game's end, the review takes the result as the value.
      Code that reads a position with no `over` must choose a default, and two readers can choose two defaults.
-   - **A turn has one move or two.** The review judges a turn of two moves by Enclosure's rules: the same two moves in
-     either order are one turn, and the engine's best turn is its first choice and the next move of that choice's
-     line (`judgeTurn`, and `GameAnalysis`'s turns). A game of longer turns, or one where the order within a turn
-     matters, needs these rules changed first.
+   - **A turn has one move or two.** The engine's best turn is its first choice and the next move of that choice's line
+     (`judgeTurn`, and `GameAnalysis`'s turns). The same two moves in either order are one turn, as in Enclosure. A game
+     where the order within a turn matters gives its own rule (`turnKey`, item 9). A game of longer turns needs these
+     rules changed first.
    - **The values are the first player's:** the engine gives every win chance and score from the first player's side
      (KataGo's convention, in Enclosure from Blue's). The shared types keep Hedge School's field names (`blueWin`,
      `edge`, `players.blue`): the browser's store and the review files hold them. So in the shared code, "edge" means a
@@ -332,6 +332,12 @@ edit in the same commit), so their changes still apply.
      Two of Blueprints' moves with different names can give one position (design 33, item 9). So a game can give the
      key of the position after a move (`afterKey`). The review then takes the moves with one key as twins of one
      candidate (`withTwins`), and the tree takes them as one node. Enclosure gives no key: two names are two moves.
+   - **The comparison of two turns is the game's too** (`turnKey`): the key of a turn, from its moves in their order and
+     the position before it. Two turns with one key are the same turn: they give one position and one score. A game can
+     answer null, "not known here", which is the same as no other turn. The review's labels and the mode "learning from
+     mistakes" read it through one function (`isSameTurn`, in `packages/analysis/src/model.ts`). The rule is a member of
+     the game because only the game knows what its order changes: in Blueprints it changes the score (design 33,
+     item 9). Enclosure and Mistak give no `turnKey`: the same moves in either order are one turn.
    - **One type for the game:** Hedge School's `Enclosure` (`enclosure.ts`) extends `ViewTypes`, so that the review
      (`Review<Enclosure>`), the analysis and the view take one type. The view takes the game's types from `view` alone
      (TypeScript's `NoInfer` on its other props).

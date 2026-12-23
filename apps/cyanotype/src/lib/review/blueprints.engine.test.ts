@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { checkCaptures } from "../game/check.ts";
 import { parseRecord } from "../game/record.ts";
-import { review } from "@abstractclass/analysis/model.ts";
-import { afterKey, blueprints, endingText, playedText, type ReviewData } from "./blueprints.ts";
+import { review, type Analysis } from "@abstractclass/analysis/model.ts";
+import { afterKey, blueprints, endingText, playedText, turnKey, type ReviewData } from "./blueprints.ts";
 import type { DescribeReply, GamePosition } from "../board/described.ts";
+import type { Move } from "../game/notation.ts";
 
 // Blueprints' game (blueprints.ts) on the review's test game, a game of StampDuty against itself
 // (fixtures/stampduty.txt, scripts/selfplay.mjs), through the engine's describe_game, the request that the review's
@@ -91,4 +92,52 @@ test("the key of the position after a move (afterKey) groups the legal moves as 
     assert.ok(site.size < d.legal.length, `${n} moves: two legal moves give one position`);
     assert.equal(afterKey(blueprints.parseMove(pair[0]), position), afterKey(blueprints.parseMove(pair[1]), position));
   }
+});
+
+test("the engine's two placements in the other order are its turn only where they are known to give its score", {
+  skip,
+}, async () => {
+  const { call } = await nodeEngine(app);
+  const moves = parseRecord(text).moves;
+  // Turns of the test game that play the engine's best turn of its stored review (cyanotype-whole-review.json) in the
+  // other order. Both orders give one position, by the engine's rules. Turn 25 gives one score too, but each turn
+  // places a star and captures stars, so the site does not know the score of the other order: not the same turn.
+  for (const [number, best, sameScore] of [[25, ["2@-13,-3", "2@7,1"], true], [26, ["2@10,2", "2@9,-5"], false],
+                                           [33, ["2@-5,-6", "2@13,14"], false]] as const) {
+    const n = 2 * number - 3, turn = `turn ${number}`;
+    assert.deepEqual(moves.slice(n, n + 2), best.toReversed(), turn);
+    const { data, fields } = reviewDataOf(call, moves.slice(0, n + 2));
+    const other = reviewDataOf(call, [...moves.slice(0, n), ...best]).fields.at(-1)!, after = fields.at(-1)!;
+    assert.deepEqual([after.cells, after.blueprints], [other.cells, other.blueprints], `${turn}: one position`);
+    assert.equal(String(after.scores) === String(other.scores), sameScore, `${turn}: the scores`);
+    // The played turn loses 3% by the searches: Best only as the engine's own turn
+    const line = best.map(blueprints.parseMove), mover = data.positions[n].player;
+    const at = (loss: number, candidates: Analysis<Move>["candidates"] = []): Analysis<Move> =>
+      ({ blueWin: mover === 0 ? 0.5 - loss : 0.5 + loss, visits: 512, lead: 0, candidates });
+    data.analysis = data.positions.map((_, i) =>
+      at(i > n ? 0.03 : 0, i === n ? [{ edge: line[0], visits: 500, blueWin: 0.5, lead: 0, line }] : []));
+    const r = review(blueprints, data), t = r.turnOf[n];
+    assert.notEqual(t.label, "best", `${turn}, by turn`);
+    assert.ok(t.edges.every(e => e.label !== "best"), `${turn}, by move: ${t.edges.map(e => e.label)}`);
+  }
+});
+
+test("two turns with one key (turnKey) give one position and one score, by the engine's rules", { skip }, async () => {
+  const { call } = await nodeEngine(app);
+  const moves = parseRecord(text).moves, { data, fields } = reviewDataOf(call, moves);
+  const seen = { oneKey: 0, otherKey: 0, otherScore: 0 };
+  // Each turn of two moves against its moves in the other order, where the rules allow that order
+  for (let n = 1; n + 1 < moves.length; n += 2) {
+    const turn = moves.slice(n, n + 2), swapped = turn.toReversed(), before = data.positions[n];
+    const reply = call({ id: "swapped", action: "describe_game", moves: [...moves.slice(0, n), ...swapped], from: n });
+    if (reply.error) continue;
+    const [a, b] = [turn, swapped].map(t => turnKey(t.map(blueprints.parseMove), before));
+    const x = fields[n + 2], y = reply.positions.at(-1);
+    const sameScore = String(x.scores) === String(y.scores);
+    if (!sameScore) seen.otherScore++;
+    if (a === null || a !== b) { seen.otherKey++; continue; }
+    seen.oneKey++;
+    assert.deepEqual([y.cells, y.blueprints, String(y.scores)], [x.cells, x.blueprints, String(x.scores)], turn.join(" "));
+  }
+  assert.ok(seen.oneKey > 0 && seen.otherKey > 0 && seen.otherScore > 0, JSON.stringify(seen));
 });

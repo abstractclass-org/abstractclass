@@ -3,14 +3,14 @@
 # (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts).
 # Update this file only as the test's header says. The commit message says why each label moved.
 # "-": no label.
-# Labels by move: great 3, best 61, excellent 34, good 11, inaccuracy 7, mistake 4
-# Labels by turn: best 21, excellent 18, good 7, inaccuracy 8, mistake 7
+# Labels by move: great 3, best 59, excellent 36, good 11, inaccuracy 7, mistake 4
+# Labels by turn: best 20, excellent 19, good 7, inaccuracy 8, mistake 7
 # Turns of two moves in the other order than the engine's best turn: 2
 # Positions with a twin: none. Turns of two moves that start at one: 0. Played moves that are a twin: 0
 
 [by move]
   1  turn  1  Blue  1:1,1>2:-2,3      excellent
-  2  turn  2  Red   1:0,2>2:-2,1      excellent
+  2  turn  2  Red   1:0,2>2:-2,1      best
   3  turn  2  Red   1:-1,2>2:2,-1     best
   4  turn  3  Blue  1:0,0>2:2,1       excellent
   5  turn  3  Blue  1:0,0>2:0,-1      excellent
@@ -120,19 +120,19 @@
 109  turn 55  Blue  1@-17,-33x+226    best
 110  turn 56  Red   1@-15,-36x        excellent
 111  turn 56  Red   1@-16,-35x+291    best
-112  turn 57  Blue  1@-9,-32x+222     best
+112  turn 57  Blue  1@-9,-32x+222     excellent
 113  turn 57  Blue  1@-15,-42x+224    best
 114  turn 58  Red   1@-7,-39x+188     excellent
 115  turn 58  Red   3@-28,-38x+190    best
-116  turn 59  Blue  3@-8,-38x+218     best
-117  turn 59  Blue  3@-25,-39x+220    best
+116  turn 59  Blue  3@-8,-38x+218     excellent
+117  turn 59  Blue  3@-25,-39x+220    excellent
 118  turn 60  Red   1@-8,-35x+92      excellent
 119  turn 60  Red   3@-6,-35x+186     best
 120  turn 61  Blue  1@-27,-37x+108    excellent
 
 [by turn]
 turn  1  Blue  1:1,1>2:-2,3                       excellent
-turn  2  Red   1:0,2>2:-2,1 1:-1,2>2:2,-1         excellent
+turn  2  Red   1:0,2>2:-2,1 1:-1,2>2:2,-1         best
 turn  3  Blue  1:0,0>2:2,1 1:0,0>2:0,-1           excellent
 turn  4  Red   1:-1,1>2:-2,4 1:1,0>2:-4,4         best
 turn  5  Blue  1:0,1>2:2,0 2@-6,-5                good
@@ -187,8 +187,8 @@ turn 53  Blue  3@-20,-34x+228 3@-18,-36x+115      excellent
 turn 54  Red   3@-28,-34x+96 3@-28,-36x+194       best
 turn 55  Blue  3:-1,2>1:1,2 1@-17,-33x+226        excellent
 turn 56  Red   1@-15,-36x 1@-16,-35x+291          excellent
-turn 57  Blue  1@-9,-32x+222 1@-15,-42x+224       best
+turn 57  Blue  1@-9,-32x+222 1@-15,-42x+224       excellent
 turn 58  Red   1@-7,-39x+188 3@-28,-38x+190       excellent
-turn 59  Blue  3@-8,-38x+218 3@-25,-39x+220       best
+turn 59  Blue  3@-8,-38x+218 3@-25,-39x+220       excellent
 turn 60  Red   1@-8,-35x+92 3@-6,-35x+186         excellent
 turn 61  Blue  1@-27,-37x+108                     excellent

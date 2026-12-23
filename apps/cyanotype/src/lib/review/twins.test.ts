@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { sameNodes } from "@abstractclass/analysis/tree.ts";
-import { afterKey, blueprints, handAfter, shortNote, type MoveReview, type Position } from "./blueprints.ts";
+import { afterKey, blueprints, handAfter, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 
@@ -73,7 +73,7 @@ test("the engine's two candidates that give one hand are one move: one row, one 
   assert.equal(judgeBranchMove(blueprints, a, after, 0, move(PLAIN)), "best");
   assert.equal(judgeBranchMove(blueprints, a, after, 0, move(OTHER)), "excellent");
   // A turn of two, the first choice's line with the other edit first: Best, though the middle has no search yet
-  assert.equal(judgeTurn(blueprints, 0, [move(PLAIN), move("1@8,-1")], a, undefined, after, false, undefined, undefined,
+  assert.equal(judgeTurn(blueprints, 0, [move(PLAIN), move("1@8,-1")], AT_83, a, undefined, after, false, undefined, undefined,
                          undefined)?.label, "best");
   // The engine's analysis as it came, without the game's key, keeps them two
   assert.equal(rankOf(blueprints, raw, move(PLAIN)), 4);
@@ -104,4 +104,42 @@ test("the tree takes a move that gives the same hand as a move of the tree along
   const keyAt = (path: string[], name: string) => (path.length ? null : afterKey(move(name), AT_83));
   assert.deepEqual(sameNodes([PLAIN, "1@8,-1"], children, keyAt), [STAR, "1@8,-1"]);
   assert.deepEqual(sameNodes([OTHER], children, keyAt), [OTHER]);
+});
+
+const keyOf = (names: string[], before: Position = AT_83) => turnKey(names.map(move), before);
+
+test("two turns have one key (turnKey) where they give one position and one score, whatever their moves' names", () => {
+  const same = (a: string[], b: string[]) => { assert.ok(keyOf(a)); assert.equal(keyOf(a), keyOf(b), `${a} / ${b}`); };
+  const other = (a: string[], b: string[]) => assert.notEqual(keyOf(a), keyOf(b), `${a} / ${b}`);
+  // Two edits, with their targets exchanged: one hand, under other names and in the other order
+  same(["3:1,0>3:1,2", "3:1,1>3:2,0"], ["3:1,1>3:1,2", "3:1,0>3:2,0"]);
+  // An edit of one blueprint and a placement of another, in either order. The placement of the edited blueprint is not
+  // the same turn: it places the cells of its time.
+  same(["3:1,0>3:2,0", "1@8,-1"], ["1@8,-1", "3:1,0>3:2,0"]);
+  other([STAR, "1@8,-1"], ["1@8,-1", STAR]);
+  // A twin edit, then the same placement
+  same([STAR, "2@8,-1"], [PLAIN, "2@8,-1"]);
+  other([STAR, "2@8,-1"], [OTHER, "2@8,-1"]);
+  // One move is not a turn of two, and a move that the hand cannot make has no key
+  other([STAR], [STAR, "1@8,-1"]);
+  assert.equal(keyOf(["1:5,5>1:6,6"]), null);
+});
+
+test("two placements in the other order have one key only where no capture can change the score", () => {
+  const turn = ["1@8,-1", "2@20,20"], swapped = turn.toReversed();
+  assert.equal(keyOf(turn), keyOf(swapped)); // the opponent has no star on the board
+  const stars = { ...AT_83, stars: [3, 4] } as Position;
+  assert.ok(keyOf(turn, stars));
+  assert.notEqual(keyOf(turn, stars), keyOf(swapped, stars)); // a star placed first scores in the second's capture
+});
+
+test("one move from a turn's middle has the key of each move that gives its position", () => {
+  const middle = { ...AT_83, movesLeft: 1, stars: [3, 4] } as Position;
+  assert.ok(keyOf([STAR], middle));
+  assert.equal(keyOf([STAR], middle), keyOf([PLAIN], middle));
+  assert.notEqual(keyOf([STAR], middle), keyOf([OTHER], middle));
+  // Blueprints 1 and 3 alike: their placements on one hex are one move
+  const alike = { ...middle, blueprints: [[BLUE[0], BLUE[1], BLUE[0]], RED] } as unknown as Position;
+  assert.equal(keyOf(["1@8,-1"], alike), keyOf(["3@8,-1"], alike));
+  assert.notEqual(keyOf(["1@8,-1"], alike), keyOf(["1@9,-1"], alike));
 });

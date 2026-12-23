@@ -7,7 +7,7 @@
 import { LABEL_VISITS } from "./cache.ts";
 import type { Game, GameTypes, Player, PositionInfo } from "./game.ts";
 import { BAD_LABELS, type Label } from "./labels.ts";
-import { judgeTurn, valuesAfter, type AfterValues, type Analysis, type Review, type Unit } from "./model.ts";
+import { isSameTurn, judgeTurn, valuesAfter, type AfterValues, type Analysis, type Review, type Unit } from "./model.ts";
 
 /** The quality labels that make a turn a moment. */
 const MOMENT_LABELS: readonly (Label | null)[] = ["mistake", "blunder"];
@@ -51,18 +51,6 @@ export function momentsOf<G extends GameTypes>(R: Review<G>, unit: Unit, player:
  *  moves next, or the game is over). By edge, each edge is a whole try. */
 export const turnDone = (moment: { unit: Unit; player: Player }, after: PositionInfo): boolean =>
   moment.unit === "edge" || after.over || after.player !== moment.player;
-
-/** Whether two turns from the position `before` are the same turn: the same moves in their order, or one key (the
- *  game's `turnKey`, where null is not known and so not the same). In a game with no such rule, the same two moves in
- *  either order. */
-export function isSameTurn<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, a: G["move"][], b: G["move"][],
-                                                before: G["position"]): boolean {
-  const same = (x: G["move"][], y: G["move"][]) => x.length === y.length && x.every((m, k) => game.equal(m, y[k]));
-  if (same(a, b)) return true;
-  if (!game.turnKey) return same(a, b.toReversed());
-  const key = game.turnKey(a, before);
-  return key !== null && key === game.turnKey(b, before);
-}
 
 /** The first look at a try's search: after this many seconds, and at LABEL_VISITS or more. It only accepts. Nielsen's
  *  limit for keeping a person's attention on a task (design 35, item 4). */
@@ -118,7 +106,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
   if (isSameTurn(game, tried.moves, best, position)) return { kind: "best" };
   const values = valuesAfter(tried.after, result, "lead", LABEL_VISITS);
   // `ends` is true so that the label is never Great, whose searches a try does not have
-  const judged = judgeTurn(game, player, tried.moves, analysis, tried.middle, values ?? ANY_VALUES, true,
+  const judged = judgeTurn(game, player, tried.moves, position, analysis, tried.middle, values ?? ANY_VALUES, true,
                            undefined, undefined, undefined, "lead", LABEL_VISITS);
   if (judged?.label === "best") return { kind: "best" };
   if (!judged || !values) return null;

@@ -24,7 +24,7 @@ const best: Candidate<Move> = { edge: parseMove(X), visits: 300, blueWin: 0.5, l
 const data: ReviewData = {
   players: { blue: "Ann", red: "Ben" }, result: { blue: 30, red: 0 },
   moves: [played(0, A), played(1, B), played(1, C), played(0, D, did(3, 24)), played(0, F)],
-  positions: Array(6).fill({} as Position),
+  positions: Array(6).fill({ player: 0, blueprints: [[{}, {}, {}], [{}, {}, {}]], stars: [0, 0] } as unknown as Position),
   analysis: [at(0.5, 0), at(0.5, 0, [best]), at(0.7, 30), at(0.8, 40), at(0.85, 45)],
 };
 const R = review(blueprints, data);

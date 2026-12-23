@@ -156,6 +156,31 @@ export function afterKey(move: Move, before: Pick<Position, "player" | "blueprin
   return `move ${moveName(move)}`;
 }
 
+/** A turn from `before`, as a key: its moves in their order (design 33, item 9). Two turns with one key give one position
+ *  and one score. The key holds the mover's hand after the turn, and the hexes that its placements fill: what they
+ *  capture follows from those hexes. The score follows too, except for two placements that place a star while the
+ *  opponent has a star to lose: a capture scores the mover's stars on the board before the move, so the order can change
+ *  the score, and only the engine's rules know the captures. The key of such a turn keeps its placements in their order,
+ *  so the other order is not known to be the same turn. Null for a move that the hand cannot make. */
+export function turnKey(moves: Move[], before: Pick<Position, "player" | "blueprints" | "stars">): string | null {
+  let hand = before.blueprints[before.player];
+  const placed: [string, Kind][][] = [];
+  for (const m of moves) {
+    if (m.kind === "place") {
+      const cells = footprintOf(hand[m.blueprint - 1], [m.q, m.r]);
+      if (!cells.length) return null;
+      placed.push(cells.map(c => [hexKey(c.hex), c.kind]));
+    } else {
+      const after = handAfter(hand, m);
+      if (!after) return null;
+      hand = after as unknown as Hand;
+    }
+  }
+  const byOrder = before.stars[1 - before.player] > 0 && placed.flat().some(([, kind]) => kind === "star");
+  const board = byOrder ? placed.map(cellsKey).join(" then ") : cellsKey(placed.flat());
+  return `${moves.length} hand ${hand.map(b => cellsKey(Object.entries(b))).join(" | ")} place ${board}`;
+}
+
 /** Blueprints' game. A move's name is its one spelling (notation.ts), so two moves have one name exactly when
  *  sameMove holds. Two moves with different names can give one position (design 33, item 9): their `afterKey` is the
  *  same. The engine's score is in its own unit, 12 to one of Go's points (the engine repository's port, SCORE_SCALE).
@@ -174,6 +199,7 @@ export const blueprints: Game<Blueprints> = {
   turn: turnFromCount,
   scoreScale: 12,
   afterKey,
+  turnKey,
   enginePosition,
 };
 

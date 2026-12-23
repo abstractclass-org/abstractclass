@@ -5,9 +5,9 @@
 // effects are the page's.
 import { untrack } from "svelte";
 import type { Game, GameTypes, Player } from "@abstractclass/analysis/game.ts";
-import { isSameTurn, learnAfter, learnStart, lookProgress, momentOpen, momentsOf, OPEN, TRIED, turnDone, type LearnEvent,
+import { learnAfter, learnStart, lookProgress, momentOpen, momentsOf, OPEN, TRIED, turnDone, type LearnEvent,
          type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
-import type { Review, Unit } from "@abstractclass/analysis/model.ts";
+import { isSameTurn, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
 import type { ReviewGame } from "./ReviewView.svelte";
 
@@ -178,7 +178,7 @@ export class LearnMode<G extends GameTypes> {
   }
 
   /** Whether the first `n` moves of `path` give the game's position after `n` moves: they are the game's own, or a turn
-   *  of them is the same turn in another order (learn.ts, isSameTurn). */
+   *  of them is the same turn in another order (model.ts, isSameTurn). */
   #reaches(path: string[], n: number): boolean {
     if (path.length < n) return false;
     const { view, names, review } = this.#page, main = names(), shared = sharedLength(path, main);

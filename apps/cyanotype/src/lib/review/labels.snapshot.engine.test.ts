@@ -163,8 +163,9 @@ const counts = (R: Review<Blueprints>, unit: Unit) =>
     Record<Label, number>;
 
 /** What a stored review reaches of the rules that Hedge School's label snapshot reports too: the turns that play the
- *  engine's best turn in the other order (model.ts, sameTurn), and the twins (a candidate's `twinOf`: two moves that
- *  give one position, design 33, item 9). A stored review that stops reaching one shows in the snapshot's diff. */
+ *  engine's best turn in the other order, by the moves' names (the game's turnKey says which of them are the same turn),
+ *  and the twins (a candidate's `twinOf`: two moves that give one position, design 33, item 9). A stored review that
+ *  stops reaching one shows in the snapshot's diff. */
 function reaches(R: Review<Blueprints>) {
   const twins = (i: number) => R.data.analysis[i]?.candidates.filter(c => c.twinOf) ?? [];
   const twoMoves = R.turns.filter(t => t.label !== null && t.edges.length === 2);

@@ -424,8 +424,8 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   - Two turns are the same turn when they give the same position and the same score. Any other order is searched.
   - Two different moves can also give one position (design 33, "Decision", item 9), and they are then the same move.
     The shared code has this rule now: `nodesOf` for the tree, and the twins for the engine's turn.
-  - The shared code compares the other order by the moves' names alone (`sameTurn` in `packages/analysis/src/model.ts`).
-    abscls-8tl1.26 decides the rule for the review's labels. It comes before Cyanotype's mode in the build.
+  - The review's labels and this mode have one rule for the other order: Cyanotype's `turnKey`
+    ([design 33](33-cyanotype.md), "Decision", item 9). Where the site does not know the score, the turn is searched.
 - **The hints.** Cyanotype has no area map ([design 33](33-cyanotype.md), "No area map yet"), so both hints come from
   the engine's best turn:
   1. The kind of its first move, and its blueprint, in words: "The best turn starts with an edit that takes a cell from

@@ -8,11 +8,11 @@
 // shared types. They keep Hedge School's field names (`blueWin`, `edge`, `players.blue`): the browser's store and the
 // review files hold them. So in the shared code, "edge" means a move and "blue" the first player.
 //
-// A turn is a run of one player's moves, of one move or two. The review judges a turn of two as Enclosure's rules
-// make it: the same two moves in either order are the same turn, and the engine's best turn is its first choice and
-// the next move of that choice's line (model.ts, judgeTurn). A game of longer turns, or one where the order within a
-// turn matters, needs those rules changed first. `turnKey` is such a game's own rule for the same turn: the mode
-// "learning from mistakes" reads it (learn.ts), and the review's labels do not yet.
+// A turn is a run of one player's moves, of one move or two. The engine's best turn is its first choice and the next
+// move of that choice's line (model.ts, judgeTurn). The same two moves in either order are the same turn, as Enclosure's
+// rules make it. A game where the order within a turn matters gives its own rule, `turnKey`: the review's labels and
+// the mode "learning from mistakes" (learn.ts) read it (model.ts, isSameTurn). A game of longer turns needs those rules
+// changed first.
 import type { EngineView } from "@abstractclass/engine/protocol.ts";
 import type { GameResult } from "./result.ts";
 

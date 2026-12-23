@@ -196,7 +196,7 @@ test("a turn in the engine's order is its turn where its first edge gives the sa
     { edge: "ab", visits: 60, blueWin: 0.5, lead: 0, line: ["ab", "c"] }, { edge: "ab'", visits: 60, blueWin: 0.5, lead: 0, twinOf: "ab" },
     { edge: "d", visits: 40, blueWin: 0.3, lead: 0 }] }, words.position(wordFields(0)), ["ba"]);
   const after = { blueWin: 0.4, blueScore: 0, visits: 100 };
-  const label = (turn: string[]) => judgeTurn(keyed, 0, turn, start, undefined, after, false, undefined, undefined, undefined)?.label;
+  const label = (turn: string[]) => judgeTurn(keyed, 0, turn, words.position(wordFields(0)), start, undefined, after, false, undefined, undefined, undefined)?.label;
   // "ba" then "c" is the engine's turn. After the mirror image "ab'", the engine's next edge is the mirror image of
   // "c", so "ab'" then "c" is another turn: as for Enclosure's symmetric twins before the twins by position.
   assert.equal(label(["ba", "c"]), "best");
