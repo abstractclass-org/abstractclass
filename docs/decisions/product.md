@@ -15204,3 +15204,20 @@ ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken
 - **Checked,** with fakes only (no GPU ran): `packages/analysis/src/gpu.test.ts` drives a loss, a release, a backlog,
   a second loss, two more releases and a change of the setting, under Auto and On, and a lost GPU that then does not
   start. Each of these rules, broken on purpose, fails at least one test.
+
+### Cyanotype's tests hold the engine's network (2026-12-24)
+
+- **The gap** (abscls-8tl1.90 and abscls-8tl1.117): Hedge School's layout cases sweep the engine header while it says
+  "Loading the engine's network…". Cyanotype shows the same header in its own fonts, but its cases saw these words only
+  by chance, and it had no loading test.
+- **The layout sweep:** "layout of Cyanotype's review" and "layout of Cyanotype's Analysis board" now hold the
+  network's files (`tests/network-hold.ts`), and sweep every size while the header says the words. Then they let the
+  files go, and sweep again. They keep the checks that they had.
+- **The loading test** is a second case in `tests/network-loading.spec.ts`. The two sites have one header and one
+  helper, so the two cases stay together. The case also fails when the hold let a network's file pass.
+- **The board editor** needs no held sweep: it starts the rules module alone, loads no network and has no such header.
+- **Time,** on Windows with 2 threads: the review's case went from 1.8 to 2.7 minutes, the Analysis board's from 58 to
+  90 seconds. The loading test takes 3 seconds. The limit of a case is 10 minutes.
+- **Checked** with temporary faults. A loading line made 40rem wide under 500 pixels fails both layout cases, in the
+  held sweep only. With the words taken away, the loading test fails. With a hold that matches no file, all three
+  cases fail.

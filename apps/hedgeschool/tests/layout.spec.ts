@@ -915,12 +915,16 @@ test("layout of a practice game on Mistak", async ({ page }) => {
 // the browser's store (storeReview), and shows the stored result of its position with the engine off, as the review
 // does (board-stored-result.spec.ts). Each case checks that the page asked the engine for no search (expectNoSearch).
 // Besides the sweep, design 06's window sizes.
+// The engine header has two states (design 06, item 7), as in the case "layout of /openings", and Cyanotype draws it in
+// its own fonts. So each case sweeps every size while the network's files are held and the header says that the network
+// loads, then again once the network has loaded.
 // After the review, its Review tab with the game kept, as Hedge School's: "Continue your last review", and the list of
 // games (design 33, "The player's games").
 for (const [name, path] of [["review", ""], ["Analysis board", SPREAD_BOARD]] as const) {
   test(`layout of Cyanotype's ${name}`, async ({ page }) => {
     const skip = await noReview(page);
     test.skip(!!skip, skip);
+    const release = await holdNetworks(page);
     if (path) {
       await storeReview(page);
       await page.goto(new URL(path, CYANOTYPE).href);
@@ -928,9 +932,14 @@ for (const [name, path] of [["review", ""], ["Analysis board", SPREAD_BOARD]] as
       const candidates = page.locator("table").filter({ hasText: "Visits" }).first().locator("[data-name]");
       await expect(candidates.first()).toBeVisible({ timeout: 120_000 });
     } else await reviewStoredFile(page);
+    const line = await headerLine(page);
+    await expect(line).toContainText(NETWORK_WORDS);
+    const reports = [await sweep(page, `Cyanotype's ${name}, while the network loads`, headerSays(line, true))];
+    release();
+    await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
     await expectNoSearch(page);
     const found = await problemsAtSizes(page);
-    const reports = [await sweep(page, `Cyanotype's ${name}`), ...found];
+    reports.push(await sweep(page, `Cyanotype's ${name}`, headerSays(line, false)), ...found);
     if (!path) {
       await page.goto(new URL("/review", CYANOTYPE).href);
       await expect(page.getByText("Continue your last review")).toBeVisible({ timeout: 60_000 });
