@@ -1,8 +1,8 @@
 // Checks what stays of a kept tree (kept.ts) when the engine fails while its lines load (analysis.svelte.ts, addNodes):
 // the Analysis board's tree and a reviewed game's variations. Only the engine's own refusal (an EngineError) drops a
 // node. Any other failure says nothing of the line: the panel shows the engine's error, no later change writes a shorter
-// tree over the kept one, and a new load brings it back whole, with the moves that the player added meanwhile.
-// Run: npm test.
+// tree over the kept one, and a new load brings it back whole, with the moves that the player added meanwhile. So does a
+// change that the player makes while the lines still load: the store keeps the lines still to come. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -11,20 +11,23 @@ import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { BOARD_ID, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
-import { wordFields, wordRules, words } from "./testing/game.ts";
-import { STORES, dbDelete, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
+import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
-memoryDb();
+const db = memoryDb();
 
 const { GameAnalysis } = await import("./analysis.svelte.ts");
 
-/** A pool whose rules trap on each line of `traps` (a trap of the module: a plain error) and refuse each of `refuses`. */
-const poolOf = ({ traps = [], refuses = [] }: { traps?: string[]; refuses?: string[] } = {}) => ({
+/** A pool whose rules trap on each line of `traps` (a trap of the module: a plain error) and refuse each of `refuses`.
+ *  `reached` hears each line, and the rules wait for what it answers. */
+const poolOf = ({ traps = [], refuses = [], reached }:
+                { traps?: string[]; refuses?: string[]; reached?: (line: string) => Promise<void> | void } = {}) => ({
   halt() {}, cancel() {},
   rules: {
     describeGame: async (q: PositionQuery) => {
       const line = q.moves.join(" ");
+      await reached?.(line);
       if (traps.includes(line)) throw new Error("RuntimeError: unreachable");
       if (refuses.includes(line)) throw new EngineError({ id: "1", error: "illegal move", field: "moves" });
       return wordRules.describeGame(q);
@@ -254,4 +257,129 @@ test("a game deleted in another tab stays deleted: the variations held after the
   await game.addLine(["a", "z"]);
   await game.deleteFrom(["a", "x"]);
   assert.equal(await dbGet(STORES.branches, "g"), undefined);
+});
+
+/** Lines that load in this order: a x y, a x z, a k l, whose last move is evaluated. A review of the game a b c keeps
+ *  them, and a board whose main line is a. */
+const LINES: KeptNode[] = [["a x", 0], ["a x y", 0], ["a x z", 1], ["a k", 1], ["a k l", 0, 1]];
+const marks = (nodes: KeptNode[]) => nodes.map(n => n[0] + (n[2] ? "!" : "")).sort(); // "!": evaluated
+/** Opens the review or the board, and makes `change` while the rules answer on the second line. `seen`: the store's tree
+ *  at once after the change, then at the load's end. */
+async function changed(board: boolean, change: (g: InstanceType<typeof GameAnalysis<Words>>) => Promise<unknown>,
+                       { nodes = LINES, ...engine }: Engine & { nodes?: KeptNode[] } = {}) {
+  const id = board ? BOARD_ID : "g", main = ["a"], kept: KeptNode[] = board ? [["a", 0], ...nodes] : nodes;
+  await dbPut(STORES.games, "g", {});
+  await dbPut(STORES.branches, id, { version: 2, nodes: kept, ...(board ? { main } : {}) });
+  const open = async (e?: Engine) => {
+    const game = new GameAnalysis(words, poolOf(e), board ? [] : ["a", "b", "c"], id);
+    const loaded = game.start().then(() => (board ? game.loadBoard({ version: 2, nodes: kept, main }) : undefined));
+    return { game, loaded };
+  };
+  const inStore = async () => (await dbGet<KeptBoard>(STORES.branches, id))!;
+  let release = () => {}, second = () => {};
+  const held = new Promise<void>(resolve => (release = resolve)), reached = new Promise<void>(resolve => (second = resolve));
+  const { game, loaded } = await open({ ...engine, reached: line => { if (line === "a x z") { second(); return held; } } });
+  await reached;
+  await change(game);
+  const seen = [await inStore()];
+  release();
+  await loaded;
+  seen.push(await inStore());
+  const screen = marks(board ? game.keptBoard().nodes
+    : Object.entries(game.branches).map(([k, n]): KeptNode => (n.judged ? [k, 0, 1] : [k, 0])));
+  return { game, seen, screen, inStore };
+}
+
+for (const board of [false, true]) {
+  const more = board ? ["a"] : [], where = board ? "a board's" : "a review's";
+  test(`a change while ${where} kept lines load: the store holds at once every line that the screen will show`, async () => {
+    const all = marks(LINES);
+    const play = (g: InstanceType<typeof GameAnalysis<Words>>) => (board ? g.playLine(["a", "n"]) : g.addLine(["a", "n"]));
+    const changes: [string, Parameters<typeof changed>[1], string[]][] = [
+      ["a deletion", g => g.deleteFrom(["a", "x"]), ["a k", "a k l!"]], // with its line that is still to load
+      ["a move", play, [...all, "a n"]],
+      ["a move evaluated", g => g.judge(["a", "x", "y"]), [...all.filter(k => k !== "a x y"), "a x y!"]],
+      ["a move played and promoted", async g => { await play(g); await g.promote(["a", "n"]); }, [...all, "a n"]],
+      ["a move played and deleted", async g => { await play(g); await g.deleteFrom(["a", "n"]); }, all],
+      ["a line that is still to load", g => (board ? g.playLine(["a", "k", "l"]) : g.addLine(["a", "k", "l"])), all],
+      ["that line, deleted", async g => { await g.addLine(["a", "k", "l"]); await g.deleteFrom(["a", "k"]); },
+       ["a x", "a x y", "a x z"]],
+    ];
+    for (const [change, run, lines] of changes) {
+      const { seen, screen } = await changed(board, run), whole = [...more, ...lines].sort();
+      assert.deepEqual([...seen.map(k => marks(k.nodes)), screen], [whole, whole, whole], change);
+      if (board) assert.deepEqual(seen.map(k => k.main), [["a"], ["a"]], change);
+    }
+  });
+}
+
+test("the order of the variations stays through a change during the load, and a new move comes after them", async () => {
+  const { game, seen } = await changed(false, g => g.addLine(["a", "n"]));
+  assert.deepEqual(seen[0].nodes.toSorted(), [...LINES, ["a n", 2]].toSorted());
+  assert.deepEqual(seen[0].nodes.toSorted(), seen[1].nodes.toSorted());
+  assert.equal(game.branches["a n"].order, 2);
+  const promoted = await changed(false, async g => { await g.addLine(["a", "n"]); await g.promote(["a", "n"]); });
+  assert.deepEqual([promoted.game.branches["a n"].order, promoted.seen[0].nodes.find(n => n[0] === "a n")], [-1, ["a n", -1]]);
+});
+
+test("an engine that fails after a change during the load: the change stays in the store, and the rest of the tree", async () => {
+  const traps = ["a k l"], all = marks(LINES);
+  const deleted = await changed(false, g => g.deleteFrom(["a", "x"]), { traps });
+  assert.notEqual(deleted.game.engineError, "");
+  await deleted.game.addLine(["a", "n"]);
+  assert.deepEqual(marks((await deleted.inStore()).nodes), ["a k", "a k l!", "a n"]);
+  const judged = await changed(false, g => g.judge(["a", "x", "y"]), { traps });
+  await judged.game.addLine(["a", "n"]);
+  assert.deepEqual(marks((await judged.inStore()).nodes), [...all.filter(k => k !== "a x y"), "a x y!", "a n"].sort());
+  // The player's own move is no kept line: its deletion reaches the store after the failure too
+  const played = await changed(false, g => g.addLine(["a", "n"]), { traps });
+  await played.game.deleteFrom(["a", "n"]);
+  assert.deepEqual(marks((await played.inStore()).nodes), all);
+});
+
+test("a deletion after the engine's failure, while later lines load, stands on the screen and leaves the store", async () => {
+  const { screen, seen } = await changed(false, g => g.deleteFrom(["a", "x"]), { nodes: [["a t", 0], ...LINES], traps: ["a t"] });
+  assert.deepEqual(screen, ["a k", "a k l!"]);
+  assert.deepEqual(seen.map(k => marks(k.nodes)), [marks([["a t", 0], ...LINES]), marks([["a t", 0], ...LINES])]);
+});
+
+test("a move played as soon as the review shows is kept beside the kept lines", async () => {
+  await dbPut(STORES.games, "g", {});
+  await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
+  let release = () => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  const pool = poolOf({ reached: line => (line === "a x y" ? held : undefined) }); // the first line
+  const game = new GameAnalysis(words, pool, ["a", "b", "c"], "g"), started = game.start();
+  while (!game.rulesReady) await new Promise(resolve => setImmediate(resolve));
+  await game.addLine(["a", "n"]);
+  assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
+  release();
+  await started;
+  assert.equal(game.branches["a n"].order, 2); // after the kept ones
+  assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
+});
+
+test("a load alone writes nothing over another tab's moves; a change writes this tab's tree, as after the load", async () => {
+  const other = async () => { await dbPut(STORES.branches, "g", { version: 2, nodes: [...LINES, ["a o", 2]] }); };
+  assert.deepEqual(marks((await changed(false, other)).seen[1].nodes), [...marks(LINES), "a o"].sort());
+  const { seen } = await changed(false, async g => { await other(); await g.addLine(["a", "n"]); });
+  assert.deepEqual(marks(seen[1].nodes), [...marks(LINES), "a n"].sort());
+});
+
+test("a store that is full refuses a change during the load: the tab holds the whole tree, and the store its older one", async () => {
+  const { seen } = await changed(false, async g => {
+    db.full(true);
+    await g.deleteFrom(["a", "x"]);
+    db.full(false);
+  });
+  for (const kept of seen) assert.deepEqual(marks(kept.nodes), ["a k", "a k l!"]); // as this tab reads it
+  assert.equal(tabOnly(STORES.branches, "g"), null); // the store has an older value, which it kept
+});
+
+test("variations kept as lines, version 1, load in their order", async () => {
+  await dbPut(STORES.games, "g", {});
+  await dbPut(STORES.branches, "g", { version: 1, lines: [["a", "x", "y"], ["a", "z"], ["a", "x", "w"]] } satisfies KeptBranches);
+  const { branches } = await openReview();
+  const order = (keys: string[]) => keys.toSorted((a, b) => branches[a].order - branches[b].order);
+  assert.deepEqual([order(["a z", "a x"]), order(["a x w", "a x y"])], [["a x", "a z"], ["a x y", "a x w"]]);
 });

@@ -36,7 +36,7 @@ import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, 
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { ordersOf, settled, type SettledOrder } from "./orders.ts";
-import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
+import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes, sharedLength } from "./tree.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
@@ -240,10 +240,12 @@ export class GameAnalysis<G extends GameTypes> {
   private pool: EnginePool;
   // The pool still has the old network: from dropAnalysis until usePool gives the next pool, or keepPool keeps this one
   private stalePool = false;
-  // The kept tree as the store had it, once the engine failed to read a line of it (addNodes): its nodes, and a board's
-  // main line. What the analysis keeps is then this tree with the player's new nodes (nodesToKeep), so that no change
-  // writes a shorter tree over it, and a new load of the page brings it back whole.
-  private heldTree: { nodes: KeptNode[]; main: string[] } | null = null;
+  // The kept tree as the store had it, while its lines load, and from then on where the engine failed to read one
+  // (`failed`): its nodes, and a board's main line (addNodes). What the analysis keeps is then this tree with the
+  // player's changes (nodesToKeep), so that no change writes a shorter tree over it, and a new load of the page brings
+  // it back whole.
+  private heldTree: { nodes: KeptNode[]; main: string[]; failed: boolean } | null = null;
+  private toLoad = new Set<string>(); // the kept nodes, while they load, but for those that the player deletes meanwhile
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
   private nextOrder = 0;
@@ -412,12 +414,14 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Describes every position (the rules, no network), and adds the game's variations kept from an earlier visit. */
   async start() {
-    const kept = this.board ? null : dbGet<KeptBranches>(STORES.branches, this.id); // read while the rules answer
+    const read = this.board ? null : dbGet<KeptBranches>(STORES.branches, this.id); // while the rules answer
+    let kept: KeptBranches | null = null;
     try {
       const described = (await this.pool.rules.describeGame<G["fields"]>(this.query([], this.moves))).reply.positions;
       const positions = described.map(d => this.positionOf(d));
       const played = this.moves.map((m, i) => this.game.played(m, described[i], described[i + 1]));
       const orders = await ordersOf(this.game, played, positions, (at, turn) => this.endOf(this.moves.slice(0, at), turn));
+      kept = (await read) ?? null; // before the game shows: a move of the player's then finds the kept lines held (addNodes)
       this.played = played;
       this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -428,7 +432,7 @@ export class GameAnalysis<G extends GameTypes> {
       this.refused = e instanceof EngineError;
       return;
     }
-    if (kept) await this.addNodes(branchNodes((await kept) ?? null)); // the board's come from its page (loadBoard)
+    if (!this.board) await this.addNodes(branchNodes(kept)); // the board's come from its page (loadBoard)
   }
 
   /** The variations as the screen shows them: the player's own (branches), and the positions of a try with no verdict yet
@@ -781,7 +785,9 @@ export class GameAnalysis<G extends GameTypes> {
     for (let j = 1; j < added.length; j++) {
       const key = pathKey(path.slice(0, k + j));
       if (key in next || key in this.branches) continue; // added meanwhile
-      next[key] = { position: added[j], order: this.nextOrder++, move: moves[j - 1] };
+      const was = this.heldTree?.nodes.find(n => n[0] === key); // a kept node takes its order and its mark
+      next[key] = { position: added[j], order: was?.[1] ?? this.nextOrder++, move: moves[j - 1],
+                    ...(was?.[2] ? { judged: true } : {}) };
     }
     if (wanted) this.tryNodes = next; else this.branches = next;
     // The rules' answers go into the tree's own positions, also into one that another call added meanwhile
@@ -872,6 +878,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (this.board) { // the main line too: it ends before the move, or goes on along the next line from there
       const all = this.treeNodes();
       if (!(key in all)) return;
+      this.dropHeld(key);
       const kept = Object.fromEntries(Object.entries(all).filter(([k]) => k !== key && !k.startsWith(`${key} `)));
       this.reindex(kept, mainIndex(path, this.mainNames) !== null ? path.slice(0, -1) : this.mainNames);
       this.dropFailuresFrom(key);
@@ -879,9 +886,20 @@ export class GameAnalysis<G extends GameTypes> {
       return;
     }
     if (!(key in this.branches)) return;
+    this.dropHeld(key);
     this.branches = Object.fromEntries(Object.entries(this.branches).filter(([k]) => k !== key && !k.startsWith(`${key} `)));
     this.dropFailuresFrom(key);
     await this.keepBranches();
+  }
+
+  /** Takes a deleted node and what follows it out of the kept tree that still loads. After a failure of the engine, the
+   *  deletion is the screen's alone (heldTree). */
+  private dropHeld(key: string) {
+    const stays = (k: string) => k !== key && !k.startsWith(`${key} `), held = this.heldTree;
+    for (const k of this.toLoad) if (!stays(k)) this.toLoad.delete(k);
+    if (!held || held.failed) return;
+    held.nodes = held.nodes.filter(n => stays(n[0]));
+    held.main = held.main.slice(0, prefixKeys(held.main).slice(1).filter(stays).length);
   }
 
   /** Promotes a variation one step (Lichess's "Promote variation", ui/lib/src/tree promoteAt): the nearest variation node on
@@ -922,35 +940,44 @@ export class GameAnalysis<G extends GameTypes> {
     await dbPut(STORES.branches, this.id, { version: 2, nodes: this.nodesToKeep(this.branches) } satisfies KeptBranches);
   }
 
-  /** The nodes of `tree` as the browser keeps them. Where the engine failed to read the kept tree (heldTree), that tree
-   *  as it was, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones (mergeBranches). */
+  /** The nodes of `tree` as the browser keeps them. While the kept tree loads (heldTree), its nodes that are still to come
+   *  too. Where the engine failed to read it, that tree as it was, then the nodes of `tree` that it lacks, as an import
+   *  adds variations to the kept ones (mergeBranches). */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
     const nodes = Object.entries(tree).map(([k, n]) => keptNode(k, n.order, n.judged));
-    return this.heldTree ? branchNodes(mergeBranches({ version: 2, nodes: this.heldTree.nodes }, { version: 2, nodes })) : nodes;
+    const held = this.heldTree;
+    if (!held) return nodes;
+    if (!held.failed) return [...nodes, ...held.nodes.filter(([k]) => !(k in tree))];
+    return branchNodes(mergeBranches({ version: 2, nodes: held.nodes }, { version: 2, nodes }));
   }
 
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
    *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
    *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
-   *  and the kept tree stays as it was (heldTree). A node that the player deletes meanwhile stays deleted, with the lines
-   *  through it that are still to load. */
-  private async addNodes(nodes: KeptNode[], main: string[] = []) {
+   *  and the kept tree stays as it was (heldTree). The player can change the tree meanwhile: what the browser keeps then
+   *  has the nodes still to come (nodesToKeep), and a node that the player deletes stays deleted, with the lines through
+   *  it. So the load itself writes nothing. */
+  private async addNodes(kept: KeptNode[], main: string[] = []) {
+    // Version 1 kept a line's end alone: each node before it takes the order of its first line
+    const nodes = [...kept], toLoad = this.toLoad = new Set(kept.map(n => n[0]));
+    for (const [key, order] of kept) {
+      const line = key.split(" "), own = prefixKeys(line).slice(sharedLength(line, this.mainNames) + 1);
+      for (const k of own) if (!toLoad.has(k)) { toLoad.add(k); nodes.push([k, order]); }
+    }
+    const keys = [...toLoad], held = this.heldTree = { nodes, main, failed: false as boolean };
+    this.nextOrder = Math.max(-1, ...nodes.map(n => n[1])) + 1; // a move of the player's comes after them
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
-    // the nodes before it are added one at a time, and the rest of the line is dropped. Then each node takes its order.
-    const keys = nodes.map(n => n[0]);
-    const loaded = new Set<string>();
+    // the nodes before it are added one at a time, and the rest of the line is dropped.
     /** Whether the rules refuse nothing of the line `key`, which is then in the tree, or deleted. */
     const taken = async (key: string) => {
-      const line = key.split(" "), along = prefixKeys(line).slice(1);
-      if (along.some((k, i) => loaded.has(k) && !this.known(line.slice(0, i + 1)))) return true; // deleted since it loaded
+      if (!toLoad.has(key)) return true;
       try {
-        await this.addLine(line, false);
+        await this.addLine(key.split(" "), false);
+        return true;
       } catch (e) {
         if (e instanceof EngineFailed) throw e;
         return false;
       }
-      for (const k of along) loaded.add(k);
-      return true;
     };
     for (const leaf of keys.filter(k => !keys.some(o => o.startsWith(`${k} `)))) {
       try {
@@ -958,13 +985,15 @@ export class GameAnalysis<G extends GameTypes> {
         for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length)) if (!(await taken(k))) break;
       } catch (e) {
         this.error = errorText(e);
-        this.heldTree = { nodes, main };
+        if (held.failed) continue;
+        const now = this.treeNodes(); // with the changes that the player made before the failure
+        held.nodes = held.nodes.map(n => (now[n[0]] ? keptNode(n[0], now[n[0]].order, now[n[0]].judged) : n));
+        held.failed = true;
       }
     }
-    const next = { ...this.branches };
-    for (const [key, order, judged] of nodes) if (next[key]) next[key] = { ...next[key], order, ...(judged ? { judged: true } : {}) };
-    this.branches = next;
-    this.nextOrder = Math.max(0, ...Object.values(next).map(n => n.order + 1));
+    toLoad.clear();
+    if (!held.failed) this.heldTree = null;
+    this.nextOrder = Math.max(0, ...Object.values(this.branches).map(n => n.order + 1));
   }
 
   /** Board: the tree kept in the browser, or brought by a link or a record (design 21): its nodes, then its main line.
@@ -973,12 +1002,12 @@ export class GameAnalysis<G extends GameTypes> {
   async loadBoard(kept: KeptBoard) {
     this.boardNetwork = kept.network;
     await this.addNodes(kept.nodes, kept.main);
-    const main: string[] = [];
+    const nodes = this.treeNodes(), main: string[] = [];
     for (const m of kept.main) {
-      if (!([...main, m].join(" ") in this.branches)) break;
+      if (!([...main, m].join(" ") in nodes)) break;
       main.push(m);
     }
-    this.reindex(this.treeNodes(), main);
+    this.reindex(nodes, main);
   }
 
   /** Board: the tree as the browser keeps it: every node, the main line's too, the main line, and the board's own
