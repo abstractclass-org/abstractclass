@@ -12,7 +12,7 @@
   import SiteFooter from "#lib/SiteFooter.svelte";
   import {
     AFTER_ONE, AFTER_THE_GAME, ANNOTATED, BLACK_FIRST, EMPTY, ENGINE_NOTE, FIRST_PAIR, GAME_ENDS, INNER_VARIATION,
-    MOVES, RECORD, STACK, TWO_FLATS, VARIATION, WORDS,
+    MOVES, NOTE, RECORD, STACK, TWO_FLATS, VARIATION, WORDS,
   } from "#lib/game/notationExamples.ts";
 
   const PTN = "https://ustak.org/portable-tak-notation/";
@@ -75,7 +75,7 @@
     <li><code>!!</code>, <code>!</code>, <code>!?</code>, <code>?!</code>, <code>?</code> and <code>??</code>: a
       judgement of the move, from brilliant to a blunder. The review marks its quality labels with them: Great
       <code>!</code>, Inaccuracy <code>?!</code>, Mistake <code>?</code> and Blunder <code>??</code>. Best, Excellent
-      and Good have no mark.</li>
+      and Good have no mark. On a move that flattens a wall, the mark comes after the <code>*</code>.</li>
   </ul>
 
   <h2>A game record</h2>
@@ -104,10 +104,11 @@
     1 on 6 × 6.</p>
 
   <h3>The annotated record</h3>
-  <p>The Export menu gives a game as an annotated record: the game with the review's notes and your variations, in the
-    form that PTN Ninja reads. This example is written by hand, and its numbers show the form only:</p>
+  <p>The Export menu gives a game as an annotated record. It holds the game, the review's notes and your variations, in
+    the form that PTN Ninja reads. This example is not a real game. Its judgement and its numbers show the form
+    only:</p>
   <pre>{ANNOTATED}</pre>
-  <p>An annotated record has no clocks, because {SITE_NAME} reads none from a PTN record.</p>
+  <p>An annotated record gives no clock times for the moves, because {SITE_NAME} reads none from a PTN record.</p>
 
   <h3>Comments and variations</h3>
   <p>A comment can also come before the first move, after the tags, as a note on the whole game. A comment that starts
@@ -122,25 +123,31 @@
     <li><code>{INNER_VARIATION}</code> leaves another variation: it starts at Black's move 4 in
       <code>{VARIATION}</code>.</li>
     <li><code>{BLACK_FIRST}</code> starts a variation with Black's move. The <code>--</code> stands for White's move of
-      that number, which the variation does not change.</li>
+      that number, which the variation does not change. A game that starts with Black's move, from a <code>TPS</code>
+      tag, starts in the same way.</li>
   </ul>
-  <p>A line that you add after the game's last move is a note at that move: <code>{AFTER_THE_GAME}</code>.</p>
+  <p>A line that you add after the game's last move is a note at that move: <code>{AFTER_THE_GAME}</code>. The
+    variations of that line are in parentheses in the note.</p>
 
   <h3>The engine's note</h3>
   <p>The engine's view after a move is also a comment, in PTN Ninja's form:</p>
   <pre>{ENGINE_NOTE}</pre>
   <ul>
-    <li><code>name:"Takumi"</code>: the engine's name.</li>
-    <li><code>-0.200</code>: White's advantage, from -1 to 1. It is White's chance to win less White's chance to lose,
-      after a move of either player. Below 0, Black is ahead.</li>
-    <li><code>512 visits</code>: the visits, which count how much the engine searched the position.</li>
-    <li><code>pv&gt; c4 e3</code>: the engine's line, the moves that it expects next.</li>
+    <li><code>{NOTE.name}</code>: the name of the engine's network.</li>
+    <li><code>{NOTE.value}</code>: White's advantage, from -1 to 1. It is White's chance to win less White's chance to
+      lose, after a move of either player. It has its sign: <code>-</code> when Black is ahead,
+      else <code>+</code>.</li>
+    <li><code>{NOTE.visits}</code>: the visits, which count how much the engine searched the position.</li>
+    <li><code>{NOTE.line}</code>: the engine's line, the moves that it expects next.</li>
   </ul>
+  <p>A move has no such note when the engine has no result for it, or when the rules ended the game there.</p>
 
   <h3>Open in PTN Ninja</h3>
-  <p>This link on a review holds the same annotated record. In a very long game, the link leaves out the engine's notes.
-    When you open it at a position after the game's last move, its main line goes on to that position. The record in the
-    link then has the note <code>{GAME_ENDS}</code> at the game's last move, and no result.</p>
+  <p>A review has a link that opens the same annotated record in PTN Ninja, which calls a variation a branch. When the
+    link is too long, as for a very long game, it leaves out the engine's notes.</p>
+  <p>The link opens the position on your screen. For a position after the game's last move, the main line in the link
+    goes on to that position. The record then has the note <code>{GAME_ENDS}</code> at the game's last move, and no
+    result.</p>
 
   <h3>The result</h3>
   <table>

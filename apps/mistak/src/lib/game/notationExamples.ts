@@ -27,7 +27,10 @@ ${FIRST_PAIR}
 
 /** The parts of the annotated record that the page explains one by one. */
 export const WORDS = "{*Blunder. c4 was best.}";
-export const ENGINE_NOTE = `{name:"Takumi" -0.200 512 visits pv> c4 e3}`;
+/** The engine's note by its parts. Its line starts with another move than the one that WORDS names: WORDS is about
+ *  White's move, and the line starts with Black's answer. */
+export const NOTE = { name: 'name:"Takumi"', value: "-0.200", visits: "512 visits", line: "pv> e3 c2" };
+export const ENGINE_NOTE = `{${NOTE.name} ${NOTE.value} ${NOTE.visits} ${NOTE.line}}`;
 export const VARIATION = "{3w1}";
 export const INNER_VARIATION = "{3w1/4b1}";
 export const BLACK_FIRST = "3. -- e3";
