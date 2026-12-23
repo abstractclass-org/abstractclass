@@ -68,3 +68,22 @@ test("a link that a player holds already opens as before", () => {
   assert.equal(packedOf('[Player1 "Ann"]\n[Size "6"]\n[Result "R-0"]\n\n1. a1 f6\n2. Cc3 R-0'), WON);
   assert.equal(packedOf('[Player1 "Ann"]\n[Size "6"]\n\n1. a1 f6\n2. Cc3 *'), OPEN);
 });
+
+// A link of today's form whose Result tag is PGN's `?`, with no result after the moves.
+const UNKNOWN = "AQEjq82J70VnAEABxQbGF5ZXIxCUFubgpTaXplCTYKUmVzdWx0CT8gAWyUA";
+test("a Result tag that is no result opens as a game with no result, and the tag stays", () => {
+  const back = (tag: string, end: string) => {
+    const { moves, result, tags } = received(packedOf(`[Player1 "Ann"]\n[Size "6"]\n[Result "${tag}"]\n\n1. a1 f6\n2. Cc3 ${end}`));
+    assert.deepEqual(moves, ["a1", "f6", "Cc3"], `${tag}, then ${end}`);
+    return [result, tags.Result];
+  };
+  for (const tag of ["?", "", "-"]) {
+    assert.deepEqual(back(tag, ""), ["*", tag], `${tag} alone`);
+    assert.deepEqual(back(tag, "*"), ["*", tag], `${tag}, with * after the moves`);
+    assert.deepEqual(back(tag, "R-0"), ["R-0", "R-0"], `${tag}, with a result after the moves`);
+  }
+  // PTN's `1-0` is a result, which Tak's reader knows, so it goes after the moves.
+  assert.deepEqual(back("1-0", ""), ["1-0", "1-0"]);
+  const held = received(UNKNOWN);
+  assert.deepEqual([held.moves, held.result, held.tags.Result, held.tags.Player1], [["a1", "f6", "Cc3"], "*", "?", "Ann"]);
+});

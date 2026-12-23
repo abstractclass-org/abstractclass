@@ -12,7 +12,7 @@ import * as shared from "@abstractclass/analysis/share.ts";
 import type { BitReader, BitWriter, MoveCode, ReviewRun, SharedReview } from "@abstractclass/analysis/share.ts";
 import type { KeptNode } from "@abstractclass/analysis/kept.ts";
 import { readMove } from "./notation.ts";
-import { writeRecord, type GameRecord } from "./record.ts";
+import { readResult, writeRecord, type GameRecord } from "./record.ts";
 export type { ReviewRun, SharedReview } from "@abstractclass/analysis/share.ts";
 
 const FLAT = 0, WALL = 1, CAP = 2, STACK = 3;
@@ -67,6 +67,10 @@ export const reviewLink = (origin: string, record: GameRecord, branches: KeptNod
   shared.reviewLink(origin, run, record, branches, TAK_CODE);
 
 /** The game's record from a shared review: its tags (with its start and its komi), then its moves. The link has no
- *  flattening marks: the import marks them from the engine's check, as for any record. */
-export const sharedRecord = (s: SharedReview): string =>
-  writeRecord({ tags: s.tags, moves: s.moves, marked: s.moves.map(() => false), result: s.tags.Result ?? null });
+ *  flattening marks: the import marks them from the engine's check, as for any record. The result after the moves is the
+ *  `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and the game has
+ *  no result. */
+export function sharedRecord(s: SharedReview): string {
+  const tag = s.tags.Result ?? "*", result = readResult(tag.trim()) ?? "*";
+  return writeRecord({ tags: s.tags, moves: s.moves, marked: s.moves.map(() => false), result }, tag);
+}

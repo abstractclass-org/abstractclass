@@ -85,7 +85,7 @@ function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: str
 }
 
 /** A result in its one spelling, or null. playtak writes `0-0` for a game with no result. */
-function readResult(word: string): string | null {
+export function readResult(word: string): string | null {
   const result = word.toUpperCase();
   if (result === "*" || result === "0-0") return "*";
   if (result === "1/2" || result === "1/2-1/2") return "1/2-1/2";
@@ -191,11 +191,13 @@ export function writeTags(tags: Record<string, string>, result: string | null): 
   return names.map(name => `[${name} "${all[name].replaceAll('"', "''")}"]`).join("\n");
 }
 
-/** Writes a game record: its tags (writeTags), then a line for each number, with the result after the last move. */
-export function writeRecord({ tags, moves, marked, result }: Pick<GameRecord, "tags" | "moves" | "marked" | "result">): string {
+/** Writes a game record: its tags (writeTags), then a line for each number, with the result after the last move.
+ *  `resultTag` is the `Result` tag's value: the result, if not given. */
+export function writeRecord({ tags, moves, marked, result }: Pick<GameRecord, "tags" | "moves" | "marked" | "result">,
+                            resultTag = result): string {
   const lines = turnsOf({ tags, moves, marked }).map(({ number, white, black }) =>
     `${number}. ${white ?? "--"}${black === null ? "" : ` ${black}`}`);
-  return `${writeTags(tags, result)}\n\n${lines.join("\n")} ${result ?? "*"}\n`;
+  return `${writeTags(tags, resultTag)}\n\n${lines.join("\n")} ${result ?? "*"}\n`;
 }
 
 /** The players' names from the record's tags, `Player1` White's and `Player2` Black's, or the player's colour where a
