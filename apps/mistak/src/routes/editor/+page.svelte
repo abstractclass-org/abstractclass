@@ -22,8 +22,8 @@
   import PositionCheckStatus from "@abstractclass/review/PositionCheckStatus.svelte";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { boardPosition, PLAYER_NAMES } from "#lib/board/position.ts";
-  import { outcomeWords, squareOf } from "#lib/board/described.ts";
-  import { stackLine } from "#lib/board/squares.ts";
+  import { outcomeWords } from "#lib/board/described.ts";
+  import { squareOf, stackLine } from "#lib/board/squares.ts";
   import { writePosition, type Position, type StoneKind } from "#lib/game/tps.ts";
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
   import { editablePosition, emptyPosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "#lib/editor/position.ts";

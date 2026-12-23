@@ -7,6 +7,9 @@ import { ownerOf, PLAYER_NAMES } from "./position.ts";
 export const fileName = (file: number): string => String.fromCharCode(97 + file);
 export const squareName = (size: number, square: number): string =>
   `${fileName(square % size)}${Math.floor(square / size) + 1}`;
+/** A square's index from its name in PTN ("c3"): the files from a, the ranks from 1. */
+export const squareOf = (size: number, name: string): number =>
+  (Number(name.slice(1)) - 1) * size + name.charCodeAt(0) - 97;
 
 /** The square at a column and a row of the screen, from its top left. `turned`: seen from Black's side, half a turn. */
 export const squareAt = (size: number, column: number, row: number, turned: boolean): number =>

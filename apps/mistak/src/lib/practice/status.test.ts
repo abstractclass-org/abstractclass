@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { choosePiece, clickSquare, IDLE, legalOf, type InputRules, type InputState } from "../board/input.ts";
 import { positionOf } from "../board/position.ts";
-import { squareOf } from "../board/described.ts";
+import { squareOf } from "../board/squares.ts";
 import { turnStatus } from "./status.ts";
 
 // White's stack of 3 at c3, Black's wall at b3 and Black's flat at d4, with White to move: a part of the legal moves.

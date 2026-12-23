@@ -20,9 +20,8 @@
 // every legal move (input.engine.test.ts).
 // Pure functions, for the board's input (takInput.svelte.ts) and its tests.
 import type { Stone, StoneKind } from "../game/tps.ts";
-import { squareOf } from "./described.ts";
 import { ownerOf, PLAYER_NAMES, type BoardPosition, type Player } from "./position.ts";
-import { squareName } from "./squares.ts";
+import { squareName, squareOf } from "./squares.ts";
 
 /** The position's rules for the player's own moves: the position, and every legal move as a string (the engine's
  *  describe). `final`: a move made is final, as in Practice, so a click does not change the piece just placed. */

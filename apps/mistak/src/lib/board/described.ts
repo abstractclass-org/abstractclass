@@ -5,6 +5,7 @@
 import type { CheckReason, PositionCheck, PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { Stone, StoneKind } from "../game/tps.ts";
 import type { BoardPosition, Player } from "./position.ts";
+import { squareOf } from "./squares.ts";
 
 export type Colour = "white" | "black";
 /** A query of Takumi's module: the shared one (a TPS in `position`, and the moves), or the standard start of `size`
@@ -39,10 +40,6 @@ export interface DescribeReply extends TakPosition { check?: PositionCheck<TakRe
 export interface GamePosition extends TakPosition { move: string | null; flattened: boolean | null }
 
 export const PLAYER_OF: Record<Colour, Player> = { white: 0, black: 1 };
-
-/** A square's index from its name in PTN ("c3"): the files from a, the ranks from 1. */
-export const squareOf = (size: number, name: string): number =>
-  (Number(name.slice(1)) - 1) * size + name.charCodeAt(0) - 97;
 
 /** The board's position of the engine's fields. */
 export function boardOf(p: TakPosition): BoardPosition {
