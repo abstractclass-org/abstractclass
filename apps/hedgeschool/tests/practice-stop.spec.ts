@@ -24,6 +24,7 @@ import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } 
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
+import { practiceBot } from "./practice-bot.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY,
@@ -76,18 +77,6 @@ const FAULTS = [
   { fault: "the worker refuses its start: the practice library does not load",
     route: (page: Page, library: string) => page.route(library, r => r.fulfill({ status: 404, body: "" })) },
 ];
-
-/** The practice library's address and the first network in the site's manifest. The case skips when the site has no
- *  practice bot. */
-async function practiceBot(page: Page, base: string): Promise<{ library: string; network: string }> {
-  const manifest = await page.request.get(new URL("/engine/manifest.json", base).href).then(r => r.json()).catch(() => null);
-  const artifacts = (manifest?.artifacts ?? []) as { kind: string; url: string; id: string }[];
-  const library = artifacts.find(a => a.kind === "practice-library"), model = artifacts.find(a => a.kind === "model");
-  const why = "the preview has no practice bot: run `npm run engine` in the site's folder before its build";
-  if ((!library || !model) && process.env.CI) throw new Error(why);
-  test.skip(!library || !model, why);
-  return { library: new URL(library!.url, base).href, network: model!.id };
-}
 
 /** A page of the site whose consent banner does not cover it: the visitor's Decline of the practice games' link,
  *  Cyanotype's, Hedge School's and Mistak's, before any page loads. Its uncaught errors go into `errors`. */
