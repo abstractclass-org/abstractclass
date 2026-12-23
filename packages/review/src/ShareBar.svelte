@@ -25,7 +25,7 @@
     title: string; // what the bar shows: its tooltip, and the gauge's name
     note?: string; // the numbers in words, after the title (the three chances). A gauge with one has a tooltip
   }
-  let { share, draw, upright = false, labels = null, short = null, empty = "", emptyShort = "not analyzed", sub = null, title,
+  let { share, draw, upright = false, labels = null, short = null, empty = "", emptyShort = "", sub = null, title,
         note }: Props = $props();
 
   const GAUGE_TEXT_PX = 40; // the length of a side's part of the gauge that has room for its text, written up
@@ -69,7 +69,7 @@
   // The text of a bar with no share yet: `empty` where it fits, else `emptyShort`, else none. Where `empty` has no room,
   // the bar's name and tooltip give it (`unseen`).
   let emptyRoom = $state<Box>(), emptyText = $state<Box[]>([]);
-  const emptyTexts = $derived(empty ? [empty, emptyShort] : []);
+  const emptyTexts = $derived([empty, emptyShort].filter(Boolean));
   const emptyShown = $derived(emptyTexts.findIndex((_, k) => fits([emptyText[k]], emptyRoom))); // its place, or -1
   const unseen = $derived(none && empty && emptyShown !== 0 ? `${title} · ${empty}` : undefined);
 </script>

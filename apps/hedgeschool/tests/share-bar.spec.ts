@@ -193,9 +193,6 @@ test("Mistak's bar with no share yet: its text fits, or a shorter one shows and 
   // At the narrowest one the long text has room in Segoe UI and not in DejaVu Sans: the bar's tooltip and its name have it
   expect(shownAt.get(WIDTHS[0])!.empty, "the text at 320 px").toEqual(LINUX_FONT ? SHORT : LONG);
   await page.setViewportSize({ width: WIDTHS[0], height: 860 });
-  if (!LINUX_FONT) await expect(winBar(page)).toHaveAttribute("title", WIN);
-  else {
-    await expect(winBar(page)).toHaveAttribute("title", `${WIN} \u00b7 not analyzed yet`);
-    await expect(winBar(page)).toHaveAccessibleName(`${WIN} \u00b7 not analyzed yet`);
-  }
+  await expect(winBar(page)).toHaveAttribute("title", LINUX_FONT ? `${WIN} \u00b7 not analyzed yet` : WIN);
+  if (LINUX_FONT) await expect(winBar(page)).toHaveAccessibleName(`${WIN} \u00b7 not analyzed yet`);
 });

@@ -15515,8 +15515,9 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
   pixels, that text has no room in a wide font such as DejaVu Sans, and the bar was empty. Its tooltip and its name have
   the text, but a touch screen shows no tooltip.
 - **The change:** the bar then shows "not analyzed", 77.5 pixels wide in DejaVu Sans. The tooltip and the
-  name keep "not analyzed yet". Nothing changes where the long text fits. It is in the shared bar
-  (`packages/review/src/ShareBar.svelte`), so the three sites have it.
+  name keep "not analyzed yet". Nothing changes where the long text fits. The shared bar
+  (`packages/review/src/ShareBar.svelte`) takes both texts from the shared review (`ReviewView.svelte`), so the three
+  sites have it.
 - **The words:** "not analyzed" has the long text's own words, so a player reads one state and not two. "no result yet"
   can read as the game's result, and "no data" does not say what is missing.
 - **Test:** `share-bar.spec.ts`, "Mistak's bar with no share yet".
