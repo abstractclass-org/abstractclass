@@ -55,7 +55,7 @@
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { flatteningMarksStep, startChecked } from "#lib/review/storedReview.ts";
   import { playerNames, startOf, type GameRecord } from "#lib/game/record.ts";
-  import { playtakPage } from "#lib/import/ways.ts";
+  import { playtakLink } from "#lib/import/ways.ts";
   import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
            type ReviewMark } from "#lib/game/store.ts";
   import { PRACTICE_EVENT } from "#lib/practice/takumi.ts";
@@ -130,10 +130,7 @@
   const ending = $derived<GameEnding | undefined>(kept ? { result: kept.record.result, own: ownResult(kept.record.result) }
                                                        : undefined);
   // The game's page on playtak.com, for the review's link to it, when the record names a playtak game.
-  const siteLink = $derived.by(() => {
-    const href = kept && playtakPage(kept.record.tags);
-    return href ? { href, host: "playtak.com" } : null;
-  });
+  const siteLink = $derived(kept && playtakLink(kept.record));
   const budget = $derived(reviewVisits(settings)); // the label stage's
   const depth = $derived(snapshot?.visits ?? budget); // the depth of the review on screen
   const data = $derived(game?.data(players, ending) ?? null);

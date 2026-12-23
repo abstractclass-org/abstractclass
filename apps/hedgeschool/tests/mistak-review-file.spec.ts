@@ -20,6 +20,8 @@
 //   and from the store (the Review tab's Export) is one text, which Mistak reads back (cyanotype-snapshot.spec.ts).
 // - The review's link to PTN Ninja holds the same text and the position on screen, or, for a long game, the text
 //   without the engine's notes, with a line that says so. No test opens ptn.ninja.
+// - The review's link to playtak has a line that says when it works, for a game in progress alone. A long game in
+//   progress has both lines, whole at a phone's width. No test opens playtak.com.
 // - A shared review's intro (packages/review/src/SharedIntro.svelte, as exports.spec.ts checks it on the other sites):
 //   a sender's network and engine that Mistak does not have, for a game of one move and of three, and Mistak's own
 //   engine and network, which the game keeps, with one variation of the sender's.
@@ -54,6 +56,10 @@ const clipboard = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
 /** The line under the review's links that says what a long game's link to PTN Ninja leaves out. */
 const leftOut = (page: Page) => page.getByText(/the PTN Ninja link leaves out the engine's evaluations/);
+/** The review's link to the game on playtak, and the line under the links that says when it shows the moves. */
+const toPlaytak = (page: Page) => page.getByRole("link", { name: "View this game on playtak.com" });
+const afterTheEnd = (page: Page) =>
+  page.getByText("playtak.com shows the moves of a game only after the game ends.", { exact: true });
 /** A pattern of the text `text`, as it is. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */
@@ -212,8 +218,38 @@ test.describe("Mistak's review", () => {
     expect(record).toMatch(/\{\*Reviewed by Mistak with /);
     expect(record).toContain("b2 was best");
     expect(record).toMatch(/\n\{5w1\}\n5\. b2\b/);
+    // The game has playtak's number and no result: at a phone's width, the two lines are whole, one under the other
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(async () => {
+      const lines = await Promise.all([afterTheEnd(page), leftOut(page)].map(async line => ({
+        box: (await line.boundingBox({ timeout: 5_000 }))!,
+        cut: await line.evaluate(p => p.scrollWidth > p.clientWidth || p.scrollHeight > p.clientHeight, undefined,
+                                 { timeout: 5_000 }),
+      })));
+      for (const { box, cut } of lines) {
+        expect(cut).toBe(false);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      expect(lines[0].box.y + lines[0].box.height).toBeLessThanOrEqual(lines[1].box.y);
+    }).toPass({ timeout: 30_000 });
     await expectNoSearch(page);
   });
+
+  for (const [name, result, notes] of [["in progress", "*", 1], ["that ended", "1-0", 0]] as const) {
+    test(`a game ${name}: the link to playtak has ${notes ? "a" : "no"} line on its moves`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const { record } = readMistakReview();
+      const numbered = record.replace('[Result "*"]', `[Result "${result}"]\n[PlayTakID "123"]`)
+        .replace(/\*\s*$/, `${result}\n`);
+      expect(parseRecord(numbered)).toMatchObject({ result, tags: { PlayTakID: "123" } });
+      await openMistakReview(page, withRecord(numbered));
+      await expect(toPlaytak(page)).toHaveAttribute("href", "https://playtak.com/games/123/playtakviewer");
+      await expect(afterTheEnd(page)).toHaveCount(notes);
+      await expect(leftOut(page)).toHaveCount(0);
+      await expectNoSearch(page);
+    });
+  }
 
   // The mark that names its search also runs the removal of earlier results. An older mark names no search: its review
   // is older than the marks' search field.

@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import lz from "lz-string";
-import { bringGame, bringPlaytak, bringRecord, playtakPage, playtakRecord, ptnNinjaLink, readWay } from "./ways.ts";
+import { bringGame, bringPlaytak, bringRecord, playtakLink, playtakRecord, ptnNinjaLink, readWay } from "./ways.ts";
+import { takeRecord } from "../game/record.ts";
 
 const PTN = `[Player1 "Ann Example"]
 [Player2 "Bob Example"]
@@ -190,10 +191,28 @@ test("what a text is", () => {
   assert.equal(readWay(PTN).way, "pasted");
 });
 
-test("the links back: the game's page on playtak by its tag, and the record in PTN Ninja", async () => {
-  assert.equal(playtakPage({ PlayTakID: "123" }), "https://playtak.com/games/123/playtakviewer");
-  const untagged: Record<string, string>[] = [{}, { PlayTakID: "" }, { PlayTakID: "x/../y" }, { PlayTakID: "0" }];
-  for (const tags of untagged) assert.equal(playtakPage(tags), null);
+test("the link back to the game's page on playtak, by its tag: with a note while the record has no result", () => {
+  const link = { href: "https://playtak.com/games/123/playtakviewer", host: "playtak.com" };
+  const note = "playtak.com shows the moves of a game only after the game ends.";
+  // The link of a record with the tags `tags` and the word `end` after its moves
+  const of = (tags: string, end = "") =>
+    playtakLink(takeRecord(`[Size "5"]\n[Komi "2"]\n${tags}\n\n1. a1 e5\n2. c3 ${end}\n`));
+  const id = '[PlayTakID "123"]';
+  for (const result of ["R-0", "0-F", "1-0", "1/2-1/2"]) {
+    assert.deepEqual(of(`${id}\n[Result "${result}"]`), link, `the tag ${result}`);
+    assert.deepEqual(of(id, result), link, `${result} after the moves`);
+  }
+  // playtak writes 0-0 for a game with no result
+  for (const result of ["*", "", "0-0"])
+    assert.deepEqual(of(`${id}\n[Result "${result}"]`), { ...link, note }, `the tag "${result}"`);
+  assert.deepEqual(of(id), { ...link, note }, "no Result tag");
+  assert.deepEqual(of(id, "*"), { ...link, note }, "* after the moves");
+  // No playtak game's number: no link, whatever the result
+  for (const tag of ["", '[PlayTakID ""]', '[PlayTakID "x/../y"]', '[PlayTakID "0"]'])
+    for (const result of ["1-0", "*"]) assert.equal(of(`${tag}\n[Result "${result}"]`), null, `${tag} ${result}`);
+});
+
+test("the link to the record in PTN Ninja", async () => {
   assert.equal((await bringGame(ptnNinjaLink(PTN), none)).text, PTN);
 });
 

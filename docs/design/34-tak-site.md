@@ -199,6 +199,9 @@ The engine repository's research and plan for Tak are in its `games/tak/docs/`:
       playtak's pages").
     - **A link back:** the review shows "View this game on playtak" from the `PlayTakID` tag, as Hedge School's review
       does from `Site` (design 18, item 2). It also offers "Open in PTN Ninja" at the position on screen.
+      playtak's games database holds no moves of a game until it ends, so the page of a game in progress shows an empty
+      board. For a record with no result, a small line under the links says so: "playtak.com shows the moves of a game
+      only after the game ends." The link stays, because it works for a player who comes back after the end.
 11. **The engine:** the engine repository's browser pipeline builds Tak's module, as it builds HedgeFund and StampDuty.
     Before a network exists, the module runs the rules with a test network ("Before the network").
 12. **Practice against Takumi,** the site's bot, as Hedge School's and Cyanotype's (designs 24 and 25, design
@@ -1288,7 +1291,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - `mistak-review-file.spec.ts`: the record from the review, copied and as a file, and from the Review tab is one text,
     which Mistak reads back. The link to ptn.ninja holds that text and the position on screen. For a made-up
     game of 260 moves (`longMistakReview`), the link holds the text without the engine's notes, and the line under it
-    says so. The Analysis board copies and saves the annotated record of its lines.
+    says so. The link to playtak has its line for a game in progress, and none for a game that ended. The Analysis
+    board copies and saves the annotated record of its lines.
   - `mistak-events.spec.ts`: the event `export` for the review file and the annotated record, from the review and from
     the Review tab, with a review file that loads or fails and the review snapshot (Cyanotype's
     `cyanotype-events.spec.ts`).

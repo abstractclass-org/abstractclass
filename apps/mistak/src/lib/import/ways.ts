@@ -150,11 +150,17 @@ export async function bringGame(given: string, request: typeof fetch): Promise<B
   }
 }
 
-/** The game's page on playtak, by the `PlayTakID` tag: the page opens the game on playtak's board. Null without a tag
- *  that is a game's number. */
-export function playtakPage(tags: Record<string, string>): string | null {
+/** The review's link to the game's page on playtak, by the record's `PlayTakID` tag: the page opens the game on
+ *  playtak's board. Null without a tag that is a game's number. playtak's games database holds no moves of a game
+ *  until it ends, so the page of a game in progress shows an empty board: the link of a record with no result has a
+ *  `note` that says so. */
+export function playtakLink({ tags, result }: Pick<GameRecord, "tags" | "result">):
+    { href: string; host: string; note?: string } | null {
   const id = tags.PlayTakID?.trim() ?? "";
-  return GAME_ID.test(id) ? `https://playtak.com/games/${id}/playtakviewer` : null;
+  if (!GAME_ID.test(id)) return null;
+  const link = { href: `https://playtak.com/games/${id}/playtakviewer`, host: "playtak.com" };
+  return result === null || result === "*"
+    ? { ...link, note: "playtak.com shows the moves of a game only after the game ends." } : link;
 }
 
 /** The record in PTN Ninja, packed in the link's path. `at`: the position that it opens, `ply` moves from the record's

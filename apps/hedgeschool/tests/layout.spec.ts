@@ -459,9 +459,9 @@ test("Mistak's import page takes a game out of its address into its review, and 
 // row, at Black's ply 14: the move list's rows of two plies, and the row that starts with "7...". The engine is off,
 // so the page shows the stored results: the win bar in three parts, and the candidates' table with its Wins and Draw
 // columns. The game has playtak's number here, so the links to playtak and to PTN Ninja share a line, which wraps on a
-// phone and in the narrow panel of a wide window. In one column, the sweep goes again with the panel's Analysis tab
-// open. The Analysis board: the empty 5x5 board, the engine off. Each sweep checks the header's row, with its Review
-// and Analysis tabs.
+// phone and in the narrow panel of a wide window. It has no result, so the line on playtak's moves is under them. In
+// one column, the sweep goes again with the panel's Analysis tab open. The Analysis board: the empty 5x5 board, the
+// engine off. Each sweep checks the header's row, with its Review and Analysis tabs.
 const MISTAK_REVIEW = "tests/fixtures/mistak-review.json";
 test("layout of Mistak's review", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);

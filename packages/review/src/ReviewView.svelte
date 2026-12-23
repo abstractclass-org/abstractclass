@@ -206,9 +206,10 @@
     // The page's menus in the step bar, before the display settings' button: the Analysis board's New menu (design 21),
     // and the Export menu (design 13), which labels an export by the labels' unit given
     tools?: Snippet<[Unit]>;
-    siteLink?: { href: string; host: string } | null; // the game's own page, from its record's Site tag
+    // The game's own page, from its record's tags. `note` is a small line under the two links
+    siteLink?: { href: string; host: string; note?: string } | null;
     // The game in another program at the position on screen, beside the link to its own page: Mistak's PTN Ninja.
-    // `note` is a small line under the two links
+    // Its `note` is a small line too, under siteLink's
     openIn?: { href: string; name: string; note?: string } | null;
     // The game keeps its own network and depth, and where from (Hedge School's engineSettings.ts), or the board keeps its
     // own network, from an analysis file ("analysis_file", Hedge School's design 21).
@@ -2248,6 +2249,7 @@
       {#if siteLink}<a href={siteLink.href} target="_blank" rel="noopener noreferrer">View this game on {siteLink.host}</a>{/if}
       {#if openIn}<a href={openIn.href} target="_blank" rel="noopener noreferrer">Open in {openIn.name}</a>{/if}
     </p>
+    {#if siteLink?.note}<p class="-mt-2 mb-3 text-xs text-muted">{siteLink.note}</p>{/if}
     {#if openIn?.note}<p class="-mt-2 mb-3 text-xs text-muted">{openIn.note}</p>{/if}
   {/if}
   <!-- The positions searched deeper than the review by the position on screen's Depth (design 16), here or in the
