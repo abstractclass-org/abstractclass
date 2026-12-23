@@ -162,6 +162,9 @@ edit in the same commit), so their changes still apply.
      scoreScale: number;                         // the engine's points per Go point (KataGame's SCORE_SCALE)
      afterKey?(move: G["move"], before: G["position"]): string; // the position after a move, as a key (none: its name)
      turnKey?(moves: G["move"][], before: G["position"]): string | null; // a turn, as a key (none: its moves in either order)
+     otherOrder?(moves: G["move"][], before: G["position"]): G["move"][] | null; // where the rules must judge it
+     settleOrder?(before: G["position"], moves: G["move"][],
+                  after: G["position"], other: G["position"]): G["position"]; // `before`, with their answer
      enginePosition?(start: string): string;     // the engine's position for a set-up start in the notation (none: the notation's)
      sizes?: readonly BoardSize[];               // a game of several board sizes: each size's name and empty board (none: one board)
    }
@@ -338,6 +341,13 @@ edit in the same commit), so their changes still apply.
      mistakes" read it through one function (`isSameTurn`, in `packages/analysis/src/model.ts`). The rule is a member of
      the game because only the game knows what its order changes: in Blueprints it changes the score (design 33,
      item 9). Enclosure and Mistak give no `turnKey`: the same moves in either order are one turn.
+   - **The engine's rules say what the game does not know** (`packages/analysis/src/orders.ts`). The game names the
+     other order of a turn that its key cannot judge (`otherOrder`). The analysis asks the rules worker for the position
+     after that order, with no search. It asks for each turn of the game while the game loads, all together, and for a
+     variation's turn or a try when its last move is added. No label of the turn shows before the answer. The game keeps
+     the answer in the position before the turn (`settleOrder`), and its `turnKey` reads it there. So the review and the
+     verdict on a try stay functions of the positions, and the store keeps nothing new. An order that the rules refuse,
+     or a question that fails, leaves the turn "not known here". A game with neither member asks nothing.
    - **One type for the game:** Hedge School's `Enclosure` (`enclosure.ts`) extends `ViewTypes`, so that the review
      (`Review<Enclosure>`), the analysis and the view take one type. The view takes the game's types from `view` alone
      (TypeScript's `NoInfer` on its other props).

@@ -60,8 +60,11 @@ const skip = missing && !process.env.CI ? missing : false;
 const engine = missing ? null : await nodeEngine(root);
 /** The engine's rules, as the pool's rules worker answers them (@abstractclass/engine/client.ts, describeGame). */
 const rules = {
-  describeGame: async (q: PositionQuery, from = 0) =>
-    ({ reply: engine!.call({ id: "g", action: "describe_game", ...q, from }) }),
+  asked: 0, // the calls of describe_game
+  describeGame: async (q: PositionQuery, from = 0) => {
+    rules.asked++;
+    return { reply: engine!.call({ id: "g", action: "describe_game", ...q, from }) };
+  },
 };
 const testBook = new OpeningBook(TEST_BOOK, files());
 
@@ -161,4 +164,7 @@ test("the stored reviews reach the turn rules, the twins, the Greats and the boo
   assert.ok(some(r => r.twinStarts), "no turn of two edges starts at a position with a symmetric twin");
   assert.ok(some(r => r.greatEdges) && some(r => r.greatTurns), "no Great, by edge and by turn");
   assert.ok(some(r => r.bookPositions.length), "no position takes the test book's values");
+  // Enclosure's other order is always the same turn: each load describes its game, with and without the book, and
+  // asks the rules no more (@abstractclass/analysis/orders.ts)
+  assert.equal(rules.asked, 2 * REVIEWS.length);
 });

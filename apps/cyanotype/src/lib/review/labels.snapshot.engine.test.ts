@@ -14,8 +14,9 @@
 // - cyanotype-review.json: the game that Cyanotype's browser tests review (testRecord), the review's test game to the
 //   end of turn 20. Its first note is a Mistake at turn 12. It reaches Best, Excellent, Good, Inaccuracy and Mistake.
 // - cyanotype-whole-review.json: the whole test game. It reaches a Blunder by move and by turn (move 60, turn 31), 3
-//   turns that play the engine's best turn in the other order (turns 25, 26 and 33), and twins (two moves that give
-//   one position, design 33, item 9) at the positions after 85 and 93 moves (before turns 44 and 48).
+//   turns that play the engine's best turn in the other order (turns 25, 26 and 33: only turn 25 has its score, and
+//   so is the same turn), and twins (two moves that give one position, design 33, item 9) at the positions after 85
+//   and 93 moves (before turns 44 and 48).
 // - cyanotype-seed12-review.json: the game of seed 12 (fixtures/stampduty-seed12.txt) to the end of turn 23. It
 //   reaches a Great by move (move 39, turn 20, Red's placement 2@-27,-17).
 // - cyanotype-seed12-whole-review.json, cyanotype-seed13-review.json and cyanotype-seed14-review.json: the whole games
@@ -53,9 +54,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import "@abstractclass/analysis/testing/svelteModules.ts";
-import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { hasEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeRules } from "@abstractclass/engine/nodeRules.ts";
 import { LABEL_VISITS, analysisKey, readAnalysisKey } from "@abstractclass/analysis/cache.ts";
 import { review, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import { BAD_LABELS, LABELS, type Label } from "@abstractclass/analysis/labels.ts";
@@ -116,12 +117,9 @@ const titleOf = ({ file }: StoredReview) => TITLES[file] ?? assert.fail(`TITLES 
 
 const missing = hasEngine(app) ? null : "no engine in static/engine: run `npm run engine` first";
 const skip = missing && !process.env.CI ? missing : false;
-const engine = missing ? null : await nodeEngine(app);
-/** The engine's rules, as the pool's rules worker answers them (@abstractclass/engine/client.ts, describeGame). */
-const rules = {
-  describeGame: async (q: PositionQuery, from = 0) =>
-    ({ reply: engine!.call({ id: "g", action: "describe_game", ...q, from }) }),
-};
+/** The engine's rules, as the pool's rules worker answers them: a refusal throws, as of a turn's other order that is
+ *  illegal (@abstractclass/analysis/orders.ts). */
+const rules = missing ? null : await nodeRules(app);
 
 /** A stored review as the review page labels it from the store alone. */
 async function labelled({ file, game, turns }: StoredReview): Promise<Review<Blueprints>> {

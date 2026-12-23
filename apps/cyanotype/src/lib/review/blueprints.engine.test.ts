@@ -6,6 +6,7 @@ import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { checkCaptures } from "../game/check.ts";
 import { parseRecord } from "../game/record.ts";
 import { review, type Analysis } from "@abstractclass/analysis/model.ts";
+import { ordersOf, settled } from "@abstractclass/analysis/orders.ts";
 import { afterKey, blueprints, endingText, playedText, turnKey, type ReviewData } from "./blueprints.ts";
 import type { DescribeReply, GamePosition } from "../board/described.ts";
 import type { Move } from "../game/notation.ts";
@@ -94,14 +95,14 @@ test("the key of the position after a move (afterKey) groups the legal moves as 
   }
 });
 
-test("the engine's two placements in the other order are its turn only where they are known to give its score", {
+test("the engine's two placements in the other order are its turn only where the rules give them its score", {
   skip,
 }, async () => {
   const { call } = await nodeEngine(app);
   const moves = parseRecord(text).moves;
   // Turns of the test game that play the engine's best turn of its stored review (cyanotype-whole-review.json) in the
-  // other order. Both orders give one position, by the engine's rules. Turn 25 gives one score too, but each turn
-  // places a star and captures stars, so the site does not know the score of the other order: not the same turn.
+  // other order. Both orders give one position, by the engine's rules. Only turn 25 gives one score too. Each turn
+  // places a star, so the rules are asked for the other order (orders.ts), as GameAnalysis asks them.
   for (const [number, best, sameScore] of [[25, ["2@-13,-3", "2@7,1"], true], [26, ["2@10,2", "2@9,-5"], false],
                                            [33, ["2@-5,-6", "2@13,14"], false]] as const) {
     const n = 2 * number - 3, turn = `turn ${number}`;
@@ -111,14 +112,22 @@ test("the engine's two placements in the other order are its turn only where the
     assert.deepEqual([after.cells, after.blueprints], [other.cells, other.blueprints], `${turn}: one position`);
     assert.equal(String(after.scores) === String(other.scores), sameScore, `${turn}: the scores`);
     // The played turn loses 3% by the searches: Best only as the engine's own turn
+    const asked: string[][] = [];
+    data.positions = settled(data.positions, await ordersOf(blueprints, data.moves, data.positions, async (at, turn) => {
+      if (at === n) asked.push(turn);
+      const reply = call({ id: "o", action: "describe_game", moves: [...moves.slice(0, at), ...turn], from: at + 2 });
+      if (reply.error) throw new Error(reply.error); // an illegal order: not known
+      return blueprints.position(reply.positions[0]);
+    }));
+    assert.deepEqual(asked, [best], turn);
     const line = best.map(blueprints.parseMove), mover = data.positions[n].player;
     const at = (loss: number, candidates: Analysis<Move>["candidates"] = []): Analysis<Move> =>
       ({ blueWin: mover === 0 ? 0.5 - loss : 0.5 + loss, visits: 512, lead: 0, candidates });
     data.analysis = data.positions.map((_, i) =>
       at(i > n ? 0.03 : 0, i === n ? [{ edge: line[0], visits: 500, blueWin: 0.5, lead: 0, line }] : []));
     const r = review(blueprints, data), t = r.turnOf[n];
-    assert.notEqual(t.label, "best", `${turn}, by turn`);
-    assert.ok(t.edges.every(e => e.label !== "best"), `${turn}, by move: ${t.edges.map(e => e.label)}`);
+    assert.equal(t.label === "best", sameScore, `${turn}, by turn: ${t.label}`);
+    assert.ok(t.edges.every(e => (e.label === "best") === sameScore), `${turn}, by move: ${t.edges.map(e => e.label)}`);
   }
 });
 

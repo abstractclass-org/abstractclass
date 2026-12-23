@@ -136,9 +136,9 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
 - **A record can stop in a turn's middle,** where a player resigned after the turn's first edge. The label judges that
   edge as a turn of one edge. The try is a whole turn there too, and the engine's best turn has both its edges.
 - **Two turns are the same turn** when they give the same position and the same score. In Enclosure, the same two edges
-  in the other order are the same turn. Blueprints needs a rule of its own (item 7). Where the page does not know yet
-  whether the position and the score are the same, only the same moves in the same order are the same turn. Any other
-  try is searched.
+  in the other order are the same turn. Blueprints needs a rule of its own (item 7). There the page asks the engine's
+  rules for the other order of a try before its verdict. Where they do not say that the position and the score are the
+  same, only the same moves in the same order are the same turn. Any other try is searched.
 - **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text
@@ -425,7 +425,8 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   - Two different moves can also give one position (design 33, "Decision", item 9), and they are then the same move.
     The shared code has this rule now: `nodesOf` for the tree, and the twins for the engine's turn.
   - The review's labels and this mode have one rule for the other order: Cyanotype's `turnKey`
-    ([design 33](33-cyanotype.md), "Decision", item 9). Where the site does not know the score, the turn is searched.
+    ([design 33](33-cyanotype.md), "Decision", item 9). It asks the engine's rules where the order can change the
+    score. A turn with another score is searched.
 - **The hints.** Cyanotype has no area map ([design 33](33-cyanotype.md), "No area map yet"), so both hints come from
   the engine's best turn:
   1. The kind of its first move, and its blueprint, in words: "The best turn starts with an edit that takes a cell from

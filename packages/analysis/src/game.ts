@@ -118,6 +118,14 @@ export interface Game<G extends GameTypes> extends Moves<G["move"]> {
    *  position `before` can then be a turn's middle. None: the same moves in either order are the same turn (Enclosure's
    *  edges). */
   turnKey?(moves: G["move"][], before: G["position"]): string | null;
+  /** The moves of a whole turn from `before` in the other order, where turnKey cannot say whether that order is the same
+   *  turn and the engine's rules can. Null: nothing to ask. The analysis asks the rules (orders.ts) for each turn of the
+   *  game before its labels show, and for a variation's turn and a try before theirs, and gives the answer to
+   *  `settleOrder`. A game gives both or neither. */
+  otherOrder?(moves: G["move"][], before: G["position"]): G["move"][] | null;
+  /** `before`, with what the rules said of a turn's two orders, for turnKey to read: the turn `moves` leads to `after`,
+   *  and its other order to `other`. */
+  settleOrder?(before: G["position"], moves: G["move"][], after: G["position"], other: G["position"]): G["position"];
   /** The engine's position (a query's `position`) for a set-up start in the notation: the board's start, a record's
    *  `Position` tag. The board keeps the notation's text, and the stored results' keys name it (cache.ts, keyMoves).
    *  Blueprints' notation writes a position in the site's coordinates, and the engine takes its own one-line position

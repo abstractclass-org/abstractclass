@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { sameNodes } from "@abstractclass/analysis/tree.ts";
-import { afterKey, blueprints, handAfter, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
+import { afterKey, blueprints, handAfter, otherOrder, settleOrder, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 
@@ -131,6 +131,26 @@ test("two placements in the other order have one key only where no capture can c
   const stars = { ...AT_83, stars: [3, 4] } as Position;
   assert.ok(keyOf(turn, stars));
   assert.notEqual(keyOf(turn, stars), keyOf(swapped, stars)); // a star placed first scores in the second's capture
+});
+
+test("the engine's rules are asked for two placements whose key keeps their order, and their answer settles it", () => {
+  const stars = { ...AT_83, stars: [3, 4] } as Position, turn = ["1@8,-1", "2@20,20"].map(move), swapped = turn.toReversed();
+  assert.deepEqual(otherOrder(turn, stars), swapped);
+  // Nothing to ask where the key says it, for an edit, for one move, or for a move that the hand cannot make
+  for (const [moves, before] of [[turn, AT_83], [[move(STAR), turn[0]], stars], [turn.slice(0, 1), stars],
+                                 [[turn[0], move("1@8,-1")], { ...stars, blueprints: [[{}, {}, {}], RED] }]] as const)
+    assert.equal(otherOrder([...moves], before as unknown as Position), null);
+  const end = (cells: Position["cells"], points: number) => ({ ...stars, cells, scores: [points, 0] }) as Position;
+  const cells = { "8,-1": [0, "star"], "9,-1": [0, "plain"] } as Position["cells"];
+  const settled = settleOrder(stars, turn, end(cells, 7), end(Object.fromEntries(Object.entries(cells).reverse()), 7));
+  assert.equal(turnKey(turn, settled), turnKey(swapped, settled));
+  assert.equal(otherOrder(turn, settled), null); // known now, in either order
+  assert.equal(otherOrder(swapped, settled), null);
+  // Another pair stays not known, and another score or another board leaves the two orders two turns
+  const pair = ["1@8,-1", "2@30,20"].map(move);
+  assert.notEqual(turnKey(pair, settled), turnKey(pair.toReversed(), settled));
+  assert.equal(settleOrder(stars, turn, end(cells, 7), end(cells, 8)), stars);
+  assert.equal(settleOrder(stars, turn, end(cells, 7), end({ "8,-1": [0, "star"] }, 7)), stars);
 });
 
 test("one move from a turn's middle has the key of each move that gives its position", () => {

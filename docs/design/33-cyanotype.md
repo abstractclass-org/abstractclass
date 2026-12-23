@@ -142,9 +142,11 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
      with their targets exchanged have one key, and so have an edit and a placement that do not affect each other.
    - **Two placements in the other order** have one key when neither places a star, or when the opponent has no star on
      the board: then no order can change the score. In all other cases the score needs the captures, which only the
-     engine's rules know, and the site does not copy those rules. The key then keeps the placements in their order, so
-     the other order counts as another turn, and the review judges it by its search. Some of these turns do give the
-     engine's score, and they do not get Best from the engine's turn.
+     engine's rules know, and the site does not copy those rules. So the site asks the rules (`describe_game`) for the
+     position after the other order (`otherOrder`; design 29, item 9). When the board, the hands and the scores are
+     those of the turn as played, both orders have one key (`settleOrder`). Else the key keeps the placements in their
+     order: the other order gives another score, or it is illegal. It then counts as another turn, and the review
+     judges it by its search.
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.

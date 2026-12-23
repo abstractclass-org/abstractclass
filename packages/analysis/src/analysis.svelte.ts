@@ -35,6 +35,7 @@ import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, 
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
+import { ordersOf, settled } from "./orders.ts";
 import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -415,8 +416,10 @@ export class GameAnalysis<G extends GameTypes> {
     try {
       const described = (await this.pool.rules.describeGame<G["fields"]>(this.query([], this.moves))).reply.positions;
       const positions = described.map(d => this.positionOf(d));
-      this.played = this.moves.map((m, i) => this.game.played(m, described[i], described[i + 1]));
-      this.positions = positions;
+      const played = this.moves.map((m, i) => this.game.played(m, described[i], described[i + 1]));
+      const orders = await ordersOf(this.game, played, positions, (at, turn) => this.endOf(this.moves.slice(0, at), turn));
+      this.played = played;
+      this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
       this.mainKeys = prefixKeys(this.mainNames);
       this.rulesReady = true;
@@ -755,17 +758,44 @@ export class GameAnalysis<G extends GameTypes> {
     const { reply: { positions } } = await answered(
       () => this.pool.rules.describeGame<G["fields"]>(this.query(path.slice(0, k), path.slice(k)), k), refusal => { throw refusal; });
     if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false; // also where the player deleted its start
+    const added = positions.map((p, j) => (j ? null : this.positionAt(path.slice(0, k))) ?? this.positionOf(p));
+    const moves = path.slice(k).map((m, j) => this.game.played(m, positions[j], positions[j + 1]));
+    if (this.game.otherOrder) {
+      // The turns that end on the added positions. The first can start at the tree's last position on the line (added[0]),
+      // or one move before it: its answer goes into the tree
+      const move = this.moveInto(path.slice(0, k)), start = k ? this.positionAt(path.slice(0, k - 1)) : undefined;
+      const before = move && start, from = before ? k - 1 : k; // none where the player deleted them meanwhile
+      const orders = await answered(() => ordersOf(this.game, before ? [move, ...moves] : moves, before ? [start, ...added] : added,
+        (at, turn) => this.endOf(path.slice(0, from + at), turn)), refusal => { throw refusal; });
+      if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false;
+      for (const { at, settle } of orders)
+        if (from + at <= k) this.settleAt(path.slice(0, from + at), settle);
+        else added[from + at - k] = settle(added[from + at - k]);
+    }
     const next = { ...(wanted ? this.tryNodes : this.branches) };
-    for (let j = 1; j < positions.length; j++) {
-      const m = path[k + j - 1], key = pathKey(path.slice(0, k + j));
+    for (let j = 1; j < added.length; j++) {
+      const key = pathKey(path.slice(0, k + j));
       if (key in next || key in this.branches) continue; // added meanwhile
-      next[key] = {
-        position: this.positionOf(positions[j]), order: this.nextOrder++, move: this.game.played(m, positions[j - 1], positions[j]),
-      };
+      next[key] = { position: added[j], order: this.nextOrder++, move: moves[j - 1] };
     }
     if (wanted) this.tryNodes = next; else this.branches = next;
     for (const key of prefixKeys(path).slice(k + 1)) void this.askBook(key); // the book's values there
     return true;
+  }
+
+  /** The position after the moves `turn` from the position at `path`, from the rules, outside the tree. */
+  private async endOf(path: string[], turn: string[]): Promise<G["position"]> {
+    const { positions } = (await this.pool.rules.describeGame<G["fields"]>(this.query(path, turn), path.length + turn.length)).reply;
+    return this.positionOf(positions[0]);
+  }
+
+  /** Gives the tree's position at `path` the rules' answer on a turn from it (orders.ts). */
+  private settleAt(path: string[], settle: (before: G["position"]) => G["position"]) {
+    const i = mainIndex(path, this.mainNames), key = pathKey(path);
+    const node = (nodes: Record<string, BranchNode<G>>) => ({ ...nodes, [key]: { ...nodes[key], position: settle(nodes[key].position) } });
+    if (i !== null) this.positions = this.positions.map((p, j) => (j === i ? settle(p) : p));
+    else if (key in this.branches) this.branches = node(this.branches);
+    else if (key in this.tryNodes) this.tryNodes = node(this.tryNodes);
   }
 
   /** Evaluates the quality of a variation move's turn on request: every variation move of the turn (turnKeys) is judged, and
@@ -1350,7 +1380,9 @@ export class GameAnalysis<G extends GameTypes> {
     const { path, tell } = t, looks = this.looksKey(path), had = this.tried[looks];
     const moves = path.slice(moment.start).map((_, k) => this.moveInto(path.slice(0, moment.start + k + 1))!.edge as G["move"]);
     const middle = moves.length > 1 ? this.valuesAt(path.slice(0, -1)) : undefined;
-    const verdict = judgeTry(this.game, moment, { moves, after, middle }, this.labelVisits,
+    // The moment's position as the tree has it now, with the rules' answer on the try's other order (orders.ts)
+    const position = this.positionAt(path.slice(0, moment.start))!;
+    const verdict = judgeTry(this.game, { ...moment, position }, { moves, after, middle }, this.labelVisits,
                              { result: this.valuesAt(path), seconds: had.seconds, ended }, had.looked);
     if (!verdict) return false;
     if (verdict === "deeper") {

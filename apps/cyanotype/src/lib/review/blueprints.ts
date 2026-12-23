@@ -35,6 +35,9 @@ export interface Position extends SitePosition {
   over: boolean;
   count: number;
   stars: [number, number];
+  /** The pairs of placements from here that the engine's rules gave one position and one score in either order, each
+   *  order as its key (placedInOrder): settleOrder adds them, and turnKey reads them. None: no pair is known. */
+  eitherOrder?: readonly string[];
 }
 
 /** What a move of the game's tree or of a line did, as describe_game gives it from the position after it: the hexes
@@ -161,8 +164,9 @@ export function afterKey(move: Move, before: Pick<Position, "player" | "blueprin
  *  capture follows from those hexes. The score follows too, except for two placements that place a star while the
  *  opponent has a star to lose: a capture scores the mover's stars on the board before the move, so the order can change
  *  the score, and only the engine's rules know the captures. The key of such a turn keeps its placements in their order,
- *  so the other order is not known to be the same turn. Null for a move that the hand cannot make. */
-export function turnKey(moves: Move[], before: Pick<Position, "player" | "blueprints" | "stars">): string | null {
+ *  unless the rules said that both orders give one position and one score (`eitherOrder`, settleOrder). Null for a move
+ *  that the hand cannot make. */
+export function turnKey(moves: Move[], before: Pick<Position, "player" | "blueprints" | "stars" | "eitherOrder">): string | null {
   let hand = before.blueprints[before.player];
   const placed: [string, Kind][][] = [];
   for (const m of moves) {
@@ -176,9 +180,32 @@ export function turnKey(moves: Move[], before: Pick<Position, "player" | "bluepr
       hand = after as unknown as Hand;
     }
   }
-  const byOrder = before.stars[1 - before.player] > 0 && placed.flat().some(([, kind]) => kind === "star");
-  const board = byOrder ? placed.map(cellsKey).join(" then ") : cellsKey(placed.flat());
+  const inOrder = placedInOrder(placed), byOrder = before.stars[1 - before.player] > 0
+    && placed.flat().some(([, kind]) => kind === "star") && !before.eitherOrder?.includes(inOrder);
+  const board = byOrder ? inOrder : cellsKey(placed.flat());
   return `${moves.length} hand ${hand.map(b => cellsKey(Object.entries(b))).join(" | ")} place ${board}`;
+}
+
+/** Placements in their order, as a key: the cells that each one fills. */
+const placedInOrder = (placed: [string, Kind][][]) => placed.map(cellsKey).join(" then ");
+
+/** The other order of a turn of two placements, where turnKey does not know whether it is the same turn: the analysis
+ *  asks the engine's rules for the position after it (@abstractclass/analysis/orders.ts). Null: the key says it. */
+export function otherOrder(moves: Move[], before: Position): Move[] | null {
+  const other = moves.toReversed();
+  return moves.length === 2 && moves.every(m => m.kind === "place") && turnKey(moves, before) !== turnKey(other, before)
+    ? other : null;
+}
+
+/** `before`, where turnKey takes the placements `moves` in either order as one turn when the rules' positions after the
+ *  two orders have the same board, hands and scores. Else `before` as it is: the orders stay two turns. */
+export function settleOrder(before: Position, moves: Move[], after: Position, other: Position): Position {
+  const boardOf = (p: Position) => Object.entries(p.cells).map(([key, [player, kind]]) => `${key} ${player} ${kind}`).sort().join();
+  const whole = (p: Position) => [boardOf(p), ...p.blueprints.flat().map(b => cellsKey(Object.entries(b))), ...p.scores].join(" | ");
+  if (whole(after) !== whole(other)) return before;
+  const placed = moves.flatMap(m => (m.kind === "place"
+    ? [footprintOf(before.blueprints[before.player][m.blueprint - 1], [m.q, m.r]).map((c): [string, Kind] => [hexKey(c.hex), c.kind])] : []));
+  return { ...before, eitherOrder: [...(before.eitherOrder ?? []), placedInOrder(placed), placedInOrder(placed.toReversed())] };
 }
 
 /** Blueprints' game. A move's name is its one spelling (notation.ts), so two moves have one name exactly when
@@ -200,6 +227,8 @@ export const blueprints: Game<Blueprints> = {
   scoreScale: 12,
   afterKey,
   turnKey,
+  otherOrder,
+  settleOrder,
   enginePosition,
 };
 
