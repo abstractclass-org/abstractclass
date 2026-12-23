@@ -5,8 +5,8 @@
 //   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it. An engine
 //   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in. A link's game has
 //   left the address by then, so its line says to open the link again, and that works in the same tab, also in one
-//   whose memory alone holds the player's games (abscls-r4d11). So it does on the Analysis board and in Practice when
-//   the engine's module does not load (abscls-utjmu);
+//   whose memory alone holds the player's games (abscls-r4d11). So it does on the Analysis board, in Practice and in
+//   Openings when the engine's module does not load (abscls-utjmu);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { keepAll } from "./keep-before.ts";
-import { boardMoves, failFirstDescribe, failFirstGame, loadAnalysisFile, trapped } from "./keep-board.ts";
+import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { blockStorage, expectReported, expectTabReview } from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
@@ -130,6 +130,16 @@ async function expectFailed(page: Page, source: string, failure: string) {
   await expectReported(page, sent, "load_failed", failure);
   expect(named(await withBeacons(page, sent), "load_failed").map(e => e.load_source)).toEqual([source]);
 }
+
+/** The engine's own words, which no page shows, go in the error report. */
+const expectReport = (page: Page) => expect.poll(async () => (await withBeacons(page, sent))
+  .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
+  .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value)), { timeout: 30_000 })
+  .toContain("RuntimeError: unreachable");
+
+/** The line that stands in the place of a board whose engine did not start. */
+const expectLine = (page: Page, line: string) =>
+  expect(page.getByText(line, { exact: true })).toBeVisible({ timeout: 60_000 });
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -356,8 +366,9 @@ test.describe("Hedge School's Analysis board", () => {
     await failFirstDescribe(page, REACHED);
     await page.goto(boardLink("", boardOfLine([], REACHED), 0));
     await expect(page.getByRole("alert")).toHaveText(
-      `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 60_000 });
+      `The Analysis board cannot load this link: The engine has an error. Open the link again. ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_share_link", "engine");
+    await expectReport(page);
   });
 
   test("an analysis file whose start the engine fails to check counts as `engine`", async ({ page }) => {
@@ -366,8 +377,9 @@ test.describe("Hedge School's Analysis board", () => {
     await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 60_000 });
     await loadAnalysisFile(page, boardOfLine([], REACHED));
     await expect(page.getByRole("alert")).toHaveText(
-      `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 60_000 });
+      `The Analysis board cannot load this file: The engine has an error. Load the page again. ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_file", "engine");
+    await expectReport(page);
   });
 
   test("a link whose start no game reaches counts as `rejected`", async ({ page }) => {
@@ -384,22 +396,63 @@ test.describe("Hedge School's Analysis board", () => {
     const link = boardLink("", boardOfLine(["D10-G10"]), 1);
     await failOnce(page, "init");
     await page.goto(link);
-    await expect(page.getByRole("alert")).toHaveText(unstarted(HEDGE_SCHOOL, "Open the link"), { timeout: 60_000 });
+    await expectLine(page, unstarted(HEDGE_SCHOOL, "Open the link"));
     expect(new URL(page.url()).hash).toBe("");
     await page.goto(link); // a change of the `#` alone
     await expect(boardMoves(page)).toHaveCount(1, { timeout: 60_000 });
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText(unstarted(HEDGE_SCHOOL, "Open the link"))).toHaveCount(0);
   });
 
   test("a board with no link whose engine does not start: the line says to load the page again", async ({ page }) => {
     await failOnce(page, "init");
     await page.goto("/analysis");
-    await expect(page.getByRole("alert")).toHaveText(unstarted(HEDGE_SCHOOL, "Load the page"), { timeout: 60_000 });
+    await expectLine(page, unstarted(HEDGE_SCHOOL, "Load the page"));
   });
 
   test("a link that the site cannot read counts as `link`", async ({ page }) => {
     await page.goto("/analysis#packed=AAAA");
     await expect(page.getByRole("alert")).toContainText("cannot load this link", { timeout: 60_000 });
     await expectFailed(page, "analysis_share_link", "link");
+  });
+});
+
+// A line brought to Openings leaves the address before the engine starts, as on the Analysis board. The builds with the
+// test book have Openings (openings.spec.ts).
+test.describe("Hedge School's Openings", () => {
+  const LINE = "D10-F12 N11-Q10", LINK = `/openings#${new URLSearchParams({ record: LINE })}`;
+  /** The position on screen, by its path in the move list. */
+  const here = (page: Page) => page.locator('button.mv[aria-current="location"]');
+  test.beforeEach(async ({ page, context }) => {
+    await HEDGE_SCHOOL.before(context);
+    await page.goto("/about");
+    test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
+  });
+
+  test("a line whose engine does not start: the line says to open the link again, and that works in the tab",
+       async ({ page }) => {
+    await failOnce(page, "init");
+    await page.goto(LINK);
+    await expectLine(page, unstarted(HEDGE_SCHOOL, "Open the link"));
+    expect(new URL(page.url()).hash).toBe("");
+    await page.goto(LINK); // a change of the `#` alone
+    await expect(here(page)).toHaveAttribute("data-path", LINE, { timeout: 60_000 });
+  });
+
+  test("no line brought and an engine that does not start: the line says to load the page again", async ({ page }) => {
+    await failOnce(page, "init");
+    await page.goto("/openings");
+    await expectLine(page, unstarted(HEDGE_SCHOOL, "Load the page"));
+  });
+
+  test("a line that the engine fails to read: the notice has the site's line, and the link works again", async ({ page }) => {
+    await failLineOnce(page, LINE);
+    await page.goto(LINK);
+    await expect(page.getByRole("alert")).toHaveText(`Openings cannot open this record: ${failed(HEDGE_SCHOOL, "Open the link")} `
+      + "Openings shows your last position instead.", { timeout: 60_000 });
+    expect(await trapped(page)).toBe(true);
+    await expectReport(page);
+    await page.goto(LINK);
+    await expect(here(page)).toHaveAttribute("data-path", LINE, { timeout: 60_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });

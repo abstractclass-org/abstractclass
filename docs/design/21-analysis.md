@@ -184,7 +184,8 @@ engine does by itself.
      keeps the old board until the first change on the new one, or until a link, a file or New brings another. Only the
      engine's answer on the start refuses it: its check, or its refusal of a start that it cannot read. An engine that
      fails in the check (a worker that fails or ends, a trap of its module) gives no answer. The kept board then opens,
-     because its loss cannot be undone. A link or a file does not open, and its notice gives the engine's failure.
+     because its loss cannot be undone. A link or a file does not open, and its notice gives the site's line for the
+     failure: "The engine has an error.", then "Open the link again." for a link, or "Load the page again." for a file.
 10. **The board editor** (`/editor`, Lichess's board editor):
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.

@@ -31,7 +31,9 @@
   import { loadEngine, networkName, reviewVisits, saveEngine, type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+  import { engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
   import { OPENINGS_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardOfRecord } from "#lib/game/board.ts";
   import { readPasted } from "#lib/game/paste.ts";
@@ -101,6 +103,10 @@
                                         const held = engine.network;
                                         return () => (engine.network = held);
                                       } });
+  // What the player opens again when the engine fails, by the Analysis board's rule. It is the link from the time that a
+  // line brought leaves the address until this browser keeps the line or the page refuses it. "Study in Openings" is a
+  // link too.
+  let again: Again = "page";
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
@@ -268,6 +274,7 @@
     const hash = location.hash.slice(1);
     if (!hash) { startAnalytics(); return { at: keptAt, from: "page" }; }
     const p = new URLSearchParams(hash), record = p.get("record"), via = p.get("via");
+    if (record) again = "link";
     await replaceState("/openings", {}); // async: the address changes only once it resolves
     startAnalytics();
     const from: From = via === "review" || via === "analysis" ? via : "link";
@@ -280,6 +287,7 @@
       return { at: keptAt, line: line.slice(0, Number.isNaN(n) ? line.length : Math.max(0, n)), from };
     } catch (e) {
       notice = cannotOpen(e);
+      again = "page"; // the link would be refused again
       return { at: keptAt, from };
     }
   }
@@ -299,23 +307,26 @@
         // The stored results of the board's lines, read before the board shows, as the Analysis board reads its own
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
-        let at = chosen.at;
+        let at = chosen.at, unread = false; // whether the engine failed as it read the line brought
         if (chosen.line) {
           try {
             await play(chosen.line);
             at = chosen.line;
           } catch (e) {
-            notice = cannotOpen(e);
+            notice = cannotOpen(inSiteWords(e, undefined, again));
+            unread = e instanceof EngineFailed;
+            if (unread) engineError(e, "load"); // the engine's own words go in the report only
           }
         }
         await dbPut(STORES.branches, OPENINGS_ID, g.keptBoard());
+        if (!unread) again = "page"; // the line is now this browser's, or the rules refuse it
         start = current = known(at) ? at : [];
       });
       if (!g) return; // the session ended, or the analysis did not show
       track("openings_open", { openings_from: (await opening).from });
       await session.sweep(g); // none when another network's pool sweeps it (EngineSession.sweep)
     } catch (e) {
-      error = engineLine("unstarted");
+      error = engineLine("unstarted", undefined, again);
       engineError(e, "load");
     }
   });
@@ -324,6 +335,9 @@
 
 <PageMeta title="Openings · Hedge School"
           description="The opening book of Enclosure: the engine's main line, every fine move near the start, and the traps with their refutations." />
+
+<!-- A link with a line opened in this tab: a change of the `#` alone loads nothing by itself -->
+<svelte:window onhashchange={openLinked} />
 
 {#if failure}
   <p class="{MESSAGE} text-error">{failure}</p>

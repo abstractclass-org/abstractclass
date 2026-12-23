@@ -94,10 +94,10 @@
     void game?.setBoardNetwork(network);
     Object.assign(engine, rest);
   }
-  // The engine's failure shows as the site's line: the error goes in the report only
   // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
   let again: Again = "page";
+  // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
 
@@ -185,16 +185,17 @@
         : await packedBoard(p.get("packed") ?? "", p.get("at"), rules);
     } catch (e) {
       // An engine that failed in a check (EngineFailed) refused nothing: the import or the load counts it as `engine`
-      // (design 17), and a record's or a position's notice gives the failure's line (check.ts), in a link's words for one.
-      const kept = await reached;
+      // (design 17), and the notice gives the failure's line, in a link's words for a link (inSiteWords).
+      const kept = await reached, problem = inSiteWords(e, undefined, again);
       if (brings) {
-        refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position",
-                            inSiteWords(e, undefined, again)), kept.gone);
+        refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", problem),
+               kept.gone);
         if (imported) trackImportFailed("analysis", imported, loadFailure(e, e instanceof BoardProblem ? e.failure : "link"));
       } else {
         const kind = loaded === "analysis_file" ? "file" : "link";
-        refuse(boardRefusal("load", kind, e), kept.gone);
+        refuse(boardRefusal("load", kind, problem), kept.gone);
         trackLoadFailed(loaded!, loadFailure(e, kind));
+        if (e instanceof EngineFailed) engineError(e, "load"); // the engine's own words go in the report only
       }
       if (!(e instanceof EngineFailed)) again = "page"; // the link would be refused again
       return { board: kept.board, at: keptAt };

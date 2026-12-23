@@ -15537,11 +15537,11 @@ review view sends both, so Cyanotype and Mistak have them with the mode.
   a click does. `learn_shown` counts it. A try's edges stay out of `own edge played`.
 - **Two insights** in the report "Features": the mistakes solved, and the tries with the waits.
 
-### The Analysis board and Practice ask for the link again too (2026-12-24)
+### The Analysis board, Practice and Openings ask for the link again too (2026-12-24)
 
 abscls-utjmu, the places that abscls-r4d11 left. A link's board or start leaves the address before the engine loads.
 When the engine's manifest loaded and its module did not, the line said "Load the page again", but a new load showed
-the player's own board, or Practice without the start.
+the player's own board, or Practice without the start. Openings lost a line brought to it in the same way.
 
 - **What a new load shows,** read in the code for each way in, after a module that does not load:
 
@@ -15553,13 +15553,25 @@ the player's own board, or Practice without the start.
   | The player's own moves | `/analysis` | the kept board, with the moves | Load the page again. |
   | A start brought to Practice | `/practice` | Practice without the start | Open the link again. |
   | Practice with no start | `/practice` | Practice, with a game in progress | Load the page again. |
+  | A line brought to Openings | `/openings` | the kept Openings board, without the line | Open the link again. |
+  | Openings with no line | `/openings` | the kept Openings board | Load the page again. |
 
-- **The manifest that does not load** stops the board before the link leaves the address. A new load brings the link's
-  board, so the line stays "Load the page again." In Practice, the start has left the address by then.
+- **The manifest that does not load** stops the board and Openings before the link leaves the address. A new load
+  brings what the link holds, so the line stays "Load the page again." In Practice, the start has left the address by
+  then.
 - **An engine that fails at a task on the board** comes after the board's lines are held (design 21, item 6). The
   browser keeps the link's board, and a new load brings it back, so that line stays too.
 - **An engine that fails in the check of a link's record or position** opens the player's own board, with a notice.
   The notice now says to open the link again.
+- **A shared analysis or an analysis file whose check the engine fails** showed the code's error: "The Analysis board
+  cannot load this link: RuntimeError: unreachable." Nobody chose that text. It was the text from before the start's
+  check, and abscls-qnpbm left it for the engine's failure line. The notice on the three sites now has that line, by
+  `inSiteWords`, as a record's notice has: "The engine has an error. Open the link again." for a link, and "Load the
+  page again." for a file. The error itself goes in an error report of the kind `load` (design 17). `load_failed`
+  still counts the failure as `engine`.
+- **Openings** holds the board's rule. Its line says to open the link again from the time that a line leaves the
+  address until the browser keeps the line or the page refuses it. "Study in Openings" is a link too, so the same line
+  serves it. An engine that fails as it reads the line gives the site's line in the notice, and one error report.
 - **One rule:** `boardAgain` in `packages/site/src/engineLines.ts` tells a link's board from the others by the source
   that the site's events name. For Practice, `PracticePage.again` in `packages/practice` holds it.
 - **The link in the same tab** loads the board again for it (`openLinked`). This holds for a board that works too: the
@@ -15569,7 +15581,11 @@ the player's own board, or Practice without the start.
   did nothing. The arrival shows no game yet, so the review's own handler passed over it. `openLinked` now takes that
   address too.
 - **What stays:** the paste of the board's Import, and the lines of an analysis file, are lost with the failure, and
-  the player gives them again. There is no link to name. Openings has the same fault for a line brought to it.
+  the player gives them again. There is no link to name. The site's own links to the board ("Open in Analysis" on
+  Openings, a game with a set-up start in Your games) also say to load the page again, because `boardAgain` counts them
+  as the site's own pages, but a new load does not bring their line back.
 - **Tests:** `engineLines.test.ts` and `addressHash.test.ts`. In `load-failure.spec.ts`: a link to Hedge School's board
-  whose engine does not start, and on the three sites a start brought to Practice and a kept game's address opened over
-  an arrival. The `check-failure` specs of the three sites have the notice.
+  whose engine does not start, a line brought to Openings whose engine does not start or fails to read the line, and on
+  the three sites a start brought to Practice and a kept game's address opened over an arrival. The `check-failure`
+  specs of the three sites have the notice of a record and of a position. `analysis-unreached.spec.ts`, the
+  `start-failure` specs and `load-failure.spec.ts` have the notice of a link and of a file.

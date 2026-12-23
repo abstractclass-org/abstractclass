@@ -51,24 +51,24 @@ test("an engine that fails in the kept board's check says nothing of its start: 
   expect(await trapped(page)).toBe(true);
 });
 
-test("an engine that fails in a link's check: the link does not open, and its notice gives the failure", async ({ page }) => {
+test("an engine that fails in a link's check: the link does not open, and its notice has the site's line", async ({ page }) => {
   await page.goto(boardLink(MISTAK!, BOARD, 1));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot load this link: Takumi has an error. Open the link again. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   // Counted as the engine's failure, not as a link that does not read or that the rules refuse
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_share_link", load_failure: "engine" }]);
 });
 
-test("an engine that fails in an analysis file's check: the file does not open, and its notice gives the failure", async ({ page }) => {
+test("an engine that fails in an analysis file's check: the file does not open, and its notice has the site's line", async ({ page }) => {
   await page.goto(atMistak("/analysis"));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
   await loadAnalysisFile(page, BOARD, "mistak-analysis");
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot load this file: RuntimeError: unreachable. ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot load this file: Takumi has an error. Load the page again. ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   await expect.poll(() => loadFailed(page), { timeout: 30_000 })
     .toEqual([{ load_source: "analysis_file", load_failure: "engine" }]);

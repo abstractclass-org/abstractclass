@@ -109,10 +109,10 @@
     void game?.setBoardNetwork(network);
     Object.assign(engine, rest);
   }
-  // The engine's failure shows as the site's line: the error goes in the report only
   // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
   let again: Again = "page";
+  // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, ENGINE_NAME));
   const failure = $derived(error || lines.failure);
 
@@ -249,9 +249,9 @@
         }
         // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
         // it", "this link: no game can reach its start". A link's or a file's start goes by the engine's answer only:
-        // an engine that fails in its check refuses no start, but the board brought does not open either. The notice
-        // gives the failure. A record and a position alone go by the engine's answer too (recordCheck.ts), as on Hedge
-        // School: a failure's notice gives Takumi's line for it. Each failure counts as `engine`.
+        // an engine that fails in its check refuses no start, but the board brought does not open either. A record and
+        // a position alone go by the engine's answer too (recordCheck.ts), as on Hedge School. Each failure's notice
+        // gives Takumi's line for it (inSiteWords), and each failure counts as `engine`.
         const setUp = setUpStart(b?.board.start), alone = b?.kind === "record" || b?.kind === "position";
         let problem: string | null = null, why: unknown = null;
         try {
@@ -259,7 +259,8 @@
             : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
           if (problem) why = refusedGame(new Error(problem));
         } catch (e) {
-          problem = errorText(alone ? inSiteWords(e, ENGINE_NAME, again) : e);
+          problem = errorText(inSiteWords(e, ENGINE_NAME, again));
+          if (!alone && e instanceof EngineFailed) engineError(e, "load"); // its own words go in the report only
           why = e;
         }
         if (b && problem) refuse(problem, b.kind, why);

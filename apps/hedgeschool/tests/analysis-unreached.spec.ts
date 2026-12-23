@@ -120,11 +120,11 @@ test("an engine that fails in the kept board's check says nothing of its start: 
   expect((await savedBoard(page)).start).toBe(REACHED);
 });
 
-test("an engine that fails in a link's check: the link does not open, and the notice gives the failure", async ({ page }) => {
+test("an engine that fails in a link's check: the link does not open, and the notice has the site's line", async ({ page }) => {
   await failFirstDescribe(page, REACHED);
   await keepBoard(page, OWN);
   await page.goto(boardLink("", boardOfLine([], REACHED), 0));
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot load this link: RuntimeError: unreachable. ${HERE}`, { timeout: 60_000 });
+    `The Analysis board cannot load this link: The engine has an error. Open the link again. ${HERE}`, { timeout: 60_000 });
   await expect(boardMoves(page)).toHaveText([/D10-F12/]);
 });

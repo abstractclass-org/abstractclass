@@ -412,16 +412,18 @@ edit in the same commit), so their changes still apply.
     own answer (`EngineError`) refuses, and a failure (a worker that does not start, fails or ends, a trap of the
     module) throws an `EngineFailed`. `inOwnWorker` takes it, and each site's check of a record and a position
     alone takes it too. The site package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
-    the page counts the import as `engine` (design 17). A manifest that does not load is an engine that did not start,
-    by one rule for the checks and for the Review tab's loads (`neededManifest`). A site with no engine files is one
-    too. The line says to load the page again. For a game that has left the address before the browser keeps it (a
-    shared review, a partner's review, the import page), a new load shows no game. There `inLinkWords` gives the line
-    that says to open the link again, and `openLinked` loads the page again when the player opens the link in the same
-    tab. It does so for a kept game's address too (`opensGame`), because an arrival on the review page shows no game
-    yet. The Analysis board and Practice follow the same rule. The board's `boardAgain` tells from the import's or the
-    load's source whether a link brought the board. The board's line says to open the link again until the browser keeps
-    the link's board, the rules refuse it, or the player keeps their own. A pasted record, an analysis file, New and the
-    board editor have no link, so their line says to load the page again. The review's Export menu (`exports.ts`) holds
+    the page counts the import as `engine` (design 17). The board's notice of a shared analysis or an analysis file
+    takes `inSiteWords` too, and the engine's own error goes in the error report. A manifest that does not load is an
+    engine that did not start, by one rule for the checks and for the Review tab's loads (`neededManifest`). A site
+    with no engine files is one too. The line says to load the page again. For a game that has left the address before
+    the browser keeps it (a shared review, a partner's review, the import page), a new load shows no game. There
+    `inLinkWords` gives the line that says to open the link again, and `openLinked` loads the page again when the
+    player opens the link in the same tab. It does so for a kept game's address too (`opensGame`), because an arrival
+    on the review page shows no game yet. The Analysis board, Practice and Hedge School's Openings follow the same
+    rule. The board's `boardAgain` tells from the import's or the load's source whether a link brought the board. The
+    board's line says to open the link again until the browser keeps the link's board, the rules refuse it, or the
+    player keeps their own. A pasted record, an analysis file, New and the board editor have no link, so their line
+    says to load the page again. The review's Export menu (`exports.ts`) holds
     the review link's note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's exports
     (`deliverBoardExport`, `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load

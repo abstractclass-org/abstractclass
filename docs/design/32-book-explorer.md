@@ -760,10 +760,11 @@ browser.
   There "Back to the main line" and "Open in Analysis" show their short words, "Main line" and "Analysis", and keep
   their full words as their names.
 - **The addresses** (design 22): `/openings` opens the kept board at the position where the last visit ended.
-  `#record=<record>` opens a line from the start at its end, and `&at=<n>` after n of its edges. `&via=` names the
-  page that sent it, for the analytics (design 17). "Study in Openings" in the review's and the Analysis board's
-  table sends the path to the position on screen, where the path starts at the book's start. "Open in Analysis" sends
-  the path to the Analysis board as a record, at its end.
+  `#record=<record>` opens a line from the start at its end, and `&at=<n>` after n of its edges. The line leaves the
+  address at once. If the engine fails before the browser keeps the line, the page says to open the link again, and the
+  link works in the same tab (design 29, item 11). `&via=` names the page that sent it, for the analytics (design 17).
+  "Study in Openings" in the review's and the Analysis board's table sends the path to the position on screen, where
+  the path starts at the book's start. "Open in Analysis" sends the path to the Analysis board as a record, at its end.
 - **While the book loads:** the page shows the board's skeleton until the engine's rules are ready. Then the board
   shows, and the table says "Loading the book…" until the start's part loads. The main line comes into the move list
   once its parts load. A book that does not load leaves the board without a main line, with the table's "Try
