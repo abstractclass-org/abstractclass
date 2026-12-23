@@ -69,9 +69,10 @@ jobs:
             grep: --grep-invert
     steps:
       # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs).
-      # continue-on-error forgives a failure of the checkout's post step after the job's browser tests passed (that step
-      # only cleans up). It forgives no failed checkout, and none in a job whose tests failed or did not run: the browser
-      # step's outcome is then not "success".
+      # continue-on-error, here and on setup-node, forgives a failure of the action's post step after the job's browser
+      # tests passed (the checkout's only cleans up, and setup-node's only saves npm's cache). It forgives no failure of
+      # the action itself, and none in a job whose tests failed or did not run: the browser step's outcome is then not
+      # "success".
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
@@ -92,6 +93,7 @@ jobs:
             echo "playwright=playwright-${{ matrix.part }}-${{ hashFiles('package-lock.json') }}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
           node-version-file: .node-version
           cache: npm
@@ -178,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # continue-on-error: only after the browser tests passed (the comment of the checkout in the job test).
+      # continue-on-error, here and on setup-node: only after the browser tests passed (the checkout in the job test).
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).
@@ -193,6 +195,7 @@ jobs:
             echo "playwright=playwright-webkit-${{ hashFiles('package-lock.json') }}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
           node-version-file: .node-version
           cache: npm
@@ -272,7 +275,7 @@ jobs:
     env:
       LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns
     steps:
-      # continue-on-error: only after the browser tests passed (the comment of the checkout in the job test).
+      # continue-on-error, here and on setup-node: only after the browser tests passed (the checkout in the job test).
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).
@@ -287,6 +290,7 @@ jobs:
             echo "playwright=playwright-windows-${{ hashFiles('package-lock.json') }}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
           node-version-file: .node-version
           cache: npm
