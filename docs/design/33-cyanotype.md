@@ -146,7 +146,8 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
      position after the other order (`otherOrder`; design 29, item 9). When the board, the hands and the scores are
      those of the turn as played, both orders have one key (`settleOrder`). Else the key keeps the placements in their
      order: the other order gives another score, or it is illegal. It then counts as another turn, and the review
-     judges it by its search.
+     judges it by its search. Two other placements can fill the same hexes, cut in another way. Their score can differ,
+     so there they are another turn too.
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.

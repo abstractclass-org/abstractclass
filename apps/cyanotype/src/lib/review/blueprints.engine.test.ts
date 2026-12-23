@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { checkCaptures } from "../game/check.ts";
 import { parseRecord } from "../game/record.ts";
-import { review, type Analysis } from "@abstractclass/analysis/model.ts";
+import { isSameTurn, review, type Analysis } from "@abstractclass/analysis/model.ts";
 import { ordersOf, settled } from "@abstractclass/analysis/orders.ts";
-import { afterKey, blueprints, endingText, playedText, turnKey, type ReviewData } from "./blueprints.ts";
+import { afterKey, blueprints, endingText, playedText, settleOrder, turnKey, type ReviewData } from "./blueprints.ts";
 import type { DescribeReply, GamePosition } from "../board/described.ts";
 import type { Move } from "../game/notation.ts";
+import { enginePosition, STANDARD_START } from "../game/position.ts";
 
 // Blueprints' game (blueprints.ts) on the review's test game, a game of StampDuty against itself
 // (fixtures/stampduty.txt, scripts/selfplay.mjs), through the engine's describe_game, the request that the review's
@@ -129,6 +130,30 @@ test("the engine's two placements in the other order are its turn only where the
     assert.equal(t.label === "best", sameScore, `${turn}, by turn: ${t.label}`);
     assert.ok(t.edges.every(e => (e.label === "best") === sameScore), `${turn}, by move: ${t.edges.map(e => e.label)}`);
   }
+});
+
+test("two placements that fill the hexes of two others, cut in another way, are another turn at another score", { skip }, async () => {
+  const { call } = await nodeEngine(app);
+  // Blue's blueprints are three rows: 1 (3 cells) then 2 (11 cells) fill the hexes of 3 (7 cells) placed twice, with the
+  // same kinds. Four stars of Red touch the row. The position is made for this test: no game can reach it.
+  const position = enginePosition("1,1;9,1 1,-1s;5,-1s;9,-1s;11,-1s "
+    + "0,0s;1,0;2,0|0,0s;1,0;2,0;3,0w;4,0s;5,0;6,0;7,0s;8,0;9,0;10,0w|0,0s;1,0;2,0;3,0s;4,0;5,0;6,0w "
+    + `${STANDARD_START.split(" ")[3]} b2 0/0 63`);
+  const positions = (moves: string[]) => {
+    const reply = call({ id: "g", action: "describe_game", position, moves, from: 0 });
+    assert.equal(reply.error, undefined, reply.error);
+    return (reply.positions as GamePosition[]).map(blueprints.position);
+  };
+  const turns = [["1@0,0", "2@3,0"], ["3@0,0", "3@7,0"]], ends = turns.map(t => positions(t)[2]);
+  assert.deepEqual(ends[0].cells, ends[1].cells);
+  assert.deepEqual(ends.map(p => p.scores), [[3, 0], [4, 0]]);
+  // The rules give each turn one score in both its orders
+  let before = positions([])[0];
+  for (const [k, names] of turns.entries())
+    before = settleOrder(before, names.map(blueprints.parseMove), ends[k], positions(names.toReversed())[2]);
+  const [a, b] = turns.map(t => t.map(blueprints.parseMove));
+  assert.ok(isSameTurn(blueprints, a, a.toReversed(), before) && isSameTurn(blueprints, b, b.toReversed(), before));
+  assert.ok(!isSameTurn(blueprints, a, b, before));
 });
 
 test("two turns with one key (turnKey) give one position and one score, by the engine's rules", { skip }, async () => {

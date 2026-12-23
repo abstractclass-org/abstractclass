@@ -164,8 +164,9 @@ export function afterKey(move: Move, before: Pick<Position, "player" | "blueprin
  *  capture follows from those hexes. The score follows too, except for two placements that place a star while the
  *  opponent has a star to lose: a capture scores the mover's stars on the board before the move, so the order can change
  *  the score, and only the engine's rules know the captures. The key of such a turn keeps its placements in their order,
- *  unless the rules said that both orders give one position and one score (`eitherOrder`, settleOrder). Null for a move
- *  that the hand cannot make. */
+ *  unless the rules said that both orders give one position and one score (`eitherOrder`, settleOrder). It still keeps
+ *  the two placements apart: two others that fill the same hexes, cut in another way, can have another score. Null for a
+ *  move that the hand cannot make. */
 export function turnKey(moves: Move[], before: Pick<Position, "player" | "blueprints" | "stars" | "eitherOrder">): string | null {
   let hand = before.blueprints[before.player];
   const placed: [string, Kind][][] = [];
@@ -180,9 +181,10 @@ export function turnKey(moves: Move[], before: Pick<Position, "player" | "bluepr
       hand = after as unknown as Hand;
     }
   }
-  const inOrder = placedInOrder(placed), byOrder = before.stars[1 - before.player] > 0
-    && placed.flat().some(([, kind]) => kind === "star") && !before.eitherOrder?.includes(inOrder);
-  const board = byOrder ? inOrder : cellsKey(placed.flat());
+  const inOrder = placedInOrder(placed);
+  const orderCounts = before.stars[1 - before.player] > 0 && placed.flat().some(([, kind]) => kind === "star");
+  const board = !orderCounts ? cellsKey(placed.flat())
+    : before.eitherOrder?.includes(inOrder) ? placed.map(cellsKey).sort().join(" and ") : inOrder;
   return `${moves.length} hand ${hand.map(b => cellsKey(Object.entries(b))).join(" | ")} place ${board}`;
 }
 
