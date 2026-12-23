@@ -85,14 +85,18 @@ which Chrome and Edge have from version 137.
   visits of the searches that end would see almost none of that work in 20 seconds. The first build counted so, and
   gave the Radeon 2 visits a second. The GPU's library counts its evaluations as they happen, and the page samples
   that count once a second. A visit needs at most one evaluation, so the comparison leans to the CPU a little.
-- **Two losses, and not one or many.** WebGPU tells a page only that a device is lost, with the reason "destroyed"
-  when the page itself ended it, and else no cause. The [best practices for device
-  loss](https://toji.dev/webgpu-best-practices/device-loss.html) name a crash or an update of the driver, too much
-  load on the GPU, and a shader that runs too long, and say that a new try can work. So one loss is no reason to stop.
+- **Two losses, and not one or many.** WebGPU gives a page no cause that its code can use: the reason is "destroyed"
+  when the page itself ended the device, and else "unknown", and the message is for debugging only. The [best practices
+  for device loss](https://toji.dev/webgpu-best-practices/device-loss.html) say so. They name a crash or an update of
+  the driver, too much load on the GPU, and a shader that runs too long, and say that a new try can work. So one loss is
+  no reason to stop.
   A second one makes a lasting cause more likely, and each loss costs the player: up to 16 searches start again on the
   CPU workers, and the GPU's files load again. No source that we read gives a number for a page such as ours. Chrome
   refuses a page a new adapter after a second crash of its GPU process within two minutes, until the page loads again
-  (the same page says so). Babylon.js makes at most 5 tries in a row to start its device, and web-llm makes none.
+  (the same page says so).
+  [Babylon.js](https://github.com/BabylonJS/Babylon.js/blob/master/packages/dev/core/src/Engines/webgpuEngine.pure.ts)
+  makes at most 5 tries in a row to start its device, and
+  [web-llm](https://github.com/mlc-ai/web-llm/blob/main/src/engine.ts) makes none.
   **Two is our own choice:** the simplest rule that gives a lost GPU another chance. The error reports were not
   counted for it.
 - **One cache.** The two modules are one build of the engine and differ only in the network's arithmetic. They agree

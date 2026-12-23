@@ -579,9 +579,10 @@ test("a GPU that an earlier test found slower stays off through the idle release
   await staysOff(t, SLOWER);
 }));
 
-/** An idle release, then a backlog. */
+/** An idle release, after which the line waits, then a backlog. */
 async function nextBacklog(t: Setup) {
   await idleRelease(t);
+  assert.equal(t.line(), NO_BACKLOG);
   t.addWorkers();
   await t.search(3);
 }
@@ -599,10 +600,7 @@ for (const mode of ["auto", "on"] as const) {
     await t.search(3); // a backlog with no release before it: the GPU stays off
     assert.equal(t.line(), LOST);
     assert.equal(starts, 1);
-    await idleRelease(t);
-    assert.equal(t.line(), NO_BACKLOG);
-    t.addWorkers();
-    await t.search(3);
+    await nextBacklog(t);
     assert.equal(t.line(), running);
     assert.equal(starts, 2);
     assert.deepEqual(t.tracked, ["engine_error"]);
@@ -624,6 +622,25 @@ for (const mode of ["auto", "on"] as const) {
     assert.equal(starts, 4);
     assert.equal(t.pool.hasGpu, true);
   }));
+}
+
+// The control hears of the loss some microtasks after the search fails. With 0, it hears of it after the change of the
+// setting, before the control has the adapter's name.
+for (const microtasks of [0, 1, 2, 3]) {
+  test(`a second loss ${microtasks} microtasks before a change of the setting: the change tries the GPU again`, () =>
+    inPage(async t => {
+      await t.control.apply("auto");
+      await t.search(3);
+      await loseGpu();
+      await nextBacklog(t);
+      const losing = loseGpu();
+      for (let k = 0; k < microtasks; k++) await null;
+      await t.control.apply("on");
+      await losing;
+      assert.equal(t.line(), ON);
+      assert.equal(starts, 3);
+      assert.deepEqual(t.tracked, ["engine_error", "engine_error"]);
+    }));
 }
 
 test("a GPU that is lost and then does not start: it stays off, and its line says that it did not start", () =>
