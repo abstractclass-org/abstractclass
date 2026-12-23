@@ -15116,3 +15116,24 @@ charts, and a dot is 7 pixels wide. The later dot was on top, so a Great hid mos
   rectangle as in the markup before, to 0.01 pixels. Mistak's test game has no move that the charts mark, so its check
   read a copy of its review with other win chances. `chart-dots.spec.ts` asks the browser which dot is on top, on Hedge
   School and on Cyanotype.
+
+### A change of the GPU's setting is kept when the network that loads fails (2026-12-23)
+
+- **The problem** (abscls-007qj, found by the review of abscls-m0em7): a player chose another network, and changed the
+  GPU's setting while it loaded. The session applied a change only while the engine was ready, and it is not ready
+  during the load. When the network failed, the analysis went back to the old pool, whose control never got the
+  change. With Off chosen, the GPU stayed on, and the settings said Off. A GPU turned On stayed off.
+- **The change:** the session keeps the setting that the control has, and gives it the setting as it is now when the
+  engine is ready again (`packages/analysis/src/session.svelte.ts`). It applies only a setting that differs. So a
+  network that fails gives a GPU that did not start no new try, and sends no second error report.
+- **One more case with the same cause:** a change between the end of the first network's load and the page's first
+  sweep was lost too. It now applies as the sweep starts.
+- **The other settings, when the network fails:** none is lost. The analysis takes the engine's switch, the visits,
+  the time limit and the review's depth at once, and the old pool takes the workers' number at once.
+- **Still open:** a change of the workers' number is lost when the network loads. The new pool has the number from the
+  start of its load, until the next change of the number.
+- **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/session.test.ts` changes the
+  setting while a network loads that fails, from On and Auto to Off, and from Off to On and Auto. It also covers a
+  setting that did not change, a network that loads, and a second network chosen in place of the first. On the code
+  before the change, the failed load and the change before the first sweep fail. The other cases pass, and they still
+  do.

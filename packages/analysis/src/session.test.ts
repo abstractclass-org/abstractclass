@@ -2,7 +2,7 @@
 // again, before the review's analysis shows, and while its first network loads. The network chosen is the one that
 // searches the review, the session names it (the game's mark, markReviewed, reads it), no other analysis searches,
 // and the GPU's control goes to that network's pool alone. Run: npm test.
-import { afterEach, beforeEach, mock, test } from "node:test";
+import { afterEach, beforeEach, mock, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { EnginePool, TaskEnd, Work } from "@abstractclass/engine/pool.ts";
@@ -17,6 +17,7 @@ import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 const store = memoryDb(queueMicrotask); // its transactions complete in microtasks: the tests mock setTimeout
 
 const { GameAnalysis } = await import("./analysis.svelte.ts");
+const { GpuControl } = await import("./gpu.svelte.ts");
 const { TestPage } = await import("./testing/page.svelte.ts");
 type Analysis = InstanceType<typeof GameAnalysis<Words>>;
 
@@ -34,6 +35,7 @@ class FakePool {
   asked: string[] = []; // each search's task tag and its position's moves, in the order that they came
   released = false;
   terminated = false;
+  gpuDrops = 0; // the times that the GPU's control took the GPU out of the pool
   onGpuLost: ((error: unknown) => void) | null = null;
   onWorkerLost: ((error: unknown, rerun: TaskEnd | null) => void) | null = null; // the session sets it (#newPool)
   private sha: (network: string) => string;
@@ -72,7 +74,7 @@ class FakePool {
   readonly waiting = 0; // each task runs at once
   cancel() {}
   halt() {}
-  dropGpu() {}
+  dropGpu() { this.gpuDrops++; }
   releaseWhenIdle() { this.released = true; }
   terminate() { this.terminated = true; }
 }
@@ -405,6 +407,99 @@ test("a network chosen again while the chosen one loads wins over its failure", 
     assert.deepEqual([p.session.wentBack, errors.length, g.engineReady], [!lastLoads, lastLoads ? 0 : 1, true], at);
     p.end();
   }
+});
+
+type Mode = EngineSettings["gpu"];
+
+/** A page whose review runs on n1, with the GPU's setting `mode`, and the settings that each GPU control applies from
+ *  then on: the old pool's control (`old`) or a later pool's (`next`). */
+async function reviewWithGpu(t: TestContext, mode: Mode) {
+  const { page: p, pools } = page();
+  p.useGpu(mode);
+  const review = startReview(p);
+  await turns();
+  pools[0].load();
+  await turns();
+  const g = await review.answered, control = p.session.gpu;
+  assert.ok(g?.engineReady && control);
+  const { mock: spy } = t.mock.method(GpuControl.prototype, "apply");
+  const applied = () => spy.calls.map(c => [c.this === control ? "old" : "next", c.arguments[0]]);
+  return { page: p, pools, g, control, applied };
+}
+
+test("the GPU's setting changed while a network loads that fails: the old pool's control takes it, once", async t => {
+  const ways: [Mode, Mode][] = [["on", "off"], ["auto", "off"], ["off", "on"], ["off", "auto"]];
+  for (const [from, to] of ways) {
+    const at = `${from} to ${to}`;
+    const { page: p, pools, g, control, applied } = await reviewWithGpu(t, from);
+    const drops = pools[0].gpuDrops;
+    p.choose("n2");
+    p.useGpu(to);
+    await turns();
+    assert.deepEqual(applied(), [], at); // the chosen network may load yet, with a control of its own
+    pools[1].fail(new Error("n2 did not load"));
+    await turns();
+    assert.deepEqual([p.session.gpu === control, g.engineReady, applied()], [true, true, [["old", to]]], at);
+    // Off takes the GPU out of the pool. This test's browser has no WebGPU, and On and Auto say so.
+    assert.deepEqual([pools[0].gpuDrops - drops, control.status.state],
+                     to === "off" ? [1, "off"] : [0, "unsupported"], at);
+    // Another network that fails, with no change of the setting, applies nothing more, and a later change applies
+    p.choose("n3");
+    pools[2].fail(new Error("n3 did not load"));
+    await turns();
+    assert.equal(applied().length, 1, at);
+    p.useGpu(from);
+    assert.deepEqual(applied()[1], ["old", from], at);
+    p.end();
+  }
+});
+
+test("a network that fails with the GPU's setting unchanged applies nothing: a failed GPU gets no new try", async t => {
+  for (const meanwhile of [[], ["off", "on"]] as Mode[][]) {
+    const { page: p, pools, g, applied } = await reviewWithGpu(t, "on");
+    p.choose("n2");
+    for (const mode of meanwhile) p.useGpu(mode);
+    pools[1].fail(new Error("n2 did not load"));
+    await turns();
+    assert.deepEqual([g.engineReady, applied()], [true, []], `changes: ${meanwhile.join(", ") || "none"}`);
+    p.end();
+  }
+});
+
+test("the GPU's setting changed while a network loads that works: the next pool's control takes it, once", async t => {
+  // The network chosen loads, or another one chosen in its place does
+  for (const again of [false, true]) {
+    const { page: p, pools, g, control, applied } = await reviewWithGpu(t, "on");
+    p.choose("n2");
+    p.useGpu("off");
+    if (again) {
+      p.choose("n3");
+      pools[1].fail(new Error("n2 did not load"));
+      await turns();
+      assert.deepEqual(applied(), []);
+    }
+    pools.at(-1)!.load();
+    await turns();
+    assert.deepEqual([p.session.gpu !== control, g.engineReady, applied()], [true, true, [["next", "off"]]]);
+    p.end();
+  }
+});
+
+test("the GPU's setting changed before the page's first sweep applies as the sweep starts", async t => {
+  const { page: p, pools } = page();
+  const answered = p.session.start(pool => new GameAnalysis(words, pool, MOVES, "g"), async g => {
+    await g.start();
+    p.show(g);
+  });
+  await turns();
+  pools[0].load();
+  const g = await answered;
+  const { mock: spy } = t.mock.method(GpuControl.prototype, "apply");
+  p.useGpu("on"); // the page's start work still runs
+  void p.session.sweep(g!);
+  await turns();
+  assert.deepEqual(spy.calls.map(c => c.arguments[0]), ["on"]);
+  p.end();
 });
 
 test("no earlier network: a failure of the first network ends the start, and nothing goes back", async () => {

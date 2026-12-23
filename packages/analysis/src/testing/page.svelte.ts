@@ -63,6 +63,12 @@ export class TestPage {
     flushSync();
   }
 
+  /** The GPU's setting. */
+  useGpu(mode: EngineSettings["gpu"]) {
+    this.settings.gpu = mode;
+    flushSync();
+  }
+
   /** The player chooses the network `network` in the engine settings. */
   choose(network: string) {
     this.settings.network = network;

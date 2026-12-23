@@ -9,7 +9,7 @@ import { untrack } from "svelte";
 import { EnginePool } from "@abstractclass/engine/pool.ts";
 import type { GameAnalysis } from "./analysis.svelte.ts";
 import type { GameTypes } from "./game.ts";
-import { reviewVisits, type EngineSettings } from "./settings.ts";
+import { reviewVisits, type EngineSettings, type GpuMode } from "./settings.ts";
 import { GpuControl, gpuDownloadMB, type GpuStatus, type Tracker } from "./gpu.svelte.ts";
 import { EngineWorker, loadManifest, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
@@ -55,6 +55,7 @@ export class EngineSession<G extends GameTypes> {
   #poolState: "loading" | "loaded" | "failed" = "loading"; // the load of the pool in use's network
   #putBack = () => {}; // puts back the page's choice that named the pool in use's network (SessionOptions's `choice`)
   #gpuPool: EnginePool | null = null; // the pool that the GPU worker's control is for
+  #gpuApplied: GpuMode | null = null; // the setting that this control has, or null before its first
   #rules?: EngineWorker; // the next pool's rules worker, started before the pool (startRules)
   #analysis: GameAnalysis<G> | null = null; // the analysis that start() made, once the page shows it
   // The analysis of start() once the page shows it, until its first sweep (sweep) or another network's pool (#useNetwork)
@@ -92,9 +93,11 @@ export class EngineSession<G extends GameTypes> {
       const id = this.#network;
       untrack(() => void this.#useNetwork(id));
     });
+    // The GPU's setting, while the engine is ready: a change that comes while a network loads waits, and applies as the
+    // engine is ready again. That is the old pool's control, when the network does not load (#goBack).
     $effect(() => {
-      const mode = this.#gpuMode;
-      untrack(() => { if (game()?.engineReady) void this.gpu?.apply(mode); });
+      const mode = this.#gpuMode, ready = game()?.engineReady;
+      untrack(() => { if (ready) this.#applyGpu(mode); });
     });
     // The position on screen is searched once the network is loaded, and again when the player moves (on the game's
     // line or in a variation), when the engine is on again, when its depth changes, or when no moment of learning from
@@ -289,7 +292,16 @@ export class EngineSession<G extends GameTypes> {
     this.gpu?.end();
     this.#gpuPool = p;
     this.gpu = this.manifest ? new GpuControl(p, this.manifest, this.network, this.#o.tracker) : null;
-    void this.gpu?.apply(this.#gpuMode);
+    this.#gpuApplied = null;
+    this.#applyGpu(this.#gpuMode);
+  }
+
+  /** Gives the GPU's setting to the control, unless the control has it already: to apply it again would give a GPU that
+   *  did not start another try (GpuControl.apply), with one more error report. */
+  #applyGpu(mode: GpuMode) {
+    if (!this.gpu || mode === this.#gpuApplied) return;
+    this.#gpuApplied = mode;
+    void this.gpu.apply(mode);
   }
 
   /** Ends the engine: the page closed, another tab took the game, or the browser lacks the game. A GPU worker that
