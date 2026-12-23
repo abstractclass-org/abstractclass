@@ -115,7 +115,9 @@ test("the display settings: no clip plays with the sounds off, and the set chose
   await press(page, "ArrowRight", path(7));
   await page.getByRole("button", { name: "Display settings" }).click();
   const settings = page.getByRole("region", { name: "Display settings" });
-  await settings.getByRole("switch", { name: "Move sounds" }).click();
+  const sounds = settings.getByRole("switch", { name: "Move sounds" });
+  await expect(sounds).toHaveAttribute("aria-checked", "false");
+  await sounds.click();
   await settings.getByRole("radio", { name: "Pencil" }).click(); // the choice plays the set's clip of a move
   await expect.poll(() => heard(page)).toEqual(["pencil/edge"]);
   await settings.getByRole("button", { name: "Done" }).click();
