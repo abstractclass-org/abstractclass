@@ -12,7 +12,9 @@
   //   Cyanotype shows too, @abstractclass/review/SharedIntro.svelte), then kept on a click, with the sender's network
   //   and depth;
   // - a partner's page that kept a review (`from=`): it sends the review file once this page asks.
-  // The game leaves the address at once, then the analytics start. Once the game is kept, the review opens it.
+  // The game leaves the address at once, then the analytics start. Once the game is kept, the review opens it. An
+  // engine that fails before that leaves no game for a new load, so its line says to open the link again
+  // (inLinkWords), which works in this tab too (openLinked).
   import { onMount } from "svelte";
   import { parseRecord, playerNames, type GameRecord } from "#lib/game/record.ts";
   import { manifestToLoad } from "#lib/game/check.ts";
@@ -23,7 +25,8 @@
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
-  import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { inLinkWords } from "@abstractclass/site/engineLines.ts";
+  import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
@@ -101,7 +104,7 @@
    *  failed in the record's check refused nothing: its text is the failure's line (check.ts), and it counts as
    *  `engine`. A game that the tab's memory holds after a fault then opens in the review (openHeld). */
   function importFailed(source: ImportSource, e: unknown, failure: ImportFailure = "rejected") {
-    phase = { at: "failed", load: false, problem: errorText(e), help: keepHelp(e) };
+    phase = { at: "failed", load: false, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
     trackImportFailed("review", source, loadFailure(e, failure));
     openHeld(e);
   }
@@ -128,7 +131,7 @@
       phase = { at: "share", shared: s, here };
       track("review_share_open", { network_found: !!network, same_engine: here.sameEngine });
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e), help: null };
+      phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: null };
       trackLoadFailed("review_share_link", loadFailure(e, "link"));
     }
   }
@@ -141,7 +144,7 @@
       trackLoad("review_share_link", shared.moves.length, { with_branches: shared.branches.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
+      phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
       trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
       openHeld(e);
     }
@@ -159,12 +162,14 @@
       trackLoad("partner_review", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", load: true, problem: errorText(e), help: keepHelp(e) };
+      phase = { at: "failed", load: true, problem: errorText(inLinkWords(e)), help: keepHelp(e) };
       trackLoadFailed("partner_review", loadFailure(e));
       openHeld(e);
     }
   }
 </script>
+
+<svelte:window onhashchange={openLinked} />
 
 <main class={MESSAGE}>
   {#if phase.at === "importing"}

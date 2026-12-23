@@ -28,6 +28,8 @@ const MIDDLE = writePosition(fixtures.find(f => f.name === "A middle game")!.pos
 const RECORD = testRecord(2);
 /** StampDuty's line for an engine that fails in a check. */
 const FAILED = "StampDuty has an error. Load the page again.";
+/** The same line on the import page, whose address holds the game no more (abscls-r4d11). */
+const FAILED_LINK = "StampDuty has an error. Open the link again.";
 const HERE = "Your own analysis is here instead.";
 const TITLE = "Analysis board · Cyanotype";
 const at = (path: string) => new URL(path, CYANOTYPE).href;
@@ -94,7 +96,8 @@ test("the import page's record that the engine fails to check: StampDuty's line,
   // Before, the page read "Cyanotype cannot open this game: RuntimeError: unreachable.", counted as rejected
   await failFirstGame(page);
   await page.goto(at(`/import#${new URLSearchParams({ record: RECORD })}`));
-  await expect(page.getByRole("alert")).toHaveText(`Cyanotype cannot open this game: ${FAILED}`, { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toHaveText(`Cyanotype cannot open this game: ${FAILED_LINK}`,
+    { timeout: 120_000 });
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);

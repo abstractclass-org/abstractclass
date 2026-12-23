@@ -15354,3 +15354,24 @@ abscls-8tl1.91, the later steps of abscls-8tl1.88.
   passed over it. The case now waits for the review. The check fails on a skeleton, and on a height that is not
   measured. With a fault that gives the side column the board column's height, the old case passes, and the new one
   reports 623 pixels in place of 820.
+
+### After an engine failure, a link's game asks for the link again (2026-12-24)
+
+abscls-r4d11. A page takes a link's game out of its address as it reads it. When the engine then failed, the line said
+"Load the page again", but a new load showed the page with no game.
+
+- **The rule:** where the address no longer holds the game and the browser does not keep it yet, the line says to open
+  the link again: "The engine did not start. Open the link again." and "The engine has an error. Open the link again."
+  Cyanotype's line names StampDuty, and Mistak's names Takumi. Where the address still holds the game, or the browser
+  keeps it, the line stays "Load the page again."
+- **Where it shows,** on the three sites: a shared review (before and after "Review it"), a partner's review, and the
+  import page. `inLinkWords` in `packages/site/src/engineLines.ts` is the one place that gives it.
+- **The link in the same tab:** a link opened over the page that failed changes only the `#`, which loads nothing. The
+  page now loads itself again for it (`openLinked` in `packages/site/src/tabPage.svelte.ts`). Mistak's import page did
+  so before.
+- **The other way** was to put the link back in the address after a failure, with no new text. The game then stays in
+  the address while the analytics run, and the pages remove it first so that the analytics record no game (design 22).
+- **What stays:** the Analysis board, the Review tab's paste and files, the Import dialogs and Practice keep "Load the
+  page again."
+- **Tests:** `engineLines.test.ts`, and for each site in `load-failure.spec.ts` a shared review and a site's link to
+  the import page: the line, the empty address, and the same link opened again in the tab once the manifest loads.

@@ -25,6 +25,9 @@ const RECORD = "1. D10-G10 2. N11-Q10 L10-N11 *";
 const FAILED = "The engine has an error. Load the page again.";
 /** The site's line for an engine that did not start. */
 const UNSTARTED = "The engine did not start. Load the page again.";
+/** The same lines on the import page, whose address holds the game no more (abscls-r4d11). */
+const FAILED_LINK = "The engine has an error. Open the link again.";
+const UNSTARTED_LINK = "The engine did not start. Open the link again.";
 const HERE = "Your own analysis is here instead.";
 const address = (parts: Record<string, string>) => `/analysis#${new URLSearchParams(parts)}`;
 
@@ -88,7 +91,7 @@ test("the import page's record that the engine fails to check: the failure's lin
   // Before: "Hedge School could not import the game: The engine refused the game: RuntimeError: unreachable"
   await failFirstGame(page);
   await page.goto(`/import#${new URLSearchParams({ record: RECORD })}`);
-  await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${FAILED}`,
+  await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${FAILED_LINK}`,
                                                    { timeout: 60_000 });
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -147,7 +150,7 @@ test.describe("the engine's manifest answers 404", () => {
       await noManifest(page);
       await page.goto(`/import#${new URLSearchParams(parts)}`);
       if (source === "bookmarklet") await page.getByRole("button", { name: "Review the game" }).click({ timeout: 60_000 });
-      await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
+      await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED_LINK}`,
                                                        { timeout: 60_000 });
       await expectNothingKept(page);
       await expect.poll(() => importFailed(page), { timeout: 30_000 })

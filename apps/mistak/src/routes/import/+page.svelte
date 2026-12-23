@@ -16,6 +16,7 @@
   // School's does (its design 17): the review's import once the game is kept, by its source, and the board's by the
   // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
   // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
+  import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { openPage, reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
@@ -36,7 +37,7 @@
   import { checkRecord, type Checked } from "#lib/review/recordCheck.ts";
   import { startAnalytics, track } from "#lib/analytics.svelte.ts";
   import { toolSource, trackImport, trackImportFailed, type ImportFailure, type ImportSource } from "#lib/game/sources.ts";
-  import { SITE_NAME } from "#lib/site.ts";
+  import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import PartnerArrival from "#lib/review/PartnerArrival.svelte";
 
@@ -91,10 +92,10 @@
     let checked: Checked;
     try {
       checked = await checkRecord(brought.game);
-    } catch (e) { // an engine that failed in the check refused nothing: Takumi's line for it (recordCheck.ts)
+    } catch (e) { // an engine that failed in the check refused nothing: Takumi's line for it, for a link
       trackImportFailed("review", source, "engine");
-      phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(e)}`, keeping: false,
-                help: null };
+      phase = { at: "failed", keeping: false, help: null,
+                message: `${SITE_NAME} cannot open this game: ${errorSentence(inLinkWords(e, ENGINE_NAME))}` };
       return;
     }
     if (checked.problem) {

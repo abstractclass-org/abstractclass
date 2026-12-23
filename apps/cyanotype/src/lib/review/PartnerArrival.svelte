@@ -11,12 +11,13 @@
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { receiveKeptReview } from "#lib/game/partners.ts";
   import { parseRecord } from "#lib/game/record.ts";
   import { loadReviewFile } from "#lib/game/reviewFile.ts";
   import { setGamePartner } from "#lib/game/store.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
-  import { SITE_NAME } from "#lib/site.ts";
+  import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { manifestToLoad } from "./recordCheck.ts";
 
   let { from, save }: { from: string; save: string | null } = $props();
@@ -34,8 +35,8 @@
       trackLoad("partner_review", parseRecord(file.record).moves.length, { with_results: file.analyses.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", message: `${SITE_NAME} could not load the review: ${errorSentence(e)}`,
-                help: keepHelp(e) };
+      phase = { at: "failed", help: keepHelp(e),
+                message: `${SITE_NAME} could not load the review: ${errorSentence(inLinkWords(e, ENGINE_NAME))}` };
       trackLoadFailed("partner_review", loadFailure(e));
       openHeld(e); // a fault: the tab's memory holds the game
     }

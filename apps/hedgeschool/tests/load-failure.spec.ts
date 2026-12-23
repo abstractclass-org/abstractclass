@@ -3,7 +3,8 @@
 // - `engine`: the engine failed in the game's check, which refuses nothing (a review file in the Review tab, a shared
 //   review, a review that a partner kept, and Hedge School's Analysis board). The failure is the engine module's
 //   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it. An engine
-//   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in;
+//   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in. A link's game has
+//   left the address by then, so its line says to open the link again, and that works in the same tab (abscls-r4d11);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -45,20 +46,26 @@ interface Site {
   base?: string;
   /** Why the cases cannot run here, or "". */
   skip?: (page: Page) => Promise<string>;
-  /** The site's lines for an engine that fails in a check, and for one that did not start. */
-  failed: string;
-  unstarted: string;
+  /** The site's name for its engine, as its lines give it. */
+  engine: string;
   /** The start of the site's messages' names (partners.ts), and the partner's origin that its build takes, or null. */
   messages: string;
   partner: string | null;
   /** The text of a review file, and a record whose game the rules refuse. */
   file: string;
   illegal: string;
-  /** The shared review of the file's game, as its link carries it. */
+  /** The file's record, and the shared review of its game, as a link carries each. */
+  record: string;
   packed: string;
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
   before: (context: BrowserContext) => Promise<unknown>;
 }
+
+/** The site's lines for an engine that fails in a check, and for one that did not start. The player loads the page
+ *  again for a file, and opens the link again for a game that a link or a partner's page brought. */
+const failed = (site: Site, again: "Load the page" | "Open the link") => `${site.engine} has an error. ${again} again.`;
+const unstarted = (site: Site, again: "Load the page" | "Open the link") =>
+  `${site.engine} did not start. ${again} again.`;
 
 /** A link's engine and depth: an engine and a network that the site lacks, and no variations. */
 const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };
@@ -72,28 +79,24 @@ const ours = parseRecord(enclosure.record), blueprints = parseCyanotype(cyanotyp
 const tak = parseMistak(mistak.record);
 
 const HEDGE_SCHOOL: Site = {
-  name: "Hedge School", failed: "The engine has an error. Load the page again.",
-  unstarted: "The engine did not start. Load the page again.",
+  name: "Hedge School", engine: "The engine",
   messages: "hedge-school", partner: "https://www.enclosuregame.com",
   file: enclosure.text, illegal: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the fourth edge is the first's again
-  packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
+  record: enclosure.record, packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
   before: context => keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } }),
 };
 const SITES: Site[] = [HEDGE_SCHOOL, {
-  name: "Cyanotype", base: CYANOTYPE, skip: noReview, failed: "StampDuty has an error. Load the page again.",
-  unstarted: "StampDuty did not start. Load the page again.",
+  name: "Cyanotype", base: CYANOTYPE, skip: noReview, engine: "StampDuty",
   messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
-  packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
+  record: cyanotype.record, packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
   before: async context => {
     await declineGames(context);
     await keepAll(context, { [CYANOTYPE_ENGINE]: { ...LITE, on: false } });
   },
 }, {
-  name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK),
-  failed: "Takumi has an error. Load the page again.",
-  unstarted: "Takumi did not start. Load the page again.",
+  name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK), engine: "Takumi",
   messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
-  packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
+  record: mistak.record, packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
   before: async context => {
     await declineMistakGames(context);
     await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });
@@ -103,6 +106,7 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
 /** The ways that the engine's manifest does not load, each with the status of its answer (null: no answer comes). The
  *  page gets the same failure for a manifest that is not JSON as for one that does not come: packages/engine's
  *  client.test.ts checks both. */
+const MANIFEST = "**/engine/manifest.json";
 const NO_MANIFEST: [string, number | null][] = [["does not come", null], ["answers 404", 404]];
 
 lookLikeAVisitor();
@@ -136,7 +140,7 @@ for (const site of SITES) {
       await failFirstGame(page);
       await page.goto(at("/review", baseURL));
       await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(site.file) });
-      await expect(alert(page)).toContainText(site.failed, { timeout: 120_000 });
+      await expect(alert(page)).toContainText(failed(site, "Load the page"), { timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectFailed(page, "review_file", "engine");
     });
@@ -145,7 +149,7 @@ for (const site of SITES) {
       await failFirstGame(page);
       await page.goto(at(`/review#packed=${site.packed}`, baseURL));
       await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
-      await expect(alert(page)).toContainText(site.failed, { timeout: 120_000 });
+      await expect(alert(page)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectFailed(page, "review_share_link", "engine");
     });
@@ -161,7 +165,7 @@ for (const site of SITES) {
     // this file defines below: the case runs after the whole file is read.
     for (const [how, status] of NO_MANIFEST) {
       test.describe(`the engine's manifest ${how}`, () => {
-        test.beforeEach(({ context }) => context.route("**/engine/manifest.json", route =>
+        test.beforeEach(({ context }) => context.route(MANIFEST, route =>
           (status ? route.fulfill({ status, contentType: "text/html", body: "<!doctype html>" })
             : route.abort("internetdisconnected"))));
 
@@ -173,7 +177,8 @@ for (const site of SITES) {
           await page.goto(at("/review", baseURL));
           await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
                                        buffer: Buffer.from(site.file) });
-          await expect(alert(page)).toHaveText(`${site.name} could not load this file: ${site.unstarted}`,
+          await expect(alert(page)).toHaveText(
+            `${site.name} could not load this file: ${unstarted(site, "Load the page")}`,
                                                { timeout: 60_000 });
           await expectFailed(page, "review_file", "engine");
           expect(errors).toEqual([]);
@@ -183,21 +188,43 @@ for (const site of SITES) {
         test("an analysis file in the Review tab counts as `engine`", async ({ page, baseURL }) => {
           await page.goto(at("/review", baseURL));
           await loadAnalysisFile(page, { version: 2, nodes: [], main: [] }, `${site.messages}-analysis`);
-          await expect(alert(page)).toHaveText(`${site.name} could not load this file: ${site.unstarted}`,
+          await expect(alert(page)).toHaveText(
+            `${site.name} could not load this file: ${unstarted(site, "Load the page")}`,
                                                { timeout: 60_000 });
           await expectFailed(page, "analysis_file", "engine");
         });
 
         test("a shared review counts as `engine`", async ({ page, baseURL }) => {
           await page.goto(at(`/review#packed=${site.packed}`, baseURL));
-          await expect(alert(page)).toHaveText(`${site.name} could not load the review: ${site.unstarted}`,
+          await expect(alert(page)).toHaveText(
+            `${site.name} could not load the review: ${unstarted(site, "Open the link")}`,
                                                { timeout: 60_000 });
           await expectFailed(page, "review_share_link", "engine");
         });
 
+        // The page took the link out of the address, so a new load would show no game. The link again, in the same tab,
+        // changes the `#` alone: the page loads itself again for it.
+        for (const [what, path, opened] of [
+          ["a shared review", `/review#packed=${site.packed}`,
+           (page: Page) => expect(page.getByRole("button", { name: "Review it" })).toBeVisible({ timeout: 60_000 })],
+          ["a site's link to the import page", `/import#${new URLSearchParams({ record: site.record })}`,
+           (page: Page) => expect(page).toHaveURL(/\/review#game=/, { timeout: 120_000 })],
+        ] as const) {
+          test(`${what}: the line says to open the link again, which works once the manifest loads`,
+               async ({ page, context, baseURL }) => {
+            await page.goto(at(path, baseURL));
+            await expect(alert(page)).toContainText(unstarted(site, "Open the link"), { timeout: 60_000 });
+            expect(new URL(page.url()).hash).toBe("");
+            await context.unroute(MANIFEST);
+            await page.goto(at(path, baseURL));
+            await opened(page);
+          });
+        }
+
         if (site.partner) test("a partner's file counts as `engine`", async ({ page, context, baseURL }) => {
           const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
-          await expect(alert(arrival)).toHaveText(`${site.name} could not load the review: ${site.unstarted}`,
+          await expect(alert(arrival)).toHaveText(
+            `${site.name} could not load the review: ${unstarted(site, "Open the link")}`,
                                                   { timeout: 60_000 });
           await expectFailed(arrival, "partner_review", "engine");
         });
@@ -243,7 +270,7 @@ for (const site of SITES) {
     test("a partner's file that the engine fails to check counts as `engine`", async ({ page, context, baseURL }) => {
       await failFirstGame(context); // the partner's page opens the review in a new tab
       const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
-      await expect(alert(arrival)).toContainText(site.failed, { timeout: 120_000 });
+      await expect(alert(arrival)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(arrival)).toBe(true);
       await expectFailed(arrival, "partner_review", "engine");
     });

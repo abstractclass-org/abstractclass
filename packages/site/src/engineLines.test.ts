@@ -2,13 +2,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { engineLine, inSiteWords, sessionLines, unreadLine } from "./engineLines.ts";
+import { engineLine, inLinkWords, inSiteWords, sessionLines, unreadLine } from "./engineLines.ts";
 
 test("an engine's failure says what failed, then what the player can do, with the site's name for its engine", () => {
   assert.equal(engineLine("unstarted"), "The engine did not start. Load the page again.");
   assert.equal(engineLine("error"), "The engine has an error. Load the page again.");
   assert.equal(engineLine("unstarted", "StampDuty"), "StampDuty did not start. Load the page again.");
   assert.equal(engineLine("error", "StampDuty"), "StampDuty has an error. Load the page again.");
+});
+
+test("a game that has left the address: the player opens the link again, not the page", () => {
+  assert.equal(engineLine("unstarted", undefined, "link"), "The engine did not start. Open the link again.");
+  assert.equal(engineLine("error", "Takumi", "link"), "Takumi has an error. Open the link again.");
+  // A site's check gives its failure in the page's words first, and the arrival then gives it in the link's
+  const trap = new Error("RuntimeError: unreachable");
+  const worded = inLinkWords(inSiteWords(new EngineFailed("error", trap), "StampDuty"), "StampDuty");
+  assert.ok(worded instanceof EngineFailed);
+  assert.equal(worded.message, "StampDuty has an error. Open the link again.");
+  assert.equal(worded.fault, "error");
+  assert.equal(worded.cause, trap);
+  assert.equal((inLinkWords(new EngineFailed("unstarted", trap)) as Error).message,
+               "The engine did not start. Open the link again.");
+  // Any other error stays as it is, such as the rules' refusal of the game
+  assert.equal(inLinkWords(trap), trap);
 });
 
 test("a game that the engine did not read: the rules' reason when they refused it, else the engine's error line", () => {

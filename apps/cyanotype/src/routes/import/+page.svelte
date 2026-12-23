@@ -25,7 +25,8 @@
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
-  import { openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { inLinkWords } from "@abstractclass/site/engineLines.ts";
+  import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
@@ -40,7 +41,7 @@
   import { checkRecordMarks } from "#lib/review/recordCheck.ts";
   import { startAnalytics, track } from "#lib/analytics.svelte.ts";
   import { toolSource, trackImport, trackImportFailed, type ImportFailure, type ImportSource } from "#lib/game/sources.ts";
-  import { SITE_NAME } from "#lib/site.ts";
+  import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
   import PartnerArrival from "#lib/review/PartnerArrival.svelte";
 
@@ -88,10 +89,10 @@
     let checked: Checked;
     try {
       checked = await checkRecordMarks(record);
-    } catch (e) { // an engine that failed in the check refused nothing: StampDuty's line for it (recordCheck.ts)
+    } catch (e) { // an engine that failed in the check refused nothing: StampDuty's line for it, for a link
       trackImportFailed("review", source, "engine");
-      phase = { at: "failed", message: `${SITE_NAME} cannot open this game: ${errorSentence(e)}`, keeping: false,
-                help: null };
+      phase = { at: "failed", keeping: false, help: null,
+                message: `${SITE_NAME} cannot open this game: ${errorSentence(inLinkWords(e, ENGINE_NAME))}` };
       return;
     }
     if (checked.problem) {
@@ -144,6 +145,8 @@
       + `of turn ${turn} in the record.`;
   }
 </script>
+
+<svelte:window onhashchange={openLinked} />
 
 <PageMeta title={SITE_NAME} noindex /> <!-- a game that a link carries, nothing to index (design 23) -->
 

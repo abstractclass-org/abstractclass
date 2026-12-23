@@ -14,11 +14,17 @@ export type { EngineFault };
 /** The engine's name where the site gives none of its own (Hedge School's). */
 const THE_ENGINE = "The engine";
 
+/** What the player opens again after a failure:
+ *  - "page": the page. Its address still holds the game, or the browser keeps it, or the page has none.
+ *  - "link": the link that brought the game. The page took the game out of its address before the engine failed, and
+ *    kept it nowhere, so a new load of the page shows no game. */
+export type Again = "page" | "link";
+const AGAIN: Record<Again, string> = { page: "Load the page again.", link: "Open the link again." };
+
 /** The line for an engine that failed (`fault`), with the site's name for its engine (`engine`): Cyanotype's is
- *  "StampDuty". */
-export function engineLine(fault: EngineFault, engine: string = THE_ENGINE): string {
-  return fault === "unstarted" ? `${engine} did not start. Load the page again.`
-    : `${engine} has an error. Load the page again.`;
+ *  "StampDuty". `again`: what the player opens again. */
+export function engineLine(fault: EngineFault, engine: string = THE_ENGINE, again: Again = "page"): string {
+  return `${engine} ${fault === "unstarted" ? "did not start" : "has an error"}. ${AGAIN[again]}`;
 }
 
 /** The line for a network that the player selected and that did not load, while the engine (`engine`, as engineLine's)
@@ -50,3 +56,8 @@ export function unreadLine(game: { refused: boolean; error: string }, what: "gam
  *  error comes back as it is. */
 export const inSiteWords = (e: unknown, engine?: string): unknown =>
   e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine)) : e;
+
+/** The same for a game that a link brought and that has left the address (a shared review, the import page): the line
+ *  says to open the link again. It takes a check's error in the site's words too. */
+export const inLinkWords = (e: unknown, engine?: string): unknown =>
+  e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine, "link")) : e;

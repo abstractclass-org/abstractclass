@@ -12,17 +12,21 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import { inLinkWords } from "@abstractclass/site/engineLines.ts";
+  import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
   import { networkName, reviewDepthText } from "#lib/analysis/engineSettings.ts";
   import { playerNames } from "#lib/game/record.ts";
   import { decodeShare, type SharedReview } from "#lib/game/share.ts";
   import { importShare } from "#lib/game/import.ts";
-  import { SITE_NAME } from "#lib/site.ts";
+  import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { track } from "#lib/analytics.svelte.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
   import { WORDS } from "./tak.ts";
   import { manifestToLoad } from "./recordCheck.ts";
 
+  // The link has left the address, and the browser keeps no game yet: an engine that fails gives the line that says to
+  // open the link again (inLinkWords), which works in this tab too (openLinked).
   let { packed, class: box }: { packed: string; class: string } = $props();
 
   // The link's review, and what this site makes of it: the sender's network here (null when the site does not ship
@@ -39,7 +43,8 @@
       phase = { at: "share", shared, here };
       track("review_share_open", { network_found: !!network, same_engine: here.sameEngine });
     } catch (e) {
-      phase = { at: "failed", message: `${SITE_NAME} could not load the review: ${errorText(e)}`, help: null };
+      phase = { at: "failed", help: null,
+                message: `${SITE_NAME} could not load the review: ${errorText(inLinkWords(e, ENGINE_NAME))}` };
       trackLoadFailed("review_share_link", loadFailure(e, "link"));
     }
   });
@@ -52,12 +57,14 @@
       trackLoad("review_share_link", shared.moves.length, { with_branches: shared.branches.length > 0 });
       openReview(id);
     } catch (e) {
-      phase = { at: "failed", message: errorText(e), help: keepHelp(e) };
+      phase = { at: "failed", message: errorText(inLinkWords(e, ENGINE_NAME)), help: keepHelp(e) };
       trackLoadFailed("review_share_link", loadFailure(e, "rejected")); // the link was read
       openHeld(e); // a fault: the tab's memory holds the game
     }
   }
 </script>
+
+<svelte:window onhashchange={openLinked} />
 
 <main class={["grid gap-4", box]}>
   {#if phase.at === "reading"}
