@@ -15278,6 +15278,9 @@ the store, with the engine's rules. When the engine failed at one variation, `an
 - **The rule** (design 13, item 2): a failure of the engine there throws an `EngineFailed`, and no record comes. The
   check is `GameAnalysis.error` with a game that the rules did not refuse. It comes before the check of the stored
   results, so an engine that fails at the game's own moves gives the same line.
+- **An engine that does not start** for the export is an `EngineFailed` too: "The engine did not start. Load the page
+  again." Its worker and its module load at the export. They fail most often on an old page after a new deploy
+  (`packages/site/src/engineLines.ts`). The menu said "Try again." there, which does not help an old page.
 - **The words** are the ones that a failed check of a record shows: "The engine has an error. Load the page again.",
   with StampDuty on Cyanotype and Takumi on Mistak. Each site's `exportText.ts` puts the failure in them
   (`inSiteWords`), because `packages/analysis` does not import `packages/site`.
@@ -15286,8 +15289,8 @@ the store, with the engine's rules. When the engine failed at one variation, `an
   used: it sends no error report, and an engine that fails is a fault to report.
 - **A variation that the rules refuse** still drops with no word, and the record comes with the others.
 - **Tests:** `storedReview.test.ts` (a failure at each of three variations while the two others load, with the store's
-  variations unchanged, a failure at the game itself, a refused variation, and the record of a game with no failure) and
-  `exports.test.ts` (the menu's line and its report). No browser ran.
+  variations unchanged, a failure at the game itself, an engine that does not start, a refused variation, and the record
+  of a game with no failure) and `exports.test.ts` (the menu's line and its report). No browser ran.
 
 ### Export's tooltip says when the engine did not start (2026-12-24)
 

@@ -39,9 +39,9 @@ searching it again, and to share it as text that others can read.
      (design 18).
    - **An engine that fails** while the Review tab builds an annotated record gives no record. A record without the
      variation that the engine did not read would not say so. The menu shows the site's line for an engine that failed
-     ("The engine has an error. Load the page again.", with each site's name for its engine), and the error report goes
-     as for any failed export. The browser keeps the game and all its variations. A variation that the rules refuse is
-     not a failure: the record comes without it.
+     ("The engine has an error. Load the page again.") or that did not start ("The engine did not start. Load the page
+     again."), with each site's name for its engine. The error report goes as for any failed export. The browser keeps
+     the game and all its variations. A variation that the rules refuse is not a failure: the record comes without it.
    - **The Review tab** (design 22): the same menu beside each game, and "Load a review file", which takes a file
      chosen or dropped anywhere on the page. A file is loaded, not imported: it is Hedge School's own saved work
      (design 22, the words). The tab builds its annotated record from the stored results, with no

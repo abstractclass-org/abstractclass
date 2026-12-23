@@ -180,8 +180,7 @@
   // to fit. So the page knows the link's height before it reads the games.
   const CONTINUE = "flex-col sm:flex-row sm:items-baseline gap-x-3 gap-y-1 px-5 py-3.5 bg-panel border border-line rounded-lg";
   // The list's rows (GameList). A practice game from a set-up start opens on the Analysis board, as its own "Analyze
-  // the game" does and as on both sites. An imported record with a `TPS` tag keeps its review. The Export's text when it
-  // does not open: text that a player follows, in strict Simplified Technical English.
+  // the game" does and as on both sites. An imported record with a `TPS` tag keeps its review.
   const rows = $derived(games.map(({ game, record }): GameRow => {
     const setUp = record.tags.Event === PRACTICE_EVENT && !!setUpStart(startOf(record.tags));
     return {

@@ -1,7 +1,7 @@
-// Checks the annotated record of a stored game (storedReview.ts, annotatedFromStore) when the engine fails at one of the
-// game's variations: no record comes, since one without that variation would say nothing of it. The failure is the
-// engine's (EngineFailed), which each site gives in its own words. A variation that the rules refuse is another case: it
-// drops, and the record comes without it. Run: npm test.
+// Checks the annotated record of a stored game (storedReview.ts, annotatedFromStore) when the engine does not start, or
+// fails at one of the game's variations: no record comes, since one without that variation would say nothing of it. The
+// failure is the engine's (EngineFailed), which each site gives in its own words. A variation that the rules refuse is
+// another case: it drops, and the record comes without it. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -18,6 +18,8 @@ memoryDb();
 
 /** The lines that the engine's module traps on, and those that its rules refuse. */
 let traps: string[] = [], refuses: string[] = [];
+/** Whether the engine's module does not load in the worker. */
+let unloaded = false;
 
 /** The rules worker: it starts, then describes the positions of a line, traps on it or refuses it. */
 class FakeWorker {
@@ -28,7 +30,8 @@ class FakeWorker {
     const reply = m.type === "init" ? { id: "v", protocol: PROTOCOL, build: "b", search: SEARCH, rules: "r", model: null, trained: [] }
       : refuses.includes(line) ? { id: "g", error: "illegal move", field: "moves" }
       : { id: "g", positions: Array.from({ length: m.request!.moves.length + 1 }, (_, k) => wordFields(k)) };
-    const data = traps.includes(line) ? { type: "error", id: m.id, message: "RuntimeError: unreachable" }
+    const data = m.type === "init" && unloaded ? { type: "error", id: m.id, message: "TypeError: Failed to fetch" }
+      : traps.includes(line) ? { type: "error", id: m.id, message: "RuntimeError: unreachable" }
       : { type: "reply", id: m.id, reply, ms: 0, memory: 0 };
     setImmediate(() => this.onmessage?.({ data }));
   }
@@ -57,9 +60,9 @@ for (const line of [[], ["a"], ["a", "b"], ["x"], ["a", "y"], ["a", "b", "z"]])
               { blueWin: 0.5, visits: VISITS, lead: line.length, spread: 1, candidates: [] });
 
 /** The stored game's record by an engine that traps on `trap` and refuses `refuse`: here the game's values, then its
- *  variations. */
-function exported({ trap = [], refuse = [] }: { trap?: string[]; refuse?: string[] } = {}) {
-  [traps, refuses] = [trap, refuse];
+ *  variations. `unstarted`: the engine's module does not load. */
+function exported({ trap = [], refuse = [], unstarted = false }: { trap?: string[]; refuse?: string[]; unstarted?: boolean } = {}) {
+  [traps, refuses, unloaded] = [trap, refuse, unstarted];
   return annotatedFromStore({
     game: words, id: "g", moves: MOVES, komi: 0,
     open: async (g, visits, search, model) => {
@@ -83,6 +86,12 @@ for (const line of ["x", "a y", "a b z"]) {
     assert.equal(await exported(), RECORD); // a new load of the engine gives the whole record
   });
 }
+
+test("an engine that does not start is the engine's failure too, and the next export starts it again", async () => {
+  await assert.rejects(exported({ unstarted: true }), (e: unknown) => e instanceof EngineFailed && e.fault === "unstarted"
+    && e.cause instanceof Error && e.cause.message === "TypeError: Failed to fetch");
+  assert.equal(await exported(), RECORD);
+});
 
 test("an engine that fails at the game itself is the engine's failure too, and a game that the rules refuse is not", async () => {
   await assert.rejects(exported({ trap: ["a b c"] }), (e: unknown) => e instanceof EngineFailed && e.fault === "error");

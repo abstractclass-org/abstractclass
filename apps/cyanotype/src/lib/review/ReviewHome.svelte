@@ -166,8 +166,7 @@
   // to fit. So the page knows the link's height before it reads the games.
   const CONTINUE = "flex-col sm:flex-row sm:items-baseline gap-x-3 gap-y-1 px-5 py-3.5 bg-panel border border-line rounded-lg";
   // The list's rows (GameList). A game from a set-up start (a practice game from the Analysis board's Play) opens on the
-  // Analysis board, as on Hedge School, since the Review tab reviews games from the standard start. The Export's text
-  // when it does not open: text that a player follows, in strict Simplified Technical English.
+  // Analysis board, as on Hedge School, since the Review tab reviews games from the standard start.
   const rows = $derived(games.map(({ game, record }): GameRow => {
     const setUp = !!setUpStart(record.tags.Position);
     return {

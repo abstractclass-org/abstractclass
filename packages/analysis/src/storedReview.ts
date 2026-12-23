@@ -56,7 +56,8 @@ export interface ReviewFromStore<G extends GameTypes> {
  *  at the review depth `visits`: the ones that the game reviews with. `write` writes it from the review's data and
  *  the game's variations. Loads the engine's rules, not its network. Throws when the store lacks a result of the game's
  *  line: a record without the engine's values would still say that the game was reviewed. Throws an EngineFailed when
- *  the engine failed as it read the game or a variation: a record without that variation would not say so. */
+ *  the engine did not start, or failed as it read the game or a variation: a record without that variation would not
+ *  say so. */
 export async function annotatedFromStore<G extends GameTypes>(stored: ReviewFromStore<G>, manifest: Manifest | null,
                                                               network: string, visits: number,
                                                               players: ReviewData<G>["players"],
@@ -66,7 +67,7 @@ export async function annotatedFromStore<G extends GameTypes>(stored: ReviewFrom
   if (!model) throw new Error(`this site has no network ${network}`);
   const pool = new EnginePool(0); // the rules alone: no search
   try {
-    await pool.start(manifest, network);
+    await pool.start(manifest, network).catch(e => { throw new EngineFailed("unstarted", e); });
     const game = new GameAnalysis(stored.game, pool, stored.moves, stored.id, stored.start, { komi: stored.komi });
     const problem = await stored.open(game, visits, pool.search!, model.sha256);
     // Before `problem`: the engine can fail at a variation while the game opens (GameAnalysis.error)

@@ -5,11 +5,9 @@
   // or the review's bar, it had no room for the link's length or a warning. It opens only once the game's review is
   // done (`ready`): before, `why` says what to do. In the step bar its button is an icon (`icon`), as New's beside it,
   // so that the bar's tools fit beside the steps on a phone (Hedge School's design 06, item 4). In a game's row it keeps
-  // its word. `ontrack` takes each export done, for a site's analytics. An export that fails shows the site's line, in
-  // strict Simplified Technical English (exports.ts, exportFailure): a failure that the player can mend gives its own,
-  // such as a browser that blocks the partner's tab, and an engine that failed gives the engine's. Any other gives
-  // EXPORT_FAILED: its message is the code's, and the page does not show it. `onfail` takes the error for the site's
-  // error report, but not of a failure that the player can mend.
+  // its word. `ontrack` takes each export done, for a site's analytics. An export that fails shows the line
+  // that exportFailure gives (exports.ts), and `onfail` takes its error for the site's error report when exportFailure
+  // says so.
   // `light`, for a list with a menu in each row (GameList.svelte): a plain button with the trigger's look, name and
   // attributes stands in for the menu until its first use, so that a list of 500 games builds no menu that nobody
   // opens. The button's own click (a native button's click comes from a mouse, a tap, Enter and Space) puts the menu in
