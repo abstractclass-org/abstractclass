@@ -175,8 +175,8 @@
   const opened = new SvelteSet<string>();
   const links = new SvelteMap<string, LineLink | null>(), asked = new Set<string>();
   /** Adds the book moves' lines from a position to the board (tree.ts, `bookLine`): the lines found together, then
-   *  added one after another. A line that the book or the rules refuse is left out, and so are the rest where the player
-   *  deletes the position meanwhile. */
+   *  added one after another. A line that the book or the rules refuse is left out, and so are the rest once the position
+   *  is gone: the player deleted it meanwhile. */
   async function addLines(b: Book, p: string[], q: BookPosition, moves: BookPosition["moves"]) {
     const g = game;
     if (!g) return;
@@ -230,7 +230,8 @@
    *  the fold's lines do. A line that is in the tree already only goes there. Answers whether the board has the line. */
   async function play(path: string[]): Promise<boolean> {
     const g = game;
-    if (!g || known(path)) return !!g;
+    if (!g) return false;
+    if (known(path)) return true;
     let line = path;
     const b = book?.book;
     if (b) {

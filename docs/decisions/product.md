@@ -15389,9 +15389,11 @@ same. The tree and the browser's store then held a position without its start. A
 already safe.
 
 - **The rule:** the deletion stands, and the move is dropped ([design 07](../design/07-lines-and-variations.md), item 7).
-  `addPath` asks after each wait whether the tree still holds the line's start. There are two waits on a game that gives
-  `otherOrder` (Cyanotype), and one on the others. A start on the game's own line is always there.
-- **A try's position is no start for the player's own line.** It leaves the tree with the try.
+  `addPath` asks after each wait whether the player deleted a position of the line meanwhile. There are two waits on a
+  game that gives `otherOrder` (Cyanotype), and one on the others. A review's own line has no deletion.
+- **The analysis keeps a list of the visit's deletions** for that question (`deletions`). A look at the tree is not
+  enough: the deleted node can be there again, from the same move played again or from a try. The line would then come
+  back with it. The load of the kept lines asks the same list.
 - **`addLine` and `playLine` now answer** whether the tree holds the line. What each caller does when it does not:
   - **The view** (the board's own move, a candidate, a line of the engine, a book move and a link to another line) stays
     on the position on screen. Before, it went to the line's end.
@@ -15401,13 +15403,18 @@ already safe.
   - **Openings' fold** adds no more lines from a position that is gone.
 - **Tests:** `addLine.test.ts` deletes the start at each of the two waits, on the board and during the load. It also
   checks that a line from the game's own line and two quick moves stay. `tries.test.ts` has the case of a try.
+  `deleted-start.spec.ts` has the view's part, on Hedge School's board: it holds the rules' answer back, deletes the
+  variation, and plays the next move from the position on screen.
 
 ### A change while the kept variations load keeps the ones still to come (2026-12-24)
 
-abscls-nh497, found by abscls-011jy's build. The kept variations load one line after another, and the review shows
-meanwhile. A deletion, a move or an evaluated move in that time wrote only the lines loaded so far to the browser's
-store. The later lines came on the screen, but the store had them again only at the next change. A page closed before
-that lost them.
+abscls-nh497, found in a unit test of the analysis, with no page. The kept variations load one line after
+another. A deletion, a move or an evaluated move in that time wrote only the lines loaded so far to the browser's store.
+The later lines came into the tree, but the store had them again only at the next change.
+
+**No player met this fault.** Each of the seven pages with a tree (the reviews, the boards and Openings) shows it only
+after `start()` and `loadBoard()` have ended, so nothing changes the tree while it loads. The change guards the analysis
+for a page that shows its tree earlier.
 
 - **One mechanism with the engine's failure:** `heldTree`, the kept tree as the store had it, was set only once the
   engine failed. It is now there from the load's start (`addNodes`), and goes at its end unless the engine failed.
@@ -15417,8 +15424,12 @@ that lost them.
 - **A kept node takes its order and its mark as it joins the tree,** no longer at the load's end. So a write during the
   load has the right order. A move of the player's comes after the kept ones, and a promotion stays. Before, a kept
   node's order was set again at the end.
-- **The review shows only once the kept variations are read from the store.** That read starts with the rules' work, so
-  it is no new wait in the usual case.
+- **`rulesReady` comes only once the kept variations are read from the store.** This is no new wait for the player: the
+  page waited for the whole load before too. A read that fails gives no variations, and the review opens without them.
+  The next change then writes a tree without them, as before: `dbGet` answers the same for a failed read and for a
+  missing record.
+- **The cost:** a load takes as long as before. Trees of 300 to 3,000 nodes took 5 ms to 1.2 s in Node, before and
+  after.
 - **The end of the load and the cases beside it:**
   - **The last line loads:** nothing is written. The store has the whole tree already, from the change or as it was.
   - **The engine fails after a change:** the change stays in the store, with the lines that the engine did not read.

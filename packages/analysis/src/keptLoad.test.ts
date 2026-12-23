@@ -10,12 +10,30 @@ import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { BOARD_ID, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
+import { BOARD_ID, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
 import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
+import { settle, turns } from "./testing/pool.ts";
 
 const db = memoryDb();
+// The database that db.ts opens, whose reads a test can hold (nextRead)
+type Transaction = { oncomplete?: () => void; onabort?: () => void; error: unknown };
+let database!: { transaction(names: string[], mode: string): Transaction };
+const factory = globalThis.indexedDB as unknown as { open(): { result: typeof database } }, openDb = factory.open;
+factory.open = () => { const request = openDb(); database = request.result; return request; };
+/** Holds the next read of the kept variations until `end`, which completes it, or fails it (`ok` false). */
+function nextRead() {
+  const { transaction } = database;
+  let read: Transaction | undefined;
+  database.transaction = (names, mode) => {
+    const real = transaction(names, mode);
+    if (names[0] !== STORES.branches || mode !== "readonly") return real;
+    database.transaction = transaction;
+    return (read = { ...real, oncomplete: undefined, onabort: undefined });
+  };
+  return { end(ok = true) { if (ok) read!.oncomplete!(); else read!.onabort!(); } };
+}
 
 const { GameAnalysis } = await import("./analysis.svelte.ts");
 
@@ -285,8 +303,7 @@ async function changed(board: boolean, change: (g: InstanceType<typeof GameAnaly
   release();
   await loaded;
   seen.push(await inStore());
-  const screen = marks(board ? game.keptBoard().nodes
-    : Object.entries(game.branches).map(([k, n]): KeptNode => (n.judged ? [k, 0, 1] : [k, 0])));
+  const screen = marks(board ? game.keptBoard().nodes : Object.entries(game.branches).map(([k, n]) => keptNode(k, n.order, n.judged)));
   return { game, seen, screen, inStore };
 }
 
@@ -350,7 +367,7 @@ test("a move played as soon as the review shows is kept beside the kept lines", 
   const held = new Promise<void>(resolve => (release = resolve));
   const pool = poolOf({ reached: line => (line === "a x y" ? held : undefined) }); // the first line
   const game = new GameAnalysis(words, pool, ["a", "b", "c"], "g"), started = game.start();
-  while (!game.rulesReady) await new Promise(resolve => setImmediate(resolve));
+  while (!game.rulesReady) await settle();
   await game.addLine(["a", "n"]);
   assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
   release();
@@ -382,4 +399,33 @@ test("variations kept as lines, version 1, load in their order", async () => {
   const { branches } = await openReview();
   const order = (keys: string[]) => keys.toSorted((a, b) => branches[a].order - branches[b].order);
   assert.deepEqual([order(["a z", "a x"]), order(["a x w", "a x y"])], [["a x", "a z"], ["a x y", "a x w"]]);
+});
+
+test("a read of the kept variations that comes long after the rules: the game shows with them, and a move takes none away", async () => {
+  await dbPut(STORES.games, "g", {});
+  await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
+  const read = nextRead(), game = new GameAnalysis(words, poolOf(), ["a", "b", "c"], "g"), started = game.start();
+  await turns();
+  assert.deepEqual([game.rulesReady, game.error], [false, ""]); // no tree that a move could be kept from without them
+  read.end();
+  await started;
+  await game.addLine(["a", "n"]);
+  assert.deepEqual(marks(await variations()), [...marks(LINES), "a n"].sort());
+});
+
+test("a read of the kept variations that fails: the game shows without them, and with no error", async () => {
+  await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
+  const read = nextRead(), game = new GameAnalysis(words, poolOf(), ["a", "b", "c"], "g"), started = game.start();
+  await turns();
+  read.end(false);
+  await started;
+  assert.deepEqual([game.rulesReady, game.error, game.positions.length, game.branches], [true, "", 4, {}]);
+});
+
+test("a line that the rules refuse stays in the store through a change during the load, and drops at the next one", async () => {
+  const { game, seen, screen, inStore } = await changed(false, g => g.addLine(["a", "n"]), { refuses: ["a k l"] });
+  assert.deepEqual(marks(seen[0].nodes), [...marks(LINES), "a n"].sort());
+  assert.deepEqual(screen, ["a k", "a n", "a x", "a x y", "a x z"]);
+  await game.addLine(["a", "m"]);
+  assert.deepEqual(marks((await inStore()).nodes), ["a k", "a m", "a n", "a x", "a x y", "a x z"]);
 });
