@@ -405,8 +405,11 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
 - On a phone the bar covers the bottom of the window while the page scrolls: 46 to 68 pixels.
 - The display settings' panel is the place for later display settings (sound, board zoom). It has room for them: it
   scrolls in the column.
-- Learning from mistakes, when it becomes a mode of the analysis (decisions/open-items.md), takes the place of the
-  candidates and the move list in the analysis column.
+- Learning from mistakes ([design 35](35-learning-from-mistakes.md)) is a card in the place of the candidates table, and
+  the move list stays, so that the player keeps the game's context. The card has one height in all its states. Where the
+  position gives no answer away, the candidates table is under the card, and the move list gives up the height. The
+  Report has the mode's buttons under its counts, with a line under them that keeps its height. On a phone the status
+  line in the fixed bar repeats a sentence of the card, because the board and the card do not fit the window together.
 
 ## Where it is
 

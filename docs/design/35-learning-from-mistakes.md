@@ -1,8 +1,9 @@
 # Learning from mistakes
 
 **Status:** accepted for the build, with the recommended answers to its six questions. The answers are under review
-("Questions under review"), so an answer can still change. The rules and the try's search are built, and no page has the
-mode yet.
+("Questions under review"), so an answer can still change. Hedge School's review has the card. It has no hints yet, and
+no buttons for them, for the enemy's answer and for the game's turn after a solved moment. Cyanotype and Mistak keep the
+Report's buttons out.
 **Decided:** 2026-12-23.
 
 ## Context
@@ -123,6 +124,9 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
 
 - After the first edge, the card says so and waits. ← or Escape takes the edge back, and it leaves the tree. There is
   no verdict on a first edge alone, because its value assumes the best second edge.
+- **After a whole try with no verdict yet,** ← (and k) or Escape takes the whole turn back, as the card's button Take
+  back does. The turn is what the page judges, so it is also what the player takes back, and one press is always the way
+  back to the mistake. The step bar's button for one step back does the same.
 - The rules say when the turn ends: the player to move changes, or the game is over. Blue's first turn has one edge, and
   so has the last turn of a whole game (120 edges). The card never asks for a second edge there.
 - **A record can stop in a turn's middle,** where a player resigned after the turn's first edge. The label judges that
@@ -149,23 +153,26 @@ that a tooltip and a screen reader do not give them either:
   shows the answer.
 - **The values of a try, before its verdict:** the win-chance bar, the gauge, the engine header and the area map keep
   the values of the moment's start, and the board shows no quality label.
-- **The keys:** Space (plays the engine's choice), x (the threat) and o (the book) do nothing. → and j at the moment's
-  start do nothing, as on Lichess, so that the player does not leave by accident. A hidden variation is no fork, so the
-  keys for forks and lines pass it. The other keys work as now.
+- **The keys:** Space (plays the engine's choice), x (the threat) and o (the book) do nothing. → and j at the start of
+  the moment on the card do nothing, as on Lichess, so that the player does not leave by accident. At another moment's
+  start they work, so that a player can walk through the game. A hidden variation is no fork, so the keys for forks and
+  lines pass it. The other keys work as now.
 
 This holds for each moment that is not solved, not only for the one on the card, as on Lichess. It holds at the turn's
 start, at each position of a try, and at the game's own position between the turn's two edges. Where the first edge was
 good, the engine's first choice there is the answer. An engine's line from an earlier position can go through the
-moment's start: the page cuts it there. At every other position the page is as usual. So the player can go to the
-position after the game's turn and turn the area map on there. That map is the first hint, and not the answer.
+moment's start, also by the enemy's two edges in the other order: the page cuts it there. At every other position the
+page is as usual, with the candidates table under the card. So the player can go to the position after the game's turn
+and turn the area map on there. That map is the first hint, and not the answer.
 
-The game's turn shows on the board as a faint dashed line. The Advantage chart stays as it is. By turn it has one
-point for each turn, so it does not show which edge was bad. The page's address and title hold nothing of the answer.
-A record or an image that the player exports holds the engine's choice, as now. The card is a status region, so a
-screen reader says each new state.
+The game's turn shows at the moment's start as faint dashed lines on the board. The Advantage chart stays as it is. By
+turn it has one point for each turn, so it does not show which edge was bad. The page's address and title hold nothing
+of the answer. A record or an image that the player exports holds the engine's choice, as now. The card's text is a
+status region, so a screen reader says each new state.
 
 The text is text that a player follows, so it is strict Simplified Technical English. The moves and the numbers in it
-are examples.
+are examples. With "Review by" set to Edge, the texts say "edge" for "turn". On a phone the status line repeats one
+sentence of the text, the one that says what to do or what the verdict is.
 
 | State | Text | Buttons |
 |---|---|---|
@@ -187,7 +194,7 @@ are examples.
 | End | "You finished Blue's mistakes: 4 solved, 1 solution shown, 1 skipped." | Start again, Red's mistakes, Close |
 | No moments | "Blue has no Mistakes and no Blunders." | Red's mistakes, Close |
 
-**Five cases that the table does not show:**
+**Cases that the table does not show:**
 
 - **The engine's rules for the position have not come yet.** The board takes no edge until they come, as now.
 - **The turn ends the game.** The text is that of Accepted or Refused. There is no "Show the enemy's answer",
@@ -197,7 +204,10 @@ are examples.
 - **The player leaves a try before its verdict.** The search stops, the try leaves the tree, and it does not count. The
   same turn tried again goes on from there (item 4).
 - **The player deletes a position of the try's line,** or the variation that the try starts with. The try ends in the
-  same way, and the card shows that the player is at another position.
+  same way, and the board goes to the position before the deleted one. The card follows it: it is Find at the moment's
+  start, and Another position elsewhere.
+- **The player goes on from a whole try with a move of their own.** The try ends in the same way, its line stays as a
+  variation, and the card shows that the player is at another position.
 - **"Review by", "Review for", the network or the review's depth changes.** The mode closes, because the moments or
   their labels are no longer the same. The Report's buttons then give the new counts. A review opened again also starts
   with the mode closed and no moment solved.
@@ -222,8 +232,9 @@ The second hint is there because the first one is often not clear. On 10 games o
 on 42 of 128 turns ([decisions/product.md](../decisions/product.md), "The area maps on real games"). On the test
 fixture's one Blunder, the forecast falls at 140 of the 361 points by the default smallest value or more.
 
-**After a solved moment,** the candidates table comes back under the card, with the engine's line from the turn's start.
-The board stays on the accepted turn or on the solution, and the player can explore from there.
+**After a solved moment,** the candidates table comes back under the card, and the engine's line from the turn's start
+comes back in the move list. The board stays on the accepted turn or on the solution, and the player can explore from
+there. "Show the solution" plays the engine's best turn as a variation, as a click on the engine's line does.
 
 **What the game's turn allowed** then has a button, "Show the game's turn". It draws the game's turn and the enemy's
 best answer to it, with the area map of the first hint. The card gives the turn's cost: "The game's turn lost 25.8% of
@@ -628,7 +639,7 @@ mistake of its own in the first version.
 
 ## Where it is
 
-The rules and the try's search are built, and no page calls them yet:
+Built, with the card on Hedge School's review:
 
 - `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
   `learnAfter`, `learnCounts`) and the moment that is open (`momentOpen`). The game interface has `turnKey` (item 2).
@@ -636,12 +647,19 @@ The rules and the try's search are built, and no page calls them yet:
   `trySeconds`, `tryError`). `playTry` tells the page each event that `learnAfter` takes. A view shows the variations
   with the try from `shownBranches`. All else reads `branches`, the player's own.
 
-The rest is not built: "The packages" gives the places. The parts that it uses are there now:
+- `packages/review/src/learn.svelte.ts`: the mode on the page (`LearnMode`): its steps, by the board's moves (`moved`,
+  `play`), and what the page leaves out (`hides`, `hidesNote`, `hidesBranch`, `cut`, `valued`).
+- `packages/review/src/LearnCard.svelte`: the card. `packages/review/src/learnText.ts`: its words and its buttons, which
+  `learnText.test.ts` checks against the table above.
+- `packages/review/src/ReviewView.svelte`: the Report's buttons (`highlights`, `openLearn`), the card's place
+  (`analysisView`), and the questions to the mode where the page shows the engine's choices (`choices`, `openBook`).
+- `packages/review/src/game.ts`: `noLearn`, and the board's `ghost`, the game's turn drawn faintly
+  (`apps/hedgeschool/src/lib/board/Board.svelte`).
+- The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, and "layout of learning from mistakes" in
+  `tests/layout.spec.ts`.
 
-- `packages/analysis/src/model.ts`: `review`, `judgeTurn`, `judgeMove`, `trustedLine`. `labels.ts`: the bands.
-- `packages/analysis/src/analysis.svelte.ts`: `focus`, `addLine`, `deleteFrom`, `rulesAt`.
-- `packages/review/src/ReviewView.svelte`: `analysisView`, `highlights` (the Report), `playPath`, the previews.
-- `packages/review/src/ownership.ts`: `differenceMap`.
+Not built: the hints, "Show the enemy's answer" and "Show the game's turn" (item 3), the counts (item 6), and the parts
+of Cyanotype and Mistak (items 7 and 8). `packages/review/src/ownership.ts` has the first hint's map (`differenceMap`).
 
 ## Log entries
 

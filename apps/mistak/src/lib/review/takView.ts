@@ -75,6 +75,7 @@ export const takView: ViewGame<Tak> = {
   // The network's lead is not trained (design 34, "The lead"): the page shows no lead, and the threat's size and a
   // candidate's cost are in win chance alone
   noLead: true,
+  noLearn: true, // learning from mistakes comes to Mistak with abscls-7e9.9
 
   movesLeft: () => 1,
   lineMovers,

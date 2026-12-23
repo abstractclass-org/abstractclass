@@ -14,6 +14,7 @@
            turnRow } from "./moveList.ts";
   import { chartMarks, listed, type Analysis } from "@abstractclass/analysis/model.ts";
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
+  import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
   import type { BranchNode, MapState, ThreatCost, ThreatState, WallState } from "@abstractclass/analysis/analysis.svelte.ts";
   import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardText, type PlayerNames,
            type ViewTypes } from "./game.ts";
@@ -52,6 +53,7 @@
     readonly komi: number; // the game's komi, Red's starting score (Hedge School's design 24): 0 for most games
     readonly takesBook: boolean; // the analysis takes the opening book: not on the board, nor at a komi (Hedge School's design 24)
     branches: Record<string, BranchNode<G>>; // the variations' positions, by path key (tree.ts), in the order added
+    readonly shownBranches: Record<string, BranchNode<G>>; // these, and the player's try in learning from mistakes
     positionAt(path: string[]): G["position"] | undefined; // a position of the tree: the game's, or a variation's
     focusing: string | null; // the path key of the position searched for the player, while it runs
     engineReady: boolean; // the engine's network is loaded: the searches can start
@@ -94,6 +96,12 @@
     threatState(path: string[]): ThreatState; // its search runs, waits, is done, or cannot come
     // What the pass costs the side to move, against the position's result with the threat's settings
     threatCost(path: string[]): ThreatCost | undefined;
+    // Learning from mistakes (Hedge School's design 35): the moment that is open, and the player's try of it
+    openMoment(moment: Moment<G> | null): void;
+    playTry(path: string[], tell: (event: LearnEvent<G>) => void): Promise<void>;
+    dropTry(): void;
+    trySeconds(path: string[]): number; // the seconds that the try's searches have run
+    tryError(path: string[]): string; // the engine's failure that ended the try's search, or ""
   }
 
   // The numbers' formats, made once: a formatter is costly to make, and the move list and the tables format many numbers
@@ -163,6 +171,9 @@
   import { SETTINGS_HEAD, SWITCH, SWITCH_THUMB, settingId } from "@abstractclass/site/settings.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import Glyph from "./Glyph.svelte";
+  import LearnCard from "./LearnCard.svelte";
+  import { LearnMode } from "./learn.svelte.ts";
+  import { learnText } from "./learnText.ts";
   import LabelBadge from "./LabelBadge.svelte";
   import { fitSizes } from "./nameSize.ts";
   import { NOT_ANALYZED, noSearchReason, unlabeledText } from "./searchWait.ts";
@@ -170,6 +181,7 @@
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";
   import { imageLine, lineFrames } from "./lineImage.ts";
   import Toast from "@abstractclass/site/Toast.svelte";
+  import { momentsOf } from "@abstractclass/analysis/learn.ts";
   import {
     moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
   } from "@abstractclass/analysis/model.ts";
@@ -221,7 +233,7 @@
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
         deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null,
         ownSettings, onfeature, onfail, fold = null, engineNote = null }: Props = $props();
-  const branches = $derived(game?.branches ?? {});
+  const branches = $derived(game?.shownBranches ?? {});
   const used = (name: string) => onfeature?.(name);
   const last = $derived(R.data.positions.length - 1);
   const TABLE_ROWS = 5; // the Analysis table shows this many rows and scrolls, so the move list under it does not move
@@ -325,6 +337,14 @@
     return () => watch.disconnect();
   });
   $effect(() => { void innerWidth.current; void innerHeight.current; void wide.current; void display.win; measureSide(); });
+  // Learning from mistakes (Hedge School's design 35, learn.svelte.ts): the mode's card takes the candidates' place, and
+  // while a mistake is not solved, the page leaves out what gives its answer. What follows asks the mode what that is.
+  // None on the Analysis board, which has no review, nor in a game whose part is still to come (`noLearn`).
+  const learn = untrack(() => (board || view.noLearn ? null : new LearnMode<G>({
+    view, review: () => R, game: () => game, unit: () => unit, names: () => mainNames, path: () => path, depth: () => reviewVisits,
+    settings: () => `${unit} ${display.reviewFor} ${engine?.network} ${reviewVisits}`,
+    go: p => setPath(p), playLine: p => playPath(p, "listed line played"),
+  })));
   // The game's moves and positions: the same arrays from one result to the next, so that what is derived from them is
   // not derived again at each result.
   const moves = $derived(R.data.moves);
@@ -342,10 +362,18 @@
   const over = $derived(!!position.over);
   // The engine's own result: where the review takes a position's values from the book, the analysis column shows the
   // engine's search there (ReviewData `searched`). Both come with their twins by position (GameAnalysis.analysisOf).
-  const analysis = $derived(over ? undefined : mainAt !== null ? (R.data.searched ?? R.data.analysis)[mainAt] : branchNode && game?.analysisOf(path));
+  // While a try waits for its verdict, the page keeps the values of the position before it (`valued`).
+  const valued = $derived(learn?.valued(path) ?? path);
+  const valuedKey = $derived(pathKey(valued)), valuedAt = $derived(mainIndex(valued, mainNames));
+  const valuedPosition = $derived(learn?.trying ? R.data.positions[valued.length] : position);
+  const valuedOver = $derived(!!valuedPosition.over);
+  const analysis = $derived(valuedOver ? undefined : valuedAt !== null ? (R.data.searched ?? R.data.analysis)[valuedAt] : branchNode && game?.analysisOf(path));
+  // The engine's choices there: none where they give the answer of a mistake that is not solved
+  const hidden = $derived(!!learn?.hides(path));
+  const choices = $derived(hidden ? undefined : analysis);
   // The position's complexity (model.ts), and its likely edges for the meter
-  const difficulty = $derived(complexity(analysis, position.player));
-  const meter = $derived(likelyMoves(analysis, position.player));
+  const difficulty = $derived(complexity(analysis, valuedPosition.player));
+  const meter = $derived(likelyMoves(choices, position.player));
   const METER_WORDS = { good: "good or better", inaccuracy: "inaccuracy", mistake: "mistake", blunder: "blunder" } as const;
   const meterText = (m: NonNullable<typeof meter>) =>
     `Likely ${view.words.moves}: ${METER_GROUPS.map(g => `${Math.round(100 * m[g])}% ${METER_WORDS[g]}`).join(" · ")}` +
@@ -394,10 +422,11 @@
     return keys.join("\n");
   });
   const keptOpen = $derived(new Set(pathFolded.split("\n")));
-  /** A position's variations that the list shows: with a fold (Openings), those that a closed fold does not hide, and
-   *  the path to the position on screen. The move that the list shows after the position is never in its fold. */
+  /** A position's variations that the list shows: not those of a mistake that is not solved (learn.svelte.ts), and with
+   *  a fold (Openings), those that a closed fold does not hide, and the path to the position on screen. The move that the
+   *  list shows after the position is never in its fold. */
   function branchKids(p: string[]): string[][] {
-    const all = allKids(p), f = foldAt(p);
+    const all = allKids(p).filter(c => !learn?.hidesBranch(c)), f = foldAt(p);
     return !f || f.open ? all : all.filter(c => !f.moves.includes(c.at(-1)!) || keptOpen.has(pathKey(c)));
   }
   function childrenOf(p: string[]): string[][] {
@@ -461,7 +490,7 @@
   // against rank 1 (costText), even when it is 0. A candidate after rank 1 in the engine's order can be better than
   // it, by a little: its cost then has a plus. A symmetric twin is drawn too, with its move's rank and note: it is the
   // same move, and either edge can be played.
-  const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, analysis, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
+  const candidates = $derived<BoardCandidate<G["move"]>[]>(shownCandidates(view, choices, mover).flatMap(({ c, rank, gap, gapPts, twins }) => {
     const chances = rank === 1 ? ownChances(c) : null, lead = leadOf(c);
     const note = chances ? `${sideName[mover]} wins ${chances.win}${chances.draw !== null ? ` · draw ${chances.draw}` : ""}${lead !== undefined ? ` · lead ${sideText(lead, 1, "0")}` : ""}`
       : costText(gap, gapPts);
@@ -485,6 +514,8 @@
   // komi, the Book tab says that the book's values are the engine's at komi 0 (Hedge School's design 24).
   const book = untrack(() => view.book?.place(board ? "board" : "review", () => pathNotations, () => unit,
                                               { path: () => path, used, komi: () => game?.komi ?? 0 })) ?? null;
+  /** The book, while the table shows it: not where it gives the answer of a mistake that is not solved. */
+  const openBook = $derived(book?.showsBook && !hidden ? book : null);
   /** The book's place on this page, which the view made from the game's `book.place`: Openings reads its own. */
   export function bookPlace() { return book; }
 
@@ -494,9 +525,9 @@
   const trusted = (c: Candidate<G["move"]>): G["move"][] | null => {
     if (!analysis || !enoughVisits(analysis, c)) return null;
     const edges = trustedLine(c);
-    return edges.length >= 2 ? edges : null;
+    return edges.length < 2 ? null : learn?.cut(path, edges) ?? edges;
   };
-  const hoverCandidate = $derived(hover && analysis ? analysis.candidates.find(c => view.equal(c.edge, hover!)) : undefined);
+  const hoverCandidate = $derived(hover && choices ? choices.candidates.find(c => view.equal(c.edge, hover!)) : undefined);
 
   // The line listed under the table (Lichess lists the engine's line under its header, one line by default): the line
   // of the candidate pointed at, or else of the selected one, rank 1 or the candidate last clicked (in the table or
@@ -512,7 +543,7 @@
     else { selectedRank = rank; pinned = true; }
   }
   // Ranks count the engine's distinct moves (rankOf): a symmetric twin has its move's rank.
-  const selectedCandidate = $derived(analysis ? distinctCandidates(analysis)[selectedRank - 1] : undefined);
+  const selectedCandidate = $derived(choices ? distinctCandidates(choices)[selectedRank - 1] : undefined);
   const pinnedCandidate = $derived(pinned ? selectedCandidate : undefined);
   const listCandidate = $derived(hoverCandidate ?? selectedCandidate);
   const listRank = $derived(listCandidate && analysis ? rankOf(view, analysis, listCandidate.edge) : 0);
@@ -581,8 +612,8 @@
   // Space plays the pinned candidate, or rank 1 (Lichess's Space plays its best move): the book's, while the table
   // shows the book.
   function playCandidate() {
-    if (book?.showsBook) { if (book.rows[0]) playBook(book.rows[0].edges); return; }
-    const c = pinnedCandidate ?? analysis?.candidates[0];
+    if (openBook) { if (openBook.rows[0]) playBook(openBook.rows[0].edges); return; }
+    const c = pinnedCandidate ?? choices?.candidates[0];
     if (c) playPath([...path, view.moveName(c.edge)], "candidate played");
   }
 
@@ -590,7 +621,12 @@
   // the engine. A move that is the game's goes along the game; another makes a variation.
   // A move that the input replaces plays from the position before it (ownMoves.ts).
   const own = untrack(() => ownMoves(view, () => path, target => game?.nodesOf(target) ?? target,
-                                     target => void playPath(target, `own ${view.words.move} played`)));
+                                     target => {
+    if (learn?.takesMove) { void learn.play(target); return; }
+    // The line goes to the tree first: the positions of a try that it goes on from are then the player's, and stay
+    void playPath(target, `own ${view.words.move} played`);
+    learn?.leave();
+  }));
   const input = own.input;
   // A move's shape in the lists (the game's `Shape`), read once: a component read from `view` in the markup is made
   // anew for each move, with effects of its own.
@@ -615,14 +651,14 @@
 
   // The board's line: the listed line up to the edge pointed at in the list, or the line of the candidate pointed at, or
   // of the pinned one. While the table shows the book, the line of the book's row pointed at.
-  const lineEdges = $derived(book?.showsBook ? book.line : listHover !== null && listLine ? listLine.slice(0, listHover + 1)
+  const lineEdges = $derived(openBook ? openBook.line : listHover !== null && listLine ? listLine.slice(0, listHover + 1)
     : hoverCandidate ? trusted(hoverCandidate) : pinnedCandidate ? trusted(pinnedCandidate) : null);
   // The board's numbers, and what pointing at one and clicking it do: the book's rows while the table shows the book,
   // else the engine's candidates. A book row's number is on its first move, and a click plays the row.
-  const numbers = $derived(book?.showsBook ? {
-    candidates: book.numbers, pointed: book.numbered ? view.parseMove(book.numbered) : null,
-    point: (e: G["move"] | null) => book.point(e === null ? null : view.moveName(e)),
-    click: (e: G["move"]) => playBook(book.movesAt(view.moveName(e))), dblclick: undefined,
+  const numbers = $derived(openBook ? {
+    candidates: openBook.numbers, pointed: openBook.numbered ? view.parseMove(openBook.numbered) : null,
+    point: (e: G["move"] | null) => openBook.point(e === null ? null : view.moveName(e)),
+    click: (e: G["move"]) => playBook(openBook.movesAt(view.moveName(e))), dblclick: undefined,
   } : {
     candidates, pointed: hover ?? pinnedCandidate?.edge ?? null, point: (e: G["move"] | null) => { hoverOnBoard = true; hover = e; },
     click: selectRank, dblclick: (e: G["move"]) => playPath([...path, view.moveName(e)], "candidate played"),
@@ -635,7 +671,8 @@
   // player, in the units of a move's loss (design 10). A candidate pointed at or pinned shows its own line in its place.
   // For the visit only, as on Lichess. Its numbers are in warning triangles, so that it reads as a threat (Lichess draws
   // its threat as the one red arrow, and red is a player's colour here).
-  let threatOn = $state(false);
+  let threatAsked = $state(false);
+  const threatOn = $derived(threatAsked && !hidden);
   // Why the position has no threat, where the game's engine refuses the position after a pass (Game.noPass: Tak's
   // first two plies and the end of a game): the switch's title and the note say it. Text that a player follows.
   const noThreat = $derived(view.noPass?.(position));
@@ -646,8 +683,9 @@
     : snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
     : `Show threat: the other player's best ${threatTurnWord} if you ${passWords.you}`);
   function toggleThreat() {
-    threatOn = !threatOn;
-    if (threatOn) used("threat shown");
+    if (hidden) return;
+    threatAsked = !threatAsked;
+    if (threatAsked) used("threat shown");
   }
   const threatPath = $derived([...path, view.moveName(null)]);
   $effect(() => {
@@ -707,7 +745,7 @@
   // The board's line in full (lineEdges is a part of it): the book's row's while the table shows the book, else the
   // listed line
   const lineStepsKept = keptSteps(() => {
-    const edges = book?.showsBook ? book.line : listLine;
+    const edges = openBook ? openBook.line : listLine;
     return edges ? { start: path, edges } : null;
   });
   // The threat's, from the position after the pass
@@ -794,7 +832,8 @@
   // after a mistake as a variation): its first choice's line, as far as the search trusts it (trustedLine, by visits).
   const bestLine = (start: string[]): G["move"][] => {
     const first = analysisAt(start)?.candidates[0];
-    return first ? trustedLine(first) : [];
+    const line = first ? trustedLine(first) : [];
+    return learn?.cut(start, line) ?? line;
   };
   // That line in the move list, from where it leaves the game, merged into the variations there (withLine, as Lichess's
   // computer lines are nodes of its tree): an edge the player has played shows as the variation's own, and the rest of the
@@ -881,6 +920,7 @@
   type MapLine = { kind: "here" | "line" | "threat" | "branch" | "move"; start: string[]; from: G["position"]; all: LineMove<G>[];
                    drawn: LineMove<G>[] };
   const mapLine = $derived.by((): MapLine => {
+    if (learn?.trying) return { kind: "here", start: valued, from: valuedPosition, all: [], drawn: [] }; // whatever a preview shows
     if (branchPreview && previewLine)
       return { kind: preview?.kind === "engine" ? "line" : "branch", start: branchPreview.start, from: branchPreview.from,
                all: branchPreview.edges, drawn: previewLine };
@@ -892,7 +932,7 @@
   /** The path of the line's position after its edge `j` (0: its start). */
   const stepPath = (l: MapLine, j: number) => [...l.start, ...l.all.slice(0, j).map(e => view.moveName(e.move))];
   /** A position's map: the position on screen's from its analysis, which can be the search running now. */
-  const mapOf = (p: string[]) => (pathKey(p) === here ? analysis?.ownership : undefined) ?? game?.mapAt(p);
+  const mapOf = (p: string[]) => (pathKey(p) === valuedKey ? analysis?.ownership : undefined) ?? game?.mapAt(p);
   // The step of the line whose map shows: the drawn edge's, or the latest one before it while that is searched. A
   // number, then an array, so that a batch of results that changes neither redraws nothing.
   const drawnCount = $derived(mapLine.drawn.length);
@@ -1034,10 +1074,10 @@
     display.weakWalls[mapPage] = on;
   }
   $effect(() => {
-    const p = wallsOn ? path : null;
+    const p = wallsOn ? valued : null;
     untrack(() => game?.askWalls(p));
   });
-  const shownWalls = $derived(wallsOn && mapLine.kind === "here" ? game?.wallsAt(path) ?? null : null);
+  const shownWalls = $derived(wallsOn && mapLine.kind === "here" ? game?.wallsAt(valued) ?? null : null);
   // The walls' note, in the legend's slot, as the map's (mapWork): nothing once they show. While a line shows with the
   // area map, the map's legend names the line's position, and the walls need no note. Each text fits the margin of a
   // window 360 pixels wide, as the review's other one-line texts do (decisions/product.md, "The review's one-line
@@ -1046,7 +1086,7 @@
     if (!wallsOn || !game || !view.walls) return null;
     const name = view.walls.name;
     if (mapLine.kind !== "here") return shownMap ? null : { text: `${name}: not with a line`, busy: false };
-    const st = game.wallState(path);
+    const st = game.wallState(valued);
     if (st === "searching") return { text: `${name}: searching`, busy: true };
     if (st === "waiting") return { text: `${name}: waiting`, busy: true };
     if (st === "none") return { text: `${name}: the game ends here`, busy: false };
@@ -1074,7 +1114,7 @@
   // The table: every candidate, in the engine's order, in a box of TABLE_ROWS rows that scrolls. The rows on the board
   // have their number in a badge, as the board draws it.
   const onBoard = $derived(new Set(candidates.map(c => c.rank)));
-  const tableRows = $derived(analysis ? distinctCandidates(analysis).map((c, k) => ({ c, rank: k + 1, twins: twinsOf(view, analysis, c) })) : []);
+  const tableRows = $derived(choices ? distinctCandidates(choices).map((c, k) => ({ c, rank: k + 1, twins: twinsOf(view, choices, c) })) : []);
   const tableNames = $derived(tableRows.map(r => view.moveName(r.c.edge)).join(" "));
   let tableBox = $state<HTMLElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
@@ -1397,7 +1437,7 @@
   // Label badges on the turn just played, as far as the current position, each with its note. By turn, the turn's badge
   // on both its edges, one label (design 10), once the turn has ended. By edge, each edge's badge: the game's, and a
   // variation's that were evaluated (a variation's edges are judged one by one, on request, whatever the unit).
-  const marks = $derived.by((): BoardMark<G["move"]>[] => marksHere().filter(m => forSide(m.player)).map(({ player, ...m }) => m));
+  const marks = $derived.by((): BoardMark<G["move"]>[] => (learn?.trying ? [] : marksHere()).filter(m => forSide(m.player)).map(({ player, ...m }) => m));
   function marksHere(): (BoardMark<G["move"]> & { player: Player })[] {
     if (unit === "turn" && mainAt !== null) {
       const t = endedTurn, label = t?.label;
@@ -1429,6 +1469,7 @@
   // does a move played or clicked in the move list. Other jumps (back, the start and the end, the chart, the fork keys)
   // are silent, and so is a click on the place already on screen: the board does not change.
   function setPath(p: string[], sound = false) {
+    learn?.moved(p);
     const step = p.length === path.length + 1 && sharedLength(p, path) === path.length;
     if (pathKey(p) === here) sound = false;
     else { selectedRank = 1; pinned = false; forkPick = null; }
@@ -1479,7 +1520,7 @@
     const c = tableRows.find(r => r.rank === rank)?.c, line = c && trusted(c);
     return line ? engineImage(path, line) : null;
   }
-  const menuBranch = $derived(menuPath !== null && (board || menuPath in branches) ? menuPath : null); // a move the menu edits
+  const menuBranch = $derived(menuPath !== null && (board || menuPath in (game?.branches ?? {})) ? menuPath : null); // a move the menu edits: not a try's
   /** A variation can be promoted when a variation node on its path, from its end back, is not the first variation from its parent. */
   function canPromote(key: string | null): boolean {
     if (!key) return false;
@@ -1667,7 +1708,8 @@
   };
   // Along the line on screen, as Lichess's arrows: back to the parent, forward to the first child (the game's move on
   // its line), and to the line's end.
-  const back = () => { if (path.length) setPath(path.slice(0, -1)); };
+  // A try is taken back whole, as its card's button does (design 35, item 2)
+  const back = () => { if (learn?.trying) learn.toMistake(); else if (path.length) setPath(path.slice(0, -1)); };
   const forward = () => { const kids = childrenOf(path), next = kids[forkPick ?? 0] ?? kids[0]; if (next) setPath(next); };
   function toEnd() {
     let p = path;
@@ -1764,6 +1806,7 @@
       if (settingsOpen) settingsOpen = false;
       else if (engineOpen) engineOpen = false;
       else if (input.pending) input.reset();
+      else if (learn?.trying) learn.toMistake();
       else return;
       ev.preventDefault();
       return;
@@ -1779,13 +1822,13 @@
     else if (key === "t" && view.map) toggleMap(); // KaTrain's key for its Territory
     else if (key === "w" && view.walls) setWalls(!wallsOn);
     else if (key === "x") toggleThreat(); // Lichess's key for its "Show threat"
-    else if (key === "o" && book?.ready) book.toggle(); // the book's table or the candidates (design 32, item 9)
+    else if (key === "o" && book?.ready) { if (!hidden) book.toggle(); } // the book's table or the candidates (design 32, item 9)
     else if ((key === "ArrowLeft" && shift) || key === "b" || key === "[" || (key === "k" && shift)) setPath(prevFork(path, childrenOf));
     else if ((key === "ArrowRight" && shift) || key === "n" || key === "]" || (key === "j" && shift)) setPath(nextFork(path, childrenOf));
     else if ((key === "ArrowUp" && shift) || key === ",") line(-1);
     else if ((key === "ArrowDown" && shift) || key === ".") line(1);
     else if (key === "ArrowLeft" || key === "k") back();
-    else if (key === "ArrowRight" || key === "j") forward();
+    else if (key === "ArrowRight" || key === "j") { if (!learn?.atStart) forward(); } // not off a mistake by accident, as on Lichess
     else if (key === "ArrowUp" || key === "ArrowDown") {
       const step = key === "ArrowUp" ? -1 : 1;
       if (kids.length > 1) forkPick = ((forkPick ?? 0) + step + kids.length) % kids.length;
@@ -1875,11 +1918,34 @@
     return `${view.words.Ply ?? view.words.Move} ${pos + 1} of ${last} · ${view.words.Turn ?? "Turn"} ${ownNumber(pos)?.turn ?? t.number} · ${sideName[mover]} to play${
       view.oneMoveATurn ? "" : `, ${view.words.move} ${k} of ${t.edges.length}`}`;
   });
+  // Learning from mistakes: the Report's buttons, one for each side that the review explains, each with its number of
+  // mistakes, once the label stage is done (until then a label can change), and the card's words.
+  const learnSides = $derived(learn ? ([0, 1] as Player[]).filter(forSide) : []);
+  const learnReady = $derived(!!game && game.labelled >= game.passCount);
+  function openLearn(p: Player) {
+    if (snapshot) { nudge(); return; } // no new moves and no searches there (design 20)
+    learn?.open(p);
+    if (tabbed) stage = "analysis";
+    // On a phone the board is above the Report: it comes back into view, and the status line says what the card says
+    if (matchMedia(ONE_COLUMN).matches) boardWrap?.scrollIntoView({ block: "nearest" });
+  }
+  const learnWords = $derived.by(() => {
+    const s = learn?.state;
+    if (!learn || !s) return null;
+    const m = s.moments[s.at], noun = unit === "turn" ? "turn" : view.words.move;
+    const names = (moves: G["move"][]) => moves.map(e => view.moveName(e)).join(" ");
+    return learnText(s, {
+      side: sideName[learn.player], unit: noun, move: view.words.move, first: learn.first,
+      played: m ? `${turnBefore(m.start)}${names(m.moves)}` : "", best: names(m?.best ?? []),
+      wait: learn.error ? engineLine("error", view.engineName) : game?.engineReady ? undefined : NETWORK_LOADS,
+    });
+  });
+  const phone = new MediaQuery(ONE_COLUMN);
   const statusLine = $derived(
     branchPreview ? `Variation preview: ${branchPreview.edges.length} ${branchPreview.edges.length > 1 ? view.words.moves : view.words.move}, numbered from ${
       branchPreview.start.length ? `the position after ${view.words.move} ${branchPreview.start.length}` : "the start"}. Click to go there.`
     : movePreview ? `Preview: the position after ${view.words.move} ${movePreview.index + 1}, ${moveText(movePreview.index)}. Click to go there.`
-    : view.inputStatus(input, mover) ?? status);
+    : view.inputStatus(input, mover) ?? (phone.current ? learnWords?.short : undefined) ?? status);
   // A played move's preview in glyphs: the status line's text round the move, which the line writes as the move list
   // does (written)
   const statusMove = $derived(!branchPreview && movePreview && glyphs ? {
@@ -1888,18 +1954,18 @@
   // The win chance above the board: the board's own where it has one (Openings: the book's at a book position, design
   // 32), else the review's or the search's
   const boardWin = $derived(game?.winAt(path));
-  const blueWin = $derived(boardWin ?? (mainAt !== null ? R.blueWin[mainAt]
+  const blueWin = $derived(boardWin ?? (valuedAt !== null ? R.blueWin[valuedAt]
     : over ? endValues(position).blueWin : analysis?.blueWin ?? NaN));
   // The draw chance of the same values, for the bar's tooltip, in a game whose engine gives it. None of the book's
   // values, and none at the game's end.
-  const draw = $derived(over || boardWin !== undefined ? undefined
-    : mainAt !== null ? R.data.analysis[mainAt]?.draw : analysis?.draw);
+  const draw = $derived(valuedOver || boardWin !== undefined ? undefined
+    : valuedAt !== null ? R.data.analysis[valuedAt]?.draw : analysis?.draw);
   // The table's column of draw chances: in a game whose engine gives them
   const drawColumn = $derived(analysis?.draw !== undefined || R.data.analysis.some(a => a?.draw !== undefined));
   // The bar's three parts in a game whose engine gives draws (design 34, "Draws"): Blue's win, the draw and Red's win,
   // with their texts, which add up to 100.0%. At the game's end there, the result's: all to the winner, or all the
   // draw. None in a game with no draws: the bar has two parts, the win chance and the rest.
-  const parts = $derived(over && drawColumn && !Number.isNaN(blueWin) ? winParts(blueWin, blueWin === 0.5 ? 1 : 0)
+  const parts = $derived(valuedOver && drawColumn && !Number.isNaN(blueWin) ? winParts(blueWin, blueWin === 0.5 ? 1 : 0)
     : winParts(blueWin, draw));
   const partsText = $derived(parts && winPartsText(parts));
   const partsNote = $derived(parts ? winPartsNote(parts, sideName) : undefined);
@@ -1982,12 +2048,12 @@
   // its threat's.
   const shownSearch = $derived(threatOn ? threat : analysis);
   // The search stopped at its time limit
-  const timedOut = $derived(!!game?.stoppedByTime(threatOn ? threatPath : path));
+  const timedOut = $derived(!!game?.stoppedByTime(threatOn ? threatPath : valued));
   // The position is searched for the player now, or its threat
-  const searching = $derived(!!game && (threatOn ? threatState === "searching" : game.focusing === here));
+  const searching = $derived(!!game && (threatOn ? threatState === "searching" : game.focusing === valuedKey));
   // A search of the position, or of its threat, runs or waits to run (the review's stages, or the threat's search
   // behind others): its visits can still grow. The visits line gives the budget only then (searchLine.ts).
-  const searchGoesOn = $derived(searching || (threatOn ? threatState === "waiting" : !!game?.pending(path)));
+  const searchGoesOn = $derived(searching || (threatOn ? threatState === "waiting" : !!game?.pending(valued)));
   const searched = $derived(shownSearch ? searchFill({ visits: shownSearch.visits, budget: deepVisits, timedOut }) : null);
   // The threat's line in the header's third row, in the place of the position's difficulty: what the pass costs the
   // player, or why it shows nothing. Text that a player follows: strict Simplified Technical English. `busy`: work goes
@@ -2204,6 +2270,17 @@
       {/each}
     </tbody>
   </table>
+  <!-- Learning from mistakes (design 35, question 1). The line under the buttons keeps its height once it goes, so that
+       nothing under it moves. A click does not focus a button, so that the page's keys stay on the game. -->
+  {#if learnSides.length}
+    <div class="flex flex-col items-start gap-1.5 mt-4" data-learn-buttons>
+      {#each learnSides as p (p)}
+        <button type="button" class="px-3 py-1 text-sm text-left" disabled={!learnReady && !snapshot} onmousedown={e => e.preventDefault()}
+                onclick={() => openLearn(p)}>Learn from {sideName[p]}'s mistakes ({momentsOf(R, unit, p).length})</button>
+      {/each}
+      <p class="min-h-4 text-xs text-muted">{learnReady || snapshot ? "" : "Ready when the review is done"}</p>
+    </div>
+  {/if}
   <!-- The game's opening in the book (design 32, item 4): where the game left the book, then each trap that it played.
        A click on a row goes to the position before the move, and turns the book on for this review only. -->
   {#if openingRow}
@@ -2345,7 +2422,13 @@
 
 <!-- The Analysis: the candidates table, or the book's table in its place, and the move list. -->
 {#snippet analysisView()}
-  {#if book?.ready && view.book}
+  {#if learn?.state && learnWords}
+    <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
+               other={learnSides.length > 1 ? sideName[learn.player === 0 ? 1 : 0] : null} />
+  {/if}
+  {#if hidden}
+    <!-- The engine's choices here are the answer of a mistake that is not solved: they are not on the page at all -->
+  {:else if book?.ready && view.book}
     {@const Table = view.book.Table}
     <!-- The book's table (design 32, items 3 and 8, the site's), with the switch in its title row: the engine's
          candidates under it when the player chooses them. Outside the book the table shows the candidates alone, as
@@ -2437,8 +2520,8 @@
            so on the text's baseline it would stand higher than the move beside it (a turn's two moves). In glyphs, a
            middle dot stands between a turn's two moves (inGlyphs): a move there has spaces of its own. -->
       {@const notes = !display.notes ? [] : row.turns.flatMap(t => unit === "turn" ? (t.label && COMMENTED.includes(t.label) && forSide(t.player)
-        ? [partsOf(view.turnShortNote(t, R.data.positions[t.start]))] : [])
-        : onceEach(t.edges.filter(e => !!e.label && COMMENTED.includes(e.label) && forSide(e.player)).map(e => partsOf(view.shortNote(e, R.data.positions[e.index])))))}
+        ? [partsOf(view.turnShortNote(learn?.hidesNote(t.start) ? { ...t, best: undefined } : t, R.data.positions[t.start]))] : [])
+        : onceEach(t.edges.filter(e => !!e.label && COMMENTED.includes(e.label) && forSide(e.player)).map(e => partsOf(view.shortNote(learn?.hidesNote(e.index) ? { ...e, best: undefined } : e, R.data.positions[e.index])))))}
       {@const groups = row.turns.flatMap(turnGroups)}
       <!-- With a fold (Openings), each edge's fold of the other moves at the position before it comes before that
            position's variations. -->
@@ -2594,7 +2677,8 @@
         <!-- By turn, a turn's glyph after the move that ends it, once asked for (branchTurnAt). By edge, each edge's. -->
         {@const bt = unit === "turn" ? branchTurnAt(p) : null}
         <!-- "Review for" hides the other player's labels, and so their wait too, by edge and by turn alike. -->
-        {@const sideShown = !node || forSide(node.move.player)}
+        <!-- A try on the board shows no label before its verdict, also where the player had its line evaluated before. -->
+        {@const sideShown = !node || (forSide(node.move.player) && !learn?.onTry(p))}
         {@const label = !sideShown ? null : unit === "edge" ? branchLabel(p) : bt?.judgment?.label ?? null}
         {@const waiting = sideShown && (unit === "edge" ? !!node?.judged && !label : !!bt && !bt.judgment)}
         <!-- Why no search for the waiting move can run (whyNoSearch), from its own edges' searches: by turn, the turn's -->
@@ -3193,6 +3277,7 @@
           preview={line || previewing ? null : hover ?? (picked ? view.parseMove(picked.at(-1)!) : null)}
           previewPlayer={mover}
           marks={previewing ? [] : marks}
+          ghost={previewing ? [] : learn?.ghost}
           layers={display.layers}
           areaMap={shownMap}
           areaOf={shownMap ? shownOwnership ?? null : null}
@@ -3253,7 +3338,7 @@
              threat only where the store has it: the switch's note says why. -->
         {#if game}
           <button class="flex-none px-1.5 py-0 aria-pressed:border-accent aria-pressed:text-accent" aria-pressed={threatOn}
-                  aria-label="Show threat" title={threatTitle}
+                  aria-label="Show threat" title={threatTitle} disabled={hidden}
                   onclick={toggleThreat}>
             <svg class="inline-block size-[1em] align-[-0.125em]" viewBox="0 0 1 1" aria-hidden="true" fill="none" stroke="currentColor"
                  stroke-width="0.09" stroke-linecap="round">
@@ -3279,7 +3364,7 @@
                margin alone. -->
           Expected final margin
           <strong class="text-ink">{sideText(analysis!.margin!, 0, "0")} ± {Math.round(analysis!.spread!)}</strong>{afterMargin(analysis)}
-        {:else if over}
+        {:else if valuedOver}
           {position.result ? "Result" : "Final margin"} <strong class="text-ink">{resultSide(resultAt(position), "0")}</strong>
         {:else}{engineNote ?? "Not analyzed yet"}{/if}
       </p>

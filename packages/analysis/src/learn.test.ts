@@ -11,8 +11,8 @@ import { review, type Analysis, type Candidate, type ReviewData } from "./model.
 import { LABEL_VISITS, readAnalysisKey } from "./cache.ts";
 import { moverOf, turnFromCount } from "./turns.ts";
 import { words, type Words } from "./testing/game.ts";
-import { judgeTry, learnCounts, learnStart, learnAfter, momentOpen, momentsOf, turnDone, type LearnEvent, type LearnState, type LearnStep,
-         type TrySearch, type Verdict } from "./learn.ts";
+import { judgeTry, learnCounts, learnStart, learnAfter, lookProgress, momentOpen, momentsOf, turnDone, type LearnEvent, type LearnState,
+         type LearnStep, type TrySearch, type Verdict } from "./learn.ts";
 
 /** Enclosure's and Blueprints' turns, with moves as words: the first turn has one move, then each turn two. */
 const twos: Game<Words> = { ...words, turn: turnFromCount };
@@ -445,4 +445,18 @@ test("a turn of one move, and a first edge that ends the game, wait for no secon
   assert.equal(run(learnStart([opening]), { type: "play", after: position(1) }).step, "waiting");
   assert.equal(run(start, { type: "play", after: position(24, true) }).step, "waiting");
   assert.equal(run(learnStart(momentsOf(line, "edge", BLUE)), { type: "play", after: position(4) }).step, "waiting");
+});
+
+test("the bar of a try's search fills toward the next look", () => {
+  // The first look: 10 seconds and 256 visits, whichever is further from its end
+  assert.equal(lookProgress(0, 0, 512, false), 0);
+  assert.equal(lookProgress(5, 256, 1024, false), 0.5);
+  assert.equal(lookProgress(10, 128, 1024, false), 0.5);
+  // The review's depth gives the verdict sooner on a fast machine
+  assert.equal(lookProgress(1, 384, 512, false), 0.75);
+  // The second look: 30 seconds
+  assert.equal(lookProgress(15, 256, 1024, true), 0.5);
+  // A slow search goes on past the seconds until it has the visits, and the bar never passes its end
+  assert.equal(lookProgress(60, 192, 512, true), 0.75);
+  assert.equal(lookProgress(60, 900, 512, true), 1);
 });

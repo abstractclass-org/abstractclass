@@ -1,0 +1,44 @@
+// A page for the tests of learning from mistakes (learn.test.ts): what the review's view gives its LearnMode, as state
+// that the test changes, with the board's position, and an analysis that plays a move of a try at once and whose search
+// answers as the test says (`tell`). The mode's effects run in a root of their own, as a component's do.
+import { flushSync } from "svelte";
+import type { Words } from "@abstractclass/analysis/testing/game.ts";
+import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
+import type { Review, Unit } from "@abstractclass/analysis/model.ts";
+import { pathKey } from "@abstractclass/analysis/tree.ts";
+import { LearnMode, type LearnPage } from "../learn.svelte.ts";
+
+export class LearnTestPage {
+  path = $state.raw<string[]>([]);
+  settings = $state("turn both lite 512");
+  opened: (Moment<Words> | null)[] = []; // each moment that the mode opened, and null for none
+  drops = 0; // the tries that ended with no verdict
+  played: string[] = []; // the lines that the mode added to the tree
+  tell: (event: LearnEvent<Words>) => void = () => {}; // the try's listener
+  readonly mode: LearnMode<Words>;
+  readonly end: () => void;
+
+  constructor(view: LearnPage<Words>["view"], R: Review<Words>, positionAt: (path: string[]) => Words["position"], unit: Unit = "turn") {
+    const names = R.data.moves.map(m => view.moveName(m.edge));
+    const game: ReturnType<LearnPage<Words>["game"]> = {
+      openMoment: m => { this.opened.push(m); },
+      playTry: async (path, tell) => { this.tell = tell; tell({ type: "play", after: positionAt(path) }); },
+      dropTry: () => { this.drops++; },
+      trySeconds: () => 5, tryError: () => "", analysisOf: () => undefined, positionAt,
+    };
+    let mode!: LearnMode<Words>;
+    this.end = $effect.root(() => {
+      mode = new LearnMode<Words>({
+        view, review: () => R, game: () => game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
+        settings: () => this.settings, go: p => this.go(p),
+        playLine: async p => { this.played.push(pathKey(p)); this.go(p); },
+      });
+    });
+    this.mode = mode;
+    flushSync();
+  }
+  /** The board goes to a position, as the view's setPath takes it there. */
+  go(path: string[]) { this.mode.moved(path); this.path = path; }
+  /** The state of the mode once its effects have run. */
+  get step() { flushSync(); return this.mode.state?.step ?? "closed"; }
+}

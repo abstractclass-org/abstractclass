@@ -546,6 +546,8 @@ edit in the same commit), so their changes still apply.
   Cyanotype's `src/lib/game/store.ts` and `src/lib/analysis/engineSettings.ts` give their parts.
 - `packages/analysis/src/learn.ts`: the rules of the mode "learning from mistakes", with no page and no engine (Hedge
   School's design 35): the moments (`momentsOf`), the verdict (`judgeTry`) and the steps (`learnStart`, `learnAfter`).
+  The mode on the page and its card are in `packages/review/src/learn.svelte.ts`, `LearnCard.svelte` and `learnText.ts`.
+  A site whose part is still to come sets `noLearn` in its view's game interface.
   The game says when two turns are the same turn (`turnKey`). The analysis runs a try and its search
   (`analysis.svelte.ts`, `openMoment` and `playTry`).
 - `packages/analysis/src/earlierResults.ts`: the removal of an earlier engine's results that no stored game needs

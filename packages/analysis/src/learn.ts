@@ -53,8 +53,8 @@ export const turnDone = (moment: { unit: Unit; player: Player }, after: Position
 /** Whether two turns from the position `before` are the same turn: the same moves in their order, or one key (the
  *  game's `turnKey`, where null is not known and so not the same). In a game with no such rule, the same two moves in
  *  either order. */
-function isSameTurn<G extends GameTypes>(game: Game<G>, a: G["move"][], b: G["move"][],
-                                         before: G["position"]): boolean {
+export function isSameTurn<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, a: G["move"][], b: G["move"][],
+                                                before: G["position"]): boolean {
   const same = (x: G["move"][], y: G["move"][]) => x.length === y.length && x.every((m, k) => game.equal(m, y[k]));
   if (same(a, b)) return true;
   if (!game.turnKey) return same(a, b.toReversed());
@@ -71,6 +71,14 @@ export const SECOND_LOOK_SECONDS = 30;
 /** Whether the next look at a try is due by its search's seconds: the second one, once the first has been taken. */
 export const lookDue = (seconds: number, looked: boolean): boolean =>
   seconds >= (looked ? SECOND_LOOK_SECONDS : FIRST_LOOK_SECONDS);
+
+/** How far a try's search is on its way to the next look, from 0 to 1, for the card's progress bar: by the look's seconds
+ *  and LABEL_VISITS, whichever is further from its end, or by the review's depth (`depth`), which gives the verdict
+ *  sooner. */
+export function lookProgress(seconds: number, visits: number, depth: number, looked: boolean): number {
+  const due = looked ? SECOND_LOOK_SECONDS : FIRST_LOOK_SECONDS;
+  return Math.min(1, Math.max(visits / depth, Math.min(seconds / due, visits / LABEL_VISITS)));
+}
 
 /** A try: its moves in their order, the position after the last, and the analysis after its first move, where there is
  *  one (a turn whose moves are each the first choice of their own search is the engine's best turn). */

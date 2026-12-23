@@ -22,7 +22,7 @@
   // The Enclosure board as SVG: the lattice, the area map's shading (design 30), each player's regions, the area map's
   // marks, each player's edges, the invincible edges (the turn just played and the mover's edges of this turn, on the
   // edge itself, with no band behind any edge), the edge just cut, the engine's candidates numbered by rank, a preview
-  // edge, label badges on the edges of the turn just played, and a ghost edge (the game's edge in a retry). During edge
+  // edge, label badges on the edges of the turn just played, and ghost edges (the game's turn, design 35). During edge
   // input: the first point, the points that complete a legal edge from it (dots), and the edge to the marked point under
   // the pointer. Points are 0-18 with y up, as in the engine.
   import { pointName, sameEdge } from "#lib/review/enclosure.ts";
@@ -45,7 +45,7 @@
     preview?: Edge | null;
     previewPlayer?: 0 | 1;
     marks?: BoardMark[];
-    ghost?: BoardMark | null; // an edge not on the board, with its label: the game's edge during a retry
+    ghost?: Edge[]; // edges not on the board, drawn faintly in `previewPlayer`'s colour: the game's turn while the player looks for a better one
     layers?: Partial<BoardLayers>; // the layers that differ from DEFAULT_LAYERS
     pending?: [number, number] | null; // the first point of an edge being entered
     ends?: [number, number][] | null; // the points that complete a legal edge from `pending`: dots, with a ghost edge on hover
@@ -71,7 +71,7 @@
   }
   let {
     position, cut = null, candidates = [], highlight = null, line = null, lineShape = "circle",
-    preview = null, previewPlayer = 0, marks = [], ghost = null,
+    preview = null, previewPlayer = 0, marks = [], ghost = [],
     layers: layersSet = {},
     pending = null, ends = null, active = null, view = [0, 0, 18, 18], targets = [], onpoint, rightClicks = false, onlyActive = false,
     oncandidate, oncandidateclick, oncandidatedblclick, notes = [], onnotes,
@@ -390,10 +390,9 @@
     <line {...seg(preview)} class="preview p{previewPlayer}" />
   {/if}
 
-  {#if ghost}
-    <line {...seg(ghost.edge)} class="ghost" />
-    {@render badge(ghost)}
-  {/if}
+  {#each ghost as e, i (i)}
+    <line {...seg(e)} class="ghost p{previewPlayer}" />
+  {/each}
 
   {#if layers.candidates}
     {#each ordered as c (`${c.rank} ${c.edge.join(",")}`)}
@@ -557,7 +556,9 @@
   .cut { stroke: var(--muted); stroke-width: 0.1; stroke-dasharray: 0.2 0.15; }
   .cut-mark { font-size: 0.7px; fill: var(--muted); text-anchor: middle; font-weight: 700; }
   .target { stroke: var(--accent); stroke-width: 0.55; stroke-linecap: round; stroke-opacity: 0.35; }
-  .ghost { stroke: var(--muted); stroke-width: 0.13; stroke-dasharray: 0.25 0.15; stroke-linecap: round; }
+  .ghost { stroke-width: 0.13; stroke-dasharray: 0.25 0.2; stroke-linecap: round; opacity: 0.5; }
+  .ghost.p0 { stroke: var(--blue); }
+  .ghost.p1 { stroke: var(--red); }
   .preview { stroke-width: 0.16; stroke-dasharray: 0.3 0.15; stroke-linecap: round; }
   .preview.p0 { stroke: var(--blue); }
   .preview.p1 { stroke: var(--red); }

@@ -184,6 +184,9 @@ export interface BoardProps<G extends ViewTypes> {
   preview: G["move"] | null; // a move shown faintly: the candidate pointed at, or the move that → plays at a fork
   previewPlayer: Player;
   marks: BoardMark<G["move"]>[];
+  // The game's turn, drawn faintly on the position before it, while the player looks for a better one (learning from
+  // mistakes, Hedge School's design 35)
+  ghost?: G["move"][];
   layers: G["display"]["layers"];
   input: G["input"]; // the player's own moves
   inputOn: boolean; // the board takes them: the rules have come, and no preview shows
@@ -503,6 +506,9 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
    *  the chart's note name it "Margin:", the Report's row "Avg margin loss", and a variation's moves are judged in it
    *  too. None: the lead shows. */
   noLead?: boolean;
+  /** The Report has no buttons of "learning from mistakes" (Hedge School's design 35), so the mode never opens: the game's
+   *  part of it is still to come. None: the Report shows them. */
+  noLearn?: boolean;
 
   // --- Who plays each move
   /** The moves left in the turn from a position, for its mover. */
