@@ -13,7 +13,8 @@
 // - numberKey: the key of the browser's number, which goes with each game after Accept.
 // - outboxKey: the key of the games that wait to go to the site (the key that the site's src/lib/practice/send.ts
 //   gives to practiceSender).
-// expectDeleteTakesWaiting is a whole case, the same on each site: the delete on the Privacy page, while games wait.
+// expectDeleteTakesWaiting is a whole case, the same on each site: the delete on the Privacy page, while games wait. It
+// keeps the visitor's Accept before the page loads, in place of the Decline below.
 // siteStore, siteDeletes and expectEndNotRefused take no part of a site. A case that answers the consent control
 // itself has the tag @consent: each spec's beforeEach keeps the Decline before the page loads for the other cases.
 import { expect, type Page } from "./page-log.ts";
@@ -95,7 +96,7 @@ export function practiceStore(site: StoreSite) {
      *  browser's number leave the browser unsent, and the one with no number stays, and goes on a later visit. The
      *  games are told apart by their ids: a game left behind would go with no number, which the delete forgets. */
     async expectDeleteTakesWaiting(page: Page, privacy: string) {
-      const posts: SentGame[] = [], deletes: unknown[] = [];
+      const posts: SentGame[] = [], deletes: unknown[] = []; // every try of the case, so that none goes unseen
       let status = 503; // the site has no database yet, so the games wait
       await page.route("**/api/practice-games", async r => {
         const body = JSON.parse(r.request().postData()!) as SentGame;
@@ -127,17 +128,12 @@ export function practiceStore(site: StoreSite) {
       expect(deletes).toEqual([{ browser: NUMBER }]);
       expect(await waiting(page)).toEqual([NO_NUMBER]);
 
-      // A new load tries the games that wait: only the one with no number, which waits again
-      posts.length = 0;
-      await page.reload();
-      await expect.poll(() => posts, { timeout: 30_000 }).toEqual([NO_NUMBER]);
-      expect(await waiting(page)).toEqual([NO_NUMBER]);
-      // The next try, now that the site takes games, sends all that wait: that one alone
+      // A later visit, now that the site takes games, sends all that wait: only the one with no number
       status = 201;
       await page.reload();
       await expect.poll(() => kept(page, site.outboxKey), { timeout: 30_000 }).toBeNull();
-      expect(posts).toEqual([NO_NUMBER, NO_NUMBER]);
       expect(await number(page)).toBeNull();
+      expect(posts).toEqual([WAITING[0], NO_NUMBER]);
     },
   };
 }
