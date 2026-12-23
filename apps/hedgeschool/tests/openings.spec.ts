@@ -2,7 +2,7 @@
 // the header's fourth tab, the first view (the table and the move list's book tree folded around the path, the book's
 // win chance above the board, the area map on), a trap and its refutation, a move order's link, a mirror image, the
 // way back, "Open in Analysis" and "Study in Openings", at a desktop's and a phone's sizes, and with the keyboard only.
-// The engine is off, so that nothing searches, but in two tests, on the CPU only: at a book position the search of the
+// The engine is off, so that nothing searches, but in three tests, on the CPU only: at a book position the search of the
 // position on screen waits, and "Candidates" starts it, and the threat and a move evaluated do not wait.
 // The test book is served by the dev and preview servers only, and Openings is in the early edition's builds that they
 // serve (edition.ts, OPENINGS): elsewhere the tests are skipped.
@@ -265,34 +265,50 @@ test.describe("desktop", () => {
     await expect(page.getByText("Not analyzed yet", { exact: true }).first()).toBeVisible();
   });
 
-  test("at a book position the threat and a move evaluated get their values, and the position's own search waits (CPU)", async ({ page }) => {
-    await setUp(page, { on: true, visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 }, { judge: "edge" });
+  // The engine's settings of the two tests below, whose searches are the fewest that give the values
+  const SMALL = { visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 };
+  /** The position on screen has no result, and the engine header says why. */
+  async function ownSearchWaits(page: Page) {
+    await expect(page.getByText(WAITS, { exact: true })).toBeVisible();
+    await expect(page.getByText(/ visits/)).toHaveCount(0);
+  }
+
+  test("at a book position the threat gets its values, and the position's own search waits (CPU)", async ({ page }) => {
+    await setUp(page, { on: true, ...SMALL });
     await open(page);
-    // A book position that neither search below gives a result: Red's, in the middle of its turn
-    const path = MAIN.slice(0, 2).join(" ");
-    await moveAt(page, path).click();
-    await expect(here(page)).toHaveAttribute("data-path", path);
-    const waits = async () => {
-      await expect(page.getByText(WAITS, { exact: true })).toBeVisible();
-      await expect(page.getByText(/ visits/)).toHaveCount(0);
-    };
-    await waits();
-    // The threat: its values come. Its size compares with the position's own result, so its note says what waits.
+    // Red's position, in the middle of the book's main line
+    await moveAt(page, MAIN.slice(0, 2).join(" ")).click();
+    await ownSearchWaits(page);
+    // The threat's values come. Its size compares with the position's own result, so its note says what waits.
     await page.keyboard.press("x");
     await expect(page.getByText(/^If Red passes: margin/)).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText(/^256 visits/)).toBeVisible({ timeout: 120_000 });
     await expect(page.getByRole("status").filter({ hasText: WAITS })).toBeVisible();
     await page.keyboard.press("x");
-    await waits();
-    // The first move, evaluated from here: its label comes from the searches of its own two positions
-    const first = moveAt(page, MAIN[0]);
-    const label = first.getByRole("img", { name: /^(Best|Great|Excellent|Good|Inaccuracy|Mistake|Blunder)$/ });
-    await expect(label).toHaveCount(0);
-    await first.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Evaluate quality" }).click();
-    await expect(label).toBeVisible({ timeout: 120_000 });
+    await ownSearchWaits(page);
+  });
+
+  test("at a book position a move evaluated gets its label, and the position's own search waits (CPU)", async ({ page }) => {
+    // A move after the book's end: a book move takes its label from the book's values, with no search. The engine is
+    // off while it is played, because the position after it is outside the book, and would be searched on screen.
+    await setUp(page, { on: false, ...SMALL }, { judge: "edge" });
+    await open(page, `record=${MAIN.join(" ")}`);
+    await table(page).locator("tbody tr[data-move]").first().click();
+    await expect(here(page)).toHaveAttribute("data-path", new RegExp(`^${MAIN.join(" ")} \\S+$`));
+    const move = moveAt(page, (await here(page).getAttribute("data-path"))!);
+    const path = MAIN.slice(0, 2).join(" ");
+    await moveAt(page, path).click();
     await expect(here(page)).toHaveAttribute("data-path", path);
-    await waits();
+    await page.getByRole("switch", { name: "Engine" }).click();
+    await ownSearchWaits(page);
+    // The move's title holds its label's word, also for a label that the move list does not show
+    const label = /\b(Best|Great|Excellent|Good|Inaccuracy|Mistake|Blunder)\b/;
+    await expect(move).not.toHaveAttribute("title", label);
+    await move.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Evaluate quality" }).click();
+    await expect(move).toHaveAttribute("title", label, { timeout: 120_000 });
+    await expect(here(page)).toHaveAttribute("data-path", path);
+    await ownSearchWaits(page);
   });
 });
 
