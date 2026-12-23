@@ -97,8 +97,8 @@ test("Practice's points bar with all the points on one side is all one color", a
 
 /** The flat bar: its tooltip starts with WIN, and holds the chances or the empty bar's text after it. */
 const winBar = (page: Page) => page.locator(`[title^="${WIN}"]`);
-/** 320 pixels, and the layout test's widths. */
-const WIDTHS = [320, ...Array.from({ length: (1920 - 360) / 10 + 1 }, (_, k) => 360 + 10 * k)];
+/** 320 pixels, and the layout test's widths (WIDTHS in layout.spec.ts). */
+const WIDTHS = [320, ...Array.from({ length: (1920 - 360) / 10 + 1 }, (_, k) => 360 + 10 * k), 1024].sort((a, b) => a - b);
 /** The least room between two texts of the bar in one row, in px: 6 between two parts' labels, which are 3 px or more
  *  from the edge between them, and the line's gap of 4. */
 const APART = { label: 6, line: 4, empty: 0 };
@@ -142,50 +142,57 @@ const barTexts = (page: Page, kind: keyof typeof APART) => winBar(page).evaluate
   return { shown: texts.map(t => t.text!), wrong };
 }, { kind, apart: APART[kind] });
 
-/** Checks the bar's texts of one kind at each width, and gives the texts that show at the widths where some do. */
-async function sweepTexts(page: Page, kind: keyof typeof APART): Promise<Map<number, string[]>> {
-  const found: string[] = [], shownAt = new Map<number, string[]>();
+/** Checks the bar's texts of each kind in `kinds` at each width, and gives those that show there. */
+async function sweepTexts<K extends keyof typeof APART>(page: Page, ...kinds: K[]): Promise<Map<number, Record<K, string[]>>> {
+  const found: string[] = [], shownAt = new Map<number, Record<K, string[]>>();
   await page.evaluate(() => document.fonts.ready);
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 860 });
     // Two frames and the page's own measures after them, as the layout test waits
     await page.evaluate(() => new Promise(r =>
       requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30)))));
-    const { shown, wrong } = await barTexts(page, kind);
-    if (shown.length) shownAt.set(width, shown);
-    found.push(...wrong.map(w => `${width} px: ${w}`));
+    const at = {} as Record<K, string[]>;
+    for (const kind of kinds) {
+      const { shown, wrong } = await barTexts(page, kind);
+      at[kind] = shown;
+      found.push(...wrong.map(w => `${width} px: ${w}`));
+    }
+    shownAt.set(width, at);
   }
   expect(found.join("\n")).toBe("");
   return shownAt;
 }
 
-for (const [kind, name] of [["label", "each part's label"], ["line", "the three chances under the bar"]] as const) {
-  test(`Mistak's bar of three parts: ${name} fits, or does not show`, async ({ page }) => {
-    test.skip(!MISTAK, NO_MISTAK);
-    await openMistakReview(page, thirds());
-    await expect(page.locator(`[title="${WIN} \u00b7 ${THIRDS}"]`)).toHaveCount(1);
-    const shownAt = await sweepTexts(page, kind);
-    expect(shownAt.size, "how many widths show the texts").toBeGreaterThan(0);
-    if (kind === "line") {
-      // All three or none, in one of the two forms. At 320 pixels one decimal has no room in DejaVu Sans.
-      for (const [width, texts] of shownAt) expect([ONE, WHOLE], `the line at ${width} px`).toContainEqual(texts);
-      expect(shownAt.get(320), "the line at 320 px").toEqual(LINUX_FONT ? WHOLE : ONE);
-    }
-    await expectNoSearch(page);
-  });
-}
+test("Mistak's bar of three parts: each text fits, and the three chances show at every width, in it or under it", async ({ page }) => {
+  test.skip(!MISTAK, NO_MISTAK);
+  await openMistakReview(page, thirds());
+  await expect(winBar(page)).toHaveAttribute("title", `${WIN} \u00b7 ${THIRDS}`);
+  const shownAt = await sweepTexts(page, "label", "line");
+  // All three labels, and nothing under the bar, or else the line with all three chances, in one of its two forms
+  for (const [width, { label, line }] of shownAt)
+    if (label.length === 3) expect({ label, line }, `the texts at ${width} px`).toEqual({ label: ONE, line: [] });
+    else expect([ONE, WHOLE], `the line at ${width} px`).toContainEqual(line);
+  expect([...shownAt.values()].some(({ label }) => label.length === 3), "a width with room for all three labels").toBe(true);
+  // At 320 pixels one decimal has no room in DejaVu Sans
+  expect(shownAt.get(320)!.line, "the line at 320 px").toEqual(LINUX_FONT ? WHOLE : ONE);
+  // The same words for a screen reader, which does not read the line under the bar
+  await expect(winBar(page)).toHaveAccessibleName(`${WIN} \u00b7 ${THIRDS}`);
+  await expectNoSearch(page);
+});
 
-test("Mistak's bar with no share yet: its text fits, or does not show and the tooltip gives it", async ({ page }) => {
+test("Mistak's bar with no share yet: its text fits, or does not show and the bar's name and tooltip give it", async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await keepEngineOff(page);
   await page.goto(atMistak("/analysis"));
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   const shownAt = await sweepTexts(page, "empty");
-  expect(shownAt.size, "how many widths show the text").toBeGreaterThan(0);
-  // At the last width the text shows, and at the narrowest one it does or the tooltip has it
-  for (const width of [WIDTHS[0], WIDTHS.at(-1)!]) {
-    await page.setViewportSize({ width, height: 860 });
-    await expect(winBar(page)).toHaveAttribute("title",
-                                               shownAt.has(width) ? WIN : `${WIN} \u00b7 not analyzed yet`);
+  expect(shownAt.get(WIDTHS.at(-1)!)!.empty, "the text at the widest window").toEqual(["not analyzed yet"]);
+  await expect(winBar(page)).toHaveAttribute("title", WIN);
+  // At the narrowest one it shows too, or the bar's tooltip and its name have it
+  await page.setViewportSize({ width: WIDTHS[0], height: 860 });
+  if (shownAt.get(WIDTHS[0])!.empty.length) await expect(winBar(page)).toHaveAttribute("title", WIN);
+  else {
+    await expect(winBar(page)).toHaveAttribute("title", `${WIN} \u00b7 not analyzed yet`);
+    await expect(winBar(page)).toHaveAccessibleName(`${WIN} \u00b7 not analyzed yet`);
   }
 });

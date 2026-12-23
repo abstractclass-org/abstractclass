@@ -58,20 +58,20 @@
   let room = $state<Box[]>([]), text = $state<Box[]>([]);
   const shown = $derived(PARTS.map((part, i) => fits([text[i]], room[i], part.edges * EDGE)));
   // A part's text with no room (a phone's narrow bar): the three numbers then show on a line under the bar, all three
-  // together: `labels` where they fit, else `short`, else none. The bar's tooltip and the gauge's name give them in
-  // words.
+  // together: `labels` where they fit, else `short`, else none.
   const LINE_GAP = 4; // the line's gap-1
   let line = $state<Box>(), lineText = $state<Box[][]>([[], []]);
   const lineTexts = $derived([labels, short]);
   const under = $derived(PARTS.some((part, i) => !!labels?.[part.label] && !shown[i]) // its place in lineTexts, or -1
     ? lineText.findIndex(texts => fits(PARTS.map((_, i) => texts[i]), line, 2 * LINE_GAP)) : -1);
-  // The text of a bar with no share yet. Where it has no room, the tooltip gives it.
+  // The text of a bar with no share yet. Where it has no room, the bar's name and tooltip give it (`unseen`).
   let emptyRoom = $state<Box>(), emptyText = $state<Box>();
-  const emptyShown = $derived(fits([emptyText], emptyRoom));
+  const unseen = $derived(none && empty && !fits([emptyText], emptyRoom) ? `${title} · ${empty}` : undefined);
 </script>
 
 {#if !upright && three}
-  <div class="grid gap-0.5 min-w-0" title={full}>
+  <!-- An image with a name, as the gauge is: a screen reader gets the three chances in words, whichever texts show -->
+  <div class="grid gap-0.5 min-w-0" role="img" aria-label={full} title={full}>
     <div class="flex h-[1.15rem] rounded-[3px] overflow-hidden bg-panel-2">
       {#each PARTS as part, i (i)}
         <!-- A part with no width has no padding, as in the two-part bar -->
@@ -102,7 +102,7 @@
     {/if}
   </div>
 {:else if !upright}
-  <div class="grid gap-0.5 min-w-0" title={none && empty && !emptyShown ? `${title} · ${empty}` : full}>
+  <div class="grid gap-0.5 min-w-0" role={unseen ? "img" : undefined} aria-label={unseen} title={unseen ?? full}>
     <div class={["flex rounded-[3px] overflow-hidden", sub ? "h-3" : "h-[1.15rem]", none ? "items-center justify-center bg-panel-2" : "bg-red"]}
          bind:contentRect={emptyRoom}>
       {#if !none}
@@ -115,7 +115,7 @@
           {#if labels && share <= 0.88}<span>{labels[1]}</span>{/if}
         </div>
       {:else}
-        <span class={["text-xs text-muted whitespace-nowrap", !emptyShown && "invisible absolute"]} bind:contentRect={emptyText}>{empty}</span>
+        <span class={["text-xs text-muted whitespace-nowrap", unseen && "invisible absolute"]} bind:contentRect={emptyText}>{empty}</span>
       {/if}
     </div>
     {#if sub}

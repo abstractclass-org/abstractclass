@@ -151,6 +151,9 @@ test("the three chances in whole percents: the same rule, adding up to 100%, wit
   // Three equal remainders, and two: the percent goes to the first, Blue's, then to the draw's
   assert.deepEqual(winPartsText({ blue: 1 / 3, draw: 1 / 3, red: 1 / 3 }, 0), { blue: "34%", draw: "33%", red: "33%" });
   assert.deepEqual(winPartsText({ blue: 0.25, draw: 0.375, red: 0.375 }, 0), { blue: "25%", draw: "38%", red: "37%" });
+  // Two halves and no draw. And 100 * 0.29 is a little below 29 in floating point: the remainders give it back
+  assert.deepEqual(winPartsText({ blue: 0.5, draw: 0, red: 0.5 }, 0), { blue: "50%", draw: "0%", red: "50%" });
+  assert.deepEqual(winPartsText({ blue: 0.29, draw: 0.42, red: 0.29 }, 0), { blue: "29%", draw: "42%", red: "29%" });
   // 0.4%, 0.3% and 99.3%: the largest remainder gives 1%, 0% and 99%. The draw is above 0, so it reads <1%.
   assert.deepEqual(winPartsText({ blue: 0.004, draw: 0.003, red: 0.993 }, 0), { blue: "1%", draw: "<1%", red: "99%" });
   // 99.4%, 0.3% and 0.3%: the largest remainder gives 100%, 0% and 0%, and none of them is exact
