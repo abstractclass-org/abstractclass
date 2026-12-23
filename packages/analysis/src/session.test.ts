@@ -42,19 +42,22 @@ class FakePool {
   onGpuLost: ((error: unknown) => void) | null = null;
   onWorkerLost: ((error: unknown, rerun: TaskEnd | null) => void) | null = null; // the session sets it (#newPool)
   private sha: (network: string) => string;
+  private rulesWorker: Promise<void> | undefined;
   private loaded: Promise<void>;
   private settle!: { load(): void; fail(e: Error): void };
 
-  /** A pool of `size` search workers. A network's SHA-256 is `sha` of its id. */
-  constructor(size: number, sha: (network: string) => string) {
+  /** A pool of `size` search workers. A network's SHA-256 is `sha` of its id. `rulesWorker` settles as the rules
+   *  worker starts or fails: with none, the rules work at once. */
+  constructor(size: number, sha: (network: string) => string, rulesWorker?: Promise<void>) {
     this.size = size;
     this.sha = sha;
+    this.rulesWorker = rulesWorker;
     this.loaded = new Promise((load, fail) => { this.settle = { load, fail }; });
   }
 
   async start(_manifest: Manifest, network: string, onRules?: () => Promise<void>) {
     await Promise.all([
-      onRules?.(),
+      this.rulesWorker ? this.rulesWorker.then(onRules) : onRules?.(),
       this.size ? this.loaded.then(() => { this.model = { sha256: this.sha(network) }; }) : undefined,
     ]);
   }
@@ -96,12 +99,12 @@ let pages = 0;
 /** A page whose settings name the network n1, with the manifest read, and the pools that its session makes. Each page's
  *  networks have SHA-256s of their own (`sha`): the store's results outlive a test. `written` gives the networks of
  *  the page's results written to the store, by their SHA-256. `errors` keeps the engine's failures that the session
- *  reported to the analytics: each one's message, kind and parameters. */
-function page() {
+ *  reported to the analytics: each one's message, kind and parameters. `rulesWorker` is each pool's (FakePool). */
+function page(rulesWorker?: Promise<void>) {
   const pools: FakePool[] = [], n = ++pages, sha = (network: string) => `${network}p${n}`;
   const errors: [string, string, unknown][] = [];
   const p = new TestPage("n1", size => {
-    const pool = new FakePool(size, sha);
+    const pool = new FakePool(size, sha, rulesWorker);
     pools.push(pool);
     return asPool(pool);
   }, { track: () => {}, networkName: id => id,
@@ -730,6 +733,58 @@ test("Review again: the old board's pool ends with the session, and with a start
       await assert.rejects(review.answered, /n1 did not load/);
     }
     assert.equal(old.terminated, true, ends);
+    p.end();
+  }
+});
+
+/** What can fail before the review shows, each with the start of its Review again: the failure comes with `fail`. */
+const UNSHOWN: [string, (failure: Promise<never>) => { p: InstanceType<typeof TestPage>; start: () => Promise<unknown> }][] = [
+  ["the rules worker", failure => {
+    const { page: p } = page(failure);
+    return { p, start: () => startReview(p).answered };
+  }],
+  ["the analysis's making", failure => {
+    const { page: p } = page();
+    return { p, start: () => p.session.start(() => failure, async () => {}) };
+  }],
+  ["the page's start work", failure => {
+    const { page: p } = page();
+    return { p, start: () => startReview(p, failure).answered };
+  }],
+];
+for (const [what, unshown] of UNSHOWN) {
+  test(`Review again: ${what} fails with another network chosen, and the start throws the failure`, async () => {
+    let fail!: () => void;
+    const { p, start } = unshown(new Promise((_, reject) => { fail = () => reject(new Error(`${what} failed`)); }));
+    await openSnapshot(p);
+    const old = p.session.pool as unknown as FakePool;
+    p.reviewAgain();
+    const answered = start();
+    await turns();
+    p.choose("n2");
+    fail();
+    await assert.rejects(answered, new RegExp(`${what} failed`));
+    assert.equal(old.terminated, true);
+    p.end();
+  });
+}
+
+test("Review again: the first network fails with another chosen, then the start work: the start throws the work's "
+     + "failure, or answers null once the session has ended", async () => {
+  for (const ended of [false, true]) {
+    const { page: p, pools } = page();
+    await openSnapshot(p);
+    p.reviewAgain();
+    let fail!: () => void;
+    const review = startReview(p, new Promise<void>((_, reject) => { fail = () => reject(new Error("no start work")); }));
+    await turns();
+    p.choose("n2");
+    pools[0].fail(new Error("n1 did not load"));
+    await turns();
+    if (ended) p.session.end(); // the page closed, or another tab took the game
+    fail();
+    if (ended) assert.equal(await review.answered, null);
+    else await assert.rejects(review.answered, /no start work/);
     p.end();
   }
 });

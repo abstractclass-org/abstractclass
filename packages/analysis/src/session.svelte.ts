@@ -166,8 +166,9 @@ export class EngineSession<G extends GameTypes> {
    *  work comes before the next pool's results. A failure of the first network is then no error. The page does its
    *  start work once, with the analysis that the start answers, then calls sweep(g), not g.sweep(). The new pool takes
    *  the rules worker that startRules started, if no pool took it before. Once the session has ended, it starts none.
-   *  It answers null when the session ended, or when the analysis did not show because the rules worker, `make` or
-   *  `onRules` failed while another network was chosen. Call after load(). */
+   *  When the analysis does not show because the rules worker, `make` or `onRules` failed, the start throws that
+   *  failure, also with another network chosen meanwhile. It answers null when the session ended, or when a later start
+   *  took this one's place. Call after load(). */
   async start(make: (pool: EnginePool) => GameAnalysis<G> | Promise<GameAnalysis<G>>,
               onRules: (g: GameAnalysis<G>, pool: EnginePool) => Promise<void>): Promise<GameAnalysis<G> | null> {
     if (this.#ended) return null;
@@ -206,8 +207,11 @@ export class EngineSession<G extends GameTypes> {
         this.#endBefore();
         throw e;
       }
-      await shown?.catch(() => {}); // the first network failed, or the next pool ended it: the analysis still shows
+      // The first network failed, or the next pool ended it: the analysis still shows, unless what it needs failed.
+      // Without `shown`, the rules did not work: the pool gives a network's failure only once they do (pool.ts, start).
+      const failure = await (shown ?? Promise.reject(e)).then(() => null, (why: unknown) => ({ why }));
       this.#endBefore(); // where the analysis did not show
+      if (failure && !g && !this.#ended && this.pool === first) throw failure.why;
     }
     if (this.#tookOver === tookOver) this.#tookOver = null;
     if (!g) return null;

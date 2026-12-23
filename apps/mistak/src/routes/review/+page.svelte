@@ -319,7 +319,7 @@
       preloaded = true;
       game = g;
     });
-    if (!g) return; // the session ended, or the analysis did not show
+    if (!g) return; // the session ended, or a later start took its place
     // The rules, or the record's flattening marks, refused the game: the page shows why
     if (error || !g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; }
     const want = reviewMark(manifest, session.network, budget);

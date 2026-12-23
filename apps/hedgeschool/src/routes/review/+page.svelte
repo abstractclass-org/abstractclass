@@ -321,7 +321,7 @@
       performance.mark("review:shown");
       game = g;
     });
-    if (!g) return; // the session ended, or the analysis did not show
+    if (!g) return; // the session ended, or a later start took its place
     if (!g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; } // the rules refused the game: the page shows why
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || reviewDone; // done from the store: nothing has searched yet

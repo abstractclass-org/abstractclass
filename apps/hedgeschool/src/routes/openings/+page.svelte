@@ -330,7 +330,7 @@
         if (!unread && !refused && !failed) again = "page";
         start = current = known(at) ? at : [];
       });
-      if (!g) return; // the session ended, or the analysis did not show
+      if (!g) return; // the session ended, or a later start took its place
       track("openings_open", { openings_from: (await opening).from });
       await session.sweep(g); // none when another network's pool sweeps it (EngineSession.sweep)
     } catch (e) {

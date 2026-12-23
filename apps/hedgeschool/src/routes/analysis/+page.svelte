@@ -300,7 +300,7 @@
         current = at;
         game = g;
       });
-      if (!g) return; // the session ended, or the analysis did not show
+      if (!g) return; // the session ended, or a later start took its place
       // The board opened, and an import or a load when a line came with it (design 17).
       const chosen = await opening;
       track("analysis_open", { edges: range(g.mainNames.length, EDGE_RANGES) });
