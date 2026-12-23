@@ -35,7 +35,7 @@ import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, 
          type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
-import { ordersOf, settled } from "./orders.ts";
+import { ordersOf, settled, type SettledOrder } from "./orders.ts";
 import { lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -760,17 +760,16 @@ export class GameAnalysis<G extends GameTypes> {
     if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false; // also where the player deleted its start
     const added = positions.map((p, j) => (j ? null : this.positionAt(path.slice(0, k))) ?? this.positionOf(p));
     const moves = path.slice(k).map((m, j) => this.game.played(m, positions[j], positions[j + 1]));
+    let from = k, orders: SettledOrder<G["position"]>[] = [];
     if (this.game.otherOrder) {
       // The turns that end on the added positions. The first can start at the tree's last position on the line (added[0]),
-      // or one move before it: its answer goes into the tree
+      // or one move before it
       const move = this.moveInto(path.slice(0, k)), start = k ? this.positionAt(path.slice(0, k - 1)) : undefined;
-      const before = move && start, from = before ? k - 1 : k; // none where the player deleted them meanwhile
-      const orders = await answered(() => ordersOf(this.game, before ? [move, ...moves] : moves, before ? [start, ...added] : added,
+      const before = move && start; // none where the player deleted them meanwhile
+      if (before) from = k - 1;
+      orders = await answered(() => ordersOf(this.game, before ? [move, ...moves] : moves, before ? [start, ...added] : added,
         (at, turn) => this.endOf(path.slice(0, from + at), turn)), refusal => { throw refusal; });
       if (wanted && !(wanted() && this.known(path.slice(0, k)))) return false;
-      for (const { at, settle } of orders)
-        if (from + at <= k) this.settleAt(path.slice(0, from + at), settle);
-        else added[from + at - k] = settle(added[from + at - k]);
     }
     const next = { ...(wanted ? this.tryNodes : this.branches) };
     for (let j = 1; j < added.length; j++) {
@@ -779,6 +778,8 @@ export class GameAnalysis<G extends GameTypes> {
       next[key] = { position: added[j], order: this.nextOrder++, move: moves[j - 1] };
     }
     if (wanted) this.tryNodes = next; else this.branches = next;
+    // The rules' answers go into the tree's own positions, also into one that another call added meanwhile
+    for (const { at, settle } of orders) this.settleAt(path.slice(0, from + at), settle);
     for (const key of prefixKeys(path).slice(k + 1)) void this.askBook(key); // the book's values there
     return true;
   }

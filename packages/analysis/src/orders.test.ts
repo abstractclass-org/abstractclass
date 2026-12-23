@@ -125,6 +125,14 @@ test("a variation's turn asks once, with its second move, from a position of the
   assert.ok(same(["a"], ["r", "s"]) && same(["a"], ["x", "y"]) && same(["a", "r", "s"], ["t", "u"]));
 });
 
+test("two lines added at once keep each turn's answer, on a position that the other line added too", async () => {
+  const { g, started } = await loaded();
+  await started;
+  await Promise.all([g.addLine(["a", "x", "y"], false), g.addLine(["a", "x", "y", "p", "q"], false)]);
+  assert.ok(isSameTurn(swaps, ["x", "y"], ["y", "x"], g.positionAt(["a"])!));
+  assert.ok(isSameTurn(swaps, ["p", "q"], ["q", "p"], g.positionAt(["a", "x", "y"])!));
+});
+
 test("a try in the other order of the engine's turn, or of the game's, has its verdict with no search", async () => {
   const { g, labels } = await loaded({ best: "x y" }), { R } = await labels();
   const moment = momentsOf({ ...R, turns: R.turns.map(t => ({ ...t, label: "mistake" as const })) }, "turn", 1)[0];
