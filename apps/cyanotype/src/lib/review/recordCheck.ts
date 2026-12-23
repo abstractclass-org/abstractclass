@@ -123,8 +123,8 @@ export const answeredStartProblem = (rules: Rules, start: string, what: Unreache
   shared.answeredStartProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
 
 /** A record's check (recordProblem) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
- *  with no engine files cannot check, so this and the two checks below throw that the engine did not start, where
- *  Hedge School's checkMoves lets its review check the game later. An engine that fails throws (failed). */
+ *  with no engine files cannot check, so this and the two checks below throw that the engine did not start, as Hedge
+ *  School's checks do. An engine that fails throws (failed). */
 export const checkRecord = (record: GameRecord, what?: Unreached): Promise<string | null> =>
   inOwnWorker(r => recordProblem(rulesBy(r), record, what), errorText).catch(failed);
 /** A record's check with each move's capture mark (recordChecked), in a rules worker of its own: the player's games

@@ -15181,4 +15181,4 @@ ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken
 - **The counts:** such an import counts `import_failed` `engine`. Before, it counted as an import.
 - **An engine that starts and then fails** is another case, and does as before (abscls-75zv4).
 - **Tests:** `check.test.ts`, and the cases "the engine's manifest answers 404" of `check-failure.spec.ts`, one for each
-  way in.
+  way in, and one for the board whose own load answers 404: a new load opens the link.

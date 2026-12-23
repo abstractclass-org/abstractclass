@@ -108,8 +108,9 @@ test("the Review tab's paste that the engine fails to check: the failure's line,
 });
 
 test.describe("the engine's manifest answers 404", () => {
+  const MANIFEST = "**/engine/manifest.json";
   /** Answers 404 for the engine's manifest from now on, after its first `loads` loads. */
-  const noManifest = (page: Page, loads = 0) => page.route("**/engine/manifest.json", route =>
+  const noManifest = (page: Page, loads = 0) => page.route(MANIFEST, route =>
     (loads-- > 0 ? route.continue() : route.fulfill({ status: 404, contentType: "text/html", body: "<!doctype html>" })));
   /** The records of the games that the browser keeps. */
   const keptGames = (page: Page) => page.evaluate(() => new Promise<unknown[]>(resolve => {
@@ -137,29 +138,34 @@ test.describe("the engine's manifest answers 404", () => {
       .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
   });
 
-  test("the import page's record from a site's link: the line, and no game is kept", async ({ page }) => {
+  // The import page reviews a link's record at once, and a tool's game after the player's choice
+  for (const [what, source, parts] of [
+    ["record from a site's link", "site_link", { record: RECORD }],
+    ["game from a tool, reviewed", "bookmarklet", { tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD }],
+  ] as const) {
+    test(`the import page's ${what}: the line, and no game is kept`, async ({ page }) => {
+      await noManifest(page);
+      await page.goto(`/import#${new URLSearchParams(parts)}`);
+      if (source === "bookmarklet") await page.getByRole("button", { name: "Review the game" }).click({ timeout: 60_000 });
+      await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
+                                                       { timeout: 60_000 });
+      await expectNothingKept(page);
+      await expect.poll(() => importFailed(page), { timeout: 30_000 })
+        .toEqual([{ import_to: "review", import_source: source, import_failure: "engine" }]);
+    });
+  }
+
+  test("a link on the Analysis board whose own load answers 404: the line, and a new load opens the link", async ({ page }) => {
     await noManifest(page);
-    await page.goto(`/import#${new URLSearchParams({ record: RECORD })}`);
-    await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
-                                                     { timeout: 60_000 });
-    await expectNothingKept(page);
-    await expect.poll(() => importFailed(page), { timeout: 30_000 })
-      .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);
+    await page.goto(address({ record: RECORD }));
+    await expect(page.getByText(UNSTARTED)).toBeVisible({ timeout: 60_000 });
+    await page.unroute(MANIFEST);
+    await page.reload(); // as the line says: the link is still in the address
+    await expect(boardMoves(page)).toHaveCount(3, { timeout: 60_000 });
   });
 
-  test("the import page's game from a tool, reviewed: the line, and no game is kept", async ({ page }) => {
-    await noManifest(page);
-    await page.goto(`/import#${new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD })}`);
-    await page.getByRole("button", { name: "Review the game" }).click({ timeout: 60_000 });
-    await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
-                                                     { timeout: 60_000 });
-    await expectNothingKept(page);
-    await expect.poll(async () => (await importFailed(page)).map(e => e.import_failure), { timeout: 30_000 })
-      .toEqual(["engine"]);
-  });
-
-  // The Analysis board loads the manifest itself first, and shows only that the engine did not start without it. So
-  // the board's cases answer 404 from the check's own load on.
+  // The Analysis board loads the manifest itself first (the case above). So these cases answer 404 from the check's own
+  // load on.
   for (const [what, parts] of [["position", { position: POSITION }], ["record", { record: RECORD }]] as const) {
     test(`a link's ${what} on the Analysis board: the line, and import_failed counts engine`, async ({ page }) => {
       await noManifest(page, 1);
@@ -181,7 +187,7 @@ test.describe("the engine's manifest answers 404", () => {
     for (const [field, text] of [["Position", POSITION], ["Moves", RECORD]]) {
       await dialog.getByLabel("Position").fill("");
       await dialog.getByLabel(field).fill(text);
-      const asked = page.waitForResponse("**/engine/manifest.json");
+      const asked = page.waitForResponse(MANIFEST);
       await dialog.getByRole("button", { name: "Import" }).click();
       await asked;
       await expect(dialog.getByRole("button", { name: "Import" })).toBeEnabled({ timeout: 60_000 }); // checked
