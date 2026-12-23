@@ -423,7 +423,8 @@ edit in the same commit), so their changes still apply.
     board, Practice and Hedge School's Openings have `openLinked`. The board's `boardAgain` tells from the way in that
     the address names (`via`, design 22) whether a link brought the board: another site's, a tool's, or the site's own
     ("Open in Analysis" on Openings, a game in Your games). Once the link has left the address, the board's line says to
-    open the link again until the browser keeps the link's board, the rules refuse it, or the player keeps their own. A
+    open the link again until the browser keeps the link's board, the rules refuse it, or the player keeps their own.
+    The review view's panel gives the same words (`opensAgain`, which the boards and Openings pass). A
     paste, an analysis file, New, the board editor and a practice game's end have no link that the player can open
     again, so their line says to load the page again. The review's Export menu (`exports.ts`) holds the review link's
     note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's exports (`deliverBoardExport`,

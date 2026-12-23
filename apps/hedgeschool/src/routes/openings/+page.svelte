@@ -33,6 +33,7 @@
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
   import { OPENINGS_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardOfRecord } from "#lib/game/board.ts";
@@ -166,7 +167,8 @@
   function setMain(g: GameAnalysis<Enclosure>, edges = bookMain()): Promise<void> {
     return (mainSetting ??= (async () => {
       const line = await edges;
-      if (!line?.length) return;
+      // Without the rules the page shows only its line for the engine's failure, whose report has gone
+      if (!line?.length || !g.rulesReady) return;
       main = line;
       if (line.length === g.mainNames.length && line.every((e, k) => e === g.mainNames[k])) return;
       if (await g.playLine(line)) await g.setMain(line);
@@ -305,6 +307,7 @@
       }, async (g, pool) => {
         const [chosen, { kept: board, unread }] = await Promise.all([opening, read]);
         await g.start();
+        reportCheck(g.startFailure, engineError); // the engine's own words go in the report only
         if (board) await g.loadBoard(board);
         game = g; // the main line's book moves need the tree's notation (notationAt)
         await setMain(g, mainLoad);
@@ -319,8 +322,8 @@
           } catch (e) {
             notice = cannotOpen(inSiteWords(e, undefined, again));
             failed = e instanceof EngineFailed;
-            if (failed) engineError(e, "load"); // the engine's own words go in the report only
-            else again = "page"; // the link would be refused again
+            if (failed && !g.startFailure) engineError(e, "load"); // else the start's failure has sent the report
+            if (!failed) again = "page"; // the link would be refused again
           }
         }
         // The line is now this browser's (playLine), unless the browser refused it: a new load would lose it then. No
@@ -364,7 +367,7 @@
               onplay={play} reviewVisits={budget} labelVisits={LABEL_VISITS} {engine} {fold} engineNote={waits && engine.on ? WAITS : null}
               onengine={(change: Partial<EngineSettings>) => { trackSettingChange(change, engine, false); Object.assign(engine, change); }}
               onfeature={name => trackOnce(`openings ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
-              board={{ judged: g.judgedMain }}>
+              opensAgain={again} board={{ judged: g.judgedMain }}>
       <!-- The way back and the Analysis board, in the step bar: on a phone it is fixed to the window's foot, so the way
            back is in view whenever the board is. There each takes its short words, so that the bar keeps two rows:
            its full words stay its name. -->

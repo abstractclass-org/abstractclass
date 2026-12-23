@@ -149,8 +149,8 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      task ran on it. A worker that fails in the pool's start makes the start fail, and the page sends the `load`
      report.
    - A Board editor whose engine does not start sends one `load` report. So does an engine that fails as it reads a
-     line brought to Openings, or in the check of what the player brings (`reportCheck`,
-     `packages/site/src/checkReport.ts`):
+     line brought to Openings, at the start of the Analysis board or of Openings (`GameAnalysis.startFailure`), or in
+     the check of what the player brings (`reportCheck`, `packages/site/src/checkReport.ts`):
      - on the Analysis board, a record, a position, a shared analysis or an analysis file, and the Import dialog's
        position and moves. The dialog counts no `import_failed`, but it sends the report.
      - on the import page, a record. In the Review tab, a record or a review file, and an analysis file when the
@@ -161,7 +161,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      report. Practice sends its `practice` report for such a check.
 
      One failure sends one report. Hedge School's board checks a link's record or position in a rules worker of its own.
-     An engine that does not start fails that check and the board's start, and only the start sends the report.
+     An engine that does not start fails that check and the board's start, and only the start sends the report. An
+     engine that starts, and then fails both that check and the board's start, sends the check's report only. So it
+     does on the other sites, and in Openings the start's report stands for the line brought too.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.

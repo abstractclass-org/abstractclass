@@ -128,7 +128,10 @@
   /** The analysis to open, and where: the kept place (`at`, a path), or a brought line's place on the main line
    *  (`atMain`). How a brought line came (design 17): `imported` for a game from outside, `loaded` for saved work. None
    *  for the analysis kept here. */
-  interface Opening { board: KeptBoard | null; at?: string[]; atMain?: number; imported?: ImportSource; loaded?: LoadSource }
+  interface Opening {
+    board: KeptBoard | null; at?: string[]; atMain?: number; imported?: ImportSource; loaded?: LoadSource;
+    checkFailed?: boolean; // the engine failed in the check of what was brought, which sends its own report
+  }
   // The ways in that this site's own pages name in the address (`via`): a pasted record, Constellation export or
   // position, and a tool's game that the player chose to analyze (Arrival), which are imports (sources.ts), an
   // analysis file (a load), and the board editor's position, the New menu's standard start and Openings' "Open in
@@ -204,7 +207,7 @@
       // the board's start too, and that failure sends the one report (onMount).
       void rules.then(() => reportCheck(e, engineError));
       if (!(e instanceof EngineFailed)) again = "page"; // the link would be refused again
-      return { board: kept.board, at: keptAt };
+      return { board: kept.board, at: keptAt, checkFailed: e instanceof EngineFailed };
     }
     const kept = await reached;
     if ((kept.unread || kept.board?.nodes.length) && !(await question.ask())) {
@@ -284,6 +287,7 @@
         const chosen = await opening;
         own = chosen.board?.network ?? null;
         await g.start();
+        if (!chosen.checkFailed) reportCheck(g.startFailure, engineError); // one report for one failure
         if (chosen.board) await g.loadBoard(chosen.board);
         // The stored results of the board's lines, read before the board shows, as the review reads its own: the labels
         // and notes of the moves evaluated, and the hard positions' marks, come in the first frame, and do not move the
@@ -398,7 +402,7 @@
   <ReviewView view={enclosureView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}
-              onfail={siteError}
+              onfail={siteError} opensAgain={again}
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
       {#snippet tools(unit)}

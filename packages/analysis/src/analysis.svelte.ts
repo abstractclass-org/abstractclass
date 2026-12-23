@@ -152,6 +152,10 @@ export class GameAnalysis<G extends GameTypes> {
   // read the game (its worker did not start, or it threw): `error` is the code's message, and the pages show their
   // own line (engineLine).
   refused = $state(false);
+  /** The engine's failure as it read the game (start), which the board's page sends in the error report (Hedge School's
+   *  design 17). Its cause is the engine's own error. Null where the rules took or refused the game, and where the page
+   *  ended the engine (Stopped), which is no failure of it. A later failure at a kept line changes `error`, not this. */
+  startFailure: EngineFailed | null = null;
   // The engine's failures that still hold, with their errors, the latest last: the panel shows it (engineError).
   // - A search's failure, by its position's path key. Only the moves that wait for the position say so (judgeFailed).
   //   It clears when a new search of the position runs, or when a result of the position comes: from any search of it
@@ -460,6 +464,7 @@ export class GameAnalysis<G extends GameTypes> {
     } catch (e) {
       this.error = errorText(e);
       this.refused = e instanceof EngineError;
+      if (!this.refused && !(e instanceof Stopped)) this.startFailure = new EngineFailed("error", e);
       return;
     }
     if (!this.board) await this.addNodes(branchNodes(kept)); // the board's come from its page (loadBoard)

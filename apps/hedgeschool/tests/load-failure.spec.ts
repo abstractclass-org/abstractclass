@@ -7,7 +7,9 @@
 //   left the address by then, so its line says to open the link again, and that works in the same tab, also in one
 //   whose memory alone holds the player's games (abscls-r4d11). So it does in Practice, and on the Analysis board and
 //   in Openings when the manifest loads and the engine's module does not (abscls-utjmu). A link's board that a full
-//   store refused says so too, and the engine's own error goes in a `load` report (abscls-6w2qz);
+//   store refused says so too, in the panel as well, and the engine's own error goes in a `load` report
+//   (abscls-6w2qz). A board's own start that the engine fails sends that report too, one for one failure
+//   (abscls-f129p);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -21,8 +23,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { keepAll } from "./keep-before.ts";
-import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, loadAnalysisFile, trapped } from "./keep-board.ts";
-import { blockStorage, expectReported, expectTabReview, fillStorage } from "./not-kept.ts";
+import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
+import { blockStorage, expectReported, expectTabReview, fillStorage, fillStorageAfterWrites } from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
@@ -31,10 +33,11 @@ import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview, testRecord } from "./cyanot
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES } from "./mistak-review.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
-import { failOnce } from "./engine-fault.ts";
+import { answerRequests, failOnce } from "./engine-fault.ts";
 import { boardLink, boardOfRecord } from "../src/lib/game/board.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
+import { OPENINGS_ID } from "../src/lib/game/store.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { boardLink as cyanotypeLink, boardOfRecord as cyanotypeBoard } from "../../cyanotype/src/lib/game/board.ts";
 import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
@@ -66,6 +69,8 @@ interface Site {
   /** The first moves of a game, which a link brings to Practice, and the same moves as an Analysis board's link. */
   brought: string;
   board: string;
+  /** The board's main line in the engine's form (failLineOnce). */
+  line: string;
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
   before: (context: BrowserContext) => Promise<unknown>;
 }
@@ -94,6 +99,7 @@ const HEDGE_SCHOOL: Site = {
   file: enclosure.text, illegal: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the fourth edge is the first's again
   record: enclosure.record, packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
   brought: BROUGHT, board: boardLink("", boardOfRecord(parseRecord(BROUGHT)), 1),
+  line: boardOfRecord(parseRecord(BROUGHT)).main.join(" "),
   before: context => keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } }),
 };
 const SITES: Site[] = [HEDGE_SCHOOL, {
@@ -101,6 +107,7 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
   record: cyanotype.record, packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
   brought: testRecord(2), board: cyanotypeLink("", cyanotypeBoard(parseCyanotype(testRecord(2))), 1),
+  line: cyanotypeBoard(parseCyanotype(testRecord(2))).main.join(" "),
   before: async context => {
     await declineGames(context);
     await keepAll(context, { [CYANOTYPE_ENGINE]: { ...LITE, on: false } });
@@ -110,6 +117,7 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
   record: mistak.record, packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
   brought: THREE_MOVES, board: mistakLink("", mistakBoard(parseMistak(THREE_MOVES)), 1),
+  line: mistakBoard(parseMistak(THREE_MOVES)).main.join(" "),
   before: async context => {
     await declineMistakGames(context);
     await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });
@@ -141,6 +149,16 @@ const expectReport = (page: Page) => expect.poll(async () => (await withBeacons(
   .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
   .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value)), { timeout: 30_000 })
   .toContain("RuntimeError: unreachable");
+/** One such report went, and no other. */
+async function expectOneReport(page: Page) {
+  await expectReport(page);
+  expect((await withBeacons(page, sent)).filter(e => e.event === "$exception" && e.properties.error_kind === "load"))
+    .toHaveLength(1);
+}
+
+/** Fails each request of the page to describe a position or a game, as an engine does that works no more. */
+const failDescribes = (page: Page) => answerRequests(page, message => m =>
+  (m.request?.action?.startsWith("describe") ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
 
 /** The line that stands in the place of a board whose engine did not start. */
 const expectLine = (page: Page, line: string) =>
@@ -227,6 +245,30 @@ for (const site of SITES) {
       await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectNoHash(page);
+      await expectOneReport(page);
+    });
+
+    // The board shows without its line, with the panel's own line for the failure (ReviewView's opensAgain).
+    test("a link's board not kept, whose line the engine fails to read: the panel says to open the link again",
+         async ({ page, baseURL }) => {
+      await page.goto(at("/", baseURL));
+      await fillStorage(page);
+      await failLineOnce(page, site.line);
+      await page.goto(at(site.board, baseURL));
+      await expect(alert(page).filter({ hasText: site.engine })).toHaveText(failed(site, "Open the link"), { timeout: 120_000 });
+      expect(await trapped(page)).toBe(true);
+      await expect(boardMoves(page)).toHaveCount(0);
+      await expectNoHash(page);
+      await page.goto(at(site.board, baseURL));
+      await expect(boardMoves(page)).toHaveCount(site.line.split(" ").length, { timeout: 120_000 });
+    });
+
+    // The check of the record fails first, and then the start of the player's own board.
+    test("an engine that fails at a link's check and at the board's start sends one report", async ({ page, baseURL }) => {
+      await failDescribes(page);
+      await page.goto(at(`/analysis#${new URLSearchParams({ record: site.brought })}`, baseURL));
+      await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
+      await expectOneReport(page);
     });
 
     // The tab's memory holds a game, so the page mounts again in place of a load (tabPage.svelte.ts, reloadPage).
@@ -477,6 +519,30 @@ test.describe("Hedge School's Openings", () => {
     await failOnce(page, "init");
     await page.goto("/openings");
     await expectLine(page, unstarted(HEDGE_SCHOOL, "Load the page"));
+  });
+
+  // The start fails, then the line brought, and the book's main line would.
+  for (const [what, path, advice] of [["no line brought", "/openings", "Load the page"],
+                                      ["a line brought", LINK, "Open the link"]] as [string, string, Advice][]) {
+    test(`an engine that fails at the start and after it, with ${what}, sends one report`, async ({ page }) => {
+      await failDescribes(page);
+      await page.goto(path);
+      await expectLine(page, failed(HEDGE_SCHOOL, advice));
+      await expectOneReport(page);
+    });
+  }
+
+  test("a line not kept beside a kept line that the engine fails to read: the panel says to open the link again",
+       async ({ page }) => {
+    const KEPT = "D10-G10 N11-Q10";
+    await keepBoard(page, { version: 2, main: [], nodes: [["D10-G10", 0], [KEPT, 0]] }, undefined, OPENINGS_ID);
+    await fillStorageAfterWrites(page);
+    await failLineOnce(page, KEPT);
+    await page.goto(LINK);
+    await expect(page.getByRole("alert").filter({ hasText: "The engine" }))
+      .toHaveText(failed(HEDGE_SCHOOL, "Open the link"), { timeout: 60_000 });
+    expect(await trapped(page)).toBe(true);
+    await expect(here(page)).toHaveAttribute("data-path", LINE);
   });
 
   test("a line that the engine fails to read: the notice has the site's line, and the link works again", async ({ page }) => {

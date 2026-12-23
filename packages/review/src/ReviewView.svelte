@@ -170,7 +170,7 @@
   import SettingChoice from "@abstractclass/site/SettingChoice.svelte";
   import SettingToggle from "@abstractclass/site/SettingToggle.svelte";
   import { SETTINGS_HEAD, SWITCH, SWITCH_THUMB, settingId } from "@abstractclass/site/settings.ts";
-  import { engineLine } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { beforeLeave } from "@abstractclass/site/leaving.ts";
   import Glyph from "./Glyph.svelte";
   import LearnCard from "./LearnCard.svelte";
@@ -203,6 +203,9 @@
     deepVisits?: number; // the budget of the position on screen: its search bar is full at this many visits
     deeperPositions?: number; // positions with a result deeper than the review's: by the Depth, or an older review
     again?: ReviewAgain | null; // why a game reviewed before is reviewed again, when the site's engine changed
+    // What the panel's line for an engine failure tells the player to open again (engineLine): the link, where a board
+    // came by one and this browser did not keep it, since a new load of the page would lose it
+    opensAgain?: Again;
     snapshot?: ReviewSnapshot | null; // a review by an earlier engine, shown as it was (design 20)
     board?: BoardForm | null; // the Analysis board (design 21)
     start?: string[]; // the position to open at: its path (the start when none)
@@ -240,7 +243,7 @@
   }
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
         deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null, openIn = null,
-        ownSettings, onfeature, onlearnend, onfail, fold = null, engineNote = null }: Props = $props();
+        ownSettings, onfeature, onlearnend, onfail, opensAgain = "page", fold = null, engineNote = null }: Props = $props();
   const branches = $derived(game?.shownBranches ?? {});
   const used = (name: string) => onfeature?.(name);
   const last = $derived(R.data.positions.length - 1);
@@ -2202,7 +2205,7 @@
   {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi)}
   {#if komiNotice}<p class="mb-2.5 px-3 py-2 rounded-md bg-panel-2 text-xs" role="status" data-komi-notice>{komiNotice}</p>{/if}
   {#if game?.engineError}
-    <p class="mb-2.5 text-sm text-error select-text" role="alert">{engineLine("error", view.engineName)}</p>
+    <p class="mb-2.5 text-sm text-error select-text" role="alert">{engineLine("error", view.engineName, opensAgain)}</p>
   {:else if progress}
     <!-- One height for the review's slot, while it runs and once it is done, each line on one line: the report and the
          moves under it never move as the review goes (Cloudflare measured the page's layout shift). The second line

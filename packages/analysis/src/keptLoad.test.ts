@@ -12,7 +12,7 @@ import "./testing/svelteModules.ts";
 import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
-import { EngineError } from "@abstractclass/engine/client.ts";
+import { EngineError, Stopped } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { BOARD_ID, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
@@ -642,4 +642,27 @@ test("a kept board that the browser did not read is missing on the new board, un
   const replaced = await boardUnread(question(true));
   await replaced.playLine(["e"]);
   assert.equal(missing(replaced), null);
+});
+
+// The pages send the failure of a board's own start in one error report (Hedge School's design 17). A trap of the module
+// comes as a plain error, and a pool that the page ended rejects with Stopped.
+const startOf = async (pool: EnginePool) => {
+  const game = new GameAnalysis(words, pool, [], BOARD_ID);
+  await game.start();
+  return game;
+};
+test("a start that the engine fails keeps the engine's own error, also after a kept line fails", async () => {
+  const trap = new Error(TRAP);
+  const rules = { describeGame: ({ moves }: { moves: string[] }) => Promise.reject(moves.length ? new Error("later") : trap) };
+  const game = await startOf({ ...rulesPool(), rules } as unknown as EnginePool);
+  await game.loadBoard(BOARD);
+  assert.deepEqual([game.rulesReady, game.refused, game.startFailure instanceof EngineFailed], [false, false, true]);
+  assert.equal(game.startFailure!.cause, trap);
+});
+test("a start that the rules take or refuse, or whose pool the page ended, is no failure of the engine", async () => {
+  assert.equal((await startOf(rulesPool())).startFailure, null);
+  const refused = await startOf(rulesPool({ refuses: [""] }));
+  assert.deepEqual([refused.refused, refused.startFailure], [true, null]);
+  const ended = await startOf({ ...rulesPool(), rules: { describeGame: () => Promise.reject(new Stopped()) } } as unknown as EnginePool);
+  assert.deepEqual([ended.rulesReady, ended.startFailure], [false, null]);
 });

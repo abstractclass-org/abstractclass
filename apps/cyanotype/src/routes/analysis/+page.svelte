@@ -230,6 +230,7 @@
       own = holdsGame(location.hash) ? addressed : kept?.network ?? null;
       const opening = chooseBoard(kept, addressed);
       let board: KeptBoard | null = null, brought: Brought | undefined, keptAt: string[] = [];
+      let checkFailed = false; // the engine failed in the check of what was brought, which sends its own report
       // The analysis starts from the board's start, so the engine's rules check a board brought first, once they work:
       // a record's moves from its start, or a start alone. Only a board that they accept replaces the board kept here.
       const g = await session.start(async pool => {
@@ -260,6 +261,7 @@
           problem = errorText(inSiteWords(e, ENGINE_NAME, again));
           reportCheck(e, engineError); // the engine's own words go in the report only
           why = e;
+          checkFailed = e instanceof EngineFailed;
         }
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
@@ -275,6 +277,7 @@
                                 { komi: board?.komi, unread: keptUnread && !brought, replace });
       }, async (g, pool) => {
         await g.start();
+        if (!checkFailed) reportCheck(g.startFailure, engineError); // one report for one failure
         if (board) await g.loadBoard(board);
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
@@ -392,7 +395,7 @@
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}
-              onfail={siteError}
+              onfail={siteError} opensAgain={again}
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
     {#snippet tools(unit)}
