@@ -2243,7 +2243,7 @@
   <!-- The game's own page, when its record's Site tag is an address (Lichess's way): back to the site it was played on.
        Beside it, the game in another program, where the site has one. -->
   {#if siteLink || openIn}
-    <p class="-mt-2 mb-3 flex flex-wrap gap-x-4 text-sm">
+    <p class={["-mt-2 mb-3 text-sm", openIn && "flex flex-wrap gap-x-4"]}>
       {#if siteLink}<a href={siteLink.href} target="_blank" rel="noopener noreferrer">View this game on {siteLink.host}</a>{/if}
       {#if openIn}<a href={openIn.href} target="_blank" rel="noopener noreferrer">Open in {openIn.name}</a>{/if}
     </p>

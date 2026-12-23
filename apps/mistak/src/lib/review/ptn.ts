@@ -68,7 +68,8 @@ function branchesOf(game: PtnGame, tags: Record<string, string>, through: string
 export const branchAt = (game: PtnGame, tags: Record<string, string>, path: string[], through?: string[]): string =>
   branchesOf(game, tags, through).find(b => b.moves.some(m => pathKey(m.path) === pathKey(path)))?.name ?? "";
 
-/** PTN Ninja's engine note, or "" for no result. A name holds no quotation mark, backslash or brace there. */
+/** PTN Ninja's engine note, or "" for no result. `blueWin` is White's and counts a draw as half a win, so twice it less 1
+ *  is the win chance less the loss chance. A name holds no quotation mark, backslash or brace there. */
 function engineNote(a: Analysis<string> | undefined, engine = ""): string {
   if (!a) return "";
   const value = 2 * a.blueWin - 1, first = a.candidates[0], line = first?.line ?? (first ? [first.edge] : []);

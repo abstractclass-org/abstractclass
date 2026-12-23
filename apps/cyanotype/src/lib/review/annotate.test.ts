@@ -126,3 +126,28 @@ hard position. [%eval 0.700 +30.0 100.0] } 1:0,0>3:1,-1 { Inaccuracy.
 [%eval 0.800 +41.0 100.0] } 1@6,-3 *
 `);
 });
+
+// What the two records above do not reach, its text written by the writer before the split too: the marks of a Great, an
+// Inaccuracy and a Mistake, a variation in a variation, and a start at a turn's second move.
+test("the complete record of a line from a set-up start, with each quality mark and a variation in a variation", () => {
+  const from = review(blueprints, {
+    players: { blue: "Ann", red: "Ben" }, result: { blue: 0, red: 0 },
+    moves: [played(1, A), played(0, B), played(0, C), played(1, D), played(1, F), played(0, X)],
+    positions: Array.from({ length: 7 }, (_, i) => ({ over: false, count: 2 + i }) as unknown as Position),
+    analysis: [at(0.5, 0), at(0.5, 0, [best]), at(0.5, 0), at(0.4, -5, [best]), at(0.4, -5), at(0.6, 4), at(0.6, 4)],
+  });
+  from.turns[0].label = "great"; // the others' labels are the results' own
+  const text = annotatedRecord({
+    R: from, unit: "turn", tags: { Blue: "Ann", Red: "Ben" }, result: null,
+    branches: {
+      [`${A} ${X}`]: { move: played(0, X), order: 0 }, [`${A} ${X} ${Y}`]: { move: played(0, Y), order: 1 },
+      [`${A} ${X} ${D}`]: { move: played(0, D), order: 2 }, [Y]: { move: played(1, Y), order: 3 },
+    },
+  });
+  assert.equal(text.split("\n\n")[1], `2... 2@-6,-2! { Great. [%eval 0.500 +0.0 100.0] } (2... 1@6,-3) 3. 2@5,-2 {
+[%eval 0.500 +0.0 100.0] } 1:0,0>3:1,-1?! { Inaccuracy. 3@4,-1 1@6,-3 was best.
+[%eval 0.400 -5.0 100.0] } (3. 3@4,-1 1@6,-3 (3... 2@-3,1)) 4. 2@-3,1 {
+[%eval 0.400 -5.0 100.0] } 1@0,2? { Mistake. 3@4,-1 1@6,-3 was best.
+[%eval 0.600 +4.0 100.0] } 5. 3@4,-1 { [%eval 0.600 +4.0 100.0] } *
+`);
+});

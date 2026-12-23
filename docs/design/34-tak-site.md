@@ -871,7 +871,7 @@ PTN Ninja's shortener keeps a game under an id, and a short link holds the id al
 
 The Export menu copies the annotated record or saves it as a file, in the review, beside each game in the Review tab and
 on the Analysis board, as on the two other sites (design 13 and design 21). It is PTN in ptn.ninja's form (item 6). Each
-form below comes from ptn.ninja's published source and from loads of made-up records on ptn.ninja.
+form below comes from ptn.ninja's published source and from made-up records that ptn.ninja opened.
 
 - **The note before the first move** names the site, the network and the least visits of the review:
   `{*Reviewed by Mistak with <network's name> (the network <id>), at least 512 visits a position.}`. It says
@@ -887,6 +887,9 @@ form below comes from ptn.ninja's published source and from loads of made-up rec
 - **A line after the game's last move** is a note at that move: `{*After the game: 4. e1 e2}`. ptn.ninja attaches a
   branch only to a move that its parent line has, and drops another one when it writes the record.
 - **The komi** is a number with at most `.5` after it. ptn.ninja refuses `2.0`.
+- **Each number has a line of its own,** as ptn.ninja writes it. So a line can be longer than the 80 characters of the
+  other sites' records (design 13).
+- **It has no clocks.** The site's reader takes none from a PTN record, so the review has none to write.
 
 "Open in PTN Ninja" is a long link beside "View this game on playtak.com" on the review. It shows when the review is
 done, as the Export menu does.
@@ -1285,7 +1288,7 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - `mistak-review-file.spec.ts`: the record from the review, copied and as a file, and from the Review tab is one text,
     which Mistak reads back. The link to ptn.ninja holds that text and the position on screen. For a made-up
     game of 260 moves (`longMistakReview`), the link holds the text without the engine's notes, and the line under it
-    says so. The Analysis board copies and saves its own.
+    says so. The Analysis board copies and saves the annotated record of its lines.
   - `mistak-events.spec.ts`: the event `export` for the review file and the annotated record, from the review and from
     the Review tab, with a review file that loads or fails and the review snapshot (Cyanotype's
     `cyanotype-events.spec.ts`).
