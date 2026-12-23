@@ -23,7 +23,7 @@ export interface SessionOptions<G extends GameTypes> {
   position: () => string[];
   /** The page holds the search of the position on screen: that search alone waits, and every other search runs, such as
    *  the threat's and a move's that the player asks to evaluate (Hedge School's Openings, at a book position: its
-   *  design 32, item 5). Never by default. */
+   *  design 32, item 5). By default the page holds none. */
   holds?: () => boolean;
   /** The analysis searches nothing, and the settings wait: a review by an earlier engine shown as it was (design 20). */
   frozen?: () => boolean;

@@ -247,11 +247,28 @@ test.describe("desktop", () => {
     await expect(page.locator("button[aria-expanded]:focus")).toHaveAttribute("aria-expanded", "true");
   });
 
+  // The engine's settings of the tests of the threat and of a move evaluated: the fewest visits that give the values
+  const SMALL = { visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 };
+  /** The position on screen has no result, and the engine header says why. */
+  async function ownSearchWaits(page: Page) {
+    await expect(page.getByText(WAITS, { exact: true })).toBeVisible();
+    await expect(page.getByText(/ visits/)).toHaveCount(0);
+  }
+
+  /** "Evaluate quality" on a move of the move list, until its title holds its label's word: the title has it also for a
+   *  label that the move list does not show. */
+  async function evaluate(page: Page, move: ReturnType<typeof moveAt>) {
+    const label = /\b(Best|Great|Excellent|Good|Inaccuracy|Mistake|Blunder)\b/;
+    await expect(move).not.toHaveAttribute("title", label);
+    await move.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Evaluate quality" }).click();
+    await expect(move).toHaveAttribute("title", label, { timeout: 120_000 });
+  }
+
   test("the live engine waits at a book position, and Candidates starts it (CPU)", async ({ page }) => {
     await setUp(page, { on: true, gpu: "off", workers: 1 });
     await open(page);
-    await expect(page.getByText("The engine waits at a book position. To search, select Candidates.")).toBeVisible();
-    await expect(page.getByText(/ visits/)).toHaveCount(0);
+    await ownSearchWaits(page);
     await table(page).getByRole("button", { name: "Candidates" }).click();
     await expect(page.getByText(/^[\d,]+( of [\d,]+)? visits/).first()).toBeVisible({ timeout: 120_000 });
     // Back on "Book" it waits again at a book position that it has not searched
@@ -264,14 +281,6 @@ test.describe("desktop", () => {
     await expect(page.getByText(WAITS)).toHaveCount(0);
     await expect(page.getByText("Not analyzed yet", { exact: true }).first()).toBeVisible();
   });
-
-  // The engine's settings of the two tests below, whose searches are the fewest that give the values
-  const SMALL = { visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 };
-  /** The position on screen has no result, and the engine header says why. */
-  async function ownSearchWaits(page: Page) {
-    await expect(page.getByText(WAITS, { exact: true })).toBeVisible();
-    await expect(page.getByText(/ visits/)).toHaveCount(0);
-  }
 
   test("at a book position the threat gets its values, and the position's own search waits (CPU)", async ({ page }) => {
     await setUp(page, { on: true, ...SMALL });
@@ -289,8 +298,9 @@ test.describe("desktop", () => {
   });
 
   test("at a book position a move evaluated gets its label, and the position's own search waits (CPU)", async ({ page }) => {
-    // A move after the book's end: a book move takes its label from the book's values, with no search. The engine is
-    // off while it is played, because the position after it is outside the book, and would be searched on screen.
+    // A move after the book's end, so that neither of its label's searches, before it and after it, is of the position
+    // on screen. The engine is off while it is played, because the position after it is outside the book, and would be
+    // searched on screen.
     await setUp(page, { on: false, ...SMALL }, { judge: "edge" });
     await open(page, `record=${MAIN.join(" ")}`);
     await table(page).locator("tbody tr[data-move]").first().click();
@@ -301,14 +311,14 @@ test.describe("desktop", () => {
     await expect(here(page)).toHaveAttribute("data-path", path);
     await page.getByRole("switch", { name: "Engine" }).click();
     await ownSearchWaits(page);
-    // The move's title holds its label's word, also for a label that the move list does not show
-    const label = /\b(Best|Great|Excellent|Good|Inaccuracy|Mistake|Blunder)\b/;
-    await expect(move).not.toHaveAttribute("title", label);
-    await move.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Evaluate quality" }).click();
-    await expect(move).toHaveAttribute("title", label, { timeout: 120_000 });
+    await evaluate(page, move);
     await expect(here(page)).toHaveAttribute("data-path", path);
     await ownSearchWaits(page);
+    // A book move from the position on screen: its label needs that position's search too, which gives it a result
+    await evaluate(page, moveAt(page, MAIN.slice(0, 3).join(" ")));
+    await expect(here(page)).toHaveAttribute("data-path", path);
+    await expect(page.getByText(/^256 visits/)).toBeVisible();
+    await expect(page.getByText(WAITS)).toHaveCount(0);
   });
 });
 

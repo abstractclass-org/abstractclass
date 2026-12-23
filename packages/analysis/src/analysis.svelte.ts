@@ -1579,8 +1579,9 @@ export class GameAnalysis<G extends GameTypes> {
    *  still to search it (pending). Off the tree, the threat's position, while its search waits or runs (askThreat). */
   private ownSearchComes(path: string[]) {
     if (this.analysisOf(path)) return false;
-    if (!this.known(path)) return this.threatWork?.key === pathKey(path);
-    return this.focusing === pathKey(path) || this.held === pathKey(path) || this.pending(path);
+    const key = pathKey(path);
+    if (!this.known(path)) return this.threatWork?.key === key;
+    return this.focusing === key || this.held === key || this.pending(path);
   }
 
   /** The map stage (Hedge School's design 30): while the area map is on (`on`), once the review's stages are done, the

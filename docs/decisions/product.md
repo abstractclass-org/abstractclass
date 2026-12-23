@@ -15029,9 +15029,9 @@ the position on screen alone (`SessionOptions.holds`, `GameAnalysis.holdFocus`).
   result is the one that waits. So the threat's line gives the waiting note in the place of the size, and the threat's
   own values and its turn on the board show. A search for the size alone would be the position's own search by another
   name.
-- **A move evaluated from the position on screen does not search that position:** the label reads the book's values
-  there, as on the game's line. Only a position outside the book is searched, so the browser test evaluates a move after
-  the book's end. A book move's label needs no search.
+- **A move evaluated from the position on screen gives that position a result:** its label needs the searches before and
+  after the move, as on the Analysis board. A board takes no label from the book (`GameAnalysis.takesBook`), also for a
+  book move. The engine header then shows that result in the place of the waiting note.
 - **No short search for the area map** starts for the position held, in the moment before its part of the book has
   loaded: it counts as a position whose own search is still to come.
 - **The other boards ask for their searches in the same order.** A test of the session records the order for the

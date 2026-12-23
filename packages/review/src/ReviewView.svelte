@@ -2010,9 +2010,11 @@
     // position, is still to come (GameAnalysis.threatCost)
     if (threat && snapshot) return { text: "No threat size saved: review snapshots do no searches", busy: false };
     if (threatState === "off" || (threat && engine && !engine.on)) return { text: "Threat: the engine is off", busy: false };
-    // The size compares with the position's own result, whose search the page holds (`engineNote`). A result deeper than
-    // the Depth does not wait: the threat then searches the position for its size (GameAnalysis.askSizeResult).
-    if (threat && engineNote && (analysis?.visits ?? 0) < deepVisits) return { text: engineNote, busy: false };
+    // The size compares with the position's own result, whose search the page holds (`engineNote`). It does not wait for
+    // that search where the result is as deep as the Depth (where it is deeper, the threat searches the position for its
+    // size: GameAnalysis.askSizeResult), or where the search stopped at the time limit.
+    const sizeWaits = (analysis?.visits ?? 0) < deepVisits && !game?.stoppedByTime(path);
+    if (threat && engineNote && sizeWaits) return { text: engineNote, busy: false };
     if (threat) return { text: "Threat size: searching", busy: true };
     return null;
   });

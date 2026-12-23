@@ -718,12 +718,14 @@ browser.
   lists the move orders across turns, each a link to its line.
 - **The position's own search waits** while the table shows the book at a book position: the page holds it
   (`SessionOptions.holds` in `packages/analysis/src/session.svelte.ts`, `GameAnalysis.holdFocus`). Every other search
-  runs. A move evaluated needs no search of the position held: its label reads the book's values there, and only a
-  position outside the book is searched. Where the position's part of the book did not load, its search runs (item 11).
+  runs. A move evaluated is searched before and after it, to the review's depth, as on the Analysis board. So a move
+  evaluated from the position held gives that position a result. Where the position's part of the book did not load, its
+  search runs (item 11).
 - **The waiting note:** while the engine's switch is on and the position has no result, the engine header says "The
   engine waits at a book position. To search, select Candidates." The threat's values show without it. The threat's
   size compares with the position's own result, so the threat's line gives the note in the place of the size until the
-  position has a result as deep. With the switch off, the header says what it says on the Analysis board.
+  position has a result as deep, or one whose search stopped at the time limit. With the switch off, the header says
+  what it says on the Analysis board.
 - **The book's values on the board:** at each book position, the board shows the book's area map and win chance
   (`AnalysisOptions.viewValues` in `packages/analysis/src/analysis.svelte.ts`), so they show while its search waits. The
   win chance above the board is the one in the table's title row. The board takes no other book value: the moves

@@ -589,12 +589,9 @@ async function board(on = true) {
   const g = (await answered)!;
   await p.session.sweep(g);
   await turns();
-  let read = 0;
   const since = async () => {
     await turns();
-    const asked = pools[0].asked.slice(read);
-    read = pools[0].asked.length;
-    return asked;
+    return pools[0].asked.splice(0);
   };
   return { p, g, since };
 }
@@ -619,11 +616,14 @@ test("a page that holds no search: the order of the position's search, the threa
 test("a page that holds the position's search: the threat and a move evaluated are searched, and only they", async () => {
   const { p, g, since } = await board();
   await since(); // the start's search
+  // The area map, before the page has its own: the view asks for it before the session holds the position. No short
+  // search of the position held comes, then or when the map is asked for again.
+  g.askOwnership([["a"]]);
   p.go(["a"], true);
-  g.askOwnership([["a"]]); // the area map, before the page has its own: no short search of the position held
   assert.deepEqual([await since(), g.paused, g.focusing, g.mapState(["a"])], [[], false, null, "waiting"]);
   g.askThreat(["a"]);
   assert.deepEqual(await since(), ["threat a pass"]);
+  // A label needs the positions before and after its move: the position held is the one before, and gets a result
   await g.judge(["a", "b"]);
   assert.deepEqual(await since(), ["judge a", "judge a b"]);
   // Another position that the page holds, then one that it does not hold
