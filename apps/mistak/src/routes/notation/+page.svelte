@@ -3,31 +3,20 @@
   // the US Tak Association's pages give them, with links to both. No notation of Mistak's own. The page also gives the
   // site's short form of a move (design 34, "Decision", item 4), its marks (item 5), its record's tags (item 6) and its
   // position's field (item 7). The facts of PTN and TPS are the engine repository's research
-  // (games/tak/docs/research/ptn-ninja.md, section 5). The examples are written by hand (design 34, item 14).
+  // (games/tak/docs/research/ptn-ninja.md, section 5). The annotated record is the one that review/ptn.ts writes
+  // (design 34, "The annotated record"). The examples are in a module of their own, whose test gives them to the site's
+  // reader.
   import { PROSE } from "@abstractclass/site/prose.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
+  import {
+    AFTER_ONE, AFTER_THE_GAME, ANNOTATED, BLACK_FIRST, EMPTY, ENGINE_NOTE, FIRST_PAIR, GAME_ENDS, INNER_VARIATION,
+    MOVES, RECORD, STACK, TWO_FLATS, VARIATION, WORDS,
+  } from "#lib/game/notationExamples.ts";
 
   const PTN = "https://ustak.org/portable-tak-notation/";
   const TPS = "https://ustak.org/tak-positional-system-tps/";
-
-  // A game's start, written by hand: White's road of flats on rank 3 is one square short after move 7, so the move
-  // carries the mark of tak. Black's capstone flattens White's wall in move 5.
-  const RECORD = `[Size "6"]
-[Komi "2"]
-[Player1 "Ana"]
-[Player2 "Bo"]
-
-1. a6 f1
-2. c3 d4
-3. d3 c4 {Black builds towards the centre.}
-4. Sd5 Cc5
-5. e3 c5>*
-6. b3 e4
-7. a3' f3`;
-  const EMPTY = "x6/x6/x6/x6/x6/x6 1 1";
-  const AFTER_ONE = "2,x5/x6/x6/x6/x6/x5,1 1 2";
 </script>
 
 <PageMeta title="The notation of Tak · {SITE_NAME}"
@@ -48,13 +37,13 @@
 
   <h2>Moves</h2>
   <ul>
-    <li><strong>A placement</strong> is the piece, then the square: <code>a1</code> puts a flat stone on a1,
-      <code>Sd3</code> a wall on d3, and <code>Cb4</code> a capstone on b4. The letter <code>S</code> stands for the
-      printed rules' standing stone, which is a wall. A flat stone can also be written with its letter:
-      <code>Fa1</code>.</li>
+    <li><strong>A placement</strong> is the piece, then the square: <code>{MOVES.flat}</code> puts a flat stone on a1,
+      <code>{MOVES.wall}</code> a wall on d3, and <code>{MOVES.capstone}</code> a capstone on b4. The letter
+      <code>S</code> stands for the printed rules' standing stone, which is a wall. A flat stone can also be written
+      with its letter: <code>{MOVES.flatByLetter}</code>.</li>
     <li><strong>A stack move</strong> is the number of pieces, the square, the direction, then the pieces that drop on
-      each square of the path. <code>3b2+111</code> takes three pieces from b2 up, and drops one on b3, one on b4 and
-      one on b5. <code>4c3&gt;</code> takes four pieces from c3 and drops all four on d3.</li>
+      each square of the path. <code>{MOVES.spread}</code> takes three pieces from b2 up, and drops one on b3, one on
+      b4 and one on b5. <code>{MOVES.allOnNext}</code> takes four pieces from c3 and drops all four on d3.</li>
   </ul>
   <table>
     <thead><tr><th>Direction</th><th>The stack moves</th></tr></thead>
@@ -65,14 +54,15 @@
       <tr><td><code>&gt;</code></td><td>right: away from file a</td></tr>
     </tbody>
   </table>
-  <p>PTN lets a record leave out two parts. The number of pieces can go when it is 1: <code>a1&gt;</code> moves one
-    piece from a1 to b1. The drops can go when all the pieces drop on the next square, as in <code>4c3&gt;</code>.</p>
+  <p>PTN lets a record leave out two parts. The number of pieces can go when it is 1: <code>{MOVES.one}</code> moves
+    one piece from a1 to b1. The drops can go when all the pieces drop on the next square, as in
+    <code>{MOVES.allOnNext}</code>.</p>
 
   <h3>The form that {SITE_NAME} writes</h3>
-  <p>{SITE_NAME} writes each move in one form, the short one, which PTN Ninja also writes: no <code>F</code>, no number
-    of 1, and no drops when all the pieces drop on the next square. So it writes <code>a1</code>,
-    <code>c3&gt;</code> and <code>3b2+12</code>. It reads every form that PTN allows, and reads it as the short form:
-    <code>1e4&lt;1</code> is <code>e4&lt;</code>.</p>
+  <p>{SITE_NAME} writes each move in one form, the short one, which PTN Ninja also writes: no <code>F</code>, no
+    number of 1, and no drops when all the pieces drop on the next square. So it writes <code>{MOVES.flat}</code>,
+    <code>{MOVES.shortOne}</code> and <code>{MOVES.shortDrops}</code>. It reads every form that PTN allows, and reads
+    it as the short form: <code>{MOVES.long}</code> is <code>{MOVES.shortOfLong}</code>.</p>
 
   <h2>Marks</h2>
   <p>A mark comes at the end of a move.</p>
@@ -93,7 +83,7 @@
   <pre>{RECORD}</pre>
   <ul>
     <li><strong>The moves</strong> come in pairs, one move of each player, after a number and a dot, as in chess. In the
-      first pair, each player places a flat stone of the opponent's: <code>1. a6 f1</code> puts a Black piece on a6
+      first pair, each player places a flat stone of the opponent's: <code>{FIRST_PAIR}</code> puts a Black piece on a6
       and a White piece on f1.</li>
     <li><strong>A comment</strong> is in braces, <code>{"{ … }"}</code>, between two moves.</li>
     <li><strong>The tags</strong> that {SITE_NAME} reads: <code>Size</code>, the board's width (<code>5</code> or
@@ -112,6 +102,45 @@
     tags (and <code>Flats1</code>, <code>Caps1</code>, <code>Flats2</code> and <code>Caps2</code>, for one player each)
     can be left out. A tag that is there must give the size's own number: 21 stones and 1 capstone on 5 × 5, and 30 and
     1 on 6 × 6.</p>
+
+  <h3>The annotated record</h3>
+  <p>The Export menu gives a game as an annotated record: the game with the review's notes and your variations, in the
+    form that PTN Ninja reads. This example is written by hand, and its numbers show the form only:</p>
+  <pre>{ANNOTATED}</pre>
+  <p>An annotated record has no clocks, because {SITE_NAME} reads none from a PTN record.</p>
+
+  <h3>Comments and variations</h3>
+  <p>A comment can also come before the first move, after the tags, as a note on the whole game. A comment that starts
+    with <code>*</code> is a text for a person, and PTN Ninja looks for no numbers in it. The review's words are such a
+    comment, after the move that they judge: <code>{WORDS}</code>.</p>
+  <p>A variation is other moves in place of a part of the game. The variations come after the main line, each after a
+    blank line. A variation has its name in braces, then its moves:</p>
+  <ul>
+    <li><code>{VARIATION}</code> gives the number, the player and the place among the variations there. This one starts
+      at number 3 with White's move (<code>w</code>), and is the first variation there. For Black's move, the letter is
+      <code>b</code>.</li>
+    <li><code>{INNER_VARIATION}</code> leaves another variation: it starts at Black's move 4 in
+      <code>{VARIATION}</code>.</li>
+    <li><code>{BLACK_FIRST}</code> starts a variation with Black's move. The <code>--</code> stands for White's move of
+      that number, which the variation does not change.</li>
+  </ul>
+  <p>A line that you add after the game's last move is a note at that move: <code>{AFTER_THE_GAME}</code>.</p>
+
+  <h3>The engine's note</h3>
+  <p>The engine's view after a move is also a comment, in PTN Ninja's form:</p>
+  <pre>{ENGINE_NOTE}</pre>
+  <ul>
+    <li><code>name:"Takumi"</code>: the engine's name.</li>
+    <li><code>-0.200</code>: White's advantage, from -1 to 1. It is White's chance to win less White's chance to lose,
+      after a move of either player. Below 0, Black is ahead.</li>
+    <li><code>512 visits</code>: the visits, which count how much the engine searched the position.</li>
+    <li><code>pv&gt; c4 e3</code>: the engine's line, the moves that it expects next.</li>
+  </ul>
+
+  <h3>Open in PTN Ninja</h3>
+  <p>This link on a review holds the same annotated record. In a very long game, the link leaves out the engine's notes.
+    When you open it at a position after the game's last move, its main line goes on to that position. The record in the
+    link then has the note <code>{GAME_ENDS}</code> at the game's last move, and no result.</p>
 
   <h3>The result</h3>
   <table>
@@ -136,10 +165,10 @@
       separates the squares of a row.</li>
     <li><strong>An empty square</strong> is <code>x</code>, and <code>x3</code> is three empty squares.</li>
     <li><strong>A stack</strong> is its pieces from the bottom up, <code>1</code> for a White piece and <code>2</code>
-      for a Black one: <code>12</code> is a Black flat stone on a White one. <code>S</code> or <code>C</code> after the
-      last digit makes the top piece a wall or a capstone: <code>2211C</code>.</li>
+      for a Black one: <code>{TWO_FLATS}</code> is a Black flat stone on a White one. <code>S</code> or <code>C</code>
+      after the last digit makes the top piece a wall or a capstone: <code>{STACK}</code>.</li>
   </ul>
-  <p>The position after <code>1. a6 f1</code>, with White to move in the second pair:</p>
+  <p>The position after <code>{FIRST_PAIR}</code>, with White to move in the second pair:</p>
   <pre>{AFTER_ONE}</pre>
   <p>TPS has no komi and no opening. A record's <code>Komi</code> and <code>Opening</code> tags give them with the
     <code>TPS</code> tag.</p>

@@ -243,7 +243,7 @@ Hedge School but those that design 33 ("The gaps from Hedge School") names.
 | Home (`/`) and its replay | With a change | A replay of a Tak game on Tak's board. The game is one of the engine's own games, not a playtak game (item 14). |
 | About, Privacy, Notices | With a change | Tak's texts. Privacy names the request to api.playtak.com, which the site's Function makes for the player, the request to url.ptn.ninja for a short link, and Practice's stored games (design 25). Notices lists the engine's terms and the libraries (lz-string, MIT, for ptn.ninja's links). |
 | How reviews work | With a change | Tak's words and examples. The shared sections are in `packages/review/src/howReviews`. |
-| Notation (`/notation`) | With a change | PTN and TPS, with links to the ustak pages, and the site's short form (item 4) and its marks (item 5). No notation of our own. |
+| Notation (`/notation`) | With a change | PTN and TPS, with links to the ustak pages, and the site's short form (item 4), its marks (item 5) and the parts of its annotated record. No notation of our own. |
 | The review (`/review`) | With a change | "The review". The Review tab takes a game (item 10). |
 | The Analysis board (`/analysis`) | With a change | "The Analysis board and its starts". |
 | The board editor (`/editor`) | With a change | A position in TPS, with stacks, for each trained size ("The board"). The engine's position check checks it (the request, item 5). |
@@ -894,6 +894,9 @@ form below comes from ptn.ninja's published source and from made-up records that
 - **Each number has a line of its own,** as ptn.ninja writes it. So a line can be longer than the 80 characters of the
   other sites' records (design 13).
 - **It has no clocks.** The site's reader takes none from a PTN record, so the review has none to write.
+
+The Notation page explains the comments, the variations and the engine's note with examples. They are in
+`apps/mistak/src/lib/game/notationExamples.ts`, and a unit test gives each one to the site's reader.
 
 "Open in PTN Ninja" is a long link beside "View this game on playtak.com" on the review. It shows when the review is
 done, as the Export menu does.
