@@ -609,3 +609,13 @@ public repository and the history rewrites.
   of its own for each of the 12 caches.
 - **`deploy.yml` and `docs.yml`** have no such key. `deploy.yml` uses only the npm cache of `actions/setup-node`, whose
   post step reads the key that its first step kept. `docs.yml` uses no cache.
+
+### The Linux parts of the Tests workflow may take 110 minutes (2026-12-24)
+
+- **What:** the limit of the job `test` in `tests.yml` goes from 75 to 110 minutes (abscls-ojx87).
+- **Why:** in the 20 newest green runs on 2026-12-24, `test (other)` took up to 67.2 minutes, and half of them over 53.
+  In the 54 runs up to 2026-12-11 half took under 38: each merge adds cases. A job that reaches its limit ends as
+  cancelled, with no failed case, and the merge then waits for another run.
+- **The other jobs keep their limits.** In the same runs `test (layout)` took up to 42.7 minutes, `test-windows (other)`
+  up to 48.0 of 60, `test-windows (layout)` up to 41.0 of 60 and `test-webkit` up to 16.1 of 45.
+- **It is no cure:** `other` on Linux is to become two parts of about the same time, and the limit then comes down.

@@ -47,7 +47,10 @@ jobs:
   # not a file such as review-layout.spec.ts, so a new spec file goes into the part "other". A file filter in one part
   # and --grep-invert in the other could lose a case that neither selects.
   #
-  # The time limit of 75. In the 54 runs of Tests up to 2026-12-11, the part "other" took 27.5 to 54.3 minutes (half
+  # The time limit of 110, for now (abscls-ojx87). In the 20 newest green runs on 2026-12-24 the part "other" took up to
+  # 67.2 minutes (half of them over 53), and "layout" up to 42.7. A job cut at the old limit of 75 would be red with no
+  # failed case. The part "other" is to become two parts, and the limit then comes down.
+  # Why 75 before: in the 54 runs of Tests up to 2026-12-11, the part "other" took 27.5 to 54.3 minutes (half
   # of them under 38), and "layout" 25.9 to 37.6. The slowest "other" (run 48819278640): 40.2 minutes of browser tests,
   # 10.2 for the install of Chromium's system packages (usually about 1) and 3.5 for check:all. Its two live reviews
   # (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts) take 2 to 3 minutes each and stop at 12, so one
@@ -58,7 +61,7 @@ jobs:
   test:
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
