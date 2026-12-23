@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { Game } from "@abstractclass/analysis/game.ts";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
+import type { LearnEvent } from "@abstractclass/analysis/learn.ts";
 import { review, type Analysis, type Unit } from "@abstractclass/analysis/model.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { words, type Words } from "@abstractclass/analysis/testing/game.ts";
@@ -400,29 +401,58 @@ const ended = (changes: Partial<LearnEnd> = {}): LearnEnd => ({
   learn_tries: "1", learn_hints: "0", verdict_seconds: "none", ...changes,
 });
 
-test("each way that the mode ends after a try sends learn_end, once", async () => {
+test("each way that the mode ends after a try sends learn_end, once: with a verdict, and while the try waits", async () => {
   const ways: Record<string, (p: InstanceType<typeof LearnTestPage>) => void> = {
     "its button": p => p.mode.close(),
     "a change of Review by": p => { p.settings = "edge both lite 512"; },
     "the same side again": p => p.mode.open(0),
+    "the other side": p => p.mode.open(1),
     "the page goes": p => p.mode.ends(),
     "the view goes": p => p.end(),
   };
-  for (const [way, go] of Object.entries(ways)) {
-    const p = page();
+  // How far the try is as the mode ends: what its search told, the step, and what learn_end says. The engine off is a
+  // wait too
+  const none = ended({ learn_solved: "0", learn_tries: "0" });
+  const tries: [LearnEvent<Words>, string, LearnEnd][] = [
+    [accepted, "accepted", ended()],
+    [{ type: "engine", now: "waiting" }, "waiting", none],
+    [{ type: "engine", now: "running" }, "evaluating", none],
+    [{ type: "engine", now: "off" }, "off", none],
+  ];
+  for (const [way, go] of Object.entries(ways)) for (const [told, step, end] of tries) {
+    const p = page(), at = `${way}, ${step}`;
     p.mode.open(0);
     await tryIt(p);
-    p.tell(accepted);
-    assert.equal(p.step, "accepted"); // the page has shown it: a teardown reads each state as of the last flush
-    assert.deepEqual(p.ended, [], `${way}: not before`);
+    p.tell(told);
+    assert.equal(p.step, step); // the page has shown it: a teardown reads each state as of the last flush
+    assert.deepEqual(p.ended, [], `${at}: not before`);
     go(p);
     void p.step;
-    assert.deepEqual(p.ended, [ended()], way);
+    assert.deepEqual(p.ended, [end], at);
     p.mode.ends();
     p.mode.close();
     p.end();
-    assert.equal(p.ended.length, 1, `${way}: no second one`);
+    assert.equal(p.ended.length, 1, `${at}: no second one`);
   }
+});
+
+test("a page that Back brings back after its learn_end counts no more, until Start again", async () => {
+  const p = page();
+  p.mode.open(0);
+  await tryIt(p);
+  p.mode.ends(); // the page goes, in the try's wait
+  p.tell(accepted); // back: the search went on
+  p.mode.next();
+  p.mode.skip();
+  assert.equal(p.step, "end");
+  const first = ended({ learn_solved: "0", learn_tries: "0" });
+  assert.deepEqual(p.ended, [first]);
+  p.mode.again();
+  await tryIt(p);
+  p.tell(accepted);
+  p.mode.close();
+  assert.deepEqual(p.ended, [first, ended()]);
+  p.end();
 });
 
 test("the last mistake's end sends learn_end, and Start again counts afresh", async () => {
@@ -469,16 +499,6 @@ test("no whole try, no learn_end: also after a hint, a turn's first edge, the so
   assert.deepEqual(p.ended, []);
 });
 
-test("a player who closes the mode in the first wait counts, with no verdict", async () => {
-  const p = page();
-  p.mode.open(0);
-  await tryIt(p);
-  p.tell({ type: "engine", now: "waiting" });
-  p.mode.close();
-  assert.deepEqual(p.ended, [ended({ learn_solved: "0", learn_tries: "0" })]);
-  p.end();
-});
-
 test("verdict_seconds is the average wait of the tries that needed a search, without the time with the engine off", async t => {
   let now = 1000;
   t.mock.method(performance, "now", () => now);
@@ -505,13 +525,17 @@ test("verdict_seconds is the average wait of the tries that needed a search, wit
   wait(60_000);
   p.go(main(3)); // taken back: no verdict
   await tryIt(p);
+  p.tell({ type: "engine", now: "running" });
+  wait(4000);
   p.tell({ type: "engine", now: "off" });
   wait(60_000);
+  p.tell({ type: "engine", now: "waiting" });
+  wait(1000);
   p.tell({ type: "engine", now: "running" });
-  wait(5000);
-  p.tell(accepted); // 5 s
+  wait(3000);
+  p.tell(accepted); // 8 s: the wait before the engine went off counts too
   p.mode.close();
-  assert.deepEqual(p.ended, [ended({ learn_tries: "2-4", verdict_seconds: "3-9" })], "19 s over 2 tries");
+  assert.deepEqual(p.ended, [ended({ learn_tries: "2-4", verdict_seconds: "10-29" })], "22 s over 2 tries");
   p.end();
 });
 

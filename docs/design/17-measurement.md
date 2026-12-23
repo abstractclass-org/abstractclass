@@ -334,9 +334,9 @@ How many players use each feature, against how many players open a review. `$pat
 | Tries and waits | Trends | `learn_end` | count, and visitors | `learn_tries`, `learn_hints`, `verdict_seconds` |
 
 "Mistakes solved" shows whether players finish: far fewer mistakes solved or shown than there were to find says that
-they stop early or skip. "Tries and waits" shows what a session costs them. Many tries say that the margin for a good
-turn may be too strict. `learn_tries` at 0 is a player who left before the first verdict. How many players start is
-in "Feature users" (`learning started`).
+they stop early or skip. "Tries and waits" shows what it costs them. Many tries say that the margin for a good
+turn may be too strict. `learn_tries` at 0 is a time with no verdict: the player left in the first wait, or the engine
+was off. How many players start is in "Feature users" (`learning started`).
 
 #### 5. Settings: do the defaults fit?
 

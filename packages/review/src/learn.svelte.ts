@@ -36,6 +36,13 @@ export interface LearnPage<G extends GameTypes> {
   ended(end: LearnEnd): void; // one time that the mode was open has ended, after one try or more (the event `learn_end`)
 }
 
+/** Whether the player played a whole try, the waits for the verdicts that needed a search, in milliseconds, and the wait
+ *  of the try on the board: its milliseconds until the engine last went off, since when it goes on (performance.now, or
+ *  null while the engine is off), and whether its search has run. */
+interface Count { tried: boolean; waits: number[]; wait: { ms: number; since: number | null; ran: boolean } }
+const noWait = (): Count["wait"] => ({ ms: 0, since: null, ran: false });
+const newCount = (): Count => ({ tried: false, waits: [], wait: noWait() });
+
 /** A try is on the board, with no verdict yet. */
 const TRYING: LearnStep[] = ["first", ...TRIED];
 
@@ -44,10 +51,9 @@ export class LearnMode<G extends GameTypes> {
   #state = $state.raw<LearnState<G> | null>(null); // null: the mode is closed
   #try = $state.raw<string[]>([]); // the last try: its line from the game's start
   player = $state<Player>(0); // whose mistakes
-  /** What `learn_end` needs beside the state, for this time that the mode is open: whether it went, whether the player
-   *  played a whole try, the waits for the verdicts, since when the try on the board waits (performance.now), and
-   *  whether its search has run. */
-  #count = this.#newCount();
+  /** What `learn_end` needs beside the state, for this time that the mode is open. Null before the mode first opens, and
+   *  once the event went: what the player does then counts no more. */
+  #count: Count | null = null;
 
   /** The moment on the card while it has no outcome. */
   readonly moment = $derived.by((): Moment<G> | null => (this.#state && momentOpen(this.#state)));
@@ -102,10 +108,9 @@ export class LearnMode<G extends GameTypes> {
   /** Opens the mode on a side's mistakes, as the review has them now, at the first one. The other side's, while it is
    *  open, end there. */
   open(player: Player) {
-    this.ends();
-    this.#leaveTry();
+    this.close();
     this.player = player;
-    this.#count = this.#newCount();
+    this.#count = newCount();
     this.#state = learnStart(momentsOf(this.#page.review(), this.#page.unit(), player));
     this.toMistake();
   }
@@ -119,7 +124,7 @@ export class LearnMode<G extends GameTypes> {
   toMistake() { if (this.moment) this.#page.go(this.start); }
   skip() { this.#leaveTry(); this.#after({ type: "skip" }); this.toMistake(); }
   next() { this.#after({ type: "next" }); this.toMistake(); }
-  again() { this.#count = this.#newCount(); this.#after({ type: "again" }); this.toMistake(); }
+  again() { this.#count = newCount(); this.#after({ type: "again" }); this.toMistake(); }
   /** Shows the solution: the engine's best turn, played as a variation, as a click on the engine's line plays it. */
   async solution() {
     const moment = this.moment;
@@ -138,7 +143,7 @@ export class LearnMode<G extends GameTypes> {
     await this.#page.game()?.playTry(target, event => {
       if (event.type === "play") this.#try = target;
       this.#state = this.#state && learnAfter(this.#state, event);
-      this.#time(event);
+      this.#tally(event);
       // The board has the try once the rules have played it, and leaves a refused one before its positions go
       if (event.type === "play") this.#page.go(target);
       else if (event.type === "judged" && this.atStart) this.toMistake();
@@ -175,30 +180,26 @@ export class LearnMode<G extends GameTypes> {
   /** This time that the mode is open ends: its event goes, once, where the player played a whole try. The mode calls it
    *  at its last mistake's end, as it closes (its button, or a change of `settings`), as it opens again, and as the view
    *  goes. The view calls it as the page goes (`pagehide`), which ends no effect. A page that the browser brings back
-   *  after that has the mode still open, and what the player does then counts no more. */
+   *  after that has the mode still open, with no count until it opens or starts again. */
   ends() {
     const s = this.#state, c = this.#count;
-    if (!s || !c.tried || c.sent) return;
-    c.sent = true;
+    if (!s || !c?.tried) return;
+    this.#count = null;
     this.#page.ended(learnEndParams(s, this.player, c.waits));
   }
-  #newCount() { return { sent: false, tried: false, waits: { count: 0, ms: 0 }, since: null as number | null, ran: false }; }
-  /** Times a whole try from the ask for its search to its verdict, with the wait for a worker or the network. A verdict
-   *  whose search never ran (the store had its result) has no wait and leaves the average alone. The wait starts afresh
-   *  when the engine comes back on: the player had turned it off. */
-  #time(event: LearnEvent<G>) {
+  /** Counts a whole try, and times it from the ask for its search to its verdict, with the wait for a worker or the
+   *  network and without the time that the engine is off. A verdict whose search never ran (the store had its result) has
+   *  no wait and leaves the average alone. */
+  #tally(event: LearnEvent<G>) {
     const c = this.#count;
+    if (!c) return;
+    const w = c.wait, now = performance.now(), waited = w.since === null ? w.ms : w.ms + now - w.since;
     if (event.type === "play") {
-      c.since = null;
-      c.ran = false;
-      c.tried ||= this.#state?.step === "waiting";
+      c.wait = noWait();
+      c.tried ||= this.#state?.step === "waiting"; // where learnAfter puts each whole try first, also with the engine off
     } else if (event.type === "engine") {
-      c.since = event.now === "off" ? null : c.since ?? performance.now();
-      c.ran = event.now === "running" || (c.ran && event.now === "waiting");
-    } else if (event.type === "judged" && event.verdict !== "deeper" && c.since !== null && c.ran) {
-      c.waits.count++;
-      c.waits.ms += performance.now() - c.since;
-    }
+      c.wait = { ms: waited, since: event.now === "off" ? null : now, ran: w.ran || event.now === "running" };
+    } else if (event.type === "judged" && event.verdict !== "deeper" && w.ran) c.waits.push(waited);
   }
 
   // --- The hints, the enemy's answer and the game's turn (design 35, item 3): from the stored review or the try's own

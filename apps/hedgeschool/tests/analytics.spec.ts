@@ -87,7 +87,10 @@ const LEARN_END = {
   learn_side: "blue", learn_unit: "turn", learn_moments: "1", learn_solved: "1", learn_shown: "0", learn_skipped: "0",
   learn_tries: "1", learn_hints: "0", verdict_seconds: "none",
 };
-/** Opens the review and the mode on Blue's mistakes. `events` gives the parameters of the events of a name so far. */
+/** Opens the review and the mode on Blue's mistakes. `events` gives the parameters of the events of a name so far, and
+ *  `leaves` the number of page leaves, which PostHog's client sends only as a page goes. `leave` loads another page, not
+ *  by the site's router, and waits for one leave more: this page's last events come with it. The Review tab's page can
+ *  have sent a leave before, as the file's review loaded. */
 async function learning(context: BrowserContext, wins: Record<number, number> = {}) {
   const sent = await answerPostHog(context);
   await keepBeacons(context);
@@ -97,11 +100,17 @@ async function learning(context: BrowserContext, wins: Record<number, number> = 
   await openLearn(page);
   await cardIs(page, "find");
   const events = async (name: string) => named(await withBeacons(page, sent), name);
-  return { page, events, press: (name: string) => card(page).getByRole("button", { name, exact: true }).click() };
+  const leaves = async () => (await events("$pageleave")).length;
+  const leave = async () => {
+    const before = await leaves();
+    await page.goto("/about");
+    await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
+  };
+  return { page, events, leaves, leave, press: (name: string) => card(page).getByRole("button", { name, exact: true }).click() };
 }
 
 test("learning from mistakes, closed after a try: learn_end once, and learning started once in the review", async ({ context }) => {
-  const { page, events, press } = await learning(context);
+  const { page, events, leave, press } = await learning(context);
   await playEdges(page, BAD_TRY);
   await cardIs(page, "refused");
   await press("Show the solution");
@@ -111,7 +120,7 @@ test("learning from mistakes, closed after a try: learn_end once, and learning s
   await openLearn(page); // again, with no try
   await cardIs(page, "find");
   await press("Close");
-  await page.goto("/about");
+  await leave();
   expect(await events("learn_end")).toHaveLength(1);
   // A try's edges and the solution are no features of their own: learn_end counts them
   const features = (await events("feature")).map(e => e.feature_name);
@@ -121,7 +130,7 @@ test("learning from mistakes, closed after a try: learn_end once, and learning s
 });
 
 test("learning from mistakes, to its end: learn_end at the last mistake, and none as the card closes or the page goes", async ({ context }) => {
-  const { page, events, press } = await learning(context, { 39: 0.5 }); // a second mistake, Blue's turn 21
+  const { page, events, leave, press } = await learning(context, { 39: 0.5 }); // a second mistake, Blue's turn 21
   await playEdges(page, GOOD_TRY);
   await cardIs(page, "accepted");
   await press("Next mistake");
@@ -132,29 +141,40 @@ test("learning from mistakes, to its end: learn_end at the last mistake, and non
   await expect.poll(() => events("learn_end"), { timeout: 15_000 }).toEqual([end]);
   await press("Close");
   await expect(card(page)).toHaveCount(0);
-  await page.goto("/about");
+  await leave();
   expect(await events("learn_end")).toEqual([end]);
 });
 
 test("learning from mistakes, a page that goes after a try: learn_end goes with the page's last events", async ({ context }) => {
-  const { page, events } = await learning(context);
+  const { page, events, leave } = await learning(context);
   await playEdges(page, GOOD_TRY);
   await cardIs(page, "accepted");
   expect(await events("learn_end")).toEqual([]);
-  await page.goto("/about"); // a load of the page, not the site's router
+  await leave();
+  expect(await events("learn_end")).toEqual([LEARN_END]);
+});
+
+test("learning from mistakes, another page by the site's router after a try: learn_end as the view goes, once", async ({ context }) => {
+  const { page, events, leaves, leave } = await learning(context);
+  await playEdges(page, GOOD_TRY);
+  await cardIs(page, "accepted");
+  const before = await leaves();
+  await page.getByRole("link", { name: "About" }).first().click();
+  await expect(page).toHaveURL(/\/about$/);
   await expect.poll(() => events("learn_end"), { timeout: 15_000 }).toEqual([LEARN_END]);
+  expect(await leaves()).toBe(before); // the router's: no page went
+  await leave();
+  expect(await events("learn_end")).toEqual([LEARN_END]);
 });
 
 test("learning from mistakes, with no try: no learn_end, by Close or as the page goes", async ({ context }) => {
-  const { page, events, press } = await learning(context);
+  const { page, events, leave, press } = await learning(context);
   await press("Close");
   await openLearn(page);
   await cardIs(page, "find");
   await playEdges(page, GOOD_TRY.slice(0, 1)); // half a turn is no try
   await cardIs(page, "first");
-  await page.goto("/about");
-  // The review's page leave comes by the beacons alone, so its last events are here
-  await expect.poll(() => events("$pageleave").then(all => all.length), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+  await leave();
   expect(await events("learn_end")).toEqual([]);
   expect((await events("feature")).filter(e => e.feature_name === "learning started")).toHaveLength(1);
 });

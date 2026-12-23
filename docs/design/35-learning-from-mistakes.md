@@ -491,12 +491,15 @@ The ranges are ones that `packages/site/src/measure.ts` has: 0, 1, 2-4, 5-9, 10-
 
 - **A phone can end a hidden tab with no `pagehide`.** That time is not counted.
 - **A page that the browser brings back** (Back, from the browser's own copy) has the mode still open. Its event went,
-  and what the player does then counts no more.
+  and what the player does then counts no more, until the mode opens again or starts again.
+- **By the site's router, the event has the next page's address.** The router changes the address before the view goes.
+  So a report on `learn_end` does not filter by the review's `$pathname`.
 - **A try is a whole one,** also with no verdict yet: a player who leaves in the first wait is one that the question on
-  the wait is about. `learn_tries` has the tries with a verdict, so it is 0 there. The first edge of a turn is no try.
+  the wait is about. `learn_tries` has the tries with a verdict, so it is 0 there. It is 0 too where the engine was off
+  and no try had its verdict without a search. The first edge of a turn is no try.
 - **`verdict_seconds` averages the waits of the verdicts that needed a search,** from the ask for the search to the
   verdict, with the wait for a worker or the network. The game's turn, the engine's best and a stored result have their
-  verdict at once and would hide a long wait. The time with the engine off does not count.
+  verdict at once and would hide a long wait. The time with the engine off does not count, and the wait before it does.
 - **"Show the solution" and a try's edges are no features of their own.** The solution plays the engine's line, but the
   player asked for the answer and did not use the listed line. `learn_shown` counts it. `learn_tries` counts the
   tries, and `own edge played` stays the player's own variations.

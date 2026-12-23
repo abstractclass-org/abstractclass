@@ -11,7 +11,8 @@ the record of each one, so that the next change is made the same way.
 - **The record:** [reports.json](reports.json). It holds the dashboard (its name, description, id, address and
   groups) and, for each report, its insights. Each insight has its name, its report's number and its row in design
   17 (`report`, `row`), its description, id, short id and address, its tile (the tile's id and its box on the desktop
-  grid) and its query as PostHog holds it.
+  grid) and its query as PostHog holds it. An insight that is not made yet has null for its ids, its address and its
+  tile's id, until step 5 below.
 
 ## What each insight holds
 
