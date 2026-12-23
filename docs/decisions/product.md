@@ -15221,3 +15221,17 @@ ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken
 - **Checked** with temporary faults. A loading line made 40rem wide under 500 pixels fails both layout cases, in the
   held sweep only. With the words taken away, the loading test fails. With a hold that matches no file, all three
   cases fail.
+
+### A PTN branch after the game's last move stays out of the game (2026-12-24)
+
+- **The fault** (abscls-shfz.18.54): the reader took a comment for a branch's name only when the number after it was not
+  the next move's ("Mistak: PTN's moves and records, and TPS"). A branch after the last move starts with that very
+  number, so `{3w1}` and `3. e1 e2` after `2. c3 c2` gave a game of 6 moves in place of 4.
+- **The rule:** a comment after a blank line is also a branch's name when it has the form of ptn.ninja's own names
+  (`3w1`, `3w1/4b1`) and ends with the number that follows it. The reader leaves the branch out, as it does with one
+  inside the game. The rule is in `packages/record`, in the part that reads PTN, which Mistak alone uses.
+- **What it leaves:** only the form tells a name from a note there. A branch that a player renamed still reads as the
+  main line, and a note that a person writes in the form of a name ends the game.
+- **Checked** with 150,000 made-up records. 35,163 read otherwise than before, each with its first branch after the last
+  move: 14,049 gave a wrong game before, and 21,114 were refused. All of them read right now. 25,000 records from
+  Mistak's own writer read as before.
