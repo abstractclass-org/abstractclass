@@ -15000,13 +15000,18 @@ did not start.
   review and a partner's review. Each site's `manifestToLoad` gives the failure the site's line. The line is the one
   that a pasted game shows offline. The shared review's fixed `link` is now `loadFailure(e, "link")`: a link that does
   not read still counts `link`.
-- **A 404 on these ways in changes too.** Hedge School kept a review file's or a shared review's game without a check,
-  and the review then had no engine. The three sites opened an analysis file on a board with no engine. Cyanotype and
-  Mistak showed a shared review's intro, and said that the engine did not start only after the click. Now each way in
-  says it at once. Hedge School's pasted games and its import page still keep a game when the manifest answers 404
-  (design 33, "The record's check comes first").
+- **A 404 on these ways in changes too.** Hedge School kept a review file's or a shared review's game without a check.
+  The three sites kept an analysis file's results and went to the board. The review and the board then showed only that
+  the engine did not start, and none of the file's results: both pages need the manifest before they show a game. They
+  opened on a later load of the page, once the manifest came. Cyanotype and Mistak showed a shared review's intro, and
+  said that the engine did not start only after the click. Now each way in says it at once and keeps nothing, so the
+  player loads the file or opens the link again. Hedge School's pasted games and its import page still keep a game when
+  the manifest answers 404 (design 33, "The record's check comes first").
 - **The Review tab's exports do not change.** The tab's `manifestLoad` still answers a manifest or null. Only the file's
   load gives it to `manifestToLoad`.
+- **The tab's open reports no error for it.** The tab asks for the manifest as it opens. Nothing handled that wait when
+  the manifest did not load, and PostHog's client could send "Failed to fetch" as an error report beside the
+  `load_failed` event. The tab now handles it, on the three sites.
 - **Left as they were:** the Board editor, Practice, the review's and the Analysis board's sessions, Learn, Puzzles and
   the lab pages. They show their own line for an engine that did not start, or go on without the engine, and they
   count no load of saved work.

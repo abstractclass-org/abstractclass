@@ -105,8 +105,9 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   },
 }];
 
-/** The ways that the engine's manifest does not load, each with the status of its answer (null: no answer comes). A
- *  manifest that is not JSON fails to the page as one that does not come (packages/engine's client.test.ts). */
+/** The ways that the engine's manifest does not load, each with the status of its answer (null: no answer comes). The
+ *  page gets the same failure for a manifest that is not JSON as for one that does not come: packages/engine's
+ *  client.test.ts checks both. */
 const NO_MANIFEST: [string, number | null][] = [["does not come", null], ["answers 404", 404]];
 
 lookLikeAVisitor();
@@ -161,8 +162,8 @@ for (const site of SITES) {
       await expectFailed(page, "partner_review", "link");
     });
 
-    // The engine's manifest does not load, on each way in. The partner's case calls sendKept, kept and review below: a
-    // case runs after they are there.
+    // The engine's manifest does not load, on each way in. The partner's case takes sendKept, kept and review, which
+    // this file defines below: the case runs after the whole file is read.
     for (const [how, status] of NO_MANIFEST) {
       test.describe(`the engine's manifest ${how}`, () => {
         test.beforeEach(({ context }) => context.route("**/engine/manifest.json", route =>
