@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   gamePage, isKomi, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, readRecord, RecordError, setUpRefusal, startTags, withStartTag, withTags,
-  readResult, writeRecord, writeTags, type Notation, type Ptn,
+  readEnding, readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
 
 /** The test game: its mark is what a move takes, or null for none. A set-up start gives its first turn's label in a
@@ -213,6 +213,32 @@ test("a record written and read back", () => {
 test("the result that a word gives, or null for a word that is not a result", () => {
   for (const word of ["b+28", "r+0.5", "b+R", "r+R", "b+F", "r+F", "0", "*"]) assert.equal(readResult(word), word);
   for (const word of ["?", "1-0", "", "-", "b+", "b+12 r+5", " b+12"]) assert.equal(readResult(word), null, `"${word}"`);
+});
+
+test("the ending that a result says: the winner, and the margin or how the game ended", () => {
+  assert.deepEqual(readEnding("b+28.5"), { winner: 0, margin: 28.5 });
+  assert.deepEqual(readEnding("r+3"), { winner: 1, margin: 3 });
+  assert.deepEqual(readEnding("0"), { winner: null, margin: 0 });
+  assert.deepEqual(readEnding("b+R"), { winner: 0, by: "R" });
+  assert.deepEqual(readEnding("r+F"), { winner: 1, by: "F" });
+  for (const word of ["*", "?", "-", "", "b+", "1-0", " b+12"]) assert.equal(readEnding(word), null, `"${word}"`);
+});
+
+test("a record's result: the word that ends its moves, else its Result tag's, and a tag that says no ending is none", () => {
+  const result = (tag: string, end = "") => read(`[Result "${tag}"]\n\n1. apple 2. bee${end}`).result;
+  for (const tag of ["b+28.5", "r+R", "b+F", "0"]) {
+    assert.equal(result(tag), tag);
+    assert.equal(result(` ${tag} `), tag, "spaces around it");
+    assert.equal(result(tag, " r+1"), "r+1", "the moves' end wins, with no error");
+    assert.equal(result(tag, " *"), "*", "also when it is no result");
+  }
+  for (const tag of ["?", "-", "", " ", "*", "unknown", "1-0"]) {
+    assert.equal(result(tag), null, `"${tag}"`);
+    assert.equal(result(tag, " b+R"), "b+R", `"${tag}", with a result after the moves`);
+  }
+  assert.equal(read("1. apple 2. bee").result, null);
+  const { result: tagged, tags, moves } = read('[Result " b+R "]\n\n1. apple');
+  assert.deepEqual([tagged, tags.Result, moves], ["b+R", " b+R ", ["apple"]]); // the tag stays as the record writes it
 });
 
 test("a record written with a Result tag that differs from the result after its moves", () => {

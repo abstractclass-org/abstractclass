@@ -39,7 +39,7 @@
   import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { gamePage, playerNames } from "#lib/game/record.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
-  import { gameResult, loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark,
+  import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark,
            setGameSettings, type ReviewMark } from "#lib/game/store.ts";
   import { holdReview } from "@abstractclass/analysis/reviewLock.ts";
   import { giveBook } from "#lib/book/reviewBook.ts";
@@ -78,7 +78,7 @@
   const gameOpen = $derived(!!kept);
   const players = $derived<ReviewData["players"]>(kept ? playerNames(kept.record.tags) : { blue: "Blue", red: "Red" });
   // How the record says the game ended (model.ts, endingText).
-  const ending = $derived<GameEnding | undefined>(kept ? { result: gameResult(kept.record),
+  const ending = $derived<GameEnding | undefined>(kept ? { result: kept.record.result,
                                                             termination: kept.record.tags.Termination } : undefined);
   // The partner site the game came from by its link (design 18), for the Export menu's "Save to …", and the game's own
   // page from its record's Site tag, for the report's link back.

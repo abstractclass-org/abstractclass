@@ -2,7 +2,11 @@
 // result by the scores"). It is in the analysis package because the analysis's value at the game's end takes it
 // (model.ts, resultWin), and the analysis does not import the review. Beside it, the game's own result, for an end
 // that the scores do not decide (the same document, "The game's own result").
+import { readEnding } from "@abstractclass/record/record.ts";
 import type { Player, PositionInfo } from "./game.ts";
+
+// How a record's result says that the game ended, for the review's words: the record reader's own rule.
+export { readEnding };
 
 /** A game's result by the scores: the winner, or null for a draw, and the margin (the winner's score less the loser's)
  *  as a record writes it. */
@@ -38,7 +42,7 @@ export const resultAt = (p: Ended): GameResult | ScoreResult =>
 /** The result that a record gives by the scores (`b+28.5`, `r+3`, `0`), by the same rule. Null for any other: a
  *  resignation (`b+R`), a forfeit (`r+F`), or no result (`*`). */
 export function resultOfRecord(result: string): ScoreResult | null {
-  if (result === "0") return { winner: null, margin: 0 };
-  const m = /^([br])\+(\d+(?:\.\d+)?)$/.exec(result);
-  return m ? byMargin(m[1] === "b" ? 0 : 1, Number(m[2])) : null;
+  const ending = readEnding(result);
+  if (!ending || "by" in ending) return null;
+  return ending.winner === null ? { winner: null, margin: 0 } : byMargin(ending.winner, ending.margin);
 }

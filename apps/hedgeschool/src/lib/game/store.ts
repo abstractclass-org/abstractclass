@@ -2,7 +2,7 @@
 // (@abstractclass/analysis/games.ts), with Hedge School's part. A game is stored as its record's text, so an export is
 // the record itself, and a later server can import it as it is. The id is the first 12 hex digits of the SHA-256 of its
 // moves: the same game imported twice is one game.
-import { gameResult, gameStore } from "@abstractclass/analysis/games.ts";
+import { gameStore } from "@abstractclass/analysis/games.ts";
 import { parseRecord, type GameRecord } from "./record.ts";
 import { komiPrefix } from "@abstractclass/record/record.ts";
 import { sha256Hex } from "@abstractclass/engine/artifacts.ts";
@@ -12,8 +12,8 @@ import { setUpStart } from "#lib/engine/notation.ts";
 // (@abstractclass/analysis/kept.ts). A kept node is a BranchNode here.
 export { BOARD_ID, branchNodes, keptNode, type KeptBoard, type KeptBranches, type KeptNode as BranchNode }
   from "@abstractclass/analysis/kept.ts";
-// A record's result, the marks of a game's review and its own settings: the shared store's.
-export { gameResult, markReviewed, replacesAnother, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
+// The marks of a game's review and its own settings: the shared store's.
+export { markReviewed, replacesAnother, reviewAgainWhy, reviewCovers, reviewMark, setGameSettings,
          type GameSettings, type ReviewMark, type WantedReview } from "@abstractclass/analysis/games.ts";
 // A stored game, with the partner site it came from by a link (design 18), and the call that keeps that partner: the
 // shared store's.
@@ -45,5 +45,5 @@ export const LAST_REVIEW = "learn-enclosure:last-review:1";
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
     parse: parseRecord, lastReviewKey: LAST_REVIEW,
-    id: record => gameId(record.moves, gameStart(record), record.komi), start: gameStart, result: gameResult,
+    id: record => gameId(record.moves, gameStart(record), record.komi), start: gameStart, result: record => record.result,
   });

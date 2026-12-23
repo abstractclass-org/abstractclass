@@ -9,7 +9,7 @@ import { review, type Analysis, type Candidate } from "@abstractclass/analysis/m
 import { parseMove, type Move } from "../game/notation.ts";
 import { parseRecord } from "../game/record.ts";
 import { annotatedRecord } from "./annotate.ts";
-import { blueprints, type Played, type Position, type ReviewData, type Step } from "./blueprints.ts";
+import { blueprints, endingText, type Played, type Position, type ReviewData, type Step } from "./blueprints.ts";
 
 // Blue's first turn (A), Red's turn of two (B, C), Blue's turn of two (D, F): five moves, six positions. D captures
 // and scores 24 points.
@@ -41,6 +41,17 @@ test("each move keeps its capture mark, and a bad turn says which turn was best"
   assert.ok(text.includes(`${C}?? { Blunder. ${X} ${Y} was best. [%eval 0.800 +40.0 100.0] }`), text);
   assert.ok(text.includes(`3. ${D}x+24 {`), text);
   assert.deepEqual(parseRecord(text).moves, [A, B, C, D, F]);
+});
+
+test("a result that only the Result tag gives is in the annotated record and in the review's words", () => {
+  const given = (tag: string) => {
+    const { tags, result } = parseRecord(`[Result "${tag}"]\n\n1. ${A} 2. ${B} ${C} 3. ${D} ${F}`);
+    const text = annotatedRecord({ R, unit: "turn", tags, result });
+    return [/\[Result "(.*)"\]/.exec(text)?.[1], text.trim().split(/\s+/).at(-1), endingText({ ...data, ending: { result } })];
+  };
+  assert.deepEqual(given("b+R"), ["b+R", "b+R", "Blue won: Red resigned after move 5"]);
+  assert.deepEqual(given(" r+3 "), ["r+3", "r+3", "Red won by 3"]);
+  for (const tag of ["?", "-", ""]) assert.deepEqual(given(tag), ["*", "*", "Unfinished after move 5"]);
 });
 
 test("the note names the site, the network and the least visits of the game's searches, which the results give", () => {

@@ -5,7 +5,8 @@
 // (Enclosure's cut mark `x`, Blueprints' capture mark `x+24`). A reader takes a move with or without it: the engine
 // checks a mark, in the site. A turn's quality mark (PGN's `!!`, `!`, `!?`, `?!`, `?`, `??`) follows its last move,
 // after the game's mark: `G9-G12x??`. A reader takes a quality mark after any move, and this one drops it. The result
-// ends the record (`b+28`, `r+R`, `b+F`, `0`, `*`).
+// ends the record (`b+28`, `r+R`, `b+F`, `0`, `*`). A record whose moves end with no such word has the result of its
+// `Result` tag, when the tag gives one (GameRecord `result`).
 //
 // The game gives its moves' syntax and marks (Notation): the reader asks it for each word that is not a turn label, a
 // pass or a result. This reader keeps the main line and its tags. It skips comments and variations, but reads `[%clk]`
@@ -91,6 +92,8 @@ export interface GameRecord<Mark> {
   moves: string[]; // the moves in their one spelling, or "pass", without their marks
   marked: Mark[]; // by move: the mark that the record gives it
   ends: number[]; // by move: where its text ends, before its mark, so that a mark can be written there (markMoves)
+  // The result: the word that ends the moves (`*`: no result yet), or without one the `Result` tag's, or null. A tag's
+  // value that is no result (PGN's `?` and `-`, an empty value, another word) gives none, and PTN refuses another word.
   result: string | null;
   evals: (Eval | null)[]; // by move: the evaluation after it, when the record has one
   clocks: (string | null)[]; // by move: the clock after it, when the record has one
@@ -108,10 +111,21 @@ export class RecordError extends Error {
 
 /** A quality mark at a move's end: PGN's six suffixes. */
 const QUALITY = /(!!|\?\?|!\?|\?!|!|\?)$/;
-const RESULT = /^(?:[br]\+(?:\d+(?:\.\d+)?|R|F)|0|\*)$/;
+/** How a result in Hedge School's form says that the game ended: by the scores, with the winner (null for a draw) and
+ *  the margin, or by the loser's resignation (`R`) or forfeit (`F`). The winner is 0 for Blue and 1 for Red. */
+export type Ending = { winner: 0 | 1 | null; margin: number } | { winner: 0 | 1; by: "R" | "F" };
+/** The ending that a result gives (`b+28.5`, `r+R`, `b+F`, `0`), or null for a word that says none (`*`, `?`): the one
+ *  rule for what an ending is. */
+export function readEnding(result: string): Ending | null {
+  if (result === "0") return { winner: null, margin: 0 };
+  const m = /^([br])\+(?:(\d+(?:\.\d+)?)|([RF]))$/.exec(result);
+  if (!m) return null;
+  const winner = m[1] === "b" ? 0 : 1;
+  return m[3] ? { winner, by: m[3] as "R" | "F" } : { winner, margin: Number(m[2]) };
+}
 /** The result that a word gives in Hedge School's form (`*`: the record's end with no result), or null for a word that
  *  is not a result. */
-export const readResult = (word: string): string | null => (RESULT.test(word) ? word : null);
+export const readResult = (word: string): string | null => (word === "*" || readEnding(word) ? word : null);
 const TURN = /^(\d+)(\.|\.\.\.)$/;
 /** A branch's name as ptn.ninja gives it (Ptn): the number, the player and the place among the others there (`3w1`),
  *  after the names of the branches that it leaves (`3w1/4b1`). It captures the branch's own number. */
@@ -293,7 +307,8 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
   let depth = 0, expectedTurn: number | null = null; // the next turn's number, once the first turn sets it
   const tagAt: Record<string, number> = {}; // where each tag is
   let tagsEnded = false;
-  let tagged: string | null = null; // the result that PTN's Result tag claims
+  const resultOf = (word: string) => (ptn ? ptn.result(word) : readResult(word));
+  let tagged: string | null = null; // the result that the Result tag gives
   // The Komi tag until the reader checks its limit: at the tag for one limit, and when the tags end for a limit by
   // the tags.
   let komiTag: { value: string; at: number } | null = null;
@@ -342,9 +357,9 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
         komiTag = { value: t.value, at: t.at };
         if (typeof notation.maxKomi !== "function") checkKomi();
       }
-      if (ptn && name === "Result") {
-        const claimed = tagValue(value) === null ? "*" : ptn.result(value.trim());
-        if (claimed === null) throw new RecordError(`the Result tag is not a result: ${value}`, t.at);
+      if (name === "Result") {
+        const claimed = tagValue(value) === null ? "*" : resultOf(value.trim());
+        if (ptn && claimed === null) throw new RecordError(`the Result tag is not a result: ${value}`, t.at);
         tagged = claimed === "*" ? null : claimed;
       }
       record.tags[name] = value;
@@ -357,7 +372,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
       const w = t.text;
       if (record.result !== null) throw new RecordError(`nothing may follow the result (${record.result})`, t.at);
       if (ptnTurns?.reads(w, t.at)) continue;
-      const turn = TURN.exec(w), result = ptn ? ptn.result(w) : readResult(w);
+      const turn = TURN.exec(w), result = resultOf(w);
       if (turn) {
         const number = Number(turn[1]);
         if (expectedTurn === null) {
@@ -376,7 +391,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
         expectedTurn++;
       } else if (result !== null) {
         record.result = result;
-        if (tagged !== null && tagged !== result)
+        if (ptn && tagged !== null && tagged !== result)
           throw new RecordError(`the Result tag (${record.tags.Result}) is not the result that ends the moves (${w})`, t.at);
       } else {
         const move = w.replace(QUALITY, ""); // the move without its quality mark

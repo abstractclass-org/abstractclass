@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { edgeName, type Edge } from "#lib/engine/notation.ts";
 import { parseRecord } from "#lib/game/record.ts";
 import { annotatedRecord, evalCommand } from "./annotate.ts";
-import { review, type Analysis, type Candidate, type Move, type Position, type ReviewData } from "./enclosure.ts";
+import { endingText, review, type Analysis, type Candidate, type Move, type Position, type ReviewData } from "./enclosure.ts";
 
 // Blue's first turn (A), Red's turn of two (B, C), Blue's turn of two (D, E): five edges, six positions.
 const E = (k: number): Edge => [k, 0, k, 1];
@@ -36,6 +36,18 @@ test("each edge carries the engine's view after it, and a bad turn says which tu
   assert.ok(text.trimEnd().endsWith(`${n(F)} b+10`));
   // A reader takes the game back.
   assert.deepEqual(parseRecord(text).moves, [A, B, C, D, F].map(n));
+});
+
+test("a result that only the Result tag gives is in the annotated record and in the review's words", () => {
+  const given = (tag: string) => {
+    const { tags, result } = parseRecord(`[Result "${tag}"]\n\n1. ${n(A)} 2. ${n(B)} ${n(C)} 3. ${n(D)} ${n(F)}`);
+    const text = annotatedRecord({ R, unit: "turn", tags, result });
+    const played = { ...data, positions: Array(6).fill({ over: false } as Position), ending: { result } };
+    return [/\[Result "(.*)"\]/.exec(text)?.[1], text.trim().split(/\s+/).at(-1), endingText(played)];
+  };
+  assert.deepEqual(given("b+R"), ["b+R", "b+R", "Blue won: Red resigned after edge 5"]);
+  assert.deepEqual(given(" r+3 "), ["r+3", "r+3", "Red won by 3.0"]);
+  for (const tag of ["?", "-", ""]) assert.deepEqual(given(tag), ["*", "*", "Unfinished after edge 5"]);
 });
 
 test("by edge, each edge's own label", () => {

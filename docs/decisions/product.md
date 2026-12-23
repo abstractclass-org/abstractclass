@@ -15467,3 +15467,24 @@ for a page that shows its tree earlier.
   held sweep only. With the words taken away, and with a hold that matches no file, all three cases fail.
 - **The network is held to the end of the held sweep.** A temporary log of the file's request showed no response when
   the sweep ended (after 89 seconds on the review, 111 on the Analysis board). The response came at the release.
+
+### The list and the annotated record give a result that only the Result tag has (2026-12-24)
+
+abscls-zyoka, found by the review of abscls-soan6. On Hedge School and Cyanotype, a record can give its result in its
+`Result` tag and end its moves with no word. The review showed that result, and "Your games" and the annotated record
+did not: the review read the tag by `gameResult`, and the other two read the record's `result`, which left the tag out.
+
+- **One place:** the shared reader takes the tag in for Hedge School's form too, as it did for PTN
+  (`packages/record/src/record.ts`). `gameResult` is gone, and each page reads `record.result`.
+- **The rule stays:** the word that ends the moves wins over the tag, also when it is `*`. In Hedge School's form a tag
+  that differs from that word is no error, as before. PTN's reader still refuses it. A tag that says no ending (`?`,
+  `-`, an empty value, another word) is no result.
+- **Spaces round a tag's result do not count.** ` b+12 ` in the tag was no result in the sender's review, and `b+12` in
+  the review of a shared link's recipient. Both now have `b+12`.
+- **What an ending is** has one rule, `readEnding`, beside the reader: the analysis package depends on the record
+  package, and not the other way. The reader, `resultOfRecord` and the review's `endingWords` take it.
+- **What relied on a null result:** only the three readers above and the store's rule for a kept game with no result
+  (`gameStore`'s `save`), which had `gameResult`'s answer already. The game's id covers no result, and a kept game's
+  text does not change. A practice game's record and the partner sites' records end with a word.
+- **Tests:** `record.test.ts` (the reader's rule), and on each of the two sites `store.test.ts` (the list's records, the
+  id and the kept game's rule) and `annotate.test.ts` (the annotated record and the review's words).

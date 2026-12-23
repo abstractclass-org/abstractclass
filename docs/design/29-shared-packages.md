@@ -306,7 +306,11 @@ edit in the same commit), so their changes still apply.
      six decimals, as a record writes it (`r+377.651497`), and a draw when that is 0 (`resultOfScores`). Enclosure's
      areas are exact rationals, so a margin can be any number (design 24, "Whole points"). A win by 0.03 is a win, and
      the rounding takes away only the error of a floating-point sum. A record's result by the scores (`b+28.5`, `0`)
-     takes the same rule (`resultOfRecord`). The rule is in `@abstractclass/analysis`'s `result.ts`. The analysis's
+     takes the same rule (`resultOfRecord`). The rule is in `@abstractclass/analysis`'s `result.ts`. What a record's
+     result can say (a score, a draw, a resignation, a forfeit) is one rule in `@abstractclass/record`, `readEnding`.
+     The reader, `resultOfRecord` and `endingWords` take it. A record's result is the reader's `result`: the word that
+     ends the moves, `*` too, or without one the `Result` tag's value. The list of games, the review and the annotated
+     record all read it. A tag's value that says no ending (`?`, `-`, an empty value) is no result. The analysis's
      value at the game's end takes it too (`resultWin`: the win bar and the chart at the end), and the analysis does
      not import the review. The view's `game.ts` passes it on with its words. The words are "A draw", or
      the winner and the margin with no unit: "Blue won by 28.5" (`resultText`, with the game's `fmtMargin`). A margin

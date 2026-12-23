@@ -136,7 +136,7 @@ async function labelled({ file, game, turns }: StoredReview): Promise<Review<Blu
   });
   assert.equal(await dbPutMany(STORES.analysis, entries), entries.length);
   // How the record says the game ended, as the page gives it
-  const ending = { result: record.result ?? record.tags.Result ?? null, termination: record.tags.Termination };
+  const ending = { result: record.result, termination: record.tags.Termination };
   const pool = { rules, cancel() {} } as unknown as EnginePool;
   const g = new GameAnalysis(blueprints, pool, record.moves, search);
   const problem = await openStored(g, record, stored.visits, search, stored.model);

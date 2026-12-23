@@ -1,9 +1,12 @@
 // Checks why a stored review runs again (reviewAgainWhy): only for the site's own change of engine or network file. And
 // when a new mark frees the results of an earlier one (replacesAnother), and what a game's mark keeps (markReviewed).
+// And the result of a kept game whose record gives it in its `Result` tag alone.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gameId, markReviewed, replacesAnother, reviewAgainWhy, type ReviewMark, type StoredGame } from "./store.ts";
+import { gameId, keepGame, listGames, markReviewed, replacesAnother, reviewAgainWhy, type ReviewMark, type StoredGame }
+  from "./store.ts";
+import { parseRecord } from "./record.ts";
 import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 
@@ -58,4 +61,25 @@ test("a finished review's mark names its search, and so does an older mark that 
   db.rows(STORES.games).set("kept", game("kept", { ...mark, module: "m0", visits: 1024 }));
   await markReviewed("kept", done);
   assert.deepEqual(await markOf("kept"), { ...mark, module: "m0", visits: 1024, search: "s1" });
+});
+
+test("the list gives the result of a record that has it in its Result tag alone, and the game keeps its id", async () => {
+  const text = (tag: string, end = "") => `[Blue "Ann"]\n[Result "${tag}"]\n\n1. D10-G12 2. N9-Q10 O9-Q10${end}\n`;
+  const keep = (record: string) => keepGame(record, parseRecord(record));
+  const listed = async () => (await listGames()).map(({ game, record }) => [game.id, game.record, record.result]);
+  const id = await gameId(["D10-G12", "N9-Q10", "O9-Q10"]);
+  for (const tag of ["b+12", "r+R", "b+F", "0", " b+12 "]) {
+    db.rows(STORES.games).clear();
+    assert.equal(await keep(text(tag)), id);
+    assert.deepEqual(await listed(), [[id, text(tag), tag.trim()]]);
+    await keep(text("r+1", " r+1")); // a kept game with a result never changes
+    assert.deepEqual(await listed(), [[id, text(tag), tag.trim()]]);
+  }
+  for (const tag of ["?", "-", "", "unknown"]) {
+    db.rows(STORES.games).clear();
+    await keep(text(tag));
+    assert.deepEqual(await listed(), [[id, text(tag), null]]);
+    await keep(text("b+R")); // one with no result takes the same game's record with one
+    assert.deepEqual(await listed(), [[id, text("b+R"), "b+R"]]);
+  }
 });

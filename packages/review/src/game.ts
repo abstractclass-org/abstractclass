@@ -14,7 +14,7 @@
 import type { Component, Snippet } from "svelte";
 import type { Game, GameTypes, Player } from "@abstractclass/analysis/game.ts";
 import type { Label } from "@abstractclass/analysis/labels.ts";
-import { resultAt, resultOfRecord, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
+import { readEnding, resultAt, resultOfRecord, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
 import { chancePct, finalOf, type FinalData, type MoveReview, type ReviewData, type TurnReview, type Unit } from "@abstractclass/analysis/model.ts";
 import type { AreaMark, MapStyle } from "./ownership.ts";
 
@@ -90,10 +90,10 @@ export function endingWords(data: FinalData & Pick<ReviewData<GameTypes>, "endin
   if (data.ending?.own) return data.ending.own.words;
   const result = data.ending?.result ?? "", byScores = resultOfRecord(result), n = data.moves.length;
   if (byScores) return resultText(byScores, fmtMargin, names);
-  const m = /^([br])\+([RF])$/.exec(result);
-  if (!m) return `Unfinished after ${move} ${n}`;
-  const winner: Player = m[1] === "b" ? 0 : 1, loser = names[winner === 0 ? 1 : 0];
-  return `${names[winner]} won: ${loser} ${m[2] === "R" ? "resigned" : "left the game"} after ${move} ${n}`;
+  const ending = readEnding(result);
+  if (!ending || !("by" in ending)) return `Unfinished after ${move} ${n}`;
+  const loser = names[ending.winner === 0 ? 1 : 0];
+  return `${names[ending.winner]} won: ${loser} ${ending.by === "R" ? "resigned" : "left the game"} after ${move} ${n}`;
 }
 /** The class of a number in a shape or a badge: trimmed to the digits' height (cap height to baseline), so that flex
  *  centring centres the digits in any font. */

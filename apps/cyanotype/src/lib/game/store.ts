@@ -3,13 +3,13 @@
 // the last game reviewed. A game's variations are in the `branches` store under the same id
 // (@abstractclass/analysis/kept.ts). The review kept each game that it opened in the same store before the list
 // existed, under the same id: the list shows those games too.
-import { gameResult, gameStore } from "@abstractclass/analysis/games.ts";
+import { gameStore } from "@abstractclass/analysis/games.ts";
 import { komiPrefix } from "@abstractclass/record/record.ts";
 import { parseRecord, type GameRecord } from "./record.ts";
 import { setUpStart } from "./position.ts";
 import { LAST_REVIEW_KEY } from "../site.ts";
-// A record's result, the marks of a game's review and its own settings: the shared store's.
-export { gameResult, markReviewed, reviewAgainWhy, reviewCovers, reviewMark, setGamePartner, setGameSettings,
+// The marks of a game's review and its own settings: the shared store's.
+export { markReviewed, reviewAgainWhy, reviewCovers, reviewMark, setGamePartner, setGameSettings,
          type ReviewMark, type StoredGame } from "@abstractclass/analysis/games.ts";
 
 /** A short name of a game's moves, its key in this browser's store: two games with the same moves are one game, and
@@ -36,6 +36,6 @@ export const gameStart = (record: GameRecord) => setUpStart(record.tags.Position
  *  the records of stored games, for the removal of earlier results (earlierResults.ts). */
 export const { saveGame, keepGame, loadGame, listGames, readGames, deleteGame, lastReview, rememberReview } =
   gameStore<GameRecord>({
-    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart, result: gameResult,
+    parse: parseRecord, lastReviewKey: LAST_REVIEW_KEY, start: gameStart, result: record => record.result,
     id: record => gameId(record.moves, record.komi, gameStart(record)),
   });

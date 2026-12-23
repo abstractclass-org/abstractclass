@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameResult, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed,
+import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed,
          setGamePartner, setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
@@ -297,20 +297,20 @@ test("a kept game with a result never changes, and one with none changes for no 
   }
 });
 
-// A record in Hedge School's form, whose Result tag is any text: the reader checks PTN's alone.
+// A record in Hedge School's form, whose Result tag can be any text: the reader refuses PTN's alone.
 const words: Notation<null> = {
   read: word => (/^[a-z]\d$/.test(word) ? { name: word, mark: null, markAt: word.length } : "not a move"),
   mark: () => "", none: null,
 };
 const wordStore = gameStore<GameRecord<null>>({
   parse: text => readRecord(text, words), id: record => `g-${record.moves.join("")}`, start: () => null,
-  result: gameResult, lastReviewKey: "words:last-review:results",
+  result: record => record.result, lastReviewKey: "words:last-review:results",
 });
 
 test("a record's result: the one that ends the moves, else the tag's, and a tag that says no ending is none",
      async () => {
   const text = (tag: string | null, end = "") => `${tag === null ? "" : `[Result "${tag}"]\n\n`}1. a1 2. b2 c3${end}`;
-  const result = (...given: Parameters<typeof text>) => gameResult(readRecord(text(...given), words));
+  const result = (...given: Parameters<typeof text>) => readRecord(text(...given), words).result;
   for (const tag of ["b+28.5", "r+R", "b+F", "0"]) assert.equal(result(tag), tag);
   assert.equal(result(null, " b+R"), "b+R");
   assert.equal(result("b+R", " *"), "*"); // the moves' end wins, as in the review's words

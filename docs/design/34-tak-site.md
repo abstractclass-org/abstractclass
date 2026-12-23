@@ -128,7 +128,8 @@ The engine repository's research and plan for Tak are in its `games/tak/docs/`:
    - **The tags:** `Size`, `Komi`, `Opening`, `Player1`, `Player2`, `Rating1`, `Rating2`, `Date`, `Result`, `Site`,
      `PlayTakID`, and `TPS` for a set-up start, in the place of Hedge School's `Position` tag.
      The writer writes no `Result` tag for a game with no result, because ptn.ninja takes no `*` there. The `*` ends
-     the moves. A `Komi` tag of `.5` reads as 0.5, as ptn.ninja takes it.
+     the moves. The record of a shared link keeps the tag that the sender's record has, such as `?`. A `Komi` tag of
+     `.5` reads as 0.5, as ptn.ninja takes it.
    - **The records that the reader refuses by their tags,** each with a plain sentence at the tag: no size, a size that
      is not a number from 3 to 8 or is not the `TPS` tag's, a `TPS` that is no position, an `Opening` that PTN does not
      name, a `Position` tag, a `Komi` that is not a number of flats, whole or half, or is beyond the size's limit, a

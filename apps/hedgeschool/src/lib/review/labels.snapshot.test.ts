@@ -78,7 +78,7 @@ async function labelled(name: string): Promise<Labelled> {
   const file = readReviewFile(readFileSync(join(fixtures, `${name}-review.json`), "utf8"));
   const record = parseRecord(file.record), { model, visits } = file.review!;
   // How the record says the game ended, as the page gives it
-  const ending = { result: record.result ?? record.tags.Result ?? null, termination: record.tags.Termination };
+  const ending = { result: record.result, termination: record.tags.Termination };
   // The results go to the store under a search of this review's own: the reviews share positions (the start, the
   // book's lines), and another review's deeper result would answer there. The labels read no area map (`map|` keys).
   const search = `labels-${name}`;
