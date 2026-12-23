@@ -15483,8 +15483,9 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
   the review of a shared link's recipient. Both now have `b+12`.
 - **What an ending is** has one rule, `readEnding`, beside the reader: the analysis package depends on the record
   package, and not the other way. The reader, `resultOfRecord` and the review's `endingWords` take it.
-- **What relied on a null result:** only the three readers above and the store's rule for a kept game with no result
-  (`gameStore`'s `save`), which had `gameResult`'s answer already. The game's id covers no result, and a kept game's
-  text does not change. A practice game's record and the partner sites' records end with a word.
+- **What relied on a null result:** the three readers above, a shared link and the store's rule for a kept game with no
+  result (`gameStore`'s `save`). The store had `gameResult`'s answer already. The link kept the sender's tag as written,
+  and now its tag has the result without the spaces (`tagsWithResult`). The game's id covers no result, and a kept
+  game's text does not change. A practice game's record and the partner sites' records end with a word.
 - **Tests:** `record.test.ts` (the reader's rule), and on each of the two sites `store.test.ts` (the list's records, the
   id and the kept game's rule) and `annotate.test.ts` (the annotated record and the review's words).

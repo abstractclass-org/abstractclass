@@ -44,5 +44,5 @@ export const resultAt = (p: Ended): GameResult | ScoreResult =>
 export function resultOfRecord(result: string): ScoreResult | null {
   const ending = readEnding(result);
   if (!ending || "by" in ending) return null;
-  return ending.winner === null ? { winner: null, margin: 0 } : byMargin(ending.winner, ending.margin);
+  return ending.winner === null ? ending : byMargin(ending.winner, ending.margin);
 }

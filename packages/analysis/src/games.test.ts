@@ -307,19 +307,12 @@ const wordStore = gameStore<GameRecord<null>>({
   result: record => record.result, lastReviewKey: "words:last-review:results",
 });
 
-test("a record's result: the one that ends the moves, else the tag's, and a tag that says no ending is none",
+test("a kept game whose Result tag says no ending takes the result, and a copy with such a tag takes no game's place",
      async () => {
-  const text = (tag: string | null, end = "") => `${tag === null ? "" : `[Result "${tag}"]\n\n`}1. a1 2. b2 c3${end}`;
-  const result = (...given: Parameters<typeof text>) => readRecord(text(...given), words).result;
-  for (const tag of ["b+28.5", "r+R", "b+F", "0"]) assert.equal(result(tag), tag);
-  assert.equal(result(null, " b+R"), "b+R");
-  assert.equal(result("b+R", " *"), "*"); // the moves' end wins, as in the review's words
-  const none = ["?", "-", "", "unknown", "1-0"];
-  for (const tag of [null, ...none]) assert.equal(result(tag), null);
-  // A kept game with such a tag takes the result, and a copy with such a tag takes no kept game's place
+  const text = (tag: string, end = "") => `[Result "${tag}"]\n\n1. a1 2. b2 c3${end}`;
   const keep = (record: string) => wordStore.keepGame(record, readRecord(record, words));
   const kept = async () => (await dbGet<StoredGame>(STORES.games, "g-a1b2c3"))?.record;
-  for (const tag of none) {
+  for (const tag of ["?", "-", "", "unknown", "1-0"]) {
     db.rows(STORES.games).clear();
     await keep(text(tag));
     await keep(text("b+R", " b+R"));
