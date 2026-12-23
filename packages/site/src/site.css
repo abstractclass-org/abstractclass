@@ -117,7 +117,7 @@
 
 /* One column on a screen, below 800 pixels (design 06): the review's step bar is fixed to the window's foot there
    (review.css in packages/review), and a toast (Toast.svelte) shows above it. */
-@custom-variant one-column (@media screen and (max-width: 799px));
+@custom-variant one-column-on-screen (@media screen and (max-width: 799px));
 
 @layer base {
   /* The scroll bar's room, kept whether the page scrolls or not: a page whose height changes while it loads (the

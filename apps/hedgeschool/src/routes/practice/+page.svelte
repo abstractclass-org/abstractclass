@@ -62,7 +62,7 @@
   // record brought goes into Your games, unfinished.
   const page = new PracticePage<KeptPractice, PracticeGame>({
     game: "enclosure", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
-    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot),
+    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot, keptGame),
     track, trackOnce, engineError,
     ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
     setAside: saveUnfinished,

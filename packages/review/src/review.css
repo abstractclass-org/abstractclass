@@ -91,7 +91,7 @@
 
 /* The pages' one column (design 06), on a screen and on paper: the query of ONE_COLUMN (oneColumn.ts) and of the
    review's layout (ReviewView.svelte). Practice's frame and its side column take it. Its variant on a screen only,
-   one-column, is site.css's: the step bar on a phone (below) takes it. */
+   one-column-on-screen, is site.css's: the step bar on a phone (below) takes it. */
 @custom-variant one-column-layout (@media (max-width: 799px));
 
 /* The review page before its code runs (pageMarks.ts): a script in its head marks an address that names a game, and a
@@ -134,7 +134,7 @@
    which come later in the document at the same level, the dialogs (z-20, z-30) and the notices (z-50). On screen only:
    a printed page is as narrow, and a fixed bar repeats on every sheet. These rules are outside Tailwind's layers, so
    that they override the margin, border and padding that the bar's place in a wider column gives it. */
-@variant one-column {
+@variant one-column-on-screen {
   html, #page { scroll-padding-bottom: var(--step-dock, 0px); }
   #page { padding-bottom: var(--step-dock, 0px); }
   .step-dock {

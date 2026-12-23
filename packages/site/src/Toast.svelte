@@ -16,7 +16,7 @@
   });
 </script>
 
-<div class="fixed bottom-5 one-column:bottom-[calc(var(--step-dock,0px)+1.25rem)] left-1/2 -translate-x-1/2 z-50
+<div class="fixed bottom-5 one-column-on-screen:bottom-[calc(var(--step-dock,0px)+1.25rem)] left-1/2 -translate-x-1/2 z-50
             flex items-start gap-3 w-max max-w-[min(32rem,calc(100vw-2rem))] px-4 py-2.5 raised rounded-lg text-sm"
      role="status" aria-live="polite">
   <p class={failed ? "text-error" : "text-ink"}>{text}</p>

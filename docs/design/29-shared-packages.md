@@ -253,12 +253,12 @@ edit in the same commit), so their changes still apply.
    (`one-column-layout`), the gleam of work in progress (`bar-glider`) and the step bar's dock (`.step-dock`). The
    general controls that the view uses (the main button, the danger button `btn-danger`, the icon button, the dialogs
    and the keys' lists) are in `@abstractclass/site`'s `site.css`, with the one-column variant on a screen
-   (`one-column`). The site package reads none of the view's colour tokens. Of the view, it reads only the step bar's
-   height (`--step-dock`), which the bar sets on the page while it shows, with 0 when it is absent. Its controls take
-   two tokens of their own. `--error` is the colour of an error's text (a toast's failure). `--danger` is the fill of
-   `btn-danger`. `--error` has the value of Blunder's ink, but it is not the view's `--blunder`: that token is the
-   quality label's, and a site that shows no review has no `review.css`. The view's `--blunder-fill` takes its value
-   from `--danger`, so the label's fill and the danger button's stay one colour. A site gives the board's colour
+   (`one-column-on-screen`). The site package reads none of the view's colour tokens. Of the view, it reads only the
+   step bar's height (`--step-dock`), which the bar sets on the page while it shows, with 0 when it is absent. Its
+   controls take two tokens of their own. `--error` is the colour of an error's text (a toast's failure). `--danger` is
+   the fill of `btn-danger`. `--error` has the value of Blunder's ink, but it is not the view's `--blunder`: that token
+   is the quality label's, and a site that shows no review has no `review.css`. The view's `--blunder-fill` takes its
+   value from `--danger`, so the label's fill and the danger button's stay one colour. A site gives the board's colour
    (Tailwind's `board`, from `--board-bg`) and the second number's line (`area`, from `--area`). The split happened on
    Blueprints' board, the first board of a second game (Cyanotype, design 33, in place of a rehearsal game on
    Connect-4's board). The view's game interface (`packages/review/src/game.ts`, `ViewGame`) extends the game interface

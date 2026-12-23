@@ -70,7 +70,7 @@
     game: "tak", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
     boardSize: k => { const { size } = startOfGame(k); return `${size}x${size}`; },
     offers: offersNetwork, // the site ships only its lock's networks, so a new build can drop a kept game's network
-    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot),
+    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot, keptGame),
     track, trackOnce, engineError,
     ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
     setAside: saveUnfinished,

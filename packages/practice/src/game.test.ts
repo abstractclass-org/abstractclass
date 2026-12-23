@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
+import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { PracticeBot } from "./bot.ts";
 import type { KeptPractice, PracticeRules } from "./practice.ts";
 
@@ -21,13 +22,17 @@ const positionAt = (n: number): WordPosition =>
 
 /** The test game: its positions from the move count, and each move's player by its place. */
 class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string> {
-  kepts: (KeptPractice | null)[] = []; // each keep, as the site's storage would hold it
+  kepts: (KeptPractice | null)[]; // each keep, as the site's storage would hold it
   ended = 0; // the calls of `ended`, the site's part of a game's end
   setAside = "set-aside-id"; // what `aborted` answers
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
+  constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
+    const kepts: (KeptPractice | null)[] = [];
+    super(k, rules, bot, { keep: now => { kepts.push(now && structuredClone(now)); } });
+    this.kepts = kepts;
+  }
   get mover(): Player | null { return this.position?.player ?? null; }
   protected get over(): boolean { return !!this.position?.over; }
-  protected keep(k: KeptPractice | null) { this.kepts.push(k && structuredClone(k)); }
   protected async startProblem() { return this.problem; }
   protected async prepare() {
     await this.bot.command("words-new-game"); // the bot's part first, as each site's setUpBot

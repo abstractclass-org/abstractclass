@@ -59,7 +59,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   private closed = false; // the bot is ended: no move is kept after it
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
 
-  constructor(kept: K, protected rulesWorker: EngineWorker, protected bot: PracticeBot) {
+  /** `keptStore` keeps the game in this browser, as the game in progress (practice.ts). Null: no game in progress. */
+  constructor(kept: K, protected rulesWorker: EngineWorker, protected bot: PracticeBot,
+              protected keptStore: { keep(kept: K | null): void }) {
     this.kept = { ...kept, moves: [...kept.moves], builds: [...kept.builds] };
   }
 
@@ -72,8 +74,6 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   abstract get mover(): Player | null;
   /** Whether the rules have ended the game on the latest position. */
   protected abstract get over(): boolean;
-  /** Keeps the game in this browser, as the game in progress. Null: no game in progress. */
-  protected abstract keep(kept: K | null): void;
   /** Gives the bot the game's settings and start (setUpBot), plays the moves kept into it, and sets the positions and
    *  the moves played. */
   protected abstract prepare(): Promise<void>;
@@ -140,7 +140,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       const { start } = this.kept, problem = isSetUpStart(rules, start) ? await this.startProblem(start) : null;
       if (problem) throw refusal(problem); // as the bot refuses it
       await this.prepare();
-      this.keep(this.kept);
+      this.keptStore.keep(this.kept);
       await this.next();
     } catch (e) {
       // When the rules fail too, the game has no moves to keep: the report gives the first error.
@@ -187,7 +187,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       this.kept.takebacks = (this.kept.takebacks ?? 0) + 1;
       this.positions = this.positions.slice(0, -n);
       this.played = this.played.slice(0, -n);
-      this.keep(this.kept);
+      this.keptStore.keep(this.kept);
       await this.next();
     } catch (e) {
       this.fail(e);
@@ -206,7 +206,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   async abort(): Promise<string | null> {
     this.end();
     const id = await this.aborted();
-    this.keep(null);
+    this.keptStore.keep(null);
     return id;
   }
 
@@ -223,7 +223,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.thinkingSince = null;
     this.end();
     await this.finished();
-    this.keep(null);
+    this.keptStore.keep(null);
   }
 
   /** Takes the turn up: the bot plays its turn, timed, then the game ends or the player gets the rules of their move. */
@@ -240,7 +240,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       // The bot's turns and their time, for the average that the game's end counts (design 17)
       this.kept.botTurns = (this.kept.botTurns ?? 0) + 1;
       this.kept.botMs = (this.kept.botMs ?? 0) + this.lastTurnMs;
-      this.keep(this.kept);
+      this.keptStore.keep(this.kept);
     }
     if (this.over) return this.finish();
     this.rules = await this.humanRules();

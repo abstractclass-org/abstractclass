@@ -76,7 +76,7 @@
     game: "blueprints", choices: practiceChoices, kept: keptGame, networkName, engine: loadEngine,
     // The site ships only its lock's networks (design 33), so a new build can drop a kept game's network.
     offers: offersNetwork,
-    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot),
+    create: (kept, rules, bot) => new PracticeGame(kept, rules, bot, keptGame),
     track, trackOnce, engineError,
     ended: (g, outcome) => sendPractice(g.stored(outcome, browserNumber())),
     setAside: saveUnfinished,

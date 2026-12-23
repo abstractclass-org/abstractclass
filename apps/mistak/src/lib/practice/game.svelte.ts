@@ -26,7 +26,7 @@ import { ENGINE_NAME } from "../site.ts";
 import { browserNumber } from "../analytics.svelte.ts";
 import { sendPractice, storedGame, type StoredPractice } from "./send.ts";
 import type { TakSide } from "./stored.ts";
-import { botCommands, keptGame, playedOf, practiceRecord, resignedResult, startOfGame, type KeptPractice,
+import { botCommands, playedOf, practiceRecord, resignedResult, startOfGame, type KeptPractice,
          type PlayedMove } from "./takumi.ts";
 
 /** The engine's query of a kept game: its start, its moves and its komi, so that the engine's result counts the komi. */
@@ -50,7 +50,6 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   /** The player to move on the latest position. */
   get mover(): Player | null { const p = this.described.at(-1); return p ? PLAYER_OF[p.mover] : null; }
   protected get over(): boolean { return !!this.described.at(-1)?.outcome; }
-  protected keep(k: KeptPractice | null) { keptGame.keep(k); }
 
   /** A position from the rules, with the game's komi in Black's score (Hedge School's design 24). */
   private withGameKomi(fields: GamePosition): Position { return withKomi(positionOf(fields), this.kept.komi ?? 0); }
@@ -119,7 +118,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   protected async add(name: string) {
     const from = this.kept.moves.length;
     this.kept.moves.push(name);
-    this.keep(this.kept);
+    this.keptStore.keep(this.kept);
     const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(queryOf(this.kept), from)).reply.positions;
     this.described = [...this.described, after];
     this.played = [...this.played, playedOf(name, before, after)];

@@ -29,7 +29,7 @@ import { parseRecord } from "../game/record.ts";
 import { keepGame } from "../game/store.ts";
 import { rulesBy, startProblem } from "../review/recordCheck.ts";
 import { ENGINE_NAME } from "../site.ts";
-import { botCommands, endResult, keptGame, practiceRecord, type KeptPractice } from "./stampduty.ts";
+import { botCommands, endResult, practiceRecord, type KeptPractice } from "./stampduty.ts";
 import { sendPractice, storedGame, type StoredPractice } from "./send.ts";
 import { browserNumber } from "../analytics.svelte.ts";
 
@@ -64,7 +64,6 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
   /** The moves left in the mover's turn, this one included. */
   get movesLeft(): number { return this.described.at(-1)?.movesLeft ?? 0; }
   protected get over(): boolean { return !!this.described.at(-1)?.outcome; }
-  protected keep(k: KeptPractice | null) { keptGame.keep(k); }
 
   /** A position from the rules, its scores with the game's komi as a starting score (Hedge School's design 24). */
   private positionOf(fields: Parameters<typeof sitePosition>[0]): SitePosition {
@@ -147,7 +146,7 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
   protected async add(name: string) {
     const from = this.kept.moves.length;
     this.kept.moves.push(name);
-    keptGame.keep(this.kept);
+    this.keptStore.keep(this.kept);
     const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.setUp, this.kept.moves), from)).reply.positions;
     this.described = [...this.described, after];
     this.played = [...this.played, playedOf(name, before, after)];

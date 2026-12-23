@@ -15,7 +15,7 @@ import { parseRecord } from "#lib/game/record.ts";
 import { keepGame } from "#lib/game/store.ts";
 import type { Move, Player, Position } from "#lib/review/enclosure.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
-import { botCommands, gtpColor, keptGame, practiceRecord, resignResult, scoreResult, type KeptPractice, type PracticeOutcome } from "./hedgefund.ts";
+import { botCommands, gtpColor, practiceRecord, resignResult, scoreResult, type KeptPractice, type PracticeOutcome } from "./hedgefund.ts";
 import { sendPractice, storedGame, type StoredPractice } from "./send.ts";
 import { browserNumber } from "#lib/analytics.svelte.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";
@@ -29,7 +29,6 @@ const moveOf = (before: Position, name: string, after: GamePosition): Move =>
 export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRules> {
   get mover(): Player | null { return (this.position?.player as Player | undefined) ?? null; }
   protected get over(): boolean { return !this.position || !!this.position.over; }
-  protected keep(k: KeptPractice | null) { keptGame.keep(k); }
 
   /** A position from the rules, its scores with the game's komi as a starting score (design 24). */
   private positionOf(fields: GamePosition): Position {
@@ -93,7 +92,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
   protected async add(name: string) {
     const from = this.kept.moves.length;
     this.kept.moves.push(name);
-    keptGame.keep(this.kept);
+    this.keptStore.keep(this.kept);
     const [, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.kept.start ?? null, this.kept.moves), from)).reply.positions;
     this.played = [...this.played, moveOf(this.positions[from], name, after)];
     this.positions = [...this.positions, this.positionOf(after)];

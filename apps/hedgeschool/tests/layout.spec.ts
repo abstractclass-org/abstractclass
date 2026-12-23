@@ -1407,8 +1407,11 @@ const reviewColumns = (page: Page) => page.evaluate(query => {
   if (!review || !side) return ["the page has no review"];
   const columns = getComputedStyle(review).gridTemplateColumns.split(" ").length;
   if ((columns === 1) !== one) out.push(`the review has ${columns} columns, and the one column's query ${matches}`);
+  // The skeleton has the review's columns, but no height that the script measured: its --side-h is a max(), which
+  // parseFloat reads as NaN. A height that is not measured fails the check too.
+  if (review.ariaBusy === "true") return ["the page shows the review's skeleton, not the review"];
   const measured = parseFloat(review.style.getPropertyValue("--side-h")), height = side.getBoundingClientRect().height;
-  if (!one && measured && Math.abs(height - measured) > 1)
+  if (!one && !(Math.abs(height - measured) <= 1))
     out.push(`the side column is ${height.toFixed(1)} pixels high, not the ${measured.toFixed(1)} that the script ` +
              `measures, and the one column's query ${matches}`);
   const queries = new Set<string>();
@@ -1459,10 +1462,7 @@ test("a practice game's one column on Cyanotype between 799 and 800 pixels wide"
 
 test("a review's one column between 799 and 800 pixels wide", async ({ browser, launchOptions, channel, headless, baseURL }) => {
   const launch = { browser, launchOptions, channel, headless };
-  expect(await between(launch, baseURL!, async page => {
-    await reviewedGame(page);
-    await expect(page.locator("main.review .side")).toBeVisible({ timeout: 120_000 });
-  }, reviewColumns)).toEqual([]);
+  expect(await between(launch, baseURL!, page => openReviewFile(page, FIXTURE), reviewColumns)).toEqual([]);
 });
 
 test("a review's one column on Cyanotype between 799 and 800 pixels wide", async ({ browser, launchOptions, channel, headless, page }) => {

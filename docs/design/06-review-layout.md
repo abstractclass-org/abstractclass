@@ -35,7 +35,9 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      longer a tab, so this layout has no tabs.
    - **Two columns from 800 to 1,260 pixels:** the board, and one right column with the tabs (Report, Analysis), as
      before. "Report" was "Highlights": a report is the more common name for a game's summary.
-   - **One column below 800 pixels:** the board, then the right column's content.
+   - **One column below 800 pixels:** the board, then the right column's content. The query is `(max-width: 799px)`
+     (`ONE_COLUMN`, `packages/review/src/oneColumn.ts`), and the two columns take its negation. A browser's zoom can
+     give a width between 799 and 800 pixels, which the query does not match: the page has two columns there.
    - **Widths:** the summary column 250 to 350 pixels (Lichess's side column). The analysis column 364 to 460 pixels:
      wider than Lichess's 240 to 400, because its candidates table has five columns and a scroll bar, and its move
      list by edge needs 321 pixels in the site's monospaced font (item 11).

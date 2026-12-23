@@ -129,7 +129,7 @@
     </label>
   </div>
 
-  <div class="grid gap-4 min-[800px]:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
+  <div class="grid gap-4 grid-cols-[minmax(0,1fr)_minmax(340px,420px)] one-column-layout:grid-cols-none">
     <div class="max-w-[640px] w-full">
       {#if board}
         <Board position={board} candidates={showsBook ? rowCandidates(rows) : []} highlight={pointed ? parseEdge(pointed) : null}
@@ -141,7 +141,7 @@
       {/if}
     </div>
 
-    <div class="flex flex-col gap-3 min-w-0 min-[800px]:max-h-[44rem]">
+    <div class="flex flex-col gap-3 min-w-0 max-h-[44rem] one-column-layout:max-h-none">
       <BookTable at={view} source={book.source} {rows} bind:show bind:pointed onplay={play} onretry={() => book.retry()}>
         {#snippet candidates()}
           <p class="py-2 text-sm text-muted">The lab has no engine. On the review and the Analysis board, the engine's candidates show here.</p>

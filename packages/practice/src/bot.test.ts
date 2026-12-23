@@ -75,7 +75,6 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
   rulesAt: RulesStep = "humanRules";
   get mover(): Player | null { return this.position?.player ?? null; }
   protected get over() { return false; }
-  protected keep() {}
   private rulesStep(step: RulesStep) { if (this.rulesError && this.rulesAt === step) throw this.rulesError; }
   protected async prepare() { this.rulesStep("prepare"); await this.fromRules(); }
   protected async fromRules() { this.positions = [{ player: 0 }]; }
@@ -89,6 +88,7 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
   }
 }
 
+const noStore = { keep() {} }; // a game that no browser keeps
 const kept = (human: Player): KeptPractice => ({
   version: 1, bot: { network: "test", visits: 1, variety: "low" }, human, name: "", seed: 1, moves: [], builds: [],
   started: "2026-11-17T00:00:00.000Z",
@@ -101,7 +101,7 @@ test("a game stops with why: the bot's fault, the page's fault, or a bot that di
     { answer: { crash: "" }, stop: "crashed" },
   ] as const;
   for (const { answer, stop } of cases) {
-    const game = new OneGame(kept(1), null!, botOf(() => answer)), reported: unknown[] = [];
+    const game = new OneGame(kept(1), null!, botOf(() => answer), noStore), reported: unknown[] = [];
     game.onFail = e => reported.push(e);
     await game.start();
     assert.deepEqual([game.status, game.stop], ["failed", stop]);
@@ -111,7 +111,7 @@ test("a game stops with why: the bot's fault, the page's fault, or a bot that di
   // The rules throw, with a bot that works: the page's fault, as the game prepares, as it adds the bot's move, or as it
   // gets the rules of the player's move.
   for (const at of ["prepare", "add", "humanRules"] as const) {
-    const game = new OneGame(kept(1), null!, botOf(() => "= D4")), reported: unknown[] = [];
+    const game = new OneGame(kept(1), null!, botOf(() => "= D4"), noStore), reported: unknown[] = [];
     game.onFail = e => reported.push(e);
     [game.rulesError, game.rulesAt] = [new Error("the rules engine failed"), at];
     await game.start();
@@ -119,7 +119,7 @@ test("a game stops with why: the bot's fault, the page's fault, or a bot that di
     assert.equal(reported.length, 1, at);
   }
   // A bot that started in no form: its start's error, whatever it was.
-  const unstarted = new OneGame(kept(1), null!, PracticeBot.failed("words", new Error("the engine worker failed: x")));
+  const unstarted = new OneGame(kept(1), null!, PracticeBot.failed("words", new Error("the engine worker failed: x")), noStore);
   await unstarted.start();
   assert.deepEqual([unstarted.status, unstarted.stop], ["failed", "unstarted"]);
 });
