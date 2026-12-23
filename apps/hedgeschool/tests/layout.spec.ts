@@ -468,7 +468,8 @@ test("layout of Mistak's review", async ({ page }) => {
   await loadReviewFile(page, MISTAK_REVIEW);
   await page.waitForURL(/#game=/, { timeout: 60_000 });
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
-  await expect(page.locator('div[title^="Win chance"]:not([role])')).toHaveAttribute("title", / · Draw \d/);
+  // The flat bar, the only element with this title here: the gauge, which shares it, shows with its own display setting
+  await expect(page.locator('div[title^="Win chance"]')).toHaveAttribute("title", / · Draw \d/);
   const reports = [await sweep(page, "Mistak's review")];
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("tab", { name: "Analysis", exact: true }).click();
@@ -492,7 +493,7 @@ test("layout of Mistak's review", async ({ page }) => {
       if (ply) await page.keyboard.press("ArrowRight");
       await page.waitForTimeout(250); // the bar's parts change width over 200 ms
       const at = await page.evaluate(() => {
-        const line = document.querySelector('div[title^="Win chance"]:not([role]) > div:nth-child(2)');
+        const line = document.querySelector('div[title^="Win chance"] > div:nth-child(2)');
         const board = document.querySelector(".board-wrap")!.getBoundingClientRect();
         return { top: Math.round(board.top + scrollY), line: line ? getComputedStyle(line).visibility : "none",
                  height: line ? Math.round(line.getBoundingClientRect().height) : -1 };
