@@ -12,26 +12,18 @@ import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { EDITOR_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
+import { holdScripts } from "./script-hold.ts";
 
-/** Opens `url` with every script of the page held, as review-file.spec.ts holds them: the server-rendered page shows,
- *  and its code does not start. Returns the release, which lets the scripts run. The release fails when the hold
- *  stopped no script, as then the code could have run before. */
+/** Opens `url` with every script of the page held: the server-rendered page shows, and its code does not start. Returns
+ *  the release, which lets the scripts run. The release fails when the hold stopped no script, as then the code could
+ *  have run before. */
 async function openHeld(page: Page, url: string) {
-  let release!: () => void, heldScripts = 0;
-  const released = new Promise<void>(resolve => (release = resolve));
-  await page.route("**/*", async route => {
-    if (route.request().resourceType() === "script") {
-      heldScripts++;
-      await released;
-    }
-    await route.continue();
-  });
-  // On the dev server, the held scripts stop DOMContentLoaded (Vite's client is a module script). So the case does not
-  // wait for it: the locators wait until the page has the element.
+  const hold = await holdScripts(page);
+  // The held scripts stop DOMContentLoaded: the locators wait until the page has the element
   await page.goto(url, { waitUntil: "commit" });
   return () => {
-    expect(heldScripts, "the page's scripts are held").toBeGreaterThan(0);
-    release();
+    expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
+    hold.release();
   };
 }
 

@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { fileInput, loadReviewFile, openReviewFile } from "./review-file.ts";
+import { holdScripts, openHeldReview } from "./script-hold.ts";
 import { keepBefore } from "./keep-before.ts";
 import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
@@ -41,19 +42,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a review file chosen before the page's code runs loads once the tab opens", async ({ page }) => {
-  let release!: () => void;
-  const released = new Promise<void>(resolve => (release = resolve));
-  await page.route("**/*", async route => {
-    if (route.request().resourceType() === "script") await released;
-    await route.continue();
-  });
-  // On the dev server, the held scripts stop DOMContentLoaded (Vite's client is a module script). So the test does not
-  // wait for it: setInputFiles waits until the input is in the page.
-  await page.goto("/review", { waitUntil: "commit" });
+  const hold = await holdScripts(page);
+  await openHeldReview(page, hold, "/review");
   const input = fileInput(page);
   await input.setInputFiles(FIXTURE);
   await expect(input).not.toHaveAttribute("data-ready"); // the tab has not opened: its code waits
-  release();
+  hold.release();
   await page.waitForURL(/#game=/, { timeout: 60_000 });
 });
 

@@ -4,20 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { REVIEW_PAGE_SCRIPT } from "./pageMarks.ts";
+import { pageMarks } from "@abstractclass/review/testing/pageMarks.ts";
 import { LAST_REVIEW_KEY } from "#lib/site.ts";
 
 const record = '[Blue "a"] [Red "b"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 *';
-const at = (address: string) => new URL(address, "https://cyanotype.abstractclass.org");
-
-/** Runs the head's script at an address (`search` and `hash` as `location` gives them), with a browser's storage: the
- *  root element's marks after it. `storage` null: the browser blocks storage, so that each read throws. */
-function marks(address: string, storage: Record<string, string> | null = {}, root = { dataset: {} as Record<string, string> }) {
-  const blocked = new Proxy({}, { get() { throw new Error("SecurityError"); } });
-  const localStorage = storage ? { getItem: (key: string) => storage[key] ?? null } : blocked;
-  const script = new Function("document", "location", "localStorage", REVIEW_PAGE_SCRIPT);
-  script({ documentElement: root }, at(address), localStorage);
-  return root.dataset;
-}
+const marks = pageMarks(REVIEW_PAGE_SCRIPT, "https://cyanotype.abstractclass.org");
 
 // The page's code (src/routes/review/+page.svelte) reads after the `#` a shared review (`packed`) or a partner's kept
 // review (`from`), else a kept game's id (the first `game`, when it is not empty).
