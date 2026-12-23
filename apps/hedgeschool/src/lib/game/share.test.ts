@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodeShare, encodeShare, sharedRecord, type SharedReview } from "./share.ts";
+import { reviewLink } from "@abstractclass/analysis/share.ts";
+import { decodeShare, ENCLOSURE_CODE, encodeShare, sharedRecord, type SharedReview } from "./share.ts";
 import { parseRecord } from "./record.ts";
 import type { BranchNode } from "./store.ts";
 
@@ -49,6 +50,46 @@ test("the record has the game's turns, a pass ending its turn, and reads back", 
   assert.match(text, /\n\n1\. D10-G12 2\. N9-Q10 O9-Q10 3\. pass 4\. D11-G13 N10-Q11 \*\n$/);
   assert.deepEqual(parseRecord(text).moves, moves);
   assert.deepEqual(parseRecord(sharedRecord(base())).moves, MOVES);
+});
+
+/** The `packed` part of the link that shares a record's review. */
+const packedOf = (text: string) => new URLSearchParams(new URL(reviewLink("https://example.com",
+  { module: "0123abcd", model: "89ef4567", visits: 512 }, parseRecord(text), [], ENCLOSURE_CODE)).hash.slice(1)).get("packed")!;
+/** The record that the receiver of a link reads. */
+const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
+
+test("a shared review has the record's own result, from the tag or from the word after the moves", () => {
+  const result = (tag: string, end: string) => received(packedOf(`[Blue "Ann"]\n${tag}\n1. D10-G12 2. N9-Q10 O9-Q10 ${end}`)).result;
+  assert.equal(result('[Result "b+12"]\n', ""), "b+12", "in the tag");
+  assert.equal(result("", "b+12"), "b+12", "after the moves");
+  assert.equal(result('[Result "b+12"]\n', "b+12"), "b+12", "in both");
+  assert.equal(result('[Result "*"]\n', "r+R"), "r+R", "after the moves, with * in the tag");
+  assert.equal(result('[Result "b+12"]\n', "r+5"), "r+5", "the reader takes the word after the moves");
+  assert.equal(result("", ""), "*", "in none");
+  assert.equal(result("", "*"), "*", "* after the moves");
+  assert.equal(result('[Result "*"]\n', "*"), "*", "* in both");
+});
+
+test("the link leaves the kept record's own tags as they are", () => {
+  const run = { module: "0123abcd", model: "89ef4567", visits: 512 };
+  for (const tag of ["", '[Result "*"]\n', '[Result "b+12"]\n']) {
+    const record = parseRecord(`[Blue "Ann"]\n${tag}\n1. D10-G12 2. N9-Q10 O9-Q10 r+5`), tags = { ...record.tags };
+    reviewLink("https://example.com", run, record, [], ENCLOSURE_CODE);
+    assert.deepEqual(record.tags, tags);
+  }
+});
+
+// Links made before the link took the record's own result: one with the result in its tags, and one with none.
+const WON = "AQEjq82J70VnAEABVCbHVlCUFubgpSZXN1bHQJYisxMiEI-uyTP-TQ";
+const OPEN = "AQEjq82J70VnAEACUJsdWUJQW5uIQj67JM_5NA";
+test("a link that a player holds already opens as before", () => {
+  const won = received(WON);
+  assert.deepEqual([won.moves, won.result, won.tags.Blue], [["D10-G12", "N9-Q10", "O9-Q10"], "b+12", "Ann"]);
+  const open = received(OPEN);
+  assert.deepEqual([open.moves, open.result, open.tags.Blue], [["D10-G12", "N9-Q10", "O9-Q10"], "*", "Ann"]);
+  // Today's links of such records are the same, letter for letter.
+  assert.equal(packedOf('[Blue "Ann"]\n[Result "b+12"]\n\n1. D10-G12 2. N9-Q10 O9-Q10 b+12'), WON);
+  assert.equal(packedOf('[Blue "Ann"]\n\n1. D10-G12 2. N9-Q10 O9-Q10 *'), OPEN);
 });
 
 test("how long a link is: a whole game, and each variation edge more", () => {

@@ -170,9 +170,17 @@ export function decodeShare(text: string, code: MoveCode): SharedReview {
 /** What a finished review ran with: the CPU module's and the network's SHA-256, and the review's visits. */
 export interface ReviewRun { module: string; model: string; visits: number }
 
-/** The link that shares a review (`/review#packed=…`): its game's tags and moves, its variations, and what its finished
- *  review ran with, each SHA-256 by its first 8 hex digits. */
-export const reviewLink = (origin: string, run: ReviewRun, game: { tags: Record<string, string>; moves: string[] },
-                           branches: KeptNode[], code: MoveCode): string =>
+/** What a link takes of a game's record. */
+interface LinkedGame { tags: Record<string, string>; moves: string[]; result: string | null }
+
+/** A record's tags for the link, with its own result as the `Result` tag: the link has no word after the moves, where a
+ *  record can give its result alone. A record with no result (null or `*`) keeps its tags as they are. */
+const tagsWithResult = ({ tags, result }: LinkedGame): Record<string, string> =>
+  result === null || result === "*" ? tags : { ...tags, Result: result };
+
+/** The link that shares a review (`/review#packed=…`): its game's tags, result and moves, its variations, and what its
+ *  finished review ran with, each SHA-256 by its first 8 hex digits. */
+export const reviewLink = (origin: string, run: ReviewRun, game: LinkedGame, branches: KeptNode[],
+                           code: MoveCode): string =>
   `${origin}/review#packed=${encodeShare({ module: run.module.slice(0, 8), model: run.model.slice(0, 8), visits: run.visits,
-                                           tags: game.tags, moves: game.moves, branches }, code)}`;
+                                           tags: tagsWithResult(game), moves: game.moves, branches }, code)}`;

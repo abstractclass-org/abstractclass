@@ -139,6 +139,8 @@ searching it again, and to share it as text that others can read.
    `src/lib/game/share.ts`): the game's record, the player's variations, and what the review ran with (the CPU
    module's and the network's SHA-256, their first 4 bytes, and the review's visits), after the review's `#`
    (`/review#packed=…`, design 22). The browser never sends that part of an address to a server.
+   - **The game's result** is in the link's `Result` tag, as the record's reader gives it: a record can give its result
+     only after its moves, and the link holds no text after them. A record with no result keeps its tags as they are.
    - **It holds no results:** the recipient's browser reviews the game again. So it does not carry the sender's deeper
      looks at positions (design 16, example 9): a review file does. The engine gives the same results for
      the same build, network and visits, so the review is the sender's. On a GPU the network's arithmetic differs a

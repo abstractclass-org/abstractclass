@@ -59,6 +59,46 @@ test("the shared record numbers the turns as the record does, and reads back as 
   assert.deepEqual(parseRecord(sharedRecord(base(GAME.moves))).moves, GAME.moves);
 });
 
+/** The `packed` part of the link that shares a record's review. */
+const packedOf = (text: string) => new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [],
+  { module: "0123abcd", model: "89ef4567", visits: 512 })).hash.slice(1)).get("packed")!;
+/** The record that the receiver of a link reads. */
+const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
+
+test("a shared review has the record's own result, from the tag or from the word after the moves", () => {
+  const result = (tag: string, end: string) => received(packedOf(`[Blue "Ann"]\n${tag}\n1. 2@-6,-2 2. 1@0,0 3@1,1 ${end}`)).result;
+  assert.equal(result('[Result "b+12"]\n', ""), "b+12", "in the tag");
+  assert.equal(result("", "b+12"), "b+12", "after the moves");
+  assert.equal(result('[Result "b+12"]\n', "b+12"), "b+12", "in both");
+  assert.equal(result('[Result "*"]\n', "r+R"), "r+R", "after the moves, with * in the tag");
+  assert.equal(result('[Result "b+12"]\n', "r+5"), "r+5", "the reader takes the word after the moves");
+  assert.equal(result("", ""), "*", "in none");
+  assert.equal(result("", "*"), "*", "* after the moves");
+  assert.equal(result('[Result "*"]\n', "*"), "*", "* in both");
+});
+
+test("the link leaves the kept record's own tags as they are", () => {
+  const run = { module: "0123abcd", model: "89ef4567", visits: 512 };
+  for (const tag of ["", '[Result "*"]\n', '[Result "b+12"]\n']) {
+    const record = parseRecord(`[Blue "Ann"]\n${tag}\n1. 2@-6,-2 2. 1@0,0 3@1,1 r+5`), tags = { ...record.tags };
+    reviewLink("https://example.com", record, [], run);
+    assert.deepEqual(record.tags, tags);
+  }
+});
+
+// Links made before the link took the record's own result: one with the result in its tags, and one with none.
+const WON = "AQEjq82J70VnAEABVCbHVlCUFubgpSZXN1bHQJYisxMiCMIGTcA";
+const OPEN = "AQEjq82J70VnAEACUJsdWUJQW5uIIwgZNw";
+test("a link that a player holds already opens as before", () => {
+  const won = received(WON);
+  assert.deepEqual([won.moves, won.result, won.tags.Blue], [["2@-6,-2", "1@0,0", "3@1,1"], "b+12", "Ann"]);
+  const open = received(OPEN);
+  assert.deepEqual([open.moves, open.result, open.tags.Blue], [["2@-6,-2", "1@0,0", "3@1,1"], "*", "Ann"]);
+  // Today's links of such records are the same, letter for letter.
+  assert.equal(packedOf('[Blue "Ann"]\n[Result "b+12"]\n\n1. 2@-6,-2 2. 1@0,0 3@1,1 b+12'), WON);
+  assert.equal(packedOf('[Blue "Ann"]\n\n1. 2@-6,-2 2. 1@0,0 3@1,1 *'), OPEN);
+});
+
 test("a broken or cut link says so", () => {
   assert.throws(() => decodeShare("!!"), /broken/);
   const code = encodeShare(base(GAME.moves));

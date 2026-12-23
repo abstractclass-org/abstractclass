@@ -1,7 +1,7 @@
 // Checks the code of Tak's moves in a shared review's link. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeShare, encodeShare, sharedRecord } from "./share.ts";
+import { decodeShare, encodeShare, reviewLink, sharedRecord } from "./share.ts";
 import { parseRecord } from "./record.ts";
 
 const MOVES = ["a1", "e5", "Sc3", "Cd4", "c3>", "2d4<", "5b2+221", "8a1>1124", "3h8-12", "f6"];
@@ -17,4 +17,52 @@ test("a shared review's record reads back with its start, komi and result", () =
   const record = parseRecord(sharedRecord({ module: "", model: "", visits: 1, branches: [],
                                             tags: { Size: "6", Komi: "2.5", Result: "R-0" }, moves: ["a1", "f6", "Cc3"] }));
   assert.deepEqual([record.moves, record.komi, record.result, record.tags.Size], [["a1", "f6", "Cc3"], 2.5, "R-0", "6"]);
+});
+
+/** The `packed` part of the link that shares a record's review. */
+const packedOf = (text: string) => new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [],
+  { module: "0123abcd", model: "89ef4567", visits: 512 })).hash.slice(1)).get("packed")!;
+/** The record that the receiver of a link reads. */
+const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
+
+test("a shared review has the record's own result, from the tag or from the word after the moves", () => {
+  const result = (tag: string, end: string) => {
+    const { result, tags } = received(packedOf(`[Player1 "Ann"]\n[Size "6"]\n${tag}\n1. a1 f6\n2. Cc3 ${end}`));
+    return [result, tags.Result];
+  };
+  assert.deepEqual(result('[Result "R-0"]\n', ""), ["R-0", "R-0"], "a road, in the tag");
+  assert.deepEqual(result("", "R-0"), ["R-0", "R-0"], "a road, after the moves");
+  assert.deepEqual(result('[Result "R-0"]\n', "R-0"), ["R-0", "R-0"], "a road, in both");
+  assert.deepEqual(result('[Result "0-F"]\n', ""), ["0-F", "0-F"], "flats, in the tag");
+  assert.deepEqual(result("", "0-F"), ["0-F", "0-F"], "flats, after the moves");
+  assert.deepEqual(result('[Result "*"]\n', "0-F"), ["0-F", "0-F"], "after the moves, with * in the tag");
+  // A game with no result: the record ends in "*", and has no Result tag.
+  assert.deepEqual(result("", ""), ["*", undefined], "in none");
+  assert.deepEqual(result("", "*"), ["*", undefined], "* after the moves");
+  assert.deepEqual(result('[Result "*"]\n', "*"), ["*", undefined], "* in both");
+});
+
+test("the link leaves the kept record's own tags as they are", () => {
+  for (const tag of ["", '[Result "*"]\n']) {
+    const record = parseRecord(`[Size "6"]\n${tag}\n1. a1 f6\n2. Cc3 0-F`), tags = { ...record.tags };
+    reviewLink("https://example.com", record, [], { module: "0123abcd", model: "89ef4567", visits: 512 });
+    assert.deepEqual(record.tags, tags);
+  }
+});
+
+test("a record whose Result tag and last word disagree has no link: the reader refuses it", () => {
+  assert.throws(() => packedOf('[Size "6"]\n[Result "R-0"]\n\n1. a1 f6\n2. Cc3 0-F'), /is not the result that ends the moves/);
+});
+
+// Links made before the link took the record's own result: one with the result in its tags, and one with none.
+const WON = "AQEjq82J70VnAEAB5QbGF5ZXIxCUFubgpTaXplCTYKUmVzdWx0CVItMCABbJQA";
+const OPEN = "AQEjq82J70VnAEABNQbGF5ZXIxCUFubgpTaXplCTYgAWyUA";
+test("a link that a player holds already opens as before", () => {
+  const won = received(WON);
+  assert.deepEqual([won.moves, won.result, won.tags.Player1], [["a1", "f6", "Cc3"], "R-0", "Ann"]);
+  const open = received(OPEN);
+  assert.deepEqual([open.moves, open.result, open.tags.Player1], [["a1", "f6", "Cc3"], "*", "Ann"]);
+  // Today's links of such records are the same, letter for letter.
+  assert.equal(packedOf('[Player1 "Ann"]\n[Size "6"]\n[Result "R-0"]\n\n1. a1 f6\n2. Cc3 R-0'), WON);
+  assert.equal(packedOf('[Player1 "Ann"]\n[Size "6"]\n\n1. a1 f6\n2. Cc3 *'), OPEN);
 });
