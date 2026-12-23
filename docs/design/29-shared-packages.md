@@ -422,12 +422,13 @@ edit in the same commit), so their changes still apply.
     on the review page shows no game yet. The Analysis board, Practice and Hedge School's Openings follow the same
     rule. The board's `boardAgain` tells from the way in that the address names (`via`, design 22) whether a link
     brought the board: another site's, a tool's, or the site's own ("Open in Analysis" on Openings, a game in Your
-    games). The board's line says to open the link again until the browser keeps the link's board, the rules refuse it,
-    or the player keeps their own. A paste, an analysis file, New, the board editor and a practice game's end have no
-    link that the player can open again, so their line says to load the page again. The review's Export menu
-    (`exports.ts`) holds the review link's note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's
-    exports (`deliverBoardExport`, `boardRecordNote`). The analysis package holds the board's file load
-    (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load
+    games). Once the link has left the address, the board's line says to open the link again until the browser keeps
+    the link's board, the rules refuse it, or the player keeps their own. A paste, an analysis file, New, the board
+    editor and a practice game's end have no link that the player can open again, so their line says to load the page
+    again. The review's Export menu (`exports.ts`) holds the review link's note and copy (`shareNote`,
+    `copyReviewLink`) and the Analysis board's exports (`deliverBoardExport`, `boardRecordNote`). The analysis package
+    holds the board's file load (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review
+    tab's file load
     (`loadReviewTabFile`). The review package holds the shared review's intro (`SharedIntro.svelte`): what the link
     holds, that the browser reviews the game again, and what the sender's review ran with. Each site reads the link
     and keeps the game (Hedge School's `Arrival.svelte`, Cyanotype's `SharedArrival.svelte`), and gives the intro the

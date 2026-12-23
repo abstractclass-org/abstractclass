@@ -21,9 +21,9 @@ const THE_ENGINE = "The engine";
 export type Again = "page" | "link";
 const AGAIN: Record<Again, string> = { page: "Load the page again.", link: "Open the link again." };
 
-/** The ways to the Analysis board, by the `via` of its address, that leave no link to open again: the board editor's
- *  Analyze and New, which are buttons, an analysis file, and "Analyze the game" at a practice game's end, which a new
- *  load of Practice does not show. A paste has none either (boardAgain). */
+/** The ways to the Analysis board, by the `via` of its address, that leave no link to open again: Analyze in the board
+ *  editor and the board's own New, which are buttons, an analysis file, and "Analyze the game" at a practice game's end,
+ *  which a new load of Practice does not show. A paste has none either (boardAgain). */
 const NO_LINK = ["editor", "new", "analysis_file", "practice"];
 
 /** What the player opens again when the engine fails before the browser keeps a board that came after the `#`: the link
@@ -57,9 +57,11 @@ export function sessionLines(session: { error: string; wentBack: boolean },
 
 /** The line in the place of the review for a game that the engine did not read (GameAnalysis's error): the rules'
  *  reason when they refused it (`refused`), which can say what is wrong with the record, else the engine's error line.
- *  `what` is the thing read: the review's "game", or the Analysis board's "board". */
-export function unreadLine(game: { refused: boolean; error: string }, what: "game" | "board", engine?: string): string {
-  return game.refused ? `The engine could not read this ${what}: ${game.error}` : engineLine("error", engine);
+ *  `what` is the thing read: the review's "game", or the Analysis board's "board". `again`: what the player opens
+ *  again (engineLine). */
+export function unreadLine(game: { refused: boolean; error: string }, what: "game" | "board", engine?: string,
+                           again?: Again): string {
+  return game.refused ? `The engine could not read this ${what}: ${game.error}` : engineLine("error", engine, again);
 }
 
 /** A check's error in the site's words: an engine that failed in the check of a record or a position (EngineFailed)

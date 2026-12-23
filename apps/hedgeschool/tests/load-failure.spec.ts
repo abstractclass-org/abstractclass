@@ -5,8 +5,8 @@
 //   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it. An engine
 //   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in. A link's game has
 //   left the address by then, so its line says to open the link again, and that works in the same tab, also in one
-//   whose memory alone holds the player's games (abscls-r4d11). So it does on the Analysis board, in Practice and in
-//   Openings when the engine's module does not load (abscls-utjmu);
+//   whose memory alone holds the player's games (abscls-r4d11). So it does in Practice, and on the Analysis board and
+//   in Openings when the manifest loads and the engine's module does not (abscls-utjmu);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;

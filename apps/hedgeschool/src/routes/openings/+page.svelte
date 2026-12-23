@@ -106,7 +106,7 @@
   // What the player opens again when the engine fails, by the Analysis board's rule. It is the link from the time that a
   // line brought leaves the address until this browser keeps the line or the page refuses it. "Study in Openings" is a
   // link too.
-  let again: Again = "page";
+  let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
@@ -343,7 +343,7 @@
 {#if failure}
   <p class="{MESSAGE} text-error">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error">{unreadLine(game, "board")}</p>
+  <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
 {:else if R && game && start}
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}

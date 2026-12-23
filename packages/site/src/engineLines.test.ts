@@ -45,6 +45,8 @@ test("a game that the engine did not read: the rules' reason when they refused i
   const failed = { refused: false, error: "RuntimeError: unreachable" };
   assert.equal(unreadLine(failed, "game"), "The engine has an error. Load the page again.");
   assert.equal(unreadLine(failed, "board", "StampDuty"), "StampDuty has an error. Load the page again.");
+  // A line brought to Openings that has left the address
+  assert.equal(unreadLine(failed, "board", undefined, "link"), "The engine has an error. Open the link again.");
 });
 
 test("an engine's failure in a check takes the line for its fault, and keeps its error as the cause", () => {

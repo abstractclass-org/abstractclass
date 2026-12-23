@@ -761,8 +761,9 @@ browser.
   their full words as their names.
 - **The addresses** (design 22): `/openings` opens the kept board at the position where the last visit ended.
   `#record=<record>` opens a line from the start at its end, and `&at=<n>` after n of its edges. The line leaves the
-  address at once. If the engine fails before the browser keeps the line, the page says to open the link again, and the
-  link works in the same tab (design 29, item 11). `&via=` names the page that sent it, for the analytics (design 17).
+  address once the engine's manifest has loaded. If the engine then fails before the browser keeps the line, the page
+  says to open the link again, and the link works in the same tab (design 29, item 11). `&via=` names the page that sent
+  it, for the analytics (design 17).
   "Study in Openings" in the review's and the Analysis board's table sends the path to the position on screen, where
   the path starts at the book's start. "Open in Analysis" sends the path to the Analysis board as a record, at its end.
 - **While the book loads:** the page shows the board's skeleton until the engine's rules are ready. Then the board

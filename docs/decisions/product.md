@@ -15561,6 +15561,9 @@ the player's own board, or Practice without the start. Openings lost a line brou
 - **The manifest that does not load** stops the board and Openings before the link leaves the address. A new load
   brings what the link holds, so the line stays "Load the page again." In Practice, the start has left the address by
   then.
+- **The board's Play button** brings its start to Practice by the address too, with nothing that tells it from a link's.
+  So Practice says "Open the link again." there, although the player pressed a button. "Load the page again." would open
+  Practice without the start. The way out is back to the board, and Play again.
 - **An engine that fails at a task on the board** comes after the board's lines are held (design 21, item 6). The
   browser keeps the link's board, and a new load brings it back, so that line stays too.
 - **An engine that fails in the check of a link's record or position** opens the player's own board, with a notice.
@@ -15575,14 +15578,16 @@ the player's own board, or Practice without the start. Openings lost a line brou
   address until the browser keeps the line or the page refuses it. "Study in Openings" is a link too, so the same line
   serves it. An engine that fails as it reads the line gives the site's line in the notice, and one error report.
 - **A browser that refuses the board or the line** (a full store) leaves it in the tab's memory alone, and a new load
-  loses it. An engine that fails after that still says to open the link again: `dbPut` answers whether the browser kept
-  the board.
+  loses it. An engine that fails after that, while the page opens, still says to open the link again: `dbPut` answers
+  whether the browser kept the board. A failure once the board shows, such as a network that the player selects, says
+  "Load the page again.", as for each board that the tab alone holds.
 - **One rule:** `boardAgain` in `packages/site/src/engineLines.ts` tells a link's board from the others by the way in
   that the address names (`via`, design 22). For Practice, `PracticePage.again` in `packages/practice` holds it.
 - **The site's own links to the board** are links too: "Open in Analysis" on Openings, and a game with a set-up start in
-  Your games, on the three sites. The player goes back and opens the same link again. The board editor's Analyze and New
-  are buttons, so their line stays "Load the page again." So does the line of "Analyze the game" at a practice game's
-  end: a new load of Practice shows its settings, and no longer that link. The game itself is in Your games.
+  Your games, on the three sites. The player goes back and opens the same link again. Analyze in the board editor and
+  the board's own New are buttons, so their line stays "Load the page again." So does the line of "Analyze the game" at
+  a practice game's end: a new load of Practice shows its settings, and no longer that link. The game itself is in Your
+  games.
 - **The link in the same tab** loads the board again for it (`openLinked`). This holds for a board that works too: the
   page asks before it replaces the player's analysis. In Practice it holds only on the page that stopped, so a link
   does not end a game in progress.
