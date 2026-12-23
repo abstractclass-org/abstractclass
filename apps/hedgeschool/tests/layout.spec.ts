@@ -41,7 +41,8 @@ import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
-import { openMistakReview, threatNote, threatTriangles, withStoredThreat } from "./mistak-review.ts";
+import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
+  from "./mistak-review.ts";
 import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, noReview, readStored, reviewStoredFile, storeReview,
          testRecord, toolLink } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
@@ -227,6 +228,13 @@ const CANDIDATES_BOX = /div\.@container\/candidates\S*/;
 const candidatesLeast = (page: Page) => page.locator("div[class*='@container/candidates'] table").filter({ visible: true }).first()
   .evaluate(table => parseFloat(getComputedStyle(table).minWidth) || 0);
 const candidatesScroll = scrollsByDesign(CANDIDATES_BOX, candidatesLeast, []);
+
+/** The two players' cards (`cards`, the ones that show) at each size, as a page's own rule: both show. The card rule of
+ *  problems() passes over a card that is hidden, so a case about the cards needs this rule too. */
+const bothCards = (cards: Locator): OwnRules => async () => {
+  const shown = await cards.count();
+  return shown === 2 ? [] : [`${shown} of the two players' cards show`];
+};
 
 /** The engine header's state at each size, as a page's own rule: its line (`line`, from headerLine) has the words
  *  while the network loads (`loads`), and only then. A line that the page hides or removes is a problem at that size:
@@ -517,8 +525,9 @@ test("layout of Mistak's review with the gauge, at the game's start and end", as
   ] as const) {
     await page.keyboard.press(key);
     await expect(cards).toHaveText([white, black]);
-    reports.push(await sweep(page, `Mistak's review with the gauge, at the game's ${where}`));
+    reports.push(await sweep(page, `Mistak's review with the gauge, at the game's ${where}`, bothCards(cards)));
   }
+  await expectNoMistakSearch(page);
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 test("layout of Mistak's Analysis board", async ({ page }) => {
@@ -930,7 +939,7 @@ test("layout of Cyanotype's review with the gauge, at the game's end", async ({ 
   const cards = page.locator("[data-player-card]").filter({ visible: true });
   await expect(cards.filter({ hasText: /\d,\d{3}\s*points/ }).filter({ hasText: /\d\s*stars/ })).toHaveCount(2);
   await expectNoSearch(page);
-  expect(await sweep(page, "Cyanotype's review with the gauge, at the game's end")).toBe("");
+  expect(await sweep(page, "Cyanotype's review with the gauge, at the game's end", bothCards(cards))).toBe("");
 });
 
 // Cyanotype's board with the player's notes (its design 33, "The player's notes"), on the Analysis board with the
