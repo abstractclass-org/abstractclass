@@ -72,6 +72,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The caches' keys, each worked out once, here. The runner evaluates an action's inputs again for its post step,
+      # and hashFiles starts a program of its own. In run 51405359596 that program failed after the tests had passed, and
+      # the job was red (abscls-3ou4c). So each cache takes its key from this step's output, and no key holds hashFiles.
+      # Each cache also has continue-on-error, which holds for its post step too: a cache only saves a download, so its
+      # failure fails no job. A failure of this step fails the job at its start.
+      - name: Work out the caches' keys
+        id: keys
+        shell: bash
+        run: |
+          {
+            echo "engine=engine-v2-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}"
+            echo "cyanotype-engine=cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}"
+            echo "mistak-engine=mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}"
+            echo "playwright=playwright-${{ matrix.part }}-${{ hashFiles('package-lock.json') }}"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -88,23 +103,26 @@ jobs:
       # none.
       - name: Cache the engine's files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/hedgeschool/node_modules/.cache/engine
-          key: engine-v2-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.engine }}
       # Cyanotype's engine files (apps/cyanotype/engine.lock.json), in Cyanotype's own download cache, for its step
       # cyanotype-engine in check:all.
       - name: Cache Cyanotype's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/cyanotype/node_modules/.cache/engine
-          key: cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.cyanotype-engine }}
       # Mistak's engine files (apps/mistak/engine.lock.json), in Mistak's own download cache, for its step mistak-engine
       # in check:all.
       - name: Cache Mistak's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/mistak/node_modules/.cache/engine
-          key: mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.mistak-engine }}
 
       # The checks before the browser tests, in the one command that people run too. Its list of steps, each with its
       # flags and environment, is in scripts/check-all.mjs.
@@ -115,9 +133,10 @@ jobs:
       # a job that shared a key with a job of other browsers would download its own browser in each run.
       - name: Cache Playwright's browsers
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ matrix.part }}-${{ hashFiles('package-lock.json') }}
+          key: ${{ steps.keys.outputs.playwright }}
       - run: npx playwright install --with-deps --only-shell chromium
       # Cyanotype's preview (port 4174) beside the site's, for the tests that open a Cyanotype page, which run only when
       # CYANOTYPE_BASE_URL gives the preview's address. Its build is the one that check:all made in this run (the step
@@ -155,6 +174,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # The caches' keys, each worked out once (the comment of this step in the job test).
+      - name: Work out the caches' keys
+        id: keys
+        shell: bash
+        run: |
+          {
+            echo "engine=engine-v2-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}"
+            echo "cyanotype-engine=cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}"
+            echo "mistak-engine=mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}"
+            echo "playwright=playwright-webkit-${{ hashFiles('package-lock.json') }}"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -165,27 +195,31 @@ jobs:
       # The engines' download caches, with the job test's keys.
       - name: Cache the engine's files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/hedgeschool/node_modules/.cache/engine
-          key: engine-v2-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.engine }}
       - name: Cache Cyanotype's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/cyanotype/node_modules/.cache/engine
-          key: cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.cyanotype-engine }}
       - name: Cache Mistak's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/mistak/node_modules/.cache/engine
-          key: mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.mistak-engine }}
       - run: npm run check:all -- --only engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
         working-directory: .
 
       - name: Cache Playwright's browsers
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-webkit-${{ hashFiles('package-lock.json') }}
+          key: ${{ steps.keys.outputs.playwright }}
       - run: npx playwright install --with-deps webkit
       - name: The WebKit cases (the load notice and a page left in its engine download)
         env:
@@ -231,6 +265,17 @@ jobs:
       LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns
     steps:
       - uses: actions/checkout@v7
+      # The caches' keys, each worked out once (the comment of this step in the job test).
+      - name: Work out the caches' keys
+        id: keys
+        shell: bash
+        run: |
+          {
+            echo "engine=engine-v2-windows-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}"
+            echo "cyanotype-engine=cyanotype-engine-v2-windows-${{ hashFiles('apps/cyanotype/engine.lock.json') }}"
+            echo "mistak-engine=mistak-engine-v1-windows-${{ hashFiles('apps/mistak/engine.lock.json') }}"
+            echo "playwright=playwright-windows-${{ hashFiles('package-lock.json') }}"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -241,28 +286,32 @@ jobs:
       # The engines' files and the builds from check:all, as in test-webkit: the builds that the parts on Linux test.
       - name: Cache the engine's files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/hedgeschool/node_modules/.cache/engine
-          key: engine-v2-windows-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.engine }}
       - name: Cache Cyanotype's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/cyanotype/node_modules/.cache/engine
-          key: cyanotype-engine-v2-windows-${{ hashFiles('apps/cyanotype/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.cyanotype-engine }}
       - name: Cache Mistak's engine files
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: apps/mistak/node_modules/.cache/engine
-          key: mistak-engine-v1-windows-${{ hashFiles('apps/mistak/engine.lock.json') }}
+          key: ${{ steps.keys.outputs.mistak-engine }}
       - run: npm run check:all -- --only engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
         working-directory: .
 
       # Playwright keeps its browsers in the user's AppData on Windows.
       - name: Cache Playwright's browsers
         uses: actions/cache@v6
+        continue-on-error: true
         with:
           path: ~/AppData/Local/ms-playwright
-          key: playwright-windows-${{ hashFiles('package-lock.json') }}
+          key: ${{ steps.keys.outputs.playwright }}
       # The headless shell only: the project chromium runs headless, with no channel.
       - run: npx playwright install --only-shell chromium
       # Bash, not the default PowerShell, for the commands of the Linux job: the previews in the background, the waits.

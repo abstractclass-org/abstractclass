@@ -582,3 +582,22 @@ public repository and the history rewrites.
   is now a wrapper of it that keeps its name and its default, `openReview`. No page changes.
 - **Tests:** the specs of a game that the browser does not keep share one partner page (`tests/partner-page.ts`), and
   `keepBefore` and `keepAll` share one init script (`tests/keep-before.ts`).
+
+### The Tests workflow works out each cache's key once (2026-12-24)
+
+- **The fault** (run 51405359596, `test-windows (other)`): the 851 cases passed. Five seconds later the post step of
+  "Cache Playwright's browsers" failed with "hashFiles('package-lock.json') failed", and the job was red. The runner
+  evaluates an action's inputs again for its post step, and `hashFiles` starts a Node process (`ActionRunner.cs` and
+  `HashFilesFunction.cs` in github.com/actions/runner).
+- **What:** the first step after the checkout in each job of `tests.yml` works out the job's four keys, and the caches
+  take them from its output. The key texts are the same, so the caches on GitHub stay in use. Each cache has
+  `continue-on-error`: the runner applies it to the post step too, and a cache only saves a download.
+- **What it does not cover:** the checkout's post step, also a Node process, failed in the same second with no message.
+  Its failure alone turns a job red. The log does not show why the two processes failed.
+- **How often:** of 1,230 jobs from 2026-12-20 to 2026-12-24 (684 of Tests), this is the one red job with no failed test
+  or check. The machine's socket fault (`ERR_NO_BUFFER_SPACE`) is in the logs of 29 of the 318 Windows jobs that ended
+  green or red, and not in this one.
+- **Not taken:** `actions/cache/restore` and `actions/cache/save` in place of `actions/cache`. The save would be a step
+  of its own for each of the 12 caches.
+- **`deploy.yml` and `docs.yml`** have no such key: they use only the npm cache of `actions/setup-node`, whose post step
+  reads the key that its first step kept.
