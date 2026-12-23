@@ -561,6 +561,43 @@ test("layout of Mistak's review with the gauge, at the game's start and end", as
   await expectNoMistakSearch(page);
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
+// A window of 320 pixels, narrower than the sweep's: there the row with the bar gives each card 80.5 pixels, less than
+// "0 capstones" at the numbers' size. The text takes a smaller size (Mistak's app.css), in lines as high, and stays in
+// its card. In Segoe UI it ran 0.1 pixels past the card and in DejaVu Sans 12: on Windows, run the case with
+// HS_TEST_FONTS too (page-log.ts). From 360 pixels the text has the size of the card's numbers.
+test("the reserve stays in its card on Mistak's review at 320 pixels", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await openMistakReview(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
+  /** Each card's reserve: how far its text runs past the card in pixels, its size against the numbers', its height. */
+  const reserves = () => cards.evaluateAll(all => all.map(card => {
+    const text = card.querySelector("[data-card-text]")!, range = document.createRange();
+    range.selectNodeContents(text);
+    const box = range.getBoundingClientRect(), own = card.getBoundingClientRect();
+    const size = (e: Element) => parseFloat(getComputedStyle(e).fontSize);
+    return { past: Math.max(own.left - box.left, box.right - own.right), smaller: size(text) < size(text.parentElement!),
+             height: text.getBoundingClientRect().height };
+  }));
+  const heights = new Set<number>();
+  for (const [width, smaller] of [[320, true], [360, false], [390, false]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [key, white] of [["Home", /1\scapstone\s*$/], ["End", /0\scapstones\s*$/]] as const) {
+      await page.keyboard.press(key);
+      await expect(cards.first()).toHaveText(white);
+      await settle(page);
+      const found = await reserves(), at = `at ${width} px, ${key}`;
+      expect(found.length, `the cards ${at}`).toBe(2);
+      for (const { past, smaller: is, height } of found) {
+        expect(past, `the text past its card ${at}`).toBeLessThanOrEqual(0);
+        expect(is, `a smaller text ${at}`).toBe(smaller);
+        heights.add(Math.round(height));
+      }
+    }
+  }
+  expect([...heights], "the text's height, the same at each width").toHaveLength(1);
+  await expectNoMistakSearch(page);
+});
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });

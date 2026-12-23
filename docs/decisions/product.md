@@ -15489,3 +15489,19 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
   game's text does not change. A practice game's record and the partner sites' records end with a word.
 - **Tests:** `record.test.ts` (the reader's rule), and on each of the two sites `store.test.ts` (the list's records, the
   id and the kept game's rule) and `annotate.test.ts` (the annotated record and the review's words).
+
+### Mistak's reserve stays in its card at 320 pixels (2026-12-24)
+
+- **What was wrong:** in a window of 320 pixels, each player's card is 80.5 pixels wide in the row with the bar. In
+  DejaVu Sans, "1 capstone" ran 4.7 pixels past the card and "0 capstones" 12.0. White's ran under the bar's gap, and
+  Black's ran toward the bar from the other side. In Segoe UI, "0 capstones" ran 0.1 pixels past.
+- **The change:** where the row is narrower than 7.75rem + 18.5ch, the reserve takes the size of the side's name on the
+  card (12 pixels, for 14). "0 capstones" then ends 0.4 pixels inside the card in DejaVu Sans and 10.6 in Segoe UI. The
+  lines are as high as before, so the board keeps its place. The style is in Mistak's `app.css`. The shared card and
+  the other two sites do not change.
+- **The width** comes from the widest line, "0 capstones", so that the size is the same for a whole game. It is in the
+  font's digits. In Segoe UI only the window of 320 pixels is under it. In DejaVu Sans, windows up to about 347 pixels
+  are under it, and the text at the larger size fits from about 344.
+- **Not chosen:** "cap" for "capstone", because the site and its glossary have the one word. A break between the number
+  and its word, because it adds a line and moves the board.
+- **Test:** `layout.spec.ts`, "the reserve stays in its card on Mistak's review at 320 pixels".

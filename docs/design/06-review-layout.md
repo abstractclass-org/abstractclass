@@ -151,7 +151,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      wider. A game keeps one form throughout, so the board does not change size as the scores grow. A tag's text in
      place of a number (Tak's reserve, "30 stones, 1 capstone") is longer than the numbers that set these widths. It
      breaks after its comma where the tag is narrower than the text, in each form of the row, and each number stays with
-     its word.
+     its word. In a window of 320 pixels, where "0 capstones" is wider than the tag, Mistak's text takes the smaller
+     size of the side's name, in lines as high (Mistak's `app.css`).
      The row's height is measured, and the board and the side columns take it. Until it is measured, the page takes the
      height of the lines that the row will have (`--strip`): three where the board, with a row of two lines, is as
      wide as the narrow form's width or less, else two. So the board has its size in the first frame of the skeleton and
