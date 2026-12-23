@@ -11,6 +11,7 @@
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
+  import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
   import { receiveKeptReview } from "#lib/game/partners.ts";
   import { parseRecord } from "#lib/game/record.ts";
   import { loadReviewFile } from "#lib/game/reviewFile.ts";
@@ -41,6 +42,10 @@
     }
   });
 </script>
+
+<!-- The link has left the address. Its line for an engine that failed says to open it again (inLinkWords), which
+     works in this tab too, on the review page as on the import page, whose own listener asks for the same load. -->
+<svelte:window onhashchange={openLinked} />
 
 <!-- The lines go in the page's message box (the review's or the import page's), which is a grid. -->
 {#if phase.at === "reading"}

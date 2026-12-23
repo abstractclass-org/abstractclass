@@ -53,11 +53,10 @@ export function unreadLine(game: { refused: boolean; error: string }, what: "gam
 /** A check's error in the site's words: an engine that failed in the check of a record or a position (EngineFailed)
  *  gets the line for its fault (engineLine) as its message, and keeps the engine's own error as its cause. Each site's
  *  checks give their failures so, and a page that shows the error's text shows this line, never "refused". Any other
- *  error comes back as it is. */
-export const inSiteWords = (e: unknown, engine?: string): unknown =>
-  e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine)) : e;
+ *  error comes back as it is. `again`: what the player opens again (engineLine). */
+export const inSiteWords = (e: unknown, engine?: string, again?: Again): unknown =>
+  e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine, again)) : e;
 
-/** The same for a game that a link brought and that has left the address (a shared review, the import page): the line
- *  says to open the link again. It takes a check's error in the site's words too. */
-export const inLinkWords = (e: unknown, engine?: string): unknown =>
-  e instanceof EngineFailed ? new EngineFailed(e.fault, e.cause, engineLine(e.fault, engine, "link")) : e;
+/** The same for a game that a link brought and that has left the address (a shared review, a partner's review, the
+ *  import page): the line says to open the link again. It takes a check's error in the site's words too. */
+export const inLinkWords = (e: unknown, engine?: string): unknown => inSiteWords(e, engine, "link");

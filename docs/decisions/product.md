@@ -15372,6 +15372,10 @@ abscls-r4d11. A page takes a link's game out of its address as it reads it. When
 - **The other way** was to put the link back in the address after a failure, with no new text. The game then stays in
   the address while the analytics run, and the pages remove it first so that the analytics record no game (design 22).
 - **What stays:** the Analysis board, the Review tab's paste and files, the Import dialogs and Practice keep "Load the
-  page again."
+  page again." That line is still wrong in two places, where a link's game has left the address before the engine
+  fails: on the Analysis board when the engine's module fails (abscls-utjmu), and in Practice for a start that a link
+  brought.
 - **Tests:** `engineLines.test.ts`, and for each site in `load-failure.spec.ts` a shared review and a site's link to
-  the import page: the line, the empty address, and the same link opened again in the tab once the manifest loads.
+  the import page: the line, the empty address, and the same link opened again in the tab once the manifest loads. A
+  link also opens in the tab of a partner's review that failed, and in a tab whose memory alone holds the player's
+  games, which it keeps.

@@ -25,8 +25,6 @@
   import { WORDS } from "./tak.ts";
   import { manifestToLoad } from "./recordCheck.ts";
 
-  // The link has left the address, and the browser keeps no game yet: an engine that fails gives the line that says to
-  // open the link again (inLinkWords), which works in this tab too (openLinked).
   let { packed, class: box }: { packed: string; class: string } = $props();
 
   // The link's review, and what this site makes of it: the sender's network here (null when the site does not ship
@@ -64,6 +62,8 @@
   }
 </script>
 
+<!-- The link has left the address. Its line for an engine that failed says to open it again (inLinkWords), which
+     works in this tab too. -->
 <svelte:window onhashchange={openLinked} />
 
 <main class={["grid gap-4", box]}>
