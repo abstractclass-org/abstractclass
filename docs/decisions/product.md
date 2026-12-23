@@ -15693,3 +15693,24 @@ tab's moves away. The rules are in [design 07](../design/07-lines-and-variations
   on the old code. It also makes random changes with a fixed seed, on a review and on a board. In one tab, 40 runs of 12
   changes: a new load gives the tree on the screen after each one. In two tabs, 60 runs of 14 changes, and 60 more with
   a store that is full at times: no move that a player added and nobody deleted is lost. No browser ran.
+
+### The old board keeps its rules until the new review shows (2026-12-24)
+
+abscls-7ccka, found by the review of abscls-gtq4l. After Review again on a review snapshot, the player chose another
+network, and the first network failed to load before the new analysis showed. `EngineSession.start` then ended the
+review snapshot's pool, but the old board stayed on the screen. A move on it did not appear, and the page said nothing.
+The rule is in [design 20](../design/20-snapshot.md), item 4.
+
+- **The cure:** the old pool ends when the new analysis shows. It ends at once when the session ends, or when the start
+  fails with no other network chosen: the failure's line then replaces the board.
+- **A network that fails before the rules answer** made the same fault in another way. `EnginePool.start` failed before
+  it ran the work that makes the analysis. The session then ended the old pool and answered no analysis, and the
+  analysis showed later without the page's start work. The pool's start now fails for a network only once the rules
+  have answered and that work has begun.
+- **Memory:** the old pool holds one worker, for the rules. It has no search worker and no network (`EnginePool(0)`).
+  The new pool starts beside it in each Review again, so the peak is the same as when the first network loads. Only the
+  time after the failure is new, until the analysis shows.
+- **The GPU:** a review snapshot's pool has no GPU control, so it holds no GPU.
+- **An idle tab:** the idle release ends search workers and the GPU, and the old pool has neither. The rules worker
+  stays in an idle tab in any case.
+- **Tests:** `session.test.ts` and `pool.test.ts`, with fakes. No browser ran.

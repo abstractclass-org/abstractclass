@@ -87,6 +87,27 @@ test("a pool takes a rules worker started before it, and starts it no second tim
   assert.equal(pool.search, "the search");
 });
 
+test("a network that fails before the rules work: the start fails once the rules answered and onRules began", async () => {
+  // The page can go on with another network (EngineSession.start): it then needs the work that onRules starts
+  const rules = new EngineWorker(), worker = FakeWorker.made.at(-1)!;
+  let answer!: () => void;
+  worker.postMessage = m => { answer = () => FakeWorker.prototype.postMessage.call(worker, m); };
+  FakeWorker.refuses = (_, m) => m.type === "model" && "the network did not load";
+  const pool = new EnginePool(1, rules), steps: string[] = [];
+  try {
+    const started = pool.start(MANIFEST, "net", async () => { steps.push("onRules"); })
+      .catch(e => { steps.push((e as Error).message); });
+    for (let k = 0; k < 20; k++) await settle();
+    assert.deepEqual(steps, []);
+    answer();
+    await started;
+    assert.deepEqual(steps, ["onRules", "the network did not load"]);
+  } finally {
+    FakeWorker.refuses = null;
+    pool.terminate();
+  }
+});
+
 test("the GPU's first-use test: a GPU that left the pool ends no test, and the next GPU's test goes on from the counts",
      async () => {
   // The idle release drops the GPU while its test waits, and the next backlog starts the GPU and its test again

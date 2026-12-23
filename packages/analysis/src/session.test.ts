@@ -683,6 +683,49 @@ test("the first network failing before the review shows, with another chosen, is
   p.end();
 });
 
+test("Review again, the first network failing with another chosen: the old board's pool ends once the review shows",
+     async () => {
+  // The old board stays on the screen until the review shows, and its moves need its pool's rules
+  const { page: p, pools } = page();
+  await openSnapshot(p);
+  const old = p.session.pool as unknown as FakePool;
+  p.reviewAgain();
+  let show!: () => void;
+  const review = startReview(p, new Promise<void>(resolve => { show = resolve; }));
+  await turns();
+  p.choose("n2");
+  pools[0].fail(new Error("n1 did not load"));
+  await turns();
+  assert.deepEqual([p.game === review.made(), old.terminated], [false, false]);
+  show();
+  await turns();
+  assert.deepEqual([p.game === review.made(), old.terminated], [true, true]);
+  assert.equal(await review.answered, review.made());
+  p.end();
+});
+
+test("Review again: the old board's pool ends with the session, and with a start that fails", async () => {
+  for (const ends of ["the session", "the start"]) {
+    const { page: p, pools } = page();
+    await openSnapshot(p);
+    const old = p.session.pool as unknown as FakePool;
+    p.reviewAgain();
+    const review = startReview(p, new Promise<void>(() => {})); // the review never shows
+    await turns();
+    if (ends === "the session") {
+      p.choose("n2");
+      pools[0].fail(new Error("n1 did not load"));
+      await turns();
+      p.session.end(); // the page closed, or another tab took the game
+    } else {
+      pools[0].fail(new Error("n1 did not load")); // no other network: the page shows the failure in the board's place
+      await assert.rejects(review.answered, /n1 did not load/);
+    }
+    assert.equal(old.terminated, true, ends);
+    p.end();
+  }
+});
+
 test("a network chosen while the review starts makes no pool once the session has ended", async () => {
   const { page: p, pools } = page();
   let show!: () => void;

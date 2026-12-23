@@ -61,6 +61,8 @@ export class EngineSession<G extends GameTypes> {
   #unswept: GameAnalysis<G> | null = null;
   #pageSweeps: GameAnalysis<G> | null = null; // the analysis of start() once the page shows it, until its sweep call
   #tookOver: (() => void) | null = null; // ends start()'s wait once another network's pool takes its analysis over
+  // The pool of the board on screen (a review snapshot's) while start() makes its analysis: the board's moves need its rules
+  #before: EnginePool | null = null;
   #ended = false;
   readonly #o: Required<SessionOptions<G>>;
   // The settings that start work when they change, each a value of its own: a change of another setting starts none.
@@ -153,7 +155,8 @@ export class EngineSession<G extends GameTypes> {
 
   /** Starts a pool with the settings' network, for the analysis that `make` builds on it once the rules work. Then
    *  `onRules` runs with it and the new pool, before the network loads, and the pool in use before (a review snapshot's)
-   *  ends. A network chosen before that waits for the analysis, and then applies to it (#useNetwork). Answers the
+   *  ends. The board on screen keeps that pool until then, also when the first network fails meanwhile with another one
+   *  chosen. The pool ends at once when the start fails or the session ends. A network chosen before that waits for the analysis, and then applies to it (#useNetwork). Answers the
    *  analysis once the network is loaded. The pool then releases its engines when idle, and the GPU joins it, unless
    *  the rules refused the analysis. When another network was chosen meanwhile, the next pool takes over once it
    *  loads, with the GPU, and the start answers the analysis once the page shows it, whichever network loads first.
@@ -166,7 +169,8 @@ export class EngineSession<G extends GameTypes> {
   async start(make: (pool: EnginePool) => GameAnalysis<G> | Promise<GameAnalysis<G>>,
               onRules: (g: GameAnalysis<G>, pool: EnginePool) => Promise<void>): Promise<GameAnalysis<G> | null> {
     if (this.#ended) return null;
-    const before = this.pool, first = this.pool = this.#newPool(this.takeRules());
+    this.#before = this.pool;
+    const first = this.pool = this.#newPool(this.takeRules());
     const network = this.network = this.#poolNetwork = this.#network;
     this.#poolState = "loading";
     this.#putBack = this.#o.choice();
@@ -184,7 +188,7 @@ export class EngineSession<G extends GameTypes> {
         made.setDepth(s.visits, s.seconds);
         made.setReview(this.#budget);
         await onRules(made, first);
-        before?.terminate();
+        this.#endBefore();
         // The page's sweep, unless a pool of another network takes the analysis meanwhile (#useNetwork)
         g = this.#analysis = this.#unswept = this.#pageSweeps = made;
         if (this.#network === network) this.#putBack = this.#o.choice(); // as the page's start work left it
@@ -195,10 +199,13 @@ export class EngineSession<G extends GameTypes> {
                    () => { if (this.pool === first) this.#poolState = "failed"; });
       await Promise.race([started, takenOver]);
     } catch (e) {
-      before?.terminate();
       // Else another network took over, takes over, or waits for the analysis.
-      if (this.pool === first && this.network === network && this.#network === network) throw e;
+      if (this.pool === first && this.network === network && this.#network === network) {
+        this.#endBefore();
+        throw e;
+      }
       await shown?.catch(() => {}); // the first network failed, or the next pool ended it: the analysis still shows
+      this.#endBefore(); // where the analysis did not show
     }
     if (this.#tookOver === tookOver) this.#tookOver = null;
     if (!g) return null;
@@ -208,6 +215,12 @@ export class EngineSession<G extends GameTypes> {
       if (this.#unswept === g) this.#controlGpu(first);
     }
     return g;
+  }
+
+  /** Ends the pool of the board that was on screen before start()'s analysis, once. */
+  #endBefore() {
+    this.#before?.terminate();
+    this.#before = null;
   }
 
   /** The first sweep of the analysis that start() answered (GameAnalysis.sweep): the page calls it after its own start
@@ -302,6 +315,7 @@ export class EngineSession<G extends GameTypes> {
     this.#ended = true;
     this.takeRules()?.terminate();
     this.gpu?.end();
+    this.#endBefore();
     this.pool?.terminate();
   }
 }

@@ -128,7 +128,8 @@ export class EnginePool {
   }
 
   /** Starts the module in every worker, then loads the network in the search workers. `onRules` runs once the rules
-   *  work, without waiting for a network. */
+   *  work, without waiting for a network. A network that fails first fails the start only once the rules answered and
+   *  `onRules` began: the page can go on with that work and another network (EngineSession.start). */
   async start(manifest: Manifest, modelId: string, onRules?: () => Promise<void>) {
     const module = moduleOf(manifest);
     const model = modelOf(manifest, modelId);
@@ -149,13 +150,17 @@ export class EnginePool {
       this.free.push(e);
       this.dispatch();
     };
+    const rules = this.rulesWorker.init(manifest);
     await Promise.all([
       (async () => {
-        this.version = (await this.rulesWorker.init(manifest)).reply;
+        this.version = (await rules).reply;
         this.search = this.version.search;
         await onRules?.();
       })(),
-      ...this.engines.map(load),
+      ...this.engines.map(e => load(e).catch(async error => {
+        await rules;
+        throw error;
+      })),
     ]);
   }
 
