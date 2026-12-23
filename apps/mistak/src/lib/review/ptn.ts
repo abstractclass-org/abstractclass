@@ -5,8 +5,7 @@
 //   The name is the number, the player and the place among the others there (`{3w1}`), after the name of the branch that
 //   it leaves (`{3w1/4b1}`). A branch at Black's move starts with the placeholder: PTN Ninja reads the move after `3...`
 //   at a branch's start as White's. On the main line no `N...` follows a comment: PTN Ninja writes none.
-// - A line after the game's last move is a note there: PTN Ninja attaches a branch only to a move that its parent has,
-//   and Mistak's reader takes the next number as the main line's.
+// - A line after the game's last move is a note there: PTN Ninja attaches a branch only to a move that its parent has.
 // - The engine's view after a move is PTN Ninja's engine note: the engine's name, White's advantage from -1 to +1 (the
 //   win chance less the loss chance), the visits, and the engine's line from there on.
 // - The review's words are a user note, which starts with `*`: PTN Ninja looks for no numbers in it.

@@ -140,6 +140,22 @@ test("ptn.ninja's document: its tags, its turns and its branches", () => {
   assert.deepEqual(r.moves, ["a1", "b1", "a2", "b2", "a3", "b3", "a4", "b4"]);
 });
 
+test("a branch after the game's last move stays out of the game", () => {
+  const game = '[Size "5"]\n[Komi "2"]\n\n1. a1 e5\n2. c3 c2', moves = ["a1", "e5", "c3", "c2"];
+  for (const branches of ["{3w1}\n3. e1 e2", "{3w1}\n3. e1 e2\n4. d1 d2\n\n{3w1/4b1}\n4. -- d3", "{3w1}\n3. e1 e2\n\n{3w2}\n3. d1 d2",
+                          "{3b1}\n3. -- e2"]) {
+    assert.deepEqual(parseRecord(`${game}\n\n${branches}\n`).moves, moves, branches);
+    const won = parseRecord(`${game} R-0\n\n${branches}\n`);
+    assert.deepEqual([won.moves, won.result], [moves, "R-0"], branches);
+  }
+  // The game ends with White's move, and the branch is Black's of the same number.
+  assert.deepEqual(parseRecord(`${game}\n3. e1\n\n{3b1}\n3. -- e2\n`).moves, [...moves, "e1"]);
+  // A comment that is no branch's name, and Mistak's own note of a line after the last move (review/ptn.ts).
+  for (const comment of ["\n\n{a last word}", " {*After the game: 3. e1 e2 (3... d1)}", "\n\n{*After the game: 3. e1 e2}"])
+    assert.deepEqual(parseRecord(`${game}${comment}\n`).moves, moves, comment);
+  assert.deepEqual(parseRecord(`${game}\n\n{a note}\n3. e1 e2\n`).moves, [...moves, "e1", "e2"]);
+});
+
 test("each spelling is read as the short form, and comments and marks leave the moves as they are", () => {
   const r = parseRecord(`[size "6"]\n[KOMI "2"]\n\n{a first note} 1. Fa1 F6! {a note (with parens)} 2. sB2??` +
                         `\n2... cc3'' 3. 1a1+1 4f6-4"\n4. 3c3>12* f1 r-0`);

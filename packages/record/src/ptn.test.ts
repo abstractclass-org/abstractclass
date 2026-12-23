@@ -97,6 +97,24 @@ test("the main line ends where the first branch starts, after the result too", (
   assert.deepEqual(refused("1. a (1. b) c"), ["not a move: (1.", 5]); // PTN has no variations in ( )
 });
 
+test("a branch after the last move: its name, not its number, ends the main line there", () => {
+  const four = ["a", "b", "c", "d"];
+  // The number after the name is the next move's, as the main line would write it.
+  for (const branch of ["{3w1}\n3. x y", "{3w1}\n3. x y\n4. z\n\n{3w1/4b1}\n4. -- q", "{3w1}\n3. x\n\n{3w2}\n3. y",
+                        "{3b1}\n3. -- x", "{3b1}\n3... x", "{2w1/3w1}\n3. x"]) {
+    assert.deepEqual(read(`1. a b 2. c d\n\n${branch}`).moves, four, branch);
+    const won = read(`1. a b 2. c d won\n\n${branch}`);
+    assert.deepEqual([won.moves, won.result], [four, "won"], branch);
+  }
+  // The game ends with the first player's move: the number and the placeholder are the main line's too.
+  for (const branch of ["{3b1}\n3. -- x", "{3b1}\n3... x"])
+    assert.deepEqual(read(`1. a b 2. c d 3. e\n\n${branch}`).moves, [...four, "e"], branch);
+  // Another text, another number in the name, or no blank line: a comment of the main line.
+  for (const note of ["\n\n{a note}", "\n\n{see 3w1}", "\n\n{3w}", "\n\n{3w1/}", "\n\n{4w1}", "\n\n{3w1/4b1}", " {3w1}", "\n{3w1}"])
+    assert.deepEqual(read(`1. a b 2. c d${note}\n3. e f`).moves, [...four, "e", "f"], note);
+  assert.deepEqual(read("1. a b 2. c d\n\n{3w1}").moves, four);
+});
+
 test("the tags: a value with no escapes, the form's names, and the form's check once they end", () => {
   assert.equal(read("1. a", '[size "6"]\n\n').tags.Size, "6");
   assert.equal(read("1. a", '[Size "6"][Event "a \\ b"]\n\n').tags.Event, "a \\ b");

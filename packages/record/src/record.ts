@@ -34,7 +34,9 @@ export interface Place { tags: Record<string, string>; first: boolean }
  *  - a number for each two moves, which the second move can repeat (`1... b`, `1. -- b`), as ptn.ninja reads it. A list
  *    of moves with no numbers reads too,
  *  - ptn.ninja's branches: a comment after a blank line, before a number that is not the next move's, is the name of a
- *    branch (`{3w1}`). The main line ends there, and a branch can follow the result,
+ *    branch (`{3w1}`). So is one before the next move's number, after the main line's last move, when it has the form of
+ *    ptn.ninja's own names and ends with that number (BRANCH_NAME). The main line ends there, and a branch can follow
+ *    the result. A branch that a player renamed reads as the main line there, as nothing tells its name from a note,
  *  - a half komi with no 0 before its point (`.5`), which the record keeps as `0.5`,
  *  - no pass, no variations in ( ), no `[%eval]` or `[%clk]`, and no escapes in a tag's value. */
 export interface Ptn {
@@ -107,6 +109,9 @@ export class RecordError extends Error {
 const QUALITY = /(!!|\?\?|!\?|\?!|!|\?)$/;
 const RESULT = /^(?:[br]\+(?:\d+(?:\.\d+)?|R|F)|0|\*)$/;
 const TURN = /^(\d+)(\.|\.\.\.)$/;
+/** A branch's name as ptn.ninja gives it (Ptn): the number, the player and the place among the others there (`3w1`),
+ *  after the names of the branches that it leaves (`3w1/4b1`). It captures the branch's own number. */
+const BRANCH_NAME = /^\s*(?:\d+[wb]\d+\/)*(\d+)[wb]\d+\s*$/;
 
 /** The game's own page, when the record's Site tag is a web address (Lichess writes its game's address there): its
  *  address and host. Null for a site's name, such as "meaf.us", or any other kind of address. */
@@ -237,13 +242,15 @@ function readPtnTurns<Mark>(record: GameRecord<Mark>, notation: Notation<Mark>) 
     return { number: start.turn + Math.floor(ply / 2), first: ply % 2 === 0 };
   };
   return {
-    /** Whether `comment` is the name of a branch (Ptn), by the two tokens after it. The first player's move in a number
-     *  that the main line has opened is a branch's too: the main line would write the second player's. */
+    /** Whether `comment` is the name of a branch (Ptn), by the two tokens after it and by its own form. The first
+     *  player's move in a number that the main line has opened is a branch's too: the main line would write the second
+     *  player's. */
     branches(text: string, comment: Token & { kind: "comment" }, after?: Token, then?: Token): boolean {
       if (!record.moves.length || after?.kind !== "word" || !afterBlankLine(text, comment.at)) return false;
       const turn = TURN.exec(after.text), { number, first } = next();
       const second = turn?.[2] === "..." || (then?.kind === "word" && then.text === "--");
-      return turn !== null && (Number(turn[1]) !== number || (!first && !second));
+      return turn !== null && (Number(turn[1]) !== number || (!first && !second)
+        || Number(BRANCH_NAME.exec(comment.text)?.[1]) === number);
     },
     /** Whether the word is a number or the placeholder, which it reads. */
     reads(word: string, at: number): boolean {
