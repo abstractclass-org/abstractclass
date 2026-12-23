@@ -9,8 +9,7 @@ import { answered, EngineFailed } from "./startCheck.ts";
  *  answer only (startCheck.ts, answered): the engine's refusal (an EngineError that the check throws) gives `refusal`'s
  *  answer. A worker that does not start throws an EngineFailed with the fault "unstarted" (a site with no engine files
  *  too), and any other failure of the check one with the fault "error". `given`: the engine's files, when the caller has
- *  them already. Without them, the check fetches them. A caller with another answer for a site with no engine files
- *  loads the manifest itself, and gives it. */
+ *  them already. Without them, the check fetches them. */
 export async function inOwnWorker<T>(check: (rules: EngineWorker) => Promise<T>, refusal: (e: EngineError) => T,
                                      given?: Manifest): Promise<T> {
   const rules = await started(given);

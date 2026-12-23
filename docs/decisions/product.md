@@ -15156,3 +15156,29 @@ charts, and a dot is 7 pixels wide. The later dot was on top, so a Great hid mos
 - **Checked,** with fakes only (no GPU and no browser ran): `packages/analysis/src/session.test.ts` changes the number
   while a network loads that works, that fails, and that another one replaces, during the start, and on a review
   snapshot. The tests of a network that loads and of the start fail on the code before the change.
+
+### Hedge School refuses a game when the engine's manifest answers 404 (2026-12-23)
+
+abscls-0rncw, found by abscls-2lut2's review. When the engine's manifest answers 404, Hedge School's paste and its
+import page kept the game with no check, and opened a review that showed only that the engine did not start. The other
+ways in, and all of Cyanotype's and Mistak's, kept nothing. A 404 needs a broken release.
+
+- **The rule is now the same on the three sites.** Hedge School's checks of a record and of a position (`check.ts`,
+  `checkMoves` and `checkPosition`) no longer pass a game when the site has no engine files, or when its manifest names
+  no module. An engine that did not start refuses nothing and keeps nothing. The page shows the line that it shows
+  offline: "The engine did not start. Load the page again."
+- **What the player sees,** and what stays:
+  - The Review tab's paste shows the line under the field. The pasted text stays in the field, and the games kept
+    before do not change.
+  - The import page, for a site's link and for "Review the game" after a tool, shows "Hedge School could not import the
+    game:" and the line. The game has left the address, so the player opens the link or uses the tool again.
+  - The Analysis board loads the manifest itself first. When that load answers 404, the page shows only that the engine
+    did not start, as before, and the link stays in the address. When only the check's own load answers 404, a link's
+    record or position gets the notice with the line, and the player's own analysis opens. The board's Import shows the
+    line in its dialog, and the text stays in the fields.
+- **`neededManifest` is the one rule now.** `engineManifest`, which answered null for a 404, had no other caller, so it
+  is gone from `packages/engine/src/client.ts`. The two checks take the manifest from `inOwnWorker`.
+- **The counts:** such an import counts `import_failed` `engine`. Before, it counted as an import.
+- **An engine that starts and then fails** is another case, and does as before (abscls-75zv4).
+- **Tests:** `check.test.ts`, and the cases "the engine's manifest answers 404" of `check-failure.spec.ts`, one for each
+  way in.

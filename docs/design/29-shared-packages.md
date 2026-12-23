@@ -392,8 +392,8 @@ edit in the same commit), so their changes still apply.
     module) throws an `EngineFailed`. `inOwnWorker` takes it, and each site's check of a record and a position
     alone takes it too. The site package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
     the page counts the import as `engine` (design 17). A manifest that does not load is an engine that did not start,
-    by one rule for the checks and for the Review tab's loads (`engineManifest`, and `neededManifest` where a site
-    with no engine files fails too). The review's Export menu (`exports.ts`) holds the review link's
+    by one rule for the checks and for the Review tab's loads (`neededManifest`). A site with no engine files is one
+    too. The review's Export menu (`exports.ts`) holds the review link's
     note and copy (`shareNote`, `copyReviewLink`) and the Analysis board's exports (`deliverBoardExport`,
     `boardRecordNote`). The analysis package holds the board's file load
     (`loadBoardFile`), its notice of what it cannot take (`boardRefusal`), and the Review tab's file load
@@ -654,8 +654,8 @@ edit in the same commit), so their changes still apply.
   its worker count and its batch size, and it calls `release()`, since the process does not end while the evaluator's
   workers run. `client.ts` holds `fileOf`, the file of a kind in a manifest (and, for a kind
   with several files, the one with a name), beside `moduleOf`, `libraryOf` and `modelOf`. It also holds the
-  manifest's load (`loadManifest`), and the load as a check or a load of saved work takes it (`engineManifest`,
-  `neededManifest`). `gtp.ts` holds `gtpText`,
+  manifest's load (`loadManifest`), and the load as a check or a load of saved work takes it
+  (`neededManifest`). `gtp.ts` holds `gtpText`,
   the reader of a GTP reply. The page's `gtpAnswer` and the check of the engine step each give it their own error
   text. `library.ts` gives the CPU evaluator its type (`CpuEvaluator`, with `Batch` and `Outputs`).
   `practice-check.ts`: the engine step's check of the practice modules'

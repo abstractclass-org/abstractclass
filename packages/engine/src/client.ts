@@ -45,14 +45,10 @@ export async function loadManifest(): Promise<Manifest | null> {
   return response.ok ? response.json() : null;
 }
 /** loadManifest's answer for a check or a load that needs the engine: a manifest that does not come, or that does not
- *  read, is an engine that did not start (EngineFailed, "unstarted"), and no fault of the game, the file or the link.
- *  `load`: the manifest's load, when the page asked for it before. Null when the site has no engine files. */
-export const engineManifest = (load = loadManifest()): Promise<Manifest | null> =>
-  load.catch(e => { throw new EngineFailed("unstarted", e); });
-/** engineManifest where nothing goes on without the engine's files: a site with none is an engine that did not start
- *  too. */
-export async function neededManifest(load?: Promise<Manifest | null>): Promise<Manifest> {
-  const manifest = await engineManifest(load);
+ *  read, is an engine that did not start (EngineFailed, "unstarted"), and no fault of the game, the file or the link. A
+ *  site with no engine files is one too. `load`: the manifest's load, when the page asked for it before. */
+export async function neededManifest(load = loadManifest()): Promise<Manifest> {
+  const manifest = await load.catch(e => { throw new EngineFailed("unstarted", e); });
   if (!manifest) throw new EngineFailed("unstarted", new Error("this site has no engine files"));
   return manifest;
 }

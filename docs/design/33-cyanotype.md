@@ -711,8 +711,7 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    Then the engine's rules check the record and each move's capture mark (`checkRecordMarks`), in a rules worker of
    the page's own, as the Analysis board checks a record brought to it ("The review and the Analysis board", item 11).
    A record that they refuse shows why, and the page opens nothing. A site with no engine files cannot check a record,
-   so the page opens nothing there either. Hedge School's import page opens the game without its engine, since its
-   review checks the game later.
+   so the page says that the engine did not start, and opens nothing there either. The three sites do the same.
 7. **The import page keeps the game for its review,** as Hedge School's does. "Review the game" keeps the game in the
    player's games through the one import (`src/lib/game/import.ts`, `keepChecked`) with the answer of the page's check,
    so the rules check the game once on its way in. The game keeps its capture marks. Then the page opens the review by

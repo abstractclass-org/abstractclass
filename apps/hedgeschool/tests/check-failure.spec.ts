@@ -5,14 +5,17 @@
 // here opens in its place. The failure is the engine module's "error" reply, as a trap of the module gives it
 // (keep-board.ts): to the position's describe, or to the record's describe_game. The board's engine is off: the check
 // runs in a rules worker of its own (check.ts). Hedge School's import page takes a record only: a position alone comes
-// by the Analysis board's link or its Import. The Import's dialog counts no event, for a refusal as for a failure. Run:
+// by the Analysis board's link or its Import. The Import's dialog counts no event, for a refusal as for a failure.
+// An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
+// The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts. Run:
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, failNextGame, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
-import { fileInput } from "./review-file.ts";
+import { expectNothingKept } from "./not-kept.ts";
+import { fileInput, openReviewFile } from "./review-file.ts";
 
 /** A set-up start that a game reaches: one edge played (analysis-unreached.spec.ts). */
 const POSITION = "A10-D10,D10-E13* Q10-T10 r2 0/0 1";
@@ -20,6 +23,8 @@ const POSITION = "A10-D10,D10-E13* Q10-T10 r2 0/0 1";
 const RECORD = "1. D10-G10 2. N11-Q10 L10-N11 *";
 /** The site's line for an engine that fails in a check. */
 const FAILED = "The engine has an error. Load the page again.";
+/** The site's line for an engine that did not start. */
+const UNSTARTED = "The engine did not start. Load the page again.";
 const HERE = "Your own analysis is here instead.";
 const address = (parts: Record<string, string>) => `/analysis#${new URLSearchParams(parts)}`;
 
@@ -100,4 +105,88 @@ test("the Review tab's paste that the engine fails to check: the failure's line,
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+});
+
+test.describe("the engine's manifest answers 404", () => {
+  /** Answers 404 for the engine's manifest from now on, after its first `loads` loads. */
+  const noManifest = (page: Page, loads = 0) => page.route("**/engine/manifest.json", route =>
+    (loads-- > 0 ? route.continue() : route.fulfill({ status: 404, contentType: "text/html", body: "<!doctype html>" })));
+  /** The records of the games that the browser keeps. */
+  const keptGames = (page: Page) => page.evaluate(() => new Promise<unknown[]>(resolve => {
+    const open = indexedDB.open("learn-enclosure");
+    open.onsuccess = () => {
+      const get = open.result.transaction("games").objectStore("games").getAll();
+      get.onsuccess = () => { open.result.close(); resolve(get.result); };
+    };
+  }));
+
+  test("the Review tab's paste: the line, the text stays, and the games kept stay as they were", async ({ page }) => {
+    // Before, the game was kept with no check, and its review opened
+    await openReviewFile(page, "tests/fixtures/hedgefund-review.json");
+    const before = await keptGames(page);
+    expect(before).toHaveLength(1);
+    await noManifest(page);
+    await page.goto("/review");
+    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+    await page.getByLabel("A game record").fill(RECORD);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText(UNSTARTED, { timeout: 60_000 });
+    await expect(page.getByLabel("A game record")).toHaveValue(RECORD);
+    expect(await keptGames(page)).toEqual(before);
+    await expect.poll(() => importFailed(page), { timeout: 30_000 })
+      .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
+  });
+
+  test("the import page's record from a site's link: the line, and no game is kept", async ({ page }) => {
+    await noManifest(page);
+    await page.goto(`/import#${new URLSearchParams({ record: RECORD })}`);
+    await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
+                                                     { timeout: 60_000 });
+    await expectNothingKept(page);
+    await expect.poll(() => importFailed(page), { timeout: 30_000 })
+      .toEqual([{ import_to: "review", import_source: "site_link", import_failure: "engine" }]);
+  });
+
+  test("the import page's game from a tool, reviewed: the line, and no game is kept", async ({ page }) => {
+    await noManifest(page);
+    await page.goto(`/import#${new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD })}`);
+    await page.getByRole("button", { name: "Review the game" }).click({ timeout: 60_000 });
+    await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${UNSTARTED}`,
+                                                     { timeout: 60_000 });
+    await expectNothingKept(page);
+    await expect.poll(async () => (await importFailed(page)).map(e => e.import_failure), { timeout: 30_000 })
+      .toEqual(["engine"]);
+  });
+
+  // The Analysis board loads the manifest itself first, and shows only that the engine did not start without it. So
+  // the board's cases answer 404 from the check's own load on.
+  for (const [what, parts] of [["position", { position: POSITION }], ["record", { record: RECORD }]] as const) {
+    test(`a link's ${what} on the Analysis board: the line, and import_failed counts engine`, async ({ page }) => {
+      await noManifest(page, 1);
+      await page.goto(address(parts));
+      await expect(page.getByRole("alert")).toHaveText(
+        `The Analysis board cannot import this ${what}: ${UNSTARTED} ${HERE}`, { timeout: 60_000 });
+      await expect(boardMoves(page)).toHaveCount(0);
+      await expect.poll(() => importFailed(page), { timeout: 30_000 })
+        .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
+    });
+  }
+
+  test("the Analysis board's Import of a position and of moves: the line, and the text stays", async ({ page }) => {
+    await page.goto("/analysis");
+    await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 60_000 });
+    await page.getByRole("menuitem", { name: /^Import/ }).click();
+    await noManifest(page);
+    const dialog = page.getByRole("dialog"), problem = dialog.getByRole("alert");
+    for (const [field, text] of [["Position", POSITION], ["Moves", RECORD]]) {
+      await dialog.getByLabel("Position").fill("");
+      await dialog.getByLabel(field).fill(text);
+      const asked = page.waitForResponse("**/engine/manifest.json");
+      await dialog.getByRole("button", { name: "Import" }).click();
+      await asked;
+      await expect(dialog.getByRole("button", { name: "Import" })).toBeEnabled({ timeout: 60_000 }); // checked
+      await expect(problem).toHaveText(UNSTARTED);
+      await expect(dialog.getByLabel(field)).toHaveValue(text);
+    }
+  });
 });

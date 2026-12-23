@@ -5,8 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { bytesOf } from "./artifacts.ts";
-import { checked, engineManifest, fileOf, loadManifest, neededManifest, type Artifact,
-         type Manifest } from "./client.ts";
+import { checked, fileOf, loadManifest, neededManifest, type Artifact, type Manifest } from "./client.ts";
 import { EngineFailed } from "./startCheck.ts";
 
 const FILE = new TextEncoder().encode("a network's bytes");
@@ -72,22 +71,18 @@ const unstarted = (cause: RegExp) => (e: unknown) =>
 test("a manifest that does not load is an engine that did not start", async () => {
   for (const [name, answer, cause] of UNLOADED) {
     answering(answer);
-    await assert.rejects(engineManifest(), unstarted(cause), name);
     await assert.rejects(neededManifest(), unstarted(cause), name);
   }
 });
 
-test("a site with no engine files answers null, and its engine did not start where the files are needed", async () => {
+test("a site with no engine files is an engine that did not start", async () => {
   answering(NONE);
-  assert.equal(await engineManifest(), null);
   await assert.rejects(neededManifest(), unstarted(/^this site has no engine files$/));
 });
 
 test("a manifest that the page asked for before is not fetched again", async () => {
   const manifest: Manifest = { artifacts: [] }, served = answering(async () => Response.json(manifest));
-  const load = loadManifest();
-  assert.deepEqual(await engineManifest(load), manifest);
-  assert.deepEqual(await neededManifest(load), manifest);
+  assert.deepEqual(await neededManifest(loadManifest()), manifest);
   assert.equal(served.fetches, 1);
   assert.deepEqual(await neededManifest(), manifest);
   assert.equal(served.fetches, 2);
