@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, heldGame, heldThen, keepHelp, keepThen, markReviewed,
+import { NotKept, gameStore, gameTabOnly, heldGame, heldOfGame, heldThen, keepHelp, keepThen, markReviewed,
          setGamePartner, setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
@@ -354,6 +354,20 @@ test("a game in the tab's memory takes the result there, and a kept game whose w
     assert.equal(gameTabOnly(ID), null);
     assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
     assert.equal((db.rows(STORES.games).get(ID) as StoredGame).record, inPlay);
+    assert.deepEqual(heldOfGame(ID), { why: "full", fault: false, change: true }); // the review's line says it
   } finally { db.full(false); }
+  assert.equal(await bring(ended), ID);
+  assert.equal((db.rows(STORES.games).get(ID) as StoredGame).record, ended);
+  assert.equal(heldOfGame(ID), null);
+  await takStore.deleteGame(ID);
+  // A fault of that write: the tab shows the result too, and no line, as no words of the site are true of it
+  await bring(inPlay);
+  db.hold();
+  const before = db.puts(STORES.games).length, faulty = bring(ended);
+  while (db.puts(STORES.games).length === before) await new Promise(step => setTimeout(step));
+  db.release(false);
+  assert.equal(await faulty, ID);
+  assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
+  assert.equal(heldOfGame(ID), null);
   await takStore.deleteGame(ID);
 });

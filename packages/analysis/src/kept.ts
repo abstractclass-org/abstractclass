@@ -1,6 +1,7 @@
 // The tree of a game's analysis as the browser keeps it (analysis.svelte.ts): a game's variations under the game's id,
 // and the Analysis board's tree under BOARD_ID, both in the `branches` store (@abstractclass/storage/db.ts). A site's
 // store of games re-exports these (Hedge School's src/lib/game/store.ts).
+import { STORES, dbUpdate } from "@abstractclass/storage/db.ts";
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { keyMoves } from "./cache.ts";
@@ -82,3 +83,7 @@ export function mergeBranches(kept: KeptBranches | null, added: KeptBranches | n
     .map((n, i) => keptNode(n[0], next + i, n[2]));
   return { version: 2, nodes: [...mine, ...fresh] };
 }
+
+/** Adds variations to the ones kept for the game `id` (mergeBranches), in one transaction of the store (dbUpdate). */
+export const addBranches = (id: string, added: KeptBranches) =>
+  dbUpdate<KeptBranches>(STORES.branches, id, kept => mergeBranches(kept ?? null, added) ?? undefined);

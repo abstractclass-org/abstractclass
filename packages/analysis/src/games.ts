@@ -10,14 +10,14 @@
 // that the browser does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so
 // that its page can show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too
 // (NotKept's `held`), and its page then opens its review.
-import { STORES, dbDelete, dbEntries, dbGet, dbKeep, dbPut, tabOnly, type StoreFailure,
-         type TabOnly } from "@abstractclass/storage/db.ts";
+import { STORES, dbDelete, dbEntries, dbGet, dbUpdate, tabChange, tabOnly,
+         type StoreFailure, type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { modelOf, moduleOf, searchModules, type Manifest } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { makeEarlierRemovalDue } from "./cache.ts";
-import { mergeBranches, type KeptBranches } from "./kept.ts";
+import { addBranches } from "./kept.ts";
 import type { SharedReview } from "./share.ts";
 
 /** For each reason that the browser did not keep a game: why, as the import's pages say it after "… could not import
@@ -48,6 +48,16 @@ const KEEP_GAMES: Record<StoreFailure, string> = {
 /** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
  *  else null. */
 export const gameTabOnly = (id: string): TabOnly | null => tabOnly(STORES.games, id);
+
+/** What this tab alone holds of the game `id`, for the review's line over it (TabOnlyLine.svelte), else null: the game
+ *  (gameTabOnly), or a change of a game that the browser keeps (`change`), such as the result that it was brought again
+ *  with, which the browser refused because its store is full. Another failure has no line: the words of a browser that
+ *  blocks its storage are not true of one that keeps the game. */
+export function heldOfGame(id: string): (TabOnly & { change?: boolean }) | null {
+  const change = tabChange(STORES.games, id);
+  if (!change) return gameTabOnly(id);
+  return change.why === "full" ? { ...change, change: true } : null;
+}
 
 /** What a page says of a game in this tab alone, for the failure `why`: why the browser did not keep it, until when the
  *  player can review it, and how to keep games. `line` is the first two. `last`: the practice card's words, of the last
@@ -138,10 +148,22 @@ export interface StoredGame {
  *  @abstractclass/import/partners.ts's GamePartner, which makes it: this package does not depend on that one. */
 export interface KeptPartner { name: string; save: string }
 
+/** Sets one field of a stored game. A write that the browser refuses waits in the tab's memory, which makes the change
+ *  again later (dbUpdate): it stands only while the field is as this change first found it, so that a value that
+ *  another tab set meanwhile stays. */
+function setField<K extends "partner" | "settings">(id: string, field: K, value: StoredGame[K]) {
+  let found: string | null = null;
+  return dbUpdate<StoredGame>(STORES.games, id, game => {
+    if (!game) return undefined;
+    const now = JSON.stringify(game[field]) ?? "";
+    found ??= now;
+    return now === found ? { ...game, [field]: value } : undefined;
+  });
+}
+
 /** Keeps the partner site that a game came from, and its save page (@abstractclass/import/partners.ts). */
 export async function setGamePartner(id: string, partner: KeptPartner) {
-  const game = await dbGet<StoredGame>(STORES.games, id);
-  if (game) await dbPut(STORES.games, id, { ...game, partner });
+  await setField(id, "partner", partner);
 }
 
 /** The review settings that a game keeps (Hedge School's design 13): the network and the review's visits that an
@@ -151,8 +173,7 @@ export interface GameSettings { network: string; visits: number }
 
 /** Keeps a game's own review settings. */
 export async function setGameSettings(id: string, settings: GameSettings) {
-  const game = await dbGet<StoredGame>(STORES.games, id);
-  if (game) await dbPut(STORES.games, id, { ...game, settings });
+  await setField(id, "settings", settings);
 }
 
 /** A review that ran to its end (Hedge School's design 13): the CPU module's and the network's SHA-256 (the
@@ -192,16 +213,23 @@ export const replacesAnother = (before: ReviewMark | undefined, mark: Omit<Revie
   !!before && (before.module !== mark.module || before.model !== mark.model);
 
 /** Marks a game's review as done. A deeper mark of the same search and network stays: it takes the search's name when
- *  it has none (an older mark), so that its review snapshot after a later release reads its keys. */
-export async function markReviewed(id: string, { modules, ...mark }: WantedReview) {
-  const game = await dbGet<StoredGame>(STORES.games, id), before = game?.reviewed;
-  if (!game) return;
-  if (before && reviewCovers(before, { ...mark, modules })) {
-    if (!before.search && mark.search) await dbPut(STORES.games, id, { ...game, reviewed: { ...before, search: mark.search } });
-    return;
-  }
-  await dbPut(STORES.games, id, { ...game, reviewed: { ...mark, at: new Date().toISOString() } });
-  if (replacesAnother(before, mark)) makeEarlierRemovalDue();
+ *  it has none (an older mark), so that its review snapshot after a later release reads its keys. `settings` go to the
+ *  game with the mark, and `over` says whether the review counts over the mark that the game has: a review that comes
+ *  with the game (reviewFile.ts). */
+export async function markReviewed(id: string, { modules, ...mark }: WantedReview,
+                                   { settings, over = () => true }: { settings?: GameSettings; over?: (before?: ReviewMark) => boolean } = {}) {
+  const at = new Date().toISOString();
+  let replaces = false;
+  await dbUpdate<StoredGame>(STORES.games, id, stored => {
+    replaces = false;
+    if (!stored || !over(stored.reviewed)) return undefined;
+    const before = stored.reviewed, game = settings ? { ...stored, settings } : stored;
+    if (before && reviewCovers(before, { ...mark, modules }))
+      return !before.search && mark.search ? { ...game, reviewed: { ...before, search: mark.search } } : game;
+    replaces = replacesAnother(before, mark);
+    return { ...game, reviewed: { ...mark, at } };
+  });
+  if (replaces) makeEarlierRemovalDue();
 }
 
 /** What a site gives its store of games: its record's reader, which throws on a record that it cannot read, a game's
@@ -275,18 +303,20 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
   /** Saves a game: its id, and why the browser did not keep it, or null. A game kept already stays as it is, unless it
    *  takes the new record (takesRecord): then its id, the time it came, its review's mark, its settings and its partner
    *  stay. A write of that record that fails is no failure to keep the game, which is kept: the tab's memory then holds
-   *  the new record. A game that the browser refused is in the tab's memory (gameTabOnly). */
+   *  the new record. A game that the browser refused is in the tab's memory (gameTabOnly), and goes to the store when
+   *  it is brought again and the store takes it. One transaction reads and writes the game (dbUpdate). */
   async function save(text: string, record: R): Promise<{ id: string; failure: StoreFailure | null }> {
     const id = await site.id(record);
-    const existing = await dbGet<StoredGame>(STORES.games, id);
-    if (existing) {
-      if (takesRecord(asStored(id, existing), record)) await dbPut(STORES.games, id, { ...existing, record: text });
-      return { id, failure: null };
-    }
     const game: StoredGame = { version: 1, id, record: text, added: new Date().toISOString() };
-    const failure = await dbKeep(STORES.games, id, game);
-    if (!failure) void keepStorage(); // the player now has something to lose
-    return { id, failure };
+    const held = !!gameTabOnly(id);
+    let fresh = false;
+    const failure = await dbUpdate<StoredGame>(STORES.games, id, existing => {
+      fresh = !existing;
+      if (!existing) return game;
+      return takesRecord(asStored(id, existing), record) ? { ...existing, record: text } : undefined;
+    });
+    if (!failure && (fresh || held)) void keepStorage(); // the player now has something to lose
+    return { id, failure: fresh ? failure : null };
   }
   return {
     lastReview, rememberReview, readGames,
@@ -343,9 +373,7 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
 export async function keepShare(shared: SharedReview, network: string | null,
                                 keep: () => Promise<string>): Promise<string> {
   return keepThen(keep, async id => {
-    if (shared.branches.length)
-      await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null,
-                                                     { version: 2, nodes: shared.branches }));
+    if (shared.branches.length) await addBranches(id, { version: 2, nodes: shared.branches });
     if (network) await setGameSettings(id, { network, visits: shared.visits });
     return id;
   });

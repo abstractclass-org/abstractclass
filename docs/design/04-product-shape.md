@@ -29,6 +29,18 @@ come first, and the look. The site is static, and the engine runs in the visitor
    bring it again after a resignation or a loss on time. The game keeps its id, the time it came, its review's mark
    and results, its variations, its settings and its partner site. A kept game with a result never changes. A
    record's result is an ending that the site's review can say: `*`, or a `Result` tag of `?`, is none.
+   - **A stored game changes in one transaction,** which reads the game and writes it (`db.ts`, `dbUpdate`). Two tabs
+     can change one game at the same moment, and both changes stay. Variations that come with a game (a review file, a
+     shared review) join the kept ones in the same way.
+   - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
+     next write of that game makes the change again, on the game as the store has it then. So an old value never goes
+     over a newer one of another tab. A game that another tab deleted meanwhile stays deleted.
+   - **A refused result shows in the review.** When a full store refuses the new record of a kept game, the tab shows
+     the game with its result. The line over the review says why the browser did not keep it and how to keep games
+     (`heldOfGame`, `TabOnlyLine.svelte`). The line gives no time until which the player can review the game, because
+     the game itself stays. When the tab loads again, the old record is back, and the player can bring the game again.
+     After another failure of that write the review says nothing: the site's words for blocked storage are not true of
+     a browser that keeps the game.
 2. **Explanations from templates over engine facts.** The guided review writes short sentences built only from
    checked facts: labels, points lost, the better edge, its line, and tags. No free-form text from a language model.
 3. **Desktop first, phone usable.** The design aims at a wide screen. On a phone the columns stack, and reading a
@@ -49,6 +61,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
    goes. It can be a tag, such as a player's name, or the clocks, the comments and the variations in the record's
    text. A shared review's link carries the tags and the moves alone, so its copy has no clocks. The variations that
    the player added stay, because the store keeps them apart from the record.
+   The review says a refused result, because the screen else shows something that the next load takes away. The line's
+   two sentences are the ones that the site has for a game that the browser refused, and both are true here. The import
+   does not fail: the game is kept, and its review works.
 2. **Explanations:** a language model without tools gets about a fifth of its chess claims wrong (Hebbar et al., in
    [design 01](01-analysis-tool.md), principle 11). Text from facts is always correct. Lichess writes such text
    ("Inaccuracy. e6 was best.") in its move list.
@@ -63,6 +78,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
 - **The result alone from a game brought again:** the first copy's names stay, but each notation needs a writer that
   puts a result into a record's text and keeps the rest of the text. The way the game ended and its last clocks stay
   out.
+- **An import that fails when the browser refuses the result** (`NotKept`): it says "could not import the game" of a
+  game that is kept and that opens.
+- **No word on a refused result:** the player finds "Unfinished" again at the next load, with no reason.
 - **A server from the start:** real puzzle ratings sooner, at a cost before the product has players.
 - **No text at first:** less work, but the guided review loses its main help for learners.
 - **A language model with the engine as a tool:** richer text, but a cost for each review, a server or an API, and
@@ -82,3 +100,4 @@ come first, and the look. The site is static, and the engine runs in the visitor
 - [decisions/product.md](../decisions/product.md), "The product's shape" (2026-10-09).
 - [decisions/product.md](../decisions/product.md), "A kept game with no result takes the record that has one"
   (2026-12-24).
+- [decisions/product.md](../decisions/product.md), "A stored game changes in one transaction" (2026-12-24).

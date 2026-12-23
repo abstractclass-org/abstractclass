@@ -8,9 +8,9 @@
 // Mistak's src/lib/game/reviewFile.ts take it.
 import { atShape, makeEarlierRemovalDue, ofModels } from "./cache.ts";
 import { belongs, readSiteFile, shippedModels } from "./files.ts";
-import { keepThen, markReviewed, refusedGame, setGameSettings, type ReadGame, type ReviewMark } from "./games.ts";
-import { mergeBranches, positionKeys, type KeptBranches } from "./kept.ts";
-import { STORES, dbEntriesWhere, dbGet, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
+import { keepThen, markReviewed, refusedGame, type ReadGame, type ReviewMark } from "./games.ts";
+import { addBranches, positionKeys, type KeptBranches } from "./kept.ts";
+import { STORES, dbEntriesWhere, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
 import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
 
 export const REVIEW_FILE_VERSION = 1;
@@ -110,18 +110,19 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
     return keepThen(keep, id => keepReview(id, file, models, modules));
   }
   async function keepReview(id: string, file: ReviewFile, models: Set<string> | null, modules: string[] | null) {
-    if (file.branches) await dbPut(STORES.branches, id, mergeBranches((await dbGet<KeptBranches>(STORES.branches, id)) ?? null, file.branches));
-    const r = file.review, before = (await site.loadGame(id))?.game.reviewed;
+    if (file.branches) await addBranches(id, file.branches);
+    const r = file.review;
     const ours = (module?: string) => !!module && !!modules?.includes(module);
     // The file's review is taken when it ran with a network kept, unless the game has a review of this site's search
     // and the file's review is an earlier engine's. Only a taken review gives the game the file's network and depth:
     // one that is not taken leaves the game's settings, so that the kept review opens at once (Hedge School's design
     // 13, item 5).
-    if (r && (!models || models.has(r.model)) && (ours(r.module) || !ours(before?.module))) {
+    if (r && (!models || models.has(r.model))) {
       await markReviewed(id, { module: r.module, model: r.model, network: r.network, visits: r.visits,
                                ...(r.search ? { search: r.search } : {}),
-                               modules: ours(r.module) ? modules! : [r.module] });
-      await setGameSettings(id, { network: r.network, visits: r.visits });
+                               modules: ours(r.module) ? modules! : [r.module] },
+                         { settings: { network: r.network, visits: r.visits },
+                           over: before => ours(r.module) || !ours(before?.module) });
     }
     const wanted = ofModels(file.analyses, models);
     const kept = await dbPutMany(STORES.analysis, wanted), other = file.analyses.length - wanted.length;

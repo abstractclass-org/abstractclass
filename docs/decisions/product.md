@@ -15601,3 +15601,28 @@ the player's own board, or Practice without the start. Openings lost a line brou
   the three sites a start brought to Practice and a kept game's address opened over an arrival. The `check-failure`
   specs of the three sites have the notice of a record and of a position. `analysis-unreached.spec.ts`, the
   `start-failure` specs and `load-failure.spec.ts` have the notice of a link and of a file.
+
+### A stored game changes in one transaction (2026-12-24)
+abscls-1mmae, found by the review of abscls-soan6. A change of a stored game read the game in one transaction and
+wrote it in another. The rule is in [design 04](../design/04-product-shape.md), item 1, for the three sites.
+
+- **Two tabs at one moment:** both read the same game, and the second write took the first change away. `dbUpdate`
+  (`packages/storage/src/db.ts`) reads and writes in one transaction, and IndexedDB runs such transactions one after
+  the other. The partner, the settings, the review's mark, the import of a game and the variations that come with a
+  game take it. A review file's mark and its settings are now one change.
+- **A write refused before:** the tab's memory held the whole game, and the next accepted write put it over a newer one.
+  The memory now holds the changes, and makes them again on the store's present record. The settings and the partner
+  stand only while the field is as the change first found it.
+- **A whole value that was refused** (`dbKeep`) stands while the store holds what it held then. A newer value wins.
+- **A refused result:** the review shows "This browser's storage for the site is full." and "To keep your games, make
+  space on this device, or delete the data of other sites in the browser's settings." Both texts are there already. The
+  line shows when the review opens, for any change of a kept game that a full store refused.
+  Another failure has no line, because the words for blocked storage ("open this site in a window that is not
+  private") are not true there.
+- **A held game brought again** goes to the store once the store has room. Before, it stayed in the tab's memory.
+- **Not changed:** a review or a board writes its whole tree at each change. Two tabs that change the variations of one
+  game keep the last tree, as before.
+- **The test store** (`memoryDb.ts`) now runs the writes of one store one after the other, and ends a transaction after
+  its last answer, as IndexedDB does.
+- **Tests:** `twoTabs.test.ts` gives two tabs their own copies of the modules and one store. Seven of its eight tests
+  fail on the old code. `tabStore.test.ts` checks `dbUpdate` alone. No browser ran.

@@ -40,7 +40,7 @@
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
-  import { gameTabOnly, missingGame } from "@abstractclass/analysis/games.ts";
+  import { gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
   import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
@@ -85,8 +85,9 @@
   // A partner's page that sends a review that it kept: its origin, and the link's save page.
   let fromPartner = $state.raw<{ from: string; save: string | null } | null>(null);
   let error = $state("");
-  // Why the browser did not keep the game, which this tab alone holds (games.ts, gameTabOnly), else null
-  const tabOnly = $derived(kept && gameTabOnly(kept.id));
+  // Why the browser did not keep the game, or a change of it, which this tab alone holds (games.ts, heldOfGame), else
+  // null
+  const tabOnly = $derived(kept && heldOfGame(kept.id));
   let current = $state<string[]>([]); // the position on screen: its path in the game's tree
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
