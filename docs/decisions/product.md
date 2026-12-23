@@ -15460,5 +15460,10 @@ for a page that shows its tree earlier.
   Practice has its own frame, with no such line.
 - **Time,** on Windows with 2 threads: the review's case went from 1.6 to 3.0 minutes, the Analysis board's from 38 to
   78 seconds, so about 2 minutes more together. The loading test takes 2 seconds. The limit of a case is 10 minutes.
+- **CI's room,** before these cases: the job "test-windows (layout)" took 38.1 minutes (the median of 57 runs) and at
+  most 41.0, with a limit of 60. "test (layout)" on Linux took 39.1 and at most 44.7, with a limit of 75. CI's own time
+  of the new sweeps is not measured yet.
 - **Checked** with temporary faults. A loading line at least 40rem wide under 500 pixels fails both layout cases, in the
   held sweep only. With the words taken away, and with a hold that matches no file, all three cases fail.
+- **The network is held to the end of the held sweep.** A temporary log of the file's request showed no response when
+  the sweep ended (after 89 seconds on the review, 111 on the Analysis board). The response came at the release.
