@@ -74,6 +74,43 @@ export async function withStoredThreat(ply: number): Promise<string> {
   return path;
 }
 
+/** A made-up review file of a long game, 260 moves, whose record is too long for a link to PTN Ninja with the engine's
+ *  notes (Mistak's ptnNinja.ts, MAX_LINK). Each player's flat goes to and fro, and two placements after each 40 moves
+ *  keep off the draw by 50 moves without one. It holds a result at each position, with a line of 16 moves as the
+ *  engine's are, a Blunder at White's fifth move, where b2 was best, and a variation there. */
+export function longMistakReview(): Exclude<ReviewFileInput, string> {
+  const file = readMistakReview(), { review } = file, BLUNDER = 8;
+  const moves = ["a1", "e5", "c3", "a3"], placed = ["e1", "b5", "c1", "c5", "b1", "d5", "d1", "e3",
+                                                      "e2", "e4", "d2", "b4"];
+  for (let round = 1; moves.length < 260; round++) {
+    moves.push("c3>", "a3+", "d3<", "a4-");
+    if (round % 10 === 0) moves.push(...placed.splice(0, 2));
+  }
+  moves.length = 260;
+  const own = file.analyses.map(([key]) => readAnalysisKey(key)).find(k => !k.map && k.visits === review.visits)!;
+  const start = own.moves.split(" ").slice(0, 2); // the board's start and the komi
+  // Squares by a fixed generator, which pack as badly as an engine's lines do
+  let seed = 1;
+  const pick = () => (seed = (seed * 48271) % 2147483647) % 5;
+  const square = () => "abcde"[pick()] + (1 + pick());
+  const result = (n: number, visits: number) => {
+    const blueWin = n > BLUNDER ? 0.1 : 0.5, edge = n === BLUNDER ? "b2" : moves[n] ?? "b2";
+    const line = [edge, ...Array.from({ length: 15 }, square)];
+    return { blueWin, visits, lead: 0, margin: 0, spread: 2, draw: 0.1,
+             candidates: [{ edge, visits: visits - 1, blueWin, lead: 0, margin: 0, prior: 0.5, draw: 0.1, line,
+                            lineVisits: line.map((_, i) => visits - 1 - i) }] };
+  };
+  const analyses = Array.from({ length: moves.length + 1 }, (_, n) => [32, review.visits].map(visits =>
+    [analysisKey(own.search, own.model, [...start, ...moves.slice(0, n)], visits, own.shape),
+     result(n, visits)])).flat();
+  const rows = Array.from({ length: moves.length / 2 }, (_, i) => `${i + 1}. ${moves[2 * i]} ${moves[2 * i + 1]}`);
+  const tags = ['[Player1 "Alice"]', '[Player2 "Bob"]', '[PlayTakID "123"]', '[Size "5"]', '[Komi "2"]'];
+  const record = `${tags.join("\n")}\n\n${rows.join("\n")}\n`;
+  const branches = { version: 2, nodes: [[[...moves.slice(0, BLUNDER), "b2"].join(" "), 0]] };
+  return { name: "long-review.json", mimeType: "application/json",
+           buffer: Buffer.from(JSON.stringify({ ...file, record, branches, analyses })) };
+}
+
 /** Whether checkStored has passed: the preview and the stored review do not change while the tests run. */
 let storedChecked = false;
 

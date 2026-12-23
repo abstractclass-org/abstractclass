@@ -60,7 +60,9 @@ test("the Analysis board's lines, with no results, are a record of moves and bra
 
 test("the link to PTN Ninja holds the review's record, at the position on screen", () => {
   const R = review(tak, dataOf(true));
-  const [record, branch, ply] = ptnNinjaPage(R, "turn", RECORD, BRANCHES, "takumi-x", ["a1", "e5", "Cc3", "b2"]).replace("https://ptn.ninja/", "").split("&");
+  const { href, notesLeftOut } = ptnNinjaPage(R, "turn", RECORD, BRANCHES, "takumi-x", ["a1", "e5", "Cc3", "b2"]);
+  assert.equal(notesLeftOut, false);
+  const [record, branch, ply] = href.replace("https://ptn.ninja/", "").split("&");
   assert.equal(lz.decompressFromEncodedURIComponent(record), annotatedText(R, "turn", RECORD, BRANCHES, "takumi-x"));
   assert.equal(lz.decompressFromEncodedURIComponent(branch.replace("targetBranch=", "")), "2b1");
   assert.equal(ply, "ply=3!");

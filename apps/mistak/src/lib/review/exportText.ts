@@ -14,7 +14,7 @@ import { loadGame } from "../game/store.ts";
 import { SITE_NAME } from "../site.ts";
 import { annotatedRecord, ptnGame, type AnnotateInput } from "./annotate.ts";
 import { loadDisplay } from "./display.ts";
-import { openInPtnNinja } from "./ptnNinja.ts";
+import { openInPtnNinja, type NinjaLink } from "./ptnNinja.ts";
 import { openStored } from "./storedReview.ts";
 import { tak, type Tak } from "./tak.ts";
 
@@ -22,10 +22,13 @@ import { tak, type Tak } from "./tak.ts";
  *  (@abstractclass/analysis/annotate.ts, annotatedText). */
 export const annotatedText = textOf<Tak>({ name: SITE_NAME, networkName, write: annotatedRecord });
 
+type OfReview = Parameters<typeof annotatedText>;
 /** The link that opens the annotated record of a review in PTN Ninja, at the position after `path`. */
-export function ptnNinjaPage(...[R, unit, record, branches, network, path]: [...Parameters<typeof annotatedText>, string[]]): string {
-  const write = (input: AnnotateInput) => openInPtnNinja(ptnGame(input), input, path);
-  return textOf<Tak>({ name: SITE_NAME, networkName, write })(R, unit, record, branches, network);
+export function ptnNinjaPage(...[R, unit, record, branches, network, path]: [...OfReview, string[]]): NinjaLink {
+  let link!: NinjaLink;
+  const write = (input: AnnotateInput) => (link = openInPtnNinja(ptnGame(input), input, path)).href;
+  textOf<Tak>({ name: SITE_NAME, networkName, write })(R, unit, record, branches, network);
+  return link;
 }
 
 /** The annotated record of a stored game, from the stored results of the network and the review depth that the game

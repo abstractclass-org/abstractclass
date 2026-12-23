@@ -18,7 +18,8 @@
 //   Review tab opens on the Analysis board, and a review file refused with the board's notice. In the review, the link
 //   copied, with the note on its length, which opens the shared review's intro. The annotated record from the review
 //   and from the store (the Review tab's Export) is one text, which Mistak reads back (cyanotype-snapshot.spec.ts).
-// - The review's link to PTN Ninja holds the same text and the position on screen. No test opens ptn.ninja.
+// - The review's link to PTN Ninja holds the same text and the position on screen, or, for a long game, the text
+//   without the engine's notes, with a line that says so. No test opens ptn.ninja.
 // - A shared review's intro (packages/review/src/SharedIntro.svelte, as exports.spec.ts checks it on the other sites):
 //   a sender's network and engine that Mistak does not have, for a game of one move and of three, and Mistak's own
 //   engine and network, which the game keeps, with one variation of the sender's.
@@ -31,14 +32,16 @@ import { keptNode } from "../../../packages/analysis/src/kept.ts";
 import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
-import { ptnNinjaLink } from "../../mistak/src/lib/import/ways.ts";
+import { ptnNinjaLink, readWay } from "../../mistak/src/lib/import/ways.ts";
+import { MAX_LINK } from "../../mistak/src/lib/review/ptnNinja.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites,
          fillStorage } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
-import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose, expectNoSearch,
-         keepEngineOff, moveList, openMistakReview, readMistakReview, reviewTab, savedExport } from "./mistak-review.ts";
+import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose,
+         expectNoSearch, keepEngineOff, longMistakReview, moveList, openMistakReview, readMistakReview,
+         reviewTab, savedExport } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -49,6 +52,8 @@ const listed = (page: Page) => page.locator(".movelist [data-path]");
 /** The clipboard's text. Windows' clipboard gives each line end back as CR LF. */
 const clipboard = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+/** The line under the review's links that says what a long game's link to PTN Ninja leaves out. */
+const leftOut = (page: Page) => page.getByText(/the PTN Ninja link leaves out the engine's evaluations/);
 /** A pattern of the text `text`, as it is. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */
@@ -183,9 +188,30 @@ test.describe("Mistak's review", () => {
     await expect(link).toHaveAttribute("href", ptnNinjaLink(text, { ply: 0, branch: "" }));
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
     await expect(link).toHaveAttribute("href", ptnNinjaLink(text, { ply: 3, branch: "" }));
+    await expect(leftOut(page)).toHaveCount(0);
     await expectNoSearch(page);
     await reviewTab(page);
     expect((await savedExport(page, /^Annotated record as a file/)).text).toBe(text);
+    await expectNoSearch(page);
+  });
+
+  // The Privacy page says what the link holds: the game, the review's notes and the player's lines, in a long link too
+  test("a long game's link to PTN Ninja leaves out the engine's notes, and a line says so", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openMistakReview(page, longMistakReview());
+    await expect(leftOut(page)).toHaveText("This game is long, so the PTN Ninja link leaves out the engine's "
+      + "evaluations. The annotated record in Export has them.");
+    const { text } = await savedExport(page, /^Annotated record as a file/);
+    expect(text).toContain("{name:");
+    expect(ptnNinjaLink(text, { ply: 0, branch: "" }).length).toBeGreaterThan(MAX_LINK);
+    const href = (await page.getByRole("link", { name: "Open in PTN Ninja" }).getAttribute("href"))!;
+    expect(href.length).toBeLessThanOrEqual(MAX_LINK);
+    const way = readWay(href), record = "record" in way ? way.record : "";
+    expect(record.replace(/\s+/g, " ")).toBe(text.replace(/\{name:[^}]*\}/g, "").replace(/\s+/g, " "));
+    expect(record).not.toContain("{name:");
+    expect(record).toMatch(/\{\*Reviewed by Mistak with /);
+    expect(record).toContain("b2 was best");
+    expect(record).toMatch(/\n\{5w1\}\n5\. b2\b/);
     await expectNoSearch(page);
   });
 

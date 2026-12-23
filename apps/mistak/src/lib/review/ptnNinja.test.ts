@@ -26,25 +26,25 @@ function read(link: string) {
 
 test("the link holds the annotated record, and opens it at the position on screen", () => {
   const record = writePtn(game, input);
-  assert.deepEqual(read(openInPtnNinja(game, input, [])), { record, ply: "0", branch: null });
-  assert.deepEqual(read(openInPtnNinja(game, input, MAIN.slice(0, 3))), { record, ply: "2!", branch: null });
-  assert.deepEqual(read(openInPtnNinja(game, input, BRANCH)), { record, ply: "2!", branch: "2w1" });
+  assert.deepEqual(read(openInPtnNinja(game, input, []).href), { record, ply: "0", branch: null });
+  assert.deepEqual(read(openInPtnNinja(game, input, MAIN.slice(0, 3)).href), { record, ply: "2!", branch: null });
+  assert.deepEqual(read(openInPtnNinja(game, input, BRANCH).href), { record, ply: "2!", branch: "2w1" });
 });
 
 test("a position after the game's last move is on the main line of the link's record", () => {
-  const { record, ply, branch } = read(openInPtnNinja(game, input, AFTER));
+  const { record, ply, branch } = read(openInPtnNinja(game, input, AFTER).href);
   assert.deepEqual({ ply, branch }, { ply: "4!", branch: null });
   assert.deepEqual(parseRecord(record).moves, AFTER);
   assert.match(record, /\{\*The game ends here\.\}/);
 });
 
 test("the site's own reader takes the link's record, whatever position it opens", () => {
-  const way = readWay(openInPtnNinja(game, input, BRANCH));
+  const way = readWay(openInPtnNinja(game, input, BRANCH).href);
   assert.equal(way.way, "link");
   assert.deepEqual("record" in way && parseRecord(way.record).moves, MAIN);
 });
 
-test("a link over the limit leaves the engine's notes out, and one at the limit keeps them", () => {
+test("a link over the limit leaves the engine's notes out and says so, and one at the limit keeps them", () => {
   // A line in a note that does not pack well: squares by a fixed generator
   let seed = 1;
   const square = () => "abcde"[(seed = (seed * 48271) % 2147483647) % 5] + (1 + ((seed = (seed * 48271) % 2147483647) % 5));
@@ -54,12 +54,13 @@ test("a link over the limit leaves the engine's notes out, and one at the limit 
     return { main: long, children: path => long.filter(m => m.path.slice(0, -1).join() === path.join()) };
   };
   const linkOf = (moves: number) => openInPtnNinja(withLine(moves), input, MAIN);
-  const whole = (moves: number) => /pv>/.test(read(linkOf(moves)).record);
+  const whole = (moves: number) => /pv>/.test(read(linkOf(moves).href).record);
   let most = 1;
   while (whole(most + 50)) most += 50;
   while (whole(most + 1)) most++;
   const at = linkOf(most), over = linkOf(most + 1);
-  assert.ok(at.length <= MAX_LINK && at.length > MAX_LINK - 20, `${at.length}`);
-  assert.equal(read(over).record, writePtn(withLine(most + 1), { ...input, engineNotes: false }));
-  assert.ok(over.length < 200);
+  assert.ok(at.href.length <= MAX_LINK && at.href.length > MAX_LINK - 20, `${at.href.length}`);
+  assert.deepEqual([at.notesLeftOut, over.notesLeftOut], [false, true]);
+  assert.equal(read(over.href).record, writePtn(withLine(most + 1), { ...input, engineNotes: false }));
+  assert.ok(over.href.length < 200);
 });

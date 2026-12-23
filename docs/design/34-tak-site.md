@@ -896,6 +896,8 @@ done, as the Export menu does.
 - **A position after the game's last move** can only be on the main line there. For such a position, the link's main
   line goes on to it, with the note `{*The game ends here.}` at the game's last move and with no result.
 - **A link over 8,000 characters leaves out the engine's notes.** The review's words, the marks and the branches stay.
+  A small line under the links says so then: "This game is long, so the PTN Ninja link leaves out the engine's
+  evaluations. The annotated record in Export has them."
   ptn.ninja's server took an address of 8,100 characters and refused one of 12,000 ("414 URI Too Long"). A made-up game
   of 120 plies, with a line of 12 moves in each engine note, needs about 4,500.
 - **No test opens ptn.ninja.** The tests check the link's text. The load on ptn.ninja is a check by hand, with a made-up
@@ -1281,8 +1283,9 @@ This document is the plan. The engine's plan is in the engine repository's `game
   `src/lib/review/ptn.ts` writes it as PTN. `annotate.ts` and `exportText.ts` beside it connect the two, and
   `ptnNinja.ts` makes the link. The unit tests are beside each file. The browser tests are in `apps/hedgeschool/tests`:
   - `mistak-review-file.spec.ts`: the record from the review, copied and as a file, and from the Review tab is one text,
-    which Mistak reads back. The link to ptn.ninja holds that text and the position on screen. The Analysis board
-    copies and saves its own.
+    which Mistak reads back. The link to ptn.ninja holds that text and the position on screen. For a made-up
+    game of 260 moves (`longMistakReview`), the link holds the text without the engine's notes, and the line under it
+    says so. The Analysis board copies and saves its own.
   - `mistak-events.spec.ts`: the event `export` for the review file and the annotated record, from the review and from
     the Review tab, with a review file that loads or fails and the review snapshot (Cyanotype's
     `cyanotype-events.spec.ts`).

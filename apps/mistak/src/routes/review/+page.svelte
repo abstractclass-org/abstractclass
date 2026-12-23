@@ -147,8 +147,13 @@
   const bar = new ReviewBar({ game: () => game, moves: () => kept?.record.moves.length ?? 0, budget: () => budget,
                               frozen: () => !!snapshot, stale: () => game === snapshotGame });
   // The annotated record in PTN Ninja, at the position on screen. It waits for the review's end, as the Export menu does.
-  const openIn = $derived(R && kept && bar.done
-    ? { href: ptnNinjaPage(R, "turn", kept.record, game?.branches ?? {}, session.network, current), name: "PTN Ninja" } : null);
+  // A link that is too long leaves the engine's notes out, and a line under it says so.
+  const ninja = $derived(R && kept && bar.done
+    ? ptnNinjaPage(R, "turn", kept.record, game?.branches ?? {}, session.network, current) : null);
+  const openIn = $derived(ninja && { href: ninja.href, name: "PTN Ninja", note: ninja.notesLeftOut
+    ? "This game is long, so the PTN Ninja link leaves out the engine's evaluations. "
+      + "The annotated record in Export has them."
+    : undefined });
   // The review's events (Hedge School's design 17): when it opens and when it ends, with what it ran with and how long
   // it took. The time counts from the review's start, or from a change of its network or depth, which starts it again.
   // A review that opened already done (doneBefore: its mark covers it, or the store held every step's results) sends
