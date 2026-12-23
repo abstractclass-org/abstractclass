@@ -19,9 +19,11 @@ test("a shared review's record reads back with its start, komi and result", () =
   assert.deepEqual([record.moves, record.komi, record.result, record.tags.Size], [["a1", "f6", "Cc3"], 2.5, "R-0", "6"]);
 });
 
+/** What the shared reviews below ran with. */
+const RUN = { module: "0123abcd", model: "89ef4567", visits: 512 };
 /** The `packed` part of the link that shares a record's review. */
-const packedOf = (text: string) => new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [],
-  { module: "0123abcd", model: "89ef4567", visits: 512 })).hash.slice(1)).get("packed")!;
+const packedOf = (text: string) =>
+  new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [], RUN)).hash.slice(1)).get("packed")!;
 /** The record that the receiver of a link reads. */
 const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
 
@@ -45,7 +47,7 @@ test("a shared review has the record's own result, from the tag or from the word
 test("the link leaves the kept record's own tags as they are", () => {
   for (const tag of ["", '[Result "*"]\n']) {
     const record = parseRecord(`[Size "6"]\n${tag}\n1. a1 f6\n2. Cc3 0-F`), tags = { ...record.tags };
-    reviewLink("https://example.com", record, [], { module: "0123abcd", model: "89ef4567", visits: 512 });
+    reviewLink("https://example.com", record, [], RUN);
     assert.deepEqual(record.tags, tags);
   }
 });

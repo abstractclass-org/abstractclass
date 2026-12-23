@@ -59,9 +59,11 @@ test("the shared record numbers the turns as the record does, and reads back as 
   assert.deepEqual(parseRecord(sharedRecord(base(GAME.moves))).moves, GAME.moves);
 });
 
+/** What the shared reviews below ran with. */
+const RUN = { module: "0123abcd", model: "89ef4567", visits: 512 };
 /** The `packed` part of the link that shares a record's review. */
-const packedOf = (text: string) => new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [],
-  { module: "0123abcd", model: "89ef4567", visits: 512 })).hash.slice(1)).get("packed")!;
+const packedOf = (text: string) =>
+  new URLSearchParams(new URL(reviewLink("https://example.com", parseRecord(text), [], RUN)).hash.slice(1)).get("packed")!;
 /** The record that the receiver of a link reads. */
 const received = (packed: string) => parseRecord(sharedRecord(decodeShare(packed)));
 
@@ -78,10 +80,9 @@ test("a shared review has the record's own result, from the tag or from the word
 });
 
 test("the link leaves the kept record's own tags as they are", () => {
-  const run = { module: "0123abcd", model: "89ef4567", visits: 512 };
   for (const tag of ["", '[Result "*"]\n', '[Result "b+12"]\n']) {
     const record = parseRecord(`[Blue "Ann"]\n${tag}\n1. 2@-6,-2 2. 1@0,0 3@1,1 r+5`), tags = { ...record.tags };
-    reviewLink("https://example.com", record, [], run);
+    reviewLink("https://example.com", record, [], RUN);
     assert.deepEqual(record.tags, tags);
   }
 });
