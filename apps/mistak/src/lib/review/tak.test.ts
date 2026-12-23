@@ -43,6 +43,9 @@ test("a move played: its player, and whether it covered an opponent's piece on t
   assert.equal(covers("a1>", { ply: 4, stacks }), true);
   assert.equal(covers("a1+", { ply: 4, stacks }), false); // onto an empty square
   assert.equal(covers("c3", { ply: 4, stacks }), false); // a placement
+  // A capstone that flattens its own player's wall covers no opponent's piece
+  const walls: GamePosition["stacks"] = { a1: [["white", "capstone"]], b1: [["white", "wall"]] };
+  assert.equal(tak.played("a1>", fields({ ply: 4, stacks: walls }), fields({ flattened: true })).covers, false);
   assert.equal(covers("b1<", { ply: 5, mover: "black", stacks }), true); // Black's move onto White's flat
   assert.equal(tak.played("b1<", fields({ mover: "black", stacks }), fields()).player, 1);
 });

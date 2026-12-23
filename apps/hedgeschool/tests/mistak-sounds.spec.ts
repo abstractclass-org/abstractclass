@@ -16,7 +16,7 @@ import { DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
 import { keepBefore } from "./keep-before.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { practiceGameOn, square } from "./mistak-practice.ts";
+import { moves, practiceGameOn, reserve, square } from "./mistak-practice.ts";
 
 const CLIPS = ["button/edge", "button/cut", "pencil/edge", "pencil/cut"].map(name =>
   [name, readFileSync(new URL(`../../mistak/static/sounds/${name}.mp3`, import.meta.url), "latin1")] as const);
@@ -45,22 +45,30 @@ const GAME = "a1 e5 c3 c2 b3 d2 c3- d2< Cb2 Sd3 b3> d1 a2 3c2>12 e1".split(" ");
 const path = (ply: number) => GAME.slice(0, ply).join(" ");
 const listed = (page: Page, at: string) => page.locator(`.movelist .mv[data-path="${at}"]`);
 /** Checks that the page is at the line `at`. */
-const expectAt = (page: Page, at: string) => expect(listed(page, at)).toHaveAttribute("aria-current", "location");
+const expectAt = (page: Page, at: string, timeout?: number) =>
+  expect(listed(page, at)).toHaveAttribute("aria-current", "location", { timeout });
 async function press(page: Page, key: string, at: string) {
   await page.keyboard.press(key);
   await expectAt(page, at);
+}
+/** Plays a move of the player's own by clicks on `squares`, to the line `at`. The board takes no click before the
+ *  engine's rules for the position on screen, which come later on a busy machine: its pieces to place show with them. */
+async function playOwn(page: Page, squares: string[], at: string) {
+  await expect(reserve(page)).toBeVisible({ timeout: 60_000 });
+  for (const name of squares) await square(page, name).click();
+  await expectAt(page, at, 60_000); // the engine's rules add the move to the tree
 }
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(async ({ page, context }) => {
   test.skip(!MISTAK, NO_MISTAK);
+  test.setTimeout(240_000);
   await declineMistakGames(context);
   await countClips(page);
   await page.setViewportSize({ width: 1376, height: 952 });
 });
 
 test("the review: a step or a clicked move plays its move's clip, and a step back or a jump plays none", async ({ page }) => {
-  test.setTimeout(240_000);
   await openMistakReview(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press("Home");
@@ -87,28 +95,21 @@ test("the review: a step or a clicked move plays its move's clip, and a step bac
   // A move of the player's own makes a variation: Black's c2+ onto White's c3, after the game's b3
   await listed(page, path(5)).click();
   await expect.poll(() => heard(page)).toEqual([...before, "button/cut", "button/edge"]);
-  await square(page, "c2").click();
-  await square(page, "c3").click();
-  await expectAt(page, `${path(5)} c2+`);
+  await playOwn(page, ["c2", "c3"], `${path(5)} c2+`);
   await expect.poll(() => heard(page)).toEqual([...before, "button/cut", "button/edge", "button/cut"]);
 });
 
 test("the Analysis board: the player's own moves play their clips", async ({ page }) => {
-  test.setTimeout(240_000);
   await keepEngineOff(page);
   await page.goto(atMistak(`/analysis#${new URLSearchParams({ record: '[Size "5"]\n\n1. a1 e5\n2. c3 c2 *\n', at: "4" })}`));
-  await expect(listed(page, path(4))).toHaveAttribute("aria-current", "location", { timeout: 120_000 });
-  await square(page, "c3").click();
-  await square(page, "c2").click();
-  await expectAt(page, `${path(4)} c3-`);
+  await expectAt(page, path(4), 120_000);
+  await playOwn(page, ["c3", "c2"], `${path(4)} c3-`);
   await expect.poll(() => heard(page)).toEqual(["button/cut"]);
-  await square(page, "a5").click();
-  await expectAt(page, `${path(4)} c3- a5`);
+  await playOwn(page, ["a5"], `${path(4)} c3- a5`);
   await expect.poll(() => heard(page)).toEqual(["button/cut", "button/edge"]);
 });
 
 test("the display settings: no clip plays with the sounds off, and the set chosen plays with them on", async ({ page }) => {
-  test.setTimeout(240_000);
   await keepBefore(page, DISPLAY_KEY, { sound: false });
   await openMistakReview(page);
   await listed(page, path(6)).click();
@@ -126,9 +127,10 @@ test("the display settings: no clip plays with the sounds off, and the set chose
 });
 
 test("Practice: the player's move onto the bot's piece plays the removal's clip", async ({ page }) => {
-  test.setTimeout(240_000);
   await practiceGameOn(page, { moves: GAME.slice(0, 4) });
   await square(page, "c3").click();
   await square(page, "c2").click();
   await expect.poll(async () => (await heard(page))[0]).toBe("button/cut"); // the bot's answer may follow it
+  await expect(moves(page)).toHaveCount(6, { timeout: 60_000 }); // the bot has answered: one clip for each move
+  await expect.poll(async () => (await heard(page)).length).toBe(2);
 });
