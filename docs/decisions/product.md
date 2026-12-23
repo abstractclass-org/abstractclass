@@ -15794,3 +15794,24 @@ The JavaScript of a first load, in kilobytes of 1,000 bytes after gzip, each fil
   has both.
 - **Not taken:** two tokens outside the breakpoints, with a `@custom-variant` for each class. They add no media query,
   but Tailwind then puts the header's rules behind those of `sm:` and `lg:`.
+
+### The last five error lines take the error's colour, and a check keeps the rule (2026-12-24)
+
+abscls-fsbsh, after abscls-8tl1.143 ("An error's text takes the error's colour on the three sites"). Five lines with
+the role `alert` had no colour class and showed in the page's ink. They now take `text-error`, with the same words in
+the same places.
+
+- **The lines:** the opening book that did not load (`BookTable.svelte`), the two lines of Mistak's board lab (a
+  position that the engine refuses, and one that no game can reach, with its reasons), and the engine measure's two
+  lines (the tab was hidden, and the browser refused the copy: `MeasurePage.svelte`, on the three sites).
+- **What takes the colour:** the failure's own text. A button and a next step in a paragraph of its own keep the
+  page's colour. A next step in the failure's own paragraph takes the error's, as the toast's text does
+  (`Toast.svelte`: "The site did not make the image. Try again.").
+- **The check:** `scripts/error-lines.test.mjs`, in `npm run check:all`. Each element with `role="alert"` in a
+  `.svelte` file has `text-error`, on it or on an element in it, and `text-blunder` stands only in its three places. A
+  failure names the file and the line. The Documents workflow installs no packages, so there it skips the first rule,
+  which needs Svelte's parser.
+- **The dark theme's contrast is too low:** `--error` there (#e24845) has 4.16 to 1 on the page and 3.69 to 1 on a
+  panel, under the 4.5 to 1 of WCAG 2 for text of a normal size, on every error line of the sites, and abscls-d2y2f
+  has it.
+- **Tests:** `tests/error-lines.spec.ts` makes the five lines show and checks their colour in both themes.

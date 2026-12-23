@@ -92,7 +92,8 @@
 
     {#if m.hiddenStop}
       <div role="alert" class="mb-3">
-        <p>The tab was hidden, so the measure of {m.hiddenStop} stopped. The page did not keep its numbers.</p>
+        <p class="text-error">The tab was hidden, so the measure of {m.hiddenStop} stopped. The page did not keep its
+          numbers.</p>
         <p>Keep this tab in front, then select "Run it again".</p>
         <p><button class="btn-primary" onclick={() => m?.start()}>Run it again</button></p>
       </div>
@@ -141,8 +142,8 @@
       <p><button class="btn-primary" onclick={copy}>Copy results</button>
         {#if copied === "copied"}<span role="status"> The results are copied.</span>{/if}</p>
       {#if copied === "refused"}
-        <p role="alert">The browser did not let the page copy the results. The page selected the text below. Press
-          Ctrl+C, or touch and hold the text and select Copy.</p>
+        <p class="text-error" role="alert">The browser did not let the page copy the results. The page selected
+          the text below. Press Ctrl+C, or touch and hold the text and select Copy.</p>
       {/if}
       <textarea bind:this={block} readonly rows="16" class="w-full p-2 font-mono text-xs bg-panel border border-line rounded"
                 aria-label="The results" data-testid="measure-block">{m.text}</textarea>

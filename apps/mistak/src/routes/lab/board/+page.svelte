@@ -150,11 +150,11 @@
     <p class="text-sm text-muted" role="status">Starting the engine…</p>
   {/if}
   {#if answer?.refused}
-    <p class="text-sm [overflow-wrap:anywhere]" role="alert" data-refused>
+    <p class="text-sm text-error [overflow-wrap:anywhere]" role="alert" data-refused>
       The engine refuses this position. {answer.refused}
     </p>
   {:else if unreached.length}
-    <div class="text-sm" role="alert" data-unreached>
+    <div class="text-sm text-error" role="alert" data-unreached>
       <p>No game can reach this position:</p>
       <ul class="list-disc pl-5">
         {#each unreached as reason, i (i)}

@@ -185,7 +185,7 @@
     <p class="py-2 text-muted" role="status">Loading the book…</p>
   {:else if at.state === "failed"}
     <div class="py-2" role="alert">
-      <p>The book did not load. Check your connection, then try again.</p>
+      <p class="text-error">The book did not load. Check your connection, then try again.</p>
       <button type="button" class="btn-secondary mt-1.5 px-3 py-0.5 text-xs" onclick={onretry}>Try again</button>
     </div>
   {:else if position && !rows.length}
