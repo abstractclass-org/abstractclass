@@ -235,6 +235,13 @@ Worker: the free plan's daily request limit would apply, and `_headers` does not
 
 **The npm cache:** `actions/setup-node` keeps npm's cache between runs, so `npm ci` downloads less.
 
+**The caches of the Tests workflow:** each job keeps npm's cache, the engines' files and Playwright's browsers. The jobs
+of one system share them, but WebKit has a browser cache of its own. A run finds the caches of its own branch and of
+`main` alone, and Tests never runs on `main`. So a branch's first run downloads these files and saves a set of its own,
+which costs 10 to 19 seconds a job ([decisions/architecture.md](decisions/architecture.md), "A branch's first Tests run
+finds no cache"). GitHub removes the caches that were used longest ago when the repository's caches pass 10 GB. That
+needs no work.
+
 **Preview deployments:** each push to a branch other than `main` deploys a preview. Preview addresses are public, and
 unlisted (`noindex`, design 23), while the live address is indexed. **Preview access** in the project's settings can
 put them behind a sign-in (Cloudflare Access).
@@ -818,14 +825,17 @@ a push to `main` that the owner did not say to make. The owner's word to release
   time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for none, so each
   commit keeps its result. Each job builds the site as production does, with the practice games' storage on:
   - **`test (layout)`, `test (long)` and `test (other)`, on Linux:** the three parts of the job `test`, each a job on
-    its own runner with its own previews. Each runs `npm run check:all` at the root, then a part of the browser tests in
-    Chromium: the layout test (tests/layout.spec.ts), the files of the variable `LONG_SPECS` in `tests.yml`, or every
-    other spec file in tests/. Each case runs in one part, and a new spec file goes into `other`
-    (`scripts/test-parts.test.mjs` checks both). `LONG_SPECS` holds the files that take the most time, such as
-    Cyanotype's practice games against the bot (`cyanotype-practice.spec.ts`) and the live reviews with the engine
-    (`cyanotype-live-review.spec.ts` and `mistak-live-review.spec.ts`). The other tests of a review load a stored one.
-    `check:all` holds the one list of the checks before the browser tests (`scripts/check-all.mjs`). Run it before a
-    push to get the same result.
+    its own runner with its own previews. Each runs a part of the browser tests in Chromium: the layout test
+    (tests/layout.spec.ts), the files of the variable `LONG_SPECS` in `tests.yml`, or every other spec file in tests/.
+    Each case runs in one part, and a new spec file goes into `other` (`scripts/test-parts.test.mjs` checks both).
+    `LONG_SPECS` holds the files that take the most time, such as Cyanotype's practice games against the bot
+    (`cyanotype-practice.spec.ts`) and the live reviews with the engine (`cyanotype-live-review.spec.ts` and
+    `mistak-live-review.spec.ts`). The other tests of a review load a stored one. Before its browser tests,
+    `test (long)` runs `npm run check:all` at the root. That command holds the one list of the checks before the browser
+    tests (`scripts/check-all.mjs`). Run it before a push to get the same result. The two other parts run only its
+    engine and build steps (the variable `BUILD_STEPS`). So a failed check, such as a type check or a unit test, turns
+    `test (long)` red before its browser tests, and the other parts still give their results. A failed engine or build
+    step turns each job red.
   - **`test-windows (layout)`, `test-windows (long)` and `test-windows (other)`, on Windows:** the same three parts, by
     the same list. They run in Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is
     Segoe UI there) and Windows' drawing of text. Linux does not show these. They change where text wraps or overflows.
@@ -850,9 +860,9 @@ a push to `main` that the owner did not say to make. The owner's word to release
   Each job also serves Cyanotype's build (`apps/cyanotype`) on port 4174, beside the site's preview on port 4173, and
   sets `CYANOTYPE_BASE_URL=http://127.0.0.1:4174`. The build is the early access (`VITE_EDITION=early`), as the site's
   is. It has the engine's release files that `apps/cyanotype/engine.lock.json` pins, so the tests that need them run,
-  such as the review of Cyanotype's test game. Each part of the job `test` takes the build and the files that its own
-  `check:all` made (its steps `cyanotype-engine` and `cyanotype-build`). The jobs `test-webkit` and `test-windows` run
-  these steps of `check:all` too, with its option `--only`, so every job tests the same builds. Each job keeps
+  such as the review of Cyanotype's test game. Each job takes the build and the files that its own `check:all` made (its
+  steps `cyanotype-engine` and `cyanotype-build`). `test (long)` runs all the steps, and the other jobs run these with
+  the option `--only`, so every job tests the same builds. Each job keeps
   Cyanotype's downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview. In CI,
   `playwright.config.ts` stops the run with a message when `CYANOTYPE_BASE_URL` is missing. Outside CI, the Cyanotype
   tests skip without it ([working-notes.md](working-notes.md), "The tests on Cyanotype").

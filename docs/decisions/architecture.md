@@ -661,3 +661,64 @@ public repository and the history rewrites.
 - **One rule for the engine on the GPU:** `shipsGpu` and its type `Lock` are in `packages/engine/src/engineLock.ts`. The
   engine step stores ONNX Runtime's files by it, and the Notices page names ONNX Runtime by it.
 - **Mistak's `squareOf`** is in `apps/mistak/src/lib/board/squares.ts`, beside `squareName`.
+
+### A branch's first Tests run finds no cache (2026-12-24)
+
+- **The question** (abscls-6wfss): a run finds the caches of its own branch and of `main` alone, and Tests never runs on
+  `main`. So the first run of each branch downloads the engines' files and the browsers, and saves a set of its own.
+- **Decided:** no workflow on `main` that fills the caches. A run with no cache costs each job 10 to 19 seconds, and the
+  jobs run at the same time. The limit for a change was one minute a job.
+- **Measured** from the steps' times and the logs of 67 runs that ended from 2026-12-22 23:51 to 2026-12-23 23:05 UTC,
+  26 of them with no cache of the engines and the browsers. The steps are the caches with their post steps,
+  `setup-node`, `npm ci`, the engine steps of `check:all` and the install of the browsers. In seconds, as the median,
+  the range and the number of jobs:
+
+  | Job | With the caches | With no cache | More, by the medians |
+  | --- | --- | --- | --- |
+  | `test (layout)` | 43 (20 to 340), 37 jobs | 53 (36 to 157), 24 jobs | 10 |
+  | `test (long)` | no run yet | 45, 1 job | not known |
+  | `test (other)` | 44 (26 to 354), 37 jobs | 54 (35 to 336), 24 jobs | 10 |
+  | `test-webkit` | 59 (43 to 840), 41 jobs | 74 (52 to 458), 26 jobs | 15 |
+  | `test-windows (layout)` | 54 (37 to 72), 37 jobs | 65 (51 to 77), 25 jobs | 11 |
+  | `test-windows (long)` | 55 (38 to 66), 39 jobs | 74 (63 to 96), 26 jobs | 19 |
+  | `test-windows (other)` | 54 (37 to 77), 37 jobs | 66 (51 to 81), 24 jobs | 12 |
+
+  The long times on Linux are the system packages that the browser install gets with apt. No cache holds them. One run
+  had a slow download of the engines: 133 and 134 seconds in its two Linux Chromium jobs, against a median of 22.
+- **By cache,** the median seconds of its steps, with the cache and without:
+
+  | Cache | Linux, Chromium | WebKit | Windows |
+  | --- | --- | --- | --- |
+  | The engines (restore, engine steps, save) | 4 + 15 + 0, 1 + 22 + 1 | 4 + 15 + 1, 1 + 24 + 5 | 4 + 18 + 1, 2 + 26 + 3 |
+  | The browser (restore, download, save) | 2 + 0 + 0, 0 + 3 + 3 | 2 + 0 + 0, 0 + 3 + 3 | 4 + 0 + 0, 1 + 6 + 4 |
+  | npm (`setup-node`, `npm ci`, save) | 4 + 6 + 0, 1 + 6 + 0 | 4 + 6 + 0, 1 + 6 + 0 | 8 + 16 + 0, 5 + 18 + 2 |
+
+  On Linux, npm's cache saves no time: its restore (212 MB) takes longer than the downloads that it replaces. In 7 of
+  the 24 runs that count for `test (layout)` with no cache, the job still found npm's.
+- **The caches on GitHub** at about 22:55 UTC: 139 entries, 10.16 GiB, against the default limit of 10 GB. They belong
+  to `dev` and 12 branches, and none to `main`. A branch's set was 944 MB: the engines 112 MB on each system, npm 212 MB
+  (Linux) and 79 MB (Windows), and the browsers 108 MB for each Linux part, 95 MB (WebKit) and 119 MB (Windows).
+- **No set was removed before its branch used it again** in these runs. All 25 runs of `dev` found their caches. The
+  other branches' later runs came up to 6.4 hours after the one before, and found each cache that a job had saved. Two
+  missed a browser cache that no job had saved, because the job that would save it was red. Most branches have one run
+  (19 of 28), so most sets are never read. One branch had one entry left 5.5 hours after its last use.
+- **One browser cache for the three Linux parts:** they install the same browser and had a cache each. Now they share
+  the key `playwright-chromium-…`, as the parts on Windows share theirs. That saves 215 MB for each branch, of 1,052 MB
+  with the three parts. The part that ends first saves it. In the others the save stops with a warning, as it does on
+  Windows, and the job stays green.
+- **`check:all` runs whole in one Linux part.** Each part ran it, for 178 seconds as the median (131 to 295, 122 jobs).
+  The browser tests need only its engine and build steps (42 seconds). `test-windows` shows it: its three parts run
+  every spec file after these steps alone. So `long` runs the whole `check:all`, and `layout` and `other` run the engine
+  and build steps, which makes each of them about 2 minutes shorter.
+  - **Why `long`:** `layout` is the longest part, and `other` gets each new spec file.
+  - **No check is lost:** a release needs a green run, and `test (long)` is red when a check fails.
+    `scripts/test-parts.test.mjs` fails when `long` does not run the whole `check:all`, when another job does not run
+    the engine and build steps, or when a new site's two steps are not in `BUILD_STEPS`.
+  - **What a failure looks like now:** a failed type check or unit test turns `test (long)` red before its browser
+    tests, and the other six jobs still give their results. Before, it stopped all three Linux parts. A failed engine or
+    build step still turns every job red.
+- **Not taken:**
+  - A workflow on `main` that fills the caches, with saves by `main` and `dev` only. It would save the 10 to 19 seconds,
+    and most of the 10 GB. It costs one more workflow and a release to `main`.
+  - No npm cache on Linux. It would save 212 MB for each branch and lose no time. The cache also spares the npm
+    registry's downloads, so a fault of the registry stops fewer runs. How often that happens is not measured.

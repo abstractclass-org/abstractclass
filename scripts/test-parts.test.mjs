@@ -1,6 +1,8 @@
 // Tests that the parts of the browser tests in .github/workflows/tests.yml take each spec file once, on Linux (the job
 // test) and on Windows (test-windows). A part's pattern goes to Playwright's --grep or --grep-invert, which test it
 // against the case's project, file and titles, joined by spaces.
+// Also that each check of check:all runs in each run of the workflow: "test (long)" runs them all, and each other job
+// the engine and build steps. And that the parts of a job, which install the same browser, share one cache of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -11,9 +13,13 @@ const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8")
 const specs = readdirSync(join(root, "apps/hedgeschool/tests")).filter(name => name.endsWith(".spec.ts"));
 const lists = [...workflow.matchAll(/^ *LONG_SPECS: (\S+)$/gm)].map(match => match[1]);
 
+/** The text of each job, by its name. */
+const jobs = Object.fromEntries(workflow.slice(workflow.indexOf("\njobs:\n")).split(/^(?= {2}[\w-]+:$)/m).slice(1)
+  .map(text => [text.match(/^ {2}([\w-]+):/)[1], text]));
+
 /** The parts of a job: the names in its matrix, and the option and the pattern that its command gives each name. */
 function partsOf(job) {
-  const text = workflow.split(/^(?= {2}[\w-]+:$)/m).find(block => block.startsWith(`  ${job}:\n`));
+  const text = jobs[job];
   assert.ok(text, `tests.yml has the job ${job}`);
   assert.ok(text.includes('npx playwright test --project=chromium "${part[@]}"'), `${job}'s command takes its part`);
   const arms = [...text.matchAll(/^ *(\w+)\) part=\((--grep|--grep-invert) "([^"]+)"\) ;;$/gm)];
@@ -46,3 +52,45 @@ for (const job of ["test", "test-windows"]) {
     assert.deepEqual(takersOf(arms, "review-layout.spec.ts"), ["other"]);
   });
 }
+
+/** A job's steps, in order: each one's lines without the comments. */
+const stepsOf = job => jobs[job].replace(/^ *#.*\n/gm, "").split(/^ {6}- /m).slice(1);
+/** The value of a step's key, or undefined. */
+const valueOf = (step, key) => step.match(new RegExp(`^ *${key}: (.+)$`, "m"))?.[1];
+
+test("test (long) runs the whole check:all, and each other job its engine and build steps", () => {
+  const whole = "npm run check:all";
+  const builds = "npm run check:all -- --only ${{ env.BUILD_STEPS }}";
+  const expected = {
+    test: [["matrix.part == 'long'", whole], ["matrix.part != 'long'", builds]],
+    "test-webkit": [[undefined, builds]],
+    "test-windows": [[undefined, builds]],
+  };
+  assert.deepEqual(Object.keys(jobs), Object.keys(expected));
+  for (const [job, runs] of Object.entries(expected)) {
+    const steps = stepsOf(job);
+    const checks = steps.filter(step => step.includes("check:all"));
+    assert.deepEqual(checks.map(step => [valueOf(step, "if"), valueOf(step, "run")]), runs, job);
+    // A failed check fails its job, before the browser tests.
+    for (const step of checks) assert.equal(valueOf(step, "continue-on-error"), undefined, job);
+    assert.ok(steps.indexOf(checks.at(-1)) < steps.findIndex(step => valueOf(step, "id") === "browser"), job);
+    // No condition on the job itself, which would skip it.
+    assert.doesNotMatch(jobs[job], /^ {4}(if|continue-on-error):/m, job);
+  }
+  assert.ok(partsOf("test").matrix.includes("long"));
+  // check:all's step engine-paths reads the whole history.
+  assert.equal(valueOf(stepsOf("test").find(step => step.includes("actions/checkout@")), "fetch-depth"), "0");
+});
+
+test("BUILD_STEPS holds each engine and build step of check:all that the browser tests need", () => {
+  const checkAll = readFileSync(join(root, "scripts/check-all.mjs"), "utf8");
+  const names = [...checkAll.matchAll(/\bname: "([\w-]+)"/g)].map(match => match[1]);
+  const lists = [...workflow.matchAll(/^ *BUILD_STEPS: (\S+)$/gm)].map(match => match[1].split(","));
+  assert.deepEqual(lists, [names.filter(name => /^(\w+-)?(engine|build)$/.test(name))]);
+});
+
+test("the parts of a job share one cache of Playwright's browsers, and no two jobs do", () => {
+  const keys = Object.keys(jobs).map(job => jobs[job].match(/^ *echo "playwright=(.+)"$/m)?.[1]);
+  for (const key of keys) assert.match(key ?? "no key", /^playwright-[a-z]+-\$\{\{ hashFiles\([^)]+\) \}\}$/);
+  assert.equal(new Set(keys).size, keys.length);
+});

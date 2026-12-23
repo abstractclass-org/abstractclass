@@ -35,6 +35,10 @@ permissions:
 # list. scripts/test-parts.test.mjs checks that the parts take each file once.
 env:
   LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race
+  # The steps of check:all that make what the browser tests read: each site's engine files and its build. "test (long)"
+  # runs the whole check:all, and each other job runs these steps alone, so each other check runs once in a run.
+  # scripts/test-parts.test.mjs checks both, and that the list has each site's two steps.
+  BUILD_STEPS: engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
 
 # The site's folder (design 26). npm ci runs at the root, with the workspace's one lockfile. The actions' paths (the
 # caches, the failures' screenshots) start at the root.
@@ -46,7 +50,8 @@ jobs:
   # The browser tests on Linux run in three parts at the same time, each on its own runner with its own previews:
   # "layout" is the layout sweep (tests/layout.spec.ts), "long" the files of LONG_SPECS, and "other" every other file.
   # Playwright's --shard does not fit: it divides by the count of tests and keeps each file whole, so on each file's
-  # times it gave parts of about 12 and 28 minutes. Each part runs check:all (about 3 minutes) and builds its own site.
+  # times it gave parts of about 12 and 28 minutes. Each part builds its own sites. "long" runs the whole check:all
+  # (about 3 minutes), and the two others only its engine and build steps (under 1 minute).
   #
   # A regular expression chooses a part's cases: --grep runs those that it matches, --grep-invert the rest, and "other"
   # inverts the expressions of the two other parts, so each case runs in one part. Playwright tests it against the
@@ -70,7 +75,7 @@ jobs:
       matrix:
         part: [layout, long, other]
     steps:
-      # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs).
+      # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs), which the part "long" runs.
       # continue-on-error, here and on setup-node, forgives a failure of the action's post step after the job's browser
       # tests passed. The checkout's post step only cleans up, and setup-node's only saves npm's cache. The line
       # forgives no failure of the action itself, and none in a job whose tests failed or did not run: the browser
@@ -93,7 +98,7 @@ jobs:
             echo "engine=engine-v2-${{ hashFiles('apps/hedgeschool/engine.lock.json') }}"
             echo "cyanotype-engine=cyanotype-engine-v2-${{ hashFiles('apps/cyanotype/engine.lock.json') }}"
             echo "mistak-engine=mistak-engine-v1-${{ hashFiles('apps/mistak/engine.lock.json') }}"
-            echo "playwright=playwright-${{ matrix.part }}-${{ hashFiles('package-lock.json') }}"
+            echo "playwright=playwright-chromium-${{ hashFiles('package-lock.json') }}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
@@ -134,12 +139,22 @@ jobs:
           key: ${{ steps.keys.outputs.mistak-engine }}
 
       # The checks before the browser tests, in the one command that people run too. Its list of steps, each with its
-      # flags and environment, is in scripts/check-all.mjs.
-      - run: npm run check:all
+      # flags and environment, is in scripts/check-all.mjs. The part "long" runs them all: "layout" takes the longest,
+      # and "other" gets each new spec file. These two run the engine and build steps, as test-webkit and test-windows
+      # do. When a check fails, "test (long)" is red at this step and its browser tests do not run. The run is then red,
+      # so no release takes the commit, and the other parts still give their results. When an engine or a build step
+      # fails, each job is red.
+      - if: matrix.part == 'long'
+        run: npm run check:all
+        working-directory: .
+      - if: matrix.part != 'long'
+        run: npm run check:all -- --only ${{ env.BUILD_STEPS }}
         working-directory: .
 
-      # A key for each part, and one for the job test-webkit: actions/cache does not save again a key that it found, so
-      # a job that shared a key with a job of other browsers would download its own browser in each run.
+      # One key for the three parts, which install the same browser: the first part that ends saves the cache, and the
+      # save of each other part stops with a warning. The job test-webkit has a key of its own: actions/cache does not
+      # save again a key that it found, so a job that shared a key with a job of other browsers would download its own
+      # browser in each run.
       - name: Cache Playwright's browsers
         uses: actions/cache@v6
         continue-on-error: true
@@ -229,7 +244,7 @@ jobs:
         with:
           path: apps/mistak/node_modules/.cache/engine
           key: ${{ steps.keys.outputs.mistak-engine }}
-      - run: npm run check:all -- --only engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
+      - run: npm run check:all -- --only ${{ env.BUILD_STEPS }}
         working-directory: .
 
       - name: Cache Playwright's browsers
@@ -320,7 +335,7 @@ jobs:
         with:
           path: apps/mistak/node_modules/.cache/engine
           key: ${{ steps.keys.outputs.mistak-engine }}
-      - run: npm run check:all -- --only engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
+      - run: npm run check:all -- --only ${{ env.BUILD_STEPS }}
         working-directory: .
 
       # Playwright keeps its browsers in the user's AppData on Windows.
