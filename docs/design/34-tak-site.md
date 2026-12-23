@@ -666,7 +666,8 @@ placement and no flattening. The engine's network gives a win, a draw and a loss
   pixels in many windows, wide ones too. The texts with one decimal fit there in Segoe UI (94 pixels, but 104 with
   "<0.1%" and ">99.9%"), and not in DejaVu Sans (116 pixels). The whole percents fit there in both fonts: in DejaVu
   Sans, the wider one, they take 83 pixels, and 94 with "<1%" and ">99%". The bar's text before the first result,
-  "not analyzed yet", shows where it fits, and else the bar's name and tooltip give it. The three texts have one
+  "not analyzed yet", shows where it fits. Where it has no room, "not analyzed" shows, and the bar's name and tooltip
+  give the longer text. The three texts have one
   decimal in the bar's parts, in the tooltip and in the gauge's note, and add up to 100.0%, by the largest remainder.
   The rule of every chance holds over that: a part above 0 that the remainders round to 0.0% reads "<0.1%", and one
   below 1 that they round to 100.0% reads ">99.9%" (`chancePct`). The bar's name for a screen reader and its tooltip

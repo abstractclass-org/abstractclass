@@ -180,17 +180,20 @@ test("Mistak's bar of three parts: each text fits, and the three chances show at
   await expectNoSearch(page);
 });
 
-test("Mistak's bar with no share yet: its text fits, or does not show and the bar's name and tooltip give it", async ({ page }) => {
+test("Mistak's bar with no share yet: its text fits, or a shorter one shows and the bar's name and tooltip give it", async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await keepEngineOff(page);
   await page.goto(atMistak("/analysis"));
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
   const shownAt = await sweepTexts(page, "empty");
-  expect(shownAt.get(WIDTHS.at(-1)!)!.empty, "the text at the widest window").toEqual(["not analyzed yet"]);
+  const LONG = ["not analyzed yet"], SHORT = ["not analyzed"];
+  for (const [width, { empty }] of shownAt) expect([LONG, SHORT], `the text at ${width} px`).toContainEqual(empty);
+  expect(shownAt.get(WIDTHS.at(-1)!)!.empty, "the text at the widest window").toEqual(LONG);
   await expect(winBar(page)).toHaveAttribute("title", WIN);
-  // At the narrowest one it shows too, or the bar's tooltip and its name have it
+  // At the narrowest one the long text has room in Segoe UI and not in DejaVu Sans: the bar's tooltip and its name have it
+  expect(shownAt.get(WIDTHS[0])!.empty, "the text at 320 px").toEqual(LINUX_FONT ? SHORT : LONG);
   await page.setViewportSize({ width: WIDTHS[0], height: 860 });
-  if (shownAt.get(WIDTHS[0])!.empty.length) await expect(winBar(page)).toHaveAttribute("title", WIN);
+  if (!LINUX_FONT) await expect(winBar(page)).toHaveAttribute("title", WIN);
   else {
     await expect(winBar(page)).toHaveAttribute("title", `${WIN} \u00b7 not analyzed yet`);
     await expect(winBar(page)).toHaveAccessibleName(`${WIN} \u00b7 not analyzed yet`);

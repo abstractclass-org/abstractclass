@@ -20,11 +20,13 @@
     labels?: [string, string] | [string, string, string] | null; // Blue's text, then Red's, then the draw's
     short?: [string, string, string] | null; // `labels` in fewer digits, for the line under a bar of three parts
     empty?: string; // the text of a bar with no share yet
+    emptyShort?: string; // `empty` in fewer words, for a flat bar with no room for it
     sub?: [number, number] | null; // each side's part of its own part, 0 to 1 (two parts only)
     title: string; // what the bar shows: its tooltip, and the gauge's name
     note?: string; // the numbers in words, after the title (the three chances). A gauge with one has a tooltip
   }
-  let { share, draw, upright = false, labels = null, short = null, empty = "", sub = null, title, note }: Props = $props();
+  let { share, draw, upright = false, labels = null, short = null, empty = "", emptyShort = "not analyzed", sub = null, title,
+        note }: Props = $props();
 
   const GAUGE_TEXT_PX = 40; // the length of a side's part of the gauge that has room for its text, written up
   const GAUGE_TEXT = "absolute left-1/2 -translate-x-1/2 rotate-180 [writing-mode:vertical-rl] text-[0.6rem] leading-none font-semibold tracking-[0.1em] tabular-nums";
@@ -64,9 +66,12 @@
   const lineTexts = $derived([labels, short]);
   const under = $derived(PARTS.some((part, i) => !!labels?.[part.label] && !shown[i]) // its place in lineTexts, or -1
     ? lineText.findIndex(texts => fits(PARTS.map((_, i) => texts[i]), line, 2 * LINE_GAP)) : -1);
-  // The text of a bar with no share yet. Where it has no room, the bar's name and tooltip give it (`unseen`).
-  let emptyRoom = $state<Box>(), emptyText = $state<Box>();
-  const unseen = $derived(none && empty && !fits([emptyText], emptyRoom) ? `${title} · ${empty}` : undefined);
+  // The text of a bar with no share yet: `empty` where it fits, else `emptyShort`, else none. Where `empty` has no room,
+  // the bar's name and tooltip give it (`unseen`).
+  let emptyRoom = $state<Box>(), emptyText = $state<Box[]>([]);
+  const emptyTexts = $derived(empty ? [empty, emptyShort] : []);
+  const emptyShown = $derived(emptyTexts.findIndex((_, k) => fits([emptyText[k]], emptyRoom))); // its place, or -1
+  const unseen = $derived(none && empty && emptyShown !== 0 ? `${title} · ${empty}` : undefined);
 </script>
 
 {#if !upright && three}
@@ -115,7 +120,10 @@
           {#if labels && share <= 0.88}<span>{labels[1]}</span>{/if}
         </div>
       {:else}
-        <span class={["text-xs text-muted whitespace-nowrap", unseen && "invisible absolute"]} bind:contentRect={emptyText}>{empty}</span>
+        {#each emptyTexts as words, k (k)}
+          <span class={["text-xs text-muted whitespace-nowrap", emptyShown !== k && "invisible absolute"]}
+                bind:contentRect={emptyText[k]}>{words}</span>
+        {/each}
       {/if}
     </div>
     {#if sub}

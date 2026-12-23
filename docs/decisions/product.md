@@ -15505,3 +15505,15 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
 - **Not chosen:** "cap" for "capstone", because the site and its glossary have the one word. A break between the number
   and its word, because it adds a line and moves the board.
 - **Test:** `layout.spec.ts`, "the reserve stays in its card on Mistak's review at 320 pixels".
+
+### An empty win chance bar shows a shorter text where the long one has no room (2026-12-24)
+
+- **What was wrong:** before the first result, the flat win chance bar says "not analyzed yet". At its least width, 96
+  pixels, that text has no room in a wide font such as DejaVu Sans, and the bar was empty. Its tooltip and its name have
+  the text, but a touch screen shows no tooltip.
+- **The change:** the bar then shows "not analyzed", 77.5 pixels wide in DejaVu Sans. The tooltip and the
+  name keep "not analyzed yet". Nothing changes where the long text fits. It is in the shared bar
+  (`packages/review/src/ShareBar.svelte`), so the three sites have it.
+- **The words:** "not analyzed" has the long text's own words, so a player reads one state and not two. "no result yet"
+  can read as the game's result, and "no data" does not say what is missing.
+- **Test:** `share-bar.spec.ts`, "Mistak's bar with no share yet".
