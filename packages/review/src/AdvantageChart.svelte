@@ -10,6 +10,7 @@
   // search has the review's depth: the sweep draws the whole line first, and the label stage then refines it (design
   // 06). Faint, not dashed: the 50% line is dashed.
   import type { ChartMark } from "@abstractclass/analysis/model.ts";
+  import { LABELS } from "@abstractclass/analysis/labels.ts";
   import ChartTip, { pointerAt } from "./ChartTip.svelte";
   import { byMouse } from "./byMouse.ts";
 
@@ -101,11 +102,16 @@
   {/if}
 </svg>
 <!-- The labels, as dots in their label's colour, 7 pixels wide: drawn in HTML, since the SVG stretches,
-     and in a column as narrow as the summary's a circle in it would be a thin ellipse. -->
-{#each dots.filter(d => !Number.isNaN(blueWin[d.index + 1])) as d (d.index)}
-  <span class="absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-panel pointer-events-none"
-        style:left="{(100 * (d.index + 1)) / n}%" style:top="{100 * (1 - blueWin[d.index + 1])}%" style:background="var(--{d.label})"></span>
-{/each}
+     and in a column as narrow as the summary's a circle in it would be a thin ellipse. Where dots overlap, the worse
+     label's is on top (LABELS' order). They stay in the game's order in the page, in a layer of their own (isolate), so
+     that the pointer's dot and the note are over them all. -->
+<div class="absolute inset-0 isolate pointer-events-none">
+  {#each dots.filter(d => !Number.isNaN(blueWin[d.index + 1])) as d (d.index)}
+    <span class="absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-panel"
+          style:left="{(100 * (d.index + 1)) / n}%" style:top="{100 * (1 - blueWin[d.index + 1])}%"
+          style:background="var(--{d.label})" style:z-index={LABELS.indexOf(d.label)}></span>
+  {/each}
+</div>
 {#if hovered !== null && !Number.isNaN(blueWin[hovered])}
   <!-- A dot drawn in HTML, since the SVG stretches and would draw an ellipse. -->
   <span class="absolute size-2 -mt-1 -ml-1 rounded-full bg-ink border-[1.5px] border-panel pointer-events-none"

@@ -7,7 +7,7 @@
   // The pointer snaps to the bar under it and names its position: the decision, before its move. A click shows that
   // position.
   import type { ChartMark } from "@abstractclass/analysis/model.ts";
-  import { HARD } from "@abstractclass/analysis/labels.ts";
+  import { HARD, LABELS } from "@abstractclass/analysis/labels.ts";
   import ChartTip, { pointerAt } from "./ChartTip.svelte";
   import { byMouse } from "./byMouse.ts";
 
@@ -47,14 +47,18 @@
   <line x1="0" y1={BASE} x2={W} y2={BASE} class="stroke-line" vector-effect="non-scaling-stroke" />
   <line x1={x(current)} y1="0" x2={x(current)} y2={H} class="stroke-last" stroke-width="2" vector-effect="non-scaling-stroke" />
 </svg>
-<!-- The labels in their row under the bars, each under its turn: drawn in HTML, since the SVG stretches. -->
-{#each dots as d (d.index)}
-  {@const b = barAt(d.index)}
-  {#if b}
-    <span class="absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-panel pointer-events-none"
-          style:left="{(100 * (b.from + b.to)) / 2 / n}%" style:top="{(100 * (BASE + ROW / 2)) / H}%" style:background="var(--{d.label})"></span>
-  {/if}
-{/each}
+<!-- The labels in their row under the bars, each under its turn: drawn in HTML, since the SVG stretches.
+     Where dots overlap, the worse label's is on top, as on the Advantage chart. -->
+<div class="absolute inset-0 isolate pointer-events-none">
+  {#each dots as d (d.index)}
+    {@const b = barAt(d.index)}
+    {#if b}
+      <span class="absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-panel"
+            style:left="{(100 * (b.from + b.to)) / 2 / n}%" style:top="{(100 * (BASE + ROW / 2)) / H}%"
+            style:background="var(--{d.label})" style:z-index={LABELS.indexOf(d.label)}></span>
+    {/if}
+  {/each}
+</div>
 {#if hovered}
   <ChartTip at={(100 * (hovered.from + hovered.to)) / 2 / n} title={hovered.title} lines={hovered.details} />
 {/if}
