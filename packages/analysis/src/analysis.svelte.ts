@@ -260,6 +260,8 @@ export class GameAnalysis<G extends GameTypes> {
   private unread = false;
   private readonly replace: AnalysisOptions["replace"];
   private reading: Promise<boolean> | null = null; // that read, one for the changes that come meanwhile (readAgain)
+  // The path keys of the kept nodes that the engine failed to read (readFailure)
+  private unreadLines = $state.raw<string[]>([]);
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
   private changes = new Set<Promise<unknown>>(); // the tree's changes under way, with their writes (changing, takeFrom)
   private readonly game: Game<G>;
@@ -564,6 +566,17 @@ export class GameAnalysis<G extends GameTypes> {
     return [...this.failed.values()].at(-1) ?? this.error;
   }
 
+  /** The engine's failure that leaves a gap in what the page writes from the lines on the screen (the annotated record,
+   *  Hedge School's design 13): the engine failed to read the game, or a kept line that the tree still lacks. Else null,
+   *  also where a search failed (engineError), and where the tree lacks a line because the rules refused it or the player
+   *  deleted it. A new load of the page reads the lines again. */
+  get readFailure(): EngineFailed | null {
+    const { branches } = this;
+    const gap = this.rulesReady ? this.unreadLines.some(k => !(k in branches) && mainIndex(k.split(" "), this.mainNames) === null)
+      : !!this.error && !this.refused;
+    return gap ? new EngineFailed("error", new Error(this.error)) : null;
+  }
+
   /** Notes that the engine task under `key` (failed) failed with the error `text`, the latest failure, or (`text` null)
    *  that its failure no longer holds: a new search runs, or a result came. With nothing to clear, nothing changes, so
    *  that a result does not run the page again. */
@@ -803,8 +816,10 @@ export class GameAnalysis<G extends GameTypes> {
     }
     this.branches = branches;
     this.nextOrder = Math.max(this.nextOrder, old.nextOrder);
-    if (this.heldTree) // the engine failed at a kept line here: the tree held is the store's, which has the changes
+    if (this.heldTree) { // the engine failed at a kept line here: the tree held is the store's, which has the changes
       this.heldTree.nodes = this.heldTree.nodes.filter(n => !gone(n[0])).map(n => kept.get(n[0]) ?? n);
+      this.unreadLines = this.unreadLines.filter(k => !gone(k));
+    }
     for (const key of added) {
       const start = key.split(" ").slice(0, -2), before = old.positionAt(start);
       if (this.game.otherOrder && before && this.known(start)) this.settleAt(start, () => before); // the rules' answer on the turn
@@ -1042,12 +1057,13 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
-   *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the engine
-   *  refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure (error),
-   *  and the kept tree stays as it was (heldTree). The load itself writes nothing. No page shows the tree before its load
-   *  ends, so no player changes it meanwhile: on Review again they change the old board's, whose changes come then
-   *  (takeFrom). A change in that time would lose no variation all the same: what the browser keeps then has the nodes
-   *  still to come (nodesToKeep), and a node deleted then stays deleted, with the lines through it. */
+   *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the
+   *  engine refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure
+   *  (error), the kept tree stays as it was (heldTree), and the nodes that it did not read are noted (unreadLines). The load
+   *  itself writes nothing. No page shows the tree before its load ends, so no player changes it meanwhile: on Review
+   *  again they change the old board's, whose changes come then (takeFrom). A change in that time would lose no
+   *  variation all the same: what the browser keeps then has the nodes still to come (nodesToKeep), and a node deleted
+   *  then stays deleted, with the lines through it. */
   private async addNodes(kept: KeptNode[], main: string[] = []) {
     // Version 1 kept a line's end alone: each node before it takes the order of its first line
     const nodes = [...kept], own = new Set(kept.map(n => n[0]));
@@ -1056,6 +1072,7 @@ export class GameAnalysis<G extends GameTypes> {
     const keys = [...own], parents = new Set(keys.map(parentKey)), since = this.deletions.length;
     const held = { nodes, main, failed: false };
     this.heldTree = held;
+    const refused: string[] = []; // the nodes that the rules refused: what follows them drops too
     this.nextOrder = Math.max(-1, ...nodes.map(n => n[1])) + 1; // a move of the player's comes after them
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped.
@@ -1073,7 +1090,10 @@ export class GameAnalysis<G extends GameTypes> {
     for (const leaf of keys.filter(k => !parents.has(k))) {
       try {
         if (await taken(leaf)) continue;
-        for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length)) if (!(await taken(k))) break;
+        let last = leaf; // the first node of the line that the rules refuse
+        for (const k of keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length))
+          if (!(await taken(k))) { last = k; break; }
+        refused.push(last);
       } catch (e) {
         this.error = errorText(e);
         if (held.failed) continue;
@@ -1083,6 +1103,7 @@ export class GameAnalysis<G extends GameTypes> {
       }
     }
     if (!held.failed) this.heldTree = null;
+    this.unreadLines = !held.failed ? [] : keys.filter(k => !this.known(k.split(" ")) && !this.deletedSince(k, since) && !refused.some(r => isWithin(k, r)));
   }
 
   /** Board: the tree kept in the browser, or brought by a link or a record (design 21): its nodes, then its main line.

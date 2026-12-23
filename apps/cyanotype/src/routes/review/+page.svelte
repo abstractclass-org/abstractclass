@@ -25,7 +25,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import ReviewView, { WIDE, reviewSkeleton, type ReviewAgain } from "@abstractclass/review/ReviewView.svelte";
   import { ReviewBar } from "@abstractclass/review/progress.svelte.ts";
-  import type { ExportKind, ExportResult } from "@abstractclass/review/exports.ts";
+  import { wholeBranches, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
   import { LABEL_VISITS, SWEEP_VISITS, lineKeyMoves, warmCache } from "@abstractclass/analysis/cache.ts";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { openSnapshot as sharedSnapshot } from "@abstractclass/analysis/storedReview.ts";
@@ -372,8 +372,8 @@
     const k = kept;
     if (!k) throw new Error("no game is open");
     return deliverExport(kind, k.id, k.text, session.manifest, () => {
-      if (!R) throw new Error("the review is not ready");
-      return annotatedText(R, unit, k.record, game?.branches ?? {}, session.network);
+      if (!R || !game) throw new Error("the review is not ready");
+      return annotatedText(R, unit, k.record, wholeBranches(game, ENGINE_NAME), session.network);
     }, k.partner);
   }
 </script>

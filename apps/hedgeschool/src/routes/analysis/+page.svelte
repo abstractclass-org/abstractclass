@@ -38,7 +38,7 @@
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
-  import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, type ExportKind,
+  import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, wholeBranches, type ExportKind,
            type ExportResult } from "@abstractclass/review/exports.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
@@ -364,7 +364,7 @@
                                  fileEngine(session.manifest, session.network)),
       fileName: analysisFileName(),
       annotated: () => annotatedRecord({ R: r, unit, tags: startTags(g.startPosition, g.komi), result: "*",
-                                         branches: g.branches, annotator: SITE_NAME,
+                                         branches: wholeBranches(g), annotator: SITE_NAME,
                                          note: boardRecordNote(SITE_NAME, networkName(session.network), session.network) }),
     });
   }

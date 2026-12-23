@@ -42,7 +42,8 @@
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import NewMenu from "@abstractclass/review/NewMenu.svelte";
   import ImportDialog from "@abstractclass/review/ImportDialog.svelte";
-  import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
+  import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, wholeBranches, type ExportKind,
+           type ExportResult } from "@abstractclass/review/exports.ts";
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
@@ -384,7 +385,8 @@
       fileName: analysisFileName(),
       annotated: () => {
         const engine = networkName(session.network);
-        return annotatedRecord({ R: r, unit: "turn", tags: boardTags(g.startPosition, g.komi), result: "*", branches: g.branches,
+        return annotatedRecord({ R: r, unit: "turn", tags: boardTags(g.startPosition, g.komi), result: "*",
+                                 branches: wholeBranches(g, ENGINE_NAME),
                                  note: boardRecordNote(SITE_NAME, engine, session.network), engine });
       },
     });

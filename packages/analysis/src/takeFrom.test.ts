@@ -143,6 +143,19 @@ test("the new review's engine fails at a kept line: the changes of the old board
   assert.deepEqual(await stored(), [["a x", 0], ["a y", -1], ["a n", 1], ["a m", 2]]);
 });
 
+test("a kept line that the new review's engine failed to read is missing there, until the old board gives or deletes it", async () => {
+  for (const change of [() => {}, (old: Analysis) => old.deleteFrom(["a", "x"])]) {
+    const { old, g } = await again([["a x", 0]], { newTraps: ["a x"] });
+    assert.notEqual(g.readFailure, null);
+    await change(old);
+    await g.takeFrom(old);
+    assert.equal(g.readFailure, null);
+  }
+  const { old, g } = await again([["a x", 0]], { oldTraps: ["a x"], newTraps: ["a x"] });
+  await g.takeFrom(old);
+  assert.notEqual(g.readFailure, null);
+});
+
 test("the old board's engine failed at a kept line: the new review keeps it, and takes the old board's move", async () => {
   const { old, g } = await again([["a x", 0], ["a b z", 0]], { oldTraps: ["a x"] });
   await old.addLine(["a", "n"]);

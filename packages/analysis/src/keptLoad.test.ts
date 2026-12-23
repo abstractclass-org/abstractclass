@@ -2,7 +2,9 @@
 // the Analysis board's tree and a reviewed game's variations. Only the engine's own refusal (an EngineError) drops a
 // node. Any other failure says nothing of the line: the panel shows the engine's error, no later change writes a shorter
 // tree over the kept one, and a new load brings it back whole, with the moves that the player added meanwhile. So does a
-// change that the player makes while the lines still load: the store keeps the lines still to come. Run: npm test.
+// change that the player makes while the lines still load: the store keeps the lines still to come. The annotated record
+// of an open page reads the lines on the screen, so the analysis says whether a kept one is missing there (readFailure).
+// Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
@@ -10,12 +12,13 @@ import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { BOARD_ID, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
 import type { AnalysisOptions } from "./analysis.svelte.ts";
 import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { settle, turns } from "./testing/pool.ts";
+import { fakePool, settle, turns } from "./testing/pool.ts";
 
 const db = memoryDb();
 // The database that db.ts opens, whose reads a test can hold (nextRead)
@@ -534,4 +537,83 @@ test("a line that the rules refuse stays in the store through a change during th
   assert.deepEqual(screen, ["a k", "a n", "a x", "a x y", "a x z"]);
   await game.addLine(["a", "m"]);
   assert.deepEqual(marks((await inStore()).nodes), ["a k", "a m", "a n", "a x", "a x y", "a x z"]);
+});
+
+/** What a record of the open game would lack: null where the tree has every kept line, else the engine's own error. */
+const missing = (game: { readFailure: EngineFailed | null }) => {
+  const e = game.readFailure;
+  if (e) assert.deepEqual([e instanceof EngineFailed, e.fault], [true, "error"]);
+  return e && (e.cause as Error).message;
+};
+const TRAP = "RuntimeError: unreachable";
+
+for (const [where, engine] of [["at the first line", { traps: ["a x y"] }], ["in the middle of a line", { refuses: ["a x y"], traps: ["a x"] }],
+                               ["at the last line", { traps: ["b"] }]] as [string, Engine][]) {
+  test(`an engine that fails ${where} of a review's variations: a kept line is missing, and none after a new load`, async () => {
+    await dbPut(STORES.branches, "g", VARIATIONS);
+    assert.equal(missing(await openReview(engine)), TRAP);
+    assert.equal(missing(await openReview()), null);
+  });
+}
+for (const [where, engine] of FAILURES) {
+  test(`an engine that fails ${where} as the kept board loads: a kept line is missing, and none after a new load`, async () => {
+    await dbPut(STORES.branches, BOARD_ID, BOARD);
+    assert.equal(missing(await openBoard(engine)), TRAP);
+    assert.equal(missing(await openBoard()), null);
+  });
+}
+
+test("a search that fails with every kept line there: the panel shows the failure, and no line is missing", async () => {
+  await dbPut(STORES.branches, "g", VARIATIONS);
+  const { pool, searches } = fakePool(), game = new GameAnalysis(words, pool, ["a", "b", "c"], "g");
+  await game.start();
+  game.engineReady = true;
+  const judged = game.judge(["b"]);
+  while (searches.length < 2) await new Promise(resolve => setTimeout(resolve, 5)); // the start's and b's
+  for (const s of searches) s.fail(new Error("the engine failed"));
+  await judged;
+  await turns();
+  assert.equal(game.engineError, "the engine failed");
+  assert.equal(missing(game), null);
+  assert.deepEqual(Object.keys(game.branches).sort(), ["a x", "a x y", "b"]);
+});
+
+test("a kept line that the rules refuse is not missing, beside a failure too", async () => {
+  await dbPut(STORES.branches, "g", VARIATIONS);
+  const refused = await openReview({ refuses: ["a x y", "a x"] });
+  assert.deepEqual([Object.keys(refused.branches), missing(refused)], [["b"], null]);
+  const both = await openReview({ refuses: ["a x y", "a x"], traps: ["b"] });
+  assert.equal(missing(both), TRAP);
+  await both.addLine(["b"]).catch(() => {});
+  assert.equal(missing(both), TRAP); // the engine fails there again
+});
+
+test("a missing line that the player plays is there again; played and deleted, it is missing, as a new load brings it", async () => {
+  await dbPut(STORES.branches, "g", { version: 2, nodes: [["a x", 0], ["b", 1]] });
+  await dbPut(STORES.games, "g", {});
+  const traps = ["b"], game = await openReview({ traps });
+  assert.equal(missing(game), TRAP);
+  traps.length = 0; // the module works again
+  await game.addLine(["b"]);
+  assert.notEqual(game.error, ""); // which the panel still shows
+  assert.equal(missing(game), null);
+  await game.deleteFrom(["b"]);
+  assert.equal(missing(game), TRAP);
+  assert.deepEqual(marks(await variations()), ["a x", "b"]);
+});
+
+test("a kept line that the player deletes is not missing: during the load, and after the engine's failure at another", async () => {
+  const { game } = await changed(false, g => g.deleteFrom(["a", "x"]), { traps: ["a x z"] });
+  assert.equal(missing(game), null);
+  await dbPut(STORES.branches, "g", VARIATIONS);
+  const after = await openReview({ traps: ["b"] });
+  await after.deleteFrom(["a", "x"]);
+  await after.addLine(["b"]).catch(() => {});
+  assert.equal(missing(after), TRAP); // b alone
+});
+
+test("an engine that fails at the game itself gives its failure, and a game that the rules refuse gives none", async () => {
+  await dbDelete(STORES.branches, "g");
+  assert.equal(missing(await openReview({ traps: ["a b c"] })), TRAP);
+  assert.equal(missing(await openReview({ refuses: ["a b c"] })), null);
 });

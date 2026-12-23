@@ -37,11 +37,18 @@ searching it again, and to share it as text that others can read.
      cannot act on it: it goes into the error report only (design 17, "Error reports", `export`). A failure that the
      player can mend gives its own line in its place, and sends no report: a browser that blocks the partner's tab
      (design 18).
-   - **An engine that fails** while the Review tab builds an annotated record gives no record. A record without the
-     variation that the engine did not read would not say so. The menu shows the site's line for an engine that failed
+   - **An engine that fails** at the game or at a kept variation gives no annotated record. A record without the
+     variation that the engine did not read would not say so. The Review tab reads the game as it builds the record. An
+     open review and the Analysis board write the record from the lines on the screen, so they read each kept line as
+     they open. All of them take one check, on the three sites (`readFailure`,
+     `packages/analysis/src/analysis.svelte.ts`). The menu shows the site's line for an engine that failed
      ("The engine has an error. Load the page again.") or that did not start ("The engine did not start. Load the page
      again."), with each site's name for its engine. The error report goes as for any failed export. The browser keeps
-     the game and all its variations. A variation that the rules refuse is not a failure: the record comes without it.
+     the game and all its variations. The review file and the link take the variations from the browser's store,
+     so they have all of them. Some cases leave no gap, and the record comes:
+     - A variation that the rules refuse is not a failure. The record comes without it.
+     - A search that fails takes no line away. The panel shows the engine's line, and the record has every variation.
+     - A line that the player plays again on the screen is there again.
    - **The Review tab** (design 22): the same menu beside each game, and "Load a review file", which takes a file
      chosen or dropped anywhere on the page. A file is loaded, not imported: it is Hedge School's own saved work
      (design 22, the words). The tab builds its annotated record from the stored results, with no

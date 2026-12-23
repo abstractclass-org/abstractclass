@@ -26,7 +26,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import ReviewView, { WIDE, reviewSkeleton, type ReviewAgain } from "@abstractclass/review/ReviewView.svelte";
   import { ReviewBar } from "@abstractclass/review/progress.svelte.ts";
-  import type { ExportKind, ExportResult } from "@abstractclass/review/exports.ts";
+  import { wholeBranches, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
   import { LABEL_VISITS, SWEEP_VISITS, lineKeyMoves, warmCache } from "@abstractclass/analysis/cache.ts";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { openSnapshot as sharedSnapshot } from "@abstractclass/analysis/storedReview.ts";
@@ -145,9 +145,10 @@
   const bar = new ReviewBar({ game: () => game, moves: () => kept?.record.moves.length ?? 0, budget: () => budget,
                               frozen: () => !!snapshot, stale: () => game === snapshotGame });
   // The annotated record in PTN Ninja, at the position on screen. It waits for the review's end, as the Export menu does.
-  // A link that is too long leaves the engine's notes out, and a line under it says so.
-  const ninja = $derived(R && kept && bar.done
-    ? ptnNinjaPage(R, "turn", kept.record, game?.branches ?? {}, session.network, current) : null);
+  // A link that is too long leaves the engine's notes out, and a line under it says so. Where the engine failed to read
+  // a kept variation, no link shows (the menu's wholeBranches): the panel has the engine's line.
+  const ninja = $derived(R && kept && game && !game.readFailure && bar.done
+    ? ptnNinjaPage(R, "turn", kept.record, game.branches, session.network, current) : null);
   const openIn = $derived(ninja && { href: ninja.href, name: "PTN Ninja", note: ninja.notesLeftOut
     ? "This game is long, so the PTN Ninja link leaves out the engine's evaluations. "
       + "The annotated record in Export has them."
@@ -385,8 +386,8 @@
     const k = kept;
     if (!k) throw new Error("no game is open");
     return deliverExport(kind, k.id, k.text, session.manifest, () => {
-      if (!R) throw new Error("the review is not ready");
-      return annotatedText(R, "turn", k.record, game?.branches ?? {}, session.network);
+      if (!R || !game) throw new Error("the review is not ready");
+      return annotatedText(R, "turn", k.record, wholeBranches(game, ENGINE_NAME), session.network);
     }, k.partner);
   }
 </script>

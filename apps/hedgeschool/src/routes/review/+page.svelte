@@ -50,6 +50,7 @@
   import { trackExport } from "#lib/game/sources.ts";
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { deliverExport, reviewExports, type ExportKind, type ExportResult } from "#lib/game/reviewFile.ts";
+  import { wholeBranches } from "@abstractclass/review/exports.ts";
   import { annotatedText } from "#lib/review/exportText.ts";
   import type { Unit } from "#lib/review/enclosure.ts";
   import type { GameRecord } from "#lib/game/record.ts";
@@ -387,8 +388,8 @@
     const k = kept;
     if (!k) return;
     return deliverExport(kind, k.id, k.text, session.manifest, SITE_VERSION, () => {
-      if (!R) throw new Error("the review is not ready");
-      return annotatedText(R, unit, k.record, game?.branches ?? {}, session.network);
+      if (!R || !game) throw new Error("the review is not ready");
+      return annotatedText(R, unit, k.record, wholeBranches(game), session.network);
     }, k.partner);
   }
 </script>

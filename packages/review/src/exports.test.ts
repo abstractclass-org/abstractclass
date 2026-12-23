@@ -7,7 +7,7 @@ import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure, shareNote,
-         type BoardExport } from "./exports.ts";
+         wholeBranches, type BoardExport } from "./exports.ts";
 
 /** The clipboard, as the browser gives it: the texts written to it. */
 const copied: string[] = [];
@@ -73,6 +73,17 @@ test("an export that failed: the engine's line for its failure, the player's own
                    { line: "StampDuty has an error. Load the page again.", report: true });
   assert.deepEqual(exportFailure(new LineError("Let this site open pop-ups.")), { line: "Let this site open pop-ups.", report: false });
   assert.deepEqual(exportFailure(trap), { line: EXPORT_FAILED, report: true });
+});
+
+test("an open page's record: the variations on the screen, or the engine's line where it failed to read one", async () => {
+  const branches = { "a x": 1 }, readFailure = new EngineFailed("error", new Error("RuntimeError: unreachable"));
+  assert.equal(wholeBranches({ branches, readFailure: null }), branches);
+  const lineOf = (engine?: string) => deliverBoardExport("record_copy", { ...BOARD, annotated: () => String(wholeBranches({ branches, readFailure }, engine)) })
+    .then(() => assert.fail("a record came"), exportFailure);
+  copied.length = 0;
+  assert.deepEqual(await lineOf(), { line: "The engine has an error. Load the page again.", report: true });
+  assert.deepEqual(await lineOf("StampDuty"), { line: "StampDuty has an error. Load the page again.", report: true });
+  assert.deepEqual(copied, []);
 });
 
 test("the Analysis board's record names the site and the network", () => {

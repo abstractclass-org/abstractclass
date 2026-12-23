@@ -901,7 +901,9 @@ The Notation page explains the comments, the variations and the engine's note wi
 `apps/mistak/src/lib/game/notationExamples.ts`, and a unit test gives each one to the site's reader.
 
 "Open in PTN Ninja" is a long link beside "View this game on playtak.com" on the review. It shows when the review is
-done, as the Export menu does.
+done, as the Export menu does. It does not show when the engine failed to read a kept variation, because it holds the
+annotated record (design 13, "An engine that fails"). The panel shows the engine's line then, and a new load of the page
+brings the link back.
 
 - **It holds the annotated record,** and it opens the position on screen: the branch in `targetBranch` and the move in
   `ply`. The game leaves the browser only when the player opens the link.

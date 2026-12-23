@@ -5,6 +5,7 @@
 import { DISCORD_LIMIT } from "@abstractclass/analysis/share.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { download } from "@abstractclass/site/download.ts";
+import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 
 /** What an export makes, by name (Hedge School's design 17): a share link, a review file or an analysis file, the
@@ -24,6 +25,15 @@ export const EXPORT_FAILED = "The site did not complete the export. Try again.";
 export function exportFailure(e: unknown): { line: string; report: boolean } {
   if (e instanceof LineError) return { line: e.line, report: false };
   return { line: e instanceof EngineFailed ? e.message : EXPORT_FAILED, report: true };
+}
+
+/** The variations that an open page's annotated record holds (Hedge School's designs 13 and 21): the ones of `game` on
+ *  the screen. Where the engine failed to read a kept one, or the game (GameAnalysis's readFailure), it throws that
+ *  failure in the site's words, for the Export menu's line (exportFailure): a record without the variation would say
+ *  nothing of it. `engine`: the site's name for its engine (engineLine). */
+export function wholeBranches<B>(game: { readonly readFailure: EngineFailed | null; readonly branches: B }, engine?: string): B {
+  if (game.readFailure) throw inSiteWords(game.readFailure, engine);
+  return game.branches;
 }
 
 /** An entry of the Export menu: what it makes, its label, a line on what the other end gets, and the note after it. */
