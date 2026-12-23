@@ -128,12 +128,13 @@ async function checkStored(page: Page) {
 /** Opens a review file in Mistak's Review tab (MISTAK_BASE_URL's /review) and waits until the review is done: by
  *  default the stored review, tests/fixtures/mistak-review.json (its test game, 15 moves, with its results). The
  *  settings: the engine off and the GPU off (keepEngineOff), so the page shows the file's results and searches
- *  nothing. It first checks that the preview serves the file's search and network (checkStored). Each page that opens
- *  next in `page` counts what it asks of the engine's workers (expectNoSearch). Other specs use it too
- *  (abscls-vgrk). */
-export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW) {
+ *  nothing. `engine` gives other engine settings: with the engine on, a position with a stored result takes it, and
+ *  the engine searches the others. It first checks that the preview serves the file's search and network
+ *  (checkStored). Each page that opens next in `page` counts what it asks of the engine's workers (expectNoSearch).
+ *  Other specs use it too (abscls-vgrk). */
+export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW, engine: object = ENGINE_OFF) {
   await checkStored(page);
-  await keepEngineOff(page);
+  await keepEngineAt(page, engine);
   await page.goto(atMistak("/review"));
   await loadReviewFile(page, file);
   await page.waitForURL(/#game=/, { timeout: 60_000 });
@@ -141,9 +142,12 @@ export async function openMistakReview(page: Page, file: ReviewFileInput = MISTA
   await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
 }
 
+/** The engine off, and the GPU off too. */
+const ENGINE_OFF = { on: false, gpu: "off" };
+
 /** Keeps Mistak's engine off (the GPU off too) before each load of the page, and counts what each page asks of the
  *  engine's workers (expectNoSearch). */
-export const keepEngineOff = (page: Page) => keepEngineAt(page, { on: false, gpu: "off" });
+export const keepEngineOff = (page: Page) => keepEngineAt(page, ENGINE_OFF);
 
 /** Keeps Mistak's engine settings `settings` before each load of the page, and counts what each page asks of the
  *  engine's workers (expectNoSearch). */
