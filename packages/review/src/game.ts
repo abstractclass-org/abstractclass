@@ -422,6 +422,13 @@ export interface GameWords {
   pass?: { you: string; side: string; noun: string };
 }
 
+/** What the page "How a review works" says of a game's part of "learning from mistakes" (howReviews/LearnMistakes.svelte).
+ *  Each site has it in a module with no board (its review/gameFacts.ts), so that the page does not load the view, and
+ *  the site's view takes these values from there: the switch `noLearn` is one. `hints`: whether the view has the area map
+ *  (`map`) and the place where a move starts (`startOf`). testing/gameFacts.ts checks them against the view. */
+export type GameFacts = Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "words" | "players">
+  & { hints: { map: boolean; startOf: boolean } };
+
 /** What a site gives the view about its game. */
 export interface ViewGame<G extends ViewTypes> extends Game<G> {
   // --- The board

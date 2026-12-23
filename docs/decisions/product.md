@@ -15843,12 +15843,14 @@ abscls-7e9.7. The page has the section "Learn from mistakes" on Hedge School
 refusal takes longer, and that the engine can be wrong.
 
 - **The section is shared** (`packages/review/src/howReviews/LearnMistakes.svelte`), and each site's page gives it the
-  site's view. Its numbers come from the code of the verdict.
-- **The view's `noLearn` is the one switch.** It keeps the mode's buttons out of the Report and the section off the
-  page. So the ticket that takes it away on Cyanotype or Mistak turns both on. For this, each site's page loads the
-  module of its view, also while the switch is set.
+  site's facts of its game (`src/lib/review/gameFacts.ts`). Its numbers come from the code of the verdict.
+- **`noLearn` in the facts is the one switch.** The view takes it from there. It keeps the mode's buttons out of the
+  Report and the section off the page. So the ticket that takes it away on Cyanotype or Mistak turns both on.
+- **The page does not load the view.** With the view, its JavaScript grew by 38.6 KB on Hedge School, 38.2 KB on
+  Cyanotype and 28.8 KB on Mistak (brotli, as Chromium loads it), most of it the board's. The facts have no board.
 - **The hints follow the view:** the area map where the view has one (`map`), and the ring where it has `startOf`. The
-  hints in words of design 35, items 7 and 8, need their own sentence with their tickets.
+  facts only say that they exist, so each site's `gameFacts.test.ts` loads the view and compares the two. The hints in
+  words of design 35, items 7 and 8, need their own sentence with their tickets.
 - **The section says "mistake", not "moment",** because the card and its buttons do.
 - **Tests:** `LearnMistakes.test.ts` has both states of the switch, and `tests/how-reviews-work.spec.ts` the page of
   each site. The layout sweep now has Hedge School's page too.

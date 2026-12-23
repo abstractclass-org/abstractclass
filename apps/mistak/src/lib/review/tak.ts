@@ -11,7 +11,7 @@
 import * as shared from "@abstractclass/analysis/model.ts";
 import type { Game, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
-import { endingWords, type GameWords, type ViewTypes } from "@abstractclass/review/game.ts";
+import { endingWords, type ViewTypes } from "@abstractclass/review/game.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition, type Outcome, type Reserve,
          type TakPosition } from "../board/described.ts";
@@ -22,14 +22,7 @@ import { readMove } from "../game/notation.ts";
 import { emptyBoard } from "../game/tps.ts";
 import { covers } from "../sound.ts";
 import type { Display } from "./display.ts";
-
-/** Tak's word for a move: the shared glossary's (a ply is a move). The status line counts the positions in plies and
- *  names the notation's row a move, as PTN does ("Ply 15 of 15 · Move 8 · White to play"). The candidates' table heads
- *  the mover's win with "Wins", and its title names the side ("White wins"), so that the heading fits its column. Tak
- *  has no pass: the threat is the other player's best move if the player skips a move (design 34, "The threat"). */
-export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", ply: "ply", Ply: "Ply", Turn: "Move",
-                                  Wins: "Wins",
-                                  pass: { you: "skip your move", side: "skips a move", noun: "skipped move" } };
+import { WORDS } from "./gameFacts.ts";
 
 /** The board sizes that the network learns (game/komi.ts, TRAINED_SIZES): each with its empty board as its start. */
 export const SIZES = [5, 6].map(size => ({ name: `${size}x${size}`, start: emptyBoard(size) }));

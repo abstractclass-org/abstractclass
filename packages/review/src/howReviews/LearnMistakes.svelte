@@ -1,24 +1,22 @@
 <script lang="ts">
   // The section "Learn from mistakes" of the sites' pages "How a review works" (Hedge School's design 35): what the mode
   // takes as a mistake (learn.ts, momentsOf), its hints (learn.svelte.ts), the verdict and its two looks (learn.ts,
-  // judgeTry). `view` is the site's view of its game (game.ts). Its switch `noLearn` keeps the mode's buttons out of the
-  // Report, and this section off the page. The words and the hints are the view's too, so that they follow the mode.
+  // judgeTry). `game` is the site's facts of its game (game.ts, GameFacts), with no board. Its switch `noLearn` keeps the
+  // mode's buttons out of the Report, and this section off the page. The words and the hints are the view's too.
   // Text that a player follows: strict Simplified Technical English. The names in quotes are the buttons' (learnText.ts).
   import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
   import { FIRST_LOOK_SECONDS, MOMENT_LABELS, SECOND_LOOK_SECONDS } from "@abstractclass/analysis/learn.ts";
   import { LABEL_TEXT } from "@abstractclass/analysis/model.ts";
-  import { PLAYER_NAME, type ViewGame, type ViewTypes } from "../game.ts";
+  import { PLAYER_NAME, type GameFacts } from "../game.ts";
   import { wholePct } from "./format.ts";
-  interface Props {
-    view: Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "words" | "players"> & { map?: unknown; startOf?: unknown };
-  }
-  let { view }: Props = $props();
-  const move = $derived(view.words.move), unit = $derived(view.oneMoveATurn ? move : "turn"); // what a try is
-  const names = $derived(view.players ?? PLAYER_NAME);
+  interface Props { game: GameFacts }
+  let { game }: Props = $props();
+  const move = $derived(game.words.move), unit = $derived(game.oneMoveATurn ? move : "turn"); // what a try is
+  const names = $derived(game.players ?? PLAYER_NAME);
   const labels = MOMENT_LABELS.map(l => LABEL_TEXT[l]).join(" or ");
 </script>
 
-{#if !view.noLearn}
+{#if !game.noLearn}
   <h2>Learn from mistakes</h2>
   <p>The report has a button for each player: "Learn from {names[0]}'s mistakes" and "Learn from {names[1]}'s mistakes".
     The buttons work when the review is done. The page then shows you the position before each mistake, and you look for a
@@ -26,16 +24,17 @@
   <ul>
     <li><strong>A mistake</strong> is a {unit} with the quality label {labels}. The mistakes come in the order of the
       game.
-      {#if !view.words.pass}A turn with a pass does not count, because the player's clock ran out.{/if}
-      {#if !view.oneMoveATurn}If you set "Review by" to {view.words.Move}, a mistake is one {move}, and you look for a
+      {#if !game.words.pass}A turn with a pass does not count, because the player's clock ran out.{/if}
+      {#if !game.oneMoveATurn}If you set "Review by" to {game.words.Move}, a mistake is one {move}, and you look for a
         better {move}.{/if}</li>
-    {#if view.map || view.startOf}
+    {#if game.hints.map || game.hints.startOf}
       <li><strong>The hints:</strong>
-        {#if view.map}"Hint" shows an area map. Its minus signs show where the game's {unit} lost area.{/if}
-        {#if view.startOf}"{view.map ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best {unit} starts.
-          {#if !view.oneMoveATurn}If one {move} of the game's turn is already right, the ring shows where the other {move}
+        {#if game.hints.map}"Hint" shows an area map. Its minus signs show where the game's {unit} lost area.{/if}
+        {#if game.hints.startOf}"{game.hints.map ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best
+          {unit} starts.
+          {#if !game.oneMoveATurn}If one {move} of the game's turn is already right, the ring shows where the other {move}
             starts.{/if}
-          {#if view.map}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
+          {#if game.hints.map}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
         {/if}
         "Show the solution" plays the engine's best {unit}.</li>
     {/if}

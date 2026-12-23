@@ -19,6 +19,7 @@ import ReviewBookTable from "#lib/book/ReviewBookTable.svelte";
 import { NETWORKS, networkMB, networkName } from "#lib/analysis/engineSettings.ts";
 import { DIFFERENCE_HELP } from "@abstractclass/review/ownership.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
+import { GAME_FACTS } from "./gameFacts.ts";
 import { drawnBoard, occupancy, pointReading } from "./enclosureMap.ts";
 import { WALL_MIN, wallMarks, wallReading } from "./weakWalls.ts";
 import { IMAGE_WORDS } from "./enclosureImage.ts";
@@ -27,7 +28,7 @@ import EnclosureBoard from "./EnclosureBoard.svelte";
 import EdgePill from "./EdgePill.svelte";
 import EmptyBoard from "./EmptyBoard.svelte";
 import { AREA, enclosure, endingText, fmtMargin, LAYERS, lineMovers, MOVE_TEXT, moveNotation, PLAYER_NAME, shortNote,
-         startPoint, turnShortNote, WORDS, type Enclosure } from "./enclosure.ts";
+         startPoint, turnShortNote, type Enclosure } from "./enclosure.ts";
 
 /** The board of an image of a line (@abstractclass/review/boardImage.ts draws it, one SVG, square): the regions always
  *  shown, and the edge cut by the move that led to the position while no edge of the line is drawn. */
@@ -96,7 +97,8 @@ export const enclosureView: ViewGame<Enclosure> = {
     },
   },
 
-  words: WORDS,
+  words: GAME_FACTS.words,
+  noLearn: GAME_FACTS.noLearn,
   ending: endingText,
   fmtMargin,
   shortNote,

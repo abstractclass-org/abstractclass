@@ -12,7 +12,7 @@
   import Meter from "@abstractclass/review/howReviews/Meter.svelte";
   import Searches from "@abstractclass/review/howReviews/Searches.svelte";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
-  import { blueprintsView } from "#lib/review/blueprintsView.ts";
+  import { GAME_FACTS } from "#lib/review/gameFacts.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
 </script>
 
@@ -58,7 +58,7 @@
 
   <Meter moves="moves" />
 
-  <LearnMistakes view={blueprintsView} />
+  <LearnMistakes game={GAME_FACTS} />
 
   <h2>Where the rules come from</h2>
   <p>{SITE_NAME} follows tools that players already trust, and names each change it makes for Blueprints:</p>

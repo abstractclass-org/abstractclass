@@ -32,7 +32,7 @@
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
-  import { WORDS } from "./enclosure.ts";
+  import { WORDS } from "./gameFacts.ts";
   import { toolSource } from "#lib/game/tools.ts";
   import { gamePartner, receiveKeptReview } from "#lib/game/partners.ts";
   import { setGamePartner } from "#lib/game/store.ts";

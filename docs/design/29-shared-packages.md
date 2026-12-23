@@ -580,7 +580,7 @@ edit in the same commit), so their changes still apply.
 - `packages/analysis/src/learn.ts`: the rules of the mode "learning from mistakes", with no page and no engine (Hedge
   School's design 35): the moments (`momentsOf`), the verdict (`judgeTry`) and the steps (`learnStart`, `learnAfter`).
   The mode on the page and its card are in `packages/review/src/learn.svelte.ts`, `LearnCard.svelte` and `learnText.ts`.
-  A site whose part is still to come sets `noLearn` in its view's game interface.
+  A site whose part is still to come sets `noLearn` in its facts (`review/gameFacts.ts`), which its view takes.
   The game says when two turns are the same turn (`turnKey`). The analysis runs a try and its search
   (`analysis.svelte.ts`, `openMoment` and `playTry`).
 - `packages/analysis/src/earlierResults.ts`: the removal of an earlier engine's results that no stored game needs
@@ -630,7 +630,7 @@ edit in the same commit), so their changes still apply.
   board editor says of its position, the engine's refusal, or whether a game can reach it with the engine's reasons,
   and each site's word for the places that the board marks (design 21, item 10). `src/howReviews/`: the sections that
   the two sites' pages "How a review works" share (the searches, the quality labels with their bands, Best and Great,
-  the accuracy, the hard positions, the meter and learning from mistakes, which `noLearn` in a site's view keeps out),
+  the accuracy, the hard positions, the meter and learning from mistakes, which `noLearn` in a site's facts keeps out),
   with the numbers from the analysis package's code, and each site's
   words for a move ("edges" on Hedge School) and for the other player ("enemy") as props (design 33, "The review and
   the Analysis board", item 13). `src/review.css`: the package's Tailwind source and

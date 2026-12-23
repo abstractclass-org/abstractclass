@@ -1,6 +1,6 @@
 // The page "How a review works" names learning from mistakes only where the site's review has the mode: the switch
-// `noLearn` of the site's view decides both (packages/review/src/howReviews/LearnMistakes.svelte). A site's own ticket
-// for the mode takes the switch away, and moves its case here to the other state.
+// `noLearn` of the site's review/gameFacts.ts decides both (packages/review/src/howReviews/LearnMistakes.svelte). A site's
+// own ticket for the mode takes the switch away, and moves its case here to the other state.
 // Run: npx playwright test tests/how-reviews-work.spec.ts.
 import { expect, test } from "./page-log.ts";
 import { CYANOTYPE } from "./cyanotype-review.ts";

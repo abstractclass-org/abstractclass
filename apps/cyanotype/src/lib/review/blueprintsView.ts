@@ -25,10 +25,11 @@ import { moveName, moveText } from "../game/notation.ts";
 import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts";
 import { asPlayed, blueprints, captureOf, endingText, fmtMargin, lineMovers, playedText, shortNote, turnShortNote,
-         WORDS, type Blueprints } from "./blueprints.ts";
+         type Blueprints } from "./blueprints.ts";
 import { alignMap, boardState, mapIndex } from "./blueprintsMap.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import { IMAGE_WORDS } from "./blueprintsImage.ts";
+import { GAME_FACTS } from "./gameFacts.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
 import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
 import { captures } from "../sound.ts";
@@ -84,7 +85,7 @@ export const blueprintsView: ViewGame<Blueprints> = {
   engineName: ENGINE_NAME,
   trainedKomi: TRAINED_KOMI.blueprints, // past it, the notice of a komi that the network did not learn (design 33)
   oneMoveALine: true,
-  noLearn: true, // learning from mistakes comes to Cyanotype with abscls-7e9.5
+  noLearn: GAME_FACTS.noLearn,
   // The table's name takes its cell's width, in the move list's monospaced font. Each name is as large as its cell
   // allows (`fitName`): the longest names are edits (1:-12,-10>3:-11,-12, 19 characters), which get smaller where the
   // cell is narrower, down to NAME_LEAST (table.ts), and are cut there. A placement's name is short, and keeps its
@@ -113,7 +114,7 @@ export const blueprintsView: ViewGame<Blueprints> = {
     },
   },
 
-  words: WORDS,
+  words: GAME_FACTS.words,
   ending: endingText,
   fmtMargin,
   shortNote,

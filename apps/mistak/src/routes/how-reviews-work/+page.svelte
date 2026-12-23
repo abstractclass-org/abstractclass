@@ -13,7 +13,7 @@
   import Meter from "@abstractclass/review/howReviews/Meter.svelte";
   import Searches from "@abstractclass/review/howReviews/Searches.svelte";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
-  import { takView } from "#lib/review/takView.ts";
+  import { GAME_FACTS } from "#lib/review/gameFacts.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
 </script>
 
@@ -49,7 +49,7 @@
 
   <Meter moves="moves" />
 
-  <LearnMistakes view={takView} />
+  <LearnMistakes game={GAME_FACTS} />
 
   <h2>Where the rules come from</h2>
   <p>{SITE_NAME} follows tools that players already trust, and names each change it makes for Tak:</p>

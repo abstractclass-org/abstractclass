@@ -1,4 +1,4 @@
-// The section "Learn from mistakes" of the pages "How a review works", in both states of the view's switch `noLearn`, and
+// The section "Learn from mistakes" of the pages "How a review works", in both states of the switch `noLearn`, and
 // its words and numbers against the mode's own (learnText.ts, learn.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +9,7 @@ import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
 import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
 import { FIRST_LOOK_SECONDS, learnStart, SECOND_LOOK_SECONDS, type Hint } from "@abstractclass/analysis/learn.ts";
+import type { GameFacts } from "../game.ts";
 import { learnButtonText } from "../learnText.ts";
 import { wholePct } from "./format.ts";
 
@@ -24,18 +25,18 @@ registerHooks({
 const { default: LearnMistakes } = await import("./LearnMistakes.svelte");
 
 const EDGE = { move: "edge", moves: "edges", Move: "Edge" }, MOVE = { move: "move", moves: "moves", Move: "Move" };
-const ENCLOSURE = { words: EDGE, map: {}, startOf: () => {} };
-const BLUEPRINTS = { words: MOVE, startOf: () => {} };
+const ENCLOSURE = { words: EDGE, hints: { map: true, startOf: true } };
+const BLUEPRINTS = { words: MOVE, hints: { map: false, startOf: true } };
 const TAK = { words: { ...MOVE, pass: { you: "", side: "", noun: "" } }, players: ["White", "Black"] as const, oneMoveATurn: true,
-              startOf: () => {} };
+              hints: { map: false, startOf: true } };
 /** The section's text, with no tags. */
-const textOf = (view: object) => render(LearnMistakes, { props: { view: view as never } }).body
+const textOf = (game: GameFacts) => render(LearnMistakes, { props: { game } }).body
   .replace(/<!--.*?-->|<[^>]+>/gs, " ").replace(/\s+/g, " ").trim();
 
-test("a view with noLearn gets no section, and the switch alone turns it on", () => {
-  for (const view of [ENCLOSURE, BLUEPRINTS, TAK]) {
-    assert.equal(textOf({ ...view, noLearn: true }), "");
-    assert.match(textOf(view), /^Learn from mistakes /);
+test("a game with noLearn gets no section, and the switch alone turns it on", () => {
+  for (const game of [ENCLOSURE, BLUEPRINTS, TAK]) {
+    assert.equal(textOf({ ...game, noLearn: true }), "");
+    assert.match(textOf(game), /^Learn from mistakes /);
   }
 });
 
@@ -55,11 +56,11 @@ test("the section's numbers are the code's", () => {
   assert.match(text, /quality label Mistake or Blunder/);
 });
 
-test("the section has the game's own words, and only the hints that the view has", () => {
+test("the section has the game's own words, and only the hints that it has", () => {
   const blueprints = textOf(BLUEPRINTS), tak = textOf(TAK);
   assert.doesNotMatch(blueprints, /edge|map|"Next hint"/);
   assert.match(blueprints, /"Hint" puts a ring/);
   assert.match(tak, /"Learn from White's mistakes" and "Learn from Black's mistakes"/);
   assert.doesNotMatch(tak, /\bturn\b|edge|with a pass|"Review by"/); // each turn is one move, and Tak has no pass
-  assert.doesNotMatch(textOf({ ...TAK, startOf: undefined }), /hint/i);
+  assert.doesNotMatch(textOf({ ...TAK, hints: { map: false, startOf: false } }), /hint/i);
 });

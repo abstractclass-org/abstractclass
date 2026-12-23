@@ -548,7 +548,7 @@ Mistak gets the shared code with the two other sites. Its Report shows the butto
 ([design 34](34-tak-site.md), "With a trained network"). The present network is random, so its labels mean nothing, and
 its stored review counts for nothing in this document.
 
-- **The switch** is `noLearn`, a new field in `apps/mistak/src/lib/review/takView.ts`. The build decides it, as it
+- **The switch** is `noLearn`, a field in `apps/mistak/src/lib/review/gameFacts.ts`. The build decides it, as it
   decides the edition (`packages/site/src/edition.ts`): the deployed site's build sets the switch, and the build that
   the tests run on does not. So a browser test opens the mode from the Report, as a player will.
 - **Before the buttons show,** the loss of the engine's own best moves is measured on Tak at the review's depth, as the
@@ -742,7 +742,7 @@ mistake of its own in the first version.
   which shows the engine's values.
 - An accepted turn can get another label later, when a deeper search reaches its position.
 - A refused turn whose search reached its depth leaves a result in the store, as large as one of the review's own.
-- The page "How a review works" has a section on the mode, on each site whose view does not set `noLearn`. Designs 06,
+- The page "How a review works" has a section on the mode, on each site that does not set `noLearn`. Designs 06,
   17 and 30 change with the build.
 
 ## Where it is
@@ -767,7 +767,10 @@ Built, with the card on Hedge School's review:
   a mistake has its map (`mapHint`), the hint's map in the place of the player's own (`learnMap`, `mapChoice`), and the
   card's line as a preview (`learnLine`).
 - `packages/review/src/howReviews/LearnMistakes.svelte`: the section "Learn from mistakes" of the page "How a review
-  works". It reads the site's view, so `noLearn` keeps it off the page, and its words and hints are the view's.
+  works". It reads the site's facts of its game (`GameFacts` in `game.ts`, each site's
+  `apps/<site>/src/lib/review/gameFacts.ts`): `noLearn`, the words, and which hints the game has. The view takes the
+  switch and the words from the same module, which has no board, so the page stays light. Each site's
+  `gameFacts.test.ts` checks the facts against its view (`packages/review/src/testing/gameFacts.ts`).
 - `packages/review/src/game.ts`: `noLearn`, `startOf`, and the board's `ghost` and `ring`
   (`apps/hedgeschool/src/lib/board/Board.svelte`). Enclosure's `startOf` is `startPoint` in
   `apps/hedgeschool/src/lib/review/enclosure.ts`.

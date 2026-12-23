@@ -23,7 +23,7 @@
   import { engineError, track } from "#lib/analytics.svelte.ts";
   import { trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
-  import { WORDS } from "./tak.ts";
+  import { WORDS } from "./gameFacts.ts";
   import { manifestToLoad } from "./recordCheck.ts";
 
   let { packed, class: box }: { packed: string; class: string } = $props();

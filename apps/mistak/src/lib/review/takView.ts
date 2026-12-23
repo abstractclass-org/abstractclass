@@ -18,10 +18,11 @@ import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts"
 import { ENGINE_NAME, SITE_NAME } from "../site.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import EmptyBoard from "./EmptyBoard.svelte";
+import { GAME_FACTS } from "./gameFacts.ts";
 import { cardKomi } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
 import ReviewBoard from "./ReviewBoard.svelte";
-import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
+import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, type Tak } from "./tak.ts";
 import { FILE_WORDS, imageCaption } from "./takImage.ts";
 
 /** The board's box in one column: the window's width, and the room under the board for the pieces' row. */
@@ -75,11 +76,11 @@ export const takView: ViewGame<Tak> = {
   engineName: ENGINE_NAME,
   nameText: "w-[9ch] font-mono",
   twinWords: "Same position",
-  oneMoveATurn: true,
+  oneMoveATurn: GAME_FACTS.oneMoveATurn,
   // The network's lead is not trained (design 34, "The lead"): the page shows no lead, and the threat's size and a
   // candidate's cost are in win chance alone
   noLead: true,
-  noLearn: true, // learning from mistakes comes to Mistak with abscls-7e9.9
+  noLearn: GAME_FACTS.noLearn,
 
   movesLeft: () => 1,
   lineMovers,
@@ -117,9 +118,9 @@ export const takView: ViewGame<Tak> = {
     // The cards' flats leave the komi out: Black's card names it (komiCard.ts)
     komi: cardKomi,
   },
-  players: PLAYER_NAMES,
+  players: GAME_FACTS.players,
 
-  words: WORDS,
+  words: GAME_FACTS.words,
   ending: endingText,
   fmtMargin,
   shortNote,
