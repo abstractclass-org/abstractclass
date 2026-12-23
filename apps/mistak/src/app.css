@@ -125,12 +125,13 @@
   --color-board: var(--board-bg);
 }
 
-/* The reserve on a player's card ("30 stones, 1 capstone": takView.ts) in the narrowest row with the bar, a window of
-   320 pixels. The text breaks after its comma, and "0 capstones" is then its widest line. Where that line is wider than
-   the card, the text takes the size of the side's name on the card (text-xs), so that it stays in the card. The width:
-   the bar's 6rem, the row's two gaps, each card's padding on one side, and the line twice (9.2ch in the row's font). One
-   size for a whole game: it does not follow the count. The line height, 1.25rem over the size as text-sm has it, keeps
-   the lines as high as they are at text-sm, so the board keeps its place. */
+/* The reserve on a player's card ("30 stones, 1 capstone": takView.ts) in the narrowest rows with the bar, as in a
+   window of 320 pixels. The text breaks after its comma, and "0 capstones" is then its widest line. Where that line is
+   wider than the card, the text takes the size of the side's name on the card (text-xs), so that it stays in the card.
+   The width comes from PlayerCard.svelte's row (packages/review): the bar's 6rem and the two gaps (stripRow), each
+   card's padding on one side (playerBox), and the line twice (9.2ch in the row's font). Change them together. One size
+   for a whole game: it does not follow the count. The line height, 1.25rem over the size as text-sm has it, keeps the
+   lines as high as they are at text-sm, so the board keeps its place. */
 @container bar (width < calc(7.75rem + 18.5ch)) {
   [data-card-text] { font-size: 0.75rem; line-height: calc(1.25 / 0.75); }
 }

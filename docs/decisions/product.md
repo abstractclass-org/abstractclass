@@ -15502,6 +15502,9 @@ did not: the review read the tag by `gameResult`, and the other two read the rec
 - **The width** comes from the widest line, "0 capstones", so that the size is the same for a whole game. It is in the
   font's digits. In Segoe UI only the window of 320 pixels is under it. In DejaVu Sans, windows up to about 347 pixels
   are under it, and the text at the larger size fits from about 344.
+- **Not held:** a larger text size in the browser's settings. The page's font is 15 pixels at each text size, so the
+  row's `ch` does not grow, and the card's text does. At a text size of 20 pixels in Segoe UI, "0 capstones" runs past
+  its card in windows up to about 396 pixels, as it did before. `PlayerCard.svelte`'s own widths have the same limit.
 - **Not chosen:** "cap" for "capstone", because the site and its glossary have the one word. A break between the number
   and its word, because it adds a line and moves the board.
 - **Test:** `layout.spec.ts`, "the reserve stays in its card on Mistak's review at 320 pixels".
