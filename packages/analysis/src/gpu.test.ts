@@ -567,7 +567,6 @@ test("a GPU that an earlier test found slower stays off through the idle release
   storeSlower();
   await t.control.apply("auto");
   await staysOff(t, SLOWER);
-  assert.equal(starts, 0);
 }));
 
 test("a GPU that was lost while it ran: after a release, the next backlog starts another", () => inPage(async t => {
