@@ -9,7 +9,7 @@ import { edgeName, parseEdge, setUpStart } from "#lib/engine/notation.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import * as shared from "@abstractclass/record/record.ts";
 export {
-  gamePage, komiOf, playerNames, startTags, RecordError, withTags, writeRecord, writeTags, type Eval,
+  gamePage, komiOf, playerNames, readResult, startTags, RecordError, withTags, writeRecord, writeTags, type Eval,
 } from "@abstractclass/record/record.ts";
 
 /** A game record of Enclosure: `marked` gives, by move, whether the record marks it as a cut (`x`). */

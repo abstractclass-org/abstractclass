@@ -93,6 +93,25 @@ test("a link that a player holds already opens as before", () => {
   assert.equal(packedOf('[Blue "Ann"]\n\n1. D10-G12 2. N9-Q10 O9-Q10 *'), OPEN);
 });
 
+// A link of today's form whose Result tag is PGN's `?`, with no result after the moves.
+const UNKNOWN = "AQEjq82J70VnAEABJCbHVlCUFubgpSZXN1bHQJPyEI-uyTP-TQ";
+test("a Result tag that is no result opens as a game with no result, and the tag stays", () => {
+  const PLAYED = ["D10-G12", "N9-Q10", "O9-Q10"];
+  const back = (tag: string, end: string) => {
+    const { moves, result, tags } = received(packedOf(`[Blue "Ann"]\n[Result "${tag}"]\n\n1. D10-G12 2. N9-Q10 O9-Q10 ${end}`));
+    assert.deepEqual(moves, PLAYED, `${tag}, then ${end}`);
+    return [result, tags.Result];
+  };
+  for (const tag of ["?", "1-0", "", "-", "D11-G13"]) { // the last is a move, which the reader would take as one
+    assert.deepEqual(back(tag, ""), ["*", tag], `${tag} alone`);
+    assert.deepEqual(back(tag, "*"), ["*", tag], `${tag}, with * after the moves`);
+    assert.deepEqual(back(tag, "b+12"), ["b+12", "b+12"], `${tag}, with a result after the moves`);
+  }
+  assert.equal(back(" b+12 ", "")[0], "b+12", "a result with spaces around it");
+  const held = received(UNKNOWN);
+  assert.deepEqual([held.moves, held.result, held.tags.Result, held.tags.Blue], [PLAYED, "*", "?", "Ann"]);
+});
+
 test("how long a link is: a whole game, and each variation edge more", () => {
   const prefix = "https://hedgeschool.abstractclass.org/review#packed=".length;
   const game = prefix + encodeShare(base()).length;

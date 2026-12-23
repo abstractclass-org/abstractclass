@@ -13,7 +13,7 @@ import type { BitReader, BitWriter, MoveCode, ReviewRun, SharedReview } from "@a
 import type { KeptNode } from "@abstractclass/analysis/kept.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { moveName, parseMove, type BlueprintNumber, type HandCell } from "./notation.ts";
-import { writeRecord, type GameRecord } from "./record.ts";
+import { readResult, writeRecord, type GameRecord } from "./record.ts";
 export type { ReviewRun, SharedReview } from "@abstractclass/analysis/share.ts";
 
 const PLACE = 0, EDIT = 1, PASS = 2;
@@ -63,7 +63,9 @@ export const reviewLink = (origin: string, record: GameRecord, branches: KeptNod
   shared.reviewLink(origin, run, record, branches, BLUEPRINTS_CODE);
 
 /** The game's record from a shared review: its tags, then its turns (Blue's first of one move, then two a turn: a
- *  pass is one move). The review checks the moves with the engine's rules, as for any record. */
+ *  pass is one move). The review checks the moves with the engine's rules, as for any record. The result after the
+ *  moves is the `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and
+ *  the game has no result. */
 export function sharedRecord(s: SharedReview): string {
   const turns: { number: number; moves: number }[] = [];
   s.moves.forEach((_, i) => {
@@ -71,5 +73,6 @@ export function sharedRecord(s: SharedReview): string {
     if (t.first || !turns.length) turns.push({ number: t.turn, moves: 1 });
     else turns[turns.length - 1].moves++;
   });
-  return writeRecord(s.tags, s.moves, turns, s.tags.Result ?? "*");
+  const tag = s.tags.Result ?? "*", result = readResult(tag.trim()) ?? "*";
+  return writeRecord(s.tags, s.moves, turns, result, tag);
 }

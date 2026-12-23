@@ -100,6 +100,25 @@ test("a link that a player holds already opens as before", () => {
   assert.equal(packedOf('[Blue "Ann"]\n\n1. 2@-6,-2 2. 1@0,0 3@1,1 *'), OPEN);
 });
 
+// A link of today's form whose Result tag is PGN's `?`, with no result after the moves.
+const UNKNOWN = "AQEjq82J70VnAEABJCbHVlCUFubgpSZXN1bHQJPyCMIGTcA";
+test("a Result tag that is no result opens as a game with no result, and the tag stays", () => {
+  const PLAYED = ["2@-6,-2", "1@0,0", "3@1,1"];
+  const back = (tag: string, end: string) => {
+    const { moves, result, tags } = received(packedOf(`[Blue "Ann"]\n[Result "${tag}"]\n\n1. 2@-6,-2 2. 1@0,0 3@1,1 ${end}`));
+    assert.deepEqual(moves, PLAYED, `${tag}, then ${end}`);
+    return [result, tags.Result];
+  };
+  for (const tag of ["?", "1-0", "", "-", "2@5,5"]) { // the last is a move, which the reader would take as one
+    assert.deepEqual(back(tag, ""), ["*", tag], `${tag} alone`);
+    assert.deepEqual(back(tag, "*"), ["*", tag], `${tag}, with * after the moves`);
+    assert.deepEqual(back(tag, "b+12"), ["b+12", "b+12"], `${tag}, with a result after the moves`);
+  }
+  assert.equal(back(" b+12 ", "")[0], "b+12", "a result with spaces around it");
+  const held = received(UNKNOWN);
+  assert.deepEqual([held.moves, held.result, held.tags.Result, held.tags.Blue], [PLAYED, "*", "?", "Ann"]);
+});
+
 test("a broken or cut link says so", () => {
   assert.throws(() => decodeShare("!!"), /broken/);
   const code = encodeShare(base(GAME.moves));

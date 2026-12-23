@@ -8,7 +8,7 @@
 // x · 19 + y, or 511 for a pass. So a variation costs 20 bits for each edge where it goes on in one line, and a game's
 // move 18 bits.
 import { edgeName, parseEdge } from "#lib/engine/notation.ts";
-import { writeRecord } from "./record.ts";
+import { readResult, writeRecord } from "./record.ts";
 import * as shared from "@abstractclass/analysis/share.ts";
 import type { BitReader, BitWriter, MoveCode, SharedReview } from "@abstractclass/analysis/share.ts";
 export type { SharedReview } from "@abstractclass/analysis/share.ts";
@@ -38,7 +38,9 @@ export const encodeShare = (s: SharedReview): string => shared.encodeShare(s, EN
 export const decodeShare = (text: string): SharedReview => shared.decodeShare(text, ENCLOSURE_CODE);
 
 /** The game's record from a shared review: its tags, then its turns (the first of one move, each other of two, and a
- *  pass ends a turn, as the rules play them). The import gives it its cut marks. */
+ *  pass ends a turn, as the rules play them). The import gives it its cut marks. The result after the moves is the
+ *  `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and the game has
+ *  no result. */
 export function sharedRecord(s: SharedReview): string {
   const turns: string[][] = [];
   for (const m of s.moves) {
@@ -46,5 +48,6 @@ export function sharedRecord(s: SharedReview): string {
     if (t && t.length < (turns.length === 1 ? 1 : 2) && t.at(-1) !== "pass") t.push(m);
     else turns.push([m]);
   }
-  return writeRecord(s.tags, s.moves, turns.map((t, i) => ({ number: i + 1, moves: t.length })), s.tags.Result ?? "*");
+  const tag = s.tags.Result ?? "*", result = readResult(tag.trim()) ?? "*";
+  return writeRecord(s.tags, s.moves, turns.map((t, i) => ({ number: i + 1, moves: t.length })), result, tag);
 }

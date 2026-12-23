@@ -141,6 +141,8 @@ searching it again, and to share it as text that others can read.
    (`/review#packed=…`, design 22). The browser never sends that part of an address to a server.
    - **The game's result** is in the link's `Result` tag, as the record's reader gives it. A record can give its result
      only after its moves, and the link holds no text after them. A record with no result keeps its tags as they are.
+     A `Result` tag can hold a value that the site's reader does not know as a result, such as PGN's `?`. The
+     recipient's record then has no result, and its tag keeps that value.
      On Hedge School and Cyanotype, a record can have a win in its tag and `*` after its moves. The sender's review
      then shows no result, and the recipient's shows the win. No importer or export of the sites writes such a record.
    - **It holds no engine results:** the recipient's browser reviews the game again. So it does not carry the sender's

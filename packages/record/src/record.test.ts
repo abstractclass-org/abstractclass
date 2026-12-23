@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   gamePage, isKomi, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, readRecord, RecordError, setUpRefusal, startTags, withStartTag, withTags,
-  writeRecord, writeTags, type Notation, type Ptn,
+  readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
 
 /** The test game: its mark is what a move takes, or null for none. A set-up start gives its first turn's label in a
@@ -208,6 +208,18 @@ test("a record written and read back", () => {
   assert.match(text, /^\[Event "\?"\]\n\[Site "\?"\]\n\[Date "\?\?\?\?\.\?\?\.\?\?"\]\n\[Round "-"\]\n\[Blue "ann"\]\n\[Red "bob"\]\n\[Result "r\+R"\]\n\n1\. apple 2\. bee#2 cat 3\. pass dog r\+R\n$/);
   const r = read(text);
   assert.deepEqual([r.moves, r.marked, r.result], [["apple", "bee", "cat", "pass", "dog"], [null, 2, null, null, null], "r+R"]);
+});
+
+test("the result that a word gives, or null for a word that is not a result", () => {
+  for (const word of ["b+28", "r+0.5", "b+R", "r+R", "b+F", "r+F", "0", "*"]) assert.equal(readResult(word), word);
+  for (const word of ["?", "1-0", "", "-", "b+", "b+12 r+5", " b+12"]) assert.equal(readResult(word), null, `"${word}"`);
+});
+
+test("a record written with a Result tag that differs from the result after its moves", () => {
+  const text = writeRecord({ Blue: "ann", Result: "b+1" }, ["apple"], [{ number: 1, moves: 1 }], "*", "?");
+  assert.match(text, /^\[Result "\?"\]\n\n1\. apple \*\n$/m);
+  const { result, tags } = read(text);
+  assert.deepEqual([result, tags.Result], ["*", "?"]);
 });
 
 test("a start given apart becomes the record's Position tag, unless the record has one", () => {

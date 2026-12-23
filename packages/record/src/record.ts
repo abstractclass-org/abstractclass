@@ -109,6 +109,9 @@ export class RecordError extends Error {
 /** A quality mark at a move's end: PGN's six suffixes. */
 const QUALITY = /(!!|\?\?|!\?|\?!|!|\?)$/;
 const RESULT = /^(?:[br]\+(?:\d+(?:\.\d+)?|R|F)|0|\*)$/;
+/** The result that a word gives in Hedge School's form (`*`: the record's end with no result), or null for a word that
+ *  is not a result. */
+export const readResult = (word: string): string | null => (RESULT.test(word) ? word : null);
 const TURN = /^(\d+)(\.|\.\.\.)$/;
 /** A branch's name as ptn.ninja gives it (Ptn): the number, the player and the place among the others there (`3w1`),
  *  after the names of the branches that it leaves (`3w1/4b1`). It captures the branch's own number. */
@@ -354,7 +357,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
       const w = t.text;
       if (record.result !== null) throw new RecordError(`nothing may follow the result (${record.result})`, t.at);
       if (ptnTurns?.reads(w, t.at)) continue;
-      const turn = TURN.exec(w), result = ptn ? ptn.result(w) : RESULT.test(w) ? w : null;
+      const turn = TURN.exec(w), result = ptn ? ptn.result(w) : readResult(w);
       if (turn) {
         const number = Number(turn[1]);
         if (expectedTurn === null) {
@@ -424,10 +427,11 @@ const tagText = (name: string, value: string): string => `[${name} "${value.repl
 export const withTags = (text: string, tags: Record<string, string>, between = "\n"): string =>
   Object.entries(tags).map(([name, value]) => tagText(name, value) + between).join("") + text;
 
-/** Writes a game record: the required tags, then the turns. `turns` gives each turn's number and how many moves it has. */
+/** Writes a game record: the required tags, then the turns. `turns` gives each turn's number and how many moves it has.
+ *  `resultTag` is the `Result` tag's value: the result, if not given. */
 export function writeRecord(tags: Record<string, string>, moves: string[], turns: { number: number; moves: number; second?: boolean }[],
-                            result = "*"): string {
-  const head = writeTags({ ...tags, Result: result });
+                            result = "*", resultTag = result): string {
+  const head = writeTags({ ...tags, Result: resultTag });
   let i = 0;
   // `N...` for a first turn that starts at its second move (a set-up start's, the engine repository's design 04).
   const body = turns.map(t => `${t.number}${t.second ? "..." : "."} ${moves.slice(i, (i += t.moves)).join(" ")}`).join(" ");
