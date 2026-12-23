@@ -15345,9 +15345,10 @@ abscls-8tl1.91, the later steps of abscls-8tl1.88.
 - **The variants' names:** `one-column`, on a screen only, is now `one-column-on-screen`. `one-column-layout`, on a
   screen and on paper, keeps its name.
 - **The lab's book table** turns at the one column's query, as the other pages do. At 799.33 pixels it has two columns.
-- **The query keeps its several places:** a script (`ONE_COLUMN`), Tailwind's variants and the review's own styles each
-  need its text, and a media query takes no CSS variable. One source needs a build step. The layout test guards that
-  they agree.
+- **The query keeps its several places:** a script (`ONE_COLUMN`) and Tailwind's variants, in two packages, each need
+  its text, and a media query takes no CSS variable. The review's own styles could take the variant
+  `one-column-layout` (Tailwind's `@reference`), but the other copies stay. One source for all of them needs a build
+  step that writes them. The layout test guards that they agree.
 - **The review's case at 799.33 pixels never checked the side column's height.** It waited for `main.review .side`,
   which the review's skeleton has too. The skeleton's `--side-h` is a CSS `max()`, so the check read no number and
   passed over it. The case now waits for the review. The check fails on a skeleton, and on a height that is not

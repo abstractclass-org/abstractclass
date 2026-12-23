@@ -59,7 +59,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   private closed = false; // the bot is ended: no move is kept after it
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
 
-  /** `keptStore` keeps the game in this browser, as the game in progress (practice.ts). Null: no game in progress. */
+  /** `keptStore` keeps the game in this browser, as the game in progress (practice.ts). keep(null): none. */
   constructor(kept: K, protected rulesWorker: EngineWorker, protected bot: PracticeBot,
               protected keptStore: { keep(kept: K | null): void }) {
     this.kept = { ...kept, moves: [...kept.moves], builds: [...kept.builds] };
