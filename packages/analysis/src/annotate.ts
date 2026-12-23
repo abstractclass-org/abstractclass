@@ -49,15 +49,21 @@ export interface AnnotatingSite<G extends GameTypes> {
   write(input: AnnotateInput<G>): string;
 }
 
-/** Writes the annotated record of a review on `site`, whose results are the network `network`'s: the record's tags,
- *  result and clocks, the player's lines `branches`, reviewNote's note, and the site as the annotator. */
+/** What `site`'s writer takes for the annotated record of a review whose results are the network `network`'s: the
+ *  record's tags, result and clocks, the player's lines `branches`, reviewNote's note, and the site as the annotator. */
+export function annotatedInput<G extends GameTypes>(
+    site: Pick<AnnotatingSite<G>, "name" | "networkName">, R: Review<G>, unit: Unit,
+    record: Pick<AnnotateInput<G>, "tags" | "result" | "clocks">, branches: AnnotateInput<G>["branches"],
+    network: string): AnnotateInput<G> {
+  const engine = site.networkName(network);
+  return { R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
+           note: reviewNote(R, site.name, engine, network), annotator: site.name, engine };
+}
+
+/** Writes the annotated record of a review on `site` (annotatedInput). */
 export const annotatedText = <G extends GameTypes>(site: AnnotatingSite<G>) =>
   (R: Review<G>, unit: Unit, record: Pick<AnnotateInput<G>, "tags" | "result" | "clocks">, branches: AnnotateInput<G>["branches"],
-   network: string): string => {
-    const engine = site.networkName(network);
-    return site.write({ R, unit, tags: record.tags, result: record.result, clocks: record.clocks, branches,
-                        note: reviewNote(R, site.name, engine, network), annotator: site.name, engine });
-  };
+   network: string): string => site.write(annotatedInput(site, R, unit, record, branches, network));
 
 /** The labels that a comment names: Great, and the bad ones. Best, Excellent and Good stay unsaid. */
 const COMMENTED = new Set<Label>(["great", ...BAD_LABELS]);

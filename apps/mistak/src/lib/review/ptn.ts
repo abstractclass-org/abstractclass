@@ -12,7 +12,8 @@
 // - The review's words are a user note, which starts with `*`: PTN Ninja looks for no numbers in it.
 // - A game with no result ends with no `*`: PTN Ninja reads it as Black's placeholder, and fails on it with a branch.
 import type { Analysis } from "@abstractclass/analysis/model.ts";
-import { opensWithStack, startTurn, writeTags } from "../game/record.ts";
+import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
+import { numbering, opensWithStack, writeTags } from "../game/record.ts";
 
 /** A move of the game or of the player's lines: its path from the start, as the record writes it (`text`), the review's
  *  words on it, its quality mark, and the engine's result after it. */
@@ -34,20 +35,9 @@ export interface PtnInput {
 /** A branch as the record writes it: its name ("" for the main line) and its moves. */
 interface Branch { name: string; moves: PtnMove[] }
 
-/** The number of a record's move at the place `i` from its first, and whether it is White's. */
-function numbers(tags: Record<string, string>): (i: number) => { turn: number; white: boolean } {
-  const { turn, first } = startTurn(tags);
-  return i => {
-    const at = i + (first ? 0 : 1);
-    return { turn: turn + Math.floor(at / 2), white: at % 2 === 0 };
-  };
-}
-
-const goesAlong = (path: string[], along: string[]) => path.length <= along.length && path.every((move, i) => move === along[i]);
-
 /** The main line, then each branch after the one that it leaves, in the order of its moves. */
 function branchesOf(game: PtnGame, tags: Record<string, string>, through: string[] = []): Branch[] {
-  const numberAt = numbers(tags), n = game.main.length, out: Branch[] = [];
+  const numberAt = numbering(tags), n = game.main.length, out: Branch[] = [];
   function add(name: string, start: PtnMove[]) {
     const branch: Branch = { name, moves: start }, leaving: [string, PtnMove][] = [];
     out.push(branch);
@@ -62,7 +52,7 @@ function branchesOf(game: PtnGame, tags: Record<string, string>, through: string
     }
     for (;;) {
       const next = game.children(branch.moves.at(-1)?.path ?? []);
-      const on = (!name && next.find(move => goesAlong(move.path, through))) || next[0];
+      const on = (!name && next.find(move => mainIndex(move.path, through) !== null)) || next[0];
       if (!on) break;
       leave(next.filter(move => move !== on));
       branch.moves.push(on);
@@ -76,7 +66,7 @@ function branchesOf(game: PtnGame, tags: Record<string, string>, through: string
 /** The branch of PTN Ninja's that holds the position after `path`, by the name that writePtn gives it: "" for the main
  *  line, and for a position that no branch holds (one after the game's last move, without `through`). */
 export const branchAt = (game: PtnGame, tags: Record<string, string>, path: string[], through?: string[]): string =>
-  branchesOf(game, tags, through).find(b => b.moves.some(m => m.path.length === path.length && goesAlong(m.path, path)))?.name ?? "";
+  branchesOf(game, tags, through).find(b => b.moves.some(m => pathKey(m.path) === pathKey(path)))?.name ?? "";
 
 /** PTN Ninja's engine note, or "" for no result. A name holds no quotation mark, backslash or brace there. */
 function engineNote(a: Analysis<string> | undefined, engine = ""): string {
@@ -89,7 +79,7 @@ function engineNote(a: Analysis<string> | undefined, engine = ""): string {
 
 /** The annotated record as PTN. */
 export function writePtn(game: PtnGame, { tags, result, note, engine, engineNotes = true, through = [] }: PtnInput): string {
-  const numberAt = numbers(tags), n = game.main.length, goesOn = through.length > n;
+  const numberAt = numbering(tags), n = game.main.length, goesOn = through.length > n;
   const ends = goesOn || result === "*" ? null : result;
 
   /** The player's line from `move` on in words, with the lines that leave it in brackets. */

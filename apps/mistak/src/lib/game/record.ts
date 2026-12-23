@@ -93,7 +93,7 @@ function readResult(word: string): string | null {
 }
 
 /** The number of a record's first move, and whether it is White's. */
-export function startTurn(tags: Record<string, string>): { turn: number; first: boolean } {
+function startTurn(tags: Record<string, string>): { turn: number; first: boolean } {
   const position = readPosition(startOf(tags));
   return typeof position === "string" ? { turn: 1, first: true } : { turn: position.number, first: position.player === 1 };
 }
@@ -164,12 +164,20 @@ export function turnsOf({ tags, moves, marked }: Pick<GameRecord, "tags" | "move
   return turns;
 }
 
+/** The number of a record's move at the place `i` from its first, and whether it is White's. */
+export function numbering(tags: Record<string, string>): (i: number) => { turn: number; white: boolean } {
+  const { turn, first } = startTurn(tags);
+  return i => {
+    const at = i + (first ? 0 : 1);
+    return { turn: turn + Math.floor(at / 2), white: at % 2 === 0 };
+  };
+}
+
 /** A move of a record as a player finds it there: its number, `.` for White's move or `...` for Black's, and the move
  *  as the record writes it, such as `3... b1<*`. `i` counts the moves from the record's first. */
 export function moveLabel(record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): string {
-  const { turn, first } = startTurn(record.tags);
-  const at = i + (first ? 0 : 1), white = at % 2 === 0;
-  return `${turn + Math.floor(at / 2)}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
+  const { turn, white } = numbering(record.tags)(i);
+  return `${turn}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
 }
 
 /** A record's tags as it writes them, a line for each, in PTN's order. The `Result` tag is the result's, and a game with

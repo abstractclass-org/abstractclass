@@ -174,8 +174,8 @@ test.describe("Mistak's review", () => {
     await expect(page.getByText("Annotated record copied", { exact: true })).toBeVisible();
     expect(await clipboard(page)).toBe(fromReview.text);
     const { record, review } = readMistakReview(), text = fromReview.text;
-    // The record wraps its lines, so the note can span two. It names the network, and no annotator's tag stands there
-    expect(text.replace(/\s+/g, " ")).toMatch(new RegExp(
+    // The note names the network, and no annotator's tag stands there
+    expect(text).toMatch(new RegExp(
       `\\{\\*Reviewed by Mistak with .+ \\(the network ${literal(review.network)}\\), at least ${review.visits} visits a position\\.\\}`));
     expect(text).not.toContain("[Annotator");
     // The file's variation, from Black's ply 14: PTN Ninja's branch, whose name starts at move 7's second ply
