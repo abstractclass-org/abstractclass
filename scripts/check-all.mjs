@@ -4,7 +4,10 @@
 // local engine file, as the deploy does. Each site's build is the production build of the browser tests, in the early
 // edition (VITE_EDITION=early), with a made-up PostHog key and the practice games' storage on.
 // Cyanotype and Mistak are also built once without the key, for the check that such a build holds none of PostHog's
-// code. A failed step does not stop the steps after it, except an engine step: the others need its files.
+// code. A failed step does not stop the steps after it. A failed engine step skips only the steps that need that site's
+// engine files (`needs`): its unit tests, its builds (the Notices page links the engine's LICENSE.txt and NOTICES.txt,
+// and the build fails on a link to a file that is not there) and the checks that read those builds. The type checks,
+// the packages' tests and the hub's checks read none of them.
 // The output ends with one line: `check:all: PASS` or `check:all: FAIL`, then each step with PASS, FAIL or SKIP.
 // `--only <step>,<step>` runs only the named steps, in this list's order: the workflow's job test-webkit takes the
 // engines and the builds of the browser tests from here, so that its builds are the ones that the other parts test.
@@ -22,7 +25,7 @@ const mistak = join(root, "apps/mistak");
 /** A made-up PostHog project key, in the form of a real one: `phc_` and 44 characters. */
 const TEST_POSTHOG_KEY = "phc_TEST0000000000000000000000000000000000000000";
 
-const allSteps = [
+export const allSteps = [
   // No package.json with a key twice (a merge can leave two "dependencies" blocks), and the root scripts' own tests.
   { name: "json-keys", cwd: root, command: 'node --test "scripts/*.test.mjs" && node scripts/json-keys.mjs' },
   // Each jam site's engine lock has every kind of Hedge School's, or an exception that names the gap's issue (design
@@ -44,13 +47,13 @@ const allSteps = [
   // Each block of the owner's steps in the documents names its own URL, clicks and values, and sends the reader to no
   // other section for what to do (scripts/owner-steps.mjs).
   { name: "owner-steps", cwd: root, command: "node scripts/owner-steps.mjs" },
-  { name: "engine", cwd: site, command: "npm run engine -- --deploy", stopsOnFailure: true },
+  { name: "engine", cwd: site, command: "npm run engine -- --deploy" },
   { name: "site-check", cwd: site, command: "npm run check" },
   // The browser tests' type check: Hedge School's tests/ (Cyanotype's specs too) and playwright.config.ts, with
   // apps/hedgeschool/tests/tsconfig.json. svelte-check covers src only. tsc also reads the site and package modules
   // that the specs import, and checks those few again.
   { name: "site-tests-check", cwd: site, command: "npm run check:tests" },
-  { name: "site-test", cwd: site, command: "npm test" },
+  { name: "site-test", cwd: site, command: "npm test", needs: "engine" },
   // The shared packages' type checks and unit tests (design 29): every workspace in packages/.
   { name: "packages-check", cwd: root, command: "npm run check --workspace=packages" },
   { name: "packages-test", cwd: root, command: "npm test --workspace=packages" },
@@ -68,79 +71,102 @@ const allSteps = [
   // the browser tests' Chromium resolves none of its addresses (playwright.config.ts), and the tests answer them in
   // PostHog's place.
   {
-    name: "build", cwd: site, command: "npm run build",
+    name: "build", cwd: site, command: "npm run build", needs: "engine",
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
   // The build against Cloudflare Pages' limits on files, `_headers` and `_redirects` (docs/hosting.md, section 2).
-  { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build" },
+  { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build", needs: "engine" },
   // Cyanotype, Blueprints' site (design 33): its engine's release files, its type check, its unit tests, its build
   // without the key and the check that it holds none of PostHog's code, its build for the browser tests and its build's
   // file sizes.
-  // Cyanotype's steps come after the others but Mistak's, so that a failure of its engine step skips only Cyanotype's
-  // steps and Mistak's.
-  { name: "cyanotype-engine", cwd: cyanotype, command: "npm run engine -- --deploy", stopsOnFailure: true },
+  { name: "cyanotype-engine", cwd: cyanotype, command: "npm run engine -- --deploy" },
   { name: "cyanotype-check", cwd: cyanotype, command: "npm run check" },
-  { name: "cyanotype-test", cwd: cyanotype, command: "npm test" },
+  { name: "cyanotype-test", cwd: cyanotype, command: "npm test", needs: "cyanotype-engine" },
   // A build without the key, as the previews' (design 33, "Analytics"): the next build replaces it.
   {
-    name: "cyanotype-build-no-key", cwd: cyanotype, command: "npm run build",
+    name: "cyanotype-build-no-key", cwd: cyanotype, command: "npm run build", needs: "cyanotype-engine",
     env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: "" },
   },
-  { name: "cyanotype-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/cyanotype/build" },
   {
-    name: "cyanotype-build", cwd: cyanotype, command: "npm run build",
+    name: "cyanotype-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/cyanotype/build",
+    needs: "cyanotype-engine",
+  },
+  {
+    name: "cyanotype-build", cwd: cyanotype, command: "npm run build", needs: "cyanotype-engine",
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
-  { name: "cyanotype-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/cyanotype/build" },
+  {
+    name: "cyanotype-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/cyanotype/build",
+    needs: "cyanotype-engine",
+  },
   // Mistak, Tak's site (design 34): its engine's release files, its type check, its unit tests, its build without the
   // key and the check that it holds none of PostHog's code, its build for the browser tests and its build's file sizes.
-  // Mistak's steps come last, so that a failure of its engine step skips only Mistak's steps.
-  { name: "mistak-engine", cwd: mistak, command: "npm run engine -- --deploy", stopsOnFailure: true },
+  { name: "mistak-engine", cwd: mistak, command: "npm run engine -- --deploy" },
   { name: "mistak-check", cwd: mistak, command: "npm run check" },
-  { name: "mistak-test", cwd: mistak, command: "npm test" },
+  { name: "mistak-test", cwd: mistak, command: "npm test", needs: "mistak-engine" },
   // A build without the key, as the previews': the next build replaces it.
   {
-    name: "mistak-build-no-key", cwd: mistak, command: "npm run build",
+    name: "mistak-build-no-key", cwd: mistak, command: "npm run build", needs: "mistak-engine",
     env: { VITE_EDITION: "early", VITE_POSTHOG_KEY: "" },
   },
-  { name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build" },
   {
-    name: "mistak-build", cwd: mistak, command: "npm run build",
+    name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build",
+    needs: "mistak-engine",
+  },
+  {
+    name: "mistak-build", cwd: mistak, command: "npm run build", needs: "mistak-engine",
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
-  { name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build" },
+  {
+    name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build",
+    needs: "mistak-engine",
+  },
 ];
 
-const names = allSteps.map(step => step.name);
-const refuse = why => {
-  console.error(`check:all: ${why}. --only takes step names, from: ${names.join(", ")}`);
-  process.exit(2);
-};
-let only;
-try {
-  only = parseArgs({ options: { only: { type: "string" } } }).values.only?.split(",").filter(Boolean);
-} catch (error) {
-  refuse(error.message);
+/** Runs `steps` in order with `run`, which tells whether a step passed, and gives each step's result. A step whose
+ *  `needs` failed here is a SKIP. With --only, a step whose `needs` is not among the steps runs. */
+export function resultsOf(steps, run) {
+  const results = [];
+  for (const { name, needs, ...step } of steps) {
+    const lacks = results.some(r => r.name === needs && r.status === "FAIL");
+    results.push({ name, status: lacks ? "SKIP" : run({ name, ...step }) ? "PASS" : "FAIL" });
+  }
+  return results;
 }
-const unknown = only?.filter(name => !names.includes(name)) ?? [];
-if (unknown.length > 0) refuse(`Not a step: ${unknown.join(", ")}`);
-if (only?.length === 0) refuse("No step named");
-const steps = only ? allSteps.filter(step => only.includes(step.name)) : allSteps;
 
-const results = [];
-for (const step of steps) {
-  console.log(`\n=== check:all: ${step.name}: ${step.command}`);
+/** The output's last line, and the exit code: 0 when every step passed, else 1. */
+export function endOf(results) {
+  const pass = results.every(r => r.status === "PASS");
+  return {
+    line: `check:all: ${pass ? "PASS" : "FAIL"}: ${results.map(r => `${r.status} ${r.name}`).join(", ")}`,
+    code: pass ? 0 : 1,
+  };
+}
+
+function runStep({ name, cwd, command, env }) {
+  console.log(`\n=== check:all: ${name}: ${command}`);
   const start = Date.now();
-  const run = spawnSync(step.command, {
-    cwd: step.cwd, stdio: "inherit", shell: true, env: { ...process.env, ...step.env },
-  });
-  const status = run.status === 0 ? "PASS" : "FAIL";
-  console.log(`=== check:all: ${step.name}: ${status} (${Math.round((Date.now() - start) / 1000)} s)`);
-  results.push({ name: step.name, status });
-  if (status === "FAIL" && step.stopsOnFailure) break;
+  const pass = spawnSync(command, { cwd, stdio: "inherit", shell: true, env: { ...process.env, ...env } }).status === 0;
+  console.log(`=== check:all: ${name}: ${pass ? "PASS" : "FAIL"} (${Math.round((Date.now() - start) / 1000)} s)`);
+  return pass;
 }
-for (const step of steps.slice(results.length)) results.push({ name: step.name, status: "SKIP" });
 
-const pass = results.every(r => r.status === "PASS");
-console.log(`\ncheck:all: ${pass ? "PASS" : "FAIL"}: ${results.map(r => `${r.status} ${r.name}`).join(", ")}`);
-process.exit(pass ? 0 : 1);
+if (import.meta.main) {
+  const names = allSteps.map(step => step.name);
+  const refuse = why => {
+    console.error(`check:all: ${why}. --only takes step names, from: ${names.join(", ")}`);
+    process.exit(2);
+  };
+  let only;
+  try {
+    only = parseArgs({ options: { only: { type: "string" } } }).values.only?.split(",").filter(Boolean);
+  } catch (error) {
+    refuse(error.message);
+  }
+  const unknown = only?.filter(name => !names.includes(name)) ?? [];
+  if (unknown.length > 0) refuse(`Not a step: ${unknown.join(", ")}`);
+  if (only?.length === 0) refuse("No step named");
+  const { line, code } = endOf(resultsOf(only ? allSteps.filter(step => only.includes(step.name)) : allSteps, runStep));
+  console.log(`\n${line}`);
+  process.exit(code);
+}
