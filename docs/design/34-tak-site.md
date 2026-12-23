@@ -200,8 +200,9 @@ The engine repository's research and plan for Tak are in its `games/tak/docs/`:
     - **A link back:** the review shows "View this game on playtak" from the `PlayTakID` tag, as Hedge School's review
       does from `Site` (design 18, item 2). It also offers "Open in PTN Ninja" at the position on screen.
       playtak's games database holds no moves of a game until it ends, so the page of a game in progress shows an empty
-      board. For a record with no result, a small line under the links says so: "playtak.com shows the moves of a game
-      only after the game ends." The link stays, because it works for a player who comes back after the end.
+      board. For a record with no result, a small line under the links says so: "The playtak.com link shows the moves
+      only after the game ends." The line names the link, because playtak.com's own board shows a game in progress to
+      its players and to those who watch it. The link stays, because it works for a player who comes back after the end.
 11. **The engine:** the engine repository's browser pipeline builds Tak's module, as it builds HedgeFund and StampDuty.
     Before a network exists, the module runs the rules with a test network ("Before the network").
 12. **Practice against Takumi,** the site's bot, as Hedge School's and Cyanotype's (designs 24 and 25, design

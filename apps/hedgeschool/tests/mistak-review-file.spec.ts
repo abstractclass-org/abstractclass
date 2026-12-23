@@ -59,7 +59,7 @@ const leftOut = (page: Page) => page.getByText(/the PTN Ninja link leaves out th
 /** The review's link to the game on playtak, and the line under the links that says when it shows the moves. */
 const toPlaytak = (page: Page) => page.getByRole("link", { name: "View this game on playtak.com" });
 const afterTheEnd = (page: Page) =>
-  page.getByText("playtak.com shows the moves of a game only after the game ends.", { exact: true });
+  page.getByText("The playtak.com link shows the moves only after the game ends.", { exact: true });
 /** A pattern of the text `text`, as it is. */
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** A file that a test makes, from its text. */

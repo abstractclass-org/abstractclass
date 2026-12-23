@@ -160,7 +160,7 @@ export function playtakLink({ tags, result }: Pick<GameRecord, "tags" | "result"
   if (!GAME_ID.test(id)) return null;
   const link = { href: `https://playtak.com/games/${id}/playtakviewer`, host: "playtak.com" };
   return result === null || result === "*"
-    ? { ...link, note: "playtak.com shows the moves of a game only after the game ends." } : link;
+    ? { ...link, note: "The playtak.com link shows the moves only after the game ends." } : link;
 }
 
 /** The record in PTN Ninja, packed in the link's path. `at`: the position that it opens, `ply` moves from the record's

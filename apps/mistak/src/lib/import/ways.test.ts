@@ -193,7 +193,7 @@ test("what a text is", () => {
 
 test("the link back to the game's page on playtak, by its tag: with a note while the record has no result", () => {
   const link = { href: "https://playtak.com/games/123/playtakviewer", host: "playtak.com" };
-  const note = "playtak.com shows the moves of a game only after the game ends.";
+  const note = "The playtak.com link shows the moves only after the game ends.";
   // The link of a record with the tags `tags` and the word `end` after its moves
   const of = (tags: string, end = "") =>
     playtakLink(takeRecord(`[Size "5"]\n[Komi "2"]\n${tags}\n\n1. a1 e5\n2. c3 ${end}\n`));
