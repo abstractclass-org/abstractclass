@@ -592,8 +592,14 @@ public repository and the history rewrites.
 - **What:** the first step after the checkout in each job of `tests.yml` works out the job's four keys, and the caches
   take them from its output. The key texts are the same, so the caches on GitHub stay in use. Each cache has
   `continue-on-error`: the runner applies it to the post step too, and a cache only saves a download.
-- **What it does not cover:** the checkout's post step, also a Node process, failed in the same second with no message.
-  Its failure alone turns a job red. The log does not show why the two processes failed.
+- **The checkout too:** its post step, also a Node process, failed in the same second with no message, and that failure
+  alone turns a job red. So the checkout has `continue-on-error: ${{ steps.browser.outcome == 'success' }}`. The runner
+  evaluates it after each of the checkout's two steps, with the `steps` context of that moment (`RunStepAsync` in
+  `StepsRunner.cs`, `ApplyContinueOnError` in `ExecutionContext.cs`). At the checkout itself the browser step has no
+  outcome, and the value is false.
+- **What it does not cover:** the post step of `actions/setup-node`, which runs only while the job is green. In that run
+  it was skipped, because the cache's post step had failed. Now it runs, and a failure of its process turns the job red.
+  The log does not show why the two processes failed.
 - **How often:** of 1,230 jobs from 2026-12-20 to 2026-12-24 (684 of Tests), this is the one red job with no failed test
   or check. The machine's socket fault (`ERR_NO_BUFFER_SPACE`) is in the logs of 29 of the 318 Windows jobs that ended
   green or red, and not in this one.

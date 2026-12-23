@@ -69,7 +69,11 @@ jobs:
             grep: --grep-invert
     steps:
       # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs).
+      # continue-on-error forgives a failure of the checkout's post step after the job's browser tests passed (that step
+      # only cleans up). It forgives no failed checkout, and none in a job whose tests failed or did not run: the browser
+      # step's outcome is then not "success".
       - uses: actions/checkout@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
           fetch-depth: 0
       # The caches' keys, each worked out once, here. The runner evaluates an action's inputs again for its post step,
@@ -143,6 +147,7 @@ jobs:
       # cyanotype-build), with the engine's files of the step cyanotype-engine, so a stale build cannot pass. Mistak's
       # preview (port 4175) in the same way, from the step mistak-build, for the tests that open a Mistak page.
       - name: The browser tests, in Chromium
+        id: browser
         env:
           CYANOTYPE_BASE_URL: http://127.0.0.1:4174
           MISTAK_BASE_URL: http://127.0.0.1:4175
@@ -173,7 +178,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # continue-on-error: only after the browser tests passed (the comment of the checkout in the job test).
       - uses: actions/checkout@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).
       - name: Work out the caches' keys
         id: keys
@@ -222,6 +229,7 @@ jobs:
           key: ${{ steps.keys.outputs.playwright }}
       - run: npx playwright install --with-deps webkit
       - name: The WebKit cases (the load notice and a page left in its engine download)
+        id: browser
         env:
           CYANOTYPE_BASE_URL: http://127.0.0.1:4174
           MISTAK_BASE_URL: http://127.0.0.1:4175
@@ -264,7 +272,9 @@ jobs:
     env:
       LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns
     steps:
+      # continue-on-error: only after the browser tests passed (the comment of the checkout in the job test).
       - uses: actions/checkout@v7
+        continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).
       - name: Work out the caches' keys
         id: keys
