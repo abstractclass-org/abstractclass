@@ -70,9 +70,9 @@ jobs:
     steps:
       # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs).
       # continue-on-error, here and on setup-node, forgives a failure of the action's post step after the job's browser
-      # tests passed (the checkout's only cleans up, and setup-node's only saves npm's cache). It forgives no failure of
-      # the action itself, and none in a job whose tests failed or did not run: the browser step's outcome is then not
-      # "success".
+      # tests passed. The checkout's post step only cleans up, and setup-node's only saves npm's cache. The line
+      # forgives no failure of the action itself, and none in a job whose tests failed or did not run: the browser
+      # step's outcome is then not "success".
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
         with:
@@ -181,7 +181,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # continue-on-error, here and on setup-node: only after the browser tests passed (the checkout in the job test).
+      # continue-on-error, here and on setup-node: only after the browser tests passed (see the job test's checkout).
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).
@@ -276,7 +276,7 @@ jobs:
     env:
       LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns
     steps:
-      # continue-on-error, here and on setup-node: only after the browser tests passed (the checkout in the job test).
+      # continue-on-error, here and on setup-node: only after the browser tests passed (see the job test's checkout).
       - uses: actions/checkout@v7
         continue-on-error: ${{ steps.browser.outcome == 'success' }}
       # The caches' keys, each worked out once (the comment of this step in the job test).

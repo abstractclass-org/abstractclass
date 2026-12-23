@@ -602,10 +602,10 @@ public repository and the history rewrites.
 - **What it does not cover:** the cause, since the log does not show why the two processes failed. A runner that breaks
   before the browser tests end still turns the job red. So does a failed upload of the artifacts after a pass on the
   rerun (`test-windows`).
-- **How often:** of 1,230 jobs from 2026-12-20 to 2026-12-24 (684 of Tests), this is the one red job with no failed test
-  or check. The machine's socket fault (`ERR_NO_BUFFER_SPACE`) is in the logs of 29 of the 318 Windows jobs that ended
-  green or red, and not in this one.
+- **How often:** of 1,230 jobs from 2026-12-20 to 2026-12-24 (684 of Tests), this is the one red job in which no test,
+  check or upload failed. The Windows runners' socket fault (`ERR_NO_BUFFER_SPACE`) is in the logs of 29 of the 318
+  Windows jobs that ended green or red, and not in this one.
 - **Not taken:** `actions/cache/restore` and `actions/cache/save` in place of `actions/cache`. The save would be a step
   of its own for each of the 12 caches.
-- **`deploy.yml` and `docs.yml`** have no such key: they use only the npm cache of `actions/setup-node`, whose post step
-  reads the key that its first step kept.
+- **`deploy.yml` and `docs.yml`** have no such key. `deploy.yml` uses only the npm cache of `actions/setup-node`, whose
+  post step reads the key that its first step kept. `docs.yml` uses no cache.
