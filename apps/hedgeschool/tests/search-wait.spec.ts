@@ -110,7 +110,7 @@ type Holds = { sendHeldSearch?: () => void };
 /** Makes the page's first search of the position after `moves` fail with the engine's error reply: the request never
  *  reaches the engine worker. Every later search of the position runs. `held`: the moves of another position, whose
  *  first search waits in the page until releaseSearch. The search's worker is busy until then. */
-const failFirstSearch = (page: Page, moves: string[], held?: string[]) => page.addInitScript(([target, held]) => {
+const failFirstSearch = (page: Page, moves: string[], held?: string[]) => page.addInitScript(({ target, held }) => {
   let failed = false;
   const holds = window as Holds;
   const Real = window.Worker;
@@ -135,7 +135,7 @@ const failFirstSearch = (page: Page, moves: string[], held?: string[]) => page.a
       else send();
     }
   };
-}, [moves.join(" "), held?.join(" ")] as const);
+}, { target: moves.join(" "), held: held?.join(" ") }); // an object: in an array, JSON makes a missing `held` null
 /** Waits until the page holds the search that failFirstSearch holds. */
 const searchHeld = (page: Page) => page.waitForFunction(() => !!(window as Holds).sendHeldSearch, null, { timeout: 60_000 });
 /** Sends the held search to its worker, which then runs it. */

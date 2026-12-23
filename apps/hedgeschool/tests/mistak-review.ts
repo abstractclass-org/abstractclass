@@ -2,7 +2,7 @@
 // review of the 5x5 test game (apps/mistak/src/lib/review/fixtures/test-game.ptn, 15 moves), reviewed with the
 // engine's test network on the CPU and exported as a review file (tests/fixtures/mistak-review.json), with a variation
 // of two moves at the game's 14th move, Black's. The tests load it in the Review tab with the engine off, so nothing
-// searches: the review shows the file's results.
+// searches: the review shows the file's results. A case of the searches gives other engine settings (openMistakReview).
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
