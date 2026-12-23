@@ -8,7 +8,7 @@
   // player asks to evaluate: no pass runs over the line (GameAnalysis's board form). The tree is the player's: its first line is the
   // main line, which "Make main line" changes. One board in each browser, kept as the player leaves it. The engine
   // settings are the review's (docs/design/09-engine-settings.md), and the GPU worker joins as it does there.
-  import { assignPage, openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { assignPage, openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
@@ -32,8 +32,9 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
-  import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { boardAgain, engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
@@ -94,6 +95,9 @@
     Object.assign(engine, rest);
   }
   // The engine's failure shows as the site's line: the error goes in the report only
+  // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
+  // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
+  let again: Again = "page";
   const lines = $derived(sessionLines(session));
   const failure = $derived(error || lines.failure);
 
@@ -167,12 +171,13 @@
       return { board: kept.board, at: keptAt };
     }
     const p = new URLSearchParams(hash), record = p.get("record"), position = p.get("position"), via = p.get("via");
-    await replaceState("/analysis", {}); // async: the address changes only once it resolves
-    startAnalytics();
     const brings = record !== null || position !== null; // moves or a start, not saved work
     const imported: ImportSource | undefined = !brings || OWN.includes(via ?? "") ? undefined
       : isImportSource(via) ? via : "site_link";
     const loaded: LoadSource | undefined = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
+    again = boardAgain(imported ?? loaded);
+    await replaceState("/analysis", {}); // async: the address changes only once it resolves
+    startAnalytics();
     let brought: { board: KeptBoard; at: number };
     try {
       brought = record !== null ? await recordBoard(record, p.get("at"), position, "its start")
@@ -180,21 +185,25 @@
         : await packedBoard(p.get("packed") ?? "", p.get("at"), rules);
     } catch (e) {
       // An engine that failed in a check (EngineFailed) refused nothing: the import or the load counts it as `engine`
-      // (design 17), and a record's or a position's notice gives the failure's line (check.ts).
+      // (design 17), and a record's or a position's notice gives the failure's line (check.ts), in a link's words for one.
       const kept = await reached;
       if (brings) {
-        refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", e),
-               kept.gone);
+        refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position",
+                            inSiteWords(e, undefined, again)), kept.gone);
         if (imported) trackImportFailed("analysis", imported, loadFailure(e, e instanceof BoardProblem ? e.failure : "link"));
       } else {
         const kind = loaded === "analysis_file" ? "file" : "link";
         refuse(boardRefusal("load", kind, e), kept.gone);
         trackLoadFailed(loaded!, loadFailure(e, kind));
       }
+      if (!(e instanceof EngineFailed)) again = "page"; // the link would be refused again
       return { board: kept.board, at: keptAt };
     }
     const kept = await reached;
-    if (kept.board?.nodes.length && !(await question.ask())) return { board: kept.board, at: keptAt };
+    if (kept.board?.nodes.length && !(await question.ask())) {
+      again = "page";
+      return { board: kept.board, at: keptAt };
+    }
     if (kept.gone) notice = keptBoardNotice(kept.gone, true);
     return { board: network ? { ...brought.board, network } : brought.board, atMain: brought.at, imported, loaded };
   }
@@ -272,7 +281,10 @@
         // search is the one that the rules worker names, the network the session's.
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
-        if (chosen.atMain !== undefined) await dbPut(STORES.branches, BOARD_ID, g.keptBoard()); // a link's board is now this browser's
+        if (chosen.atMain !== undefined) { // a link's board is now this browser's
+          await dbPut(STORES.branches, BOARD_ID, g.keptBoard());
+          again = "page";
+        }
         // The place to open: the link's on the main line, or the one kept here when it is still in the tree.
         const at = chosen.atMain !== undefined ? g.mainNames.slice(0, chosen.atMain)
           : chosen.at && (mainIndex(chosen.at, g.mainNames) !== null || pathKey(chosen.at) in g.branches) ? chosen.at : [];
@@ -288,7 +300,7 @@
       if (chosen.loaded) trackLoad(chosen.loaded, g.mainNames.length);
       await session.sweep(g); // makes the engine ready, unless another network's pool does (EngineSession.sweep)
     } catch (e) {
-      error = engineLine("unstarted");
+      error = engineLine("unstarted", undefined, again);
       engineError(e, "load");
     }
   });
@@ -352,6 +364,8 @@
     });
   }
 </script>
+
+<svelte:window onhashchange={openLinked} />
 
 <PageMeta title="Analysis board · Hedge School"
           description="A free Enclosure Analysis board: play any line or a set-up position, and the engine in your browser searches the position on screen." />

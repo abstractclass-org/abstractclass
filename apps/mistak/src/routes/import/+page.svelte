@@ -17,7 +17,7 @@
   // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
   // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
-  import { openPage, reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
@@ -146,11 +146,9 @@
     return `The playtak.com page showed the position after ${at % 2 === 1 ? "White's" : "Black's"} move `
       + `${Math.ceil(at / 2)}.`;
   }
-  /** A link with a game opened in this tab: a change of the `#` alone loads nothing. */
-  const linkedAgain = () => { if (holdsGame(location.hash)) reloadPage(); };
 </script>
 
-<svelte:window onhashchange={linkedAgain} />
+<svelte:window onhashchange={openLinked} />
 
 <PageMeta title={SITE_NAME} noindex /> <!-- a game that a link carries, nothing to index (design 23) -->
 

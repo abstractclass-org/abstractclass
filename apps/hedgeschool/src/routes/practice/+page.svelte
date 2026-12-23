@@ -125,13 +125,13 @@
   const firstTurn = $derived(practiceTurn(game?.kept ?? {}));
 </script>
 
-<svelte:window onkeydown={ev => page.keydown(ev, settingsOpen || !!input.pending, () => { settingsOpen = false; input.reset(); })} />
+<svelte:window onhashchange={page.linked} onkeydown={ev => page.keydown(ev, settingsOpen || !!input.pending, () => { settingsOpen = false; input.reset(); })} />
 
 <PageMeta title="Practice · Hedge School"
           description="Practise Enclosure against the engine's bot in your browser: choose its network, visits, variety and komi, then review the game." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted")}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", undefined, page.again)}</p></main>
 {:else if page.phase === "settings"}
   {@render settingsCard()}
 {:else if page.phase === "game"}

@@ -21,6 +21,13 @@ const THE_ENGINE = "The engine";
 export type Again = "page" | "link";
 const AGAIN: Record<Again, string> = { page: "Load the page again.", link: "Open the link again." };
 
+/** What the player opens again when the engine fails before the browser keeps a board that came after the `#`: the link
+ *  that brought it, a tool's too (inLinkWords), or the page. `source`: the import's or the load's, as the site's events
+ *  name it (design 17), or undefined for the site's own pages (the board editor, New). The site's own pages, a pasted
+ *  record and an analysis file have no link to open. */
+export const boardAgain = (source: string | undefined): Again =>
+  source === undefined || source === "analysis_file" || source.startsWith("pasted_") ? "page" : "link";
+
 /** The line for an engine that failed (`fault`), with the site's name for its engine (`engine`): Cyanotype's is
  *  "StampDuty". `again`: what the player opens again. */
 export function engineLine(fault: EngineFault, engine: string = THE_ENGINE, again: Again = "page"): string {

@@ -24,7 +24,8 @@ test.beforeEach(({ context }) => declineMistakGames(context));
 const REACHED_6 = "x6/x6/x6/x6/x6/2,1,x4 1 2";
 /** Takumi's line for an engine that fails in a check. */
 const FAILED = "Takumi has an error. Load the page again.";
-/** The same line on the import page, whose address holds the game no more (abscls-r4d11). */
+/** The same line for a game or a start that a link brought and that has left the address: the import page
+ *  (abscls-r4d11), and the Analysis board (abscls-utjmu). */
 const FAILED_LINK = "Takumi has an error. Open the link again.";
 const HERE = "Your own analysis is here instead.";
 const TITLE = "Analysis board · Mistak";
@@ -66,7 +67,7 @@ test("a link's position that the engine fails to check: Takumi's line, and impor
   await page.goto(address({ position: REACHED_6 }));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot open this position: ${FAILED} ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot open this position: ${FAILED_LINK} ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -78,7 +79,7 @@ test("a link's record that the engine fails to check: Takumi's line, and import_
   await page.goto(address({ record: THREE_MOVES }));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot open this record: ${FAILED} ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot open this record: ${FAILED_LINK} ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -132,7 +133,7 @@ for (const [what, brought, trap] of [
     // Before, a position's failure was the page's refusal: "Practice cannot start from this position: ..."
     await trap(page);
     await page.goto(atMistak(`/practice#${new URLSearchParams(brought)}`));
-    await expect(page.getByRole("alert")).toHaveText("Takumi did not start. Load the page again.", { timeout: 120_000 });
+    await expect(page.getByRole("alert")).toHaveText("Takumi did not start. Open the link again.", { timeout: 120_000 });
     expect(await trapped(page)).toBe(true);
     await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
                       { timeout: 30_000 }).toEqual(["practice"]);

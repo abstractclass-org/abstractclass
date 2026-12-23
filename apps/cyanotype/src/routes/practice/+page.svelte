@@ -169,13 +169,13 @@
   const turnLabel = (k: number) => `${firstTurn.turn + k}${k === 0 && !firstTurn.first ? "..." : "."}`;
 </script>
 
-<svelte:window onkeydown={ev => page.keydown(ev, settingsOpen || !!input.pending, () => { settingsOpen = false; input.reset(); })} />
+<svelte:window onhashchange={page.linked} onkeydown={ev => page.keydown(ev, settingsOpen || !!input.pending, () => { settingsOpen = false; input.reset(); })} />
 
 <PageMeta title="Practice · {SITE_NAME}"
           description="Practise Blueprints against {ENGINE_NAME} in your browser: choose its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME, page.again)}</p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="The network that {ENGINE_NAME} plays with."

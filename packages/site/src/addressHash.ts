@@ -1,7 +1,7 @@
 // Whether the part of an address after its `#` holds a game. The browser never sends that part to a server, but the
 // analytics and the error reports could: the analytics start only once it holds no game (design 22), and the error
 // reports' scrubber hides it when it holds one (scrub.ts). The import's frame reads the rest of that part
-// (@abstractclass/import's importHash.ts). These two functions are here, below the import's frame, so that the site's
+// (@abstractclass/import's importHash.ts). These functions are here, below the import's frame, so that the site's
 // package does not depend on it (design 29, "The packages' order"). Every caller takes them from here.
 
 /** The parameters after the `#`, or null for a bare record (an older tool's): a record's text starts with a tag, a turn
@@ -17,3 +17,7 @@ export function holdsGame(hash: string): boolean {
   const p = hashParams(h);
   return !p || [...p.keys()].some(k => k !== "game" && k !== "at"); // none: an older tool's bare record
 }
+
+/** Whether a link with the part `hash` after its `#`, opened in this tab, has something to open: a game that it holds
+ *  (holdsGame), or a game kept in this browser, by its id (`game`). A place on the board alone (`at`) has not. */
+export const opensGame = (hash: string) => holdsGame(hash) || !!hashParams(hash.replace(/^#/, ""))?.get("game");

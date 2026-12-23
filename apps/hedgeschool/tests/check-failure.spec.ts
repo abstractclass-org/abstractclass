@@ -25,7 +25,8 @@ const RECORD = "1. D10-G10 2. N11-Q10 L10-N11 *";
 const FAILED = "The engine has an error. Load the page again.";
 /** The site's line for an engine that did not start. */
 const UNSTARTED = "The engine did not start. Load the page again.";
-/** The same lines on the import page, whose address holds the game no more (abscls-r4d11). */
+/** The same lines for a game or a start that a link brought and that has left the address: the import page
+ *  (abscls-r4d11), and the Analysis board (abscls-utjmu). */
 const FAILED_LINK = "The engine has an error. Open the link again.";
 const UNSTARTED_LINK = "The engine did not start. Open the link again.";
 const HERE = "Your own analysis is here instead.";
@@ -49,7 +50,7 @@ test("a link's position that the engine fails to check: the failure's line, and 
   await failFirstDescribe(page, POSITION);
   await page.goto(address({ position: POSITION }));
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot import this position: ${FAILED} ${HERE}`, { timeout: 60_000 });
+    `The Analysis board cannot import this position: ${FAILED_LINK} ${HERE}`, { timeout: 60_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -61,7 +62,7 @@ test("a link's record that the engine fails to check: the failure's line, and im
   await failFirstGame(page);
   await page.goto(address({ record: RECORD }));
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot import this record: ${FAILED} ${HERE}`, { timeout: 60_000 });
+    `The Analysis board cannot import this record: ${FAILED_LINK} ${HERE}`, { timeout: 60_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -174,7 +175,7 @@ test.describe("the engine's manifest answers 404", () => {
       await noManifest(page, 1);
       await page.goto(address(parts));
       await expect(page.getByRole("alert")).toHaveText(
-        `The Analysis board cannot import this ${what}: ${UNSTARTED} ${HERE}`, { timeout: 60_000 });
+        `The Analysis board cannot import this ${what}: ${UNSTARTED_LINK} ${HERE}`, { timeout: 60_000 });
       await expect(boardMoves(page)).toHaveCount(0);
       await expect.poll(() => importFailed(page), { timeout: 30_000 })
         .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);

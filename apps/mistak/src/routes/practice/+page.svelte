@@ -164,13 +164,13 @@
   });
 </script>
 
-<svelte:window onkeydown={ev => page.keydown(ev, settingsOpen, () => (settingsOpen = false))} />
+<svelte:window onhashchange={page.linked} onkeydown={ev => page.keydown(ev, settingsOpen, () => (settingsOpen = false))} />
 
 <PageMeta title="Practice · {SITE_NAME}"
           description="Practise Tak against {ENGINE_NAME} in your browser: choose the board's size, its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME, page.again)}</p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="{ENGINE_NAME} runs with a test network that has no training. Its moves mean nothing yet."

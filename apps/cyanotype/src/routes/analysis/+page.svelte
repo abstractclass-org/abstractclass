@@ -23,7 +23,7 @@
   // The page counts its events as Hedge School's board does (its design 17): the board's open, a line brought (an
   // import, or a load of saved work) and its failure, the engine's errors, the settings changed, the features used and
   // the exports. The analytics start once a line brought has left the address.
-  import { assignPage, openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { assignPage, openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount, untrack } from "svelte";
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
@@ -44,8 +44,9 @@
   import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
+  import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
-  import { engineLine, sessionLines, inSiteWords, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
@@ -105,6 +106,9 @@
     Object.assign(engine, rest);
   }
   // The engine's failure shows as the site's line: the error goes in the report only
+  // What the player opens again when the engine fails (boardAgain). It is the link from the time that a link's board
+  // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
+  let again: Again = "page";
   const lines = $derived(sessionLines(session, ENGINE_NAME));
   const failure = $derived(error || lines.failure);
 
@@ -160,11 +164,12 @@
     if (!holdsGame(location.hash)) { startAnalytics(); return { kept, at: keptAt }; }
     const p = new URLSearchParams(location.hash.slice(1)), text = p.get("record"), packed = p.get("packed");
     const position = p.get("position");
-    await replaceState("/analysis", {}); // async: the address changes only once it resolves
-    startAnalytics();
     const via = p.get("via"), brings = text !== null || position !== null; // moves or a start, not saved work
     imported = !brings || OWN.includes(via ?? "") ? undefined : isImportSource(via) ? via : "site_link";
     loaded = brings ? undefined : via === "analysis_file" ? via : "analysis_share_link";
+    again = boardAgain(imported ?? loaded);
+    await replaceState("/analysis", {}); // async: the address changes only once it resolves
+    startAnalytics();
     if (text === null && position === null) {
       const kind = loaded === "analysis_file" ? "file" : "link";
       try {
@@ -245,11 +250,12 @@
             : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
           if (problem) why = refusedGame(new Error(problem));
         } catch (e) {
-          problem = errorText(alone ? inSiteWords(e, ENGINE_NAME) : e);
+          problem = errorText(alone ? inSiteWords(e, ENGINE_NAME, again) : e);
           why = e;
         }
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!kept?.nodes.length || await question.ask()) ? b : undefined;
+        if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own
         notice = openingNotice(!!brought);
         board = brought?.board ?? kept;
         own = board?.network ?? null;
@@ -261,7 +267,10 @@
         if (board) await g.loadBoard(board);
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
-        if (brought) await dbPut(STORES.branches, BOARD_ID, g.keptBoard()); // a brought board is now this browser's
+        if (brought) { // a brought board is now this browser's
+          await dbPut(STORES.branches, BOARD_ID, g.keptBoard());
+          again = "page";
+        }
         const at = brought ? g.mainNames.slice(0, brought.at)
           : mainIndex(keptAt, g.mainNames) !== null || pathKey(keptAt) in g.branches ? keptAt : [];
         start = at;
@@ -275,7 +284,7 @@
       if (brought && loaded) trackLoad(loaded, g.mainNames.length);
       await session.sweep(g); // makes the engine ready, unless another network's pool does (EngineSession.sweep)
     } catch (e) {
-      error = engineLine("unstarted", ENGINE_NAME);
+      error = engineLine("unstarted", ENGINE_NAME, again);
       engineError(e, "load");
     }
   });
@@ -352,6 +361,8 @@
     });
   }
 </script>
+
+<svelte:window onhashchange={openLinked} />
 
 <PageMeta title="Analysis board · {SITE_NAME}"
           description="A free Blueprints Analysis board: play any line, and StampDuty, the engine in your browser, searches the position on screen." />

@@ -511,8 +511,8 @@ analytics, as Hedge School's Practice does: the layout does not start them while
 1. **The check:** the engine's rules check the start brought as the Analysis board checks it (`recordCheck.ts`): a
    record's start and its moves (`recordProblem`), or a start alone (`answeredStartProblem`), by the engine's answer
    only. An engine that fails in the check refuses nothing: the page stops, as on any failure of its engine ("StampDuty
-   did not start. Load the page again."). A start that no game reaches, or a move that the rules refuse, starts no
-   game. The settings card says why, in the words of the Analysis board's notice
+   did not start. Open the link again.", because the start has left the address). A start that no game reaches, or a
+   move that the rules refuse, starts no game. The settings card says why, in the words of the Analysis board's notice
    (`checkProblem`): "Practice cannot start from this position: no game can reach it.", then each of the position
    check's reasons, its first reason first ("this record: no game can reach its start." for a record). Its game starts
    from the standard start. A game kept in this browser does not come through the page's check, so the game checks its

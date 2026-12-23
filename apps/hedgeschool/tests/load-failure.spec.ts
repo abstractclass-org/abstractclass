@@ -5,7 +5,8 @@
 //   "error" reply, as a trap of the module gives it (keep-board.ts). The page shows the site's line for it. An engine
 //   whose manifest does not load did not start, and it counts so on each of the Review tab's ways in. A link's game has
 //   left the address by then, so its line says to open the link again, and that works in the same tab, also in one
-//   whose memory alone holds the player's games (abscls-r4d11);
+//   whose memory alone holds the player's games (abscls-r4d11). So it does on the Analysis board and in Practice when
+//   the engine's module does not load (abscls-utjmu);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -25,10 +26,11 @@ import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview } from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview, testRecord } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES } from "./mistak-review.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
+import { failOnce } from "./engine-fault.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -58,6 +60,8 @@ interface Site {
   /** The file's record, and the shared review of its game, as a link carries each. */
   record: string;
   packed: string;
+  /** The first moves of a game, which a link brings to Practice. */
+  brought: string;
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
   before: (context: BrowserContext) => Promise<unknown>;
 }
@@ -84,12 +88,14 @@ const HEDGE_SCHOOL: Site = {
   messages: "hedge-school", partner: "https://www.enclosuregame.com",
   file: enclosure.text, illegal: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the fourth edge is the first's again
   record: enclosure.record, packed: encodeShare({ ...SENDER, tags: ours.tags, moves: ours.moves }),
+  brought: "1. D10-G10 2. N11-Q10 L10-N11 *",
   before: context => keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } }),
 };
 const SITES: Site[] = [HEDGE_SCHOOL, {
   name: "Cyanotype", base: CYANOTYPE, skip: noReview, engine: "StampDuty",
   messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
   record: cyanotype.record, packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
+  brought: testRecord(2),
   before: async context => {
     await declineGames(context);
     await keepAll(context, { [CYANOTYPE_ENGINE]: { ...LITE, on: false } });
@@ -98,6 +104,7 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK), engine: "Takumi",
   messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
   record: mistak.record, packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
+  brought: THREE_MOVES,
   before: async context => {
     await declineMistakGames(context);
     await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });
@@ -170,6 +177,24 @@ for (const site of SITES) {
       expect(new URL(page.url()).hash).toBe("");
       await page.goto(at(`/review#packed=${site.packed}`, baseURL));
       await expect(reviewIt(page)).toBeVisible({ timeout: 60_000 });
+    });
+
+    // The arrival shows no game yet, so the review's own handler (otherGame) does nothing there (tabPage.svelte.ts,
+    // openLinked).
+    test("a kept game's address opened in the tab of a shared review's arrival opens the game",
+         async ({ page, baseURL }) => {
+      const ready = page.locator("main.review:not([aria-busy])");
+      await page.goto(at("/review", baseURL));
+      await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(site.file) });
+      await expect(page).toHaveURL(/\/review#game=/, { timeout: 120_000 });
+      await expect(ready).toBeVisible({ timeout: 120_000 });
+      const kept = page.url();
+      await page.goto(at(`/review#packed=${site.packed}`, baseURL));
+      await expect(reviewIt(page)).toBeVisible({ timeout: 60_000 });
+      await page.goto(kept);
+      await expect(ready).toBeVisible({ timeout: 120_000 });
+      await expect(reviewIt(page)).toHaveCount(0);
+      expect(page.url()).toBe(kept);
     });
 
     // The tab's memory holds a game, so the page mounts again in place of a load (tabPage.svelte.ts, reloadPage).
@@ -246,6 +271,25 @@ for (const site of SITES) {
             await opened(page);
           });
         }
+
+        // The start leaves the address before the manifest loads
+        test("a start brought to Practice: the line says to open the link again, which works once the manifest loads",
+             async ({ page, context, baseURL }) => {
+          const path = `/practice#${new URLSearchParams({ record: site.brought })}`;
+          await page.goto(at(path, baseURL));
+          await expect(alert(page)).toHaveText(unstarted(site, "Open the link"), { timeout: 60_000 });
+          expect(new URL(page.url()).hash).toBe("");
+          await context.unroute(MANIFEST);
+          await page.goto(at(path, baseURL));
+          await expect(page.getByText(/^The game starts (after the record's|from the Analysis board's)/))
+            .toBeVisible({ timeout: 120_000 });
+          await expect(alert(page)).toHaveCount(0);
+        });
+
+        test("Practice with no start brought: the line says to load the page again", async ({ page, baseURL }) => {
+          await page.goto(at("/practice", baseURL));
+          await expect(alert(page)).toHaveText(unstarted(site, "Load the page"), { timeout: 60_000 });
+        });
 
         if (site.partner) test("a partner's file counts as `engine`", async ({ page, context, baseURL }) => {
           const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
@@ -331,6 +375,26 @@ test.describe("Hedge School's Analysis board", () => {
     await expect(page.getByRole("alert")).toContainText("no game can reach its start", { timeout: 60_000 });
     await expect(boardMoves(page)).toHaveCount(0);
     await expectFailed(page, "analysis_share_link", "rejected");
+  });
+
+  // The manifest loads and the engine's module does not (engine-fault.ts), so the link has left the address already. The
+  // board kept here comes back at a new load, and the link's does not.
+  test("a link whose engine does not start: the line says to open the link again, and that works in the tab",
+       async ({ page }) => {
+    const link = boardLink("", boardOfLine(["D10-G10"]), 1);
+    await failOnce(page, "init");
+    await page.goto(link);
+    await expect(page.getByRole("alert")).toHaveText(unstarted(HEDGE_SCHOOL, "Open the link"), { timeout: 60_000 });
+    expect(new URL(page.url()).hash).toBe("");
+    await page.goto(link); // a change of the `#` alone
+    await expect(boardMoves(page)).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a board with no link whose engine does not start: the line says to load the page again", async ({ page }) => {
+    await failOnce(page, "init");
+    await page.goto("/analysis");
+    await expect(page.getByRole("alert")).toHaveText(unstarted(HEDGE_SCHOOL, "Load the page"), { timeout: 60_000 });
   });
 
   test("a link that the site cannot read counts as `link`", async ({ page }) => {

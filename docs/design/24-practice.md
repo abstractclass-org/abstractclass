@@ -228,6 +228,10 @@ How strong each setting plays against people is not measured yet.
       not start: an old page after a new deploy, or a module that the network did not give. A site with no engine
       files shows the same line. The line comes from `engineLine` in the site package, which the Board editor, the
       review and the Analysis board use too.
+    - **For a start that a link brought,** a new load of the page is no way out: the start has left the address, and
+      the browser does not keep it. The line then says "The engine did not start. Open the link again.", and the link
+      works in the same tab (`again` and `linked` of `PracticePage`,
+      [design 29](29-shared-packages.md)). A page with a game in progress stays as it is when a link opens in its tab.
     - **A game that the page cannot make** goes back to the settings card, which says "The page has an error. Start a
       new game." (`UNMADE_LINE` in the practice package), and the error goes in one report. The game has no Abort:
       the page has no game to show. The cause is most often a kept game that the site's code cannot read. The page

@@ -11,6 +11,8 @@ import type { EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
+import type { Again } from "@abstractclass/site/engineLines.ts";
+import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
@@ -69,6 +71,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // The engine's rules did not start: only the site's line for it shows (engineLine's "unstarted"), and the error goes
   // into the report.
   failed = $state(false);
+  // What the player opens again then (engineLine): the link, for a start that came in the address. The start has left
+  // the address, and the browser keeps none, so a new load shows Practice without it.
+  again = $state<Again>("page");
   // The page could not make the last game: the settings card says so (UNMADE_LINE) until a new game starts.
   unmade = $state(false);
   // The site no longer has the network of the game in progress, whose bot cannot start: the page let the game go, and
@@ -155,6 +160,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  that another tab ends meanwhile gives way to the card, and the question on a start brought does not ask about
    *  it. */
   async mount(bringing: boolean, manifest: () => Promise<Manifest>, check?: (rules: EngineWorker) => Promise<void>) {
+    this.again = bringing ? "link" : "page";
     let found = this.site.kept.load();
     if (found && this.site.offers && !this.site.offers(found.bot.network)) {
       this.site.kept.keep(null);
@@ -182,6 +188,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       this.site.engineError(e, "practice");
     }
   }
+
+  /** For `hashchange`: on the page that stopped (`failed`), a link with a start opened in this tab loads the page again
+   *  for it. A page that works keeps its game. */
+  linked = () => { if (this.failed) openLinked(); };
 
   /** Starts the bot for a game, and the game: a new one, one from a start brought, or one kept from an earlier visit
    *  (`from`, for design 17's `practice_start`). */

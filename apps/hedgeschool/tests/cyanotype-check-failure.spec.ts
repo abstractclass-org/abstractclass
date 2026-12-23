@@ -28,7 +28,8 @@ const MIDDLE = writePosition(fixtures.find(f => f.name === "A middle game")!.pos
 const RECORD = testRecord(2);
 /** StampDuty's line for an engine that fails in a check. */
 const FAILED = "StampDuty has an error. Load the page again.";
-/** The same line on the import page, whose address holds the game no more (abscls-r4d11). */
+/** The same line for a game or a start that a link brought and that has left the address: the import page
+ *  (abscls-r4d11), and the Analysis board (abscls-utjmu). */
 const FAILED_LINK = "StampDuty has an error. Open the link again.";
 const HERE = "Your own analysis is here instead.";
 const TITLE = "Analysis board · Cyanotype";
@@ -55,7 +56,7 @@ test("a link's position that the engine fails to check: StampDuty's line, and im
   await page.goto(address({ position: MIDDLE }));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot open this position: ${FAILED} ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot open this position: ${FAILED_LINK} ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -67,7 +68,7 @@ test("a link's record that the engine fails to check: StampDuty's line, and impo
   await page.goto(address({ record: RECORD }));
   await expect(page).toHaveTitle(TITLE);
   await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot open this record: ${FAILED} ${HERE}`, { timeout: 120_000 });
+    `The Analysis board cannot open this record: ${FAILED_LINK} ${HERE}`, { timeout: 120_000 });
   await expect(boardMoves(page)).toHaveCount(0);
   expect(await trapped(page)).toBe(true);
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
@@ -116,7 +117,7 @@ test("Practice's record brought that the engine fails to check: the page stops a
   // Before, the page took the failure as its refusal: "Practice cannot start from this record: RuntimeError: unreachable."
   await failFirstGame(page);
   await page.goto(at(`/practice#${new URLSearchParams({ record: RECORD })}`));
-  await expect(page.getByRole("alert")).toHaveText("StampDuty did not start. Load the page again.", { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toHaveText("StampDuty did not start. Open the link again.", { timeout: 120_000 });
   expect(await trapped(page)).toBe(true);
   await expect.poll(async () => named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind),
                     { timeout: 30_000 }).toEqual(["practice"]);
