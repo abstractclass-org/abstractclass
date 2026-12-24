@@ -208,7 +208,7 @@ there in short (item 7).
 | Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Accepted, with a loss that reads 0.0% | "Good turn. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | The engine's best turn | "This is the engine's best turn." | Next mistake, Show the game's turn |
-| By edge, the other edge of the engine's best turn | "This edge is in the engine's best turn too." | Next mistake, Show the game's edge |
+| By edge, the other edge of the engine's best turn | "This edge is in the engine's best turn." | Next mistake, Show the game's edge |
 | Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Solved, or Solution, with the game's turn on the board | "The game's turn lost 25.8% of win chance. Red's best answer: N12-Q11 Q11-R10." | Next mistake, Show the game's turn |
 | The last mistake, solved or with its solution shown | The text of its state | Finish, Show the game's turn |

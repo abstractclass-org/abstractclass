@@ -142,9 +142,9 @@ test("by edge the words name the edge, and a wait can have the page's own words"
 test("by edge, the best turn's other move has the design's words, and they do not call it the best edge", () => {
   const row = "By edge, the other edge of the engine's best turn", other = { ...state("best"), verdict: { kind: "best" as const, otherMove: true as const } };
   const said = table.get(row)?.text, edge = { ...WORDS, unit: "edge" };
-  assert.equal(said, "This edge is in the engine's best turn too.");
+  assert.equal(said, "This edge is in the engine's best turn.");
   assert.deepEqual(learnText(other, edge), { text: said, short: said });
-  assert.equal(learnText(other, { ...WORDS, unit: "move", move: "move" }).text, "This move is in the engine's best turn too.");
+  assert.equal(learnText(other, { ...WORDS, unit: "move", move: "move" }).text, "This move is in the engine's best turn.");
   assert.equal(learnText({ ...other, verdict: { kind: "best" } }, edge).text, "This is the engine's best edge.");
   assert.deepEqual(words(other, true, { unit: "edge" }), buttons(row));
 });

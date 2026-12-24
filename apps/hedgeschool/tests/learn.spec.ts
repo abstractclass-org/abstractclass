@@ -529,7 +529,7 @@ test("by edge, the label of an edge does not count a kept turn that the page lea
   await button(page, "Skip").click();
   await playEdges(page, OTHER_ORDER.slice(0, 1));
   await cardIs(page, "best");
-  await expect(text(page)).toHaveText("This edge is in the engine's best turn too.");
+  await expect(text(page)).toHaveText("This edge is in the engine's best turn.");
   await expect(whole).toBeAttached();
   await expect(first, "the mistake is solved").toHaveAttribute("title", /^Best\b/);
 });
