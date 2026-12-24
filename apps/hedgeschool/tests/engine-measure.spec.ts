@@ -8,6 +8,7 @@
 // here gives no GPU adapter (playwright.config.ts runs Chromium off the GPU), so the GPU part says that it did not run.
 // Mistak's build has no GPU module until its GPU path is measured (abscls-shfz.18.28): its block says so.
 import { test, expect, type Page } from "./page-log.ts";
+import { setDevice, setHidden } from "./measure-device.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
@@ -16,22 +17,11 @@ const PATH = "/lab/measure?seconds=4";
  *  machine, and each pool size finishes its workers' last search. */
 const RUN_WAIT = 8 * 60_000;
 
-/** A device of `cores` logical cores, and a tab whose visibility the test sets (setHidden). */
+/** A device of `cores` logical cores, a tab whose visibility the test sets (setHidden), and a clipboard to read. */
 async function setUp(page: Page, cores = 2) {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.addInitScript(n => {
-    Object.defineProperty(navigator, "hardwareConcurrency", { get: () => n });
-    const w = window as unknown as { hidden: boolean };
-    w.hidden = false;
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (w.hidden ? "hidden" : "visible") });
-  }, cores);
+  await setDevice(page, cores);
 }
-
-/** Hides the tab, or shows it again, as the browser tells a page. */
-const setHidden = (page: Page, hidden: boolean) => page.evaluate(h => {
-  (window as unknown as { hidden: boolean }).hidden = h;
-  document.dispatchEvent(new Event("visibilitychange"));
-}, hidden);
 
 /** The page's plan before Start: its estimate, on a device of `cores` logical cores, and its pool sizes. */
 async function checkPlan(page: Page, url: string, cores: number, sizes: string) {

@@ -10,6 +10,7 @@
 // (playwright.config.ts), so the measure's engine runs on the CPU.
 import { expect, test, type Locator } from "./page-log.ts";
 import { inEachTheme } from "./each-theme.ts";
+import { setDevice, setHidden } from "./measure-device.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { atMistak, MISTAK, NO_MISTAK } from "./mistak-review.ts";
 
@@ -51,20 +52,11 @@ test("Mistak's board lab: a refused position and one that no game reaches have t
 
 test("the engine measure: the hidden tab's line and the refused copy have the error's colour", async ({ page }) => {
   await page.context().grantPermissions([]); // the browser then refuses every permission, the clipboard's too
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 2 });
-    const w = window as unknown as { hidden: boolean };
-    w.hidden = false;
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (w.hidden ? "hidden" : "visible") });
-  });
+  await setDevice(page);
   await page.goto("/lab/measure?seconds=1");
   await page.getByRole("button", { name: "Start" }).click({ timeout: 60_000 });
   await expect(page.getByTestId("measure-progress")).toContainText("searching", { timeout: 3 * 60_000 });
-  // Hides the tab, as the browser tells a page (engine-measure.spec.ts). The page then stops the measure for good.
-  await page.evaluate(() => {
-    (window as unknown as { hidden: boolean }).hidden = true;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  await setHidden(page, true); // the page then stops the measure for good
   const hidden = page.getByRole("alert").filter({ hasText: "The tab was hidden" });
   await expectErrorColour(hidden.getByText("The tab was hidden"));
   await expectErrorColour(hidden.getByText("Keep this tab in front"), false);
