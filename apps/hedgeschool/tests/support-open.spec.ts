@@ -1,13 +1,15 @@
 // The openings of Support Us, counted (packages/site/src/support.svelte.ts, design 17), on each site's build with a
 // made-up PostHog key (scripts/check-all.mjs): each opening of the dialog sends `support_open` once, from the header's
 // button in a window of 1,280 × 900 and from the site's menu on a phone of 390 × 844, and closing the dialog sends
-// none. No request reaches PostHog (tests/posthog.ts) or Ko-fi. The dialog's layout is layout.spec.ts's.
+// none. On Hedge School the dialog also opens while a blocker stops every request to PostHog. No request reaches
+// PostHog (tests/posthog.ts) or Ko-fi. The dialog's layout is layout.spec.ts's.
 import { test, expect } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepAll } from "./keep-before.ts";
-import { lookLikeAVisitor } from "./posthog.ts";
+import { lookLikeAVisitor, toPostHog } from "./posthog.ts";
 import { eventsNamed, keepEvents, leavePage } from "./review-events.ts";
+import { openSupport } from "./support-dialog.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 
 const SITES = [
@@ -37,13 +39,7 @@ for (const { site, base, variable } of SITES) {
       // The page counts events once its own page view has come. The view of /notation, from the pass before, can come
       // during this wait.
       await expect.poll(views, { timeout: 15_000 }).toBe(i + 1);
-      if (width >= 640) await page.locator("header").getByRole("button", { name: "Support Us" }).click();
-      else {
-        await page.getByRole("button", { name: "Menu" }).click();
-        await page.getByRole("menuitem", { name: "Support Us" }).click();
-      }
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
+      const dialog = await openSupport(page);
       await dialog.getByRole("button", { name: "Close" }).click();
       await expect(dialog).toBeHidden();
       await leavePage(page, sent, at("/notation")); // every event of the page has come, one from the closing too
@@ -52,3 +48,21 @@ for (const { site, base, variable } of SITES) {
     }
   });
 }
+
+test("Support Us opens while PostHog's requests are blocked, with no error on the page", async ({ context, page }) => {
+  let blocked = 0;
+  await context.route(toPostHog, route => { blocked++; return route.abort(); });
+  await context.route(/ko-fi\.com/, route => route.abort());
+  await keepAll(context, { [CONSENT_KEY]: { games: "denied" } });
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto("/about");
+  await expect.poll(() => blocked, { timeout: 15_000, message: "the requests to PostHog that were blocked" })
+    .toBeGreaterThan(0);
+  const dialog = await openSupport(page);
+  await expect(dialog.getByRole("link", { name: "open the page on Ko-fi" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(errors, "the page's errors").toEqual([]);
+});

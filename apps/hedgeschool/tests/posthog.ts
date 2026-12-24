@@ -15,9 +15,9 @@ import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
  *  (its `origin`), and does not wait for a request that the browser stopped. */
 const POSTHOG = /(^|\.)posthog\.com$/;
 
-/** Whether a request goes to PostHog: to the site's path for it, or to PostHog's hosts. The route's test, and the
- *  beacons' that keepBeacons keeps. */
-const toPostHog = (url: URL) => url.pathname.startsWith(`${POSTHOG_PATH}/`) || POSTHOG.test(url.hostname);
+/** Whether a request goes to PostHog: to the site's path for it, or to PostHog's hosts. The route's test, the
+ *  beacons' that keepBeacons keeps, and a case's that blocks PostHog (support-open.spec.ts). */
+export const toPostHog = (url: URL) => url.pathname.startsWith(`${POSTHOG_PATH}/`) || POSTHOG.test(url.hostname);
 
 /** An event that a page sent to PostHog, with its request's origin and path. */
 export interface Sent { origin: string; path: string; uuid: string; event: string; properties: Record<string, unknown> }

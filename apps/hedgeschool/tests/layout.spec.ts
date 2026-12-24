@@ -51,6 +51,7 @@ import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { toMove } from "./move-header.ts";
+import { openSupport } from "./support-dialog.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -758,13 +759,7 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
       const path = site === "Mistak" ? "/" : "/about";
       await page.goto(base ? new URL(path, base).href : path);
       await page.waitForLoadState("networkidle");
-      if (width >= 640) await page.locator("header").getByRole("button", { name: "Support Us" }).click();
-      else {
-        await page.getByRole("button", { name: "Menu" }).click();
-        await page.getByRole("menuitem", { name: "Support Us" }).click();
-      }
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
+      const dialog = await openSupport(page);
       await expect(dialog.getByRole("link", { name: "open the page on Ko-fi" })).toBeAttached();
       if (site === "Mistak") await expect(page.locator('svg [fill^="url(#"]')).toHaveCount(2);
       await settle(page);
