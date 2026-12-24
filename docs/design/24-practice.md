@@ -102,14 +102,23 @@ How strong each setting plays against people is not measured yet.
    - **Practice refuses a record of other rules** (its `Rules` tag), in its own words (`variantProblem` in
      `src/lib/game/import.ts`): "Practice cannot start from this record: This game uses other rules (X). Practice
      plays games of the online rules only." The bot plays the online rules only. A set-up start is no refusal.
+   - **The rules check a start brought before the page offers its game,** on the page's own rules worker: a record's
+     start, moves and cut marks (`recordProblem` in `src/lib/game/check.ts`), or a set-up start alone
+     (`answeredStartProblem`). A refusal gives its reason in the words of the Analysis board's check: "Practice cannot
+     start from this record: Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there.",
+     or "Practice cannot start from this position: no game can reach it.", with the engine's reasons. The page then
+     offers the standard start, or goes on with the game in progress. The card's line and the question on a start
+     brought show before the check ends, so that a right link moves nothing on the page. A refusal takes them away.
+     An engine that fails in the check refuses nothing: it stops the page (item 14). The flow is the practice's
+     (`mount` and `Bringing` in `packages/practice/src/page.svelte.ts`), and each site gives its check.
    - **A refusal while a game is in progress keeps its notice beside that game,** under the side column's heading,
      and the game goes on. The player keeps the reason. The notice goes when a new game starts or the page goes back to
      the settings card (`notice` in `packages/practice/src/page.svelte.ts`). Cyanotype's Practice does the same.
    - **The bot from a set-up start:** `enclosure-set-position` (the bot's interface 0.1.1, request 20), before the
      record's moves. The bot refuses a position that no game reaches, as the position check does.
    - **A kept game's set-up start is checked with the rules before the bot gets it** (`answeredStartProblem` in
-     `src/lib/game/check.ts`, through the practice's `startProblem` hook). The page checks a record brought, not a
-     game kept in this browser. A start that the engine cannot read, or that no game reaches, stops the game as the
+     `src/lib/game/check.ts`, through the practice's `startProblem` hook). The page's check is of a start brought, not
+     of a game kept in this browser. A start that the engine cannot read, or that no game reaches, stops the game as the
      bot's refusal: "HedgeFund cannot continue this game. Abort the game. Then start a new game." The bot gets no
      command. No error report goes, because the fault is in the game kept. An engine that fails in the check refuses
      nothing: the game stops with the page's line, and one report goes. The other sites' Practice does the same.
@@ -223,13 +232,13 @@ How strong each setting plays against people is not measured yet.
     - **A start that fails** before the bot has the game's moves still shows the moves kept from an earlier visit:
       the rules give them without the bot. Abort then keeps them in Your games (item 8), and the stored game holds
       them (design 25).
-    - **The page's rules engine that does not start** stops the whole page before a game: no game can start without
-      it. The page shows only the site's line "The engine did not start. Load the page again." ("StampDuty did not
-      start. Load the page again." on Cyanotype), and the error goes in one report. The rules engine is the same for
-      each game of the page, so the way out is a new load of the page. Its causes are those of a bot's form that does
-      not start: an old page after a new deploy, or a module that the network did not give. A site with no engine
-      files shows the same line. The line comes from `engineLine` in the site package, which the Board editor, the
-      review and the Analysis board use too.
+    - **The page's rules engine that does not start,** or that fails in the check of a start brought (item 4), stops
+      the whole page before a game: no game can start without it. The page shows only the site's line "The engine did
+      not start. Load the page again." ("StampDuty did not start. Load the page again." on Cyanotype), and the error
+      goes in one report. The rules engine is the same for each game of the page, so the way out is a new load of the
+      page. Its causes are those of a bot's form that does not start: an old page after a new deploy, or a module that
+      the network did not give. A site with no engine files shows the same line. The line comes from `engineLine` in
+      the site package, which the Board editor, the review and the Analysis board use too.
     - **For a start that a link brought,** a new load of the page is no way out: the start has left the address, and
       the browser does not keep it. The line then says "The engine did not start. Open the link again.", and the link
       works in the same tab (`again` and `linked` of `PracticePage`,
@@ -451,14 +460,13 @@ How strong each setting plays against people is not measured yet.
   `src/lib/practice/game.svelte.ts`, which extends it: the moves to the bot and to the rules worker, each move's time,
   the end and the save into Your games.
 - **The page's flow:** `packages/practice/src/page.svelte.ts` (`PracticePage`), for both sites: the card or the game,
-  the engine's start, a new game, the steps and their keys, the bot's thinking time, the question on a start brought,
-  the player's notes, the game's events, and the order of what the status line tells (`line`: a game that stopped
-  says why first, then the bot's start, the game's end and whose move it is. Each site gives the words).
-  `PracticeActions.svelte` (Take back, Abort and Resign in the step bar) and
-  `ConfirmEnd.svelte` (the question before Abort or Resign, with each site's words). The page gives the site's parts:
-  its game, its storage (the choices and the kept game), its networks' names for the events, its engine settings,
-  its analytics, and what a game's end sends (design 25). The page's event parameters are the package's
-  (`practiceEvents.ts`).
+  the engine's start, the check of a start brought, a new game, the steps and their keys, the bot's thinking time, the
+  question on a start brought, the player's notes, the game's events, and the order of what the status line tells
+  (`line`: a game that stopped says why first, then the bot's start, the game's end and whose move it is. Each site
+  gives the words). `PracticeActions.svelte` (Take back, Abort and Resign in the step bar) and `ConfirmEnd.svelte`
+  (the question before Abort or Resign, with each site's words). The page gives the site's parts: its game, its
+  storage (the choices and the kept game), its networks' names for the events, its engine settings, its analytics, and
+  what a game's end sends (design 25). The page's event parameters are the package's (`practiceEvents.ts`).
 - **The bot,** in `@abstractclass/practice` (design 29), for both sites: `packages/practice/src/botForms.ts` (the
   form to start, with a fall back to the next, and where each form runs for the line under the board) and
   `botFormsWorker.ts` (the threaded bot's evaluators in the bot's worker, with ONNX Runtime set up as the GPU worker

@@ -16,6 +16,9 @@ import { illegalMoveProblem, moveName } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
 import { moveTurn, type GameRecord } from "./record.ts";
 
+/** What the checks ask of a rules worker. */
+type Rules = Pick<EngineWorker, "describe" | "describeGame">;
+
 export interface Checked {
   problem: string | null; // what is wrong, or null when the game is legal
   cuts: boolean[] | null; // by move: it cuts an enemy edge (null when the engine refuses the game)
@@ -25,8 +28,13 @@ export interface Checked {
  *  Without them, the check fetches them. `what` names a start that no game reaches in the problem's words
  *  (positionProblem). An engine that does not start or that fails throws (inOwnWorker). */
 export const checkMoves = (record: GameRecord, given?: Manifest, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(rules => movesChecked(rules, record, what),
-              e => ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null }), given).catch(failed);
+  inOwnWorker(rules => movesChecked(rules, record, what), gameRefused, given).catch(failed);
+/** checkMoves's problem by the rules of `rules`, a rules worker that has started, as Practice's: what is wrong with a
+ *  record brought, or null. An engine that fails throws an EngineFailed. */
+export const recordProblem = async (rules: Rules, record: GameRecord): Promise<string | null> =>
+  (await shared.answered(() => movesChecked(rules, record, "its start"), gameRefused)).problem;
+/** The engine's refusal of a game for another cause than a move: a start that it cannot read. */
+const gameRefused = (e: unknown): Checked => ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null });
 /** Throws an engine's failure in a check in the site's words (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e); };
 /** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none, the
@@ -34,7 +42,7 @@ const failed = (e: unknown): never => { throw inSiteWords(e); };
  *  before. */
 export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 /** checkMoves by the rules of `rules`: the record's start, then its moves. */
-async function movesChecked(rules: EngineWorker, record: GameRecord, what?: Unreached): Promise<Checked> {
+async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached): Promise<Checked> {
   const { moves, marked } = record;
   const start = setUpStart(record.tags.Position) ?? null; // a set-up start, on the Analysis board only (import.ts)
   if (start) {
@@ -73,9 +81,11 @@ const positionProblem = (d: DescribeReply, what?: Unreached): string | null =>
 /** What is wrong with a game's set-up start by the engine's rules, or null: the engine reads it, and a game can reach
  *  it (protocol 0.5's check, with the engine's reasons). A start that the engine cannot read gets its refusal. Any
  *  other failure of the engine throws (@abstractclass/engine's startCheck.ts, answeredStartProblem). `rules`: a rules
- *  worker that has started, as Practice's (practice/game.svelte.ts checks a kept game's start with it). */
-export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
-  shared.answeredStartProblem(() => describeStart(rules, start), errorText, "its start");
+ *  worker that has started, as Practice's (practice/game.svelte.ts checks a kept game's start with it). `what` names
+ *  the start in the problem's words (unreached). */
+export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, start: string,
+                                     what: Unreached = "its start"): Promise<string | null> =>
+  shared.answeredStartProblem(() => describeStart(rules, start), errorText, what);
 
 /** Whether a set-up position could occur in a game (protocol 0.5's check, design 21): what is wrong, or null. A
  *  position whose form the engine refuses gets that refusal. `what` names the position in the problem's words

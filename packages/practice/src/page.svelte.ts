@@ -9,6 +9,7 @@ import type { Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
 import type { EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { errorSentence } from "@abstractclass/engine/errors.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
 import type { Again } from "@abstractclass/site/engineLines.ts";
@@ -62,6 +63,14 @@ export const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 
  *  for the error report only. "playing" is the player's move on its way to the bot and the rules. Each site gives the
  *  words, and a stop's from stoppedLine (practice.ts), with its bot's name. */
 export type PracticeLine = Exclude<PracticeStatus, "failed"> | "resigned" | PracticeStop;
+
+/** A start that came in the page's address, read by the site: a record, or a position alone (`what`). `problem`: what
+ *  the engine's rules refuse in it, in the site's words, or null. An engine that fails throws. */
+export interface Bringing {
+  what: "record" | "position";
+  brought: Brought;
+  problem: (rules: EngineWorker) => Promise<string | null>;
+}
 
 export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // What the page shows: nothing until the script knows whether a game is in progress (the prerendered page cannot
@@ -155,13 +164,14 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     onDestroy(() => { this.game?.end(); this.rules?.terminate(); });
   }
 
-  /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules. `bringing`: a
-   *  start came in the address that the rules have not refused yet. The site reads it before (`brought`), or checks it
-   *  once the rules are loaded (`check`). The page resumes a kept game only when it found one as it mounted and nothing
-   *  is brought: a game that another tab starts while the engine loads does not replace the settings card. A game found
-   *  that another tab ends meanwhile gives way to the card, and the question on a start brought does not ask about
-   *  it. */
-  async mount(bringing: boolean, manifest: () => Promise<Manifest>, check?: (rules: EngineWorker) => Promise<void>) {
+  /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules, which check
+   *  the start that came in the address (`bringing`, null for none). Only the engine's answer refuses it: an engine
+   *  that fails in the check stops the page, as any failure of its engine does. A site that sets `brought` before
+   *  shows the start brought at once, and a refusal takes it away. The page resumes a kept game only when it found one
+   *  as it mounted and nothing is brought: a game that another tab starts while the engine loads does not replace the
+   *  settings card. A game found that another tab ends meanwhile gives way to the card, and the question on a start
+   *  brought does not ask about it. */
+  async mount(manifest: () => Promise<Manifest>, bringing: Bringing | null) {
     this.again = bringing ? "link" : "page";
     let found = this.site.kept.load();
     if (found && this.site.offers && !this.site.offers(found.bot.network)) {
@@ -176,7 +186,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       const w = new EngineWorker();
       await w.init(this.manifest);
       this.rules = w;
-      await check?.(w);
+      if (bringing) {
+        const problem = await bringing.problem(w);
+        if (problem) this.refuse(bringing.what, errorSentence(problem));
+        else this.brought = bringing.brought;
+      }
       this.ready = true;
       if (!found || this.game) return;
       const kept = this.site.kept.load(); // the game found, unless another tab ended it
@@ -228,8 +242,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     }
   }
 
-  /** Refuses a start brought (`notice`): `what` names it, and `reason` says why, in the site's words. */
-  refuse(what: "record" | "position", reason: string) {
+  /** Refuses a start brought (`notice`): `what` names it, and `reason` says why, in the site's words. No question on it
+   *  stays, and the next game has the standard start. */
+  refuse(what: Bringing["what"], reason: string) {
+    this.brought = null;
+    this.replacing = false;
     this.notice = `Practice cannot start from this ${what}: ${reason}`;
   }
 

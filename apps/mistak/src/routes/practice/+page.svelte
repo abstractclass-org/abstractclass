@@ -27,7 +27,6 @@
   import { numberedRows } from "@abstractclass/analysis/model.ts";
   import type { Player } from "@abstractclass/analysis/game.ts";
   import { loadManifest, megabytes } from "@abstractclass/engine/client.ts";
-  import { errorSentence } from "@abstractclass/engine/errors.ts";
   import ConfirmEnd from "@abstractclass/practice/ConfirmEnd.svelte";
   import GameEnd from "@abstractclass/practice/GameEnd.svelte";
   import PlayersSkeleton from "@abstractclass/practice/PlayersSkeleton.svelte";
@@ -41,7 +40,7 @@
   import ReplaceGame from "@abstractclass/practice/ReplaceGame.svelte";
   import { BOT_WHERE } from "@abstractclass/practice/botForms.ts";
   import { practiceDisplay } from "@abstractclass/practice/moveSounds.svelte.ts";
-  import { PracticePage, seconds } from "@abstractclass/practice/page.svelte.ts";
+  import { PracticePage, seconds, type Bringing } from "@abstractclass/practice/page.svelte.ts";
   import { gaugeWidth, komiLine, komiTaken, networkLabel, stoppedLine, upright, type ScoreWords } from "@abstractclass/practice/practice.ts";
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import { PLAYER_NAMES } from "#lib/board/position.ts";
@@ -89,31 +88,26 @@
 
   /** The start after the `#`, read. It leaves the address, then the analytics start: the layout does not start them
    *  while the address holds a start (holdsGame). Null for none, and a notice for one that cannot be read. */
-  function readBrought() {
+  function readBrought(): Bringing | null {
     const given = readAddress(location.hash.slice(1), page.choices.size);
     history.replaceState(null, "", location.pathname); // the start is kept below, not in the address
     startAnalytics();
     if ("reason" in given) { page.refuse(given.what, given.reason); return null; }
     if (given.size) chooseSize(given.size);
-    return given.start === null ? null : { start: given.start, record: given.record };
+    const { start, record } = given;
+    // The rules check the start brought: only the engine's answer refuses it (recordCheck.ts).
+    return start === null ? null : { what: record ? "record" : "position", brought: { start, moves: record?.moves ?? [] },
+      problem: async w => record ? (await recordChecked(rulesBy(w), record)).problem
+        : answeredStartProblem(rulesBy(w), start, "it") };
   }
 
   onMount(() => {
     const bringing = readBrought();
-    void page.mount(!!bringing, async () => {
+    void page.mount(async () => {
       const manifest = await loadManifest(); // its failure goes into the report as it is
       if (!manifest?.artifacts.some(a => a.kind === "practice-module")) throw new Error("the manifest has no practice module");
       return manifest;
-    }, async w => {
-      // The start brought, checked by the rules: a record's start and moves, or a start alone. Only the engine's answer
-      // refuses it (recordCheck.ts): an engine that fails throws, and the page stops as for any failure of its engine.
-      if (!bringing) return;
-      const rules = rulesBy(w), { start, record } = bringing;
-      const problem = record ? (await recordChecked(rules, record)).problem
-        : await answeredStartProblem(rules, start, "it");
-      if (problem) page.refuse(record ? "record" : "position", errorSentence(problem));
-      else page.brought = { start, moves: record?.moves ?? [] };
-    });
+    }, bringing);
   });
 
   // The player's own moves (TakInput), on the latest position, on the player's turn. The input keeps the rules of the

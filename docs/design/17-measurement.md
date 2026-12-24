@@ -182,8 +182,8 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      `packages/site/src/checkReport.ts`). An engine that fails at a kept line of a game whose record the site refuses
      is a second fault, and sends its report too. The event and the report do not wait for the network, because the
      page already says why the game does not open, and the player can leave.
-   - Practice's rules engine that does not start sends one `practice` report. No game can start then (design 24,
-     item 14).
+   - Practice's rules engine that does not start, or that fails in the check of a start brought, sends one `practice`
+     report. No game can start then (design 24, item 14).
    - A game that the page cannot make sends one `practice` report, and the settings card says so (design 24,
      item 14).
    - A practice game reports its first error, from the game itself. A kept start or kept moves that the rules refuse

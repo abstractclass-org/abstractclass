@@ -8,7 +8,9 @@
 // by the Analysis board's link or its Import. The Import's dialog counts no import_failed, for a refusal as for a
 // failure. Each of these ways in, the dialog too, sends the engine's error as a `load` report (abscls-6w2qz).
 // An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
-// The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts. Run:
+// The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts.
+// Practice checks a start brought on its own rules worker: a failure there stops the page with the line for an engine
+// that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). Run:
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -73,6 +75,20 @@ test("a link's record that the engine fails to check: the failure's line, and im
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
   await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
+
+for (const [what, parts, fail] of [
+  ["position", { position: POSITION }, (page: Page) => failFirstDescribe(page, POSITION)],
+  ["record", { record: RECORD }, (page: Page) => failFirstGame(page)],
+] as const) {
+  test(`Practice's ${what} brought that the engine fails to check: the page stops, and refuses nothing`, async ({ page }) => {
+    await fail(page);
+    await page.goto(`/practice#${new URLSearchParams(parts)}`);
+    await expect(page.getByRole("alert")).toHaveText(UNSTARTED_LINK, { timeout: 120_000 });
+    expect(await trapped(page)).toBe(true);
+    await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["practice"]);
+    expect(await importFailed(page)).toEqual([]);
+  });
+}
 
 // The question on the record brought opens with the page, and its answers wait for the engine. An engine that does not
 // start leaves no question over the page's line.

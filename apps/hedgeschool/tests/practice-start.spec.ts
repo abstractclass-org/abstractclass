@@ -4,7 +4,9 @@
 // The engine's manifest waits here until the other tab has kept or ended its game.
 // Cyanotype's Practice has the same case (cyanotype-practice.spec.ts). A record brought that the page refuses while a
 // game is in progress keeps its notice beside the game, which goes on. A kept game's set-up start that no game reaches
-// stops the game before the bot gets anything, as Cyanotype's does. Run:
+// stops the game before the bot gets anything, as Cyanotype's does. The rules check a record or a position that a link
+// brings before the page offers its game, and the page says why it refuses one. An engine that fails in that check is
+// in check-failure.spec.ts. Run:
 // npm run test:layout -- tests/practice-start.spec.ts --project=chromium, with BASE_URL.
 import { keepBefore } from "./keep-before.ts";
 import { expect, test } from "./page-log.ts";
@@ -89,7 +91,77 @@ test("a record refused while a game is in progress keeps its notice beside the g
  *  its reason `start`). Blue, the bot, is to move. */
 const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
 
-// The page checks a record brought, not a game kept in this browser: the game checks its own start with the rules
+/** Why no game reaches it, in the engine's words (analysis-unreached.spec.ts). */
+const WHY = "Before the first edge, Blue has only its start edge, A10-D10. Blue has 2 edges, but in 0 edges Blue can " +
+  "have placed at most 0, and starts with 1.";
+/** The links that the rules refuse: the fourth edge is the first's again (review-file.spec.ts), a mark on an edge that
+ *  cuts nothing, a start that no game reaches, alone and with a move, and a position that does not read. */
+const REFUSED: { what: string; link: Record<string, string>; notice: string }[] = [
+  { what: "a record with a move that is not legal", link: { record: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *" },
+    notice: "Practice cannot start from this record: Edge 4 (A10-D9), in turn 3, is not legal in its position. " +
+      "Check the record from there." },
+  { what: "a record with a wrong cut mark", link: { record: "1. A10-D9x *" },
+    notice: "Practice cannot start from this record: Edge 1 (A10-D9x), in turn 1, has the cut mark, but it cuts nothing." },
+  { what: "a position that no game reaches", link: { position: UNREACHED },
+    notice: `Practice cannot start from this position: no game can reach it. ${WHY}` },
+  { what: "a record from a start that no game reaches", link: { position: UNREACHED, record: "D10-G10" },
+    notice: `Practice cannot start from this record: no game can reach its start. ${WHY}` },
+  { what: "a position that does not read", link: { position: "A10-D99 - b1 0/0 0" },
+    notice: "Practice cannot start from this position: not an edge: A10-D99 (position)." },
+];
+const practiceLink = (parts: Record<string, string>) => `/practice#${new URLSearchParams(parts)}`;
+
+for (const { what, link, notice } of REFUSED) {
+  test(`${what}, in a link: the card says why, and offers the standard start`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    await keepBefore(page, CONSENT_KEY, { games: "denied" });
+    await page.goto(practiceLink(link));
+    await expect(page.getByRole("button", { name: "Play as Blue" })).toBeEnabled({ timeout: 120_000 });
+    await expect(page.getByRole("alert")).toHaveText(notice);
+    await expect(page.getByText(/^The game starts/)).toHaveCount(0); // the next game has the standard start
+    expect(await page.evaluate(key => localStorage.getItem(key), GAME)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+}
+
+// The question on a start brought opens with the page, before the rules have checked the start. A refusal closes it.
+test("a position refused while a game with moves is in progress: no question stays, and the game goes on", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  const moves = ["D10-G10"]; // Blue's first turn is one edge, and the player is Red, to move
+  await keepBefore(page, GAME, keptPractice({ human: 1, moves }));
+  await page.goto(practiceLink({ position: UNREACHED }));
+  await expect(page.getByRole("status").filter({ hasText: /^Your turn/ })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText(`Practice cannot start from this position: no game can reach it. ${WHY}`);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).moves, GAME)).toEqual(moves);
+  expect(errors).toEqual([]);
+});
+
+// The card names the start brought at once, before the engine's files load, so the end of the check moves nothing.
+test("a link that the rules take: its line shows at once, and nothing on the card moves when the check ends", async ({ page }) => {
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  let load = () => {};
+  const loaded = new Promise<void>(r => (load = r));
+  await page.route("**/engine/manifest.json", async route => { await loaded; await route.continue(); });
+  await page.goto(practiceLink({ position: "A10-D10,D10-E13* Q10-T10 r2 0/0 1", record: "N11-Q10" }));
+  const line = page.getByText("The game starts from the Analysis board's set-up position, after the record's 1 edge.");
+  const blue = page.getByRole("button", { name: "Play as Blue" });
+  await expect(line).toBeVisible({ timeout: 60_000 });
+  await expect(blue).toBeDisabled();
+  await page.evaluate(() => document.fonts.ready);
+  const places = () => Promise.all([line.boundingBox(), blue.boundingBox()]);
+  const before = await places();
+  load();
+  await expect(blue).toBeEnabled({ timeout: 120_000 });
+  expect(await places()).toEqual(before);
+  await expect(line).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+// The page checks a start brought, not a game kept in this browser: the game checks its own start with the rules
 // before the bot gets it (game/check.ts, answeredStartProblem). The status line gives the bot's refusal in the site's
 // words. The bot gets no command, so it plays no move.
 test("a kept game from a start that no game reaches stops before the bot gets it", async ({ page }) => {

@@ -30,13 +30,14 @@
   import { practiceDisplay } from "@abstractclass/practice/moveSounds.svelte.ts";
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import ReplaceGame from "@abstractclass/practice/ReplaceGame.svelte";
-  import { PracticePage, seconds } from "@abstractclass/practice/page.svelte.ts";
+  import { PracticePage, seconds, type Bringing } from "@abstractclass/practice/page.svelte.ts";
   import { gaugeWidth, networkLabel, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { MOVE_HERE, TURN_NUMBER, moveButton, turnRow } from "@abstractclass/review/moveList.ts";
   import { loadManifest } from "@abstractclass/engine/client.ts";
   import { edgeName, setUpStart } from "#lib/engine/notation.ts";
   import { NETWORKS, loadEngine, networkMB, networkName } from "#lib/analysis/engineSettings.ts";
+  import { answeredStartProblem, recordProblem } from "#lib/game/check.ts";
   import { parseRecord, withStart } from "#lib/game/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
   import { AREA, fmtMargin, LAYERS, MOVE_TEXT, moveNotation, type Player } from "#lib/review/enclosure.ts";
@@ -72,25 +73,37 @@
   const game = $derived(page.game);
   const shown = $derived(page.shown);
 
-  onMount(() => {
-    const hash = new URLSearchParams(location.hash.slice(1)), record = hash.get("record"), position = setUpStart(hash.get("position")) ?? null;
+  /** The start after the `#`, read: a record's moves from its start (its own `Position` tag, or `position` beside it,
+   *  withStart, with its turns numbered from there), or a set-up start alone. It leaves the address, then the analytics
+   *  start: the layout does not start them while the address holds a start (holdsGame). Null for none, and a notice
+   *  for a record that cannot be read or that has other rules. */
+  function readBrought(): Bringing | null {
+    const hash = new URLSearchParams(location.hash.slice(1)), text = hash.get("record");
+    const position = setUpStart(hash.get("position")) ?? null;
     history.replaceState(null, "", location.pathname); // the start is kept below, not in the address
     startAnalytics();
-    if (record !== null || position !== null) {
-      try {
-        // A record's own Position tag, or the start given beside it (withStart), with its turns numbered from there.
-        const r = record ? parseRecord(withStart(record, position)) : null, problem = r && variantProblem(r, "practice");
-        if (problem) throw new Error(problem);
-        page.brought = { start: setUpStart(r?.tags.Position) ?? position, moves: r?.moves ?? [] };
-      } catch (e) {
-        page.refuse("record", errorText(e));
-      }
+    if (!text) return position === null ? null : { what: "position", brought: { start: position, moves: [] },
+      problem: rules => answeredStartProblem(rules, position, "it") };
+    try {
+      const record = parseRecord(withStart(text, position)), problem = variantProblem(record, "practice");
+      if (problem) throw new Error(problem);
+      return { what: "record", brought: { start: setUpStart(record.tags.Position) ?? position, moves: record.moves },
+        problem: rules => recordProblem(rules, record) };
+    } catch (e) {
+      page.refuse("record", errorText(e));
+      return null;
     }
-    void page.mount(page.brought !== null, async () => {
+  }
+
+  onMount(() => {
+    const bringing = readBrought();
+    // The card's line or the question on the start brought shows at once: nothing moves when the rules' check ends.
+    if (bringing) page.brought = bringing.brought;
+    void page.mount(async () => {
       const manifest = await loadManifest();
       if (!manifest) throw new Error("no engine on this site: run `npm run engine` first");
       return manifest;
-    });
+    }, bringing);
   });
 
   // The player's edges: two clicks, on the rules of the position (EdgeInput), at the latest position only.
