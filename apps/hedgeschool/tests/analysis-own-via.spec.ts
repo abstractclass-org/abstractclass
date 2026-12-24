@@ -14,7 +14,8 @@ import { STANDARD_START as CYANOTYPE_START } from "../../cyanotype/src/lib/game/
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, keepEngineOff } from "./mistak-review.ts";
 import { keepBefore } from "./keep-before.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { lookLikeAVisitor } from "./posthog.ts";
+import { eventsNamed, keepEvents } from "./review-events.ts";
 
 /** The pages of every site that bring a board to its Analysis board. */
 const OWN = ["editor", "new", "practice", "your_games"];
@@ -35,10 +36,9 @@ for (const { name, origin, skip, own, start, engineOff } of SITES) {
     test.setTimeout(300_000);
     const why = await skip(page);
     test.skip(!!why, why);
-    const sent = await answerPostHog(context);
-    await keepBeacons(context);
+    const sent = await keepEvents(context);
     await engineOff(page);
-    const events = async (event: string) => named(await withBeacons(page, sent), event);
+    const events = (event: string) => eventsNamed(page, sent, event);
     let opened = 0;
     /** Loads the Analysis board with a `position` as a new page (a change of the `#` alone would load nothing), until
      *  it has sent its open. */

@@ -19,12 +19,7 @@ const analysis = (...edges: string[]): Analysis<string> =>
 /** The engine's results: at each position the played move, the next move of the game, then another move. */
 const OWN = POSITIONS.map((_, i) => analysis(PLAYED[i]?.edge ?? "z", PLAYED[i + 1]?.edge ?? "y", `x${i}`));
 /** The result after a move from a position, which names both. */
-const results = new Map<string, Analysis<string>>();
-const after = (i: number, name: string) => {
-  const key = `${i} ${name}`;
-  if (!results.has(key)) results.set(key, analysis(key));
-  return results.get(key);
-};
+const after = (i: number, name: string) => analysis(`${i} ${name}`);
 const names = (list: (Analysis<string> | undefined)[] | undefined) => list?.map(a => a?.candidates[0].edge);
 
 test("the turn that opens with a move: one move or two, and none in a turn's middle or after the game", () => {
@@ -32,6 +27,13 @@ test("the turn that opens with a move: one move or two, and none in a turn's mid
                    [["a"], ["b", "c"], undefined, ["d", "e"], undefined, ["f"]]);
   assert.equal(turnFrom<Words>(PLAYED, PLAYED.length), undefined);
   assert.equal(turnFrom<Words>([], 0), undefined);
+});
+
+test("a timeout is a move of its turn: the second one, or the turn's only one", () => {
+  // As in "4. N9-Q10 pass 5. pass 6. …": the first timeout ends a turn after one move, the second takes a whole turn
+  const played = ([["a", 0], [null, 0], [null, 1], ["b", 0]] as [string | null, Player][])
+    .map(([edge, player]) => ({ edge, player }));
+  assert.deepEqual(played.map((_, i) => turnFrom<Words>(played, i)), [["a", null], undefined, [null], ["b"]]);
 });
 
 test("the positions that confirm a Great: after each move's second choice, and after each turn's other candidate", () => {
@@ -53,11 +55,18 @@ test("a position that the engine did not analyze confirms nothing", () => {
   assert.deepEqual(names(data.others)?.slice(0, 2), ["0 b", undefined]);
 });
 
+test("how the game ended goes to the review as it was given", () => {
+  const ending = { result: "b+R", termination: "resignation" };
+  const data = reviewDataOf<Words>(words, { players: PLAYERS, positions: POSITIONS, played: PLAYED, own: OWN, ending }, after);
+  assert.equal(data.ending, ending);
+});
+
 test("the opening book's values judge its positions, and the engine's own results stay beside them", () => {
   const held = analysis("book"), book = [undefined, held];
   const data = reviewDataOf<Words>(words, { players: PLAYERS, positions: POSITIONS, played: PLAYED, own: OWN, book }, after);
   assert.deepEqual(data.analysis, OWN.map((a, i) => (i === 1 ? held : a)));
   assert.equal(data.searched, OWN);
   // The confirmations go by the engine's choices, not by the book's
-  assert.deepEqual(names(data.seconds)?.[1], "1 c");
+  assert.equal(names(data.seconds)?.[1], "1 c");
+  assert.equal(names(data.others)?.[1], "1 x1");
 });

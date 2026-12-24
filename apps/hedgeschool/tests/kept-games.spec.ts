@@ -27,8 +27,7 @@ for (const { name, url, last, missing = false, lengths } of SITES) {
     await page.goto(url());
     const hint = page.locator("#game-hint");
     await expect(hint).toContainText(/\w/);
-    const text = (await hint.textContent())!.replace(/\s+/g, " ").trim();
-    await expect(page.getByRole("textbox", { name: /game record$/ })).toHaveAccessibleDescription(text);
+    await expect(page.getByRole("textbox", { name: /game record$/ })).toHaveAccessibleDescription((await hint.textContent())!);
   });
 
   for (const [length, record] of Object.entries(lengths)) {
