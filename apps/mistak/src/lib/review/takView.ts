@@ -22,7 +22,7 @@ import { cardKomi } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
 import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, WORDS, type Tak } from "./tak.ts";
-import { imageCaption, imageName } from "./takImage.ts";
+import { FILE_WORDS, imageCaption } from "./takImage.ts";
 
 /** The board's box in one column: the window's width, and the room under the board for the pieces' row. */
 const ONE_COLUMN_HEIGHT = "calc(100vw + 4.5rem)";
@@ -143,8 +143,8 @@ export const takView: ViewGame<Tak> = {
     Board: ReviewBoard,
     props: imageBoard,
     svg: boardSvg,
-    caption: ({ position }, end, moves) => imageCaption(position, end, moves),
-    name: imageName,
+    words: FILE_WORDS,
+    caption: imageCaption,
     site: SITE_NAME,
   }),
 };

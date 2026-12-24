@@ -3,7 +3,7 @@
 // frame, the caption's place, the PNG and the GIF are the review package's (@abstractclass/review/boardImage.ts,
 // lineImage.ts, gif.ts). The caption is the site's own: Tak numbers its moves as the notation does ("move 7"), where
 // the package's caption counts turns, and it gives each player's flats on top and the pieces left in reserve.
-import { lineImageName, type CaptionWords } from "@abstractclass/review/boardImage.ts";
+import type { FileWords } from "@abstractclass/review/boardImage.ts";
 import { PLAYER_NAMES, type Player } from "../board/position.ts";
 import { flatsText, numberOf, type Position } from "./tak.ts";
 
@@ -19,14 +19,14 @@ const numbers = (at: Pick<Position, "flats" | "reserves">) => ([0, 1] as const)
 
 /** The caption's lines (text that explains): who plays where the line starts and its move's number, then the players'
  *  numbers there and after the line's last move (`end`, after `moves` moves). With no line, the position's numbers. */
-export function imageCaption(start: Position, end: Position | null, moves: number): string[] {
+export function imageCaption({ position: start }: { position: Position }, end: Position | null, moves: number):
+  string[] {
   const n = numberOf(start.count);
   const head = start.over ? "The game is over." : `Move ${n.turn}. ${PLAYER_NAMES[start.player]} to play.`;
   if (!end || !moves) return [head, numbers(start)];
   return [head, `Before move 1: ${numbers(start)}`, `After move ${moves}: ${numbers(end)}`];
 }
 
-/** The file's words (lineImageName): "mistak-after-move-N-line-M.png", or "-animated.gif" for a GIF. */
-const FILE: CaptionWords<never> = { move: "move", moves: "moves", file: "mistak", more: () => "" };
-export const imageName = (start: string[], moves: number, animated = false): string =>
-  lineImageName(FILE, start, moves, animated);
+/** The file's words, which the view gives to imageParts: "mistak-after-move-N-line-M.png", or "-animated.gif" for a
+ *  GIF. */
+export const FILE_WORDS: FileWords = { move: "move", file: "mistak" };

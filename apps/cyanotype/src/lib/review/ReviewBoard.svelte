@@ -1,24 +1,3 @@
-<script lang="ts" module>
-  import type { LineMove } from "@abstractclass/review/game.ts";
-  import type { BoardLineMove } from "../board/Board.svelte";
-  import { boardMove } from "../board/described.ts";
-  import type { Hand } from "../board/position.ts";
-  import { moveName } from "../game/notation.ts";
-  import { engineStep, moveBefore, type Blueprints } from "./blueprints.ts";
-
-  /** A line as the board draws it, from the hands `hands` where it starts: each move that the rules have played with
-   *  what it did and the hands after it, and the others where they stand. */
-  export function boardLine(line: readonly LineMove<Blueprints>[], hands: readonly [Hand, Hand]): BoardLineMove[] {
-    let before = hands;
-    return line.map(l => {
-      if (!l.step) return { move: moveBefore(l.move, l.player, before) };
-      const move = boardMove(engineStep(moveName(l.move), l.player, l.step), before, "after");
-      before = l.step.blueprints;
-      return { move, hands: l.step.blueprints };
-    });
-  }
-</script>
-
 <script lang="ts">
   // Blueprints' board in the review and on the Analysis board (design 33): the view's board (@abstractclass/review/
   // game.ts, BoardProps) as Cyanotype's board takes it (board/Board.svelte). Each move goes to the board with what
@@ -31,7 +10,9 @@
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import Board, { type BoardCandidate, type BoardLabel } from "../board/Board.svelte";
   import { handsPlace, keptPanel } from "../board/keptPanel.svelte.ts";
-  import { moves } from "../game/notation.ts";
+  import { moveName, moves } from "../game/notation.ts";
+  import { moveBefore, type Blueprints } from "./blueprints.ts";
+  import { boardLine } from "./boardLine.ts";
 
   let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, areaMap, areaOf, oncandidate,
         oncandidateclick, onpointat, mapControls, notes, onnotes }: BoardProps<Blueprints> = $props();

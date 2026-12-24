@@ -608,8 +608,9 @@ edit in the same commit), so their changes still apply.
   the page in the page's theme, the caption's place, the PNG, the animated GIF, the copy and the saved file, and the
   rule of the caption and of the file's name (`lineCaption`, `lineImageName`). A site gives its board's component, the
   component's properties, its drawing of the board (one SVG, `squareSvg`, or several, `joinedSvg`), and its words in
-  the caption and the file's name (`CaptionWords`). `src/gif.ts`: the GIF's encoder. `src/ReplaceAnalysis.svelte`:
-  the Analysis board's question before a line brought replaces the analysis kept in the browser. `src/GameList.svelte`:
+  the caption and the file's name (`CaptionWords`), or its own caption and the file's words (`FileWords`: Mistak, whose
+  caption counts moves and not turns). `src/gif.ts`: the GIF's encoder. `src/ReplaceAnalysis.svelte`: the Analysis
+  board's question before a line brought replaces the analysis kept in the browser. `src/GameList.svelte`:
   the Review tab's list of the player's games, with each game's Export and Delete and the line on what the browser
   keeps, with each site's rows (Hedge School's and Cyanotype's `src/lib/review/ReviewHome.svelte`), and the
   question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's Export is the menu's light
@@ -642,6 +643,7 @@ edit in the same commit), so their changes still apply.
 - `apps/hedgeschool/src/lib/review/enclosureView.ts`: Enclosure's part of the view, which the review's and the
   Analysis board's pages give it. Its components: `EnclosureBoard.svelte` (Hedge School's board with the view's
   props, and the area map's margin), `EdgePill.svelte` (an edge's shape in the lists) and `EmptyBoard.svelte`.
+  `boardLine.ts`: a line as that board draws it, for the board, the area map and the image of a line.
   `enclosureMap.ts`: the board's state for the area map, and a point's numbers. `enclosureImage.ts`: an image's
   words in the caption and the file's name. The image draws `src/lib/board/Board.svelte` (one SVG) with
   `enclosureView.ts`'s `imageBoard`. `src/lib/book/ReviewBookTable.svelte`: the book's table in the view.

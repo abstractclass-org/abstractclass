@@ -1961,8 +1961,9 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
 - `apps/cyanotype/src/routes/review/` and `src/routes/analysis/`: the review and the Analysis board, in the shared
   view (`@abstractclass/review/ReviewView.svelte`). `src/lib/review/`: Blueprints' part of the view
   (`blueprintsView.ts`), its game for the analysis (`blueprints.ts`, with the glyphs' parts and the notes), the board
-  (`ReviewBoard.svelte`), the glyphs (`MoveLabel.svelte`), the small hexes (`MoveShape.svelte`), the table's least
-  size (`table.ts`), the display settings (`display.ts`), and the area map kept for later (`blueprintsMap.ts`).
+  (`ReviewBoard.svelte`, with a line as it draws it in `boardLine.ts`), the glyphs (`MoveLabel.svelte`), the small hexes
+  (`MoveShape.svelte`), the table's least size (`table.ts`), the display settings (`display.ts`), and the area map kept
+  for later (`blueprintsMap.ts`).
   The image of a line ("The image of a line"): its caption's words (`blueprintsImage.ts`, tests in
   `blueprintsImage.test.ts`), and the board's properties and drawing (`src/lib/board/image.ts`), with the frame, the
   caption's rule, the drawing of several SVGs, the PNG and the GIF in `packages/review/src/boardImage.ts` and `gif.ts`.

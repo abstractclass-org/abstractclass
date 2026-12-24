@@ -15815,3 +15815,19 @@ the same places.
   panel. WCAG 2 asks for 4.5 to 1 for text of a normal size. This holds for every error line of the sites, and
   abscls-d2y2f has it.
 - **Tests:** `tests/error-lines.spec.ts` makes the five lines show and checks their colour in both themes.
+
+### imageParts takes a site's words, and the board's colours stay each site's (2026-12-24)
+
+abscls-8tl1.105, the parts of the image of a line that the sites still repeated. No image changes.
+
+- **The form:** a site gives `imageParts` its words (`CaptionWords`), and the package builds the caption and the file's
+  name of them. A site whose caption is another one gives its own `caption`, with words for the file's name alone
+  (`FileWords`). Mistak does: its caption counts moves, as Tak's notation does, and the package's counts turns. The
+  type holds the rule: a game whose position has no moves left in its turn (`movesLeft`) cannot take the package's
+  caption.
+- **Not taken:** one shared sheet for `--board-bg` and `--board-dot`, which have the same values in the `app.css` of
+  Hedge School and of Cyanotype. Every reader of the tokens in Node would follow it (`themeTokens.ts` follows each
+  `@import`). But the board's colour is each site's own (design 29): Mistak has another `--board-bg`, and no
+  `--board-dot`. And `scripts/package-css.mjs` names the sites that lack a token only while the sites' own CSS defines
+  it. With the tokens in a package's sheet, the check would pass on a shared part that takes `--board-dot`, and Mistak
+  would lose the colour with no word.

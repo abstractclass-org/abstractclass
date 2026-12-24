@@ -28,7 +28,7 @@ import { asPlayed, blueprints, captureOf, endingText, fmtMargin, lineMovers, pla
          WORDS, type Blueprints } from "./blueprints.ts";
 import { alignMap, boardState, mapIndex } from "./blueprintsMap.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
-import { imageCaption, imageName } from "./blueprintsImage.ts";
+import { IMAGE_WORDS } from "./blueprintsImage.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
 import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
 import { captures } from "../sound.ts";
@@ -137,8 +137,7 @@ export const blueprintsView: ViewGame<Blueprints> = {
     Board,
     props: imageBoard,
     svg: boardSvg,
-    caption: ({ position, turn, first }, end, moves) => imageCaption({ ...position, turn, first }, end, moves),
-    name: imageName,
+    words: IMAGE_WORDS,
     site: SITE_NAME,
   }),
 };

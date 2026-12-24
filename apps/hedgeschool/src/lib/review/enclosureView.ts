@@ -21,8 +21,9 @@ import { DIFFERENCE_HELP } from "@abstractclass/review/ownership.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import { drawnBoard, occupancy, pointReading } from "./enclosureMap.ts";
 import { WALL_MIN, wallMarks, wallReading } from "./weakWalls.ts";
-import { imageCaption, imageName } from "./enclosureImage.ts";
-import EnclosureBoard, { boardLine } from "./EnclosureBoard.svelte";
+import { IMAGE_WORDS } from "./enclosureImage.ts";
+import { boardLine } from "./boardLine.ts";
+import EnclosureBoard from "./EnclosureBoard.svelte";
 import EdgePill from "./EdgePill.svelte";
 import EmptyBoard from "./EmptyBoard.svelte";
 import { AREA, enclosure, endingText, fmtMargin, LAYERS, lineMovers, MOVE_TEXT, moveNotation, PLAYER_NAME, shortNote,
@@ -141,8 +142,7 @@ export const enclosureView: ViewGame<Enclosure> = {
     Board,
     props: imageBoard,
     svg: squareSvg,
-    caption: ({ position, turn, first }, end, moves) => imageCaption({ ...position, turn, first }, end, moves),
-    name: imageName,
+    words: IMAGE_WORDS,
     site: SITE_NAME,
   }),
 

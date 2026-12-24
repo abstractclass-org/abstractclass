@@ -8,7 +8,7 @@ import type { ComponentProps } from "svelte";
 import { joinedSvg } from "@abstractclass/review/boardImage.ts";
 import type { ImageBoard } from "@abstractclass/review/game.ts";
 import type { Blueprints } from "../review/blueprints.ts";
-import { boardLine } from "../review/ReviewBoard.svelte";
+import { boardLine } from "../review/boardLine.ts";
 import type Board from "./Board.svelte";
 import type { Hex } from "./hex.ts";
 

@@ -7,7 +7,8 @@
 // theme"). A board's styles are read in one task, and a change of theme between two frames of an animated image starts
 // that image again in the new theme: no image mixes the two themes. Each site gives its board's component, its drawing
 // of the board (one SVG, `squareSvg`, or several, `joinedSvg`), and its words in the caption and the file's name
-// (`CaptionWords`, for `lineCaption` and `lineImageName`). The view's `image` comes from imageParts below.
+// (`CaptionWords`), or its own caption and the file's words (`FileWords`). imageParts below makes the view's `image`
+// of them, with the caption and the name by `lineCaption` and `lineImageName`.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { download } from "@abstractclass/site/download.ts";
@@ -69,21 +70,33 @@ export const joinedSvg = (board: string, parts: string): BoardSvg => (host, widt
 };
 
 /** What a site gives for its image of a line: its board's component, the component's properties for a board of the
- *  image, its drawing of the board, the caption, the saved file's name, and the site's name, small, under the
- *  caption. `props` also gets every board of the image (`all`: the one board of a still image, or each frame's of an
- *  animated one), so that a board whose view fits what it draws can keep one view in all the frames. */
-export interface LineImageSite<G extends ViewTypes, P extends Record<string, any>> {
+ *  image, its drawing of the board, the site's name, small, under the caption, and its words in the caption and in the
+ *  saved file's name. A site whose caption is not lineCaption's (Mistak's counts moves, not turns) gives its own
+ *  `caption`, and words for the file's name alone. `props` also gets every board of the image (`all`: the one board of
+ *  a still image, or each frame's of an animated one), so that a board whose view fits what it draws can keep one view
+ *  in all the frames. */
+export type LineImageSite<G extends ViewTypes, P extends Record<string, any>> = {
   Board: Component<P>;
   props(board: ImageBoard<G>, all: ImageBoard<G>[]): P;
   svg: BoardSvg;
-  caption: ImageParts<G>["caption"];
-  name: ImageParts<G>["name"];
   site: string;
-}
+} & ({ words: TurnWords<G["position"]>; caption?: undefined }
+  | { words: FileWords; caption: ImageParts<G>["caption"] });
+
+/** The words for lineCaption, which counts turns: only for a game whose position (`P`) has its turn's moves left.
+ *  Another game's site gives its own caption. */
+type TurnWords<P> = P extends { movesLeft: number } ? CaptionWords<P> : never;
 
 /** The parts of a site's image (LineImageSite) that draw its board. */
 type Drawing = { Board: Component<any>; svg: BoardSvg; site: string };
 type BoardProps = Record<string, any>;
+
+/** A site's caption: its own, or lineCaption's in its words. */
+function captionOf<G extends ViewTypes>(site: LineImageSite<G, any>): ImageParts<G>["caption"] {
+  if (site.caption) return site.caption;
+  const words = site.words as CaptionWords<any>; // TurnWords: the position has what lineCaption reads
+  return ({ position, turn, first }, end, moves) => lineCaption(words, { ...position, turn, first }, end, moves);
+}
 
 /** The view's image of a line (@abstractclass/review/game.ts, ImageParts) for a site: the PNG, the animated GIF, the
  *  copy to the clipboard, and the saved file (@abstractclass/site/download.ts). */
@@ -95,20 +108,25 @@ export function imageParts<G extends ViewTypes, P extends Record<string, any>>(s
       const all = frames.map(f => f.board);
       return animatedBoardImage(site, frames.map(f => ({ props: site.props(f.board, all), ms: f.ms })), caption, width);
     },
-    caption: site.caption,
-    name: site.name,
+    caption: captionOf(site),
+    name: (start, moves, animated) => lineImageName(site.words, start, moves, animated),
     copy: copyPng,
     download: (name, file) => download(name, file, file.type),
   };
 }
 
-/** A site's words in its image's caption and file name: the game's word for a move ("edge", "edges"), the file name's
- *  first word ("hedge-school"), and the words after a player's score in the caption, with their space first (" and
- *  an area of 12"), or none (""). `N` holds the site's numbers of a position. */
-export interface CaptionWords<N> {
+/** A site's words in its image's file name: the game's word for a move ("edge"), and the name's first word
+ *  ("hedge-school"). */
+export interface FileWords {
   move: string;
-  moves: string;
   file: string;
+}
+
+/** A site's words in its image's caption and file name: also the game's word for more than one move ("edges"), and the
+ *  words after a player's score in the caption, with their space first (" and an area of 12"), or none (""). `N` holds
+ *  the site's numbers of a position. */
+export interface CaptionWords<N> extends FileWords {
+  moves: string;
   more(numbers: N, player: Player): string;
 }
 
@@ -136,7 +154,7 @@ export function lineCaption<N extends Scores>(words: CaptionWords<N>, start: Cap
 
 /** The saved file's name: the site's, where the line starts, how many moves the image numbers, and whether it plays
  *  the line (a GIF): "hedge-school-after-edge-12-line-3.png". */
-export function lineImageName(words: CaptionWords<never>, start: string[], moves: number, animated = false): string {
+export function lineImageName(words: FileWords, start: string[], moves: number, animated = false): string {
   const from = start.length ? `after-${words.move}-${start.length}` : "start";
   return `${words.file}-${from}${moves ? `-line-${moves}` : ""}${animated ? "-animated.gif" : ".png"}`;
 }

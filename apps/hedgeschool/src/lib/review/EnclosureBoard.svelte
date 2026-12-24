@@ -1,20 +1,11 @@
-<script lang="ts" module>
-  import type { BoardLineEdge } from "#lib/board/Board.svelte";
-  import type { LineMove } from "@abstractclass/review/game.ts";
-  import type { Enclosure } from "./enclosure.ts";
-
-  /** A line of the view as Hedge School's board draws it: each edge with its mover, and, once the rules have played
-   *  it, the edge it cuts and the regions after it. The area map and the image of a line draw it so too. */
-  export const boardLine = (line: LineMove<Enclosure>[]): BoardLineEdge[] =>
-    line.map(l => ({ edge: l.move, player: l.player, cut: l.step?.cut, regions: l.step?.regions }));
-</script>
-
 <script lang="ts">
   // Enclosure's board in the review's view (@abstractclass/review/game.ts, the game's `Board`): the view's props as
   // Hedge School's board takes them (board/Board.svelte), with the edge input (the player's own edges), and the area
   // map's switch and legend in the board's empty margin above its top row (design 30).
   import Board from "#lib/board/Board.svelte";
   import type { BoardProps } from "@abstractclass/review/game.ts";
+  import { boardLine } from "./boardLine.ts";
+  import type { Enclosure } from "./enclosure.ts";
   import { wallMarks } from "./weakWalls.ts";
 
   let { position, last, candidates, pointed, line, lineShape, preview, previewPlayer, marks, ghost, ring, layers, input, inputOn, areaMap,

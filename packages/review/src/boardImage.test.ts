@@ -5,7 +5,8 @@
 // (tests/line-image-theme.spec.ts, tests/cyanotype-line-image.spec.ts), and gif.test.ts checks the GIF. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { captionLayout, copyPng, lineCaption, lineImageName, type CaptionWords } from "./boardImage.ts";
+import { captionLayout, copyPng, imageParts, lineCaption, lineImageName, type CaptionWords, type LineImageSite } from
+  "./boardImage.ts";
 
 /** A site's words for the tests: a game with "steps" and marks. */
 const WORDS: CaptionWords<{ scores: [number, number]; marks: [number, number] }> = {
@@ -33,6 +34,21 @@ test("the file's name: the site's word, where the line starts in the site's word
   assert.equal(lineImageName(WORDS, [], 1), "a-site-start-line-1.png");
   assert.equal(lineImageName(WORDS, ["a"], 0), "a-site-after-step-1.png");
   assert.equal(lineImageName(WORDS, ["a"], 2, true), "a-site-after-step-1-line-2-animated.gif");
+});
+
+test("a site's image has the caption and the file's name in its words, or its own caption with the file's words", () => {
+  const board = { Board: null!, props: () => ({}), svg: null!, site: "A site" };
+  const position = { player: 0 as const, movesLeft: 1, over: false, scores: [1, 2] as [number, number],
+                     marks: [3, 4] as [number, number] };
+  const start = { position, turn: 5, first: false }, end = { ...position, scores: [6, 2] as [number, number] };
+  const inWords = imageParts({ ...board, words: WORDS } as LineImageSite<any, any>);
+  assert.deepEqual(inWords.caption(start, end, 1), lineCaption(WORDS, { ...position, turn: 5, first: false }, end, 1));
+  assert.equal(inWords.caption(start, end, 1)[0], "Turn 5. Blue plays the second step of the turn.");
+  assert.equal(inWords.name(["a"], 2, true), "a-site-after-step-1-line-2-animated.gif");
+  const own = imageParts({ ...board, words: { move: "step", file: "a-site" },
+                           caption: (from, _, moves) => [`Turn ${from.turn}, ${moves} steps`] } as LineImageSite<any, any>);
+  assert.deepEqual(own.caption(start, end, 1), ["Turn 5, 1 steps"]);
+  assert.equal(own.name([], 1, false), "a-site-start-line-1.png");
 });
 
 test("the caption takes 2.2% of the width under the board, and the image's height holds its lines and the site's name", () => {
