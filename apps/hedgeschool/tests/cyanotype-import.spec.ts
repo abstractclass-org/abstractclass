@@ -46,16 +46,15 @@ test.describe("with the engine's files", () => {
     // Each address of the tab: after the import page, none holds the record
     const addresses: string[] = [];
     page.on("framenavigated", frame => { if (frame === page.mainFrame()) addresses.push(frame.url()); });
-    // The workers that each page starts, counted in the tab's session storage, which the review's reload keeps
+    // The workers that each page starts, counted in the tab's session storage, which the review's load keeps
+    // (engine-work.ts's count ends with the page, and its Proxy is this one's form)
     await page.addInitScript(() => {
-      const Base = window.Worker;
-      window.Worker = class extends Base {
-        constructor(...args: ConstructorParameters<typeof Worker>) {
-          super(...args);
-          const key = `test-workers:${location.pathname}`;
-          sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? 0) + 1));
-        }
-      };
+      window.Worker = new Proxy(Worker, { construct(target, args, newTarget) {
+        const worker = Reflect.construct(target, args, newTarget) as Worker;
+        const key = `test-workers:${location.pathname}`;
+        sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? 0) + 1));
+        return worker;
+      } });
     });
     // The test game without its capture marks: the import page's check gives them, and the game keeps them
     await page.goto(toolLink({ at: 5, record: testRecord().replace(/(?<=\d)x(\+\d+)?(?=\s)/g, "") }));
