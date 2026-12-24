@@ -161,10 +161,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      - It shows from the player's first change that the browser does not keep (`GameAnalysis.changesUnkept`), and not
        from the opening. Each change reads the variations again first, and that read can succeed. So at the opening the
        line would not be true yet, and nothing is lost. It goes when a later change reads them and the browser keeps
-       every change. When a full store refuses that write, the note of the full store takes the line's place, because
+       every change. When the write itself then fails, the note of changes not kept takes the line's place, because
        that is then the reason.
      - A game that another tab deleted has no such line from the player's next change on, because the browser then keeps
-       no earlier variations.
+       no earlier variations. The note of changes not kept says it instead (the point below).
      - Its room is there from the opening, wherever the browser did not give the variations (`openedUnread`), with the
        text invisible. So nothing moves when the line comes or goes. The cost is an empty space over the review in that
        rare case.
@@ -174,22 +174,36 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        both show, with the refused change first.
      - The Analysis board has no such line, because it asks "Replace your analysis?" ([design 21](21-analysis.md),
        item 6). The Openings page has the line with words of its own (the same item).
-   - **A full store that refuses a change says so,** on the three sites (`FullStoreNote.svelte` in
-     `@abstractclass/review`): "The browser did not keep your latest changes to the variations of this game, because its
-     storage is full. To keep them, make space on this device, or delete the data of other sites in the browser's
-     settings. Then add one more move in this tab."
-     - The change is in the tab's memory alone (`GameAnalysis.storeFull`). The next change that the store keeps takes it
-       along, and the note goes. The store does not try again without a change, so the note asks for one more move.
+   - **Changes that the browser does not keep have a note with the reason,** on the three sites: in a review, on the
+     Analysis board and on the Openings page (`NotKeptNote.svelte` in `@abstractclass/review`, `notKeptText` in
+     `@abstractclass/analysis`). It starts: "The browser did not keep your latest changes to the variations of this
+     game, because". The Analysis board says "this analysis" and the Openings page "your lines on Openings". The rest
+     depends on the reason (`GameAnalysis.whyNotKept`):
+
+     | Reason | The end of the text |
+     | --- | --- |
+     | A full store refused the write. | "its storage is full. To keep them, make space on this device, or delete the data of other sites in the browser's settings. Then add one more move in this tab." |
+     | The write failed in another way. | "its storage had an error. To try again, add one more move in this tab." |
+     | The store did not open, because it was full. | "its storage is full. To keep your next changes, make space on this device, or delete the data of other sites in the browser's settings. Then load the page again. That load removes your latest changes." |
+     | The browser opens no store for the site. | "it does not let this site keep data. You lose them when you close this tab or load the page again. To keep your next changes, open this site in a window that is not private. Make sure that the browser's settings let the site keep data." |
+     | Another tab deleted the game. | "you deleted the game in another tab. You lose them when you leave this page or load it again." |
+
+     - One note shows at a time, with the latest reason. It never shows with the line above it ("did not read").
+     - After a refused or failed write, the change is in the tab's memory alone. The next change that the store keeps
+       takes it along, and the note goes. The store does not try again without a change, so the note asks for one more
+       move.
+     - The site opens its store once in a visit. A store that did not open then keeps nothing, whatever the player does,
+       until the page loads again. So the note does not ask for one more move there.
      - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing
        may move. It does not close itself, because the player loses the change with the tab. The player can close it.
-       It then comes back only for a refusal after a write that the browser kept, or when the game opens again in the
-       tab, whose memory still holds the change.
-     - A game that this tab alone holds has no such note, because the line on that game says it. When the browser keeps
-       the game and refused a change of the game too, the line over the review gives the help, and the note leaves it
-       out.
-     - Another failure of the write has no note, because the site cannot say its reason.
-     - The Openings page has the note with words of its own ([design 21](21-analysis.md), item 6). The Analysis board
-       has none.
+       It then comes back only for another reason, for a refusal after a write that the browser kept, or when the game
+       opens again in the tab, whose memory still holds the change.
+     - A game that this tab alone holds has no such note, because the line on that game says it. So a review never shows
+       the two reasons of a store that did not open. When the browser keeps the game and refused a change of the game
+       too, the line over the review says how to make space. The note then ends: "because its storage is full. After you
+       make space, add one more move in this tab."
+     - On the Analysis board, a link, a file or New that replaces the board is a new write of the whole board. Once the
+       browser keeps it, the note of the board before goes (`GameAnalysis.keepWhole`).
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped

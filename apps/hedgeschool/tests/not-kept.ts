@@ -51,6 +51,16 @@ export const faultWrites = (target: Page | BrowserContext) => target.addInitScri
   IDBObjectStore.prototype.put = () => { throw new DOMException("fault", "UnknownError"); };
 });
 
+/** The same fault (faultWrites) in the page on screen, from now on. Answers the call that ends it. */
+export async function faultWritesNow(page: Page) {
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    (window as { endFault?: () => void }).endFault = () => { IDBObjectStore.prototype.put = put; };
+    IDBObjectStore.prototype.put = () => { throw new DOMException("fault", "UnknownError"); };
+  });
+  return () => page.evaluate(() => { (window as { endFault?: () => void }).endFault!(); });
+}
+
 /** A fault in the code: each write gives a value that the browser cannot copy (DataCloneError), in each page of
  *  `target` from its next load. Nothing holds the game, not even the tab's memory: the page says why the browser did
  *  not keep it, with the line that helps, and opens no review. */
@@ -123,6 +133,17 @@ export async function fillStorage(page: Page) {
 /** Ends a full store (fillStorage): the origin has the browser's own quota again. */
 export async function freeStorage(page: Page) {
   await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin", { origin: new URL(page.url()).origin });
+}
+
+/** A store that is so full that the browser does not open it: the open fails with QuotaExceededError, in each page of
+ *  `page` from its next load. A simulation: Chromium's quota (fillStorage) refuses writes alone, and lets a new database
+ *  open (measured in Chromium with a quota of 0, 1 and 1,000 bytes). Answers the call that ends it, for the next load. */
+export async function fullAtOpen(page: Page) {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("store-has-space")) return;
+    IDBFactory.prototype.open = () => { throw new DOMException("full", "QuotaExceededError"); };
+  });
+  return () => page.evaluate(() => sessionStorage.setItem("store-has-space", "1"));
 }
 
 /** A full store (fillStorage) for a page whose site has just written to its store. Chromium takes the free space that it

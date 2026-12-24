@@ -474,15 +474,15 @@ const inStore = () => marks((db.rows(STORES.branches).get("g") as { nodes: KeptN
 test("a full store that refuses a new variation of a kept game: the page's note, until the store keeps a write with them all", async () => {
   const game = await openRead();
   await game.addLine(["a", "n"]);
-  assert.equal(game.storeFull, false);
+  assert.equal(game.whyNotKept, null);
   db.full(true);
   await game.addLine(["a", "m"]);
-  assert.deepEqual([game.storeFull, line(game), inStore()], [true, [false, false], [...marks(LINES), "a n"].sort()]);
+  assert.deepEqual([game.whyNotKept, line(game), inStore()], ["full", [false, false], [...marks(LINES), "a n"].sort()]);
   await game.deleteFrom(["a", "n"]);
-  assert.equal(game.storeFull, true);
+  assert.equal(game.whyNotKept, "full");
   db.full(false);
   await game.addLine(["a", "o"]);
-  assert.deepEqual([game.storeFull, inStore()], [false, [...marks(LINES), "a m", "a o"].sort()]);
+  assert.deepEqual([game.whyNotKept, inStore()], [null, [...marks(LINES), "a m", "a o"].sort()]);
 });
 
 /** The variations on the screen, each position's in their order, with "!" after a move to evaluate. */
@@ -498,17 +498,17 @@ const KINDS: [string, (game: InstanceType<typeof GameAnalysis<Words>>) => Promis
 ];
 for (const [i, [kind, change]] of KINDS.entries()) {
   const [next, takeAlong] = KINDS[(i + 1) % KINDS.length];
-  test(`a full store that refuses ${kind}: the note stays over a fault of a later write, and ${next} takes both along`, async () => {
+  test(`a full store that refuses ${kind}: a fault of a later write is then the reason, and ${next} takes both along`, async () => {
     const game = await openRead();
     db.full(true);
     await change(game);
-    assert.deepEqual([game.storeFull, inStore()], [true, marks(LINES)]);
+    assert.deepEqual([game.whyNotKept, inStore()], ["full", marks(LINES)]);
     db.full(false);
     const left = db.fail(1, "readwrite", STORES.branches);
     await game.addLine(["a", "p"]);
-    assert.deepEqual([left(), game.storeFull], [0, true]); // still in the tab's memory alone
+    assert.deepEqual([left(), game.whyNotKept], [0, "fault"]); // both still in the tab's memory alone
     await takeAlong(game);
-    assert.deepEqual([game.storeFull, tabOnly(STORES.branches, "g"), tabChange(STORES.branches, "g")], [false, null, null]);
+    assert.deepEqual([game.whyNotKept, tabOnly(STORES.branches, "g"), tabChange(STORES.branches, "g")], [null, null, null]);
     assert.deepEqual(screen(await openReview()), screen(game));
   });
 }
@@ -518,11 +518,11 @@ test("a refused change of a game that opens again in the tab: the note is there 
   db.full(true);
   await game.addLine(["a", "n"]);
   const again = await openReview(); // the tab's memory gives the move
-  assert.deepEqual([again.storeFull, "a n" in again.branches], [true, true]);
+  assert.deepEqual([again.whyNotKept, "a n" in again.branches], ["full", true]);
   db.full(false);
   await again.addLine(["a", "m"]);
-  assert.deepEqual([again.storeFull, inStore()], [false, [...marks(LINES), "a m", "a n"].sort()]);
-  assert.equal((await openReview()).storeFull, false);
+  assert.deepEqual([again.whyNotKept, inStore()], [null, [...marks(LINES), "a m", "a n"].sort()]);
+  assert.equal((await openReview()).whyNotKept, null);
 });
 
 test("a refused change that an import of the game takes along: no note when the game opens again", async () => {
@@ -531,35 +531,51 @@ test("a refused change that an import of the game takes along: no note when the 
   await game.addLine(["a", "n"]);
   db.full(false);
   await addBranches("g", { version: 2, nodes: [["a m", 0]] });
-  assert.deepEqual([(await openReview()).storeFull, inStore()], [false, [...marks(LINES), "a m", "a n"].sort()]);
+  assert.deepEqual([(await openReview()).whyNotKept, inStore()], [null, [...marks(LINES), "a m", "a n"].sort()]);
 });
 
-test("a write that fails for another reason than space: no word of a full store", async () => {
+test("a write that fails for another reason than space: the reason, also when the game opens again, until a write takes the change along", async () => {
   const game = await openRead(), left = db.fail(1, "readwrite", STORES.branches);
   await game.addLine(["a", "n"]);
-  assert.deepEqual([left(), game.storeFull], [0, false]);
+  assert.deepEqual([left(), game.whyNotKept, inStore()], [0, "fault", marks(LINES)]);
+  const again = await openReview();
+  assert.equal(again.whyNotKept, "fault");
+  await again.addLine(["a", "m"]);
+  assert.deepEqual([again.whyNotKept, inStore()], [null, [...marks(LINES), "a m", "a n"].sort()]);
 });
 
 test("a full store that refuses the write after a read that worked: the full store is the reason, until the browser keeps a write", async () => {
   const game = await openUnread(), left = failReads(2);
   await game.addLine(["a", "n"]);
-  assert.deepEqual([line(game), game.storeFull], [[true, true], false]);
+  assert.deepEqual([line(game), game.whyNotKept], [[true, true], null]);
   db.full(true);
   await game.addLine(["a", "m"]);
   db.full(false);
-  assert.deepEqual([left(), line(game), game.storeFull, inStore()], [0, [true, false], true, marks(LINES)]);
+  assert.deepEqual([left(), line(game), game.whyNotKept, inStore()], [0, [true, false], "full", marks(LINES)]);
   await game.addLine(["a", "o"]);
-  assert.deepEqual([line(game), game.storeFull, inStore()], [[true, false], false, [...marks(LINES), "a m", "a n", "a o"].sort()]);
+  assert.deepEqual([line(game), game.whyNotKept, inStore()], [[true, false], null, [...marks(LINES), "a m", "a n", "a o"].sort()]);
 });
 
-test("a game deleted in another tab while the reads still fail: no line, since the browser keeps no earlier variations", async () => {
+test("a game deleted in another tab while the reads still fail: the deletion is the reason, and no line, since the browser keeps no earlier variations", async () => {
   const game = await openUnread(), left = failReads(4);
   await game.addLine(["a", "n"]);
   assert.deepEqual(line(game), [true, true]);
   await dbDelete(STORES.games, "g");
   await dbDelete(STORES.branches, "g");
   await game.addLine(["a", "m"]);
-  assert.deepEqual([left(), line(game)], [0, [true, false]]);
+  assert.deepEqual([left(), line(game), game.whyNotKept], [0, [true, false], "deleted"]);
+});
+
+test("a game deleted in another tab, and reads that work: the next change says so, and the browser keeps none of it", async () => {
+  const game = await openRead();
+  await dbDelete(STORES.games, "g");
+  await dbDelete(STORES.branches, "g");
+  assert.equal(game.whyNotKept, null); // nothing of the player's is lost yet
+  await game.addLine(["a", "m"]);
+  assert.deepEqual([game.whyNotKept, db.rows(STORES.branches).has("g"), tabOnly(STORES.branches, "g")], ["deleted", false, null]);
+  await dbPut(STORES.games, "g", {}); // the game imported again: the browser keeps the next change
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([game.whyNotKept, inStore()], [null, ["a o"]]);
 });
 
 test("a first change that reads the kept variations again: the line never shows", async () => {
@@ -587,12 +603,55 @@ test("a full store on Openings: the page's own lines bring no note, and the play
   await game.start();
   db.full(true);
   await game.playLine(["e", "f"], false);
-  assert.equal(game.storeFull, false);
+  assert.equal(game.whyNotKept, null);
   await game.playLine(["g"]);
-  assert.equal(game.storeFull, true);
+  assert.equal(game.whyNotKept, "full");
   db.full(false);
   await game.playLine(["h"], false); // the page's change writes the player's too
-  assert.equal(game.storeFull, false);
+  assert.equal(game.whyNotKept, null);
+});
+
+test("the Analysis board: a store that refuses a move gives the reason, and the next move that it keeps takes both", async () => {
+  for (const why of ["full", "fault"]) {
+    await dbPut(STORES.branches, BOARD_ID, BOARD);
+    const game = await openBoard();
+    if (why === "full") db.full(true); else db.fail(1, "readwrite", STORES.branches);
+    await game.playLine(["g"]);
+    assert.equal(game.whyNotKept, why);
+    db.full(false);
+    await game.playLine(["h"]);
+    assert.deepEqual([game.whyNotKept, keysOf((await stored())!.nodes)], [null, [...KEPT, "g", "h"].sort()]);
+  }
+});
+
+test("the board that replaces the kept one by the player's word, refused by a full store: the reason, until a move is kept", async () => {
+  // The browser did not read the kept board, or another tab replaced it meanwhile (by one that no page here read)
+  for (const [unread, komi] of [[true, 2], [false, 3]] as const) {
+    const other = { ...BOARD, komi };
+    await dbPut(STORES.branches, BOARD_ID, other);
+    const yes = question(true), game = new GameAnalysis(words, rulesPool(), [], BOARD_ID, null, { ...yes, unread });
+    await game.start();
+    db.full(true);
+    await game.playLine(["e"]);
+    assert.deepEqual([yes.said, game.whyNotKept, db.rows(STORES.branches).get(BOARD_ID)], [["ask"], "full", other]);
+    db.full(false);
+    await game.playLine(["e", "f"]);
+    assert.deepEqual([yes.said, game.whyNotKept, (await stored())!.main, tabChange(STORES.branches, BOARD_ID)],
+                     [["ask"], null, ["e", "f"], null]);
+  }
+});
+
+test("a board brought in place of one with a refused change: that change is gone with its board, and so is its reason", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const game = await openBoard();
+  db.full(true);
+  await game.playLine(["g"]);
+  for (const kept of [false, true]) {
+    db.full(!kept);
+    const brought = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
+    await brought.start();
+    assert.deepEqual([await brought.keepWhole(), brought.whyNotKept], [kept, null]);
+  }
 });
 
 test("a full store on Openings, and the page again in the tab: a note for the player's move, and none for the page's own lines", async () => {
@@ -605,10 +664,10 @@ test("a full store on Openings, and the page again in the tab: a note for the pl
   const game = await open();
   db.full(true);
   await game.playLine(["e", "f"], false);
-  assert.equal((await open()).storeFull, false);
+  assert.equal((await open()).whyNotKept, null);
   await game.playLine(["g"]);
   db.full(false);
-  assert.equal((await open()).storeFull, true);
+  assert.equal((await open()).whyNotKept, "full");
 });
 
 test("a write that fails at a change does not count as a deleted game: the next change keeps both", async () => {

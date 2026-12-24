@@ -7,10 +7,11 @@
 // site's import keeps a game here (keepGame). A kept game with no result takes the record of the same game brought
 // again with one (save). When the browser refuses its store, the tab's memory holds the game (db.ts): the game opens
 // and its review works until the tab closes, and each page that shows it says so (gameTabOnly, tabOnlyLines). The review
-// also says that a full store refused a change of a game that the browser keeps (heldOfGame). A game
-// that the browser does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so
-// that its page can show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too
-// (NotKept's `held`), and its page then opens its review.
+// also says that a full store refused a change of a game that the browser keeps (heldOfGame). A page with the
+// player's variations or lines says why the browser did not keep a change of them (notKeptText). A game that the browser
+// does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so that its page can
+// show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too (NotKept's `held`),
+// and its page then opens its review.
 import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, tabChange, tabOnly,
          type StoreFailure, type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -73,14 +74,34 @@ export function tabOnlyLines(why: StoreFailure, last = false) {
   return { why: NOT_KEPT[why].why, until, line: `${NOT_KEPT[why].why} ${until}`, help: KEEP_GAMES[why] };
 }
 
-/** What a page says when a full store refused the player's changes to `what`, a game's variations or the lines on
- *  Openings (GameAnalysis, storeFull): why the browser did not keep them, and how to keep them. The store gets them with
- *  the next change alone (db.ts), so the help asks for one. @abstractclass/review/FullStoreNote.svelte shows it. Text that
- *  a player follows: strict Simplified Technical English. */
-export const fullStoreLines = (what: string) => ({
-  why: `The browser did not keep your latest changes to ${what}, because its storage is full.`,
-  help: `To keep them, ${MAKE_SPACE} Then add one more move in this tab.`,
-});
+/** Why the browser did not keep the player's changes to a tree (GameAnalysis, whyNotKept):
+ *  - `full`: a full store refused the write. The store gets the changes with the next one that it keeps (db.ts).
+ *  - `fault`: the write failed in another way. The next change writes them again too.
+ *  - `fullAtOpen` and `blocked`: the browser opened no store in this visit, because it is full, or for another reason
+ *    (blocked site data, an older private window). No change is kept until the page loads again, which loses them all.
+ *  - `deleted`: another tab deleted the reviewed game, so its variations are not kept either. */
+export type WhyNotKept = "full" | "fault" | "fullAtOpen" | "blocked" | "deleted";
+/** What the player changed, by the page: a game's variations, the lines on Openings, or the Analysis board. */
+const CHANGED = { variations: "the variations of this game", openings: "your lines on Openings", analysis: "this analysis" };
+export type Changed = keyof typeof CHANGED;
+/** What a page says when the browser did not keep the player's changes to `what`: why, and what the player can do, or
+ *  when the changes are lost. `spaceTold`: a line on the page tells how to make space already (heldOfGame's change).
+ *  @abstractclass/review/NotKeptNote.svelte shows it. Text that a player follows: strict Simplified Technical English. */
+export function notKeptText(why: WhyNotKept, what: Changed, spaceTold = false): string {
+  const because = (reason: string) => `The browser did not keep your latest changes to ${CHANGED[what]}, because ${reason}.`;
+  switch (why) {
+    case "full": return `${because("its storage is full")} `
+      + (spaceTold ? "After you make space, add one more move in this tab." : `To keep them, ${MAKE_SPACE} Then add one more move in this tab.`);
+    case "fault": return `${because("its storage had an error")} To try again, add one more move in this tab.`;
+    case "fullAtOpen": return `${because("its storage is full")} To keep your next changes, ${MAKE_SPACE} Then load the page `
+      + "again. That load removes your latest changes.";
+    case "blocked": return `${because("it does not let this site keep data")} You lose them when you close this tab or load `
+      + "the page again. To keep your next changes, open this site in a window that is not private. Make sure that the "
+      + "browser's settings let the site keep data.";
+    case "deleted": return `${because("you deleted the game in another tab")} You lose them when you leave this page or load it `
+      + "again.";
+  }
+}
 
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the store did not open in this visit
  *  (db.ts, refusedAtOpen), when it did not: a game that the tab's memory held before the page loaded again is gone, and

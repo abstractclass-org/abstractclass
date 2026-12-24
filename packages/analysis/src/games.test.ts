@@ -7,7 +7,7 @@ import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut, holdsTabOnly, tabChange } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
 import { NotKept, gameStore, gameTabOnly, heldGame, heldOfGame, heldThen, keepHelp, keepThen, markReviewed,
-         setGamePartner, setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
+         notKeptText, setGamePartner, setGameSettings, tabOnlyLines, type StoredGame, type WhyNotKept } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
@@ -451,4 +451,25 @@ test("a game in the tab's memory takes the result there, and a kept game whose w
   assert.equal((await takStore.loadGame(ID))?.record.result, "R-0");
   assert.equal(heldOfGame(ID), null);
   await takStore.deleteGame(ID);
+});
+
+test("the words for changes that the browser did not keep: why, then what helps in that case, or when they are lost", () => {
+  const start = "The browser did not keep your latest changes to this analysis, because ", said = (why: WhyNotKept) => {
+    const text = notKeptText(why, "analysis");
+    assert.ok(text.startsWith(start));
+    return text.slice(start.length);
+  };
+  const space = "make space on this device, or delete the data of other sites in the browser's settings.";
+  assert.equal(said("full"), `its storage is full. To keep them, ${space} Then add one more move in this tab.`);
+  assert.equal(said("fault"), "its storage had an error. To try again, add one more move in this tab.");
+  // The store stays closed in this visit: one more move keeps nothing, and a load of the page loses the changes
+  assert.equal(said("fullAtOpen"), `its storage is full. To keep your next changes, ${space} Then load the page again. `
+    + "That load removes your latest changes.");
+  assert.equal(said("blocked"), "it does not let this site keep data. You lose them when you close this tab or load the page "
+    + "again. To keep your next changes, open this site in a window that is not private. Make sure that the browser's "
+    + "settings let the site keep data.");
+  assert.equal(said("deleted"), "you deleted the game in another tab. You lose them when you leave this page or load it again.");
+  assert.match(notKeptText("full", "openings"), /changes to your lines on Openings, because/);
+  assert.equal(notKeptText("full", "variations", true), "The browser did not keep your latest changes to the variations of "
+    + "this game, because its storage is full. After you make space, add one more move in this tab.");
 });

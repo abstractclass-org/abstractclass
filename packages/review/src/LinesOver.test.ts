@@ -4,20 +4,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
-import type { HeldOfGame } from "@abstractclass/analysis/games.ts";
+import type { HeldOfGame, WhyNotKept } from "@abstractclass/analysis/games.ts";
 
 const { default: LinesOver } = await import("./LinesOver.svelte");
 
 const GAME: HeldOfGame = { why: "full", fault: false }, CHANGE: HeldOfGame = { ...GAME, change: true };
-const READ = { openedUnread: false, changesUnkept: false, storeFull: false }, ROOM = { ...READ, openedUnread: true };
-const UNKEPT = { ...ROOM, changesUnkept: true }, FULL = { ...READ, storeFull: true }, BACK = "The network did not load.";
+const READ = { openedUnread: false, changesUnkept: false, whyNotKept: null as WhyNotKept | null }, ROOM = { ...READ, openedUnread: true };
+const UNKEPT = { ...ROOM, changesUnkept: true }, FULL = { ...READ, whyNotKept: "full" as const }, BACK = "The network did not load.";
 const html = (tabOnly: HeldOfGame | null, game: typeof READ | null, back = "") =>
   render(LinesOver, { props: { tabOnly, game, back } }).body.replace(/<!--.*?-->/gs, "").trim();
 /** The lines in the page's order: the game or the change that this tab alone holds, the changes not kept (or their
- *  room), the network put back, and the note of a full store. */
+ *  room), the network put back, and the note of the changes not kept. */
 const lines = (...props: Parameters<typeof html>) =>
   [...html(...props).matchAll(/data-tab-only|class="invisible"|The browser did not read|The network did not load|The browser did not keep/g)].map(([found]) => ({
-    "data-tab-only": "tab", 'class="invisible"': "hidden", "The browser did not read": "unread", "The network did not load": "back", "The browser did not keep": "full",
+    "data-tab-only": "tab", 'class="invisible"': "hidden", "The browser did not read": "unread", "The network did not load": "back", "The browser did not keep": "note",
   })[found]);
 
 test("a change of the game that a full store refused, and variations that the browser does not keep: both lines, then the network", () => {
@@ -36,14 +36,22 @@ test("the room of the line from the opening: a status that is there already, who
 });
 
 test("changes that a full store refused: the note over the page's foot, and the room of the other line stays empty", () => {
-  assert.deepEqual([lines(null, FULL), lines(null, { ...FULL, openedUnread: true }, BACK)], [["full"], ["hidden", "unread", "back", "full"]]);
+  assert.deepEqual([lines(null, FULL), lines(null, { ...FULL, openedUnread: true }, BACK)], [["note"], ["hidden", "unread", "back", "note"]]);
   assert.match(html(null, FULL), /class="fixed[^>]*role="status"/); // it moves nothing, and is no error
   assert.match(html(null, FULL), /because its storage is full\. To keep them, make space on this device,/);
 });
 
-test("the note with a line of a full store over the review: no help twice, and none for a game that this tab alone holds", () => {
-  assert.deepEqual([lines(CHANGE, FULL), lines(GAME, FULL)], [["tab", "full"], ["tab"]]);
+test("the note with a line of a full store over the review: how to make space once, and the move that keeps the changes", () => {
+  assert.deepEqual(lines(CHANGE, FULL), ["tab", "note"]);
   assert.equal(html(CHANGE, FULL).split("make space on this device").length, 2);
+  assert.match(html(CHANGE, FULL), /The browser did not keep your latest changes to the variations of this game, because its storage is full\. After you make space, add one more move in this tab\.</);
+});
+
+test("each other reason has its note beside that line, and a game that this tab alone holds has none", () => {
+  for (const whyNotKept of ["full", "fault", "fullAtOpen", "blocked", "deleted"] as const) {
+    const game = { ...READ, whyNotKept };
+    assert.deepEqual([lines(null, game), lines(CHANGE, game), lines(GAME, game)], [["note"], ["tab", "note"], ["tab"]]);
+  }
 });
 
 test("a review with nothing to say has no block over it", () => {

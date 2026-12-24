@@ -28,6 +28,7 @@
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
   import ReplaceAnalysis, { ReplaceQuestion } from "@abstractclass/review/ReplaceAnalysis.svelte";
+  import NotKeptNote from "@abstractclass/review/NotKeptNote.svelte";
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
@@ -48,7 +49,6 @@
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
-  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Icon from "@abstractclass/site/Icon.svelte";
@@ -273,7 +273,7 @@
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
         // A brought board is now this browser's, unless the browser refuses it: a new load would lose it then
-        if (brought && await dbPut(STORES.branches, BOARD_ID, g.keptBoard())) again = "page";
+        if (brought && await g.keepWhole()) again = "page";
         const at = brought ? g.mainNames.slice(0, brought.at)
           : mainIndex(keptAt, g.mainNames) !== null || pathKey(keptAt) in g.branches ? keptAt : [];
         start = at;
@@ -383,6 +383,7 @@
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
   {#if notice}<p class="{MESSAGE} mb-0 text-error" role="alert">{notice}</p>{/if}
+  <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}

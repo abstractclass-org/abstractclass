@@ -13,6 +13,7 @@
   import { replaceState } from "$app/navigation";
   import ReviewView, { reviewSkeleton } from "@abstractclass/review/ReviewView.svelte";
   import ReplaceAnalysis, { ReplaceQuestion } from "@abstractclass/review/ReplaceAnalysis.svelte";
+  import NotKeptNote from "@abstractclass/review/NotKeptNote.svelte";
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { enclosureView } from "#lib/review/enclosureView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
@@ -48,7 +49,6 @@
   import { variantProblem } from "#lib/game/import.ts";
   import { answeredStartProblem, checkMoves, checkPosition } from "#lib/game/check.ts";
   import type { Unreached } from "@abstractclass/engine/protocol.ts";
-  import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
   import { keptShipped, openingNotice, readKept } from "@abstractclass/analysis/kept.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
@@ -294,7 +294,7 @@
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
         // A link's board is now this browser's, unless the browser refuses it: a new load would lose it then
-        if (chosen.atMain !== undefined && await dbPut(STORES.branches, BOARD_ID, g.keptBoard())) again = "page";
+        if (chosen.atMain !== undefined && await g.keepWhole()) again = "page";
         // The place to open: the link's on the main line, or the one kept here when it is still in the tree.
         const at = chosen.atMain !== undefined ? g.mainNames.slice(0, chosen.atMain)
           : chosen.at && (mainIndex(chosen.at, g.mainNames) !== null || pathKey(chosen.at) in g.branches) ? chosen.at : [];
@@ -397,6 +397,7 @@
   {@const g = game}
   {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
   {#if notice}<p class="{MESSAGE} mb-0 text-error" role="alert">{notice}</p>{/if}
+  <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={enclosureView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
               onengine={changeEngine} ownSettings={own ? "analysis_file" : undefined}

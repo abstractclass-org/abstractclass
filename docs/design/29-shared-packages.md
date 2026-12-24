@@ -596,7 +596,8 @@ edit in the same commit), so their changes still apply.
   board's question before a line brought replaces the analysis kept in the browser. `src/LinesOver.svelte`: the lines
   over each site's review, in one order: a game that this tab alone holds (`TabOnlyLine.svelte`), changes that the
   browser does not keep (`UnreadLine.svelte`, which Openings shows too), and the network put back. It also gives the
-  note over the page's foot of changes that a full store refused (`FullStoreNote.svelte`, on Openings too).
+  note over the page's foot of changes that the browser did not keep, with the reason (`NotKeptNote.svelte`, also on
+  Openings and on the Analysis boards).
   `src/ReviewTab.svelte`: the Review tab without a game (design 22), for each site: the import's form and its failures,
   a review file loaded or dropped, "Continue your last review", the player's games, the footer that waits for them,
   and the events. Each site's `src/lib/review/ReviewHome.svelte` gives it the rest: its words and its box, how a text

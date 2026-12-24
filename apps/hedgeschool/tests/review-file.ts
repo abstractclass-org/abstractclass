@@ -1,7 +1,7 @@
 // The Review tab's "Load a review file", for the browser tests that open a game from its file, and a review file as an
 // earlier engine's review, which opens as a review snapshot. And a finished review with a kept variation on each site
 // (openWithVariation), and a kept line on Openings (keepOpenings), for the cases of kept variations: unread-line.spec.ts,
-// full-store-note.spec.ts and kept-lines-failure.spec.ts.
+// not-kept-note.spec.ts and kept-lines-failure.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { MAP_PREFIX, analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";

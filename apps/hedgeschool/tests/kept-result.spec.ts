@@ -5,8 +5,8 @@
 // shows the review while a second tab brings the copy. The engine is off: only stored results can give a move its lead.
 // Two cases need a browser's own store. Two tabs change one stored game at one moment (db.ts, dbUpdate). And a full store
 // refuses the new record: the tab shows the result, and the review's line says that the browser did not keep it
-// (games.ts, heldOfGame). The full store is Chromium's (not-kept.ts, fillStorageAfterWrites: the case has just kept
-// the game and its review).
+// (games.ts, heldOfGame), beside the shorter note of a refused variation (NotKeptNote.svelte). The full store is
+// Chromium's (not-kept.ts, fillStorageAfterWrites: the case has just kept the game and its review).
 // Run: npx playwright test tests/kept-result.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
@@ -14,6 +14,7 @@ import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
 import { NOT_KEPT, fillStorageAfterWrites } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
+import { PLAYS, playFromStart } from "./start-moves.ts";
 
 const FIXTURE = "tests/fixtures/twin-turn-review.json", EDGES = 12;
 const UNFINISHED = `Unfinished after edge ${EDGES}`, RESIGNED = `Blue won: Red resigned after edge ${EDGES}`;
@@ -133,6 +134,12 @@ test("a full store refuses the result: the review shows it, says that the browse
   await expect(line).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await keptGame(page, id)).toEqual(before);
+  // A new variation is refused too: its note leaves the way to make space to the line, and asks for the move after it
+  await playFromStart(page, PLAYS.hedgeschool[0]);
+  await expect(page.locator('[role="status"] p', { hasText: "The browser did not keep" })).toHaveText("The browser did not "
+    + "keep your latest changes to the variations of this game, because its storage is full. After you make space, add one "
+    + "more move in this tab.");
+  await expect(line).toBeVisible();
   await page.reload();
   await expect(page.getByText(UNFINISHED)).toBeVisible({ timeout: 60_000 });
   await expect(line).toHaveCount(0);

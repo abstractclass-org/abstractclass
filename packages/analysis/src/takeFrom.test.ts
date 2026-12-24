@@ -300,10 +300,10 @@ test("the same, and a full store refused the old board's write: the page's note 
   await g.takeFrom(old);
   db.full(false);
   assert.deepEqual([shown(g), g.changesUnkept], [["a k", "a n", "a x", "a y"], false]);
-  assert.equal(g.storeFull, true);
+  assert.equal(g.whyNotKept, "full");
   await g.addLine(["a", "m"]);
   const inStore = db.rows(STORES.branches).get(ID) as { nodes: KeptNode[] }; // without the tab's memory
-  assert.deepEqual([keysOf(inStore.nodes), g.storeFull], [["a k", "a m", "a n", "a x", "a y"], false]);
+  assert.deepEqual([keysOf(inStore.nodes), g.whyNotKept], [["a k", "a m", "a n", "a x", "a y"], null]);
 });
 
 test("the browser gave neither the kept variations: the new review reads them again to write the old board's change", async () => {
