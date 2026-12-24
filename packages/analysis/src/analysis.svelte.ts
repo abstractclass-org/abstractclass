@@ -797,18 +797,20 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Searches the position at `path` to `visits` for a Great (confirmGreats), once: not while the same search waits or
-   *  runs, and not where it has nothing to add (searched). The key names the label budget and the priority too:
+   *  runs, and not where it has nothing to add (searched). The key names the label budget, the priority and the era too:
    *  - Another budget drops the waiting searches (setReview), and the page asks for the Greats again in the same flush
    *    of its effects, before the drops have settled. So a search that keeps its depth is asked for again at once.
    *  - A search that the player's evaluation asks for does not wait behind the same search at the review's priority. The
    *    later of the two to start searches nothing once the first has stored its result.
+   *  - A search that still runs as another network is chosen gives no result (dropAnalysis). Where that network does not
+   *    load, the pool stays (keepPool), and the search does not hold back the same one of the new era.
    *  The engine off drops the waiting searches with no result (setPaused), and the page asks for the Greats as the engine
    *  comes on. A search that has not ended by then is skipped, so it asks for the Greats again at its end.
    *  It gives way to a more urgent search only while a moment of learning from mistakes is open (openMoment). A search
    *  that stops starts again from no visits: in a normal review, a player who steps through the game would stop it at
    *  each step, and it would never end. */
   private searchOnce(path: string[], visits: number, priority: number, tag: string) {
-    const key = `${pathKey(path)}|${visits}|${this.labelVisits}|${priority}`;
+    const key = `${pathKey(path)}|${visits}|${this.labelVisits}|${priority}|${this.era}`;
     if (!this.engineReady || this.paused || this.greatSearches.has(key) || this.searched(path, visits)) return;
     this.greatSearches.add(key);
     const pauses = this.pauses;

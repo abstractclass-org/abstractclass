@@ -1177,6 +1177,55 @@ test("a Great's confirmation that runs while the engine goes off and on ends wit
   assert.deepEqual([confirms().length, pool.waiting, game.greatChecks], [1, 0, { total: 1, done: 1 }]);
 });
 
+/** Another network that does not load: the analysis goes back to the pool in use, and its results come back from the
+ *  store (session.svelte.ts, #goBack). The page's effect then asks for the Greats. */
+async function networkFails(game: { dropAnalysis(): void; keepPool(): void; sweep(): Promise<void>; confirmGreats(): void }) {
+  game.dropAnalysis();
+  await turns(); // the network loads, and fails
+  game.keepPool();
+  void game.sweep();
+  await turns();
+  game.confirmGreats();
+  await turns();
+}
+
+test("another network that does not load while a Great's confirmation runs: it is asked for again once, and Review done comes", async () => {
+  const { game, pool, searches, confirms } = await storedGreat();
+  game.confirmGreats();
+  await turns();
+  assert.equal(confirms().length, 1); // it runs: the change of the network lets it end (EnginePool.halt)
+  await networkFails(game);
+  assert.deepEqual([game.labelled, game.greatChecks], [game.passCount, { total: 1, done: 0 }]);
+  confirms()[0].end(game.labelVisits); // its result is dropped with the analysis that asked for it
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  assert.equal(game.greatChecks.done, 0);
+  assert.equal(confirms().length, 2, "the confirmation is asked for again");
+  game.confirmGreats(); // the page asks at another result, while it runs
+  await turns();
+  confirms()[1].end(game.labelVisits);
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  game.confirmGreats(); // and at its own result
+  await turns();
+  assert.deepEqual([searches.length, pool.waiting, game.labelled, game.greatChecks], [2, 0, game.passCount, { total: 1, done: 1 }]);
+});
+
+test("two networks that do not load while a Great's confirmation runs: it is asked for again once", async () => {
+  const { game, pool, confirms } = await storedGreat();
+  game.confirmGreats();
+  await turns();
+  await networkFails(game);
+  await networkFails(game); // drops the confirmation that waits for the engine
+  assert.deepEqual([confirms().length, pool.waiting], [1, 1]);
+  confirms()[0].end(game.labelVisits);
+  await turns();
+  confirms()[1].end(game.labelVisits);
+  await turns();
+  mock.timers.tick(BATCH_MS);
+  assert.deepEqual([confirms().length, pool.waiting, game.greatChecks], [2, 0, { total: 1, done: 1 }]);
+});
+
 test("a normal review: the player's steps do not stop a Great's confirmation, and it shows no result under 256 visits", async () => {
   const { game, pool, searches, confirms, end } = await storedGreat();
   game.confirmGreats();
