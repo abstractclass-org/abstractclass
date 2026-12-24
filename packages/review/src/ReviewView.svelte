@@ -3584,7 +3584,7 @@
   </Dialog.Root>
 
   <!-- What the move menu's image did (copyImage): copied, or why not, with Save where the clipboard refuses it. -->
-  {#if imageNote}<Toast {...imageNote} onclose={() => (imageNote = null)} />{/if}
+  <Toast text="" {...imageNote} onclose={() => (imageNote = null)} />
 </main>
 
 <style>

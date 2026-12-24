@@ -16,6 +16,4 @@
 	});
 </script>
 
-{#if why && !closed}
-	<Toast text={notKeptText(why, what, spaceTold)} ms={null} onclose={() => (closed = true)} />
-{/if}
+<Toast text={why && !closed ? notKeptText(why, what, spaceTold) : ''} ms={null} onclose={() => (closed = true)} />

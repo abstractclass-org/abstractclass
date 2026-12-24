@@ -198,6 +198,9 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        may move. It does not close itself, because the player loses the change with the tab. The player can close it.
        It then comes back only for another reason, for a refusal after a write that the browser kept, or when the game
        opens again in the tab, whose memory still holds the change.
+     - The status of each such note (`Toast.svelte`) is in the page before its text, so that a screen reader says the
+       text ([ARIA22](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)). When the player closes the note by key, the
+       focus goes back to the control that had it, or to one near the note when that control is gone.
      - A game that this tab alone holds has no such note, because the line on that game says it. So a review never shows
        the two reasons of a store that did not open. When the browser keeps the game and refused a change of the game
        too, the line over the review says how to make space. The note then ends: "because its storage is full. After you

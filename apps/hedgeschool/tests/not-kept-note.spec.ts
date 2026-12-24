@@ -12,6 +12,8 @@
 // of the words fails the tests. kept-result.spec.ts has the note beside the line of a full store over the review.
 // @abstractclass/analysis's keptLoad.test.ts, takeFrom.test.ts and fullAtOpen.test.ts check the state, also for a
 // deleted game whose reads fail, and @abstractclass/review's LinesOver.test.ts the other lines beside the note.
+// Two cases check the toast itself (Toast.svelte), for each toast of the three sites: its status is in the page before
+// its text, and a close by key gives the focus back. @abstractclass/site's Toast.test.ts checks the empty status.
 // The full store is Chromium's (not-kept.ts, fillStorageAfterWrites), and one that does not open is a simulation
 // (fullAtOpen). The engine is off: the rules worker plays the moves.
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview with the engine's files, and Mistak's when
@@ -53,6 +55,24 @@ const VARIATIONS = "the variations of this game", OPENINGS = "your lines on Open
 /** Where the page's parts are: each element of the page's own area that shows, but the note. */
 const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll("header, main, main [data-path], main svg")]
   .map(el => { const { x, y, width, height } = el.getBoundingClientRect(); return [x, y, width, height]; }));
+
+/** Keeps, from the page's next load, each status that came into the page with the note already in it. Some screen readers
+ *  do not say such a text. Answers the call that reads how many came. */
+async function lateStatuses(page: Page) {
+  await page.addInitScript(() => {
+    const found = window as { lateStatuses?: number };
+    found.lateStatuses = 0;
+    new MutationObserver(changes => {
+      for (const node of changes.flatMap(c => [...c.addedNodes])) {
+        if (!(node instanceof Element)) continue;
+        for (const el of [node, ...node.querySelectorAll("*")]) {
+          if (el.matches('[role="status"]') && el.textContent!.includes("The browser did not keep")) found.lateStatuses!++;
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as { lateStatuses?: number }).lateStatuses);
+}
 
 /** The two failures that a later change gets over, each in the page on screen: it answers the call that ends it. */
 const FAILURES = {
@@ -120,6 +140,7 @@ test("Hedge School: the note stays until the player closes it, and is there agai
   await page.waitForTimeout(11_000); // longer than a toast that closes itself (Toast.svelte)
   await note.getByRole("button", { name: "Close" }).click();
   await expect(note).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement === document.body), "a close by mouse moves no focus").toBe(true);
   const second = await playFromStart(page, PLAYS.hedgeschool[1]);
   await expect(note).toHaveCount(0); // still the same full store
 
@@ -225,6 +246,7 @@ for (const via of ["new", null]) {
     test.setTimeout(300_000);
     await BOARDS.hedgeschool.prepare(page, context);
     await blockStorage(page);
+    const late = await lateStatuses(page);
     await page.goto(`/analysis#${new URLSearchParams({ position: STANDARD_START, ...(via ? { via } : {}) })}`);
     await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
     if (!via) {
@@ -232,6 +254,28 @@ for (const via of ["new", null]) {
       await playFromStart(page, PLAYS.hedgeschool[0]);
     }
     await expect(noteOf(page).locator("p")).toHaveText(TEXT.blocked(ANALYSIS));
+    expect(await late(), "the note's status is in the page before the text").toBe(0);
+  });
+}
+
+for (const there of [true, false]) {
+  test(`Hedge School's Analysis board: a close of the note by key gives the focus ${there ? "back to the control that had it"
+    : "to another control, where the one that had it is disabled"}`, async ({ page, context }) => {
+    test.setTimeout(300_000);
+    await BOARDS.hedgeschool.prepare(page, context);
+    await blockStorage(page);
+    await page.goto("/analysis");
+    const had = page.getByRole("button", { name: "New", exact: true }), note = noteOf(page);
+    await expect(had).toBeVisible({ timeout: 120_000 });
+    await playFromStart(page, PLAYS.hedgeschool[0]);
+    await expect(note).toBeVisible();
+    await had.focus();
+    await note.getByRole("button", { name: "Close" }).focus();
+    if (!there) await had.evaluate(el => { (el as HTMLButtonElement).disabled = true; });
+    await page.keyboard.press("Enter");
+    await expect(note).toHaveCount(0);
+    if (there) await expect(had).toBeFocused();
+    else await expect(page.locator("a:focus, button:focus, input:focus, select:focus, summary:focus")).toHaveCount(1);
   });
 }
 

@@ -56,6 +56,6 @@ test("each other reason has its note beside that line, and a game that this tab 
   }
 });
 
-test("a review with nothing to say has no block over it", () => {
-  assert.deepEqual([html(null, READ), html(null, null)], ["", ""]);
+test("a review with nothing to say has no block over it, and the note's status is there already, with no text", () => {
+  for (const nothing of [html(null, READ), html(null, null)]) assert.match(nothing, /^<div class="fixed[^>]*role="status"[^>]*>\s*<\/div>$/);
 });

@@ -85,6 +85,7 @@
     </button>
   {/if}
 </span>
-{#if busy || note}
+<!-- The toast's status is in the page before an export's note (Toast.svelte): light, from the menu's first use. -->
+{#if live}
   <Toast text={busy ? "Exporting…" : note} {failed} onclose={busy ? undefined : () => (note = "")} />
 {/if}
