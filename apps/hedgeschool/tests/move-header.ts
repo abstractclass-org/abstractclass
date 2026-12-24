@@ -1,7 +1,8 @@
 // The analysis table's Move header (the shared view, packages/review/src/ReviewView.svelte), for the browser tests of
 // both sites. While a move in the table is smaller than its full size or cut, the header is a button that opens the
 // Move column: each move at its full size, in a column as wide as the widest, and the table wider than its box, which
-// then scrolls sideways. A second click closes it. It stays open from position to position.
+// then scrolls sideways. A second click closes it. It stays open from position to position. Also the table itself, for
+// the specs of its other columns: its headers and its rows.
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The table's box in view: the box of the table whose header has "Visits". */

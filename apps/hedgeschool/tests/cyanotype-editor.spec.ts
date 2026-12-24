@@ -21,9 +21,7 @@ import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board
 import { EDITOR_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
-import { expectBoard, newMenu, storedBoard } from "./keep-board.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
-import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
+import { expectBoard, keepBoard, newMenu, storedBoard } from "./keep-board.ts";
 
 const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; moves: string[]; position: SitePosition; legal: string[] }[];
@@ -236,22 +234,9 @@ test("the Analysis board does not open a position that no game reaches: from the
 });
 
 /** Keeps a board whose start no game reaches, with one move from it, as this browser's Analysis board: one kept before
- *  the position check. It writes from a page of the site's origin, before the board's page opens. */
-async function keepUnreached(page: Page) {
-  await page.goto(at("/about"));
-  await page.evaluate(([name, stores, store, id, kept]) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction(store, "readwrite");
-      tx.objectStore(store).put(kept, id);
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = tx.onabort = () => reject(tx.error);
-    };
-  }), [NAME, Object.values(STORES), STORES.branches, BOARD_ID,
-       { version: 2, main: [MOVE], nodes: [[MOVE, 0]], start: UNREACHED }] as const);
-}
+ *  the position check. */
+const keepUnreached = (page: Page) =>
+  keepBoard(page, { version: 2, main: [MOVE], nodes: [[MOVE, 0]], start: UNREACHED }, CYANOTYPE);
 /** That kept board's notice under a board brought in its place: the short notice, which names no new board. The names
  *  are komi-limit.spec.ts's. */
 const KEPT_GONE = `The Analysis board cannot open your own analysis: ${WHY.its}`;
