@@ -14,7 +14,7 @@
 // editor's layout from 360 pixels is in layout.spec.ts, and here at 320 pixels: nothing is cut. Run: npx playwright
 // test tests/mistak-editor.spec.ts, with MISTAK_BASE_URL, through scripts/machine run with 2 threads.
 import { expect, test, type Page } from "./page-log.ts";
-import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, keepEngineAt, keepEngineOff } from "./mistak-review.ts";
+import { MISTAK, NO_MISTAK, atMistak, engineAtReview, keepEngineAt, keepEngineOff } from "./mistak-review.ts";
 import { NAME } from "../../../packages/storage/src/db.ts";
 import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -22,8 +22,6 @@ import { declineMistakGames } from "./mistak-consent.ts";
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
 
-/** Mistak's one network. */
-const NETWORK = MISTAK_LOCK.artifacts.find(a => a.kind === "model")!;
 /** White's two flats on a1 and b1 at move 2: Black has no piece and White one too many, so no game reaches it. The
  *  engine names a1 and b1. */
 const UNREACHED = "x5/x5/x5/x5/1,1,x3 1 2";
@@ -69,7 +67,7 @@ test.beforeEach(() => test.skip(!MISTAK, NO_MISTAK));
 
 test("the New menu's standard start of each trained size opens on the board, and the engine searches it on the CPU", async ({ page }) => {
   test.setTimeout(360_000);
-  await keepEngineAt(page, { on: true, review: "lite", visits: 512, workers: 2, gpu: "off", network: NETWORK.id });
+  await keepEngineAt(page, engineAtReview(true, { workers: 2 }));
   await page.goto(atMistak("/analysis"));
   for (const n of [5, 6]) {
     await newMenu(page, `Standard start, ${n} × ${n} A new analysis from the empty board of ${n} × ${n}.`);

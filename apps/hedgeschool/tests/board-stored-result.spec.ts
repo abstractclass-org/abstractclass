@@ -39,7 +39,8 @@ import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noReview, putResults, readStored,
          storeReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
-import { MISTAK, NO_MISTAK, atMistak, checkStored, keepEngineAt, readMistakReview } from "./mistak-review.ts";
+import { MISTAK, NO_MISTAK, atMistak, checkStored, engineAtReview, keepEngineAt, readMistakReview }
+  from "./mistak-review.ts";
 
 /** A stored result as the store holds it: its visits and its candidates, the best first. */
 type Stored = { visits: number; candidates: { visits: number }[] };
@@ -149,7 +150,7 @@ for (const on of [false, true]) {
     test.skip(!MISTAK, NO_MISTAK);
     await checkStored(page);
     const { review } = MISTAK_STORED, line = MISTAK_GAME.moves;
-    await keepEngineAt(page, { on, review: "lite", visits: review.visits, gpu: "off", network: review.network });
+    await keepEngineAt(page, engineAtReview(on));
     await page.goto(atMistak("/about"));
     await putResults(page, MISTAK_STORED.analyses);
     await page.addInitScript(slowReads, SLOW_READS);

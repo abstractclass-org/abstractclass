@@ -39,6 +39,12 @@ export interface StoredReview {
   analyses: [string, unknown][];
 }
 export const readMistakReview = (): StoredReview => JSON.parse(readFileSync(MISTAK_REVIEW, "utf8"));
+/** Mistak's engine settings at the stored review's depth, with its network, on the CPU: with them, a page finds the
+ *  stored review's results in its store. `more`: other settings, such as the workers. */
+export const engineAtReview = (on: boolean, more: { workers?: number } = {}) => {
+  const { visits, network } = readMistakReview().review;
+  return { on, review: "lite", visits, gpu: "off", network, ...more };
+};
 /** Mistak's engine lock: its engine files, which the mark of the removal of earlier results names (cache.ts), and its
  *  one network. */
 export const MISTAK_LOCK = JSON.parse(readFileSync(new URL("../../mistak/engine.lock.json", import.meta.url), "utf8")) as

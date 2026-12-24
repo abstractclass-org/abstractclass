@@ -21,8 +21,8 @@ import { boardOfRecord } from "../../mistak/src/lib/game/board.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { keptResults, putResults } from "./cyanotype-review.ts";
 import { fileInput } from "./review-file.ts";
-import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, expectNoSearch, keepEngineAt, keepEngineOff, readMistakReview,
-         reviewTab } from "./mistak-review.ts";
+import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, engineAtReview, expectNoSearch, keepEngineAt, keepEngineOff,
+         readMistakReview, reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -42,7 +42,7 @@ const GONE = "ab".repeat(32);
 /** The widths of analysis-file-network.spec.ts: a wide screen and a phone. */
 const WIDTHS = [{ width: 1376, height: 900 }, { width: 390, height: 844 }];
 /** The engine on at the stored review's depth (512 visits a position), on the CPU, with Mistak's network. */
-const AT_REVIEW = { on: true, review: "lite", visits: 512, gpu: "off", network: NETWORK.id };
+const AT_REVIEW = engineAtReview(true);
 
 /** The test game's board: its line from its start, at its komi. */
 const BOARD = boardOfRecord(parseRecord(STORED.record));
