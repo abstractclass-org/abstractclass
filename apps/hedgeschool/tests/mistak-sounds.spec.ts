@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
+import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -126,7 +127,17 @@ test("the display settings: no clip plays with the sounds off, and the set chose
   await expect.poll(() => heard(page)).toEqual(["pencil/edge", "pencil/cut"]);
 });
 
+/** Holds the bot's search until the page has started a clip, the player's. A bot that answers while that clip still
+ *  decodes drops it (sound.ts), and at 1 visit the bot is fast. */
+const botAfterClip = (page: Page) => answerRequests(page, () => (m, send) => {
+  const started = () => (window as unknown as { startedClips: string[] }).startedClips.length > 0;
+  if (!m.line?.startsWith("genmove") || started()) return;
+  const wait = setInterval(() => { if (started()) { clearInterval(wait); send(); } }, 10);
+  return "held";
+}, null);
+
 test("Practice: the player's move onto the bot's piece plays the removal's clip", async ({ page }) => {
+  await botAfterClip(page);
   await practiceGameOn(page, { moves: GAME.slice(0, 4) });
   await square(page, "c3").click();
   await square(page, "c2").click();
