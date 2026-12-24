@@ -395,9 +395,11 @@ export async function dbDelete(store: string, key: string, later: "keep" | "drop
   // A row that waits for no answer goes at once, so that a change which comes meanwhile does not bring it back
   if (alone || later === "drop") forget(store, [key]);
   const removed = (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;
-  // A row that a write put in its place meanwhile is newer than the delete, and stays
-  if (removed && row && tab.get(store)?.get(key) === row) forget(store, [key]);
-  return removed || alone;
+  // Also a row that a write called before the delete has put there meanwhile. A later write's row comes after this
+  if (removed) forget(store, [key]);
+  // The store can hold a lone row's record by now: it took a change that this tab had sent, or another tab's write.
+  // A read that fails too finds none: the store most likely never had it
+  return removed || (alone && (await dbGet(store, key)) === undefined);
 }
 /** Removes the values of a store whose key `wanted` takes, in one transaction that reads the keys and removes them.
  *  Answers whether the browser removed them: false when storage fails, and when the read of the keys fails. */

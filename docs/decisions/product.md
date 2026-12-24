@@ -16059,8 +16059,13 @@ and the older game came back at the next load.
 
 - **What:** `dbDelete` (`packages/storage/src/db.ts`) answers true when the browser removed the value, or when the
   memory alone held it. Else it answers false, and the memory keeps its change, because the game stays.
+- **A game that the memory alone held can reach the store before the delete does:** the browser takes a change of it
+  that the tab had sent, or another tab keeps it. So when the browser fails the delete, `dbDelete` reads the store, and
+  answers false when it finds the game. Before, `deleteGame` then removed the variations of a game that came back. When
+  the read fails too, the answer stays true: the store most likely never had the game.
 - **The order:** the memory's change of a value that the browser holds goes after the browser's answer, so a read
   during the delete shows the whole game. A value that the memory alone holds goes first, so a change that comes during
-  the delete does not bring it back. A newer value that comes during the delete stays.
+  the delete does not bring it back. A newer value that comes during the delete stays. A change that was refused just
+  before the delete goes with the game.
 - **A deleted game's variations** leave the memory also when the browser fails to remove its older ones (`dbDelete`'s
   "drop"). Else the tab would hold a record of a game that is gone.

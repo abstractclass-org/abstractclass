@@ -344,6 +344,39 @@ test("a write that comes during a delete stands, whether the browser takes the d
   assert.deepEqual(await during(true, false, keep), [true, { a: 9 }, FULL]);
 });
 
+test("a change that the browser refuses just before a delete goes with the record, and leaves no row in the memory", async () => {
+  rowsOf().set("p", { a: 1 });
+  const { transaction } = database;
+  let deleted: Promise<boolean> | undefined;
+  // The delete comes while the refused change reads what the store holds
+  database.transaction = ((names, mode) => {
+    if (mode === "readonly") { db.full(false); deleted ??= dbDelete(STORES.games, "p"); }
+    return transaction(names, mode);
+  }) as typeof transaction;
+  db.full();
+  try {
+    assert.equal(await dbUpdate<Row>(STORES.games, "p", r => r && { ...r, b: 2 }), "full");
+  } finally { database.transaction = transaction; db.full(false); }
+  assert.deepEqual([await deleted, rowsOf().has("p")], [true, false]);
+  assert.deepEqual([tabChange(STORES.games, "p"), tabOnly(STORES.games, "p")], [null, null]);
+});
+
+test("a delete that the browser fails is no delete once the store holds the record that the memory alone held", async () => {
+  const lone = async () => { db.full(); await dbKeep(STORES.games, "l", { a: 1 }); db.full(false); };
+  const failing = () => { db.fail(1, "readwrite", STORES.games); return dbDelete(STORES.games, "l"); };
+  // The browser takes a change of it, and the delete comes in the middle of that
+  await lone();
+  let deleted: Promise<boolean> | undefined;
+  assert.equal(await dbUpdate<Row>(STORES.games, "l", r => { deleted ??= failing(); return { ...r, b: 2 }; }), null);
+  assert.deepEqual([await deleted, await dbGet(STORES.games, "l")], [false, { a: 1, b: 2 }]);
+  assert.equal(await dbDelete(STORES.games, "l"), true);
+  // Another tab keeps it
+  await lone();
+  rowsOf().set("l", { a: 7 });
+  assert.deepEqual([await failing(), await dbGet(STORES.games, "l")], [false, { a: 7 }]);
+  assert.equal(await dbDelete(STORES.games, "l"), true);
+});
+
 test("a removal of several keys that the browser fails leaves the store's values and the memory's", async () => {
   await waiting("w");
   db.fail(1, "readwrite", STORES.games);
