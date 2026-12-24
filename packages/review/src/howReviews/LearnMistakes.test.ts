@@ -37,10 +37,9 @@ test("the section names the buttons as the card and the Report have them", () =>
   for (const name of [button("hint", []), button("hint", ["map"]), button("solution", [])])
     assert.ok(text.includes(`"${name}"`), name);
   for (const side of ["Blue", "Red"]) assert.ok(text.includes(`"${openLearnText(side)}"`), side);
-  // Node does not render the whole view, so the test reads that the Report's button takes the same words
+  // Node does not render the whole view, so the test reads that it calls the function. The browser specs press the button
   const view = readFileSync(new URL("../ReviewView.svelte", import.meta.url), "utf8");
-  const words = /openLearn\(p\)\}>([^<]*)<\/button>/.exec(view)?.[1];
-  assert.match(words ?? "", /^\{openLearnText\(sideName\[p\]\)\} \(/);
+  assert.ok(view.includes("openLearnText("), "ReviewView.svelte calls no openLearnText: the Report's button must take its words from it");
 });
 
 test("the section's numbers are the code's", () => {
