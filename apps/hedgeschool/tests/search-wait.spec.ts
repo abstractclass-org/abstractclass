@@ -17,7 +17,7 @@ import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { openReviewFile } from "./review-file.ts";
 import { chooseReviewFile, noReview, STORED, storeReview } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, showMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -226,10 +226,11 @@ test.describe("Mistak's review", () => {
   const FAILS = "b2", RUNS = "c3";
 
   /** Opens the stored review with the two moves, by edge, with the engine on (Lite, on the CPU, with one worker) or
-   *  off, and waits until the review is done and the list shows them. The game's own moves take their stored results. */
+   *  off, and waits until the list shows them, as Cyanotype's does. It waits for no "Review done": the panel says the
+   *  engine's error in that text's place. The game's own moves take their stored results. */
   async function openVariations(page: Page, on: boolean) {
     await keepBefore(page, MISTAK_DISPLAY_KEY, { judge: "edge", branchForm: "text", areaMap: { review: false, board: false } });
-    await openMistakReview(page, withVariations(MISTAK_REVIEW, [FAILS, RUNS]),
+    await showMistakReview(page, withVariations(MISTAK_REVIEW, [FAILS, RUNS]),
                            { on, review: "lite", visits: 512, workers: 1, gpu: "off" });
     for (const path of [FAILS, RUNS]) await expect(page.locator(`button.mv[data-path="${path}"]`)).toBeVisible();
   }

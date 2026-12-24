@@ -146,13 +146,19 @@ export async function checkStored(page: Page) {
  *  (checkStored). Each page that opens next in `page` counts what it asks of the engine's workers (expectNoSearch).
  *  Other specs use it too (abscls-vgrk). */
 export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW, engine: object = ENGINE_OFF) {
+  await showMistakReview(page, file, engine);
+  await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
+}
+
+/** openMistakReview without the wait for "Review done", for a case in which the engine fails: the panel says the
+ *  engine's error in that text's place. It waits until the page shows the review in place of its skeleton. */
+export async function showMistakReview(page: Page, file: ReviewFileInput, engine: object) {
   await checkStored(page);
   await keepEngineAt(page, engine);
   await page.goto(atMistak("/review"));
   await loadReviewFile(page, file);
   await page.waitForURL(/#game=/, { timeout: 60_000 });
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
-  await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
 }
 
 /** The engine off, and the GPU off too. */
