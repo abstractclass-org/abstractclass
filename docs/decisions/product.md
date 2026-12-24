@@ -15914,3 +15914,9 @@ stayed silent. The page log and each spec's own `pageerror` listener missed such
   case on an error, or waits for one, which the page log does not do. `support-open.spec.ts` lost its own list.
 - **PostHog's requests are blocked on the site's own path too** in `error-page.spec.ts` and `load-notice.spec.ts`
   (`toPostHog`): they blocked posthog.com alone.
+- **The whole suite with it** (Tests 51566702561, Linux, Windows and WebKit): green, none skipped, and no error shows a
+  new fault of a site. The passed cases' errors are of three kinds. The first are errors that a test makes
+  (`error-reports.spec.ts`, `page-log.spec.ts`, and some in the load notice's cases). The second are modules that the
+  load notice's cases block. The third is a SecurityError in 4 cases of `layout.spec.ts`: its script `answerConsent`
+  writes to `localStorage` with no catch, and it also runs in frames with no storage (the first about:blank, and
+  Ko-fi's blocked frame).
