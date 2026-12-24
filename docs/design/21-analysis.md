@@ -164,7 +164,9 @@ engine does by itself.
      page again to see them." The lines that the page adds from the book do not bring it, because the book gives them
      again at each visit.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
-     A new move that the player promoted comes before the kept ones there, as in the browser's store.
+     A new move that the player promoted above other variations comes before the kept ones there, as in the browser's
+     store. A new move made the main line on the screen comes after the kept ones. Its place among the new moves can
+     differ from its place in the store.
      The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in
      its review ([design 07](07-lines-and-variations.md), item 7), on the three sites.

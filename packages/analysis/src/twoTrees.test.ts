@@ -244,6 +244,13 @@ test("one tab makes another line the main line, and the other adds a variation: 
   assert.deepEqual((await B.board()).mainNames, ["a", "c"]);
 });
 
+test("one tab makes another line the main line, and the other plays at the old one's end: the old one is it again", async () => {
+  const a = await A.board(), b = await B.board();
+  await a.setMain(["a", "c"]);
+  await b.playLine(["a", "b", "d"]);
+  assert.deepEqual([board().main, after(board().nodes, "a")], [["a", "b", "d"], ["b", "c"]]);
+});
+
 test("one tab deletes the main line that the other made longer: the other's moves stay, with the moves before them", async () => {
   const a = await A.board(), b = await B.board();
   await b.playLine(["a", "b", "d"]);
@@ -425,6 +432,7 @@ test("a board whose engine failed: its link and its file have the variations in 
   assert.deepEqual(orders(), [["m", "n", "k"], ["m", "n", "k"]]);
   await a.deleteFrom(["x", "m"]);
   await a.playLine(["x", "m"]); // played again: its promotion went with the deletion
+  await a.promote(["x", "k"]); // a kept one: the screen's alone
   assert.deepEqual(orders(), [["n", "k", "m"], ["n", "k", "m"]]);
 });
 

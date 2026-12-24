@@ -1,11 +1,11 @@
-// One tab reviews a game at a time (Hedge School's design 11). Two tabs on one game would both run the engine on the same
-// positions in the same order, so that most of the work would be done twice. The variations need no lock: two tabs keep
-// each other's changes (kept.ts, TreeChange). But a tab shows the other's changes only once it loads again, and a tab
-// that takes the lock does that. A tab holds the game's lock (the Web Locks API) while its review runs. Another tab for
-// the game waits with a "Review here" button, which takes the lock: the first tab then stops its review. A browser
-// without the API (none of the current ones) reviews in every tab, as before. The browser frees a lock when its page
-// closes. Each site's address has its own locks, as it has its own database, so the lock takes the database's name, as
-// the sites' keys do (@abstractclass/storage/db.ts).
+// One tab reviews a game at a time (Hedge School's design 11). With two tabs on one game, the second would search
+// again every position that the first had not finished when the second's stage started. The variations need no lock:
+// two tabs keep each other's changes (kept.ts, TreeChange), and a tab shows the other's once it loads again. A tab
+// holds the game's lock (the Web Locks API) while its review runs. Another tab for the game waits with a "Review here"
+// button, which takes the lock and loads the page again: the first tab then stops its review. A browser without the
+// API (none of the current ones) reviews in every tab, as before. The browser frees a lock when its page closes. Each
+// site's address has its own locks, as it has its own database, so the lock takes the database's name, as the sites'
+// keys do (@abstractclass/storage/db.ts).
 import { NAME } from "@abstractclass/storage/db.ts";
 
 const lockName = (id: string) => `${NAME}:review:${id}`;

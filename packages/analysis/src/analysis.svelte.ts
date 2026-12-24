@@ -283,7 +283,7 @@ export class GameAnalysis<G extends GameTypes> {
   // without them (readFailure)
   private unreadLines = $state.raw<string[]>([]);
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
-  private promoted: string[] = []; // the path keys that the player promoted in this visit, in order (nodesToKeep)
+  private promoted: string[] = []; // the path keys of the promotions that the writes carried, the latest last (nodesToKeep)
   private replacing: Promise<boolean> | null = null; // the write of the board that replaces the kept one (replaceKept)
   private changes = new Set<Promise<unknown>>(); // the tree's changes under way, with their writes (changing, takeFrom)
   private readonly game: Game<G>;
@@ -835,7 +835,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (!this.rulesReady) return; // the page shows why, and the store has the variations
     this.openedUnread = old.openedUnread; // the line and its room stay as the page has them
     this.changesUnkept = old.changesUnkept;
-    if (!old.unread) this.promoted = [...old.promoted]; // else its moves come after the kept ones, below
+    this.promoted = old.promoted; // empty where the old board is unread: its moves go after the kept ones, below
     if (this.unread && !old.unread) { // the browser gave the kept tree to the old board alone: this one takes it from there
       this.unread = false;
       this.heldTree = old.heldTree && { ...old.heldTree };
@@ -1032,7 +1032,6 @@ export class GameAnalysis<G extends GameTypes> {
    *  (heldTree). */
   private noteDeletion(key: string) {
     this.deletions.push(key);
-    this.promoted = this.promoted.filter(k => !isWithin(k, key)); // a move played again has not its promotion back
     const held = this.heldTree;
     if (!held || held.failed) return;
     held.nodes = held.nodes.filter(n => !isWithin(n[0], key));
@@ -1055,7 +1054,6 @@ export class GameAnalysis<G extends GameTypes> {
       if (node.order > first) {
         const key = pathKey(path.slice(0, k));
         this.branches = { ...this.branches, [key]: { ...node, order: first - 1 } };
-        this.promoted.push(key);
         await this.keepBranches({ first: key });
         return;
       }
@@ -1084,7 +1082,14 @@ export class GameAnalysis<G extends GameTypes> {
         return;
       }
       // Of the changes that waited for one read, the first call writes them all
-      if (this.unkept.length) this.writing = this.write(this.changesToKeep(this.unkept.splice(0)));
+      if (this.unkept.length) {
+        const changes = this.changesToKeep(this.unkept.splice(0));
+        for (const { first, deleted = [] } of changes) { // a move played again after its deletion is not promoted
+          this.promoted = this.promoted.filter(k => k !== first && !deleted.includes(k));
+          if (first) this.promoted.push(first);
+        }
+        this.writing = this.write(changes);
+      }
       if (await this.writing) this.changesUnkept = false;
     });
   }
@@ -1105,7 +1110,7 @@ export class GameAnalysis<G extends GameTypes> {
    *  has no moves (readAgain). It then gives way with no question. Answers whether the browser kept the changes: a store
    *  that refuses them leaves them to the tab's memory (db.ts), which the next write takes along. While the board that
    *  replaces the kept one is written, a change waits: that board lacks it, and where the store refuses that board, the
-   *  change would find the other one there still. */
+   *  change would find the other tab's board there still. */
   private async write(changes: TreeChange[]): Promise<boolean> {
     if (this.replacing) await this.replacing;
     const id = this.id, standing = standingChanges(changes);
@@ -1174,14 +1179,13 @@ export class GameAnalysis<G extends GameTypes> {
    *  next analysis (takeFrom). A change's write carries the change alone (keepBranches). While the kept tree loads
    *  (heldTree), its nodes that are still to come too. Where the engine or the browser failed to read it (`failed`), that
    *  tree as it was then, then the nodes of `tree` that it lacks, as an import adds variations to the kept ones
-   *  (mergeBranches). Of these, one that the player promoted is the first of its parent's variations, as in the store. */
+   *  (mergeBranches), and then the promotions that the writes carried, in their order. */
   private nodesToKeep(tree: Record<string, BranchNode<G>>): KeptNode[] {
     const nodes = asKept(tree), held = this.heldTree;
     if (!held) return nodes;
     if (!held.failed) return [...nodes, ...held.nodes.filter(([k]) => !(k in tree))];
     const all = mergeBranches({ version: 2, nodes: held.nodes }, { version: 2, nodes }) ?? undefined;
-    const firsts = this.changesToKeep(this.promoted.map(first => ({ first }))); // a kept node's is the screen's alone
-    return branchNodes(treeAfter(all, firsts, this.board ? [] : this.mainNames) ?? null);
+    return branchNodes(treeAfter(all, this.promoted.map(first => ({ first })), this.board ? [] : this.mainNames) ?? null);
   }
 
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node

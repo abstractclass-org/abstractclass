@@ -205,18 +205,28 @@ test("the old board's engine failed at a kept line: the new review keeps it, and
 });
 
 const XY: KeptNode[] = [["a x", 0], ["a y", 1]];
+const inOrder = (nodes: KeptNode[]) => [...nodes].sort((a, b) => a[1] - b[1]).map(n => n[0]);
 
 test("a new move promoted on an old board whose engine failed is the first in the new review, as in the store", async () => {
   for (const traps of [{ oldTraps: ["a x"] }, { oldTraps: ["a x"], newTraps: ["a x"] }]) {
-    const { old, g } = await again([["a x", 0], ["a y", 1]], traps);
+    const { old, g } = await again(XY, traps);
     await old.addLine(["a", "n"]);
     await old.promote(["a", "n"]);
     await g.takeFrom(old);
-    const inOrder = (nodes: KeptNode[]) => [...nodes].sort((a, b) => a[1] - b[1]).map(n => n[0]);
     assert.deepEqual(inOrder(await stored()), ["a n", "a x", "a y"]);
     assert.deepEqual(inOrder(g["nodesToKeep"](g.branches)), ["a n", "a x", "a y"]);
     assert.ok(g.branches["a n"].order < g.branches["a y"].order);
   }
+});
+
+test("a kept move promoted after a new one stays before it, where the new review's engine fails", async () => {
+  const { old, g } = await again(XY, { newTraps: ["a x"] });
+  await old.addLine(["a", "n"]);
+  await old.promote(["a", "n"]);
+  await old.promote(["a", "y"]);
+  await g.takeFrom(old);
+  assert.deepEqual(inOrder(await stored()), ["a y", "a n", "a x"]);
+  assert.deepEqual(inOrder(g["nodesToKeep"](g.branches)), ["a y", "a n", "a x"]);
 });
 
 test("the browser gave the kept variations to the old board alone: the new review takes them from there", async () => {

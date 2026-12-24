@@ -187,17 +187,19 @@ one item for each turn, separated by spaces.
 ### One tab for each game's review
 
 - **The problem:** a review searches every position of its game. Two tabs on one game would each run the engine, with
-  their own workers, on the same positions in the same order. A search first looks for its result in the browser's
-  store, but the other tab would still be at work on that position. So the machine would do most of the work twice.
+  their own workers. Each stage of a review looks for its results in the browser's store as the stage starts, and not
+  again after that. So the second tab would also search every position that the first tab had not finished by then, and
+  the machine would do that work twice.
 - **The variations need no lock.** Two tabs keep each other's changes ([design 07](07-lines-and-variations.md), item 7).
   But a tab reads the variations once, when it opens, so two open reviews of one game could show different ones. With
-  the lock, one tab shows the review, and a tab that takes it over loads the page and so has every change.
+  the lock, one tab shows the review. A tab that takes it over loads the page again, and so has every change that the
+  browser kept.
 - **A tab holds the game's lock** (the Web Locks API, `navigator.locks`) while its review runs. Another tab for the same
   game starts no engine. It says "This game is open in another tab", with a **Review here** button. The button takes
   the lock (`steal`) and loads the page again. The tab that held the lock stops its engine at once, and says that the
   game is now open in another tab, with the same button. The browser frees the lock when its tab closes. Reviews of
-  different games in two tabs run as before: they share only the machine. The Analysis board takes no lock, because it
-  searches only the position on the screen and the moves evaluated.
+  different games in two tabs run as before: they share only the machine. The Analysis board takes no lock. It searches
+  only the position on the screen and the moves evaluated, so two tabs with the board would do little work twice.
 - **A game deleted while its review is open** (in the Review tab, in another tab): the review stores no more variations
   for it, so a later import of the same game does not bring them back.
 
