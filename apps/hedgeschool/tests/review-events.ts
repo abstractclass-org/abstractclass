@@ -1,7 +1,8 @@
-// The events that a jam site's Review tab and review send (Hedge School's design 17), for the specs that check them on
-// check:all's builds, which have a made-up PostHog key: cyanotype-events.spec.ts and mistak-events.spec.ts. The events
-// come from posthog.ts, which answers in PostHog's place: those that the route saw, with the beacons that a page sends
-// as it goes. A spec that reads them calls posthog.ts's lookLikeAVisitor at its top.
+// The events that a site's pages send (Hedge School's design 17), for the specs that check them on check:all's builds,
+// which have a made-up PostHog key: cyanotype-events.spec.ts and mistak-events.spec.ts (the Review tab's and the
+// review's), and support-open.spec.ts (Support Us's, on each site). The events come from posthog.ts, which answers in
+// PostHog's place: those that the route saw, with the beacons that a page sends as it goes. A spec that reads them
+// calls posthog.ts's lookLikeAVisitor at its top.
 import { expect, type BrowserContext, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, named, withBeacons, type Sent } from "./posthog.ts";
 
