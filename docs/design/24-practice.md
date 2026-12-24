@@ -566,8 +566,8 @@ How strong each setting plays against people is not measured yet.
   A board's link and an analysis file take it too (`readBoardLink` in `packages/analysis/src/boardLink.ts`,
   `readAnalysisFile` in `files.ts`), and so does the Analysis board's kept board (`keptKomiProblem` in `kept.ts`,
   in `chooseBoard` of `src/routes/analysis/+page.svelte`). Their words are the record's (`komiLimitProblem` in
-  `packages/record/src/record.ts`). The kept board's notice, with or without its new board, is `keptBoardNotice` in
-  `kept.ts`, on both sites. The Notation page's Komi row states the limit. The engine step checks the limit
+  `packages/record/src/record.ts`). Each of the three sites takes the kept board's notice from `openingNotice` in
+  `kept.ts`. The Notation page's Komi row states the limit. The engine step checks the limit
   against each practice module's GTP `komi` (`checkKomiCap` in `packages/engine/src/practice-check.ts`). Each site
   gives the step its limit (its `scripts/engine.mjs`). A game whose bot refuses a komi in words of its own, or whose
   rules name the first player by another word than `b`, gives the step these words too (`GameWords`). The analysis

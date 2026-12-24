@@ -53,13 +53,11 @@ if (!isMainThread) {
 } else {
   const { nodeEngine, nodePracticeBot } = await import("@abstractclass/engine/node-engine.mjs");
   const { gtpText } = await import("@abstractclass/engine/gtp.ts");
-  const { edgeName } = await import("../src/lib/engine/notation.ts");
   const { toAnalysis: analysisOf } = await import("@abstractclass/analysis/reply.ts");
   const { analysisKey } = await import("@abstractclass/analysis/cache.ts");
   const { writeRecord } = await import("../src/lib/game/record.ts");
-  const { enclosure, otherCandidate, secondChoice } = await import("../src/lib/review/enclosure.ts");
+  const { enclosure, reviewDataOf } = await import("../src/lib/review/enclosure.ts");
   const toAnalysis = reply => analysisOf(enclosure, reply);
-  const { parseEdge } = await import("../src/lib/engine/notation.ts");
   const first = process.argv[2], threads = first && !first.startsWith("--") ? Number(first)
     : Math.max(1, Math.min(12, availableParallelism() - 2));
   const { manifest, module, call } = await nodeEngine(root);
@@ -103,20 +101,14 @@ if (!isMainThread) {
   const over = positions.at(-1).outcome !== null;
   const main = await analyze(positions.slice(0, over ? -1 : undefined).map((_, i) => moves.slice(0, i)));
   const analysisAt = i => { const r = main.get(moves.slice(0, i).join(" ")); return r && toAnalysis(r); };
-  // The positions that confirm a Great (GameAnalysis.data): after the second choice, and after the turn's other
-  // candidate.
   const player = i => (positions[i].mover === "b" ? 0 : 1);
-  const turnAt = i => {
-    if (i > 0 && player(i - 1) === player(i)) return undefined;
-    const e = parseEdge(moves[i]);
-    return i + 1 < moves.length && player(i + 1) === player(i) ? [e, parseEdge(moves[i + 1])] : [e];
-  };
-  const extra = new Set();
-  for (let i = 0; i < moves.length; i++) {
-    const a = analysisAt(i), second = i + 1 < moves.length ? secondChoice(a) : undefined, t = turnAt(i);
-    const other = t && i + t.length < moves.length ? otherCandidate(a, t) : undefined;
-    for (const c of [second, other]) if (c) extra.add([...moves.slice(0, i), edgeName(c.edge)].join(" "));
-  }
+  // The positions that confirm a Great: those that the review asks for (reviewDataOf), in the game's order.
+  const asked = moves.map(() => []);
+  reviewDataOf(enclosure, { players: { blue: "", red: "" }, positions: positions.map(enclosure.position),
+                            played: moves.map((m, i) => enclosure.played(m, positions[i], positions[i + 1])),
+                            own: positions.map((_, i) => analysisAt(i)) },
+               (i, name) => { asked[i].push([...moves.slice(0, i), name].join(" ")); return undefined; });
+  const extra = new Set(asked.flat());
   for (const k of main.keys()) extra.delete(k);
   const confirms = await analyze([...extra].map(k => k.split(" ")));
 
