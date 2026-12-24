@@ -32,8 +32,10 @@ const GOOD = 0.52, BAD = 0.6; // Blue's win chance after a try that loses 0.02, 
 const analysis = (blueWin: number, visits = DEPTH, line = ["x", "y"]): Analysis<string> =>
   ({ blueWin, visits, candidates: [{ edge: line[0], visits, blueWin, line }] });
 /** The engine's first choice d wins `blueWin` for Blue, and its second choice z 0.2 less. */
-const onlyGood = (blueWin: number): Analysis<string> => ({ ...analysis(blueWin, DEPTH, ["d", "e"]), candidates:
-  [["d", blueWin], ["z", blueWin - 0.2]].map(([edge, w]) => ({ edge, visits: DEPTH / 2, blueWin: w, line: [edge] })) as Analysis<string>["candidates"] });
+const onlyGood = (blueWin: number): Analysis<string> => {
+  const choice = (edge: string, w: number) => ({ edge, visits: DEPTH / 2, blueWin: w, line: [edge] });
+  return { ...analysis(blueWin), candidates: [choice("d", blueWin), choice("z", blueWin - 0.2)] };
+};
 const win = (visits: number, blueWin: number) => ({ rootInfo: { ...reply(visits).rootInfo, winrate: blueWin } });
 
 /** The rules of the game: a line that ends with "end" ends the game, with Red ahead. `traps`: the lines at which the

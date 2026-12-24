@@ -13,10 +13,9 @@ let models = 0;
  *  once the page stops the search, `maxMs` its time limit. A task runs when an engine is free, the most urgent first,
  *  then first come first served, as the pool runs them (pool.ts). A more urgent task that finds no free engine stops the
  *  least urgent running search in slices, whose task runs again later (giveWay). `waiting`: the tasks that wait for an
- *  engine. `halt`
- *  drops the waiting tasks and stops the running searches in slices, as the pool does. `cancel` drops the waiting tasks
- *  of the tags that it takes, and lets the running ones end, as the pool does. `cpu`: the tags of the tasks that asked
- *  for a CPU worker alone. */
+ *  engine. `halt` drops the waiting tasks and stops the running searches in slices, as the pool does. `cancel` drops the
+ *  waiting tasks of the tags that it takes, and lets the running ones end, as the pool does. `cpu`: the tags of the tasks
+ *  that asked for a CPU worker alone. */
 export function fakePool(engines = Infinity) {
   const cpu: string[] = [];
   const searches: { partial(visits: number, more?: Partial<AnalysisReply>, ms?: number): void;

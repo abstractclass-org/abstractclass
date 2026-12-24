@@ -1553,8 +1553,9 @@ export class GameAnalysis<G extends GameTypes> {
    *  (null): the moment is solved, its solution shows, or the mode is closed (learn.ts, momentOpen). While a moment is
    *  open, the other searches of the position on screen stay off, the focus and the threat with its size, so that the
    *  workers are free for the tries. They start again at its end. The review's own searches go on: the stages, the
-   *  Greats' confirmations and the maps. A confirmation now gives way to a try that finds no free worker, one that runs
-   *  already too, and runs again after it (searchOnce). A try with no verdict yet ends with its moment. */
+   *  Greats' confirmations and the maps. A confirmation gives way to a try or a map that finds no free worker, also one
+   *  that ran before the moment opened, and runs again after it (searchOnce). A try with no verdict yet ends with its
+   *  moment. */
   openMoment(moment: Moment<G> | null) {
     if (moment === this.moment) return;
     this.dropTry();
@@ -2241,10 +2242,10 @@ export class GameAnalysis<G extends GameTypes> {
    *  search's time limit, and `ontime` runs when it stops there. `early` shows the result at that many visits too
    *  (slices of that size, which do not stop), so that a deep label search shows a label from 256 visits on. `givesWay`
    *  searches in short slices too, shows its results as `early` says, and lets the pool stop it only once a moment of
-   *  learning from mistakes is open (greatStops). `onrun`
-   *  runs each time that an engine starts the search, with the search's stop. `record` gets each result that the batch
-   *  shows, and whether the search ended with it (its visits, or its time limit). `clock` runs once each result is in the
-   *  batch, with the milliseconds that the search has run in its worker, and whether it ended by itself. */
+   *  learning from mistakes is open (greatStops). `onrun` runs each time that an engine starts the search, with the
+   *  search's stop. `record` gets each result that the batch shows, and whether the search ended with it (its visits, or
+   *  its time limit). `clock` runs once each result is in the batch, with the milliseconds that the search has run in its
+   *  worker, and whether it ended by itself. */
   private async search(path: string[], visits: number, priority: number, tag: string, options: {
     sliced?: boolean; wanted?: () => boolean; seconds?: number | null; ontime?: () => void; early?: number;
     onrun?: (stop: () => void) => void; record?: (a: Analysis<G["move"]>, done: boolean) => void;

@@ -423,9 +423,11 @@ turn's label.
   - **It gives way only while a moment is open.** A confirmation that stops starts again from no visits, as a try's
     search does. In a normal review, the position on screen would stop it at each step of the player through the game,
     and it could never end. So nothing stops it there, and the position on screen waits for it.
-  - **Each try stops it once at most.** It goes on while the player thinks, and it runs again after the try. The last
-    ones end after the mode at the latest, and the review's progress bar then reaches its end. One that still runs as
-    a moment ends can stop once more, for the position on screen.
+  - **Each try stops it once at most,** and so does each map, or evaluation of the weak walls, that the page asks for
+    meanwhile. The confirmation goes on while the player thinks, and it runs again after the try. The last ones end
+    after the mode at the latest, and the review's progress bar then reaches its end. The Export menu and the game's
+    mark as reviewed wait for that end too. One that still runs as a moment ends can stop once more, for the position
+    on screen.
   - **Its result does not change.** A search in slices gives the same result as one search (design 09). A Great reads
     only a confirmation that has its full depth.
 - **The area maps** come from the stored results, or else from short searches. The first hint can need one. The map
