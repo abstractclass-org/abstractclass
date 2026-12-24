@@ -1047,11 +1047,11 @@
      "report": 4,
      "row": "Mistakes solved",
      "description": "The times that a player opened learning from mistakes and tried a turn or more (learn_end), by the mistakes to find, the mistakes solved and the solutions shown. Few solved or shown out of many says that players stop early or skip.",
-     "id": null,
-     "short_id": null,
-     "url": null,
+     "id": 15914144,
+     "short_id": "u50WJRdd",
+     "url": "https://us.posthog.com/project/721449/insights/u50WJRdd",
      "tile": {
-      "id": null,
+      "id": 18146265,
       "layout_sm": {
        "x": 0,
        "y": 69,
@@ -1106,6 +1106,7 @@
        ],
        "trendsFilter": {
         "aggregationAxisFormat": "numeric",
+        "annotationsStyle": "markers",
         "display": "ActionsTable",
         "excludeBoxPlotOutliers": true,
         "hideWeekends": false,
@@ -1134,11 +1135,11 @@
      "report": 4,
      "row": "Tries and waits",
      "description": "The times that a player opened learning from mistakes and tried a turn or more (learn_end), by the tries with a verdict, the hints and the average seconds that a verdict took. Many tries say that the margin for a good turn may be too strict, and 0 tries that no verdict came: the player left in the first wait, or the engine was off.",
-     "id": null,
-     "short_id": null,
-     "url": null,
+     "id": 15914145,
+     "short_id": "usiUUDqC",
+     "url": "https://us.posthog.com/project/721449/insights/usiUUDqC",
      "tile": {
-      "id": null,
+      "id": 18146266,
       "layout_sm": {
        "x": 6,
        "y": 69,
@@ -1193,6 +1194,7 @@
        ],
        "trendsFilter": {
         "aggregationAxisFormat": "numeric",
+        "annotationsStyle": "markers",
         "display": "ActionsTable",
         "excludeBoxPlotOutliers": true,
         "hideWeekends": false,
