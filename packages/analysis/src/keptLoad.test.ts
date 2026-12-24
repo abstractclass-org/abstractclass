@@ -445,6 +445,41 @@ test("variations that the browser still does not read at a change: it writes not
   assert.deepEqual(marks(await variations()), [...marks(LINES), "a m", "a n", "a o"].sort());
 });
 
+/** Whether the page holds the room of its line for changes that the browser does not keep, and whether the line shows. */
+const line = (game: { openedUnread: boolean; changesUnkept: boolean }) => [game.openedUnread, game.changesUnkept];
+
+test("the line of the changes that the browser does not keep: from the first one until a later one writes them all", async () => {
+  const game = await openUnread(), left = failReads(4);
+  assert.deepEqual(line(game), [true, false]); // nothing is lost yet
+  await game.addLine(["a", "n"]);
+  assert.deepEqual(line(game), [true, true]);
+  await game.addLine(["a", "m"]);
+  assert.deepEqual([left(), line(game)], [0, [true, true]]);
+  await game.addLine(["a", "o"]);
+  assert.deepEqual(line(game), [true, false]);
+  assert.deepEqual(marks(await variations()), [...marks(LINES), "a m", "a n", "a o"].sort());
+  assert.deepEqual(line(await openReview()), [false, false]);
+});
+
+test("a first change that reads the kept variations again: the line never shows", async () => {
+  const game = await openUnread();
+  await game.addLine(["a", "n"]);
+  assert.deepEqual(line(game), [true, false]);
+});
+
+test("a board with no question to ask (Openings): the page's own lines show no line, and the player's move does", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const game = await boardUnread(), left = failReads(6);
+  await game.playLine(["e", "f"], false);
+  await game.setMain(["e", "f"], false);
+  assert.deepEqual([left(), line(game)], [2, [true, false]]);
+  await game.playLine(["g"]);
+  assert.deepEqual([left(), line(game)], [0, [true, true]]);
+  await game.playLine(["h"], false); // the page's change writes the player's too
+  assert.deepEqual(line(game), [true, false]);
+  assert.deepEqual(keysOf((await stored())!.nodes), [...KEPT, "e", "e f", "g", "h"].sort());
+});
+
 test("a write that fails at a change does not count as a deleted game: the next change keeps both", async () => {
   await dbPut(STORES.games, "g", {});
   await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });

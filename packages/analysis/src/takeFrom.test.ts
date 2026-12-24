@@ -232,12 +232,15 @@ test("the browser gave the kept variations to the new review alone: it writes th
     await change();
   }
   assert.deepEqual(await stored(), XY); // no change reached the store
+  assert.deepEqual([old.openedUnread, old.changesUnkept, g.openedUnread, g.changesUnkept], [true, true, false, false]);
   const writes = db.puts(STORES.branches).length;
   await g.takeFrom(old);
+  assert.deepEqual([g.openedUnread, g.changesUnkept], [true, true]); // the page's line stays until the write
   assert.deepEqual([shown(g), g.readFailure], [["a k", "a n", "a x", "a y"], null]);
   await written(g);
   assert.deepEqual((await stored()).sort((a, b) => a[1] - b[1]), [...XY, ["a k", 2], ["a n", 3]]);
   assert.equal(db.puts(STORES.branches).length, writes + 1);
+  assert.equal(g.changesUnkept, false);
   await g.addLine(["a", "m"]);
   assert.deepEqual((await stored()).at(-1), ["a m", 4]);
 });

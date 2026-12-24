@@ -12,36 +12,15 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { STORED, loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { storedBoard } from "./keep-board.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { square } from "./mistak-practice.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile } from "./review-file.ts";
+import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
 interface Site {
   site: string;
   open(page: Page, context: BrowserContext): Promise<string>; // opens the review snapshot: why the case cannot run, or ""
-  play: ((page: Page) => Promise<void>)[]; // two moves from the start, neither of them the game's
+  play: Play[]; // two moves from the start, neither of them the game's
 }
-
-/** A placement on Cyanotype's board: a click on the mover's first blueprint, then on the `nth` anchor that a click
- *  reaches (an anchor can be under the hands, or outside the board's view). */
-const place = (nth: number) => async (page: Page) => {
-  const cell = (await page.locator("svg.hand.takes > svg:nth-of-type(1) g.cell").first().boundingBox())!;
-  await page.mouse.click(cell.x + cell.width / 2, cell.y + cell.height / 2);
-  const dots = page.locator("g.input circle.dot");
-  await expect(dots.first()).toBeVisible();
-  const reached = await dots.evaluateAll(els => els.flatMap((el, i) => {
-    const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    let svg = (el as SVGElement).ownerSVGElement; // the board's own drawing
-    while (svg?.ownerSVGElement) svg = svg.ownerSVGElement;
-    return at && svg?.contains(at) ? [i] : [];
-  }));
-  expect(reached.length, "the anchors that a click reaches").toBeGreaterThan(nth);
-  const dot = (await dots.nth(reached[nth]).boundingBox())!;
-  await page.mouse.click(dot.x + dot.width / 2, dot.y + dot.height / 2);
-};
-const edge = (a: string, b: string) => async (page: Page) => {
-  for (const name of [a, b]) await page.getByRole("button", { name, exact: true }).click();
-};
 
 const SITES: Site[] = [
   {
@@ -51,7 +30,7 @@ const SITES: Site[] = [
                            { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
       return "";
     },
-    play: [edge("D10", "G9"), edge("D10", "F12")],
+    play: PLAYS.hedgeschool,
   },
   {
     site: "Cyanotype",
@@ -62,7 +41,7 @@ const SITES: Site[] = [
       await loadStoredFile(page, earlierReview(STORED));
       return "";
     },
-    play: [place(0), place(1)],
+    play: PLAYS.cyanotype,
   },
   {
     site: "Mistak",
@@ -72,7 +51,7 @@ const SITES: Site[] = [
       await openMistakReview(page, earlierReview(MISTAK_REVIEW));
       return "";
     },
-    play: [page => square(page, "c3").click(), page => square(page, "b2").click()],
+    play: PLAYS.mistak,
   },
 ];
 
@@ -103,10 +82,6 @@ const holdNewWorkers = (page: Page) => page.evaluate(() => {
 const waiting = (page: Page) => page.evaluate(() => (window as unknown as { hold: Hold }).hold.waiting);
 const release = (page: Page) => page.evaluate(() => (window as unknown as { hold: Hold }).hold.release());
 
-/** The paths of the move list's moves, the variations' too. */
-const paths = (page: Page) =>
-  page.locator("[data-path]").evaluateAll(moves => [...new Set(moves.map(m => (m as HTMLElement).dataset.path!))]);
-
 for (const { site, open, play } of SITES) {
   test(`${site}: a move made on the old board while the review starts again is in the new review and in the store`, async ({ page, context }) => {
     test.setTimeout(240_000);
@@ -116,21 +91,12 @@ for (const { site, open, play } of SITES) {
     const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
     const stored = async () => ((await storedBoard(page, id))?.nodes ?? []).map(n => n[0]);
     const before = await stored();
-    /** Plays the site's move `n` from the start, and answers its path once the move list has it. */
-    const playFromStart = async (n: number) => {
-      await page.keyboard.press("Home");
-      const had = new Set(await paths(page));
-      const added = async () => (await paths(page)).filter(p => !had.has(p));
-      await play[n](page);
-      await expect.poll(async () => (await added()).length, { message: "the move is in the move list" }).toBe(1);
-      return (await added())[0];
-    };
 
     await holdNewWorkers(page);
     await page.getByRole("button", { name: "Review again" }).click();
     await expect.poll(() => waiting(page), { message: "the new analysis waits for the rules", timeout: 60_000 })
       .toBeGreaterThan(0);
-    const first = await playFromStart(0);
+    const first = await playFromStart(page, play[0]);
     await expect.poll(stored, { message: "the old board keeps its move" })
       .toEqual(expect.arrayContaining([...before, first]));
 
@@ -138,7 +104,7 @@ for (const { site, open, play } of SITES) {
     // The new review is on screen: the line under its progress says why the game is reviewed again
     await expect(page.getByText(/, so the engine reviews the game again\.$/).first()).toBeVisible({ timeout: 120_000 });
     expect(await paths(page)).toContain(first);
-    const second = await playFromStart(1);
+    const second = await playFromStart(page, play[1]);
     await expect.poll(stored, { message: "the new review keeps both moves" })
       .toEqual(expect.arrayContaining([...before, first, second]));
   });

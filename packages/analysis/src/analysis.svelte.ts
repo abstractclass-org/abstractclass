@@ -264,6 +264,12 @@ export class GameAnalysis<G extends GameTypes> {
   // The browser failed to read the kept tree (readKept), so the screen lacks it: a change reads it again before it
   // writes
   private unread = $state(false);
+  /** The browser had not given the kept tree when the page showed. The page then holds the room of its line for
+   *  changesUnkept, so that nothing moves when that line comes or goes (@abstractclass/review/UnreadLine.svelte). */
+  openedUnread = $state(false);
+  /** The browser does not keep a change of the player's: at that change it still failed to read the kept tree. So the
+   *  change is on this tab's screen alone, until a later change reads the tree and writes them all (keepBranches). */
+  changesUnkept = $state(false);
   private readonly replace: AnalysisOptions["replace"];
   // That read (readAgain), or the question of which board stays (replaceKept): one for the changes that come meanwhile
   private reading: Promise<boolean> | null = null;
@@ -310,7 +316,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.fixedMain = !!options.fixedMain;
     this.startPosition = startPosition;
     this.komi = options.komi || 0;
-    this.unread = !!options.unread;
+    this.unread = this.openedUnread = !!options.unread;
     this.replace = options.replace;
     this.analysis = Array(moves.length + 1).fill(undefined);
   }
@@ -456,6 +462,7 @@ export class GameAnalysis<G extends GameTypes> {
       const orders = await ordersOf(this.game, played, positions, (at, turn) => this.endOf(this.moves.slice(0, at), turn));
       // Before rulesReady: a change from then on finds the kept lines held (addNodes), or not read (readAgain)
       if (read) ({ kept, unread: this.unread } = await read);
+      this.openedUnread = this.unread;
       this.played = played;
       this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -823,6 +830,7 @@ export class GameAnalysis<G extends GameTypes> {
   async takeFrom(old: GameAnalysis<G>) {
     while (old.changes.size) await Promise.allSettled(old.changes);
     if (!this.rulesReady) return; // the page shows why, and the store has the variations
+    this.openedUnread = old.openedUnread; // the room of the line stays as the page has it
     if (this.unread && !old.unread) { // the browser gave the kept tree to the old board alone: this one takes it from there
       this.unread = false;
       this.heldTree = old.heldTree && { ...old.heldTree };
@@ -859,7 +867,9 @@ export class GameAnalysis<G extends GameTypes> {
     if (!old.unread) return;
     // The old board's own moves. A deletion there took none of the kept ones, which the player did not see
     const own = asKept(old.branches).sort((a, b) => a[1] - b[1]);
-    if (own.length) void this.keepBranches({ add: own, judged: own.filter(n => n[2]).map(n => n[0]) }); // no wait: the page shows this one first
+    if (!own.length) return;
+    this.changesUnkept = old.changesUnkept; // the line stays until the write
+    void this.keepBranches({ add: own, judged: own.filter(n => n[2]).map(n => n[0]) }); // no wait: the page shows this one first
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
@@ -1058,14 +1068,19 @@ export class GameAnalysis<G extends GameTypes> {
    *  line that another tab deleted does not come back. This tab shows the other's changes at its next load. Nothing is
    *  kept for a game deleted meanwhile (in the Review tab, in another tab), which the same transaction reads: its
    *  variations would come back with a later import of the game. Nothing is written while the browser fails to read the
-   *  kept tree: the change stays on the screen, and the next one takes it along (unkept). */
-  private keepBranches(change: TreeChange): Promise<void> {
+   *  kept tree: the change stays on the screen, and the next one takes it along (unkept). Where the change is the
+   *  player's `own`, the page then says so (changesUnkept). */
+  private keepBranches(change: TreeChange, own = true): Promise<void> {
     this.unkept.push(change);
     return this.changing(async () => {
-      if (this.unread && !(await this.once(() => this.readAgain()))) return;
+      if (this.unread && !(await this.once(() => this.readAgain()))) {
+        if (own) this.changesUnkept = true;
+        return;
+      }
       // Of the changes that waited for one read, the first call writes them all
       if (this.unkept.length) this.writing = this.write(this.changesToKeep(this.unkept.splice(0)));
       await this.writing;
+      this.changesUnkept = false;
     });
   }
 
@@ -1245,22 +1260,23 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Board: plays a line from the start. A line that goes on from the main line's end makes it longer, as on Lichess's
    *  board, but where the page sets the main line (AnalysisOptions `fixedMain`). Another new line is a variation. Answers
-   *  as addLine does. A line that the tree has is no change. */
-  async playLine(path: string[]): Promise<boolean> {
+   *  as addLine does. A line that the tree has is no change. `own`: the player played it, and not the page (the lines of
+   *  Hedge School's opening book). */
+  async playLine(path: string[], own = true): Promise<boolean> {
     if (this.known(path)) return true;
     const n = this.mainNames.length;
     const longer = !this.fixedMain && path.length > n && mainIndex(path.slice(0, n), this.mainNames) === n;
     if (!(await this.addLine(path, false))) return false;
     if (longer) this.reindex(this.treeNodes(), this.mainNames); // the main end's only child: its new line
-    await this.keepBranches({ add: this.lineNodes(path), ...(longer ? { main: [...this.mainNames] } : {}) });
+    await this.keepBranches({ add: this.lineNodes(path), ...(longer ? { main: [...this.mainNames] } : {}) }, own);
     return this.known(path);
   }
 
   /** Board: Lichess's "Make main line": the line through `path` becomes the main line, and the main line from where they
-   *  part becomes a variation, the first there. */
-  async setMain(path: string[]) {
+   *  part becomes a variation, the first there. `own`: as playLine's. */
+  async setMain(path: string[], own = true) {
     this.reindex(this.treeNodes(), path);
-    await this.keepBranches({ main: [...this.mainNames] });
+    await this.keepBranches({ main: [...this.mainNames] }, own);
   }
 
   /** Board: every node of the tree by path key, the main line's moves as nodes too, each before its siblings. */

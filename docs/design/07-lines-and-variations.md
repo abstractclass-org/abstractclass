@@ -155,6 +155,21 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      the player's new moves after them, as after a failure of the engine. A deletion in that visit takes none of the
      kept variations away, because the player did not see them all. While the read still fails, the change stays on the
      screen alone, and the next change tries again.
+   - **A line over the review says so,** on the three sites (`UnreadLine.svelte` in `@abstractclass/review`): "The
+     browser did not read your variations of this game, so it does not keep your new ones. It still keeps the earlier
+     ones. Load the page again to see them."
+     - It shows from the player's first change that the browser does not keep (`GameAnalysis.changesUnkept`), and not
+       from the opening. Each change reads the variations again first, and that read can succeed. So at the opening the
+       line would not be true yet, and nothing is lost. It goes when a later change reads them and writes every change.
+     - Its room is there from the opening, wherever the browser did not give the variations (`openedUnread`), with the
+       text invisible. So nothing moves when the line comes or goes. The cost is an empty space over the review in that
+       rare case.
+     - It is a status and no error, because the review works.
+     - A game that this tab alone holds shows the line on that game instead (`LinesOver.svelte`). A new load of the page
+       would lose the game. When the browser keeps the game and refused only a change of it, both lines are true. Then
+       both show, with the refused change first.
+     - The Analysis board has no such line, because it asks "Replace your analysis?" ([design 21](21-analysis.md),
+       item 6). The Openings page has the line with words of its own (the same item).
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped

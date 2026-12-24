@@ -57,7 +57,7 @@
   import { EARLY_ACCESS, SITE_VERSION } from "#lib/edition.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
-  import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
+  import LinesOver from "@abstractclass/review/LinesOver.svelte";
   import { gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
   import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
@@ -417,13 +417,7 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-error">{unreadLine(game, "game")}</p>
 {:else if R}
-  <!-- The review's lines over it, in this order: the game that this tab alone holds, then the network put back -->
-  {#if tabOnly || lines.back}
-    <div class="{MESSAGE} mb-0 flex flex-col gap-2">
-      {#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
-      {#if lines.back}<p class="text-error" role="alert">{lines.back}</p>{/if}
-    </div>
-  {/if}
+  <LinesOver {tabOnly} {game} back={lines.back} class="{MESSAGE} mb-0" />
   <ReviewView view={enclosureView} {R} progress={bar.progress} {deeperPositions} {again} snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }} {siteLink}
               game={game ?? undefined}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}

@@ -153,7 +153,11 @@ engine does by itself.
      place of the kept one. "Keep mine" loads the page again, which opens the kept board. A link, a record or a file
      asks first, as it does over a kept board with moves, and "Keep mine" loads the page again there too.
      The Openings page has one start and no komi, so its two boards always join, and it asks nothing. It never
-     writes its whole board when it opens, because another tab can have changed the kept one.
+     writes its whole board when it opens, because another tab can have changed the kept one. When a change of the
+     player's is on the screen alone, a line over the board says so, as in a review (design 07, item 7): "The browser
+     did not read your lines on Openings, so it does not keep your new ones. It still keeps the earlier ones. Load the
+     page again to see them." The lines that the page adds from the book do not bring it, because the book gives them
+     again at each visit.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
      The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in

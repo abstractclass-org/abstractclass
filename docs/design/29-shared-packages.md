@@ -610,7 +610,10 @@ edit in the same commit), so their changes still apply.
   component's properties, its drawing of the board (one SVG, `squareSvg`, or several, `joinedSvg`), and its words in
   the caption and the file's name (`CaptionWords`), or its own caption and the file's words (`FileWords`: Mistak, whose
   caption counts moves and not turns). `src/gif.ts`: the GIF's encoder. `src/ReplaceAnalysis.svelte`: the Analysis
-  board's question before a line brought replaces the analysis kept in the browser. `src/GameList.svelte`:
+  board's question before a line brought replaces the analysis kept in the browser. `src/LinesOver.svelte`: the lines
+  over each site's review, in one order: a game that this tab alone holds (`TabOnlyLine.svelte`), changes that the
+  browser does not keep (`UnreadLine.svelte`, which Openings shows too), and the network put back.
+  `src/GameList.svelte`:
   the Review tab's list of the player's games, with each game's Export and Delete and the line on what the browser
   keeps, with each site's rows (Hedge School's and Cyanotype's `src/lib/review/ReviewHome.svelte`), and the
   question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's Export is the menu's light

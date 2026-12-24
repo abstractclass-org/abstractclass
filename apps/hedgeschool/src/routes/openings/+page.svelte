@@ -19,6 +19,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { replaceState } from "$app/navigation";
+  import UnreadLine from "@abstractclass/review/UnreadLine.svelte";
   import ReviewView, { reviewSkeleton, type MoveFold } from "@abstractclass/review/ReviewView.svelte";
   import { enclosureView } from "#lib/review/enclosureView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
@@ -171,7 +172,7 @@
       if (!line?.length || !g.rulesReady) return;
       main = line;
       if (line.length === g.mainNames.length && line.every((e, k) => e === g.mainNames[k])) return;
-      if (await g.playLine(line)) await g.setMain(line);
+      if (await g.playLine(line, false)) await g.setMain(line, false);
     })().finally(() => (mainSetting = null)));
   }
   // A book that loads again after "Try again": the main line once it can
@@ -190,7 +191,7 @@
     const g = game;
     if (!g) return;
     const lines = await Promise.all(moves.filter(m => !known([...p, m.move])).map(m => bookLine(b, q, m).catch(() => null)));
-    for (const line of lines) if (line && known(p)) await g.playLine([...p, ...line]).catch(() => {});
+    for (const line of lines) if (line && known(p)) await g.playLine([...p, ...line], false).catch(() => {});
   }
   const fold: MoveFold = {
     at(p, next) {
@@ -361,6 +362,7 @@
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}
+  {#if g.openedUnread}<UnreadLine shows={g.changesUnkept} lines class="{MESSAGE} mb-0" />{/if}
   <!-- The engine header's note says why the position's search waits, only while the engine's switch is on: with the
        switch off, the header says what it says on the Analysis board. -->
   <ReviewView bind:this={view} view={openingsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
