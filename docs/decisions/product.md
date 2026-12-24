@@ -16084,7 +16084,7 @@ abscls-63xft. The browser keeps a page's audio context suspended until the visit
   and that step plays one sound, its own, on each site.
 - **Now `playMove` waits for the resume as it waits for the file,** before its check that no later call came. A resume
   that the browser does not permit has a promise that waits. The next permitted one settles every promise, and it comes
-  with a later call, so only that call's sound plays. The sources of Chromium, Firefox and WebKit do so. Only Chromium
-  was run.
+  with a later call, so only that call's sound plays. The Web Audio specification has this rule (`resume()`), and so
+  has the code of Chromium (`audio_context.cc`), Firefox and WebKit (`AudioContext.cpp`). Only Chromium was run.
 - **The "Move sounds" switch, when it goes off, now drops a sound that waits** (`dropWaiting`), which the entry before
   this one left as it was.
