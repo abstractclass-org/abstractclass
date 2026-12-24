@@ -128,10 +128,8 @@ export async function startChecked(rules: Rules, start: string): Promise<StartCh
 }
 
 /** What is wrong with a set-up start by the engine's rules, or null: the engine reads it, and a game can reach it.
- *  `what` names the start in the problem's words: "it" for a position alone, "its start" for a link's or a file's. */
-export const startProblem = (rules: Rules, start: string, what: Unreached = "it"): Promise<string | null> =>
-  shared.startProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
-/** startProblem by the engine's own answer only: any other failure of the engine throws (@abstractclass/engine's
+ *  `what` names the start in the problem's words: "it" for a position alone, "its start" for a link's or a file's. Only
+ *  the engine's own answer refuses a start: any other failure of the engine throws (@abstractclass/engine's
  *  startCheck.ts, answeredStartProblem). */
 export const answeredStartProblem = (rules: Rules, start: string, what: Unreached): Promise<string | null> =>
   shared.answeredStartProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);

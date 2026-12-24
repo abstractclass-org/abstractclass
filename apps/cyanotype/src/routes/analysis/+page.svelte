@@ -46,7 +46,7 @@
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
-  import { reportCheck } from "@abstractclass/site/checkReport.ts";
+  import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -231,6 +231,7 @@
       const opening = chooseBoard(kept, addressed);
       let board: KeptBoard | null = null, brought: Brought | undefined, keptAt: string[] = [];
       let why: unknown = null; // why what was brought cannot open: an EngineFailed has sent its own report
+      let keptFailure: unknown = null; // the engine's failure in the check of the kept board's start
       // The analysis starts from the board's start, so the engine's rules check a board brought first, once they work:
       // a record's moves from its start, or a start alone. Only a board that they accept replaces the board kept here.
       const g = await session.start(async pool => {
@@ -238,10 +239,11 @@
         // A kept board whose start no game reaches (kept before protocol 0.8.0's check) does not open, as a kept board
         // beyond the komi's limit does not (keptBoard): a new board opens, and replaces it in the store at its first
         // change. An engine that fails in the check says nothing of the start (answeredStartProblem): the board opens,
-        // as before the check.
+        // as before the check, and the failure goes in the opening's report (boardOpens).
         let kept = chosen.kept;
         const keptProblem = kept?.start
-          ? await answeredStartProblem(rules, kept.start, "its start").catch(() => null) : null;
+          ? await answeredStartProblem(rules, kept.start, "its start").catch(e => { keptFailure = e; return null; })
+          : null;
         if (keptProblem) {
           keptGone = keptProblem;
           kept = null;
@@ -277,7 +279,7 @@
       }, async (g, pool) => {
         await g.start();
         if (board) await g.loadBoard(board);
-        if (!(why instanceof EngineFailed)) reportCheck(g.openFailure, engineError); // one report for one failure
+        boardOpens(g, keptFailure, why instanceof EngineFailed, engineError); // one report for one failure
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
         // A brought board is now this browser's, unless the browser refuses it: a new load would lose it then

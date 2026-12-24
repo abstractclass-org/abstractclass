@@ -8,7 +8,7 @@
 // Playwright's route nor its events see (Chromium's CDP does not report it either). keepBeacons keeps those in the
 // page, and withBeacons adds them.
 import { gunzipSync } from "node:zlib";
-import { test, type BrowserContext, type Page } from "./page-log.ts";
+import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 /** PostHog's hosts, which a page must not send to: the route answers them too, so that a test sees such a request
@@ -145,4 +145,16 @@ export async function withBeacons(page: Page, sent: Sent[]): Promise<Sent[]> {
   const kept = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key) ?? "[]"), BEACONS) as
     { url: string; body: string }[];
   return inCaptureOrder(sent, kept.map(b => ({ url: b.url, body: Buffer.from(b.body, "base64") })));
+}
+
+/** The Analysis board on screen opened after a trap of its engine (keep-board.ts, failFirstDescribe), and sent one
+ *  `load` error report, with the engine's own words. The page counts its open (`analysis_open`) after the opening's
+ *  report, so a second report has gone too once that event has. */
+export async function expectOneBoardReport(page: Page, sent: Sent[]) {
+  await expect.poll(async () => named(await withBeacons(page, sent), "analysis_open").length, { timeout: 60_000 })
+    .toBe(1);
+  const words = (await withBeacons(page, sent))
+    .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
+    .map(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
+  expect(words).toEqual([expect.arrayContaining(["RuntimeError: unreachable"])]);
 }

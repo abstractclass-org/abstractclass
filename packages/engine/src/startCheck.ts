@@ -19,14 +19,6 @@ export async function startChecked<D>(describe: () => Promise<D>, refusal: (e: u
   }
 }
 
-/** What is wrong with the start that `describe` asks about, or null: the engine reads it, and a game can reach it.
- *  `what` names the start in the problem's words (Unreached). */
-export async function startProblem(describe: () => Promise<{ check?: PositionCheck | null }>,
-                                   refusal: (e: unknown) => string, what: Unreached): Promise<string | null> {
-  const { refused, reply } = await startChecked(describe, refusal);
-  return refused ?? unreached(reply.check, what);
-}
-
 /** Why the engine failed in a check, as the sites' lines for a failure tell it (@abstractclass/site's engineLines.ts):
  *  - "unstarted": it did not start. Its files, its module or its worker did not load.
  *  - "error": it failed at a task after its start, such as a check that a trap of its module ended. */
@@ -56,10 +48,11 @@ export async function answered<T>(check: () => Promise<T>, refusal: (e: EngineEr
   }
 }
 
-/** startProblem by the engine's own answer only (answered): its check, or its refusal of a start that it cannot read,
- *  which `refusal` gives in the site's words. Any other failure throws an EngineFailed. Each site's Analysis board checks
- *  a link's, a file's and the kept board's start with it: a failure of the engine must not take the player's own board
- *  away. A position alone takes it too. */
+/** What is wrong with the start that `describe` asks about, or null: the engine reads it, and a game can reach it.
+ *  `what` names the start in the problem's words (Unreached). It goes by the engine's own answer only (answered): its
+ *  check, or its refusal of a start that it cannot read, which `refusal` gives in the site's words. Any other failure
+ *  throws an EngineFailed. Each site's Analysis board checks a link's, a file's and the kept board's start with it: a
+ *  failure of the engine must not take the player's own board away. A position alone takes it too. */
 export const answeredStartProblem = (describe: () => Promise<{ check?: PositionCheck | null }>,
                                      refusal: (e: EngineError) => string, what: Unreached): Promise<string | null> =>
   answered(async () => unreached((await describe()).check, what), refusal);

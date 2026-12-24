@@ -2,14 +2,16 @@
 // link), or as a game or a board opened: at its start, or at a kept line (Hedge School's design 17, "Error reports").
 // The page shows the site's line for it (engineLines.ts), and counts the import or the load that a check fails as
 // `engine`. The engine's own words go in this report only.
+import { Stopped } from "@abstractclass/engine/channel.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 
 /** Sends the failure `e` of a way in by `engineError` (Analytics.engineError), as a `load` report, when the engine
  *  failed in the check, or as the game or the board opened (GameAnalysis.openFailure): an EngineFailed. Any other
  *  failure is no fault of the engine, such as a record that the site does not read, the rules' refusal, or a game that
- *  the browser does not keep: it sends nothing, and so does a game that opened with no failure (null). */
+ *  the browser does not keep: it sends nothing, and so does a game that opened with no failure (null). A check that the
+ *  page ended as it went (Stopped) is no failure of the engine either. */
 export function reportCheck(e: unknown, engineError: SendsLoad): void {
-  if (e instanceof EngineFailed) engineError(e, "load");
+  if (e instanceof EngineFailed && !(e.cause instanceof Stopped)) engineError(e, "load");
 }
 type SendsLoad = (error: unknown, kind: "load") => void;
 
@@ -26,4 +28,14 @@ export function reviewOpens(g: { rulesReady: boolean; refused: boolean; openFail
   reportCheck(g.openFailure, engineError);
   if (recordRefused || g.refused) track("engine_error", { error_kind: "rules" });
   return g.rulesReady && !recordRefused;
+}
+
+/** Sends the one report of an Analysis board's opening, `g` (GameAnalysis), once its kept lines have loaded. An engine
+ *  that fails in the check of the kept board's start (`keptFailure`, else null) refuses nothing, so the board opens and
+ *  shows no line for it: that failure goes here, unless the start or a kept line failed too, whose report stands for
+ *  both. An engine that failed in the check of what the player brought (`broughtFailed`) has sent the report already,
+ *  which stands for all of them. */
+export function boardOpens(g: { openFailure: EngineFailed | null }, keptFailure: unknown, broughtFailed: boolean,
+                           engineError: SendsLoad): void {
+  if (!broughtFailed) reportCheck(g.openFailure ?? keptFailure, engineError);
 }

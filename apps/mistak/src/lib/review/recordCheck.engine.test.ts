@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
 import { takeRecord } from "../game/record.ts";
 import { engineTest, nodeRules } from "./nodeRules.ts";
-import { answeredStartProblem, endOf, engineProblem, recordChecked, startChecked, startProblem } from "./recordCheck.ts";
+import { answeredStartProblem, endOf, engineProblem, recordChecked, startChecked } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts) on hand-made games of 5x5: a road in 5 turns, a capstone that
 // flattens a wall, a false flattening mark, a move that the rules refuse, a reserve tag that is not the engine's, and
@@ -75,8 +75,8 @@ engineTest("a start alone: the engine's refusal, its check with the squares, or 
   const unreached = await startChecked(rules, "x5/x5/x5/x5/1C,2,x3 1 2");
   assert.equal(unreached.refused, null);
   assert.deepEqual(unreached.reply?.check?.reasons.map(r => [r.code, r.squares]), [["opening", ["a1"]]]);
-  assert.match((await startProblem(rules, "x5/x5/x5/x5/1C,2,x3 1 2"))!, /^no game can reach it\. White has no flat/);
-  assert.equal(await startProblem(rules, "x5/x5/x5/x5/1,2,x3 1 2"), null);
+  assert.match((await answeredStartProblem(rules, "x5/x5/x5/x5/1C,2,x3 1 2", "it"))!, /^no game can reach it\. White has no flat/);
+  assert.equal(await answeredStartProblem(rules, "x5/x5/x5/x5/1,2,x3 1 2", "it"), null);
   assert.equal((await startChecked(rules, "x8/x8/x8/x8/x8/x8/x8/x8 1 1")).refused, "this build reads boards up to 6x6");
   assert.equal((await startChecked(rules, "x5/x5 1 1")).refused,
                "the board has 2 rows: Tak's boards are 3 x 3 to 6 x 6");

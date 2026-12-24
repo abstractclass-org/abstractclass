@@ -413,7 +413,7 @@ edit in the same commit), so their changes still apply.
     (`chromium.ts`), the theme tokens (`themeTokens.ts`, which each site's link preview picture reads) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
     import). The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
-    check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`, `startProblem`) and the
+    check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`) and the
     words for a start that no game reaches (`unreached`). Its `answeredStartProblem` is the check by the engine's answer
     only, which each site's Analysis board takes for a link's, a file's and the kept board's start: an engine that
     fails in the check throws, and refuses no start. Its `answered` is the same rule for any check: only the engine's

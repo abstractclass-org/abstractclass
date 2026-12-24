@@ -12,7 +12,7 @@ import { parseRecord, writeRecord } from "../game/record.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { practiceTurns } from "@abstractclass/practice/practice.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { engineProblem, recordProblem, rulesBy, startChecked, startProblem } from "./recordCheck.ts";
+import { answeredStartProblem, engineProblem, recordProblem, rulesBy, startChecked } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts), which the import page and the Analysis board make before
 // they open a record: on the review's test game (fixtures/stampduty.txt, StampDuty against itself), on that game
@@ -94,10 +94,10 @@ engineTest("a start alone: the engine's refusal, or whether a game can reach it,
   assert.deepEqual(read.check?.reasons.map(r => [r.code, r.hexes]), [["start", ["0,9"]]]);
   // The words that follow "cannot open this position:", and those that follow "cannot load this link:"
   const why = "No move has been played, so the position is the standard start: its cells, both hands and the scores 0/0.";
-  assert.equal(await startProblem(rules, added), `no game can reach it. ${why}`);
-  assert.equal(await startProblem(rules, added, "its start"), `no game can reach its start. ${why}`);
+  assert.equal(await answeredStartProblem(rules, added, "it"), `no game can reach it. ${why}`);
+  assert.equal(await answeredStartProblem(rules, added, "its start"), `no game can reach its start. ${why}`);
   // The same cell after 3 moves: a game can reach it
-  assert.equal(await startProblem(rules, writePosition({ ...readPosition(added), ply: 3 })), null);
+  assert.equal(await answeredStartProblem(rules, writePosition({ ...readPosition(added), ply: 3 }), "it"), null);
   // A start that the engine cannot read: its refusal, and no check
   const fields = STANDARD_START.split(" ");
   fields[2] = fields[2].replace(/;[^;|]+$/, "");

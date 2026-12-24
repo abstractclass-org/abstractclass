@@ -34,7 +34,7 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
-  import { reportCheck } from "@abstractclass/site/checkReport.ts";
+  import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
@@ -155,13 +155,15 @@
   }
   /** The kept board (`kept`, from keptBoard), once the engine's `rules` find that a game can reach its set-up start:
    *  one kept before the check does not open (design 21). An engine that fails in the check says nothing of the start
-   *  (answeredStartProblem): the board opens, as before the check. */
+   *  (answeredStartProblem): the board opens, as before the check, and the failure goes in the opening's report
+   *  (`keptFailure`, boardOpens). */
   async function reachedKept(kept: KeptOpening, rules: Promise<EngineWorker>): Promise<KeptOpening> {
     const setUp = kept.board?.start;
     if (!setUp) return kept;
-    const gone = await answeredStartProblem(await rules, setUp).catch(() => null);
+    const gone = await answeredStartProblem(await rules, setUp).catch(e => { keptFailure = e; return null; });
     return gone ? { board: null, gone, unread: false } : kept;
   }
+  let keptFailure: unknown = null; // the engine's failure in that check
   /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
    *  imported one replaces the kept one, after the player agrees when the kept one has moves. It leaves the address at
    *  once, then the analytics start (design 22), and a reload keeps the analysis's own state. An analysis file's board
@@ -288,7 +290,7 @@
         own = chosen.board?.network ?? null;
         await g.start();
         if (chosen.board) await g.loadBoard(chosen.board);
-        if (!chosen.checkFailed) reportCheck(g.openFailure, engineError); // one report for one failure
+        boardOpens(g, keptFailure, !!chosen.checkFailed, engineError); // one report for one failure
         // The stored results of the board's lines, read before the board shows, as the review reads its own: the labels
         // and notes of the moves evaluated, and the hard positions' marks, come in the first frame, and do not move the
         // bar under the moves when they come (the layout shift). Reads only: the engine searches nothing more. The

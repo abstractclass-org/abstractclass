@@ -2,8 +2,9 @@
 // says, after its colon, the words that the three sites share (@abstractclass/engine/protocol.ts, unreached), then each
 // of the engine's reasons as a sentence. The Import's dialog shows the problem alone, so its words are a sentence of
 // their own. A shared analysis's link, an analysis file and the board kept in this browser (one kept before the check)
-// ask the same. An engine that fails in the check gives no answer: the kept board opens, and a link does not. The
-// engine of the board is off: the check runs in a rules worker, the board's or one of its own. Run:
+// ask the same. An engine that fails in the check gives no answer: the kept board opens, and a link does not. Either
+// failure goes in one error report: the cases run on check:all's build, which has a made-up PostHog key (posthog.ts).
+// The engine of the board is off: the check runs in a rules worker, the board's or one of its own. Run:
 // npm run test:layout -- tests/analysis-unreached.spec.ts --project=chromium, with BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
@@ -11,6 +12,7 @@ import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, keepBoard, loadAnalysisFile, savedBoard } from "./keep-board.ts";
+import { answerPostHog, expectOneBoardReport, keepBeacons, lookLikeAVisitor, type Sent } from "./posthog.ts";
 
 /** Blue has two edges, and no edge has been played. */
 const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
@@ -110,21 +112,34 @@ test("a shared analysis from a set-up start that a game reaches opens, and opens
   }
 });
 
-test("an engine that fails in the kept board's check says nothing of its start: the kept board opens", async ({ page }) => {
-  // Before, the failure read as the engine's answer: a new board opened, and replaced the kept one at its first change
-  await failFirstDescribe(page, REACHED);
-  await keepBoard(page, boardOfLine([], REACHED));
-  await page.goto("/analysis");
-  await expect(page.getByRole("button", { name: "Export" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect((await savedBoard(page)).start).toBe(REACHED);
-});
+test.describe("an engine that fails in a start's check", () => {
+  lookLikeAVisitor();
+  let sent: Sent[];
+  test.beforeEach(async ({ context }) => {
+    sent = await answerPostHog(context);
+    await keepBeacons(context);
+  });
 
-test("an engine that fails in a link's check: the link does not open, and the notice has the site's line", async ({ page }) => {
-  await failFirstDescribe(page, REACHED);
-  await keepBoard(page, OWN);
-  await page.goto(boardLink("", boardOfLine([], REACHED), 0));
-  await expect(page.getByRole("alert")).toHaveText(
-    `The Analysis board cannot load this link: The engine has an error. Open the link again. ${HERE}`, { timeout: 60_000 });
-  await expect(boardMoves(page)).toHaveText([/D10-F12/]);
+  test("in the kept board's check, it says nothing of its start: the kept board opens, with one report",
+       async ({ page }) => {
+    // Before, the failure read as the engine's answer: a new board opened, and replaced the kept one at its first change
+    await failFirstDescribe(page, REACHED);
+    await keepBoard(page, boardOfLine([], REACHED));
+    await page.goto("/analysis");
+    await expect(page.getByRole("button", { name: "Export" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect((await savedBoard(page)).start).toBe(REACHED);
+    await expectOneBoardReport(page, sent);
+  });
+
+  test("in a link's check: the link does not open, the notice has the site's line, and one report goes",
+       async ({ page }) => {
+    await failFirstDescribe(page, REACHED);
+    await keepBoard(page, OWN);
+    await page.goto(boardLink("", boardOfLine([], REACHED), 0));
+    await expect(page.getByRole("alert")).toHaveText(
+      `The Analysis board cannot load this link: The engine has an error. Open the link again. ${HERE}`, { timeout: 60_000 });
+    await expect(boardMoves(page)).toHaveText([/D10-F12/]);
+    await expectOneBoardReport(page, sent);
+  });
 });

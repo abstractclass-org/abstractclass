@@ -1,9 +1,10 @@
 // Checks the error report of an engine that failed in a check (checkReport.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Stopped } from "@abstractclass/engine/channel.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "./engineLines.ts";
-import { reportCheck, reviewOpens } from "./checkReport.ts";
+import { boardOpens, reportCheck, reviewOpens } from "./checkReport.ts";
 
 test("an engine that failed in a check sends one `load` report, with the engine's own error as its cause", () => {
   const trap = new Error("RuntimeError: unreachable"), sent: [unknown, string][] = [];
@@ -16,6 +17,12 @@ test("an engine that failed in a check sends one `load` report, with the engine'
 test("any other failure of a way in sends no report: the rules' refusal, a record not read, a game not kept", () => {
   const sent: unknown[] = [];
   for (const e of [new Error("the move 3 is not legal"), "a text", null, undefined]) reportCheck(e, x => sent.push(x));
+  assert.deepEqual(sent, []);
+});
+
+test("a check that the page ended as it went sends no report: the engine did not fail", () => {
+  const sent: unknown[] = [];
+  reportCheck(new EngineFailed("error", new Stopped()), x => sent.push(x));
   assert.deepEqual(sent, []);
 });
 
@@ -51,4 +58,31 @@ test("a review whose record the site refuses, and whose engine failed at a kept 
 test("a review that opens sends nothing, and neither does one whose engine the page ended", () => {
   assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: null }), { goes: true, sent: [] });
   assert.deepEqual(opens({ rulesReady: false, refused: false, openFailure: null }), { goes: false, sent: [] });
+});
+
+/** The errors that an Analysis board's page reports as its board opens. */
+function boardReports(openFailure: EngineFailed | null, keptFailure: unknown, broughtFailed = false): unknown[] {
+  const sent: unknown[] = [];
+  boardOpens({ openFailure }, keptFailure, broughtFailed, e => sent.push(e));
+  return sent;
+}
+const keptTrap = new EngineFailed("error", new Error("RuntimeError: in the kept board's check"));
+
+test("a board whose engine fails only in the check of the kept board's start sends that failure", () => {
+  assert.deepEqual(boardReports(null, keptTrap), [keptTrap]);
+});
+
+test("a board whose engine fails in the kept board's check and as the board opens sends one report", () => {
+  assert.deepEqual(boardReports(trapped, keptTrap), [trapped]);
+  assert.deepEqual(boardReports(trapped, null), [trapped]);
+});
+
+test("a board whose engine failed in the check of what was brought sends no other report: that check sent its own", () => {
+  assert.deepEqual(boardReports(trapped, keptTrap, true), []);
+  assert.deepEqual(boardReports(null, keptTrap, true), []);
+});
+
+test("a board that opens sends nothing, and neither does one whose page ended the engine in the kept board's check", () => {
+  assert.deepEqual(boardReports(null, null), []);
+  assert.deepEqual(boardReports(null, new EngineFailed("error", new Stopped())), []);
 });

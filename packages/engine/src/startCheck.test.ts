@@ -1,9 +1,10 @@
-// Checks a set-up start's check by the engine's rules (startChecked, startProblem): the engine's refusal comes first, in
-// the site's words, then whether a game can reach the start, in the words that all the sites share. Run: npm test.
+// Checks a set-up start's check by the engine's rules (startChecked, answeredStartProblem): the engine's refusal comes
+// first, in the site's words, then whether a game can reach the start, in the words that all the sites share. Run:
+// npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "./channel.ts";
-import { answered, answeredStartProblem, checkGiven, EngineFailed, startChecked, startProblem } from "./startCheck.ts";
+import { answered, answeredStartProblem, checkGiven, EngineFailed, startChecked } from "./startCheck.ts";
 
 const REACHED = { player: "b", check: { possible: true, reasons: [] } };
 const UNREACHED = { player: "b", check: { possible: false, reasons: [{ code: "start", text: "No move has been played" }] } };
@@ -17,13 +18,13 @@ test("a start that the engine reads gives its description, also when no game can
 
 test("a start that the engine cannot read gives its refusal in the site's words", async () => {
   assert.deepEqual(await startChecked(unread, refusal), { refused: "the engine says: the board has 2 rows", reply: null });
-  assert.equal(await startProblem(unread, refusal, "it"), "the engine says: the board has 2 rows");
 });
 
 test("a start's problem: none when a game can reach it, else the shared words and the engine's reasons", async () => {
-  assert.equal(await startProblem(async () => REACHED, refusal, "it"), null);
-  assert.equal(await startProblem(async () => UNREACHED, refusal, "it"), "no game can reach it. No move has been played.");
-  assert.equal(await startProblem(async () => UNREACHED, refusal, "its start"),
+  assert.equal(await answeredStartProblem(async () => REACHED, refusal, "it"), null);
+  assert.equal(await answeredStartProblem(async () => UNREACHED, refusal, "it"),
+               "no game can reach it. No move has been played.");
+  assert.equal(await answeredStartProblem(async () => UNREACHED, refusal, "its start"),
                "no game can reach its start. No move has been played.");
 });
 
@@ -32,11 +33,8 @@ test("a description without its check is an error for a site that needs the chec
   assert.throws(() => checkGiven(undefined), { message: "the engine did not check if a game can reach the position" });
 });
 
-test("by the engine's answer only: its check or its refusal answers, and any other failure throws", async () => {
+test("a start's problem by the engine's answer only: its refusal answers, and any other failure throws", async () => {
   const refused = async (): Promise<typeof REACHED> => { throw new EngineError({ id: "1", error: "the board has 2 rows" }); };
-  assert.equal(await answeredStartProblem(async () => REACHED, refusal, "it"), null);
-  assert.equal(await answeredStartProblem(async () => UNREACHED, refusal, "its start"),
-               "no game can reach its start. No move has been played.");
   assert.equal(await answeredStartProblem(refused, e => `the engine says: ${e.error}`, "it"),
                "the engine says: the board has 2 rows");
   // A trap of the engine's module, or a worker that fails or ends, says nothing of the start

@@ -167,6 +167,12 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      other sites do the same. Several kept lines that the engine fails to read in one opening are one failure, and the
      first one goes in the report. A failure at the start or in the check stands for the kept lines too. In Openings
      the report of the start or of a kept line stands for the book's main line and the line brought too.
+
+     The Analysis board also checks the set-up start of the board kept in this browser (design 21, item 9). An engine
+     that fails in that check refuses nothing: the board opens, and the page shows no line. The failure sends a `load`
+     report once the kept lines have loaded (`boardOpens`, `packages/site/src/checkReport.ts`). It sends none when the
+     check of what the player brings, the board's start or a kept line fails too, because that failure's report stands
+     for it.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.
