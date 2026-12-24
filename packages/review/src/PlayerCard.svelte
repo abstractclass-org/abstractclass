@@ -21,6 +21,7 @@
   // gauge (21.5rem in Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held
   // Segoe UI's numbers, and DejaVu Sans's ran past their cards.
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
+  // Mistak's app.css ([data-card-text]) takes the numbers of stripRow and playerBox: change them together.
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_minmax(6rem,1fr)_auto]"];
   export const playerBox = (p: Player) => ["flex flex-col leading-tight px-1.5 py-0.5 rounded min-w-0 max-w-64",
