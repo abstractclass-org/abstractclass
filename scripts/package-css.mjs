@@ -136,9 +136,10 @@ function usePattern(key) {
   const variants = String.raw`(?:[^\s"'\x60{}<>()=]*:)?!?-?`;
   /** A class as the code writes it: its variants, its name (the pattern `n`) and an opacity (`/50`). */
   const classLike = n => new RegExp(`${START}${variants}(${n})(?:/[\\w.\\[\\]%]+)?${END}`, "g");
-  /** A variant as the code writes it: its name (the pattern `n`) before a class, or after `@variant` in CSS. */
+  /** A variant as the code writes it: its name (the pattern `n`), or Tailwind's not- and the name, before a class or
+   *  after `@variant` in CSS. */
   const variantLike = n =>
-    new RegExp(`(?:${START}(${n}):(?=[\\w\\[!*-])|@variant\\s+(${n})(?![\\w-]))`, "g");
+    new RegExp(`(?:${START}((?:not-)?${n}):(?=[\\w\\[!*-])|@variant\\s+((?:not-)?${n})(?![\\w-]))`, "g");
   switch (kind) {
     case "utility":
       return classLike(name.endsWith("-*") ? `${escape(name.slice(0, -1))}[\\w.\\[\\]/%-]+` : escape(name));
@@ -178,7 +179,7 @@ function tokenAt(text, index) {
 
 const patterns = new Map();
 /** Each place in `text` (one file's, comments blanked) where it takes one of `keys`: the key, the text as the file
- *  writes it (with its variants) and the line. In code (`css` false), a class, a variant, a colour or a font counts
+ *  writes it (with its variants), the line and, for a variant or a breakpoint, the whole variant (max-NAME). In code (`css` false), a class, a variant, a colour or a font counts
  *  only where the code writes a class (classPlaces); a property counts anywhere. */
 function uses(text, keys, css = false) {
   const places = css ? null : classPlaces(text);
@@ -189,6 +190,7 @@ function uses(text, keys, css = false) {
       key, line: lineOf(text, m.index),
       // Only variantLike has a second group: the name after @variant.
       text: kind === "var" ? name : m[2] ? `@variant ${m[2]}` : tokenAt(text, m.index),
+      variant: kind === "variant" || kind === "breakpoint" ? m[1] ?? m[2] : null,
     }));
   });
 }
@@ -309,6 +311,10 @@ export function check(root) {
   const keys = [...definers.keys()].filter(key => !tailwind(key));
   const appKeys = [...appDefiners.keys()].filter(key => !definers.has(key) && !tailwind(key));
   const allKeys = [...keys, ...appKeys];
+  /** Whether a package's own `@custom-variant` has the whole name that `use` takes for another name's: max-NAME is a
+   *  breakpoint's variant only where no package defines it. */
+  const ownVariant = ({ key, variant }) => variant !== null && [variant, variant.replace(/^not-/, "")]
+    .some(name => key !== `variant:${name}` && definers.has(`variant:${name}`));
 
   const refused = [], taken = new Map();
   let files = 0;
@@ -319,6 +325,7 @@ export function check(root) {
       files++;
       const file = rel(path), css = file.endsWith(".css"), text = withoutComments(readFileSync(path, "utf8"), css);
       for (const use of uses(text, allKeys, css)) {
+        if (ownVariant(use)) continue;
         const where = definers.get(use.key);
         if (!where) { // a name that only the apps define
           if (!taken.has(use.key)) taken.set(use.key, []);

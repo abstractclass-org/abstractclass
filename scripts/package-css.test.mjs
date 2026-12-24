@@ -150,6 +150,35 @@ test("a package's own max-NAME variant is not another package's custom variant N
                    [[2, "touch:hidden", "the variant touch:"]]);
 });
 
+test("a package's own max-NAME variant is not another package's breakpoint NAME", t => {
+  const root = repository(t, PACKAGES, {
+    "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",
+    "packages/site/src/site.css": "@custom-variant max-wide (@media (max-width: 500px));",
+    "packages/site/src/Header.svelte":
+      "<nav class=\"max-wide:hidden\">\n<nav class=\"not-max-wide:hidden\">\n<nav class=\"min-wide:hidden\">",
+    "packages/site/src/header.css": ".menu { @variant max-wide { display: none; } }",
+  });
+  assert.deepEqual(check(root).refused.map(({ line, text, name }) => [line, text, name]),
+                   [[3, "min-wide:hidden", "the breakpoint wide"]]);
+});
+
+test("not- before a variant or a breakpoint takes its name", t => {
+  const root = repository(t, PACKAGES, {
+    "packages/review/src/review.css":
+      "@theme { --breakpoint-wide: 900px; }\n@custom-variant touch (@media (pointer: coarse));",
+    "packages/practice/src/Game.svelte": "<p class=\"not-touch:flex not-wide:flex\">", // the view is its dependency
+    "packages/site/src/Header.svelte":
+      "<nav class=\"not-touch:hidden\">\n<nav class=\"not-wide:p-1\">\n<nav class=\"not-max-wide:p-1\">",
+    "packages/site/src/header.css": ".menu { @variant not-touch { display: none; } }",
+  });
+  assert.deepEqual(check(root).refused.map(({ file, line, text, name }) => [file, line, text, name]), [
+    ["packages/site/src/header.css", 1, "@variant not-touch", "the variant touch:"],
+    ["packages/site/src/Header.svelte", 1, "not-touch:hidden", "the variant touch:"],
+    ["packages/site/src/Header.svelte", 2, "not-wide:p-1", "the breakpoint wide"],
+    ["packages/site/src/Header.svelte", 3, "not-max-wide:p-1", "the breakpoint wide"],
+  ]);
+});
+
 test("a name from a package's own CSS or from a dependency passes, through a dependency's dependency too", t => {
   const root = repository(t, PACKAGES, {
     ...CSS,
