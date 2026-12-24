@@ -48,13 +48,15 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { browserList } from "../edge.mjs";
-import { FIXTURE, launchHideable, longTasks, machineLoad, median, preview, sweepGaps, tasksBetween, trace, watchSweep } from "./speed.mjs";
 import { LABEL_VISITS, SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
 import { DEPTHS, TIME_LIMITS } from "@abstractclass/analysis/settings.ts";
 
 const [build] = process.argv.slice(2, 3);
 const runs = Number(process.argv[3] ?? 3), setups = (process.argv[4] ?? "front,hidden,late").split(",");
 const browsers = browserList(process.argv[5]), end = process.argv[6] ?? "sweep";
+// After the gate: speed.mjs loads Playwright, which takes most of the start (edge.test.mjs waits for the gate).
+const { FIXTURE, launchHideable, longTasks, machineLoad, median, preview, sweepGaps, tasksBetween, trace, watchSweep } =
+  await import("./speed.mjs");
 const port = Number(process.argv[7] ?? 4391);
 const record = JSON.parse(readFileSync(FIXTURE, "utf8")).record;
 // The batch's delay and the slice of a search in slices, from their source: analysis.svelte.ts holds runes, which Node

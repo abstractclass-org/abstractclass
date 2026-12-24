@@ -120,6 +120,7 @@ const SCRIPTS = {
 for (const [script, args] of Object.entries(SCRIPTS)) {
   test(`${script} refuses Edge with no variable`, () => {
     const run = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 30_000 });
+    assert.ifError(run.error); // ETIMEDOUT: the script did not reach the gate in time, so its stderr says nothing
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /HS_EDGE=1/);
   });
