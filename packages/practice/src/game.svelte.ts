@@ -90,7 +90,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   /** Sets the positions and the moves played of the moves kept, as prepare() does, from the rules alone. */
   protected abstract fromRules(): Promise<void>;
   /** A move played, by either side, the last of `moves`: asks the rules for its position, and answers what adds the
-   *  move to the positions and the moves played. The flow runs that once the game has the move (addMove). */
+   *  move to the positions and the moves played. The flow runs that once the game has the move (addMove), so it only
+   *  adds: an answer that the site cannot read fails before it, and the game does not have the move. */
   protected abstract add(moves: string[]): Promise<() => void>;
   /** The site's part of a takeback: the moves taken back, last first, are already out of the kept game. */
   protected undid(_undone: string[]): void {}

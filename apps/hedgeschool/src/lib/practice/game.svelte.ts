@@ -92,9 +92,10 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
   protected async add(moves: string[]) {
     const from = moves.length - 1;
     const [, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.kept.start ?? null, moves), from)).reply.positions;
+    const move = moveOf(this.positions[from], moves[from], after), position = this.positionOf(after);
     return () => {
-      this.played = [...this.played, moveOf(this.positions[from], moves[from], after)];
-      this.positions = [...this.positions, this.positionOf(after)];
+      this.played = [...this.played, move];
+      this.positions = [...this.positions, position];
     };
   }
 

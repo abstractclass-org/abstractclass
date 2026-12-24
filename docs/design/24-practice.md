@@ -162,8 +162,9 @@ How strong each setting plays against people is not measured yet.
      a resignation, with the tag `Termination "resignation"`).
    - **A move that the rules have not answered yet does not count** when Resign or Abort ends the game, the player's own
      move included. The board does not show that move yet, so the game in Your games and the stored game end at the
-     move before it, as the board does. Only the game in progress in the browser has the move from the moment that it
-     is played: a page that loads again during the answer goes on from it.
+     move before it, as the board does. The same holds when the rules fail at the move and Abort then ends the game
+     (item 14). Only the game in progress in the browser has the move, from the moment that the bot has it: a page
+     that loads again during the answer goes on from it.
    - **At the end** (the rules', or a resignation): the result, Review the game, and New game, which returns to the
      card.
 9. **The game in progress:** one in each browser, kept as the player leaves it, and resumed on the next visit, as the

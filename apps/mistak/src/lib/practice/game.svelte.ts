@@ -119,10 +119,11 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   protected async add(moves: string[]) {
     const from = moves.length - 1;
     const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(queryOf({ ...this.kept, moves }), from)).reply.positions;
+    const move = playedOf(moves[from], before, after), position = this.withGameKomi(after);
     return () => {
       this.described = [...this.described, after];
-      this.played = [...this.played, playedOf(moves[from], before, after)];
-      this.positions = [...this.positions, this.withGameKomi(after)];
+      this.played = [...this.played, move];
+      this.positions = [...this.positions, position];
     };
   }
 
