@@ -24,9 +24,10 @@ let started: Promise<void>; // settles when a context that may run does: a brows
 const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
 const real = { fetch: globalThis.fetch, AudioContext: globalThis.AudioContext };
 
-/** A new context is suspended, after the visitor's first click too: a resume's promise waits, and so does a source that
- *  starts. The click alone changes nothing. The next resume after it starts the context, and once that runs, it settles
- *  each promise that waits and plays each source. */
+/** A new context is suspended, as in the Web Audio specification, after the visitor's first click too (Chromium 153
+ *  gives one that runs there). A resume's promise waits, and so does a source that starts. The click alone changes
+ *  nothing. The next resume after it starts the context, and once that runs, it settles each promise that waits and
+ *  plays each source. */
 class FakeAudioContext {
   state = "suspended";
   destination = {};
@@ -249,7 +250,7 @@ test("while the context starts, a move's sound waits, and a second move drops it
   }
 });
 
-test("a context that the browser cannot start: silence, and nothing stays unhandled, at a volume of 0 too", async () => {
+test("a context that cannot start: silence, and nothing stays unhandled, at a volume of 0 too", async () => {
   globalThis.AudioContext = class extends FakeAudioContext {
     async resume(): Promise<void> { throw new DOMException("no audio device", "InvalidStateError"); }
   } as unknown as typeof AudioContext;
