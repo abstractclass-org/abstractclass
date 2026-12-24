@@ -31,8 +31,9 @@ import { tableBox, toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile } from "./review-file.ts";
 import { FIXTURE } from "./win-review.ts";
 import { LITE, noReview, putResults, reviewTestGame } from "./cyanotype-review.ts";
-import { MISTAK, NO_MISTAK, atMistak, keepEngineAt, openMistakReview, readMistakReview, withStoredThreat }
-  from "./mistak-review.ts";
+import {
+  MISTAK, NO_MISTAK, atMistak, checkStored, keepEngineAt, openMistakReview, readMistakReview, withStoredThreat,
+} from "./mistak-review.ts";
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -126,6 +127,7 @@ test.describe("Mistak", () => {
   });
 
   test("its Analysis board shows no lead, from the stored results", async ({ page }) => {
+    await checkStored(page);
     const stored = readMistakReview(), game = parseMistakRecord(stored.record);
     await keepEngineAt(page, { on: false, review: "lite", visits: stored.review.visits, gpu: "off",
                                network: stored.review.network });

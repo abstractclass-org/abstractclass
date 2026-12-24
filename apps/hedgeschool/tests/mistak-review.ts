@@ -118,8 +118,10 @@ export function longMistakReview(): Exclude<ReviewFileInput, string> {
 /** Whether checkStored has passed: the preview and the stored review do not change while the tests run. */
 let storedChecked = false;
 
-/** Fails when the preview's engine is not the one that made the stored review: its network's file and its search. */
-async function checkStored(page: Page) {
+/** Fails when the preview's engine is not the one that made the stored review: its network's file and its search.
+ *  openMistakReview checks it. A case that puts the stored results in the store itself checks it first: the page finds
+ *  no result of another engine there, and the case would fail without its cause. */
+export async function checkStored(page: Page) {
   if (storedChecked) return;
   const { review } = readMistakReview();
   const manifest: Manifest = await page.request.get(atMistak("/engine/manifest.json")).then(r => r.json());
