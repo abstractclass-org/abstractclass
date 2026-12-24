@@ -1,21 +1,21 @@
 // Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot:
-// a game's ways to start and to end, the player's input by the mouse, the keys and touch, the card's komi and size, and
-// a browser that refuses to keep the game: the tab holds it, its review opens, and Takumi's engine ends on the way to
-// the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of the store, Abort's card says the
-// fault and has no line that says that the game is in Your games, and no store_refused goes, while the game's
-// practice_end does (check:all's build has a made-up PostHog key: posthog.ts). After New game, the card says the fault
-// of the game that Resign ended, the next game's review runs to its end from the tab, and Abort after a load of the
-// page says the fault again (practice-not-kept.spec.ts). The bot plays at 1 visit, and no case
+// a game's ways to start and to end, a start brought while a game is in progress (Go on with mine keeps the game, and
+// Play from the position sets it aside, into Your games and to the site), the player's input by the mouse, the keys and
+// touch, the card's komi and size, and a browser that refuses to keep the game: the tab holds it, its review opens, and
+// Takumi's engine ends on the way to the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of
+// the store, Abort's card says the fault and has no line that says that the game is in Your games, and no store_refused
+// goes, while the game's practice_end does (check:all's build has a made-up PostHog key: posthog.ts). After New game,
+// the card says the fault of the game that Resign ended, the next game's review runs to its end from the tab, and Abort
+// after a load of the page says the fault again (practice-not-kept.spec.ts). The bot plays at 1 visit, and no case
 // depends on what it plays. Whole games, the ends by flats and by 50 plies, and PTN's tags are the engine tests'
 // (apps/mistak/src/lib/practice). What each site's Practice shares is in practice-stop, practice-points-bar,
 // practice-komi-row and layout. The games stored on the site (Hedge School's design 25), in a build that stores them,
 // as check:all's and CI's: with the browser's number after the card's Accept, also when the browser keeps no site data
 // (its review then opens from the tab) and after a fault of the store (the end says the fault, then its review opens
-// from the tab, and no store_refused goes), with none after its Decline, deleted from the Privacy page, also those
-// with the number that wait to go, and a game that waits while the site has no database (practice-store.ts, which
+// from the tab, and no store_refused goes), with none after its Decline, deleted from the Privacy page, also those with
+// the number that wait to go, and a game that waits while the site has no database (practice-store.ts, which
 // Cyanotype's cases share). Each other case declines the games' link before the page loads: the card would cover the
-// board. Run: npx playwright test
-// tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
+// board. Run: npx playwright test tests/mistak-practice.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY, PRACTICE_OUTBOX_KEY }
   from "../../mistak/src/lib/site.ts";
@@ -26,6 +26,7 @@ import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mista
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
+import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview,
          expectWorkersEnd, failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
@@ -289,6 +290,47 @@ test("Play the bot from here, on the Analysis board: the size and the moves are 
   await expect(page.getByRole("gridcell")).toHaveCount(25);
   await expect(moves(page)).toHaveText(["a1", "e5", "c3"]);
   await expect(page.getByRole("button", { name: "Take back" })).toBeDisabled(); // nothing of the player's yet
+});
+
+test("a start brought while a game is in progress: the player chooses, and Go on with mine keeps the game", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  const sent = await siteStore(page);
+  await practiceGameOn(page); // a1 e5 c3 c2, the player White
+  const keptMoves = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.moves ?? null, PRACTICE_GAME_KEY);
+  const bring = async () => {
+    await page.goto("about:blank");
+    await page.goto(atMistak(`/practice#${new URLSearchParams({ record: THREE_MOVES })}`));
+  };
+  await bring();
+  const question = page.getByRole("dialog", { name: "Play from this position?" });
+  await question.getByRole("button", { name: "Go on with mine" }).click({ timeout: 120_000 });
+  await playersTurn(page);
+  await expect(moves(page)).toHaveText(["a1", "e5", "c3", "c2"]);
+  expect(await keptMoves()).toEqual(["a1", "e5", "c3", "c2"]);
+  // Again, and Play from the position: the card, with the start brought
+  await bring();
+  await question.getByRole("button", { name: "Play from the position" }).click({ timeout: 120_000 });
+  await expect(page.getByText("The game starts after the record's 3 moves.")).toBeVisible();
+  // The game set aside is in Your games, unfinished (saveUnfinished): `*` ends its moves, and Mistak writes no Result tag
+  // for it (writeTags)
+  const records = () => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains(store)) { db.close(); resolve([]); return; }
+      const all = db.transaction(store, "readonly").objectStore(store).getAll();
+      all.onsuccess = () => { db.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
+    };
+  }), [NAME, STORES.games] as const);
+  await expect.poll(records).toEqual([
+    expect.stringMatching(/\[Event "Mistak practice"\][^]*\n1\. a1 e5\n2\. c3 c2 \*\n$/)]);
+  await expect.poll(keptMoves).toBeNull(); // no game in progress
+  // The site gets it as set aside
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ side: "white", outcome: "set_aside", result: "*" });
+  expect(errors).toEqual([]);
 });
 
 test("the card's komi: half flats, each size's range, and a size that does not take the komi typed", async ({ page }) => {
