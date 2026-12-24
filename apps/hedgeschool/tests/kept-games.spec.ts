@@ -1,0 +1,32 @@
+// The length of a kept game in the Review tab, on the three sites: "1 edge" or "1 move" for a game of one move, else
+// the plural, in the game's row and in "Continue your last review" (packages/review's ReviewTab.svelte, with each
+// site's words in its src/lib/review/gameFacts.ts). The games go straight into the site's store, so no engine runs.
+// Cyanotype's case skips when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none.
+import { expect, test } from "./page-log.ts";
+import { KEPT_ID, keptRows, openKeptGames } from "./kept-game.ts";
+import { CYANOTYPE, testRecord } from "./cyanotype-review.ts";
+import { MISTAK, THREE_MOVES, atMistak } from "./mistak-review.ts";
+import { LAST_REVIEW } from "../src/lib/game/store.ts";
+import { LAST_REVIEW_KEY as CYANOTYPE_LAST } from "../../cyanotype/src/lib/site.ts";
+import { LAST_REVIEW_KEY as MISTAK_LAST } from "../../mistak/src/lib/site.ts";
+
+const SITES = [
+  { name: "Hedge School", url: () => "/review", last: LAST_REVIEW,
+    lengths: { "1 edge": "1. D10-G10 *", "3 edges": "1. D10-G10 2. N11-Q10 L10-N11 *" } },
+  { name: "Cyanotype", url: () => new URL("/review", CYANOTYPE).href, last: CYANOTYPE_LAST, missing: !CYANOTYPE,
+    lengths: { "1 move": testRecord(1), "3 moves": testRecord(2) } },
+  { name: "Mistak", url: () => atMistak("/review"), last: MISTAK_LAST, missing: !MISTAK,
+    lengths: { "1 move": '[Size "6"]\n[Komi "2"]\n\n1. a1', "3 moves": THREE_MOVES } },
+];
+
+for (const { name, url, last, missing = false, lengths } of SITES) {
+  for (const [length, record] of Object.entries(lengths)) {
+    test(`${name}: a game of ${length} says so in its row and in "Continue your last review"`, async ({ page }) => {
+      test.skip(missing, `${name.toUpperCase()}_BASE_URL gives no ${name} preview`);
+      await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [last, KEPT_ID]);
+      await openKeptGames(page, url(), record);
+      await expect(keptRows(page)).toHaveText(new RegExp(`(^|\\D)${length} · added `));
+      await expect(page.getByRole("link", { name: /^Continue your last review/ })).toHaveText(new RegExp(`, ${length}$`));
+    });
+  }
+}

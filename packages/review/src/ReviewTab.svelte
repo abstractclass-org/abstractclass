@@ -5,6 +5,7 @@
   import type { Manifest } from "@abstractclass/engine/client.ts";
   import type { ImportFailure, importEvents } from "@abstractclass/import/importEvents.ts";
   import type { ExportItem, ExportKind, ExportResult } from "./exports.ts";
+  import type { GameWords } from "./game.ts";
 
   /** The text in the tab's box and the problem under it, which a site's box shows and changes. */
   interface TabForm { text: string; problem: string }
@@ -19,11 +20,10 @@
     deleteGame: (id: string) => Promise<void>;
   }
 
-  /** A kept game as its site shows it: the players' names, its length in the site's words, what its row says before
-   *  that (Mistak's board size), whether it opens on the Analysis board (a set-up start), and the network and the depth
-   *  that it reviews with. */
+  /** A kept game as its site shows it: the players' names, what its row says before its length (Mistak's board size),
+   *  whether it opens on the Analysis board (a set-up start), and the network and the depth that it reviews with. */
   interface TabGame {
-    players: { blue: string; red: string }; length: string; before?: string; setUp: boolean; settings: GameSettings;
+    players: { blue: string; red: string }; before?: string; setUp: boolean; settings: GameSettings;
   }
 
   /** A game that a text gave: its moves, and `keep`, which checks it by the engine's rules, keeps it and gives its id. */
@@ -91,7 +91,7 @@
   import GameList, { type GameRow } from "./GameList.svelte";
   import { exportReady } from "./exportReady.ts";
 
-  let { chosen, site, heading, intro, box, hint, from,
+  let { chosen, site, words, heading, intro, box, hint, from,
         fileHint = `A review file that ${site} exported, from this browser or another. You can also drop it on this page. `
           + "It opens at once, with the engine's results it holds.",
         store, describe, imports, files, exports, events, footer }: {
@@ -99,6 +99,7 @@
     // game, and the tab only shows, as prerendered, where the address names none.
     chosen: boolean;
     site: string; // the site's name
+    words: GameWords; // the game's words, for a game's length
     // The heading and its line invite: plain web writing. The form's texts are followed: strict Simplified Technical
     // English.
     heading: string; intro: string;
@@ -237,6 +238,7 @@
   }
 
   const title = ({ players }: TabGame) => `${players.blue} against ${players.red}`;
+  const length = ({ moves }: R) => `${moves.length} ${moves.length === 1 ? words.move : words.moves}`;
   const last = $derived(games.find(g => g.game.id === lastId)); // the game reviewed last, when it is still kept
   // "Continue your last review" and its room: two lines on a phone and one from 640 pixels, and the link cuts its game
   // to fit. So the page knows the link's height before it reads the games.
@@ -248,7 +250,7 @@
     return {
       id: game.id, title: title(shown),
       href: setUp ? `/analysis#${new URLSearchParams({ record: game.record, via: "your_games" })}` : `/review#game=${game.id}`,
-      detail: `${shown.before ?? ""}${shown.length}${record.result && record.result !== "*" ? ` · ${record.result}` : ""} · `
+      detail: `${shown.before ?? ""}${length(record)}${record.result && record.result !== "*" ? ` · ${record.result}` : ""} · `
         + `added ${new Date(game.added).toLocaleDateString()}`,
       exports: { run: async kind => exports.run(kind, game.id, game.record, await manifestLoad), items: exports.items(),
         ontrack: events.trackExport, onfail: events.siteError,
@@ -268,7 +270,7 @@
          is. min-w-0: the game's text, on one line, does not widen the page's column. -->
     <a class="{CONTINUE} flex min-w-0 text-ink no-underline hover:border-accent" href="/review#game={last.game.id}" data-sveltekit-reload>
       <strong class="shrink-0">Continue your last review</strong>
-      <span class="truncate text-muted">{title(shown)}, {shown.length}</span>
+      <span class="truncate text-muted">{title(shown)}, {length(last.record)}</span>
     </a>
   {:else if !read}
     <div class="{CONTINUE} hidden review-last:flex invisible"><strong>Continue your last review</strong><span>&nbsp;</span></div>

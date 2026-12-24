@@ -18,6 +18,7 @@
   import { checkRecord, manifestToLoad } from "./recordCheck.ts";
   import { deliverExport, reviewExports } from "./reviewExports.ts";
   import { annotatedFromStore } from "./exportText.ts";
+  import { WORDS } from "./gameFacts.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { engineError, setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
   import { pastedSource, trackExport, trackImport, trackImportFailed, trackLoad,
@@ -38,13 +39,12 @@
 
 <!-- A practice game from a set-up start opens on the Analysis board, as its own "Analyze the game" does and as on both
      sites. An imported record with a `TPS` tag keeps its review. -->
-<ReviewTab {chosen} site={SITE_NAME} heading="Review your Tak game"
+<ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Tak game"
            intro="See where the game turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your browser."
            fileHint="Load a review file that {SITE_NAME} exported, from this browser or from a different browser. You can also drop the file on this page. The review opens immediately, with the results of the engine in the file."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), before: sizeText(record),
-             length: `${record.moves.length} ${record.moves.length === 1 ? "move" : "moves"}`,
              setUp: record.tags.Event === PRACTICE_EVENT && !!setUpStart(startOf(record.tags)), settings: settingsFor(game, engine),
            })}
            imports={{

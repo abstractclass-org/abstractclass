@@ -6,7 +6,8 @@ import { keptGame } from "./cyanotype-review.ts";
 import { storedBoard } from "./keep-board.ts";
 import { fileInput } from "./review-file.ts";
 
-const ID = "kept-game";
+/** The id of the list's first game. */
+export const KEPT_ID = "kept-game";
 
 /** From the page's next load on, each removal from the store of the games aborts its transaction, as a fault of the
  *  browser's storage does, until letDeletes. */
@@ -39,7 +40,7 @@ export async function openKeptGames(page: Page, url: string, record: string, cou
       tx.oncomplete = () => { open.result.close(); resolve(); };
       tx.onabort = () => reject(tx.error);
     };
-  }), { name: NAME, games: STORES.games, branches: STORES.branches, id: ID, record, count });
+  }), { name: NAME, games: STORES.games, branches: STORES.branches, id: KEPT_ID, record, count });
   await page.goto(url);
 }
 
@@ -53,4 +54,4 @@ export async function deleteGame(page: Page) {
 }
 
 /** Whether the browser's store holds the list's first game, and its variations. */
-export const heldGame = async (page: Page) => [!!await keptGame(page, ID), !!await storedBoard(page, ID)];
+export const heldGame = async (page: Page) => [!!await keptGame(page, KEPT_ID), !!await storedBoard(page, KEPT_ID)];

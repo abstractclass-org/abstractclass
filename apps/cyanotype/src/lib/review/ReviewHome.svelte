@@ -14,6 +14,7 @@
   import { manifestToLoad } from "./recordCheck.ts";
   import { deliverExport, reviewExports } from "./reviewExports.ts";
   import { annotatedFromStore } from "./exportText.ts";
+  import { WORDS } from "./gameFacts.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { engineError, setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
   import { trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
@@ -23,12 +24,11 @@
   const engine = loadEngine();
 </script>
 
-<ReviewTab {chosen} site={SITE_NAME} heading="Review your Blueprints game"
+<ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Blueprints game"
            intro="See where the game turned, which moves cost you, and what was better. The engine runs in your browser."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
-             players: playerNames(record.tags), length: `${record.moves.length} ${record.moves.length === 1 ? "move" : "moves"}`,
-             setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
+             players: playerNames(record.tags), setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
            })}
            imports={{
              source: () => "pasted_record",

@@ -14,6 +14,7 @@
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { deliverExport, loadReviewFile, reviewExports } from "#lib/game/reviewFile.ts";
   import { annotatedFromStore } from "#lib/review/exportText.ts";
+  import { WORDS } from "#lib/review/gameFacts.ts";
   import { engineError, setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
   import { trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed } from "#lib/game/sources.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
@@ -22,12 +23,11 @@
   const engine = loadEngine();
 </script>
 
-<ReviewTab {chosen} site={SITE_NAME} heading="Review your Enclosure game"
+<ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Enclosure game"
            intro="See where the game turned, which edges cost you, and what was better. The engine runs in your browser."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
-             players: playerNames(record.tags), length: `${record.moves.length} edges`,
-             setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
+             players: playerNames(record.tags), setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
            })}
            imports={{
              source: pastedSource,
