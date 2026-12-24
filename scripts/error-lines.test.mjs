@@ -6,9 +6,9 @@
 //    that shows its text through a snippet or a component takes the class itself: the rule does not look in there.
 //    Nor does it know which text is the failure's own: in an alert with other lines, the author gives it the class.
 // 2. The ink of the quality label Blunder stands only in its places (BLUNDER_PLACES): the class text-blunder, and its
-//    token read by name, as in text-(--blunder) and var(--blunder). Rule 2 does not see a name that code puts together.
-//    The review's marks put the token's name together, and each label gets its own colour so (var(--{label}) in a
-//    style). No source file puts the class's name together (`text-${label}`), or makes it in CSS (@source inline).
+//    token read by name, as in text-(--blunder), var(--blunder) and getPropertyValue("--blunder"). Rule 2 does not see
+//    a name that code puts together. The review's marks build the token's name from their label, as in var(--{label}).
+//    No source file builds the class's name (`text-${label}`), and no CSS file lists the class (@source inline).
 //
 // A failure names the file, the line and the rule. Rule 1 does not see a role that a spread or a variable gives (no
 // file has one), nor an alert that a script makes. There is one, in packages/site/src/loadNotice.ts: its box shows when
@@ -26,7 +26,7 @@ const ROOT = join(import.meta.dirname, "..");
 const WITH_SVELTE = { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" };
 
 /** Blunder's ink: the class, or a read of its token (review.css's --blunder and --color-blunder). */
-const INK = /text-blunder(?![\w-])|\(\s*(?:[\w-]+:)?--(?:color-)?blunder(?![\w-])/;
+const INK = /text-blunder(?![\w-])|\(\s*(?:[\w-]+:)?--(?:color-)?blunder(?![\w-])|["'`]--(?:color-)?blunder["'`]/;
 /** The places of Blunder's ink: the file, and a part of the line that holds it. */
 const BLUNDER_PLACES = [
   { file: "apps/hedgeschool/src/routes/puzzles/+page.svelte", line: 'change < 0 && "text-blunder"' }, // a score's fall
@@ -121,8 +121,8 @@ test("rule 2 names the line of Blunder's ink outside its places", () => {
   assert.equal(strayBlunders("apps/mistak/src/new.svelte", line).length, 1, "a place is one file's");
   for (const bad of ['<p class="text-(--blunder)">', '<p class="text-(color:--blunder)">',
                      '<p class="hover:text-[var(--blunder)]/50">', '<p class="text-[color:var(--color-blunder)]">',
-                     "  color: var( --blunder, red);"])
+                     "  color: var( --blunder, red);", 'style.getPropertyValue("--blunder")'])
     assert.equal(strayBlunders("apps/mistak/src/new.svelte", bad).length, 1, bad);
-  for (const good of ["text-blunder-fill", "var(--blunder-fill)", "  --blunder: #c62b2f;"])
+  for (const good of ["text-blunder-fill", "var(--blunder-fill)", "  --blunder: #c62b2f;", '"--blunder-fill"'])
     assert.deepEqual(strayBlunders("apps/mistak/src/new.svelte", good), [], good);
 });

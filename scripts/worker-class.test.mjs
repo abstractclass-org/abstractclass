@@ -16,11 +16,12 @@ const KEPT = {
   "replay-results.ts": "its worker answers each search from a table, in the place of the engine",
 };
 
-/** An assignment to Worker, on any object, of anything but a new Proxy. */
-const ASSIGNS = /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\])\s*=(?![=>])(?!\s*new\s+Proxy\b)/;
+/** An assignment to Worker, on any object or alone at a statement's start, of anything but a new Proxy. */
+const ASSIGNS = /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\]|(?:^|[;{])\s*Worker)\s*=(?![=>])(?!\s*new\s+Proxy\b)/m;
 /** The start of a call of Object's and Reflect's functions that set a property by its name. */
 const SETTER = /\b(?:Object|Reflect)\s*\.\s*(?:assign|defineProperty|defineProperties|set)\s*\(/g;
-/** Worker as a property's name in the call's arguments: a string, or a key of an object. */
+/** Worker as a property's name in the call's arguments: a string, or a key of an object. An object that is made before
+ *  the call hides its keys. */
 const NAMES_WORKER = /,\s*["'`]Worker["'`]|[{,]\s*(?:Worker|["'`]Worker["'`])\s*[:,}(]/;
 
 /** The text of a call's arguments, from `start` to the parenthesis that closes the call. A parenthesis in a string
@@ -46,7 +47,7 @@ const RULE = "a browser test puts no class in the place of Worker, and this chec
 
 test("a class in the place of Worker is found, and a Proxy, a prototype's method and a comment are not", () => {
   for (const text of ["window.Worker = class extends Base {", "globalThis.Worker = class extends Worker {",
-                      "window.Worker =\n  class {", 'window["Worker"] = class {',
+                      "window.Worker =\n  class {", 'window["Worker"] = class {', "() => {\n  Worker = class {",
                       'page.route("**/*.js", hold);\nwindow.Worker = class {\n/* a comment */',
                       "const Counted = class extends Worker {};\nwindow.Worker = Counted;",
                       "(window as unknown as { Worker: unknown }).Worker = class extends Base {",
@@ -59,13 +60,14 @@ test("a class in the place of Worker is found, and a Proxy, a prototype's method
     assert.ok(replacesWorker(text), text);
   for (const text of ["window.Worker = new Proxy(Worker, {", "Worker.prototype.postMessage = function () {",
                       "(window as any).Worker = new Proxy(Worker, {", "if (window.Worker === Real) return;",
+                      "Worker = new Proxy(Worker, {", "const worker: Worker = made;",
                       'Object.defineProperty(Worker.prototype, "onmessage", { ...d });',
                       "Object.assign(window, { calls: 0 });\nconst made = { Worker: 1 };",
                       "// window.Worker = class extends Base {", "/* window.Worker = class { */"])
     assert.ok(!replacesWorker(text), text);
 });
 
-test("no browser test puts a subclass in the place of Worker, but the files that keep one by their reason", () => {
+test("no browser test puts anything but a Proxy in the place of Worker, but the files that keep a class", () => {
   const files = readdirSync(TESTS, { recursive: true, encoding: "utf8" }).filter(f => /\.[cm]?[jt]sx?$/.test(f));
   const found = files.filter(f => replacesWorker(readFileSync(join(TESTS, f), "utf8")));
   const others = found.filter(f => !(f in KEPT));

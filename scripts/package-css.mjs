@@ -103,8 +103,8 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 const parse = key => { const i = key.indexOf(":"); return [key.slice(0, i), key.slice(i + 1)]; };
 
 /** The names that the CSS `text` defines, each as a key (`utility:NAME`, `variant:NAME`, `class:NAME`, `var:--NAME`,
- *  `colour:NAME`, `font:NAME`, `breakpoint:NAME`) with its line, and each theme name of a namespace that this check does
- *  not read. */
+ *  `colour:NAME`, `font:NAME`, `breakpoint:NAME`) with its line, and each theme name of a namespace that this check
+ *  does not read. */
 export function definitions(text) {
   const css = withoutComments(text, true), names = [], unread = [];
   const add = (key, index) => names.push({ key, line: lineOf(css, index) });
@@ -187,6 +187,7 @@ function uses(text, keys, css = false) {
     const [kind, name] = parse(key), anywhere = css || kind === "var";
     return [...text.matchAll(patterns.get(key))].filter(m => anywhere || places[m.index]).map(m => ({
       key, line: lineOf(text, m.index),
+      // Only variantLike has a second group: the name after @variant.
       text: kind === "var" ? name : m[2] ? `@variant ${m[2]}` : tokenAt(text, m.index),
     }));
   });
