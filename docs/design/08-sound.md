@@ -72,7 +72,8 @@ How the sound was chosen (decisions/product.md, "Move sounds, and progress bars 
    list. Other jumps are silent: back, the start and the end, the chart, the
    fork keys, the line beside. A click on the place already on screen is silent too: the sound plays only when the
    board changes. So holding → plays one sound a step, and the animated engine line plays none. A sound that still
-   waits for its file when a later move is played is dropped, so that after a slow load at most one sound plays late.
+   waits for its file is dropped once a later sound is due, so that after a slow load at most one sound plays late. A
+   later sound at volume 0 counts, and so does the clip that a change in the display settings plays.
 6. **On by default,** as on Lichess, at the owner's volume (0.4), with a "Move sounds" switch and a volume slider in
    the display settings' Sound group. A change of volume plays a clip at the new level. Nothing plays before the
    visitor's first click or key.

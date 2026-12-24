@@ -15880,10 +15880,15 @@ position and the same score. So a turn that got the engine's position with more 
 abscls-59v7j. After a slow load, the sounds of all the moves that waited for the file started at the same moment, and
 two sounds at once sounded odd ([design 08](../design/08-sound.md)). Now `playMove` (`packages/site/src/sound.ts`) numbers
 its calls, and a sound whose call is no longer the newest when its file is ready does not play. At most one sound plays
-late, the newest move's.
+late, the newest call's.
 
 - **The rule has no time limit,** so there is no number to choose. A later move whose own file fails, or whose volume is
   0, drops the waiting sound too: both are then silent.
+- **The count is one for the page.** The clip that a change of the set or the volume plays in the display settings is a
+  call too: it drops a move's waiting sound, and a later move drops the clip while it waits. The newest call has the set
+  and the volume chosen last.
+- **The "Move sounds" switch drops nothing.** While it is off the pages do not call `playMove`, so a sound that waits
+  when it goes off still plays, as before this change.
 - **Lichess has no such rule** (`ui/site/src/sound.ts`): it plays a sound when its load ends, and limits the move sounds
   to one per 100 ms at the call.
 - **Tests:** `sound.test.ts` holds the load, and checks which sounds start when it ends. No test hears a sound.
