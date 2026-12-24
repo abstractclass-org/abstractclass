@@ -15997,13 +15997,17 @@ abscls-8tl1.100. Each site had its own copy of the tab, about 250 lines, and the
 abscls-vrw0. A game's delete that the browser's storage failed took the game's row away and counted as a delete. The
 game came back at the next load.
 
-- **What:** `deleteGame` (`packages/analysis/src/games.ts`) deletes the game's record first. When the browser does not
-  delete it, the function throws and changes nothing else: the variations and the Review link's pointer stay. The
-  Review tab keeps the row, shows "The site did not delete the game. Try again." under the games, and sends the error
-  to the error report with the kind `delete` (design 17). No `game_delete` event goes.
+- **What:** `deleteGame` (`packages/analysis/src/games.ts`) deletes the game's record first. When the browser does
+  not delete it, the function throws and changes nothing else: the variations and the Review link's pointer stay.
+  The Review tab keeps the row, shows "The site did not delete the game. Try again." in it, and sends the error to
+  the error report with the kind `delete` (design 17). No `game_delete` event goes.
 - **When only the variations stay behind,** the game is gone, as the player asked. The page says nothing.
 - **Why one after the other:** the two deletes ran at the same time before, so a failure could leave a game without its
   variations.
-- **Where the line is:** under the games. On a window from 640 pixels wide it is at the right, under the Delete
-  buttons. At the left, the consent banner covered it at 1280 by 800 pixels, and the page had no room to scroll there.
+- **Where the line is:** in the game's row, under its Delete. Two other places did not work. Under the whole list,
+  the line of the first of 30 games was 567 to 2,526 pixels below the window, once the consent banner was answered
+  (three sites, 390 and 700 pixels wide). There, and with one game, the banner covered up to 161 pixels of the
+  line's width from 640 to 800 pixels wide, because the page had no room to scroll. So from 640 pixels the list
+  keeps the banner's room under it while the line shows. Below 640 pixels the page keeps that room already (design
+  25).
 - **Openings reports an image that the browser did not make,** as the review and the Analysis board do (kind `image`).

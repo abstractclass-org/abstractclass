@@ -173,11 +173,11 @@ one item for each turn, separated by spaces.
   17). 500 ms is Windows' default double-click time.
 - **A confirmed delete deletes the game, and its row goes at once.**
 - **A delete that the browser fails deletes nothing.** The game's record goes first. When the browser does not delete
-  it, the variations and the Review link's pointer stay too, and the row stays. A red line under the games says: "The
-  site did not delete the game. Try again." On a window from 640 pixels wide, the line is at the right, under the
-  Delete buttons, where the consent banner does not cover it. The error goes to the site's error report only (design
-  17), and no delete counts. When only the variations stay behind, the game is gone, as the player asked, and the page
-  says nothing.
+  it, the variations and the Review link's pointer stay too, and the row stays. A red line in the game's row, under its
+  Delete, says: "The site did not delete the game. Try again." So the line is where the player clicked, also in a list
+  that is longer than the window. The page scrolls it into view, clear of the consent banner (design 25). The error
+  goes to the site's error report only (design 17), and no delete counts. When only the variations stay behind, the
+  game is gone, as the player asked, and the page says nothing.
 
 ### Storage that the browser keeps
 

@@ -5,9 +5,10 @@
 // the paste's), with its help line, scrolls clear of it (intoViewClearOfCard, pageScroll.ts). The failed keeps of the
 // import page and the shared review's arrival, and Cyanotype's refusal of a partner's game, show their line near the
 // page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
-// the rest. With the banner answered, the room goes and a failure line does not move the page. From 640 pixels the card
-// is narrower than the window and the page keeps no room: there the line of a game that the browser did not delete is at
-// the list's right, under the Delete buttons, clear of the card without a scroll. A touch screen, as a phone: the document scrolls (site.css).
+// the rest. With the banner answered, the room goes and the form's failure lines do not move the page. From 640 pixels the
+// card is narrower than the window and the page keeps no room. The line of a game that the browser did not delete shows in
+// the game's row, so that it is in view in a long list too, and from 640 pixels the list keeps the card's room for it
+// (GameList.svelte). A touch screen, as a phone: the document scrolls (site.css).
 // The review file and the keeps fail with a fault that keeps nothing: each write gives a value that the browser cannot
 // copy (not-kept.ts, uncopyableWrites). Mistak shows the banner in a build that stores practice games
 // (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps the same room: on its start and in
@@ -22,7 +23,7 @@ import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/reco
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
 import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
 import { uncopyableWrites } from "./not-kept.ts";
-import { deleteGame, failDeletes, openKeptGame } from "./kept-game.ts";
+import { deleteGame, failDeletes, openKeptGames } from "./kept-game.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { MISTAK, MISTAK_REVIEW, THREE_MOVES, atMistak, openMistakReview, readMistakReview } from "./mistak-review.ts";
 import { practiceGameOn } from "./mistak-practice.ts";
@@ -174,20 +175,16 @@ async function failPaste(page: Page, { at, paste }: Site) {
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
 }
 
-/** Deletes a kept game on the Review tab, with the card, and the browser fails it. Then the line is in the window, and
- *  no part of it is under the card. */
-async function failDelete(page: Page, { at, game }: Site) {
+/** Deletes the first of `count` kept games on the Review tab, with the card or once the visitor `answered` it, and the
+ *  browser fails the delete. Then the player reads the whole line: in the window, and no part of it under the card. */
+async function failDelete(page: Page, { at, game }: Site, { count = 1, answered = false } = {}) {
   await failDeletes(page);
-  await openKeptGame(page, at("/review"), game());
+  await openKeptGames(page, at("/review"), game(), count);
   await expect(card(page)).toBeVisible({ timeout: 60_000 });
+  if (answered) await card(page).getByRole("button", { name: "Decline" }).click();
   await deleteGame(page);
-  const line = page.getByRole("alert");
-  await expect(line).toHaveText("The site did not delete the game. Try again.");
-  await expect(line).toBeInViewport({ ratio: 1 });
-  await expect.poll(async () => {
-    const [l, c] = [(await line.boundingBox())!, (await card(page).boundingBox())!];
-    return l.x < c.x + c.width && c.x < l.x + l.width && l.y + l.height > c.y;
-  }).toBe(false);
+  await expect(page.getByRole("alert")).toHaveText("The site did not delete the game. Try again.");
+  await expect.poll(() => underCard(page)).toBe(0);
 }
 
 for (const site of SITES) {
@@ -210,6 +207,9 @@ for (const site of SITES) {
         });
 
         test("the line of a game not deleted scrolls clear of the card", ({ page }) => failDelete(page, site));
+
+        test("the line of a game not deleted is in the window in a long list, with the banner answered",
+             ({ page }) => failDelete(page, site, { count: 30, answered: true }));
 
         test("Load a review file can scroll clear of the card and takes a tap", async ({ page }) => {
           await tapLoadFile(page, site.at);
@@ -272,6 +272,17 @@ for (const site of SITES) {
     }
   });
 
+  // From 640 pixels up to about 800, the card reaches under the line's place at the right of its row
+  for (const width of [640, 700, 768, 800, 1280]) {
+    test.describe(`${site.name}, a window ${width} px wide with a mouse`, () => {
+      test.use({ viewport: { width, height: 800 } });
+      test.beforeEach(() => skipNoSite(site.name));
+
+      test("the line of a game not deleted is clear of the card", ({ page }) => failDelete(page, site));
+      test("so is the line of the first game of a long list", ({ page }) => failDelete(page, site, { count: 30 }));
+    });
+  }
+
   test.describe(`${site.name}, a screen 1280 px wide with a mouse`, () => {
     test.use({ viewport: { width: 1280, height: 800 } });
     test.beforeEach(() => skipNoSite(site.name));
@@ -282,7 +293,8 @@ for (const site of SITES) {
       expect(await room(page, "content")).toBe("none");
     });
 
-    test("the line of a game not deleted is clear of the card", ({ page }) => failDelete(page, site));
+    test("the line of a game not deleted is in the window in a long list, with the banner answered",
+         ({ page }) => failDelete(page, site, { count: 30, answered: true }));
   });
 }
 

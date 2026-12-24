@@ -159,12 +159,14 @@ Lichess and chess.com keep every game played on them:
   pixels the card is at the window's lower left, 448 pixels wide at most, and the page keeps no room: at 768 and 1280
   pixels it covers no failure line and no button of the Review tab. A line that tells why a load failed, with its help
   line, scrolls clear of the card as it shows (`intoViewClearOfCard` in `packages/site/src/pageScroll.ts`): the Review
-  tab's paste and review file. The scroll is smooth, and instant for a player who asks for reduced motion. The pages
-  that tell of a failed keep (the import page, and the arrivals of a shared review and of a partner's game) show their
-  line near the page's top, clear of the card. When the visitor answers, the card goes, and its room with it. A failure
-  line then does not move the page. Mistak shows the card in a build that stores practice games
-  (`MISTAK_STORE_PRACTICE_GAMES`), as Cyanotype does, with the same room and the same scroll. The check in a browser:
-  `tests/corner-card.spec.ts`, on the three sites.
+  tab's paste and review file. So does the line of a kept game that the browser did not delete (design 11). The card can
+  cover its place up to about 800 pixels, so from 640 pixels the list of games keeps the card's room under it while that
+  line shows (`packages/review/src/GameList.svelte`). The scroll is smooth, and instant for a player who asks for
+  reduced motion. The pages that tell of a failed keep (the import page, and the arrivals of a shared review and of a
+  partner's game) show their line near the page's top, clear of the card. When the visitor answers, the card goes, and
+  its room with it. A failure line of the form then does not move the page. Mistak shows the card in a build that stores
+  practice games (`MISTAK_STORE_PRACTICE_GAMES`), as Cyanotype does, with the same room and the same scroll. The check
+  in a browser: `tests/corner-card.spec.ts`, on the three sites.
 - **Tests:** `src/lib/practice/stored.test.ts` checks the stored game, and the Function on the real schema in Node's
   own SQLite, behind the part of D1's binding that the Function uses.
 

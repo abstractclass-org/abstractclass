@@ -118,15 +118,16 @@ edit in the same commit), so their changes still apply.
    storage and the record, which depend on no package. The analysis depends on them. The site's frame depends on
    them too. Its tests also load the analysis package's loader of runes, so the analysis is in its
    `devDependencies`. The review and the import's frame depend on the site's frame. Both depend on the analysis too:
-   the review draws its results and labels, and the import's frame uses its store of games. The practice depends on
-   the review, and the measure depends on the analysis and the site's frame. So each package can be
-   type-checked and tested with the packages below it alone, and a change in a package cannot break the tests of a
-   package below it. When a lower package needs a part of a higher one, that part moves down. For example, the site's
-   error reports hide the part of an address after its `#` when it holds a game. So `holdsGame` and `hashParams` are
-   in the site's `addressHash.ts`, and every caller takes them from there, the import's `importHash.ts` too. A check of
-   `npm run check:all` (`scripts/package-deps.mjs`) refuses a cycle among the `@abstractclass` dependencies of the
-   package.json files in `packages/` and `apps/`, in any of their fields. It also refuses an import of an
-   `@abstractclass` package that the importer's package.json does not list, because the first check sees only the
+   the review draws its results and labels, and the import's frame uses its store of games. The review depends on the
+   import's frame, for the Review tab's own import of a game. The practice depends on the review, and the measure
+   depends on the analysis and the site's frame. So each package can be type-checked and tested with the packages
+   below it alone, and a change in a package cannot break the tests of a package below it. When a lower package needs
+   a part of a higher one, that part moves down. For example, the site's error reports hide the part of an address
+   after its `#` when it holds a game. So `holdsGame` and `hashParams` are in the site's `addressHash.ts`, and every
+   caller takes them from there, the import's `importHash.ts` too. A check of `npm run check:all`
+   (`scripts/package-deps.mjs`) refuses a cycle among the `@abstractclass` dependencies of the package.json files in
+   `packages/` and `apps/`, in any of their fields. It also refuses an import of an `@abstractclass` package that the
+   importer's package.json does not list, because the first check sees only the
    listed dependencies. A third check (`scripts/package-css.mjs`) refuses a CSS name that a package takes and that
    only a package outside its `dependencies` defines: a class, a variant, a theme colour or font, or a custom
    property. A site that does not import that package's CSS shows the part without its style. A name that only the

@@ -31,19 +31,15 @@
              setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
            })}
            imports={{
-             source: () => "pasted_record", unread: () => "record", waiting: () => "Checking…",
+             source: () => "pasted_record",
              read: text => {
                const { recordText, record } = readPasted(text);
                return { moves: record.moves, keep: () => importRecord(recordText, record) };
              },
            }}
            files={{
-             kind: fileKind, go: goto,
-             open: async (text, load, ask) => openAnalysisFile(text, await manifestToLoad(load), ask),
-             review: async (text, load) => {
-               const { id, file } = await loadReviewFile(text, await manifestToLoad(load));
-               return { id, moves: parseRecord(file.record).moves.length, results: file.analyses.length > 0 };
-             },
+             kind: fileKind, manifest: manifestToLoad, open: openAnalysisFile, go: goto, keep: loadReviewFile,
+             moves: record => parseRecord(record).moves.length,
            }}
            exports={{
              items: reviewExports, engine: ENGINE_NAME,

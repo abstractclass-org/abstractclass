@@ -1,15 +1,16 @@
 // The site's own failures that are not the engine's, on Hedge School, Cyanotype and Mistak: the image of a line that
 // the site did not make (Hedge School's Openings too), an export that did not complete, the practice games that the site
-// did not delete, and a game of the Review tab's list that the browser did not delete. Each shows the site's line in strict Simplified Technical English (what failed, then what the player can do), and the
-// error's message goes into the error report only (design 17, "Error reports": siteError), with no engine_error event.
-// The page never shows the message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the
-// export run on the Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off.
+// did not delete, and a game of the Review tab's list that the browser did not delete. Each shows the site's line in
+// strict Simplified Technical English (what failed, then what the player can do), and the error's message goes into the
+// error report only (design 17, "Error reports": siteError), with no engine_error event. The page never shows the
+// message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the export run on the
+// Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off.
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGame } from "./kept-game.ts";
+import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGames } from "./kept-game.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
@@ -114,26 +115,33 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
 
     test("a kept game that the browser does not delete: the line, its row and variations stay, and one report", async () => {
       await failDeletes(page);
-      await openKeptGame(page, new URL("/review", base()).href, record);
-      const rows = keptRows(page), line = page.getByRole("alert");
-      await expect(rows).toHaveCount(1);
+      await openKeptGames(page, new URL("/review", base()).href, record, 2);
+      const rows = keptRows(page), line = rows.first().getByRole("alert"); // in the row of the game
+      await expect(rows).toHaveCount(2);
       await deleteGame(page);
       await expect(line).toHaveText(GAME_NOT_DELETED);
       await expect(line).toBeInViewport();
       await expect(page.getByText(NO_GAME_DELETE)).toHaveCount(0);
-      await expect(rows).toHaveCount(1);
+      await expect(page.getByRole("alert")).toHaveCount(1);
+      await expect(rows).toHaveCount(2);
       expect(await heldGame(page)).toEqual([true, true]);
       await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception"]);
       expect(messages(sent, "delete")).toEqual([NO_GAME_DELETE]);
       expect(sent.filter(e => e.event === "game_delete")).toEqual([]);
+      // A second try that fails gives a new line, not the first one's element: a screen reader then says it again
+      await line.evaluate(p => { p.dataset.said = ""; });
+      await deleteGame(page);
+      await expect(page.locator("[role=alert]:not([data-said])")).toHaveText(GAME_NOT_DELETED);
+      await expect(page.locator("[data-said]")).toHaveCount(0);
+      await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception", "$exception"]);
       // The next try, which the browser takes: the row and the line go, and the delete counts
       await letDeletes(page);
       await deleteGame(page);
-      await expect(rows).toHaveCount(0);
-      await expect(line).toHaveCount(0);
+      await expect(rows).toHaveCount(1);
+      await expect(page.getByRole("alert")).toHaveCount(0);
       await expect.poll(() => heldGame(page)).toEqual([false, false]);
       await expect.poll(() => sent.filter(e => e.event === "game_delete").length, { timeout: 15_000 }).toBe(1);
-      expect(reports(sent, "delete")).toEqual(["$exception"]);
+      expect(reports(sent, "delete")).toHaveLength(2);
     });
 
     if (site === "Hedge School") test("an image on Openings that the browser does not make: the line, and one report", async () => {

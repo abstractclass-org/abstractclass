@@ -40,7 +40,6 @@
      sites. An imported record with a `TPS` tag keeps its review. -->
 <ReviewTab {chosen} site={SITE_NAME} heading="Review your Tak game"
            intro="See where the game turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your browser."
-           problemClass="[overflow-wrap:anywhere]" hintId="game-hint"
            fileHint="Load a review file that {SITE_NAME} exported, from this browser or from a different browser. You can also drop the file on this page. The review opens immediately, with the results of the engine in the file."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
@@ -57,12 +56,8 @@
              },
            }}
            files={{
-             kind: fileKind, go: goto,
-             open: async (text, load, ask) => openAnalysisFile(text, await manifestToLoad(load), ask),
-             review: async (text, load) => {
-               const { id, file } = await loadReviewFile(text, await manifestToLoad(load));
-               return { id, moves: parseRecord(file.record).moves.length, results: file.analyses.length > 0 };
-             },
+             kind: fileKind, manifest: manifestToLoad, open: openAnalysisFile, go: goto, keep: loadReviewFile,
+             moves: record => parseRecord(record).moves.length,
            }}
            exports={{
              items: reviewExports, engine: ENGINE_NAME,

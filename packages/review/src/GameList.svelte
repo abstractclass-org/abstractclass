@@ -13,22 +13,23 @@
 <script lang="ts">
   // The player's games in the Review tab (Hedge School's designs 11 and 22), kept in this browser
   // (@abstractclass/analysis/games.ts): each game with its link, its Export and its Delete, and a line on what the
-  // browser answered to the request to keep them (@abstractclass/storage/persist.ts). The Review tab gives the
-  // rows (ReviewTab.svelte). A Delete asks first (ConfirmDialog). A confirmed delete calls `ondelete`, which deletes the game and
-  // takes its row out at once: the dialog takes a double click's second click, so no other row moves under it.
+  // browser answered to the request to keep them (@abstractclass/storage/persist.ts). The Review tab gives the rows
+  // (ReviewTab.svelte). A Delete asks first (ConfirmDialog). A confirmed delete calls `ondelete`, which deletes the game
+  // and takes its row out at once: the dialog takes a double click's second click, so no other row moves under it.
   // `ondecide` takes each answer, for a site's analytics: a "no" is a delete that the question stopped, and an
   // "undecided", the second click of a double click, is no decision.
-  // `problem` is the line of a delete that failed, under the games: the row stays. The page scrolls to it
-  // on a phone. On a wider window the page keeps no room for the corner card, at its left, so the line is at the right,
-  // under the Delete buttons.
+  // `problem` is the line of a delete that failed, by its game: it shows in the game's row, under the Delete that the
+  // player clicked, since the list can be longer than the window. The page scrolls it into view, clear of the corner
+  // card. Below 640 pixels the page keeps room for that scroll (site.css). From 640 pixels it keeps none, so the list
+  // keeps the room under it while the line and the card show.
   // Each row's Export is the menu's light form (ExportMenu.svelte, `light`): a plain button until its first use.
   import ExportMenu from "./ExportMenu.svelte";
   import ConfirmDialog, { type Answer } from "@abstractclass/site/ConfirmDialog.svelte";
-  import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
+  import { intoView, intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
 
-  let { games, kept, site, problem = "", ondelete, ondecide }:
-    { games: GameRow[]; kept: boolean; site: string; problem?: string; ondelete: (id: string) => Promise<void>;
-      ondecide?: (answer: Answer) => void } = $props();
+  let { games, kept, site, problem = null, ondelete, ondecide }:
+    { games: GameRow[]; kept: boolean; site: string; problem?: { id: string; text: string } | null;
+      ondelete: (id: string) => Promise<void>; ondecide?: (answer: Answer) => void } = $props();
 
   // The game whose Delete was clicked, while its question shows.
   let deleting = $state<{ id: string; name: string } | null>(null);
@@ -42,7 +43,7 @@
 </script>
 
 {#if games.length}
-  <section class="bg-panel border border-line rounded-lg px-5 py-5">
+  <section class={["bg-panel border border-line rounded-lg px-5 py-5", problem && "sm:mb-[var(--corner-card,0px)]"]}>
     <h2 class="mb-2 text-lg font-bold">Your games</h2>
     <ul class="grid gap-1.25 mb-1.5">
       {#each games as game (game.id)}
@@ -54,10 +55,12 @@
           <span class="ml-auto flex items-center gap-1.5"><ExportMenu side="bottom" light {...game.exports} />
             <button type="button" class="px-2 py-0 text-xs" aria-label="Delete {game.title}"
                     onclick={() => (deleting = { id: game.id, name: game.title })}>Delete</button></span>
+          {#if problem?.id === game.id}
+            <p class="basis-full text-error sm:text-right" role="alert" {@attach intoView} {@attach intoViewClearOfCard}>{problem.text}</p>
+          {/if}
         </li>
       {/each}
     </ul>
-    {#if problem}<p class="mb-1.5 text-error sm:w-fit sm:ml-auto" role="alert" {@attach intoViewClearOfCard}>{problem}</p>{/if}
     <p class="text-sm text-muted">
       {#if kept}Kept in this browser until you delete them.
       {:else}Kept in this browser only, which may clear them when its disk is almost full, or Safari after seven days

@@ -1,10 +1,12 @@
-// A game that the browser holds, in the list of the Review tab, and a delete of it that the browser's storage fails or
-// takes, on the three sites. The game goes straight into the site's store, so no engine runs.
+// Games that the browser holds, in the list of the Review tab, and a delete of one that the browser's storage fails or
+// takes, on the three sites. The games go straight into the site's store, so no engine runs.
 import { expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { keptGame } from "./cyanotype-review.ts";
+import { storedBoard } from "./keep-board.ts";
+import { fileInput } from "./review-file.ts";
 
 const ID = "kept-game";
-const WHERE = { name: NAME, games: STORES.games, branches: STORES.branches, id: ID };
 
 /** From the page's next load on, each removal from the store of the games aborts its transaction, as a fault of the
  *  browser's storage does, until letDeletes. */
@@ -19,43 +21,36 @@ export const failDeletes = (page: Page) => page.addInitScript(games => {
 /** The open page's removals work again. */
 export const letDeletes = (page: Page) => page.evaluate(() => { (window as { deletesWork?: true }).deletesWork = true; });
 
-/** Opens the Review tab at `url` with one kept game of `record` and its variations. */
-export async function openKeptGame(page: Page, url: string, record: string) {
+/** Opens the Review tab at `url` with `count` kept games of `record`. The first of the list has its variations too. */
+export async function openKeptGames(page: Page, url: string, record: string, count = 1) {
   await page.goto(url);
   // The tab has read its store, which makes it
-  await expect(page.locator("input[type=file][data-ready]")).toBeAttached({ timeout: 60_000 });
-  await page.evaluate(({ name, games, branches, id, record }) => new Promise<void>((resolve, reject) => {
+  await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+  await page.evaluate(({ name, games, branches, id, record, count }) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(name);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const tx = open.result.transaction([games, branches], "readwrite");
-      tx.objectStore(games).put({ version: 1, id, record, added: "2026-12-01T10:00:00.000Z" }, id);
+      for (let k = 0; k < count; k++) { // each a day older than the one before, which the list shows first
+        const key = k ? `${id}-${k}` : id, added = new Date(Date.UTC(2026, 11, 1) - k * 86_400_000).toISOString();
+        tx.objectStore(games).put({ version: 1, id: key, record, added }, key);
+      }
       tx.objectStore(branches).put({ version: 2, nodes: [] }, id);
       tx.oncomplete = () => { open.result.close(); resolve(); };
       tx.onabort = () => reject(tx.error);
     };
-  }), { ...WHERE, record });
+  }), { name: NAME, games: STORES.games, branches: STORES.branches, id: ID, record, count });
   await page.goto(url);
 }
 
 /** The rows of the tab's list. */
 export const keptRows = (page: Page) => page.getByRole("region", { name: "Review a game" }).locator("li");
 
-/** Deletes the one game of the list. The question's Delete waits for the double-click time, and the click for it. */
+/** Deletes the list's first game. The question's Delete waits for the double-click time, and the click for it. */
 export async function deleteGame(page: Page) {
-  await keptRows(page).getByRole("button", { name: /^Delete / }).click();
+  await keptRows(page).first().getByRole("button", { name: /^Delete / }).click();
   await page.getByRole("alertdialog", { name: "Delete this game?" }).getByRole("button", { name: "Delete" }).click();
 }
 
-/** Whether the browser's store holds the game, and its variations. */
-export const heldGame = (page: Page) => page.evaluate(({ name, games, branches, id }) =>
-  new Promise<boolean[]>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction([games, branches], "readonly");
-      const found = [games, branches].map(store => tx.objectStore(store).count(id));
-      tx.oncomplete = () => { open.result.close(); resolve(found.map(f => f.result > 0)); };
-      tx.onabort = () => reject(tx.error);
-    };
-  }), WHERE);
+/** Whether the browser's store holds the list's first game, and its variations. */
+export const heldGame = async (page: Page) => [!!await keptGame(page, ID), !!await storedBoard(page, ID)];
