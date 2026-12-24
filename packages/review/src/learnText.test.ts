@@ -30,9 +30,9 @@ const VERDICTS: Partial<Record<LearnStep, Verdict>> = {
 const state = (step: LearnStep, outcomes: Outcome[] = ["solved", "solved", "solved", "solved", "shown", "skipped"], at = 0) =>
   ({ step, verdict: VERDICTS[step], outcomes, moments: Array(6).fill({ loss: 0.2584 }), at, looked: false, hints: [], asked: undefined, tries: 0,
      hintsShown: 0 }) as unknown as LearnState<Words>;
-/** The words of a state's buttons. `more`: another hint follows. */
-const words = (s: LearnState<Words>, more = true, opponent = BUTTON.opponent) =>
-  LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, { ...BUTTON, opponent }, more));
+/** The words of a state's buttons. `more`: another hint follows. `own`: what they name, where it is not BUTTON's. */
+const words = (s: LearnState<Words>, more = true, own: Partial<typeof BUTTON> = {}) =>
+  LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, { ...BUTTON, ...own }, more));
 const STEPS = Object.keys(ROWS) as LearnStep[];
 
 test("each state has the design's words", () => {
@@ -85,7 +85,7 @@ test("the hint in words and the ring have the design's words on Cyanotype, and t
     const { text, short } = learnText(s, { ...WORDS, move: "move", ...more });
     assert.equal(text, table.get(row)?.text, row);
     assert.ok(s.hints.at(-1) === "kind" && s.asked !== "line" ? short.endsWith(`: ${more?.kind?.short ?? more?.kind?.noun}.`) : short && text.includes(short), row);
-    assert.deepEqual(words(s, s.hints.at(-1) === "kind", "opponent"), buttons(row), row);
+    assert.deepEqual(words(s, s.hints.at(-1) === "kind", { opponent: "opponent" }), buttons(row), row);
   }
 });
 
@@ -146,7 +146,7 @@ test("by edge, the best turn's other move has the design's words, and they do no
   assert.deepEqual(learnText(other, edge), { text: said, short: said });
   assert.equal(learnText(other, { ...WORDS, unit: "move", move: "move" }).text, "This move is in the engine's best turn too.");
   assert.equal(learnText({ ...other, verdict: { kind: "best" } }, edge).text, "This is the engine's best edge.");
-  assert.deepEqual(LEARN_BUTTONS.best.map(b => learnButtonText(b, other, { ...BUTTON, unit: "edge" }, true)), buttons(row));
+  assert.deepEqual(words(other, true, { unit: "edge" }), buttons(row));
 });
 
 test("the status line gives a hint in words in short, because nothing on the board shows it", () => {

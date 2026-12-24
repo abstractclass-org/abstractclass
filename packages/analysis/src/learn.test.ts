@@ -276,6 +276,8 @@ test("by edge, a try is one edge, judged from the position before it", () => {
 
 // By edge, Blue's turn 3 starts with a mistake: d lost 0.3. The engine's best turn there is x y
 const byEdge = (moves = ["a", "b", "c", "d", "e"]) => momentsOf(reviewed(moves, [0.8, 0.8, 0.8, 0.8, 0.5, 0.5]), "edge", BLUE)[0];
+/** That mistake with another analysis of its start. */
+const byEdgeFrom = (a: Partial<Analysis<string>>) => ({ ...byEdge(), analysis: { ...byEdge().analysis, ...a } });
 const FALLS = { win: 0.6, visits: DEPTH }; // alone, the try loses 0.2
 
 test("by edge, each move of the engine's best turn is the best one at the turn's start, with no search", () => {
@@ -288,17 +290,16 @@ test("by edge, each move of the engine's best turn is the best one at the turn's
   assert.equal(judge("y", { at: { ...byEdge(), moves: ["y"] } }), "game"); // the game's own move stays refused
 });
 
-test("by edge, a move of the best turn that is the first choice itself is the best one, not the turn's other move", () => {
-  const at = { ...byEdge(), analysis: { ...byEdge().analysis, candidates: analysis(0.8, ["y x"]).candidates } };
-  assert.equal(judge("y", { at, ...FALLS }), "best"); // the second move of x y, and the search's first choice now
-  assert.equal(judge("x", { at: { ...at, best: ["y"] }, ...FALLS }), OTHER);
+test("by edge, the best turn's second move that is the first one's mirror image is the best one, not the turn's other move", () => {
+  const [x, y] = analysis(0.8, ["x y", "y x"]).candidates, at = byEdgeFrom({ candidates: [x, { ...y, twinOf: "x" }] });
+  assert.equal(judge("y", { at, ...FALLS }), "best");
+  assert.equal(judge("y", { at: byEdgeFrom({ candidates: [x, y] }), ...FALLS }), OTHER); // no twin
 });
 
 test("by edge, the best turn's second move is judged alone where it does not start that turn", () => {
-  const at = byEdge(), from = (a: Partial<Analysis<string>>) => ({ ...at, analysis: { ...at.analysis, ...a } });
-  assert.equal(judge("y", { at: from({ candidates: analysis(0.8, ["x"]).candidates }), ...FALLS }), "refused 0.200"); // a best turn of one move
-  assert.equal(judge("y", { at: from({ visits: 255 }), ...FALLS }), null); // a start with too few visits for a label
-  assert.equal(judge("y", { at, after: position(4, true, [1, 3]) }), "refused 0.800"); // it ends the game
+  assert.equal(judge("y", { at: byEdgeFrom({ candidates: analysis(0.8, ["x"]).candidates }), ...FALLS }), "refused 0.200"); // a best turn of one move
+  assert.equal(judge("y", { at: byEdgeFrom({ visits: 255 }), ...FALLS }), null); // a start with too few visits for a label
+  assert.equal(judge("y", { at: byEdge(), after: position(4, true, [1, 3]) }), "refused 0.800"); // it ends the game
   const [second] = momentsOf(line, "edge", BLUE), [first] = momentsOf(reviewed(["a"], [0.8, 0.5]), "edge", BLUE);
   assert.deepEqual([second.start, first.start], [4, 0]);
   assert.equal(judge("y", { at: second, win: 0.5, visits: DEPTH }), "refused 0.200"); // the turn's second move
@@ -306,7 +307,7 @@ test("by edge, the best turn's second move is judged alone where it does not sta
 });
 
 test("by edge, the book judges the best turn's second move between two of its positions, as its label", () => {
-  const at = { ...byEdge(), analysis: { ...byEdge().analysis, book: true as const } };
+  const at = byEdgeFrom({ book: true });
   assert.equal(judge("y", { at }), null); // whether the book has the position after it is not known yet
   assert.equal(judge("y", { at, win: 0.6, book: true }), "refused 0.200");
   assert.equal(judge("y", { at, win: 0.6 }), OTHER); // it leaves the book

@@ -127,8 +127,8 @@ passes (below).
 after the second one. The enemy does not move between the two edges, and the score is paid at the turn's end. So the
 turn is the decision that was wrong. With "Review by" set to Edge, a try is one edge. At a turn's start, each of the two
 edges of the engine's best turn is then the best one, as its label is once the turn is whole
-([design 10](10-labels.md), item 5). Where such an edge is not the best one by itself, the card says that it is in the
-engine's best turn, and not that it is the engine's best edge. The game's own edge stays refused.
+([design 10](10-labels.md), item 5). Where such an edge is not the best one by itself, the card says only that it is
+in the engine's best turn. The game's own edge stays refused.
 
 - After the first edge, the card says so and waits. ← or Escape takes the edge back, and it leaves the tree. There is
   no verdict on a first edge alone, because its value assumes the best second edge.
@@ -182,9 +182,9 @@ status region, so a screen reader says each new state.
 
 The text is text that a player follows, so it is strict Simplified Technical English. The moves and the numbers in it
 are examples. A line of the card never breaks inside a move's name. With "Review by" set to Edge, the texts say "edge"
-for "turn". The row "By edge" of the table has its text for Edge already, and its "turn" stays. On a phone the status
-line repeats one sentence of the text, the one that says what to do or what the verdict is. A hint in words is there in
-short (item 7).
+for "turn". The row whose state starts with "By edge" has its text for Edge already, so its "turn" stays. On a phone the
+status line repeats one sentence of the text, the one that says what to do or what the verdict is. A hint in words is
+there in short (item 7).
 
 | State | Text | Buttons |
 |---|---|---|
