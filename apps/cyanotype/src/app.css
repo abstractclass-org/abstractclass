@@ -2,6 +2,8 @@
 /* The sites' shared style: Hedge School's colour tokens, its base styles, its page area and its general controls,
    with `btn-danger` (packages/site). */
 @import "@abstractclass/site/site.css";
+/* The widths at which the header shows its links, for the jam games' sites. */
+@import "@abstractclass/site/jamHeader.css";
 /* The review's view and its parts, with their style (packages/review): Tailwind finds their classes there. */
 @import "@abstractclass/review/review.css";
 /* The practice's settings card and game frame (packages/practice): Tailwind finds their classes there. */
@@ -39,13 +41,4 @@
 @theme inline {
   --color-board: var(--board-bg);
   --color-area: var(--area);
-}
-
-/* The header's two widths (src/routes/+layout.svelte, design 33), as Tailwind breakpoints. Below `header-links` the
-   links are in the site's menu, and from it they are in the header. From `header-gaps` the links have wide gaps.
-   They are in pixels, so Tailwind puts them before its own breakpoints, which are in rem: on an element with both, the
-   rule of `sm:` or `lg:` wins. */
-@theme {
-  --breakpoint-header-links: 900px;
-  --breakpoint-header-gaps: 940px;
 }

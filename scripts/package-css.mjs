@@ -5,8 +5,9 @@
 //
 // This check reads the CSS files of each folder in packages/ (as codeFiles walks them) and the names that they define:
 // each `@utility`, each `@custom-variant`, each class of a selector, each custom property (`--name:`), and the theme's
-// colours and fonts (`--color-NAME` and `--font-NAME` in a `@theme` block, the utilities bg-NAME, text-NAME, font-NAME
-// and the others of COLOUR_UTILITIES). It then reads each package's code and CSS (.ts, .mts, .js, .mjs, .svelte and
+// colours, fonts and breakpoints (`--color-NAME`, `--font-NAME` and `--breakpoint-NAME` in a `@theme` block: the
+// utilities bg-NAME, text-NAME, font-NAME and the others of COLOUR_UTILITIES, and the variants NAME:, min-NAME: and
+// max-NAME:). It then reads each package's code and CSS (.ts, .mts, .js, .mjs, .svelte and
 // .css, not its tests and not its comments) for the names that it takes: a class, a variant (`NAME:`, `@variant NAME`),
 // a colour utility, and a custom property (`var(--NAME)`, Tailwind's `(--NAME)`, and a string that is one property's
 // name, as getPropertyValue reads it). It refuses a name that some package's CSS defines and that the using package
@@ -51,9 +52,9 @@ const COLOUR_UTILITIES = [
   "outline", "ring", "ring-offset", "inset-ring", "shadow", "inset-shadow", "drop-shadow", "text-shadow", "fill",
   "stroke", "decoration", "accent", "caret", "divide", "placeholder", "from", "via", "to",
 ];
-/** The theme's namespaces that this check reads, each with its utilities' prefixes. A `@theme` block with a name of
- *  another namespace is refused, so that no name passes unread: add the namespace here with its utilities. */
-const NAMESPACES = new Map([["color", COLOUR_UTILITIES], ["font", ["font"]]]);
+/** The theme's namespaces that this check reads, each with the kind of its names' keys (usePattern). A `@theme` block
+ *  with a name of another namespace is refused, so that no name passes unread: add the namespace here. */
+const NAMESPACES = new Map([["color", "colour"], ["font", "font"], ["breakpoint", "variant"]]);
 
 /** The names that a package's CSS defines again and that Tailwind already gives: they stay Tailwind's, and any package
  *  may take them. site.css redefines dark: (to follow the site's theme), sets white again after it clears Tailwind's
@@ -114,7 +115,7 @@ export function definitions(text) {
     for (const m of block.text.matchAll(/(?<![\w-])--([a-z]+)-([\w-]+)\s*:/g)) {
       if (m[2] === "*" || m[2].includes("--")) continue; // a namespace's clearing, or a name's own setting
       const index = block.index + m.index;
-      if (NAMESPACES.has(m[1])) add(`${m[1] === "color" ? "colour" : m[1]}:${m[2]}`, index);
+      if (NAMESPACES.has(m[1])) add(`${NAMESPACES.get(m[1])}:${m[2]}`, index);
       else unread.push({ name: `--${m[1]}-${m[2]}`, line: lineOf(css, index) });
     }
   return { names, unread };
@@ -140,7 +141,7 @@ function usePattern(key) {
     case "colour": return classLike(`(?:${COLOUR_UTILITIES.map(escape).join("|")})-${escape(name)}`);
     case "font": return classLike(`font-${escape(name)}`);
     case "variant":
-      return new RegExp(`(?:${START}(${escape(name)}):(?=[\\w\\[!*-])|@variant\\s+(${escape(name)})(?![\\w-]))`, "g");
+      return new RegExp(`(?:${START}((?:min-|max-)?${escape(name)}):(?=[\\w\\[!*-])|@variant\\s+(${escape(name)})(?![\\w-]))`, "g");
     // var(--NAME), Tailwind's text-(--NAME), and a string that is the name alone ("--NAME", as getPropertyValue reads).
     case "var": return new RegExp(`(?:var\\(|-\\()\\s*${escape(name)}(?![\\w-])|(["'\\x60])${escape(name)}\\1`, "g");
     default: throw new Error(`Not a kind of name: ${key}`);
@@ -344,7 +345,7 @@ if (import.meta.main) {
   }
   for (const { file, line, name } of unread)
     console.log(`${file}:${line}: the theme defines ${name}, in a namespace that this check does not read. Add the ` +
-      `namespace to NAMESPACES (scripts/package-css.mjs) with its utilities.`);
+      `namespace to NAMESPACES (scripts/package-css.mjs) with its names' kind.`);
   const unlisted = fromApps.filter(f => !f.listed);
   for (const { key, name, places, definedBy } of unlisted)
     for (const { file, line, text, user } of places)

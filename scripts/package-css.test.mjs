@@ -121,6 +121,21 @@ test("a made-up package that takes another package's utility, variant, colour or
   ]);
 });
 
+test("a theme's breakpoint is a variant, with min- and max- too", t => {
+  const root = repository(t, PACKAGES, {
+    "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",
+    "packages/practice/src/Game.svelte": "<p class=\"wide:flex\">", // the view is its dependency
+    "packages/site/src/Header.svelte": "<nav class=\"wide:flex\">\n<nav class=\"max-wide:hidden\">\n<nav class=\"min-wide:p-1\">",
+  });
+  const { refused, unread } = check(root);
+  assert.deepEqual(unread, []);
+  assert.deepEqual(refused.map(({ file, line, text, name }) => [file, line, text, name]), [
+    ["packages/site/src/Header.svelte", 1, "wide:flex", "the variant wide:"],
+    ["packages/site/src/Header.svelte", 2, "max-wide:hidden", "the variant wide:"],
+    ["packages/site/src/Header.svelte", 3, "min-wide:p-1", "the variant wide:"],
+  ]);
+});
+
 test("a name from a package's own CSS or from a dependency passes, through a dependency's dependency too", t => {
   const root = repository(t, PACKAGES, {
     ...CSS,
