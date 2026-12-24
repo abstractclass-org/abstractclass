@@ -149,7 +149,6 @@ export const review = withGame(shared.review<Enclosure>);
 export const sameMove = withGame(shared.sameMove<Edge>);
 export const twinsOf = withGame(shared.twinsOf<Edge>);
 export const rankOf = withGame(shared.rankOf<Edge>);
-export const otherCandidate = withGame(shared.otherCandidate<Edge>);
 export const shownCandidates = withGame(shared.shownCandidates<Edge>);
 export const judgeBranchEdge = withGame(shared.judgeBranchMove<Edge>);
 

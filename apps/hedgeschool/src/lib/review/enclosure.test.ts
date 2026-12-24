@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Edge } from "#lib/engine/notation.ts";
-import { chartMarks, complexity, distinctCandidates, earlierIndex, endingText, onlyJudged, equalDepth, keepsGain, likelyMoves, judgeBranchEdge, onlyMove,
+import { chartMarks, complexity, distinctCandidates, earlierIndex, enclosure, endingText, onlyJudged, equalDepth, keepsGain, likelyMoves, judgeBranchEdge, onlyMove,
          otherCandidate, review, roundTogether, rankOf, sameMove, secondChoice, shortNote, shownCandidates, trustedLine, twinsOf, turnCost,
          startPoint, valuesAfter, type Analysis, type Candidate, type Move, type Position, type ReviewData, type Unit } from "./enclosure.ts";
 import { accuracyWeight } from "@abstractclass/analysis/labels.ts";
@@ -276,8 +276,8 @@ test("a symmetric twin is the same move: the second choice and the other candida
   assert.ok(sameMove(mirrored, A10D9, A10D11) && sameMove(mirrored, A10D11, A10D9));
   assert.ok(!sameMove(mirrored, A10D11, D10G10));
   // Blue played the twin: the other candidate is the next distinct move, not the searched edge.
-  assert.deepEqual(otherCandidate(mirrored, [A10D11])?.edge, D10G10);
-  assert.deepEqual(otherCandidate(mirrored, [A10D9])?.edge, D10G10);
+  assert.deepEqual(otherCandidate(enclosure, mirrored, [A10D11])?.edge, D10G10);
+  assert.deepEqual(otherCandidate(enclosure, mirrored, [A10D9])?.edge, D10G10);
 });
 
 test("the twin of the first choice, played, is Best, and Great once the next distinct move is confirmed worse", () => {
