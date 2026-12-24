@@ -8,7 +8,7 @@
 // Run: npx playwright test tests/draw-chance.spec.ts --project=chromium.
 import { expect, test, type Page } from "./page-log.ts";
 import { openReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { readTable, tableBox, toMove } from "./move-header.ts";
+import { candidateRows, headers, readTable, tableBox, toMove } from "./move-header.ts";
 import { changed, fits, FIXTURE } from "./win-review.ts";
 
 /** The fixture with a draw chance in each result, and in each of its candidates: 0.9996 for the first, which
@@ -29,11 +29,10 @@ const open = async (page: Page, file: ReviewFileInput, win: "bar" | "gauge", [wi
 /** The width of the Move column, and the box's height with no scroll bar under its rows, in px. */
 const moveColumn = (page: Page) => tableBox(page).locator("[data-move-head]").evaluate(el => el.getBoundingClientRect().width);
 const rowsRoom = (page: Page) => tableBox(page).evaluate(el => el.clientHeight);
-const headers = (page: Page) => tableBox(page).locator("th").allTextContents();
 /** Whether the Draw column's header and its widest text, the first row's ">99.9%", have room, and the win column's
  *  texts beside it, the mover's own wins. */
 async function drawColumnFits(page: Page) {
-  const rows = tableBox(page).locator("tr[data-rank]");
+  const rows = candidateRows(page);
   for (const cell of [tableBox(page).locator("th").nth(3), rows.first().locator("td:nth-child(4)"),
                       rows.nth(0).locator("td:nth-child(3)"), rows.nth(1).locator("td:nth-child(3)")])
     expect(await fits(cell), await cell.innerText()).toBe(true);
@@ -44,7 +43,7 @@ test("results with a draw chance: the bar's tooltip gives the three chances, and
   await open(page, withDraws(), "bar");
   await expect(page.locator(`[title="${THREE}"]`)).toHaveCount(1);
   expect(await headers(page)).toEqual(["#", expect.stringMatching(/^Edge/), expect.stringMatching(/ wins$/), "Draw", "Lead", "Visits"]);
-  const rows = tableBox(page).locator("tr[data-rank]");
+  const rows = candidateRows(page);
   expect((await rows.locator("td:nth-child(3)").allTextContents()).slice(0, 2)).toEqual(["<0.1%", "36.2%"]);
   expect((await rows.locator("td:nth-child(4)").allTextContents()).slice(0, 2)).toEqual([">99.9%", "6.2%"]);
   await drawColumnFits(page);

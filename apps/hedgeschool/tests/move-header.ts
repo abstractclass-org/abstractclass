@@ -7,6 +7,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /** The table's box in view: the box of the table whose header has "Visits". */
 export const tableBox = (page: Page) => page.locator('div:has(> table:has(th:text-is("Visits")))').filter({ visible: true }).first();
 
+/** The texts of the table's headers, and its rows of candidates, the best first. */
+export const headers = (page: Page) => tableBox(page).locator("th").allTextContents();
+export const candidateRows = (page: Page) => tableBox(page).locator("tr[data-rank]");
+
 /** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), the Move header's
  *  button, whether the box scrolls sideways, and whether the box is narrower than the table's least width (each
  *  column's widest text, design 06, item 12), where it scrolls sideways with the column closed too. */

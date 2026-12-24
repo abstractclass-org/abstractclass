@@ -27,7 +27,7 @@ import { boardLink as mistakBoardLink, boardOfRecord } from "../../mistak/src/li
 import { parseRecord as parseMistakRecord } from "../../mistak/src/lib/game/record.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { keepBefore } from "./keep-before.ts";
-import { tableBox, toMove } from "./move-header.ts";
+import { candidateRows, headers, toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile } from "./review-file.ts";
 import { FIXTURE } from "./win-review.ts";
 import { LITE, noReview, putResults, reviewTestGame } from "./cyanotype-review.ts";
@@ -48,9 +48,8 @@ const THREAT_MARGIN_ONLY = new RegExp(String.raw`^If (?:White|Black) skips a mov
 
 /** The engine header's row: the paragraph of the position's values or of the threat's. */
 const engineRow = (page: Page) => page.locator("p").filter({ hasText: /^\s*(Expected final margin|If \S+ \S+ a move:)/ });
-/** The candidates' table's headers, and its first row's cells. */
-const headers = (page: Page) => tableBox(page).locator("th").allTextContents();
-const firstRow = (page: Page) => tableBox(page).locator("tr[data-rank]").first().locator("td");
+/** The cells of the candidates' table's first row. */
+const firstRow = (page: Page) => candidateRows(page).first().locator("td");
 /** The Report's table: the one with the row Accuracy. */
 const report = (page: Page) => page.locator("table").filter({ has: page.getByRole("cell", { name: "Accuracy", exact: true }) });
 
