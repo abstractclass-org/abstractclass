@@ -110,12 +110,12 @@ export interface Try<G extends GameTypes> { moves: G["move"][]; after: G["positi
 /** What is known of the position after a try: its result so far (a search's, the store's or the opening book's), the
  *  seconds that its search has run, without the wait for a worker, and whether that search has ended.
  *
- *  No result under LABEL_VISITS gives a verdict, also when its search has ended. So the caller searches until the
- *  result has LABEL_VISITS, whatever the time limit, or the card waits for ever. Three things leave a result under it: a
- *  time limit on a slow device, a stopped search (the engine off, or a search that gave way) and a shallow result of the
- *  store. A stopped search has not `ended`: it goes on later, and the seconds that it had count (analysis.svelte.ts,
- *  playTry). A search that ends by itself has its budget's visits, also where the engine spent fewer
- *  (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
+ *  No result under LABEL_VISITS gives a verdict by its values, also when its search has ended. So the caller searches
+ *  until the result has LABEL_VISITS, whatever the time limit, or the card waits for ever. Three things leave a result
+ *  under it: a time limit on a slow device, a stopped search (the engine off, or a search that gave way) and a shallow
+ *  result of the store. A stopped search has not `ended`: it goes on later, and the seconds that it had count
+ *  (analysis.svelte.ts, playTry). A search that ends by itself has its budget's visits, also where the engine spent
+ *  fewer (analysis.svelte.ts, endedAt), and no review's depth is under LABEL_VISITS. */
 export interface TrySearch<M> { result: Analysis<M> | undefined; seconds: number; ended: boolean }
 const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
 
@@ -144,7 +144,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
                            undefined, undefined, undefined, "lead", LABEL_VISITS);
   // By edge, a try that starts a turn can be the second move of the engine's best turn: with the first one after it,
   // the turn is that one. By turn, a try is whole. From a book position this waits for the result, because the book
-  // judges an edge between two of its own
+  // judges an edge between two of its positions
   const startsTurn = !turnDone({ unit: "turn", player }, tried.after);
   const inBest = judged && startsTurn && (!!result || !analysis.book)
     && labelInTurn(game, judged.label, 0, [tried.moves[0], analysis.candidates[0]?.edge ?? null],
