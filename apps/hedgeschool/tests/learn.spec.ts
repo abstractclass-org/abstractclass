@@ -648,7 +648,7 @@ test("where the engine goes off before the map comes, the hint is the ring", asy
   await button(page, "Hint").click();
   await expect(text(page)).toHaveText(MAP_WORDS);
   await expect(page.getByText("Map: searching")).toBeVisible({ timeout: 60_000 }); // the area map's own words
-  await mapHeld(page); // else a search that no test holds could still run
+  await mapHeld(page); // the search never ends, so no map can come before the key
   await page.keyboard.press("e");
   await onlyPoint(page, "D9", bestTurn(BLUNDER));
   await expect(falls(page)).toHaveCount(0);
