@@ -7,7 +7,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, card, cardIs, learnFile, openLearn,
          playEdges } from "./learn-review.ts";
-import { armFault, failOnce, faultMaps } from "./engine-fault.ts";
+import { armFault, failOnce, faultMaps, mapHeld } from "./engine-fault.ts";
 import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
@@ -648,6 +648,7 @@ test("where the engine goes off before the map comes, the hint is the ring", asy
   await button(page, "Hint").click();
   await expect(text(page)).toHaveText(MAP_WORDS);
   await expect(page.getByText("Map: searching")).toBeVisible({ timeout: 60_000 }); // the area map's own words
+  await mapHeld(page); // else a search that no test holds could still run
   await page.keyboard.press("e");
   await onlyPoint(page, "D9", bestTurn(BLUNDER));
   await expect(falls(page)).toHaveCount(0);

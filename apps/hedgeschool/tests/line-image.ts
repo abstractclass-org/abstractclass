@@ -7,10 +7,10 @@
 // the new theme. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTheme, type Theme } from "./each-theme.ts";
 import { expect, type Page } from "./page-log.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
-type Theme = "light" | "dark";
 
 /** The page's panel and board colours now, as a canvas draws them ("rgb(r, g, b)"). */
 const tokens = (page: Page) => page.evaluate(() => {
@@ -75,10 +75,6 @@ async function copied(page: Page, move: number): Promise<Buffer> {
     return [...new Uint8Array(await (await item.getType("image/png")).arrayBuffer())];
   }));
 }
-
-/** Changes the page to the theme `theme`, as the theme menu does (theme.svelte.ts sets the root's data-theme). */
-const setTheme = (page: Page, theme: Theme) =>
-  page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
 
 /** The PNG that the note's "Save image" saves, where the browser refuses "Copy static": the clipboard refuses the next
  *  write, and the page changes to the theme `other` before the player chooses "Save image". */

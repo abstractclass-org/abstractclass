@@ -6,10 +6,10 @@
 // engine is off: the review shows the game's positions and its stored results, and searches nothing. Run:
 // npm run test:layout -- tests/practice-komi.spec.ts --project=chromium, with BASE_URL.
 import { readFileSync } from "node:fs";
-import { expect, test, type BrowserContext, type Page, type Request } from "./page-log.ts";
+import { expect, test, type Page, type Request } from "./page-log.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { keepAll, keepBefore } from "./keep-before.ts";
-import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
+import { answeredAndOff, keepBefore } from "./keep-before.ts";
+import { DISPLAY_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
 const NETWORK = "b10c128-s89066368-d17827487"; // HedgeFund 0.2 Lite, the card's first network
@@ -31,10 +31,6 @@ async function keepGame(page: Page, komi: number, moves: string[]) {
   await page.reload();
 }
 
-/** Before each page of a context: the visitor has answered the consent notice, which covers the page's foot until they
- *  choose. The engine's GPU is off, and so is the review's engine. */
-const answeredAndOff = (context: BrowserContext) =>
-  keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false, gpu: "off" } });
 test.beforeEach(({ context }) => answeredAndOff(context));
 
 /** The players' row's text: each card's name and numbers. */

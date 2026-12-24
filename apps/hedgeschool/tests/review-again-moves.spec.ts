@@ -81,13 +81,15 @@ type Hold = { waiting: number; release(): void };
 /** Holds each game that the page asks a worker of its own from now on to describe (describe_game). The workers that
  *  the page has already, such as the review snapshot's rules, answer as before. */
 const holdNewWorkers = (page: Page) => page.evaluate(() => {
-  const fresh = new WeakSet<Worker>(), Before = Worker, post = Worker.prototype.postMessage;
+  const fresh = new WeakSet<Worker>(), post = Worker.prototype.postMessage;
   const held: (() => void)[] = [];
   let open = false;
-  window.Worker = class extends Before {
-    constructor(...args: ConstructorParameters<typeof Worker>) { super(...args); fresh.add(this); }
-  };
-  Before.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+  window.Worker = new Proxy(Worker, { construct(target, args, newTarget) {
+    const worker = Reflect.construct(target, args, newTarget) as Worker;
+    fresh.add(worker);
+    return worker;
+  } });
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
     const action = (args[0] as { request?: { action?: string } } | undefined)?.request?.action;
     const send = () => Reflect.apply(post, this, args);
     if (open || action !== "describe_game" || !fresh.has(this)) return send();

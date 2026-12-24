@@ -78,8 +78,7 @@ const SITES: Site[] = [
     setUp: async page => {
       const skip = await noReview(page);
       test.skip(!!skip, skip);
-      await page.addInitScript(([key, settings]) => localStorage.setItem(key, settings),
-                               [ENGINE_KEY, JSON.stringify({ ...LITE, on: false })]);
+      await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
     },
     review: page => reviewStoredFile(page),
   },

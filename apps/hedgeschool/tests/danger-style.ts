@@ -4,7 +4,7 @@ import { expect, type Locator } from "@playwright/test";
 import { inEachTheme } from "./each-theme.ts";
 
 /** The danger fill (--danger, site.css) in each theme: the red of the review's Blunder label. */
-export const DANGER_FILL = { light: "rgb(212, 58, 58)", dark: "rgb(226, 72, 69)" } as const;
+const DANGER_FILL = { light: "rgb(212, 58, 58)", dark: "rgb(226, 72, 69)" } as const;
 
 /** Waits until a button has the danger fill, its border and the white text, in the light theme and then the dark. */
 export const expectDangerStyle = (button: Locator) => inEachTheme(button.page(), async theme => {

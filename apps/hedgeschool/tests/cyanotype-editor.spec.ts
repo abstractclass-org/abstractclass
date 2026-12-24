@@ -20,6 +20,7 @@ import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
 import { EDITOR_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
+import { keepBefore } from "./keep-before.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
 
@@ -82,7 +83,7 @@ test.beforeEach(async ({ page }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
   // The engine off on the board: it searches nothing.
-  await page.addInitScript(([key, settings]) => localStorage.setItem(key, settings), [ENGINE_KEY, JSON.stringify({ ...LITE, on: false })]);
+  await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
 });
 
 test("the editor: a position set up by hand, read by the engine's rules, and Analyze opens the board from it", async ({ page }) => {

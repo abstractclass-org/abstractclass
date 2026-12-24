@@ -52,9 +52,16 @@ export const failOnce = (page: Page, type: "init" | "search", armed = true) =>
 /** Arms a fault that failOnce made with `armed` false: it comes at the next load of the page. */
 export const armFault = (page: Page) => page.evaluate(key => sessionStorage.setItem(key, "1"), ARM);
 
+/** A page that holds a map's search (faultMaps). */
+type HoldsMap = { mapHeld?: boolean };
 /** The short searches that add an area map (Hedge School's design 30, item 6) fail with the worker's own error reply,
- *  or (`hold`) never end, so that a case can act while one runs. */
+ *  or (`hold`) never end, so that a case can act while one runs (mapHeld). */
 export const faultMaps = (page: Page, how: "fail" | "hold") => answerRequests(page, ([how, visits, message]) => m => {
   if (m.request?.maxVisits !== visits) return;
-  return how === "hold" ? "held" : { type: "error", id: m.id, message };
+  if (how === "fail") return { type: "error", id: m.id, message };
+  (window as HoldsMap).mapHeld = true;
+  return "held";
 }, [how, MAP_VISITS, FAULT_MESSAGE] as const);
+/** Waits until the page holds a map's search (faultMaps, `hold`). */
+export const mapHeld = (page: Page) =>
+  page.waitForFunction(() => !!(window as HoldsMap).mapHeld, null, { timeout: 60_000 });

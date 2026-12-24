@@ -14,6 +14,7 @@
 // The engine is off, so that nothing searches. Run: npm run test:layout (the site running first).
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
+import { keepAll } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
@@ -36,11 +37,7 @@ const earlierFile = (named: boolean, book: boolean): ReviewFileInput =>
 async function openTab(page: Page, judge: string) {
   // The visitor has answered the consent notice, which covers the page until they choose: a build that stores
   // practice games, as CI's, asks for it
-  await page.addInitScript(([j, consent, engine, display]) => {
-    localStorage.setItem(consent, JSON.stringify({ games: "denied" }));
-    localStorage.setItem(engine, JSON.stringify({ on: false }));
-    localStorage.setItem(display, JSON.stringify({ judge: j }));
-  }, [judge, CONSENT_KEY, ENGINE_KEY, DISPLAY_KEY] as const);
+  await keepAll(page, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: { on: false }, [DISPLAY_KEY]: { judge } });
   const served = await page.request.get("/test-book/prototype/index.json");
   await page.goto("/review");
   return served.ok() && (served.headers()["content-type"] ?? "").includes("json")
