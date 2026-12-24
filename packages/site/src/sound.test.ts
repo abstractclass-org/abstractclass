@@ -19,22 +19,24 @@ const broken: Answer = async () => new Response("no sound");
 let requests: string[], played: string[], unhandled: unknown[];
 let answers: Record<string, Answer[]>; // an address's next answers, in order; then its clip arrives
 let clicked: boolean; // the visitor has clicked or pressed a key on the page: the browser lets a context run
+let started: Promise<void>; // settles when a context that may run does: a browser takes some milliseconds to start one
 
 const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
 const real = { fetch: globalThis.fetch, AudioContext: globalThis.AudioContext };
 
-/** Before the visitor's first click, a context is suspended: a resume's promise waits, and so does a source that starts.
- *  The click alone changes nothing. The next resume after it settles each promise that waits and plays each source. */
+/** A new context is suspended, after the visitor's first click too: a resume's promise waits, and so does a source that
+ *  starts. The click alone changes nothing. The next resume after it starts the context, and once that runs, it settles
+ *  each promise that waits and plays each source. */
 class FakeAudioContext {
-  state = clicked ? "running" : "suspended";
+  state = "suspended";
   destination = {};
   waiting: (() => void)[] = [];
   resume() {
     const resumed = new Promise<void>(done => { this.waiting.push(done); });
-    if (clicked) {
+    if (clicked) void started.then(() => {
       this.state = "running";
       for (const go of this.waiting.splice(0)) go();
-    }
+    });
     return resumed;
   }
   async decodeAudioData(data: ArrayBuffer) {
@@ -72,7 +74,7 @@ function hold(url: string, answer: Answer = async () => new Response(bytes(url))
 }
 
 beforeEach(() => {
-  requests = []; played = []; unhandled = []; answers = {}; clicked = true;
+  requests = []; played = []; unhandled = []; answers = {}; clicked = true; started = Promise.resolve();
   globalThis.fetch = (async (url: string) => {
     requests.push(url);
     return (answers[url]?.shift() ?? (async () => new Response(bytes(url))))();
@@ -212,7 +214,6 @@ test("a later move at a volume of 0 drops the sound that waits too", async () =>
   assert.deepEqual(played, []);
 });
 
-// A Practice game that the page resumes on the bot's turn: the bot moves before the visitor's first click
 test("moves before the visitor's first click have no sound, then or later, and the click's own move has its sound", async () => {
   clicked = false;
   const { playMove } = await openPage();
@@ -228,6 +229,34 @@ test("moves before the visitor's first click have no sound, then or later, and t
   assert.deepEqual(played, [REMOVAL]);
   await playMove(VOLUME, "button");
   assert.deepEqual(played, [REMOVAL, MOVE]);
+});
+
+test("while the context starts, a move's sound waits, and a second move drops it", async () => {
+  for (const removals of [[false], [false, true]]) {
+    played = [];
+    let start!: () => void;
+    started = new Promise(done => { start = done; });
+    const { playMove } = await openPage();
+    const moves: Promise<void>[] = [];
+    for (const removal of removals) {
+      moves.push(playMove(VOLUME, "button", removal));
+      await settle(); // the clips are there
+    }
+    assert.deepEqual(played, []);
+    start();
+    await Promise.all(moves);
+    assert.deepEqual(played, [removals.length > 1 ? REMOVAL : MOVE]);
+  }
+});
+
+test("a context that the browser cannot start: silence, and nothing stays unhandled, at a volume of 0 too", async () => {
+  globalThis.AudioContext = class extends FakeAudioContext {
+    async resume(): Promise<void> { throw new DOMException("no audio device", "InvalidStateError"); }
+  } as unknown as typeof AudioContext;
+  const { playMove } = await openPage();
+  for (const volume of [0, VOLUME]) await playMove(volume, "button");
+  await settle();
+  assert.deepEqual([played, unhandled], [[], []]);
 });
 
 test("the switch that goes off drops the sound that waits, and the next move after it has its sound", async () => {

@@ -85,15 +85,13 @@ export const dropWaiting = () => { latestCall++; };
 /** A move's sound at a volume from 0 to 1: the set's sound for a move, or for a move that removes the other player's
  *  edges or cells (`removal`). A later call drops a sound that has not started, so that the sounds of several moves do
  *  not start at once when a slow load ends. Nor do those of the moves before the visitor's first click or key (a
- *  Practice game that the page resumes on the bot's turn): until then the browser keeps the context suspended, and a
- *  resume's promise waits. The first call after it resumes the context, which settles the earlier promises too, and
- *  only that call's sound plays. */
+ *  Practice game that the page resumes on the bot's turn): until then a resume's promise waits, and the first call
+ *  after it settles them all. */
 export async function playMove(volume: number, set: MoveSound, removal = false) {
   const call = ++latestCall;
   const a = audio();
-  if (!a) return;
+  if (!a || volume <= 0) return;
   const running = a.state === "suspended" ? a.resume() : undefined;
-  if (volume <= 0) return;
   for (const kind of KINDS) void decoded(a, MOVE_SOUNDS[set][kind].url); // the other sound too, ready for its move
   const clip = MOVE_SOUNDS[set][removal ? "removal" : "move"];
   try {
