@@ -295,7 +295,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  Answers whether the next game can start. It cannot once the visitor has left the page, or when the browser did not
    *  keep the last game and the card says so only now: a next game would take that line away unread. The side pressed
    *  again then starts it. */
-  private async lastSaved(saving: Promise<void>): Promise<boolean> {
+  private async lastSaved(saving: Promise<unknown>): Promise<boolean> {
     const told = this.notKept ?? this.tabOnly;
     this.settingAside = true;
     let timer: ReturnType<typeof setTimeout> | undefined;

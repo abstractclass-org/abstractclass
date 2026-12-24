@@ -389,17 +389,20 @@ test("while the end of a game that lost its last move is saved, the browser's co
   }
 });
 
-test("an error of the site's own code in the save of a game's end is reported once, and the game stays over", async () => {
-  for (const end of ["rules", "resign"] as const) {
+test("an error of the site's own code in the save of a game's end is reported once, and the game has ended", async () => {
+  for (const end of ["rules", "resign", "abort"] as const) {
     const game = new KeptWordGame(kept(1), fakeBot(["b1", "b2", "b3"])), fault = new TypeError("a fault");
     const reported: unknown[] = [];
     game.onFail = e => reported.push(e);
     game.store = async () => { throw fault; };
     await game.start();
     if (end === "resign") await game.resign();
+    else if (end === "abort") assert.equal(await game.abort(), null);
     else for (const word of ["r1", "r2", "r3"]) await game.play(word);
     await game.ending; // the next game waits for it (PracticePage's lastSaved)
-    assert.deepEqual([reported, game.status, game.error, game.savedId], [[fault], "over", "", null], end);
+    assert.deepEqual([reported, game.error, game.savedId], [[fault], "", null], end);
+    assert.equal(game.status, end === "abort" ? "human" : "over"); // an Abort leaves the status as it is
+    assert.deepEqual(game.kepts.at(-1)?.moves, game.kept.moves); // nothing else holds the game: the browser keeps it
   }
 });
 

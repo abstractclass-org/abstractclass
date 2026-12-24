@@ -58,7 +58,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   thinkingSince = $state<number | null>(null); // when the bot's turn began (performance.now), while it searches
   lastTurnMs = $state<number | null>(null); // how long the bot's last turn took
   readonly kept: K;
-  ending: Promise<void> | null = null; // the end by the rules or by Resign: done once Your games has the game, or not
+  ending: Promise<unknown> | null = null; // the end by the rules or Resign: done once Your games has the game, or not
   private closed = false; // the bot is ended: no move is kept after it
   private asked: K | null = null; // the browser's copy with a move that the rules have not answered yet (addMove)
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
@@ -215,12 +215,23 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** The game ends without a result, at any time: it is no longer the game in progress. Answers the id of the game that
    *  the site keeps, or null. */
-  async abort(): Promise<string | null> {
+  abort(): Promise<string | null> { return this.endWith(() => this.aborted()); }
+
+  /** Ends the bot, then runs the site's part of the game's end (`save`), and answers what that answers. The game is then
+   *  no longer the game in progress. An error of the site's own code in `save` goes to the page's report from here, as
+   *  fail() reports nothing of a game that has ended, and the answer is null. The browser then still keeps the game in
+   *  progress, as nothing else holds it. */
+  private async endWith<T>(save: () => Promise<T>): Promise<T | null> {
     this.end();
     this.dropAsked();
-    const id = await this.aborted();
-    this.clearKept();
-    return id;
+    try {
+      const answer = await save();
+      this.clearKept();
+      return answer;
+    } catch (e) {
+      this.onFail(e);
+      return null;
+    }
   }
 
   /** The game that ended is no longer the game in progress. Its save can take long: a game that took its place
@@ -239,15 +250,12 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.bot.terminate();
   }
 
-  /** The game is over: no longer the game in progress (the next visit starts a new one). An error of the site's own
-   *  code in the save goes to the page's report from here, as fail() reports nothing of a game that has ended. */
+  /** The game is over: no longer the game in progress (the next visit starts a new one). */
   private async finish() {
     this.status = "over";
     this.rules = null;
     this.thinkingSince = null;
-    this.end();
-    this.dropAsked();
-    this.ending = this.finished().then(() => this.clearKept()).catch(e => this.onFail(e));
+    this.ending = this.endWith(() => this.finished());
     await this.ending;
   }
 

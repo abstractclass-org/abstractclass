@@ -153,9 +153,9 @@ test("an engine that fails as the answer sets the game aside: one report, and th
 });
 
 /** A game on the page, on the player's turn, whose save at its end waits until the test calls the save that `saves`
- *  holds: with why the browser did not keep the game, for a save that fails. */
+ *  holds: with why the browser did not keep the game, or another error, for a save that fails. */
 class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, { player: 0 | 1 }, null> {
-  saves: ((why?: NotKept) => void)[] = [];
+  saves: ((why?: Error) => void)[] = [];
   mover = 0 as const;
   protected over = false;
   protected async prepare() { await this.fromRules(); }
@@ -294,4 +294,15 @@ test("the rules end the game while the question on Abort or Resign is open: the 
     await page.confirm(); // a press that came late
     assert.deepEqual([page.phase, page.game === games[0], page.abortedId, games[0].saves.length], ["game", true, null, 1]);
   }
+});
+
+test("an error of the site's own code in Abort's save: one report, and the page goes to the settings card", async t => {
+  const { page, seen, moves, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
+  const ending = end("abort");
+  games[0].saves[0](fault);
+  await ending;
+  assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], ["a", "b"]]);
+  await page.newGame("blue"); // it takes the place of the game that the browser still keeps
+  await settled();
+  assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [], 1]);
 });
