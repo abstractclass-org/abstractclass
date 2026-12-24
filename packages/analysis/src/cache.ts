@@ -178,10 +178,12 @@ export function cacheGetAtLeast<T>(search: string, model: string, moves: string[
 export function cacheGetAt<T>(search: string, model: string, moves: string[], visits: number): Promise<T | undefined> {
   return lastStored<T>(shapeKinds(search, model, visits), moves);
 }
-/** The position's result of the last of these kinds that the store has one of, read into memory first. */
+/** The position's result of the last of these kinds that the store has one of, read into memory first. A read with
+ *  nothing to ask the store for does not wait: a long game's reads would all wait at the same time, each with its moves
+ *  (some 90 MB more at the peak of 5,598 plies). */
 async function lastStored<T>(asked: Kind[], moves: string[]): Promise<T | undefined> {
   const read = toRead(asked, moves);
-  await readStored([read]);
+  if (read.unread.length) await readStored([read]);
   return held(asked, read.position).at(-1)?.results.get(read.position) as T | undefined;
 }
 /** The kinds of `asked` that have a result of the position in memory. */

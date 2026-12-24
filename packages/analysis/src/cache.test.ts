@@ -235,16 +235,12 @@ test("reading a line makes each position's text once, and reading it again makes
   assert.equal(await made(() => warmCache("t6", "n1", positions.slice(50), 32)), 0);
 });
 
-test("a read asked just before a put, and one that the store answers after it, both give the put's result", async () => {
+test("a read that the store answers after a put gives the put's result", async () => {
   const moves = ["a1", "b2"], key = analysisKey("t7", "n1", moves, 512);
   const waiting = cacheGetAtLeast("t7", "n1", moves, 512);
-  const first = cachePut(key, { put: 1 });
+  const written = cachePut(key, { put: 1 });
   assert.deepEqual(await waiting, { put: 1 });
-  await first;
-  assert.equal(await cacheGetAtLeast("t7", "n1", ["a1"], 512), undefined);
-  const again = cacheGetAtLeast("t7", "n1", ["a1"], 512); // noted as not stored: it asks the store for nothing
-  await cachePut(analysisKey("t7", "n1", ["a1"], 512), { put: 2 });
-  assert.deepEqual(await again, { put: 2 });
+  await written;
 });
 
 test("a result put while the store is read stays, though the store answers with an older one", async () => {
