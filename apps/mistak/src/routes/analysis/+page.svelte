@@ -56,7 +56,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
-  import { takView } from "#lib/review/takView.ts";
+  import { skeletonView, takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
   import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy }
     from "#lib/review/recordCheck.ts";
@@ -86,6 +86,9 @@
   let error = $state("");
   let notice = $state(""); // a line brought, or a kept board (keptBoardProblem), that could not open
   let start = $state<string[] | null>(null); // where the view opens
+  /** The position that the skeleton's cards stand for: the new board's, or the kept board's place (keptBoard). A board
+   *  brought after the `#` opens at the start of its lines as a rule, so it has the new board's too. */
+  let opens = $state.raw<{ start?: string; moves: string[] }>({ start: NEW_BOARD.start, moves: [] });
   let current = $state<string[]>([]); // the position on screen
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
@@ -160,7 +163,12 @@
     const read = await readKept<KeptBoard>(BOARD_ID), kept = keptShipped(read.kept, shipsNetwork);
     keptUnread = read.unread;
     const problem = keptBoardProblem(kept);
-    if (!problem) return kept;
+    if (!problem) {
+      const at = readLocal(BOARD_AT_KEY) ?? "";
+      if (kept && !holdsGame(location.hash))
+        opens = { start: kept.start, moves: kept.nodes.some(([key]) => key === at) ? at.split(" ") : [] };
+      return kept;
+    }
     keptGone = problem;
     return null;
   }
@@ -426,7 +434,8 @@
     {/snippet}
   </ReviewView>
 {:else}
-  {@render reviewSkeleton(takView, false, loadDisplay().win === "gauge", PLAYERS, true)}
+  {@const gauge = loadDisplay().win === "gauge"}
+  {@render reviewSkeleton(skeletonView(gauge, opens.start, opens.moves), false, gauge, PLAYERS, true)}
 {/if}
 
 <ReplaceAnalysis {question} />

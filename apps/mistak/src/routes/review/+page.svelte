@@ -45,7 +45,7 @@
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import { ownResult, tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
-  import { takView } from "#lib/review/takView.ts";
+  import { skeletonView, takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
   import { changeOwn, loadEngine, networkName, offersNetwork, ownSettings, reviewChoice, reviewVisits, saveEngine,
            withOwn, type EngineSettings, type OwnSettings } from "#lib/analysis/engineSettings.ts";
@@ -440,7 +440,8 @@
     {/snippet}
   </ReviewView>
 {:else if kept}
-  {@render reviewSkeleton(takView, wide.current, loadDisplay().win === "gauge", players, false)}
+  {@const gauge = loadDisplay().win === "gauge"}
+  {@render reviewSkeleton(skeletonView(gauge, kept.start), wide.current, gauge, players, false)}
 {:else}
   <p class="{MESSAGE} text-muted">Reading the game with the engine's rules…</p>
 {/if}

@@ -42,8 +42,9 @@ import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { BAD_TRY, FIRST_EDGE_RIGHT, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
-import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
-import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
+import { BOARD_AT_KEY as MISTAK_BOARD_AT_KEY, CONSENT_KEY as MISTAK_CONSENT_KEY, DISPLAY_KEY as MISTAK_DISPLAY_KEY,
+  ENGINE_KEY as MISTAK_ENGINE_KEY, PRACTICE_DISPLAY_KEY as MISTAK_PRACTICE_DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
+import { keepPractice, practiceGameOn, reservePiece, square } from "./mistak-practice.ts";
 import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
   from "./mistak-review.ts";
 import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, loadStoredFile, noReview, readStored, reviewStoredFile, storeReview,
@@ -619,6 +620,56 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
   }));
   expect(past.length, "the cards").toBe(2);
   expect(Math.max(...past), "a bar past its card").toBeLessThanOrEqual(0);
+});
+// With the gauge, the reserve breaks after its comma in some widths where "0 capstones" does not fit and "1 capstone" does:
+// at 390 pixels in Segoe UI. The skeleton holds the reserve of the position that opens (Mistak's reserve.ts), so the row
+// has the height of the cards that follow, and the board keeps its place: on the new Analysis board, whose players have
+// their capstones, on a kept board whose players placed them, and in a game in progress after White placed one, where the
+// two cards share the row's room. Run this case with HS_TEST_FONTS too.
+for (const [name, path, moves] of [
+  ["the new Analysis board", "/analysis", []],
+  ["a kept Analysis board after both capstones", "/analysis", ["a1", "e5", "c3", "c2", "Cb3", "Cd2"]],
+  ["Practice after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"]],
+] as const) test(`the board keeps its place when Mistak's cards come: ${name}, with the gauge`, async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  if (path === "/practice") await keepPractice(page, { moves: [...moves] });
+  else await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await keepBefore(page, MISTAK_DISPLAY_KEY, { win: "gauge" });
+  await keepBefore(page, MISTAK_PRACTICE_DISPLAY_KEY, { bar: true, area: false, form: "gauge" });
+  await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" }); // no banner over the board
+  if (path === "/analysis" && moves.length) { // the board that the page itself keeps, at its last move
+    await page.goto(new URL(path, MISTAK).href);
+    for (const [n, move] of moves.entries()) {
+      if (move.startsWith("C")) await page.getByRole("button", { name: "Capstone", exact: true }).click();
+      await square(page, move.slice(-2)).click({ timeout: 120_000 });
+      await expect.poll(() => page.evaluate(key => localStorage.getItem(key), MISTAK_BOARD_AT_KEY), { timeout: 60_000 })
+        .toBe(moves.slice(0, n + 1).join(" "));
+    }
+  }
+  let release!: () => void;
+  const released = new Promise<void>(resolve => (release = resolve));
+  await page.route("**/engine/manifest.json", async route => { await released; await route.continue(); });
+  await page.goto(new URL(path, MISTAK).href);
+  const row = page.locator('main [class~="@container/gauge"]').filter({ visible: true });
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
+  /** Where the board starts, under the row, at each width: "390 px: 137.8". */
+  const places = async () => {
+    const all: string[] = [];
+    for (let width = 320; width <= 580; width += 10) {
+      await page.setViewportSize({ width, height: 800 });
+      await settle(page);
+      const top = await row.evaluate(e => e.nextElementSibling!.getBoundingClientRect().top + window.scrollY);
+      all.push(`${width} px: ${top.toFixed(1)}`);
+    }
+    return all;
+  };
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await page.waitForFunction(() => document.fonts.status === "loaded");
+  const skeleton = await places();
+  await expect(cards, "the engine's manifest is held, so the skeleton stays").toHaveCount(0);
+  release();
+  await expect(cards).toHaveCount(2, { timeout: 120_000 });
+  expect(await places(), "where the board starts, with the cards").toEqual(skeleton);
 });
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);

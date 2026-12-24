@@ -5,8 +5,9 @@
 // them, which have no line on the chart. The move sounds are Hedge School's (@abstractclass/site/sound.ts), and a stack
 // move that covers an opponent's piece has the removal's sound (sound.ts). No area map, no weak walls and no opening
 // book.
-import type { CardText, ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
+import type { ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
 import type { ComponentProps } from "svelte";
+import type { SkeletonParts } from "@abstractclass/review/ReviewView.svelte";
 import { imageParts, joinedSvg } from "@abstractclass/review/boardImage.ts";
 import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
@@ -20,6 +21,7 @@ import EmptyBoard from "./EmptyBoard.svelte";
 import { GAME_FACTS } from "./gameFacts.ts";
 import { cardKomi } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
+import { reserveText, skeletonReserve, WIDEST_RESERVE } from "./reserve.ts";
 import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, type Tak } from "./tak.ts";
 import { FILE_WORDS, imageCaption } from "./takImage.ts";
@@ -98,11 +100,9 @@ export const takView: ViewGame<Tak> = {
     card: {
       of: (p, step) => {
         const r = step ? step.reserves : p.reserves;
-        const text = (k: 0 | 1): CardText => [r[k].stones, r[k].stones === 1 ? "\u00a0stone, " : "\u00a0stones, ", r[k].capstones,
-                                               r[k].capstones === 1 ? "\u00a0capstone" : "\u00a0capstones"];
-        return [text(0), text(1)];
+        return [reserveText(r[0]), reserveText(r[1])];
       },
-      widest: [30, "\u00a0stones, ", 0, "\u00a0capstones"],
+      widest: WIDEST_RESERVE,
     },
   },
   score: {
@@ -148,3 +148,8 @@ export const takView: ViewGame<Tak> = {
     site: SITE_NAME,
   }),
 };
+
+/** The view's parts for the skeleton of a game that opens after `moves` from `start` (TPS), with the gauge or the bar:
+ *  its cards hold the reserve of that position (reserve.ts). */
+export const skeletonView = (gauge: boolean, start: string | null | undefined, moves: readonly string[] = []): SkeletonParts =>
+  ({ ...takView, second: { word: takView.second!.word, card: { widest: skeletonReserve(gauge, start, moves) } } });
