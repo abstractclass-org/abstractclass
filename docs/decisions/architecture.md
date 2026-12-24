@@ -762,17 +762,18 @@ public repository and the history rewrites.
 ### A kept change of the board walks each node of its tree once (2026-12-24)
 
 - **The fault** (abscls-tj2zs): each kept change of the Analysis board made every path key before each node of its tree
-  (`wholeLines` in `packages/analysis/src/kept.ts`), and the main line's moves are nodes there. The page stood still for
-  that time. Now a walk goes up from each node and stops where an earlier walk passed. The nodes, their orders and their
-  places in the array are the same as before.
-- **Measured** for one move added at the end of a made-up main line: `boardAfter` alone, in Node 26 on a busy Windows
-  machine, with no browser and no IndexedDB. The last column is a later run, on the same machine under another load:
+  (`wholeLines` in `packages/analysis/src/kept.ts`). The main line's moves are nodes there, so the work grew with the
+  cube of the line's length. The page stood still for that time.
+- **The change:** a walk goes up from each node, and stops where an earlier walk passed. The nodes, their orders and
+  their places in the array are the same as before.
+- **Measured:** `boardAfter` alone, for one move added at the end of a made-up main line. One run in Node 26 timed the
+  old code and the new, on a Windows machine with other work. It had no browser and no IndexedDB.
 
-  | Plies | Before | With the first form of the change | With the form kept |
-  | --- | --- | --- | --- |
-  | 200 | 49 to 117 ms | 1 to 2 ms | 0.4 to 0.9 ms |
-  | 800 | 550 to 660 ms | 4 to 10 ms | 3 to 5 ms |
-  | 5,598 | 41.5 s (one run) | 0.48 s (one run) | 0.17 and 0.20 s (two runs) |
+  | Moves in the line | Before | After |
+  | --- | --- | --- |
+  | 200 | 5.0 to 9.9 ms (7 times) | 0.5 to 1.3 ms (7 times) |
+  | 800 | 107 to 174 ms (5 times) | 2.0 to 3.8 ms (5 times) |
+  | 5,598 | 36.9 s (once) | 82 to 199 ms, and 796 ms once (5 times) |
 
-- **Not taken:** the first form, which stopped at each kept node too. In a version 1 tree whose later line ends on an
-  earlier line's way, it gave the nodes before that end the later line's order, so another variation could come first.
+- **Not taken:** a walk that stops at each kept node too. In a version 1 tree whose later line ends on an earlier line's
+  way, it gives the nodes before that end the later line's order, so another variation can come first.

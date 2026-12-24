@@ -62,24 +62,26 @@ test("the lines of a review end at the game's own moves, where they leave it lat
   assert.deepEqual(wholeLines(nodes, MOVES), [...nodes, ["ab cd ef gh", 0], ["ab cd kl", 2]]);
 });
 
-/** The number of path keys that `work` makes: tree.ts makes each with one push (prefixKeys) or one slice (parentKey).
- *  Every other push and slice of `work` counts too. */
-function keysMade(work: () => void): number {
-  const { push } = Array.prototype, { slice } = String.prototype;
-  let made = 0;
-  Array.prototype.push = function (...items) { made++; return push.apply(this, items); };
-  String.prototype.slice = function (...range) { made++; return slice.apply(this, range); };
-  try { work(); } finally {
-    Array.prototype.push = push;
-    String.prototype.slice = slice;
-  }
-  return made;
+/** How often `work` makes a path key or uses one: a push, a slice or a join makes one (tree.ts), and a Set or a Map
+ *  finds or takes one, also one made in another way. Every other call of these methods counts too. */
+function keyCalls(work: () => void): number {
+  const methods: [any, string][] = [[Array.prototype, "push"], [Array.prototype, "join"], [String.prototype, "slice"],
+                                    [Set.prototype, "has"], [Set.prototype, "add"], [Map.prototype, "has"],
+                                    [Map.prototype, "set"]];
+  const own = methods.map(([type, name]) => type[name]);
+  let calls = 0;
+  // By hand: node:test's mock.method refuses Array.prototype, which is an array
+  methods.forEach(([type, name], i) => {
+    type[name] = function (...args: unknown[]) { calls++; return own[i].apply(this, args); };
+  });
+  try { work(); } finally { methods.forEach(([type, name], i) => { type[name] = own[i]; }); }
+  return calls;
 }
 
 test("a move added to a board makes a few keys for each node, not every key before each node", () => {
-  const plies = 400, main = Array.from({ length: plies + 1 }, (_, i) => `m${i}`);
-  const kept = boardOfLine(main.slice(0, plies)), add = boardOfLine(main).nodes;
-  const made = keysMade(() => boardAfter(kept, [{ add, main }], {}));
-  assert.ok(made > plies, `${made} keys: the count sees the keys`);
-  assert.ok(made < 20 * plies, `${made} keys for ${plies} plies`); // every key before each node: over 80,000
+  const moves = 400, main = Array.from({ length: moves + 1 }, (_, i) => `m${i}`);
+  const kept = boardOfLine(main.slice(0, moves)), add = boardOfLine(main).nodes;
+  const calls = keyCalls(() => boardAfter(kept, [{ add, main }], {}));
+  assert.ok(calls > moves, `${calls} calls: the count sees the keys`);
+  assert.ok(calls < 40 * moves, `${calls} calls for ${moves} moves`); // every key before each node: over 160,000
 });

@@ -131,9 +131,9 @@ export function standingChanges(changes: TreeChange[]): (kept: KeptBranches | Ke
  *  before it takes the order of its first line. `main`: the game's own moves, which are no nodes (a board has none). */
 export function wholeLines(nodes: KeptNode[], main: string[]): KeptNode[] {
   const all = [...nodes], have = new Set(nodes.map(n => n[0]));
-  // Up from each node to the first position that is the game's or that an earlier walk passed, and not down from the
-  // start, which makes every key before each node. A walk goes on past a node of `nodes`: with a stop there, the nodes
-  // before it would take their order from its own line, which can be a later one.
+  // Up from each node to the first position that is the game's or that an earlier walk passed, so that no position is
+  // walked twice. A walk goes on past a node of `nodes`: with a stop there, the nodes before it would take their order
+  // from its own line, which can be a later one.
   const passed = new Set(prefixKeys(main));
   for (const [key, order] of nodes) {
     const lacking: KeptNode[] = [];
