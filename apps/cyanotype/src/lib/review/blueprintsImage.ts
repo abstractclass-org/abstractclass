@@ -5,12 +5,13 @@
 import { fmtScore } from "@abstractclass/review/game.ts";
 import type { CaptionWords } from "@abstractclass/review/boardImage.ts";
 import type { Position } from "./blueprints.ts";
+import { WORDS } from "./gameFacts.ts";
 
 /** Blueprints' words, which the view gives to imageParts: "move", the file's "cyanotype"
  *  ("cyanotype-after-move-N-line-M.png", or "-animated.gif" for a GIF), and each player's stars on the board. */
 export const IMAGE_WORDS: CaptionWords<Pick<Position, "scores" | "stars">> = {
-  move: "move",
-  moves: "moves",
+  move: WORDS.move,
+  moves: WORDS.moves,
   file: "cyanotype",
   more: ({ stars }, p) => ` and ${fmtScore(stars[p])} ${stars[p] === 1 ? "star" : "stars"} on the board`,
 };

@@ -5,13 +5,14 @@
 // enclosureView.ts's `imageBoard`.
 import type { CaptionWords } from "@abstractclass/review/boardImage.ts";
 import { fmtScore, type Position } from "./enclosure.ts";
+import { WORDS } from "./gameFacts.ts";
 
 /** Enclosure's words, which the view gives to imageParts: "edge", the file's "hedge-school"
  *  ("hedge-school-after-edge-N-line-M.png", or "-animated.gif" for a GIF), and the area that each player encloses now,
  *  when the position has them. */
 export const IMAGE_WORDS: CaptionWords<Pick<Position, "scores" | "areas">> = {
-  move: "edge",
-  moves: "edges",
+  move: WORDS.move,
+  moves: WORDS.moves,
   file: "hedge-school",
   more: ({ areas }, p) => (areas ? ` and an area of ${fmtScore(areas[p])}` : ""),
 };

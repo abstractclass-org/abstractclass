@@ -5,6 +5,7 @@
 // the package's caption counts turns, and it gives each player's flats on top and the pieces left in reserve.
 import type { FileWords } from "@abstractclass/review/boardImage.ts";
 import { PLAYER_NAMES, type Player } from "../board/position.ts";
+import { WORDS } from "./gameFacts.ts";
 import { flatsText, numberOf, type Position } from "./tak.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -29,4 +30,4 @@ export function imageCaption({ position: start }: { position: Position }, end: P
 
 /** The file's words, which the view gives to imageParts: "mistak-after-move-N-line-M.png", or "-animated.gif" for a
  *  GIF. */
-export const FILE_WORDS: FileWords = { move: "move", file: "mistak" };
+export const FILE_WORDS: FileWords = { move: WORDS.move, file: "mistak" };
