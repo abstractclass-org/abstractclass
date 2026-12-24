@@ -343,7 +343,8 @@ engine's best turn.
 
 **These verdicts need no search:**
 
-- the engine's best turn (the same turn, by item 2, or each edge the first choice of its own search): accepted
+- the engine's best turn (the same turn or its position with more points, by item 2, or each edge the first choice of
+  its own search): accepted
 - the game's turn (the same turn, by item 2): refused
 - a turn that ends the game: its result judges it
 - a position with the opening book's values: the values judge it

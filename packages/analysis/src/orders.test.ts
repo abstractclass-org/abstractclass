@@ -11,7 +11,7 @@ import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { SWEEP_VISITS, analysisKey, cachePut } from "./cache.ts";
 import type { Game, PositionInfo } from "./game.ts";
-import { momentsOf } from "./learn.ts";
+import { momentsOf, type Verdict } from "./learn.ts";
 import { isSameTurn, review } from "./model.ts";
 import { wordFields, words, type Words } from "./testing/game.ts";
 import { fakePool, turns } from "./testing/pool.ts";
@@ -93,7 +93,7 @@ test("the engine's position with more points than its order is Best, by turn and
     const { asked, labels } = await loaded({ game: scored, lines: { "a c b": points } }), { R, turn } = await labels();
     assert.equal(turn === "best", best, `${points}: ${turn}`);
     assert.equal(R.turnOf[1].edges.every(e => e.label === "best"), best, `${points}: ${R.turnOf[1].edges.map(e => e.label)}`);
-    assert.deepEqual(asked, ["a b c d e", "a c b", "a b c e d"]); // the questions of the same turn, and no other
+    assert.deepEqual(asked, ["a b c d e", "a c b", "a b c e d"]); // one question for each whole turn, whatever the scores
   }
   const refused = await loaded({ game: scored, lines: { "a c b": new EngineError({ id: "g", error: "illegal move" }) } });
   assert.notEqual((await refused.labels()).turn, "best");
@@ -169,33 +169,32 @@ test("two lines added at once keep each turn's answer, on a position that the ot
   assert.ok(isSameTurn(swaps, ["p", "q"], ["q", "p"], g.positionAt(["a", "x", "y"])!));
 });
 
-test("a try in the other order of the engine's turn, or of the game's, has its verdict with no search", async () => {
-  const { g, labels } = await loaded({ best: "x y" }), { R } = await labels();
-  const moment = momentsOf({ ...R, turns: R.turns.map(t => ({ ...t, label: "mistake" as const })) }, "turn", 1)[0];
-  assert.deepEqual([moment.start, moment.best], [1, ["x", "y"]]);
-  for (const [line, kind] of [["y x", "best"], ["c b", "game"]]) {
+/** Tries at Red's turn b c as a mistake, by the game loaded with `options`: a try's two moves give the verdicts told. */
+async function tries(options: Parameters<typeof loaded>[0]) {
+  const { g, labels } = await loaded(options), { R } = await labels();
+  const [moment] = momentsOf({ ...R, turns: R.turns.map(t => ({ ...t, label: "mistake" as const })) }, "turn", 1);
+  assert.deepEqual([moment.start, moment.best], [1, options!.best!.split(" ")]);
+  return async (line: string) => {
     g.openMoment({ ...moment });
-    const verdicts: unknown[] = [], [m, n] = line.split(" ");
-    const tell = (e: { type: string; verdict?: unknown }) => { if (e.type === "judged") verdicts.push(e.verdict); };
+    const verdicts: (Verdict | "deeper")[] = [], [m, n] = line.split(" ");
+    const tell: Parameters<typeof g.playTry>[1] = e => { if (e.type === "judged") verdicts.push(e.verdict); };
     await g.playTry(["a", m], tell);
     await g.playTry(["a", m, n], tell);
-    assert.deepEqual(verdicts, [{ kind }], line);
-  }
+    return verdicts;
+  };
+}
+
+test("a try in the other order of the engine's turn, or of the game's, has its verdict with no search", async () => {
+  const verdictsOf = await tries({ best: "x y" });
+  assert.deepEqual(await verdictsOf("y x"), [{ kind: "best" }]);
+  assert.deepEqual(await verdictsOf("c b"), [{ kind: "game" }]);
 });
 
 test("a try with more points than the engine's order is Best with no search, and one with more than the game's is searched", async () => {
   // Red's tries: the other order of the engine's turn x y, then of the game's turn b c. Blue's points after each order
-  for (const [line, lines, kinds] of [["y x", { "a x y": 5 }, ["best"]], ["y x", { "a y x": 5 }, []],
-                                      ["c b", { "a b c": 5 }, []], ["c b", {}, ["game"]]] as [string, Lines, string[]][]) {
-    const { g, labels } = await loaded({ game: scored, best: "x y", lines }), { R } = await labels();
-    const [moment] = momentsOf({ ...R, turns: R.turns.map(t => ({ ...t, label: "mistake" as const })) }, "turn", 1);
-    g.openMoment({ ...moment });
-    const verdicts: string[] = [], [m, n] = line.split(" ");
-    const tell = (e: { type: string; verdict?: unknown }) => { if (e.type === "judged") verdicts.push((e.verdict as { kind: string }).kind); };
-    await g.playTry(["a", m], tell);
-    await g.playTry(["a", m, n], tell);
-    assert.deepEqual(verdicts, kinds, `${line} ${JSON.stringify(lines)}`);
-  }
+  for (const [line, lines, verdicts] of [["y x", { "a x y": 5 }, [{ kind: "best" }]], ["y x", { "a y x": 5 }, []],
+                                         ["c b", { "a b c": 5 }, []], ["c b", {}, [{ kind: "game" }]]] as [string, Lines, Verdict[]][])
+    assert.deepEqual(await (await tries({ game: scored, best: "x y", lines }))(line), verdicts, `${line} ${JSON.stringify(lines)}`);
 });
 
 test("a game that gives no other order asks the rules nothing more", async () => {

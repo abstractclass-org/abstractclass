@@ -221,8 +221,8 @@ export function otherOrder(moves: Move[], before: Position): Move[] | null {
  *  Else `before` as it is. */
 export function settleOrder(before: Position, moves: Move[], after: Position, other: Position): Position {
   const boardOf = (p: Position) => Object.entries(p.cells).map(([key, [player, kind]]) => `${key} ${player} ${kind}`).sort().join();
-  const place = (p: Position) => [boardOf(p), ...p.blueprints.flat().map(b => cellsKey(Object.entries(b)))].join(" | ");
-  if (place(after) !== place(other)) return before;
+  const boardAndHands = (p: Position) => [boardOf(p), ...p.blueprints.flat().map(b => cellsKey(Object.entries(b)))].join(" | ");
+  if (boardAndHands(after) !== boardAndHands(other)) return before;
   const placed = placedBy(moves, before), played = placedInOrder(placed), reversed = placedInOrder(placed.toReversed());
   if (String(after.scores) === String(other.scores))
     return { ...before, eitherOrder: [...(before.eitherOrder ?? []), played, reversed] };

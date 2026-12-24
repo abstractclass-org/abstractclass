@@ -148,10 +148,11 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
      order: the other order gives another score, or it is illegal. It then counts as another turn. Two other placements
      can fill the same hexes, cut in another way. Their score can differ, so there they are another turn too.
    - **The engine's position with more points is Best.** Two orders that give one board and the same hands differ only
-     in the score. So the order with the better margin for the mover (the mover's score less the opponent's) is as good
-     as the engine's or better, and its label is Best (`asGoodTurn`; design 29, item 9). The order with the worse margin
-     is not the engine's turn, and the review judges it by its search. It does the same where the rules refuse the
-     other order.
+     in the score. The site compares the mover's margin after each order (the mover's score less the opponent's). Only
+     the mover scores in a turn, so the order with the better margin is the one with more points. It is better than the
+     engine's order, and its label is Best (`asGoodTurn`; design 29, item 9). The order with the worse margin is not
+     the engine's turn, and the review judges it by its search. The review also judges a turn by its search where the
+     rules refuse the other order.
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.

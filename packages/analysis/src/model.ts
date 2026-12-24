@@ -267,7 +267,7 @@ export function isSameTurn<M, P>(game: Pick<Turns<M, P>, "equal" | "turnKey">, a
 }
 
 /** Whether the turn `moves` is as good as `best`, the engine's best turn, by the rules alone: the same turn (isSameTurn),
- *  or its position with at least its points for the mover (the game's `asGoodTurn`). Against the game's own turn, the
+ *  or its position at a score that is no worse for the mover (the game's `asGoodTurn`). Against the game's own turn, the
  *  question is isSameTurn: its position with more points is a better turn. */
 export const isAsGoodTurn = <M, P>(game: Pick<Turns<M, P>, "equal" | "turnKey" | "asGoodTurn">, moves: M[], best: M[],
                                    before: P): boolean =>
