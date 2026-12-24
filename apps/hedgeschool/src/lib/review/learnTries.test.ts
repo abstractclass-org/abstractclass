@@ -6,8 +6,8 @@
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BAD_TRY, BLUNDER, FIRST_EDGE_RIGHT, GAME_TURN, GOOD_TRY, OFF_TRY, SHALLOW_TRIES, TRIES, bestTurn,
-         learnFile } from "../../../tests/learn-data.ts";
+import { BAD_TRY, BLUNDER, EDGE_TRIES, FIRST_EDGE_RIGHT, GAME_TURN, GOOD_TRY, OFF_TRY, OTHER_ORDER, SECOND, SHALLOW_TRIES, TRIES, TWO,
+         bestTurn, learnFile } from "../../../tests/learn-data.ts";
 import { wrongTries, type LearnCase } from "../../../tests/learn-verdicts.ts";
 import { parseRecord } from "../game/record.ts";
 import { enclosure } from "./enclosure.ts";
@@ -24,6 +24,8 @@ const CASES: LearnCase[] = [
     tries: [["the best turn", ["G10-J13", "F6-G9"], "best"]] },
   { spec: "learn.spec.ts, SHALLOW_TRIES", start, file: learnFile({ tries: SHALLOW_TRIES }), tries: [["GOOD_TRY", GOOD_TRY, null]] },
   { spec: "learn.spec.ts, no result for a try", start, file: learnFile(), tries: [["GOOD_TRY", GOOD_TRY, null]] },
+  { spec: "learn.spec.ts, EDGE_TRIES by edge", start: SECOND, unit: "edge", file: learnFile({ wins: TWO, tries: EDGE_TRIES }),
+    tries: [["the first edge of OTHER_ORDER", OTHER_ORDER.slice(0, 1), "refused"]] },
 ];
 
 for (const c of CASES) {

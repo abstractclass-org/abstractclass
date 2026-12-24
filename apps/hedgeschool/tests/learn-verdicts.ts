@@ -7,7 +7,7 @@
 import { LABEL_VISITS, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import type { Game, GameTypes } from "../../../packages/analysis/src/game.ts";
 import { judgeTry, momentsOf } from "../../../packages/analysis/src/learn.ts";
-import { review, withTwins, type Analysis } from "../../../packages/analysis/src/model.ts";
+import { review, withTwins, type Analysis, type Unit } from "../../../packages/analysis/src/model.ts";
 import { sameNodes } from "../../../packages/analysis/src/tree.ts";
 import { moverOf } from "../../../packages/analysis/src/turns.ts";
 import type { ReviewFileInput } from "./review-file.ts";
@@ -15,8 +15,9 @@ import type { ReviewFileInput } from "./review-file.ts";
 /** A verdict by its kind, or null: the try waits for the engine. */
 type Kind = "best" | "game" | "accepted" | "refused" | null;
 /** What a spec plays at one mistake: the review file that it opens, the moves before the mistake's turn, and each try by
- *  its name in the data, its moves and the verdict that the spec expects. */
-export interface LearnCase { spec: string; file: ReviewFileInput; start: number; tries: [name: string, turn: string[], expected: Kind][] }
+ *  its name in the data, its moves and the verdict that the spec expects. `unit`: what the review judges by, a turn where
+ *  the case names none. */
+export interface LearnCase { spec: string; file: ReviewFileInput; start: number; unit?: Unit; tries: [name: string, turn: string[], expected: Kind][] }
 /** A site's game: the moves of a record by their names, and what the game adds to the position after `moves`. */
 export interface LearnSite<G extends GameTypes> {
   game: Game<G>;
@@ -25,7 +26,7 @@ export interface LearnSite<G extends GameTypes> {
 }
 
 /** The tries of a case whose verdict is another than the spec expects, each with the best turn there. */
-export function wrongTries<G extends GameTypes>({ game, movesOf, position }: LearnSite<G>, { file, start, tries }: LearnCase): string[] {
+export function wrongTries<G extends GameTypes>({ game, movesOf, position }: LearnSite<G>, { file, start, unit = "turn", tries }: LearnCase): string[] {
   type M = G["move"];
   if (typeof file === "string") throw new Error(`${file}: a file that learnFile makes`);
   const { record, review: { visits: depth }, analyses } = JSON.parse(file.buffer.toString()) as
@@ -47,7 +48,7 @@ export function wrongTries<G extends GameTypes>({ game, movesOf, position }: Lea
   const played = moves.map((name, n) => ({ player: moverOf(n).player, edge: game.parseMove(name) }) as G["played"]);
   const R = review(game, { players: { blue: "Blue", red: "Red" }, result: { blue: 0, red: 0 }, moves: played, positions,
                            analysis: positions.map((_, n) => resultAt(moves.slice(0, n))) }, "lead", LABEL_VISITS);
-  const moment = momentsOf(R, "turn", positions[start].player).find(m => m.start === start);
+  const moment = momentsOf(R, unit, positions[start].player).find(m => m.start === start);
   if (!moment) return [`no mistake starts after ${start} moves`];
   /** The path of a turn from the mistake, along the tree's moves. */
   const pathOf = (turn: string[]) => sameNodes([...moves.slice(0, start), ...turn], next, (path, name) =>

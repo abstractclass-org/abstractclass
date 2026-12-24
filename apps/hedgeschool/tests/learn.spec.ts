@@ -5,16 +5,16 @@
 // (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU.
 // Run: npx playwright test tests/learn.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
-import { BAD_TRY, BLUNDER, FIRST_EDGE_RIGHT, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, OFF_TRY, SHALLOW_TRIES, TRIES, answerAt,
-         bestTurn, board, button, card, cardIs, learnFile, openLearn, playEdges, status, text } from "./learn-review.ts";
+import { BAD_TRY, BLUNDER, EDGE_TRIES, FIRST_EDGE_RIGHT, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, OFF_TRY, OTHER_ORDER,
+         SECOND, SHALLOW_TRIES, TRIES, TWO, answerAt, bestTurn, board, button, card, cardIs, learnFile, openLearn,
+         playEdges, status, text } from "./learn-review.ts";
 import { armFault, failOnce, faultMaps, mapHeld } from "./engine-fault.ts";
 import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
-const OFF = { on: false }, ON = { on: true, gpu: "off", workers: 1 }, SECOND = 39; // the start of Blue's turn 21, a Blunder where `wins` says so
-const TWO = { [SECOND]: 0.5 }; // Blue's win chance there, made up: turn 21 then loses about 0.47
+const OFF = { on: false }, ON = { on: true, gpu: "off", workers: 1 };
 
 async function open(page: Page, file: ReviewFileInput, { display = {}, engine = OFF as object, width = 1376, height = 952 } = {}) {
   await page.setViewportSize({ width, height });
@@ -496,6 +496,40 @@ test("by edge, each mistake is an edge, and the position after the turn's first 
   await playEdges(page, bestTurn(BLUNDER + 1).slice(0, 1));
   await cardIs(page, "best");
   await expect(text(page)).toHaveText("This is the engine's best edge.");
+});
+
+// By edge, a move that completes the engine's best turn makes both its edges Best (design 10, item 5). While a mistake is
+// not solved, the page leaves out a kept turn there, so an edge's label must not count that turn: Best would tell of it.
+// The label shows where the player plays the edge at another mistake than the card's: it is a move of their own there,
+// and no try. After a refused try the board is back at the mistake's start, and the edge has no row.
+test("by edge, the label of an edge does not count a kept turn that the page leaves out", async ({ page }) => {
+  const at = MOVES.slice(0, SECOND), line = [...at, ...OTHER_ORDER];
+  const move = (moves: string[]) => page.locator(`button.mv[data-path="${moves.join(" ")}"]`);
+  const first = move(line.slice(0, -1)), whole = move(line);
+  await open(page, learnFile({ wins: TWO, tries: EDGE_TRIES, branches: [line], judged: true }),
+             { display: { judge: "edge", branchForm: "text" } });
+  await expect(whole).toBeAttached();
+  await expect(first, "outside the mode, the turn counts").toHaveAttribute("title", /^Best\b/);
+  await openLearn(page); // at the first mistake
+  await expect(first).toHaveCount(0);
+  await expect(whole).toHaveCount(0);
+  await move(at).click(); // not toMove: the arrow keys stop at the first mistake
+  await cardIs(page, "elsewhere");
+  for (const point of OTHER_ORDER[0].split("-")) await board(page).locator(`circle.hit[aria-label='${point}']`).click();
+  await page.mouse.move(2, 2);
+  await expect(status(page)).toContainText(`A variation from edge ${SECOND + 1}`);
+  await expect(whole).toHaveCount(0);
+  await expect(first, "the edge's own label").toHaveAttribute("title", /^Inaccuracy\b/);
+  const badge = board(page).locator("g.mark-group g[role=img]");
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toHaveAttribute("aria-label", "Inaccuracy");
+  // The same edge as a try of its own mistake
+  await button(page, "Back to the mistake").click();
+  await button(page, "Skip").click();
+  await playEdges(page, OTHER_ORDER.slice(0, 1));
+  await cardIs(page, "refused");
+  await expect(first).toHaveCount(0);
+  await expect(whole).toHaveCount(0);
 });
 
 test("a change of Review by or Review for closes the mode, and the Report follows Review for", async ({ page }) => {

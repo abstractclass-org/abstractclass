@@ -41,8 +41,17 @@ export function bestTurn(n: number): string[] {
 /** The edges of the best turn at `n` that the game never plays: the page can show them only as the answer. */
 export const answerAt = (n: number) => bestTurn(n).filter(e => !MOVES.includes(e));
 
+/** Where Blue's turn 21 starts, by the edges before it: a Blunder where `wins` is TWO. That is Blue's win chance there,
+ *  made up: the turn then loses about 0.47, nearly all of it by its first edge. */
+export const SECOND = 39, TWO = { [SECOND]: 0.5 };
+/** The engine's best turn there in the other order, and by edge a try of its first edge alone, made up: a loss of 0.08,
+ *  an Inaccuracy. */
+export const OTHER_ORDER = bestTurn(SECOND).toReversed();
+export const EDGE_TRIES = [{ from: SECOND, turn: OTHER_ORDER.slice(0, 1), blueWin: 0.42 }];
+
 /** The fixture's review file. `wins`: Blue's win chance at the game's positions, by their number of edges. `tries`:
- *  Blue's win chance after a turn from a position, each with a result of the review's depth, or of `visits` visits.
+ *  Blue's win chance after a turn (by edge, an edge) from a position, each with a result of the review's depth, or of
+ *  `visits` visits.
  *  `branches`: the variations that the browser kept, each move evaluated where `judged` says so. `drop`: the game's
  *  positions with no result, so that the review is not done. `first`: the edge of a candidate that becomes the first
  *  choice at a position, by its number of edges: the engine's best turn there is then another one. `maps`: the results
@@ -59,7 +68,7 @@ export function learnFile({ wins = {}, tries = [], branches = [], judged = false
   for (const [n, blueWin] of Object.entries(wins))
     for (const [key, value] of file.analyses) if (value.candidates && isAt(key, main(Number(n)))) value.blueWin = blueWin;
   for (const { from, turn, blueWin, visits: reached } of tries) {
-    const [key, value] = file.analyses.find(([k, v]) => isAt(k, main(from + 2)) && v.candidates)!, { search, model, visits, shape } = readAnalysisKey(key);
+    const [key, value] = file.analyses.find(([k, v]) => isAt(k, main(from + turn.length)) && v.candidates)!, { search, model, visits, shape } = readAnalysisKey(key);
     const moves = [...MOVES.slice(0, from), ...turn];
     file.analyses.push([analysisKey(search, model, moves, visits, shape), { ...value, blueWin, visits: reached ?? value.visits, ownership: undefined }]);
   }
