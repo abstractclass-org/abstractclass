@@ -1,25 +1,22 @@
-// The checks of the image of a line (design 07, item 17) that both sites' specs share: Hedge School's
-// (line-image-theme.spec.ts) and Cyanotype's (cyanotype-line-image.spec.ts). In the light theme, then in the dark theme
-// on the same page, the move menu's "Copy static", "Save static" and "Save animated" each give an image whose caption's
-// background is the theme's panel colour and whose board is the theme's board colour. The copied and the saved image
-// have the same pixels. Where the browser refuses the copy, the note's "Save image" saves the copy's image, also after
-// a change of theme. A change of theme while the site makes the animated image starts it again: each of its frames has
-// the new theme, and its colour table starts with the colours that the site's tokens give. With LINE_IMAGE_DIR set,
-// each image is also saved there, for a look.
+// The checks of the image of a line (design 07, item 17) that the sites' specs share: Hedge School's
+// (line-image-theme.spec.ts), Cyanotype's (cyanotype-line-image.spec.ts) and Mistak's (mistak-line-image.spec.ts). In
+// the light theme, then in the dark theme on the same page, the move menu's "Copy static", "Save static" and "Save
+// animated" each give an image whose caption's background is the theme's panel colour and whose board is the theme's
+// board colour. The copied and the saved image have the same pixels. Where the browser refuses the copy, the note's
+// "Save image" saves the copy's image, also after a change of theme. A change of theme while the site makes the
+// animated image starts it again: each of its frames has the new theme, and its colour table starts with the colours
+// that the site's tokens give. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FLAT } from "../../../packages/review/src/boardImage.ts";
 import { setTheme, type Theme } from "./each-theme.ts";
 import { expect, type Page } from "./page-log.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 
-/** The tokens of the image's flat colours, in the order of FLAT (@abstractclass/review/boardImage.ts). A site may give
- *  no colour for one: Mistak's board has no dots. */
-const FLAT = ["board-bg", "board-dot", "blue", "red", "on-badge", "panel", "text", "muted"];
-
-/** The page's panel and board colours now, as a canvas draws them ("rgb(r, g, b)"), and each colour that its tokens of
- *  FLAT give, once. */
-const tokens = (page: Page) => page.evaluate(flat => {
+/** The page's panel and board colours now, as a canvas draws them ("rgb(r, g, b)"), and in `flat` each colour that its
+ *  tokens of FLAT give, once, in FLAT's order. */
+const tokens = (page: Page) => page.evaluate(names => {
   const css = getComputedStyle(document.documentElement);
   const ctx = new OffscreenCanvas(1, 1).getContext("2d")!;
   const rgb = (name: string) => {
@@ -28,8 +25,8 @@ const tokens = (page: Page) => page.evaluate(flat => {
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     return `rgb(${r}, ${g}, ${b})`;
   };
-  const given = flat.map(name => `--${name}`).filter(name => css.getPropertyValue(name).trim());
-  return { panel: rgb("--panel"), board: rgb("--board-bg"), flat: [...new Set(given.map(rgb))] };
+  const given = names.filter(name => css.getPropertyValue(`--${name}`).trim()).map(name => rgb(`--${name}`));
+  return { panel: rgb("--panel"), board: rgb("--board-bg"), flat: [...new Set(given)] };
 }, FLAT);
 
 /** The first `n` colours of a GIF's global colour table, which starts at byte 13. */

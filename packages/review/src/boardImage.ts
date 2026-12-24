@@ -203,7 +203,7 @@ async function gifInOneTheme(drawing: Drawing, frames: { props: BoardProps; ms: 
 /** The tokens whose colours the image fills flat areas with: the board, its dots, the players'
  *  colours, the numbers on the line's badges, and the caption's background and text. A site may leave out the token of
  *  a part that its board does not have (Mistak's has no dots). */
-const FLAT = ["board-bg", "board-dot", "blue", "red", "on-badge", "panel", "text", "muted"] as const;
+export const FLAT = ["board-bg", "board-dot", "blue", "red", "on-badge", "panel", "text", "muted"] as const;
 
 const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) =>
   canvas.toBlob(b => (b ? done(b) : fail(new Error("the browser made no image"))), "image/png"));
