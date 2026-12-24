@@ -43,6 +43,7 @@ const SITE_CSS = [
   "  --color-panel: var(--panel);",
   "  --font-mono: \"Fira Code\";",
   "  --font-mono--font-feature-settings: \"liga\" 0;",
+  "  --breakpoint-sm: 640px;",
   "}",
   "@custom-variant desktop (@media (hover: hover));",
   "@utility raised { background: var(--panel); }",
@@ -125,15 +126,28 @@ test("a theme's breakpoint is a variant, with min- and max- too", t => {
   const root = repository(t, PACKAGES, {
     "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",
     "packages/practice/src/Game.svelte": "<p class=\"wide:flex\">", // the view is its dependency
-    "packages/site/src/Header.svelte": "<nav class=\"wide:flex\">\n<nav class=\"max-wide:hidden\">\n<nav class=\"min-wide:p-1\">",
+    "packages/site/src/Header.svelte":
+      "<nav class=\"wide:flex\">\n<nav class=\"max-wide:hidden\">\n<nav class=\"min-wide:p-1\">",
+    "packages/site/src/header.css": ".menu { @variant max-wide { display: none; } }",
   });
   const { refused, unread } = check(root);
   assert.deepEqual(unread, []);
   assert.deepEqual(refused.map(({ file, line, text, name }) => [file, line, text, name]), [
-    ["packages/site/src/Header.svelte", 1, "wide:flex", "the variant wide:"],
-    ["packages/site/src/Header.svelte", 2, "max-wide:hidden", "the variant wide:"],
-    ["packages/site/src/Header.svelte", 3, "min-wide:p-1", "the variant wide:"],
+    ["packages/site/src/header.css", 1, "@variant max-wide", "the breakpoint wide"],
+    ["packages/site/src/Header.svelte", 1, "wide:flex", "the breakpoint wide"],
+    ["packages/site/src/Header.svelte", 2, "max-wide:hidden", "the breakpoint wide"],
+    ["packages/site/src/Header.svelte", 3, "min-wide:p-1", "the breakpoint wide"],
   ]);
+});
+
+test("a package's own max-NAME variant is not another package's custom variant NAME", t => {
+  const root = repository(t, PACKAGES, {
+    "packages/review/src/review.css": "@custom-variant touch (@media (pointer: coarse));",
+    "packages/site/src/site.css": "@custom-variant max-touch (@media (max-width: 500px) and (pointer: coarse));",
+    "packages/site/src/Header.svelte": "<nav class=\"max-touch:hidden\">\n<nav class=\"touch:hidden\">",
+  });
+  assert.deepEqual(check(root).refused.map(({ line, text, name }) => [line, text, name]),
+                   [[2, "touch:hidden", "the variant touch:"]]);
 });
 
 test("a name from a package's own CSS or from a dependency passes, through a dependency's dependency too", t => {
