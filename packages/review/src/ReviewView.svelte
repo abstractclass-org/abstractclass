@@ -186,7 +186,7 @@
   import Toast from "@abstractclass/site/Toast.svelte";
   import { momentsOf } from "@abstractclass/analysis/learn.ts";
   import {
-    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
+    moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, labelInTurn, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
   } from "@abstractclass/analysis/model.ts";
   import { branchChildren, branchLine, branchRows, mainIndex, nextFork, pathKey, prefixKeys, prevFork, sharedLength, siblingLine, treeLines, withLine,
            type BranchRow } from "@abstractclass/analysis/tree.ts";
@@ -1418,13 +1418,19 @@
 
   // A variation move's label, when the player asked for its quality (its menu's "Evaluate quality"): judged as the game's
   // moves are, once its two positions have the label budget. Other variation moves have none: a line played to show
-  // something should cost no search (design 07).
+  // something should cost no search (design 07). Where the tree holds its whole turn, the turn counts too (labelInTurn), as
+  // on the game's line. A move that begins several turns is Best when one of them is the engine's.
   function branchLabel(p: string[]): Label | null {
     const key = pathKey(p), node = branches[key];
     if (!node?.judged || game?.awaitsGreat(key)) return null; // a Great's searches still run: "Evaluating…"
-    const parent = p.slice(0, -1);
-    return judgeBranchMove(view, analysisAt(parent), valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), node.move.player,
-                           node.move.edge, scoreKind, labelVisits, game?.secondAt(parent), game?.earlierAt(parent, node.move.player));
+    const parent = p.slice(0, -1), before = analysisAt(parent), after = analysisAt(p), { player } = node.move;
+    const own = judgeBranchMove(view, before, valuesAfter(node.position, after, scoreKind, labelVisits), player,
+                                node.move.edge, scoreKind, labelVisits, game?.secondAt(parent), game?.earlierAt(parent, player));
+    const turns = moveInto(parent)?.player === player ? [[parent, p]]
+      : allKids(p).filter(q => moveInto(q)?.player === player).map(q => [p, q]);
+    return turns.reduce((label, [first, second]) =>
+      labelInTurn(view, label, !!before?.book && !!after?.book, [first, second].map(q => moveInto(q)?.edge ?? null),
+                  analysisAt(first.slice(0, -1)), analysisAt(first)), own);
   }
   /** The move that leads to `p` (none at the start), and the analysis at `p`: the game's or a variation's. */
   function moveInto(p: string[]): G["played"] | undefined {

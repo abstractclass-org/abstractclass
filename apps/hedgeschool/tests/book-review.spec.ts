@@ -1050,6 +1050,20 @@ test.describe("a variation's label and ◆", () => {
       }
     });
   }
+
+  // Red's turn 4 is the engine's best turn, K10-N11 then L10-O11. The variation plays its moves in the other order, so
+  // each is Best by edge, as the game's would be (design 10): alone, L10-O11 is the second choice, Excellent.
+  test("by edge, a variation that plays the engine's best turn in the other order is Best on both moves", async ({ page }) => {
+    await display(page, { judge: "edge", branchForm: "text" });
+    await open(page, withTurnsReordered());
+    await expect(bookMarks(page).first()).toBeVisible({ timeout: 30_000 });
+    for (const key of [L10_O11, K10_N11]) await expect(moveAt(page, key)).toHaveAttribute("title", "Best");
+    // The board marks the turn's two moves with the same label as the list
+    await moveAt(page, K10_N11).click();
+    const badges = page.locator("svg[aria-label='Enclosure board'] g.mark-group g[role=img]");
+    await expect(badges).toHaveCount(2);
+    for (const k of [0, 1]) await expect(badges.nth(k)).toHaveAttribute("aria-label", "Best");
+  });
 });
 
 // A touch lights no group (design 06, item 8), as a move's pointer outline (`hover:`) does not show on a touch screen:

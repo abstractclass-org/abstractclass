@@ -219,7 +219,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
     label budget (after the position on screen, before the rest). A position that the opening book holds is not
     searched: the labels take the book's values there, as on the game's line (design 32, "A book position's
     values"). The turn is judged as the game's turns are (`judgeTurn`), and each edge as the game's edges are
-    (`judgeMove`, the same bands): "Review by" chooses which shows.
+    (`judgeMove`, the same bands): "Review by" chooses which shows. By edge, a variation's edge is also Best when its
+    turn is the engine's best turn in either order, as on the game's line (`labelInTurn`, [design 10](10-labels.md)).
     Until then the move list shows a pulsing "…" after the move, and the move's tooltip says "Evaluating…", for as long
     as a search for the move can run or runs. A search can run when the engine is on, and its network is loaded or
     loads. Where none can, the move has no pulse, and its tooltip says "Not analyzed yet", as the game's moves say it,

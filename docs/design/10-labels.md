@@ -57,7 +57,7 @@ reason. Design 05 gives the searches that the labels read: their schedule, their
    - **By edge, both edges of the engine's best turn played in the other order are Best.** The first edge played is
      then the second edge of the engine's line, so it is not the first choice of its search, and its loss comes from
      the search between the two edges alone (turn 9 of the sample game: J11-M13 was Good, with a loss
-     of 27 in the lead by that search).
+     of 27 in the lead by that search). The same is true of a variation that holds both edges (`labelInTurn`).
    - **At a book position,** the values are the opening book's, not a search's (design 32, "A book position's
      values"). The rule above does not apply to an edge between two positions with the book's values: the book's
      minimax values each such edge, and the book's table gives it its own label. It still applies to an edge that
@@ -162,7 +162,8 @@ reason. Design 05 gives the searches that the labels read: their schedule, their
      (`endingText` in `src/lib/review/enclosure.ts`). On Mistak, a road and the draw after 50 plies have a result of
      their own, with no margin, and a flat win takes the scores with the komi ([design 34](34-tak-site.md), "Draws").
    - **A variation's moves** have no labels until the player asks ("Evaluate quality" in the move menu). Then every
-     variation move of that turn is searched and judged as the game's moves are (`judgeTurn`, `judgeMove`). A variation
+     variation move of that turn is searched and judged as the game's moves are (`judgeTurn`, `judgeMove`,
+     `labelInTurn`). A variation
      that stops in a turn's middle has no turn label until the turn ends. A move that would be Great waits for its extra
      searches (the position before the enemy's last turn, then the confirmation of the gap) and shows "Evaluating…"
      until they end (`GameAnalysis.awaitsGreat`). It waits only while the engine is on and its network is loaded.

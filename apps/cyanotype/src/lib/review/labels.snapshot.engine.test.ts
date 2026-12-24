@@ -52,6 +52,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import "@abstractclass/analysis/testing/svelteModules.ts";
+import { turnsAsVariations } from "@abstractclass/analysis/testing/asVariation.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { nodeRules } from "@abstractclass/engine/nodeRules.ts";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
@@ -204,6 +205,16 @@ for (const s of REVIEWS) {
                           { serializers: [text => text] });
   });
 }
+
+engineTest("a turn's moves have the same labels by move as a variation's as they have as the game's, the engine's best turn "
+           + "in the other order too", async () => {
+  let differ = 0;
+  for (const s of REVIEWS) for (const t of turnsAsVariations(blueprints, await labelledOnce(s), LABEL_VISITS)) {
+    assert.deepEqual(t.variation, t.game, `${s.file}, turn ${t.turn}: ${t.moves.join(" ")}`);
+    if (t.alone.join() !== t.game.join()) differ++;
+  }
+  assert.ok(differ, "no turn has another label where each of its moves is judged alone");
+});
 
 engineTest("the stored reviews reach each kind of quality label, the turn order and the twins that the label snapshot is for",
            async () => {

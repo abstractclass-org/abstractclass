@@ -365,6 +365,18 @@ export const finalOf = (data: FinalData): Ended =>
 const bestTurn = <M>(first: Candidate<M> | undefined, twoEdges: boolean): M[] | undefined =>
   first && (twoEdges && (first.line?.length ?? 0) >= 2 ? [first.edge, first.line![1]] : [first.edge]);
 
+/** By edge, the label of an edge of the turn `played`, the game's or a variation's, from its own label `label`: Best where
+ *  the turn is the engine's best turn (reachesTurn; design 10). The same two edges in the other order make the same
+ *  turn, so its first edge, the second of the engine's line, is not judged by the search between them. A Great stays, and
+ *  so does an edge between two positions with the book's values (Analysis `book`; `byBook`): the book's minimax values it,
+ *  and its table gives it its own label. `start` is the analysis before the turn, `middle` the one after its first edge. */
+export function labelInTurn<M>(game: Moves<M>, label: Label | null, byBook: boolean, played: (M | null)[],
+                               start: Analysis<M> | undefined, middle: Analysis<M> | undefined): Label | null {
+  if (!label || label === "great" || byBook || played.length < 2) return label;
+  const best = bestTurn(start?.candidates[0], true);
+  return best && reachesTurn(game, played, best, start, middle) ? "best" : label;
+}
+
 /** The values after an edge or a turn, which judge it: Blue's win chance and score, the visits of their search, and
  *  `book` where they are the book's (Analysis `book`). */
 export interface AfterValues { blueWin: number; blueScore: number | undefined; visits?: number; book?: true }
@@ -490,13 +502,9 @@ export function review<G extends GameTypes>(game: Game<G>, data: ReviewData<G>, 
     Object.assign(t, hardness(turnComplexity(t.edges.map(e => e.complexity))));
     const p = t.player, first = data.analysis[t.start]?.candidates[0], played = t.edges.map(e => e.edge);
     t.best = bestTurn(first, t.edges.length > 1);
-    // By edge too, the engine's best turn in the other order is Best: the same two edges make the same turn, so its
-    // first edge, the second of the engine's line, is not judged by the search between them. Not an edge between two
-    // positions with the book's values (Analysis `book`): the book's minimax values it, and its table gives it its own
-    // label.
-    const byBook = (e: MoveReview<G>) => !!data.analysis[e.index]?.book && !!data.analysis[e.index + 1]?.book;
-    if (t.edges.length > 1 && t.best && reachesTurn(game, played, t.best, data.analysis[t.start], data.analysis[t.start + 1]))
-      for (const e of t.edges) if (e.label && e.label !== "great" && !byBook(e)) e.label = "best";
+    for (const e of t.edges)
+      e.label = labelInTurn(game, e.label, !!data.analysis[e.index]?.book && !!data.analysis[e.index + 1]?.book, played,
+                            data.analysis[t.start], data.analysis[t.start + 1]);
     if (!known(t.start, t.end)) continue;
     const j = judgeTurn(game, p, played, data.analysis[t.start], played.length > 1 ? data.analysis[t.start + 1] : undefined,
                         { blueWin: blueWin[t.end], blueScore: blueScore[t.end], visits: data.analysis[t.end]?.visits,
