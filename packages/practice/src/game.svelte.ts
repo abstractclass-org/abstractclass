@@ -224,9 +224,12 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** The game that ended is no longer the game in progress. Its save can take long: a game that took its place
    *  meanwhile, a new one or another tab's, stays. */
-  private clearKept() {
+  private clearKept() { this.replaceCopy(this.kept, null); }
+
+  /** The browser holds `by` in the place of its copy of `game`. Another game there, or another tab's, stays. */
+  private replaceCopy(game: K, by: K | null) {
     const now = this.keptStore.load();
-    if (now && isCopyOf(now, this.kept)) this.keptStore.keep(null);
+    if (now && isCopyOf(now, game)) this.keptStore.keep(by);
   }
 
   /** Ends the bot's worker. */
@@ -293,10 +296,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   }
 
   /** The game's end, before the site's part: the browser's copy loses the move that the rules did not answer (addMove),
-   *  so that it is the game that ended (isCopyOf). Another game in its place, or another tab's, stays. */
+   *  so that it is the game that ended (isCopyOf). */
   private dropAsked() {
-    const now = this.asked && this.keptStore.load();
-    if (now && isCopyOf(now, this.asked!)) this.keptStore.keep(this.kept);
+    if (this.asked) this.replaceCopy(this.asked, this.kept);
     this.asked = null;
   }
 

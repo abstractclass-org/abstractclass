@@ -5,7 +5,7 @@ import "@abstractclass/analysis/testing/svelteModules.ts";
 import "@abstractclass/site/testing/buildValues.ts"; // after svelteModules.ts
 import { nodeRules } from "@abstractclass/engine/nodeRules.ts";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
-import { checkEndDuringAnswer } from "@abstractclass/practice/testing/endDuringAnswer.ts";
+import { endDuringAnswerTests } from "@abstractclass/practice/testing/endDuringAnswer.ts";
 import { SPREAD } from "./spreadGame.ts";
 import { NETWORKS, type KeptPractice } from "./stampduty.ts";
 import { recordBlueprintsMoves } from "./stored.ts";
@@ -21,8 +21,7 @@ const kept = (): KeptPractice => ({
   moves: SPREAD.slice(0, 2), builds: [], started: "2026-12-25T12:00:00Z",
 });
 
-for (const end of ["resign", "abort"] as const) for (const whose of ["player", "bot"] as const)
-  engineTest(`${end} during the rules' answer to a move of the ${whose}: no record has it`, () => checkEndDuringAnswer({
-    create: (...parts) => new PracticeGame(...parts), rules: rules!, kept: kept(),
-    next: [SPREAD[2], SPREAD[3]], saved: async id => (await loadGame(id))?.game.record, recordMoves: recordBlueprintsMoves,
-  }, end, whose));
+endDuringAnswerTests(engineTest, () => ({
+  create: (...parts) => new PracticeGame(...parts), rules: rules!, kept: kept(), next: [SPREAD[2], SPREAD[3]],
+  saved: async id => (await loadGame(id))?.game.record, recordMoves: recordBlueprintsMoves,
+}));

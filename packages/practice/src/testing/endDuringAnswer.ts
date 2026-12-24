@@ -4,6 +4,7 @@
 // site's engine in Node, and the bot is a stand-in that plays the test's moves.
 import assert from "node:assert/strict";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
+import type { EngineTest } from "@abstractclass/engine/testing/engineTests.ts";
 import type { PracticeBot } from "../bot.ts";
 import type { PracticeGame } from "../game.svelte.ts";
 import type { KeptPractice, KeptStore, PracticeOutcome } from "../practice.ts";
@@ -25,9 +26,16 @@ export interface EndCase<K extends KeptPractice> {
   recordMoves(record: string): number;
 }
 
+/** A site's tests, by its `engineTest`: each end, at a move of each side. `site` gives each test a new case. */
+export function endDuringAnswerTests<K extends KeptPractice>(engineTest: EngineTest, site: () => EndCase<K>): void {
+  for (const end of ["resign", "abort"] as const) for (const whose of ["player", "bot"] as const)
+    void engineTest(`${end} during the rules' answer to a move of the ${whose}: no record has it`,
+                    () => checkEnd(site(), end, whose));
+}
+
 /** Ends the game by `end` while the rules' answer to a move of `whose` is held, then lets the answer come. */
-export async function checkEndDuringAnswer<K extends KeptPractice>(site: EndCase<K>, end: "resign" | "abort",
-                                                                   whose: "player" | "bot"): Promise<void> {
+async function checkEnd<K extends KeptPractice>(site: EndCase<K>, end: "resign" | "abort",
+                                                whose: "player" | "bot"): Promise<void> {
   const [move, reply] = site.next, line = [...site.kept.moves, move, ...(whose === "bot" ? [reply] : [])];
   const answered = line.slice(0, -1); // the moves that the rules have answered at the end
   let ask = () => {}, release = () => {};
@@ -54,9 +62,9 @@ export async function checkEndDuringAnswer<K extends KeptPractice>(site: EndCase
   assert.deepEqual(store.load()?.moves, line); // a load of the page now goes on from the move
 
   // As the page does: Abort sends the game to the site before it ends, and Resign once it has ended
-  let sent = end === "abort" ? game.stored("aborted", null) : null;
+  const aborted = end === "abort" ? game.stored("aborted", null) : null;
   const ending = end === "abort" ? game.abort() : game.resign();
-  if (end === "resign") sent = game.stored("resigned", null);
+  const sent = aborted ?? game.stored("resigned", null);
   await ending;
   const saved = await site.saved(game.savedId!);
   assert.ok(saved, "the game is in Your games");
