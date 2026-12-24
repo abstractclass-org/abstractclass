@@ -147,8 +147,8 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
 /** Keeps a game in the player's games from its moves alone, unfinished: a start brought to the page replaces it before
  *  its bot has started (Hedge School's saveUnfinished). The game set aside goes to the site as set aside (Hedge
  *  School's design 25), whether or not the browser keeps it. Nothing for a game with no moves, or with a start or moves
- *  that the engine cannot read: that game is dropped. A game that the browser does not keep throws why (NotKept), which
- *  the page says. */
+ *  that the engine cannot read: the page says so, and that game stays in progress until the next new game. A game that
+ *  the browser does not keep throws why (NotKept), which the page says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
   let described: GamePosition[];
