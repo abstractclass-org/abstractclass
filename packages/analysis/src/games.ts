@@ -369,12 +369,15 @@ export function gameStore<R extends { moves: string[] }>(site: GameSite<R>) {
     /** Deletes a game, its variations, and the Review link's pointer to it, for good: the player confirmed it (Hedge
      *  School's design 11). The site's engine's analyses stay: they belong to positions, which other games can share,
      *  and an import of the same game then opens its review from them at once. An earlier engine's, which only the
-     *  game's review snapshot read, go at a later start, unless another game needs them (Hedge School's design 20). */
+     *  game's review snapshot read, go at a later start, unless another game needs them (Hedge School's design 20).
+     *  The game's record goes first. Throws when the browser does not delete it, and the game then stays whole. When
+     *  only its variations stay behind, the game is gone, and nothing is thrown. */
     async deleteGame(id: string) {
-      await Promise.all([dbDelete(STORES.games, id), dbDelete(STORES.branches, id)]);
+      if (!(await dbDelete(STORES.games, id))) throw new Error("the browser did not delete the game");
       for (const [text, read] of parsed) if (read.id === id) parsed.delete(text);
       if (lastReview() === id) rememberReview(null);
       makeEarlierRemovalDue();
+      await dbDelete(STORES.branches, id);
     },
   };
 }

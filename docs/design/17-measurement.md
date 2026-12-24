@@ -213,11 +213,12 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      - Firefox is not measured. The rule covers it if it stops the download as Chromium or WebKit does.
 3. **The site's other caught failures** go by `siteError`, which sends the error report only, with its `error_kind`:
    `page` (a page that failed, which the site's error page shows in its place: SvelteKit gives the error to each
-   site's `handleError`, which gives it to `pageError`), `image` (the review's image of a line that the site did not
-   make), `export` (an export of the Export menu that did not complete) and `delete` (the practice games that the
-   Privacy page did not delete). They are not the engine's, so no `engine_error` goes: the reliability report counts
-   the engine. The page shows the site's own line, in strict Simplified Technical English (design 22, item 5; design
-   07, item 17; design 13, item 2; design 25), and the error's message goes into the report only. A failure that the
+   site's `handleError`, which gives it to `pageError`), `image` (an image of a line that the site did not make, in
+   the review, on the Analysis board or in Openings), `export` (an export of the Export menu that did not complete)
+   and `delete` (the practice games that the Privacy page did not delete, or a game of the Review tab's list that the
+   browser did not delete). They are not the engine's, so no `engine_error` goes: the reliability report counts the
+   engine. The page shows the site's own line, in strict Simplified Technical English (design 22, item 5; design 07,
+   item 17; design 13, item 2; design 25), and the error's message goes into the report only. A failure that the
    player can mend, and that is no fault of the site's, sends no report: its error carries its own line (`LineError`,
    `packages/site/src/lineError.ts`), such as a browser that blocks a partner's tab (design 18). An engine that fails
    during an export is an `export` too: the menu shows the engine's line, and the report's cause holds the text of the

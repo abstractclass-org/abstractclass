@@ -18,12 +18,16 @@
   // takes its row out at once: the dialog takes a double click's second click, so no other row moves under it.
   // `ondecide` takes each answer, for a site's analytics: a "no" is a delete that the question stopped, and an
   // "undecided", the second click of a double click, is no decision.
+  // `problem` is the line of a delete that failed, under the games: the row stays. The page scrolls to it
+  // on a phone. On a wider window the page keeps no room for the corner card, at its left, so the line is at the right,
+  // under the Delete buttons.
   // Each row's Export is the menu's light form (ExportMenu.svelte, `light`): a plain button until its first use.
   import ExportMenu from "./ExportMenu.svelte";
   import ConfirmDialog, { type Answer } from "@abstractclass/site/ConfirmDialog.svelte";
+  import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
 
-  let { games, kept, site, ondelete, ondecide }:
-    { games: GameRow[]; kept: boolean; site: string; ondelete: (id: string) => Promise<void>;
+  let { games, kept, site, problem = "", ondelete, ondecide }:
+    { games: GameRow[]; kept: boolean; site: string; problem?: string; ondelete: (id: string) => Promise<void>;
       ondecide?: (answer: Answer) => void } = $props();
 
   // The game whose Delete was clicked, while its question shows.
@@ -53,6 +57,7 @@
         </li>
       {/each}
     </ul>
+    {#if problem}<p class="mb-1.5 text-error sm:w-fit sm:ml-auto" role="alert" {@attach intoViewClearOfCard}>{problem}</p>{/if}
     <p class="text-sm text-muted">
       {#if kept}Kept in this browser until you delete them.
       {:else}Kept in this browser only, which may clear them when its disk is almost full, or Safari after seven days

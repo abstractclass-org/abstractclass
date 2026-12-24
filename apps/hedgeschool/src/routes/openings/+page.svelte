@@ -43,7 +43,7 @@
   import { readKept } from "@abstractclass/analysis/kept.ts";
   import { STORES, tabChange, tabOnly } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
-  import { engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
+  import { engineError, siteError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import { POSITION_RANGES, range } from "@abstractclass/site/measure.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
@@ -381,7 +381,7 @@
               onplay={play} reviewVisits={budget} labelVisits={LABEL_VISITS} {engine} {fold} engineNote={waits && engine.on ? WAITS : null}
               onengine={(change: Partial<EngineSettings>) => { trackSettingChange(change, engine, false); Object.assign(engine, change); }}
               onfeature={name => trackOnce(`openings ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
-              opensAgain={again} board={{ judged: g.judgedMain }}>
+              onfail={siteError} opensAgain={again} board={{ judged: g.judgedMain }}>
       <!-- The way back and the Analysis board, in the step bar: on a phone it is fixed to the window's foot, so the way
            back is in view whenever the board is. There each takes its short words, so that the bar keeps two rows:
            its full words stay its name. -->

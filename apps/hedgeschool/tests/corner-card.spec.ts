@@ -6,7 +6,8 @@
 // import page and the shared review's arrival, and Cyanotype's refusal of a partner's game, show their line near the
 // page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
 // the rest. With the banner answered, the room goes and a failure line does not move the page. From 640 pixels the card
-// is narrower than the window and the page keeps no room. A touch screen, as a phone: the document scrolls (site.css).
+// is narrower than the window and the page keeps no room: there the line of a game that the browser did not delete is at
+// the list's right, under the Delete buttons, clear of the card without a scroll. A touch screen, as a phone: the document scrolls (site.css).
 // The review file and the keeps fail with a fault that keeps nothing: each write gives a value that the browser cannot
 // copy (not-kept.ts, uncopyableWrites). Mistak shows the banner in a build that stores practice games
 // (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps the same room: on its start and in
@@ -21,6 +22,7 @@ import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/reco
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
 import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
 import { uncopyableWrites } from "./not-kept.ts";
+import { deleteGame, failDeletes, openKeptGame } from "./kept-game.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { MISTAK, MISTAK_REVIEW, THREE_MOVES, atMistak, openMistakReview, readMistakReview } from "./mistak-review.ts";
 import { practiceGameOn } from "./mistak-practice.ts";
@@ -47,14 +49,15 @@ const mistakShared = () => {
  *  (PartnerArrival) fails its keep only after a partner's link, which no preview has: its refusal of a sender that is
  *  not a partner stands in, at the same place on the page, with no button. Mistak has no partner site. */
 const SITES = [
-  { name: "Hedge School", at: (path: string) => path, file: FIXTURE, paste: "A game record",
+  { name: "Hedge School", at: (path: string) => path, game: () => RECORD, file: FIXTURE, paste: "A game record",
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD })}`,
                            button: "Review the game" },
       "the shared review's arrival": { path: () => reviewLink("", RUN, sent(parseRecord(RECORD)), [], ENCLOSURE_CODE),
                                        button: "Review it" },
     } },
-  { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href, file: FIXTURE, paste: "A game record",
+  { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href, game: testRecord, file: FIXTURE,
+    paste: "A game record",
     arrivals: {
       "the import page": { path: () => toolLink({ at: 5 }), button: "Review the game" },
       "the shared review's arrival": { path: () => blueprintsLink("", sent(readBlueprints(testRecord(2))), [], RUN),
@@ -62,7 +65,7 @@ const SITES = [
       "the partner's arrival": { path: () => `/review#${new URLSearchParams({ from: "https://www.enclosuregame.com" })}`,
                                  button: null },
     } },
-  { name: "Mistak", at: atMistak, file: MISTAK_REVIEW, paste: "A link to a game, or a game record",
+  { name: "Mistak", at: atMistak, game: () => THREE_MOVES, file: MISTAK_REVIEW, paste: "A link to a game, or a game record",
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
                                                                          site: "playtak.com", record: THREE_MOVES })}`,
@@ -171,6 +174,22 @@ async function failPaste(page: Page, { at, paste }: Site) {
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
 }
 
+/** Deletes a kept game on the Review tab, with the card, and the browser fails it. Then the line is in the window, and
+ *  no part of it is under the card. */
+async function failDelete(page: Page, { at, game }: Site) {
+  await failDeletes(page);
+  await openKeptGame(page, at("/review"), game());
+  await expect(card(page)).toBeVisible({ timeout: 60_000 });
+  await deleteGame(page);
+  const line = page.getByRole("alert");
+  await expect(line).toHaveText("The site did not delete the game. Try again.");
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => {
+    const [l, c] = [(await line.boundingBox())!, (await card(page).boundingBox())!];
+    return l.x < c.x + c.width && c.x < l.x + l.width && l.y + l.height > c.y;
+  }).toBe(false);
+}
+
 for (const site of SITES) {
   test.describe(`${site.name}, a phone`, () => {
     test.use({ hasTouch: true });
@@ -189,6 +208,8 @@ for (const site of SITES) {
           await failPaste(page, site);
           await expect.poll(() => underCard(page)).toBe(0);
         });
+
+        test("the line of a game not deleted scrolls clear of the card", ({ page }) => failDelete(page, site));
 
         test("Load a review file can scroll clear of the card and takes a tap", async ({ page }) => {
           await tapLoadFile(page, site.at);
@@ -260,6 +281,8 @@ for (const site of SITES) {
       await expect.poll(() => underCard(page)).toBe(0);
       expect(await room(page, "content")).toBe("none");
     });
+
+    test("the line of a game not deleted is clear of the card", ({ page }) => failDelete(page, site));
   });
 }
 

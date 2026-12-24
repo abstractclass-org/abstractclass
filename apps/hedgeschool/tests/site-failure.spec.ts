@@ -1,6 +1,6 @@
 // The site's own failures that are not the engine's, on Hedge School, Cyanotype and Mistak: the image of a line that
-// the site did not make, an export that did not complete, and the practice games that the site did not delete. Each
-// shows the site's line in strict Simplified Technical English (what failed, then what the player can do), and the
+// the site did not make (Hedge School's Openings too), an export that did not complete, the practice games that the site
+// did not delete, and a game of the Review tab's list that the browser did not delete. Each shows the site's line in strict Simplified Technical English (what failed, then what the player can do), and the
 // error's message goes into the error report only (design 17, "Error reports": siteError), with no engine_error event.
 // The page never shows the message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the
 // export run on the Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off.
@@ -9,6 +9,7 @@ import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
+import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGame } from "./kept-game.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
@@ -31,11 +32,13 @@ const SITES = [
 const IMAGE_FAILED = "The site did not make the image. Try again.";
 const EXPORT_FAILED = "The site did not complete the export. Try again.";
 const DELETE_FAILED = "The site did not delete your practice games. Try again later.";
+const GAME_NOT_DELETED = "The site did not delete the game. Try again.";
 
 /** The code's messages of the faults below: the error report holds each, and the page shows none. */
 const NO_IMAGE = "the browser made no image";
 const NO_CLIPBOARD = "Write permission denied for this test.";
 const NO_DELETE = "the site could not delete them (503)";
+const NO_GAME_DELETE = "the browser did not delete the game";
 
 /** The events of the site's caught failures of one kind: PostHog's exception, and never the engine's event. */
 const reports = (sent: Sent[], kind: string) =>
@@ -51,6 +54,17 @@ const messages = (sent: Sent[], kind: string) =>
 async function shows(page: Page, line: string, message: string) {
   await expect(page.getByRole("status").filter({ hasText: /\bsite\b|Export/ })).toContainText(line, { timeout: 30_000 });
   await expect(page.getByText(message)).toHaveCount(0);
+}
+
+/** Makes the canvas give no PNG, as a browser out of memory does. */
+const noImages = (page: Page) => page.addInitScript(() => {
+  HTMLCanvasElement.prototype.toBlob = function (done: BlobCallback) { setTimeout(() => done(null)); };
+});
+/** Saves the image of the move list's second move, from its menu. */
+async function saveImage(page: Page) {
+  await page.locator(".mv").nth(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Generate image" }).click();
+  await page.getByRole("menuitem", { name: "Save static" }).click();
 }
 
 lookLikeAVisitor();
@@ -77,14 +91,9 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
     }
 
     test("an image that the browser does not make: the line, and one report with the code's message", async () => {
-      // The canvas gives no PNG, as a browser out of memory does
-      await page.addInitScript(() => {
-        HTMLCanvasElement.prototype.toBlob = function (done: BlobCallback) { setTimeout(() => done(null)); };
-      });
+      await noImages(page);
       await analysis();
-      await page.locator(".mv").nth(1).click({ button: "right" });
-      await page.getByRole("menuitem", { name: "Generate image" }).click();
-      await page.getByRole("menuitem", { name: "Save static" }).click();
+      await saveImage(page);
       await shows(page, IMAGE_FAILED, NO_IMAGE);
       await expect.poll(() => reports(sent, "image"), { timeout: 15_000 }).toEqual(["$exception"]);
       expect(messages(sent, "image")).toEqual([NO_IMAGE]);
@@ -101,6 +110,41 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await expect.poll(() => reports(sent, "export"), { timeout: 15_000 }).toEqual(["$exception"]);
       // PostHog writes a DOMException as its name and its message
       expect(messages(sent, "export")).toEqual([`NotAllowedError: ${NO_CLIPBOARD}`]);
+    });
+
+    test("a kept game that the browser does not delete: the line, its row and variations stay, and one report", async () => {
+      await failDeletes(page);
+      await openKeptGame(page, new URL("/review", base()).href, record);
+      const rows = keptRows(page), line = page.getByRole("alert");
+      await expect(rows).toHaveCount(1);
+      await deleteGame(page);
+      await expect(line).toHaveText(GAME_NOT_DELETED);
+      await expect(line).toBeInViewport();
+      await expect(page.getByText(NO_GAME_DELETE)).toHaveCount(0);
+      await expect(rows).toHaveCount(1);
+      expect(await heldGame(page)).toEqual([true, true]);
+      await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception"]);
+      expect(messages(sent, "delete")).toEqual([NO_GAME_DELETE]);
+      expect(sent.filter(e => e.event === "game_delete")).toEqual([]);
+      // The next try, which the browser takes: the row and the line go, and the delete counts
+      await letDeletes(page);
+      await deleteGame(page);
+      await expect(rows).toHaveCount(0);
+      await expect(line).toHaveCount(0);
+      await expect.poll(() => heldGame(page)).toEqual([false, false]);
+      await expect.poll(() => sent.filter(e => e.event === "game_delete").length, { timeout: 15_000 }).toBe(1);
+      expect(reports(sent, "delete")).toEqual(["$exception"]);
+    });
+
+    if (site === "Hedge School") test("an image on Openings that the browser does not make: the line, and one report", async () => {
+      const served = await page.request.get(new URL("/test-book/prototype/index.json", base()).href);
+      test.skip(!served.ok() || !(served.headers()["content-type"] ?? "").includes("json"), "the site serves no test book");
+      await noImages(page);
+      await page.goto(new URL("/openings", base()).href);
+      await saveImage(page);
+      await shows(page, IMAGE_FAILED, NO_IMAGE);
+      await expect.poll(() => reports(sent, "image"), { timeout: 15_000 }).toEqual(["$exception"]);
+      expect(messages(sent, "image")).toEqual([NO_IMAGE]);
     });
 
     if (number) test("a delete that the site's store refuses: the line, one report, and the button stays", async ({ context }) => {

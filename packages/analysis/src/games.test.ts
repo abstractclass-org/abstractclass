@@ -138,6 +138,52 @@ test("a delete removes the game, its variations and the last review's pointer to
   assert.equal(store.lastReview(), "w-cd");
 });
 
+test("a delete that the browser fails throws, and leaves the game, its variations and the pointer to it", async () => {
+  db.rows(STORES.games).clear();
+  const words = { moves: ["a", "b"] }, tree = { version: 2, nodes: [["a b x", 0]] };
+  await store.saveGame("a b", words);
+  await dbPut(STORES.branches, "w-ab", tree);
+  store.rememberReview("w-ab");
+  const { record } = (await store.listGames())[0];
+  const before = new Map(local);
+  const left = db.fail(1, "readwrite", STORES.games);
+  await assert.rejects(store.deleteGame("w-ab"), { message: "the browser did not delete the game" });
+  assert.equal(left(), 0);
+  assert.deepEqual((await store.listGames()).map(g => g.game.id), ["w-ab"]);
+  assert.deepEqual(await dbGet(STORES.branches, "w-ab"), tree);
+  assert.deepEqual(local, before); // the last review's pointer, and no removal of earlier results due
+  assert.equal((await store.loadGame("w-ab"))?.record, record); // still parsed
+  // The next delete, which the browser takes, removes both
+  await store.deleteGame("w-ab");
+  assert.equal(await store.loadGame("w-ab"), undefined);
+  assert.equal(await dbGet(STORES.branches, "w-ab"), undefined);
+});
+
+test("a delete whose variations the browser does not remove: the game is gone, and nothing is thrown", async () => {
+  db.rows(STORES.games).clear();
+  await store.saveGame("a b", { moves: ["a", "b"] });
+  await dbPut(STORES.branches, "w-ab", { version: 2, nodes: [["a b x", 0]] });
+  store.rememberReview("w-ab");
+  const left = db.fail(1, "readwrite", STORES.branches);
+  await store.deleteGame("w-ab");
+  assert.equal(left(), 0);
+  assert.equal(await store.loadGame("w-ab"), undefined);
+  assert.equal(store.lastReview(), null);
+  db.rows(STORES.branches).clear();
+});
+
+test("a game that only the tab's memory holds is deleted, also while the browser fails", async () => {
+  db.rows(STORES.games).clear();
+  db.full();
+  try {
+    await store.saveGame("t a b", { moves: ["t", "a", "b"] });
+    assert.deepEqual(gameTabOnly("w-tab"), { why: "full", fault: false });
+    await store.deleteGame("w-tab"); // the store still refuses each write
+  } finally { db.full(false); }
+  assert.equal(gameTabOnly("w-tab"), null);
+  assert.deepEqual(await store.listGames(), []);
+});
+
 test("a finished review's mark stays on its game, and a mark of a game no longer kept is not written", async () => {
   db.rows(STORES.games).clear();
   await store.saveGame("a b", { moves: ["a", "b"] });

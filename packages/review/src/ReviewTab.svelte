@@ -146,10 +146,20 @@
   }
 
   // A game's Delete asks first (GameList, Hedge School's design 11). A confirmed delete deletes the game, and its row
-  // goes at once. Each decision counts (its design 17): a "no" is a delete that the question stopped, a slip or a change
-  // of mind. An "undecided", the second click of a double click, is no decision.
+  // goes at once. A delete that the browser fails keeps the game and its row, shows its line under the list, and
+  // sends the error to the site's error report only (its design 17). Each decision counts (its design 17): a "no" is
+  // a delete that the question stopped, a slip or a change of mind. An "undecided", the second click of a double
+  // click, is no decision.
+  let deleteProblem = $state("");
   async function removeGame(id: string) {
-    await store.deleteGame(id);
+    deleteProblem = "";
+    try {
+      await store.deleteGame(id);
+    } catch (e) {
+      deleteProblem = "The site did not delete the game. Try again.";
+      events.siteError(e, "delete");
+      return;
+    }
     games = games.filter(g => g.game.id !== id);
     events.track("game_delete");
   }
@@ -300,7 +310,7 @@
       {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 
-  <GameList games={rows} {kept} {site} ondelete={removeGame}
+  <GameList games={rows} {kept} {site} problem={deleteProblem} ondelete={removeGame}
             ondecide={answer => { if (answer === "no") events.track("game_delete_cancel"); }} />
 </main>
 
