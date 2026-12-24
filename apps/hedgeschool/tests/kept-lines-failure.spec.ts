@@ -22,13 +22,13 @@ import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { hexSpot } from "./cyanotype-notes.ts";
-import { CYANOTYPE, LITE, STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failLineOnce, keepBoard, storedBoard, trapped } from "./keep-board.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { square } from "./mistak-practice.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, choose, keepEngineOff, openMistakReview, savedExport } from "./mistak-review.ts";
-import { openReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, choose, keepEngineOff, savedExport } from "./mistak-review.ts";
+import { openWithVariation } from "./review-file.ts";
 
 const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; position: SitePosition }[];
@@ -160,51 +160,21 @@ for (const { site, origin, engine, prepare, board, play, move } of SITES) {
   });
 }
 
-/** The review file at `path` with one variation, the single move `move` from the start. */
-function withVariation(path: string, move: string): ReviewFileInput {
-  const file = JSON.parse(readFileSync(path, "utf8"));
-  file.branches = { version: 2, nodes: [[move, 0]] };
-  return { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
-}
 /** Mistak's stored review has a variation of its own, of two moves: Cb1 at move 7, then c4. */
 const MISTAK_LINE = (JSON.parse(readFileSync(MISTAK_REVIEW, "utf8")).branches.nodes as [string, number][]).at(-1)![0];
 
-/** A finished review on each site, whose results are in the store. `open` opens it, and answers why the case cannot
- *  run, or "". `line`: the variation's moves from the start, which the engine fails at. */
-const REVIEWS: { site: string; engine: string; line: string; ninja?: boolean; open(page: Page, context: BrowserContext): Promise<string> }[] = [
-  {
-    site: "Hedge School", engine: "The engine", line: "D10-F12",
-    async open(page) {
-      await openReviewFile(page, withVariation("tests/fixtures/hedgefund-review.json", "D10-F12"),
-                           { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
-      return "";
-    },
-  },
-  {
-    site: "Cyanotype", engine: "StampDuty", line: "1@-13,-1",
-    async open(page, context) {
-      const skip = await noReview(page);
-      if (skip) return skip;
-      await declineGames(context);
-      await reviewStoredFile(page, withVariation(STORED, "1@-13,-1"));
-      return "";
-    },
-  },
-  {
-    site: "Mistak", engine: "Takumi", line: MISTAK_LINE, ninja: true,
-    async open(page, context) {
-      if (!MISTAK) return NO_MISTAK;
-      await declineMistakGames(context);
-      await openMistakReview(page);
-      return "";
-    },
-  },
+/** A finished review on each site with a kept variation (review-file.ts). `line`: the variation's moves from the start,
+ *  which the engine fails at. */
+const REVIEWS: { site: string; key: keyof typeof openWithVariation; engine: string; line: string; ninja?: boolean }[] = [
+  { site: "Hedge School", key: "hedgeschool", engine: "The engine", line: "D10-F12" },
+  { site: "Cyanotype", key: "cyanotype", engine: "StampDuty", line: "1@-13,-1" },
+  { site: "Mistak", key: "mistak", engine: "Takumi", line: MISTAK_LINE, ninja: true },
 ];
 
-for (const { site, engine, line, ninja, open } of REVIEWS) {
+for (const { site, key, engine, line, ninja } of REVIEWS) {
   test(`${site}: a review whose variation the engine failed to read gives no annotated record until a new load`, async ({ page, context }) => {
     test.setTimeout(240_000);
-    const skip = await open(page, context);
+    const skip = await openWithVariation[key](page, context, line);
     test.skip(!!skip, skip);
     const move = line.split(" ").at(-1)!, variation = page.locator(`[data-path="${line}"]`);
     const link = page.getByRole("link", { name: "Open in PTN Ninja" });

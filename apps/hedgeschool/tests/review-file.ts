@@ -1,10 +1,16 @@
 // The Review tab's "Load a review file", for the browser tests that open a game from its file, and a review file as an
-// earlier engine's review, which opens as a review snapshot.
+// earlier engine's review, which opens as a review snapshot. And a finished review with a kept variation on each site
+// (openWithVariation), for the cases of kept variations: unread-line.spec.ts, full-store-note.spec.ts and
+// kept-lines-failure.spec.ts.
 import { readFileSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { MAP_PREFIX, analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { declineGames } from "./cyanotype-consent.ts";
+import { STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
 /** The Review tab's file input. */
 export const fileInput = (page: Page) => page.locator('input[type="file"][accept*="json"]');
@@ -38,6 +44,37 @@ export async function openReviewFile(page: Page, file: ReviewFileInput,
   await page.waitForURL(/#game=/, { timeout: 60_000 });
   if (ready !== false) await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: ready });
 }
+
+/** The review file at `path` with one variation, the single move `move` from the start. */
+function withVariation(path: string, move: string): ReviewFileInput {
+  const file = JSON.parse(readFileSync(path, "utf8"));
+  file.branches = { version: 2, nodes: [[move, 0]] };
+  return { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
+}
+
+/** Opens a finished review with a kept variation on each site, whose results are in the store, with the engine off and
+ *  the consent answered. `move`: the variation, a single move from the start. Mistak's stored review has variations of
+ *  its own. Answers why the case cannot run, or "". */
+export const openWithVariation = {
+  async hedgeschool(page: Page, _: BrowserContext, move = "D10-F13") {
+    await openReviewFile(page, withVariation("tests/fixtures/hedgefund-review.json", move),
+                         { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
+    return "";
+  },
+  async cyanotype(page: Page, context: BrowserContext, move = "1@-13,-1") {
+    const skip = await noReview(page);
+    if (skip) return skip;
+    await declineGames(context);
+    await reviewStoredFile(page, withVariation(STORED, move));
+    return "";
+  },
+  async mistak(page: Page, context: BrowserContext, _?: string) {
+    if (!MISTAK) return NO_MISTAK;
+    await declineMistakGames(context);
+    await openMistakReview(page);
+    return "";
+  },
+};
 
 /** The search of an earlier engine: not the site's. A review snapshot of an earlier engine leaves it out. */
 const EARLIER_SEARCH = "earlier-search";

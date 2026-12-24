@@ -8,24 +8,19 @@
 // The engine is off: the rules worker plays the moves. Cyanotype's case runs when CYANOTYPE_BASE_URL gives its preview
 // with the engine's files, and Mistak's when MISTAK_BASE_URL gives its preview. Run, with BASE_URL:
 // npm run test:layout -- --project=chromium tests/unread-line.spec.ts
-import { readFileSync } from "node:fs";
-import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { OPENINGS_ID } from "../src/lib/game/store.ts";
-import { declineGames } from "./cyanotype-consent.ts";
-import { STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { keepBoard, storedBoard } from "./keep-board.ts";
-import { declineMistakGames } from "./mistak-consent.ts";
-import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { expectFaultReview, faultWrites } from "./not-kept.ts";
-import { openReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { openReviewFile, openWithVariation } from "./review-file.ts";
 import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
-const text = (read: string) => `The browser did not read ${read}, so it does not keep your new ones. It still keeps the `
-  + "earlier ones. Load the page again to see them.";
+const text = (read: string, again = "Load the page again") => `The browser did not read ${read}, so it does not keep your `
+  + `new ones. It still keeps the earlier ones. ${again} to see them.`;
 
 /** The tab's key that lets the reads through again (letReads). */
 const READS = "test:reads";
@@ -81,49 +76,13 @@ async function expectLine(page: Page, id: string, kept: string[], plays: [Play, 
   await expect(line).toHaveCount(0);
 }
 
-/** The review file at `path` with one variation, the single move `move` from the start. */
-function withVariation(path: string, move: string): ReviewFileInput {
-  const file = JSON.parse(readFileSync(path, "utf8"));
-  file.branches = { version: 2, nodes: [[move, 0]] };
-  return { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
-}
-const FIXTURE = "tests/fixtures/hedgefund-review.json";
+/** Each site's review, with a kept variation (review-file.ts). */
+const REVIEWS = [["Hedge School", "hedgeschool"], ["Cyanotype", "cyanotype"], ["Mistak", "mistak"]] as const;
 
-/** A finished review with a kept variation on each site. `open` opens it, and answers why the case cannot run, or "". */
-const REVIEWS: { site: string; plays: [Play, Play]; open(page: Page, context: BrowserContext): Promise<string> }[] = [
-  {
-    site: "Hedge School", plays: PLAYS.hedgeschool,
-    async open(page) {
-      await openReviewFile(page, withVariation(FIXTURE, "D10-F13"),
-                           { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
-      return "";
-    },
-  },
-  {
-    site: "Cyanotype", plays: PLAYS.cyanotype,
-    async open(page, context) {
-      const skip = await noReview(page);
-      if (skip) return skip;
-      await declineGames(context);
-      await reviewStoredFile(page, withVariation(STORED, "1@-13,-1"));
-      return "";
-    },
-  },
-  {
-    site: "Mistak", plays: PLAYS.mistak, // its stored review has variations of its own
-    async open(page, context) {
-      if (!MISTAK) return NO_MISTAK;
-      await declineMistakGames(context);
-      await openMistakReview(page);
-      return "";
-    },
-  },
-];
-
-for (const { site, plays, open } of REVIEWS) {
+for (const [site, key] of REVIEWS) {
   test(`${site}: a review whose kept variations the browser does not read says so at the first move that it does not keep`, async ({ page, context }) => {
     test.setTimeout(240_000);
-    const skip = await open(page, context);
+    const skip = await openWithVariation[key](page, context);
     test.skip(!!skip, skip);
     const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
     const kept = (await storedBoard(page, id))!.nodes.map(n => n[0]);
@@ -131,7 +90,7 @@ for (const { site, plays, open } of REVIEWS) {
     await expect(page.locator("[data-unread-line]")).toHaveCount(0); // the browser gave them
     await failReads(page);
     await page.reload();
-    await expectLine(page, id, kept, plays, text("your variations of this game"));
+    await expectLine(page, id, kept, PLAYS[key], text("your variations of this game"));
   });
 }
 
@@ -150,13 +109,34 @@ test("Hedge School's openings page: the player's first move that is not kept bri
   await expectLine(page, OPENINGS_ID, kept.nodes.map(n => n[0]), PLAYS.openings, text("your lines on Openings"));
 });
 
+test("Hedge School's openings page: a line that a link brings and the browser does not keep asks for the link again", async ({ page }) => {
+  test.setTimeout(240_000);
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+  await page.goto("/about");
+  test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
+  await keepBoard(page, { version: 2, main: [], nodes: [["D10-F13", 0]] }, undefined, OPENINGS_ID);
+  await failReads(page);
+  await page.goto("/openings#record=D10-F8");
+  const said = page.locator("[data-unread-line] p");
+  await expect(said).toBeVisible({ timeout: 120_000 });
+  await expect(said).toHaveText(text("your lines on Openings", "Open the link again"));
+  expect(await paths(page)).toContain("D10-F8");
+  // The link again, now that the browser reads: its line and the earlier one
+  await letReads(page);
+  await page.goto("/about");
+  await page.goto("/openings#record=D10-F8");
+  await expect.poll(() => paths(page), { timeout: 120_000 }).toEqual(expect.arrayContaining(["D10-F13", "D10-F8"]));
+  await expect(page.locator("[data-unread-line]")).toHaveCount(0);
+});
+
 test("Hedge School: a game that this tab alone holds has the line of that alone, also where its variations are not read", async ({ page }) => {
   test.setTimeout(120_000);
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
   await faultWrites(page);
   await failReads(page);
-  await openReviewFile(page, FIXTURE, { ready: false });
+  await openReviewFile(page, "tests/fixtures/hedgefund-review.json", { ready: false });
   await expectFaultReview(page);
   await expect(page.locator("[data-path]").first()).toBeVisible({ timeout: 60_000 });
   await playFromStart(page, PLAYS.hedgeschool[0]);

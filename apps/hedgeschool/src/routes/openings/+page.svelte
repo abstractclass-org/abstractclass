@@ -110,6 +110,9 @@
   // line brought leaves the address until this browser keeps the line or the page refuses it. "Study in Openings" is a
   // link too.
   let again = $state<Again>("page");
+  // The board has shown for a moment. A brought line that the browser did not keep has its line from the opening on: the
+  // text then comes into a status that the page has already, so that a screen reader can say it (UnreadLine.svelte)
+  let settled = $state(false);
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, undefined, again));
   const failure = $derived(error || lines.failure);
@@ -333,6 +336,7 @@
         const refused = tabOnly(STORES.branches, OPENINGS_ID) ?? tabChange(STORES.branches, OPENINGS_ID);
         if (!unread && !refused && !failed) again = "page";
         start = current = known(at) ? at : [];
+        setTimeout(() => (settled = true), 100);
       });
       if (!g) return; // the session ended, or a later start took its place
       track("openings_open", { openings_from: (await opening).from });
@@ -363,7 +367,7 @@
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}
-  {#if g.openedUnread}<UnreadLine shows={g.changesUnkept} lines class="{MESSAGE} mb-0" />{/if}
+  {#if g.openedUnread}<UnreadLine shows={g.changesUnkept && settled} lines {again} class="{MESSAGE} mb-0" />{/if}
   <!-- The engine header's note says why the position's search waits, only while the engine's switch is on: with the
        switch off, the header says what it says on the Analysis board. -->
   <ReviewView bind:this={view} view={openingsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
