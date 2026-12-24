@@ -16,27 +16,39 @@ const KEPT = {
   "replay-results.ts": "its worker answers each search from a table, in the place of the engine",
 };
 
-/** An assignment to Worker, on any object or alone at a statement's start, of anything but a new Proxy. */
-const ASSIGNS = /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\]|(?:^|[;{])\s*Worker)\s*=(?![=>])(?!\s*new\s+Proxy\b)/m;
+/** An assignment to Worker (`=`, `||=`, `&&=` or `??=`), on any object or alone at a statement's start, of anything but
+ *  a new Proxy. */
+const ASSIGNS =
+  /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\]|(?:^|[;{])\s*Worker)\s*(?:\|\||&&|\?\?)?=(?![=>])(?!\s*new\s+Proxy\b)/m;
 /** The start of a call of Object's and Reflect's functions that set a property by its name. */
 const SETTER = /\b(?:Object|Reflect)\s*\.\s*(?:assign|defineProperty|defineProperties|set)\s*\(/g;
-/** Worker as a property's name in the call's arguments: a string, or a key of an object. An object that is made before
- *  the call hides its keys. */
+/** Worker as a property's name in the call's arguments: a string, or a key of an object. */
 const NAMES_WORKER = /,\s*["'`]Worker["'`]|[{,]\s*(?:Worker|["'`]Worker["'`])\s*[:,}(]/;
 
-/** The text of a call's arguments, from `start` to the parenthesis that closes the call. A parenthesis in a string
- *  counts too. */
-function argumentsAt(code, start) {
+/** A name that a call's arguments hand on: an argument alone, or an object's spread (`...made`). */
+const HANDED = /(?:,|\.\.\.)\s*([A-Za-z_$][\w$]*)\s*(?=[,)}])/g;
+
+/** The text from `start` to the bracket that closes the one before it: a call's arguments, or an object's body. A
+ *  bracket in a string counts too. */
+function upToClose(code, start, [open, close] = "()") {
   let depth = 1, end = start;
-  for (; end < code.length && depth > 0; end++) depth += code[end] === "(" ? 1 : code[end] === ")" ? -1 : 0;
+  for (; end < code.length && depth > 0; end++) depth += code[end] === open ? 1 : code[end] === close ? -1 : 0;
   return code.slice(start, end);
 }
+
+/** The text of each object that `code` gives the variable `name` where it declares it, from its `{`. */
+const objectsOf = (code, name) =>
+  [...code.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${name.replaceAll("$", "\\$")}\\b[^=;]*=\\s*\\{`, "g"))]
+    .map(m => `{${upToClose(code, m.index + m[0].length, "{}")}`);
 
 /** Whether the source `text` puts anything but a new Proxy in the place of Worker. A comment does not count. */
 function replacesWorker(text) {
   const code = withoutComments(text);
-  return ASSIGNS.test(code)
-    || [...code.matchAll(SETTER)].some(m => NAMES_WORKER.test(argumentsAt(code, m.index + m[0].length)));
+  return ASSIGNS.test(code) || [...code.matchAll(SETTER)].some(m => {
+    const given = upToClose(code, m.index + m[0].length);
+    return [given, ...[...given.matchAll(HANDED)].flatMap(([, name]) => objectsOf(code, name))]
+      .some(text => NAMES_WORKER.test(text));
+  });
 }
 
 /** What a failure tells the test's author to write. */
@@ -56,13 +68,18 @@ test("a class in the place of Worker is found, and a Proxy, a prototype's method
                       "Object.defineProperties(self, { Worker: { value: Counted } });",
                       'Reflect.set(window, "Worker", Counted);',
                       "const Counted = new Proxy(Worker, {});\nwindow.Worker = Counted;", // RULE says what to write
-                      "Object.assign(window, {\n  fetch: () => { calls++; return answer(); },\n  Worker: Counted\n});"])
+                      "Object.assign(window, {\n  fetch: () => { calls++; return answer(); },\n  Worker: Counted\n});",
+                      "const made = { Worker: Counted };\nObject.assign(window, made);",
+                      "const made: Made = {\n  fetch: { a: 1 }, Worker };\nObject.assign(window, { calls: 0, ...made });",
+                      "window.Worker ||= class {", "globalThis.Worker ??= Counted;", "() => {\n  Worker &&= class {"])
     assert.ok(replacesWorker(text), text);
   for (const text of ["window.Worker = new Proxy(Worker, {", "Worker.prototype.postMessage = function () {",
                       "(window as any).Worker = new Proxy(Worker, {", "if (window.Worker === Real) return;",
                       "Worker = new Proxy(Worker, {", "const worker: Worker = made;",
                       'Object.defineProperty(Worker.prototype, "onmessage", { ...d });',
                       "Object.assign(window, { calls: 0 });\nconst made = { Worker: 1 };",
+                      "const made = { calls: 0 }, other = { Worker: 1 };\nObject.assign(window, made);",
+                      "window.Worker ||= new Proxy(Worker, {", "const ready = window.Worker || made;",
                       "// window.Worker = class extends Base {", "/* window.Worker = class { */"])
     assert.ok(!replacesWorker(text), text);
 });
