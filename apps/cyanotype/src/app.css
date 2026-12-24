@@ -41,8 +41,10 @@
   --color-area: var(--area);
 }
 
-/* The header's widths (src/routes/+layout.svelte, design 33), as Tailwind's breakpoints: from `header-links`
-   the links are in the header, and below it in the site's menu, and from `header-gaps` the links have their wide gaps. */
+/* The header's two widths (src/routes/+layout.svelte, design 33), as Tailwind breakpoints. Below `header-links` the
+   links are in the site's menu, and from it they are in the header. From `header-gaps` the links have wide gaps.
+   They are in pixels, so Tailwind puts them before its own breakpoints, which are in rem: on an element with both, the
+   rule of `sm:` or `lg:` wins. */
 @theme {
   --breakpoint-header-links: 900px;
   --breakpoint-header-gaps: 940px;

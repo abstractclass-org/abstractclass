@@ -15772,9 +15772,11 @@ The JavaScript of a first load, in kilobytes of 1,000 bytes after gzip, each fil
 
 - **What ran:** the builds of the browser tests, in headless Chromium: each JavaScript file that the page asked for
   until the network was idle, and for 3 seconds more. The sizes are counted from the files. No load time was measured.
-- **The choice:** the dialog stays as it is. The limit was about 5 KB on each site. A lazy dialog brings a new fault:
-  after a release or with no connection its file does not load, and the button does nothing. A saving of 1.3 to 1.6%
-  does not pay for it. The site's menu, on the same pages, takes bits-ui too, so a part of it stays in any case.
+  The savings are rounded from the bytes, so two of them differ by 0.1 from their row.
+- **The choice:** the dialog stays as it is. A lazy dialog was worth its cost only from a saving of about 5 KB on each
+  site. It brings a new fault: after a release or with no connection its file does not load, and the button does
+  nothing. A saving of 1.3 to 1.6% does not pay for it. The site's menu, on the same pages, takes bits-ui too, so a
+  part of it stays in any case.
 
 **The header's widths** of Cyanotype and Mistak, 900 and 940 pixels, are Tailwind breakpoints now, `header-links` and
 `header-gaps`, in each site's `app.css`, in place of the numbers in the classes.
@@ -15785,5 +15787,10 @@ The JavaScript of a first load, in kilobytes of 1,000 bytes after gzip, each fil
 - **No element of the two sites has the class `container`.** In the sources of both sites and of `packages/`, the word
   stands alone only in comments, where Tailwind finds it. In the builds, none of the 16 prerendered pages of each site
   has it in a `class` attribute, and the JavaScript has the word only in an error text of PostHog's.
+- **The unit is the pixel, not Tailwind's rem,** so that the media queries stay as they were. Tailwind's guide asks for
+  rem in a breakpoint beside its own, or the rules "may be sorted in an unexpected order"
+  ([Responsive design](https://tailwindcss.com/docs/responsive-design)). Here the header's rules stand before those of
+  `sm:` and `lg:`, as they did with the numbers. On an element with both, the rule of `sm:` or `lg:` wins. No element
+  has both.
 - **Not taken:** two tokens outside the breakpoints, with a `@custom-variant` for each class. They add no media query,
   but Tailwind then puts the header's rules behind those of `sm:` and `lg:`.
