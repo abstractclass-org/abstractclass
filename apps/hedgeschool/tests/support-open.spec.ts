@@ -56,6 +56,13 @@ test("Support Us opens while PostHog's requests are blocked, with no error on th
   await keepAll(context, { [CONSENT_KEY]: { games: "denied" } });
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
+  // A blocked request fails as a promise. PostHog's client cancels the event of a promise that fails with no catch
+  // (its onunhandledrejection returns false), so `pageerror` does not see it: the page keeps its own list.
+  await page.addInitScript(() => {
+    const rejections: string[] = [];
+    (window as unknown as { rejections: string[] }).rejections = rejections;
+    addEventListener("unhandledrejection", e => rejections.push(String(e.reason)));
+  });
   await page.goto("/about");
   await expect.poll(() => blocked, { timeout: 15_000, message: "the requests to PostHog that were blocked" })
     .toBeGreaterThan(0);
@@ -64,5 +71,6 @@ test("Support Us opens while PostHog's requests are blocked, with no error on th
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  errors.push(...await page.evaluate(() => (window as unknown as { rejections: string[] }).rejections));
   expect(errors, "the page's errors").toEqual([]);
 });
