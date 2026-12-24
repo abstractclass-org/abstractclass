@@ -15,8 +15,7 @@
 // test tests/mistak-editor.spec.ts, with MISTAK_BASE_URL, through scripts/machine run with 2 threads.
 import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, atMistak, engineAtReview, keepEngineAt, keepEngineOff } from "./mistak-review.ts";
-import { NAME } from "../../../packages/storage/src/db.ts";
-import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
+import { expectBoard, newMenu } from "./keep-board.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -33,34 +32,6 @@ const REACHED_6 = "x6/x6/x6/x6/x6/2,1,x4 1 2";
 /** The empty board of each trained size: the start that the board keeps for it. */
 const EMPTY: Record<number, string> = { 5: "x5/x5/x5/x5/x5 1 1", 6: "x6/x6/x6/x6/x6/x6 1 1" };
 
-/** The board kept in this browser (the `branches` store, under `board`): its start, its main line and its komi. */
-const keptBoard = (page: Page) => page.evaluate(([name, id]) =>
-  new Promise<{ main: string[]; start?: string; komi?: number } | null>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      if (!open.result.objectStoreNames.contains("branches")) { open.result.close(); resolve(null); return; }
-      const get = open.result.transaction("branches", "readonly").objectStore("branches").get(id);
-      get.onsuccess = () => { open.result.close(); resolve(get.result ?? null); };
-      get.onerror = () => reject(get.error);
-    };
-  }), [NAME, BOARD_ID] as const);
-/** Waits for the board kept here: its start, its main line and its komi. A page that loads again meanwhile (New, the
- *  Import) has no store to read until it is back: the poll then asks again. */
-const expectBoard = (page: Page, board: { start?: string; main: string[]; komi?: number }) =>
-  expect.poll(async () => {
-    try {
-      const b = await keptBoard(page);
-      return b && { start: b.start, main: b.main, komi: b.komi };
-    } catch {
-      return "the page loads again";
-    }
-  }, { timeout: 120_000 }).toEqual({ start: undefined, komi: undefined, ...board });
-/** Opens the New menu's way `name`. */
-async function newMenu(page: Page, name: string | RegExp) {
-  await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 120_000 });
-  await page.getByRole("menuitem", { name }).click();
-}
 const squares = (page: Page) => page.locator("main [data-square]");
 
 test.beforeEach(() => test.skip(!MISTAK, NO_MISTAK));

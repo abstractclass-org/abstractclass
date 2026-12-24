@@ -1,7 +1,7 @@
 // The Analysis board kept in this browser, an analysis file on the board's page, and an engine that fails in a start's
 // check, for the browser tests of what does or does not open there, on each site.
 import { readFileSync } from "node:fs";
-import type { BrowserContext, Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { BOARD_ID, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
@@ -24,17 +24,36 @@ export async function keepBoard(page: Page, board: KeptBoard, origin?: string, i
     };
   }), [NAME, Object.values(STORES), STORES.branches, id, board] as const);
 }
-/** The board that this browser keeps under `id`, read from the store on the site's page on screen. */
+/** The board that this browser keeps under `id`, read from the store on the site's page on screen, or undefined: none,
+ *  or a page that has not made its store yet. */
 export const storedBoard = (page: Page, id: string = BOARD_ID) => page.evaluate(([name, store, id]) =>
   new Promise<KeptBoard | undefined>((resolve, reject) => {
     const open = indexedDB.open(name);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
+      if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve(undefined); return; }
       const get = open.result.transaction(store).objectStore(store).get(id);
       get.onsuccess = () => { open.result.close(); resolve(get.result); };
       get.onerror = () => reject(get.error);
     };
   }), [NAME, STORES.branches, id] as const);
+/** Waits for the Analysis board kept here: its start, its main line and its komi. A field that is not given is one that
+ *  the board does not have. A page that loads again meanwhile (New, the Import, a file loaded) has no store to read
+ *  until it is back: the poll then asks again. */
+export const expectBoard = (page: Page, board: Pick<KeptBoard, "start" | "main" | "komi">) =>
+  expect.poll(async () => {
+    try {
+      const b = await storedBoard(page);
+      return b && { start: b.start, main: b.main, komi: b.komi };
+    } catch {
+      return "the page loads again";
+    }
+  }, { timeout: 120_000 }).toEqual(board);
+/** Opens the way `name` of the board's New menu. */
+export async function newMenu(page: Page, name: string | RegExp) {
+  await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 120_000 });
+  await page.getByRole("menuitem", { name }).click();
+}
 /** Loads an analysis file of `board`, with no results, on the board's page. `format`: the site's file format (its
  *  analysisFile.ts). */
 export async function loadAnalysisFile(page: Page, board: KeptBoard, format = "hedge-school-analysis") {

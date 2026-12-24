@@ -21,6 +21,7 @@ import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board
 import { EDITOR_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
+import { expectBoard, newMenu, storedBoard } from "./keep-board.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
 
@@ -51,34 +52,6 @@ const WHY = { it: `no game can reach it\\. ${TOUCH}`, its: `no game can reach it
               their: `no game can reach their start\\. ${TOUCH}` };
 
 const at = (path: string) => new URL(path, CYANOTYPE).href;
-/** The board kept in this browser (the `branches` store, under `board`), or null. */
-const keptBoard = (page: Page) => page.evaluate(() => new Promise<{ main: string[]; start?: string } | null>((resolve, reject) => {
-  const open = indexedDB.open("learn-enclosure");
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    if (!open.result.objectStoreNames.contains("branches")) { open.result.close(); resolve(null); return; }
-    const get = open.result.transaction("branches", "readonly").objectStore("branches").get("board");
-    get.onsuccess = () => { open.result.close(); resolve(get.result ?? null); };
-    get.onerror = () => reject(get.error);
-  };
-}));
-/** The board kept here once it opens: its start and its main line. A page that loads again meanwhile (a file loaded,
- *  the Import) has no store to read until it is back: the poll then asks again. */
-const expectBoard = (page: Page, start: string | undefined, main: string[]) =>
-  expect.poll(async () => {
-    try {
-      const b = await keptBoard(page);
-      return b && { start: b.start, main: b.main };
-    } catch {
-      return "the page loads again";
-    }
-  }, { timeout: 120_000 }).toEqual({ start, main });
-/** Opens the New menu's way `name`. */
-async function newMenu(page: Page, name: string | RegExp) {
-  await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 120_000 });
-  await page.getByRole("menuitem", { name }).click();
-}
-
 test.beforeEach(async ({ page }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
@@ -116,7 +89,7 @@ test("the editor: a position set up by hand, read by the engine's rules, and Ana
   const made = await field.inputValue();
   await page.getByRole("button", { name: "Analyze" }).click();
   await page.waitForURL(url => url.pathname === "/analysis" && !url.hash, { timeout: 60_000 });
-  await expectBoard(page, made, []);
+  await expectBoard(page, { start: made, main: [] });
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The New menu's board editor starts from the position on screen
   await newMenu(page, /Board editor/);
@@ -231,7 +204,7 @@ test("the Analysis board does not open a position that no game reaches: from the
   await expect(page.getByRole("alert"))
     .toHaveText(new RegExp(`^The Analysis board cannot open this position: ${WHY.it} Your own analysis is here instead\\.$`),
                 { timeout: 120_000 });
-  expect((await keptBoard(page))?.start).toBeUndefined();
+  expect((await storedBoard(page))?.start).toBeUndefined();
   // A link with a move from that start
   await page.goto("about:blank"); // else the link changes only the address's hash, and the board does not read it
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [MOVE], nodes: [[MOVE, -1]], start: UNREACHED }, 1));
@@ -248,7 +221,7 @@ test("the Analysis board does not open a position that no game reaches: from the
   await expect(page.getByRole("alert"))
     .toHaveText(new RegExp(`^The Analysis board cannot load this file: ${WHY.its} Your own analysis is here instead\\.$`),
                 { timeout: 120_000 });
-  expect((await keptBoard(page))?.start).toBeUndefined();
+  expect((await storedBoard(page))?.start).toBeUndefined();
   // The Import: the position alone, then with a move from it
   await newMenu(page, /Import a position or moves/);
   const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
@@ -307,7 +280,7 @@ test("a kept board whose start no game reaches, and a link that does not read: b
 test("a kept board whose start no game reaches, under a link's board: the link's board, and the short notice", async ({ page }) => {
   await keepUnreached(page);
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [MOVE], nodes: [[MOVE, -1]], start: MIDDLE }, 1));
-  await expectBoard(page, MIDDLE, [MOVE]); // no question: the kept board's moves cannot open
+  await expectBoard(page, { start: MIDDLE, main: [MOVE] }); // no question: the kept board's moves cannot open
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${KEPT_GONE}$`), { timeout: 120_000 });
 });
 
@@ -316,7 +289,7 @@ test("a kept board whose start no game reaches, then New's standard start: a new
   await page.goto(at("/analysis"));
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${KEPT_REFUSED}$`), { timeout: 120_000 });
   await newMenu(page, /Standard start/);
-  await expectBoard(page, undefined, []); // New's board replaces the kept one in the store at once
+  await expectBoard(page, { main: [] }); // New's board replaces the kept one in the store at once
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${KEPT_GONE}$`), { timeout: 120_000 });
   await expect(page.locator(".movelist button[data-path]")).toHaveCount(0);
 });
@@ -331,21 +304,21 @@ test("the Import: a position and the moves from it, then a position alone", asyn
   await expect(dialog.getByRole("alert")).toHaveText(/turn 1\. where the notation gives turn 6\./, { timeout: 120_000 });
   await dialog.getByLabel("Moves").fill(MOVE);
   await dialog.getByRole("button", { name: "Import" }).click();
-  await expectBoard(page, MIDDLE, [MOVE]);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE] });
   await expect(page.getByRole("alert")).toHaveCount(0);
   // A position alone replaces the board, after the board asks
   await newMenu(page, /Import a position or moves/);
   await dialog.getByLabel("Position").fill(writePosition(fixtures.find(f => f.name === "A capture")!.position));
   await dialog.getByRole("button", { name: "Import" }).click();
   await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
-  await expectBoard(page, writePosition(fixtures.find(f => f.name === "A capture")!.position), []);
+  await expectBoard(page, { start: writePosition(fixtures.find(f => f.name === "A capture")!.position), main: [] });
 });
 
 test("a link's record with no `at` opens at the start, and one with `at` at its place, as on Hedge School", async ({ page }) => {
   // A partner's or a hand-made link: Hedge School's design 21, item 5. The move on screen is the list's `.here`.
   const record = middle.moves.join(" "), moves = page.locator(".movelist .mv");
   await page.goto(at(`/analysis#${new URLSearchParams({ record })}`));
-  await expectBoard(page, undefined, middle.moves);
+  await expectBoard(page, { main: middle.moves });
   await expect(moves).toHaveCount(middle.moves.length); // the list is drawn, with the board's place
   await expect(page.locator(".movelist .mv.here")).toHaveCount(0);
   await page.goto("about:blank"); // else the link changes only the address's hash, and the board does not read it
@@ -356,7 +329,7 @@ test("a link's record with no `at` opens at the start, and one with `at` at its 
 
 test("a link with a set-up start opens from it", async ({ page }) => {
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [MOVE], nodes: [[MOVE, -1]], start: MIDDLE }, 1));
-  await expectBoard(page, MIDDLE, [MOVE]);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE] });
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -366,7 +339,7 @@ test("a link whose start the engine's rules refuse leaves the board kept here, w
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [], nodes: [], start: fields.join(" ") }, 0));
   await expect(page.getByRole("alert")).toHaveText(/^The Analysis board cannot load this link: .*20 cells, not 21\. Your own analysis is here instead\.$/,
                                                    { timeout: 120_000 });
-  expect((await keptBoard(page))?.start).toBeUndefined();
+  expect((await storedBoard(page))?.start).toBeUndefined();
 });
 
 test("an analysis file with a set-up start loads from it", async ({ page }) => {
@@ -377,12 +350,11 @@ test("an analysis file with a set-up start loads from it", async ({ page }) => {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("menuitem", { name: /Load an analysis file/ }).click();
   await (await chooser).setFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
-  await expectBoard(page, MIDDLE, [MOVE]);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE] });
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("the Import, a link and an analysis file with a komi: the board opens at it and keeps it (Hedge School's design 24)", async ({ page }) => {
-  const komiOf = async () => ((await keptBoard(page)) as { komi?: number } | null)?.komi;
   // The Import: a record from a set-up start, with a Komi tag. The board opens it at its komi.
   await page.goto(at("/analysis"));
   await newMenu(page, /Import a position or moves/);
@@ -390,17 +362,15 @@ test("the Import, a link and an analysis file with a komi: the board opens at it
   await dialog.getByLabel("Position").fill(MIDDLE);
   await dialog.getByLabel("Moves").fill(`[Komi "300"]\n\n${MOVE} *`);
   await dialog.getByRole("button", { name: "Import" }).click();
-  await expectBoard(page, MIDDLE, [MOVE]);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE], komi: 300 });
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect.poll(komiOf).toBe(300);
   // A link and an analysis file from a set-up start, at another komi
   const board = { version: 2 as const, main: [MOVE], nodes: [[MOVE, -1]] as [string, number][], start: MIDDLE, komi: -200 };
   await page.goto("about:blank"); // else the link changes only the address's hash, and the board does not read it
   await page.goto(boardLink(CYANOTYPE!, board, 1));
   await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 }); // the Import's board has a move
-  await expectBoard(page, MIDDLE, [MOVE]);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE], komi: -200 });
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect.poll(komiOf).toBe(-200);
   const file = { format: "cyanotype-analysis", version: 1, exported: "2026-11-07T00:00:00.000Z", site: "test",
                  board: { ...board, komi: 500 }, analyses: [] };
   await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 120_000 });
@@ -408,7 +378,7 @@ test("the Import, a link and an analysis file with a komi: the board opens at it
   await page.getByRole("menuitem", { name: /Load an analysis file/ }).click();
   await (await chooser).setFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
-  await expect.poll(komiOf, { timeout: 120_000 }).toBe(500);
+  await expectBoard(page, { start: MIDDLE, main: [MOVE], komi: 500 });
   await expect(page.getByRole("alert")).toHaveCount(0);
   // A file beyond the komi that a record can give does not load
   const beyond = { ...file, board: { ...board, komi: 90_981 } };
@@ -418,7 +388,7 @@ test("the Import, a link and an analysis file with a komi: the board opens at it
   await (await again).setFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(beyond)) });
   await expect(page.getByRole("alert")).toHaveText(
     "The Analysis board cannot load this file: the analysis file's komi must be from -90,980 to 90,980 points: 90981.");
-  expect(await komiOf()).toBe(500);
+  expect((await storedBoard(page))?.komi).toBe(500);
   // The editor's field takes a position, which has no komi: a record there is no position
   await page.goto(at("/editor"));
   await expect(page.getByRole("status").filter({ hasText: "position" }))
