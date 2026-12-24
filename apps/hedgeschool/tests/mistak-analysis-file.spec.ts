@@ -21,8 +21,8 @@ import { boardOfRecord } from "../../mistak/src/lib/game/board.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { keptResults, putResults } from "./cyanotype-review.ts";
 import { fileInput } from "./review-file.ts";
-import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, engineAtReview, expectNoSearch, keepEngineAt, keepEngineOff,
-         readMistakReview, reviewTab } from "./mistak-review.ts";
+import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, checkStored, engineAtReview, expectNoSearch, keepEngineAt,
+         keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -109,6 +109,7 @@ async function removeInAnotherTab(page: Page): Promise<string[]> {
 
 test.beforeEach(async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
+  await checkStored(page); // every file here holds the stored review's results
   await page.setViewportSize({ width: 1376, height: 900 });
 });
 
