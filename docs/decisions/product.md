@@ -16050,3 +16050,17 @@ Hedge School and Cyanotype. The owner: "yes, use the shorter text on Mistak too"
 stands in the shared tab (`packages/review/src/ReviewTab.svelte`) with each site's own name, and `fileHint` is no prop
 any more: "A review file that Mistak exported, from this browser or another. You can also drop it on this page. It opens
 at once, with the engine's results it holds."
+
+### A failed delete also keeps the game's later change (2026-12-24)
+
+abscls-fpiow. The tab's memory can hold a change of a kept game that the browser refused. A delete that the browser
+then failed counted as done, because the memory had held the game. The row went with no line, the change was lost,
+and the older game came back at the next load.
+
+- **What:** `dbDelete` (`packages/storage/src/db.ts`) answers true when the browser removed the value, or when the
+  memory alone held it. Else it answers false, and the memory keeps its change, because the game stays.
+- **The order:** the memory's change of a value that the browser holds goes after the browser's answer, so a read
+  during the delete shows the whole game. A value that the memory alone holds goes first, so a change that comes during
+  the delete does not bring it back. A newer value that comes during the delete stays.
+- **A deleted game's variations** leave the memory also when the browser fails to remove its older ones (`dbDelete`'s
+  "drop"). Else the tab would hold a record of a game that is gone.

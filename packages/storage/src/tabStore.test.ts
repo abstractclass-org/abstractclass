@@ -279,3 +279,76 @@ test("a record that belongs to another store's: written while that one is there,
   assert.deepEqual(kept(), [2, 5]);
   for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "o");
 });
+
+// A record of the store with a change that a full store refused, which the memory holds
+async function waiting(key: string) {
+  rowsOf().set(key, { a: 1 });
+  db.full();
+  await dbUpdate<Row>(STORES.games, key, r => ({ ...r, b: 2 }));
+  db.full(false);
+}
+const FULL = { why: "full", fault: false };
+test("a delete that the browser fails is no delete while the store holds an older value: the change stays too", async () => {
+  await waiting("d");
+  db.fail(1, "readwrite", STORES.games);
+  // A read that comes during the delete gives the record whole
+  assert.deepEqual(await Promise.all([dbDelete(STORES.games, "d"), dbGet(STORES.games, "d")]), [false, { a: 1, b: 2 }]);
+  assert.deepEqual([rowsOf().get("d"), tabChange(STORES.games, "d")], [{ a: 1 }, FULL]);
+  // The next delete, which the browser takes, removes both. A read that came before it gives the record whole
+  assert.deepEqual(await Promise.all([dbGet(STORES.games, "d"), dbDelete(STORES.games, "d")]), [{ a: 1, b: 2 }, true]);
+  assert.deepEqual([rowsOf().has("d"), await dbGet(STORES.games, "d"), tabChange(STORES.games, "d")], [false, undefined, null]);
+});
+
+test("a delete that the browser fails, of a value that the memory alone holds, removes it", async () => {
+  db.full();
+  await dbKeep(STORES.games, "e", { a: 1 });
+  assert.equal(await dbDelete(STORES.games, "e"), true); // the store refuses the delete too
+  db.full(false);
+  assert.deepEqual([await dbGet(STORES.games, "e"), tabOnly(STORES.games, "e")], [undefined, null]);
+  // A change that comes during such a delete finds no record, and does not bring it back
+  db.full();
+  await dbKeep(STORES.games, "e", { a: 1 });
+  db.full(false);
+  await Promise.all([dbDelete(STORES.games, "e"), dbUpdate<Row>(STORES.games, "e", r => r && { ...r, b: 2 })]);
+  assert.deepEqual([rowsOf().has("e"), await dbGet(STORES.games, "e"), tabOnly(STORES.games, "e")], [false, undefined, null]);
+});
+
+test("a write that comes during a delete stands, whether the browser takes the delete or fails it", async () => {
+  /** Deletes a record whose change waits in the memory, with `write` during the delete: the browser takes the delete or
+   *  not (`taken`), then the write or not (`room`). Answers the delete's answer and the record then. */
+  const during = async (taken: boolean, room: boolean, write: () => Promise<unknown>) => {
+    await waiting("m");
+    db.hold();
+    const deleted = dbDelete(STORES.games, "m");
+    await turn();
+    const written = write();
+    await turn();
+    db.full(!room);
+    db.release(taken);
+    const answer = await deleted;
+    await written;
+    db.full(false);
+    const now = [answer, await dbGet(STORES.games, "m"), tabChange(STORES.games, "m") ?? tabOnly(STORES.games, "m")];
+    await dbDelete(STORES.games, "m");
+    return now;
+  };
+  const change = () => dbUpdate<Row>(STORES.games, "m", r => r && { ...r, a: 3 });
+  const keep = () => dbKeep(STORES.games, "m", { a: 9 });
+  assert.deepEqual(await during(false, true, change), [false, { a: 3, b: 2 }, null]);
+  assert.deepEqual(await during(false, false, change), [false, { a: 3, b: 2 }, FULL]);
+  assert.deepEqual(await during(false, true, keep), [false, { a: 9 }, null]);
+  assert.deepEqual(await during(false, false, keep), [false, { a: 9 }, FULL]);
+  assert.deepEqual(await during(true, true, change), [true, undefined, null]);
+  assert.deepEqual(await during(true, false, change), [true, undefined, null]);
+  assert.deepEqual(await during(true, true, keep), [true, { a: 9 }, null]);
+  assert.deepEqual(await during(true, false, keep), [true, { a: 9 }, FULL]);
+});
+
+test("a removal of several keys that the browser fails leaves the store's values and the memory's", async () => {
+  await waiting("w");
+  db.fail(1, "readwrite", STORES.games);
+  assert.equal(await dbDeleteWhere(STORES.games, k => k === "w"), false);
+  assert.deepEqual([rowsOf().get("w"), await dbGet(STORES.games, "w"), tabChange(STORES.games, "w")], [{ a: 1 }, { a: 1, b: 2 }, FULL]);
+  assert.equal(await dbDeleteWhere(STORES.games, k => k === "w"), true);
+  assert.deepEqual([rowsOf().has("w"), tabChange(STORES.games, "w")], [false, null]);
+});

@@ -14,6 +14,8 @@
 // change of another tab is lost between the two. It makes the memory's changes of the record first, on the store's
 // record as it is then, so that no old value goes over a newer one. A record that the store had and that is deleted
 // meanwhile stays deleted.
+// A delete takes the record from the store and from the memory. One that the browser fails, while the store holds a value
+// of the record, is no delete: the memory keeps its changes too (dbDelete).
 // dbRead tells a read that failed from a record that is not there: a caller that later writes over the record asks it.
 // The memory never deletes or clears a record of the store, and only a caller's own write changes one. A value that the
 // browser cannot copy keeps nothing, in the store or in the memory, and the console shows the error: the fault is in
@@ -384,11 +386,18 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
   }]], outcome);
   return held ? outcome.failure : "blocked";
 }
-/** Removes a key's value, from the store and from the tab's memory. Answers whether the browser removed it, or the
- *  memory held it. */
-export async function dbDelete(store: string, key: string) {
-  const held = !!tab.get(store)?.delete(key);
-  return (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false || held;
+/** Removes a key's value, from the store and from the tab's memory. Answers whether the value is gone: the browser
+ *  removed it, or the memory alone held it. When the browser fails to remove a value of its own, the answer is false,
+ *  and the memory keeps its later change of it: the record stays as it was. `later` "drop" takes that change out of the
+ *  memory all the same, for a value that no page reads any more (a deleted game's variations). */
+export async function dbDelete(store: string, key: string, later: "keep" | "drop" = "keep") {
+  const row = tab.get(store)?.get(key), alone = !!row && !row.stored;
+  // A row that waits for no answer goes at once, so that a change which comes meanwhile does not bring it back
+  if (alone || later === "drop") forget(store, [key]);
+  const removed = (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;
+  // A row that a write put in its place meanwhile is newer than the delete, and stays
+  if (removed && row && tab.get(store)?.get(key) === row) forget(store, [key]);
+  return removed || alone;
 }
 /** Removes the values of a store whose key `wanted` takes, in one transaction that reads the keys and removes them.
  *  Answers whether the browser removed them: false when storage fails, and when the read of the keys fails. */

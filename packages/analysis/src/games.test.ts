@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
+import { STORES, dbGet, dbPut, holdsTabOnly, tabChange } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
 import { NotKept, gameStore, gameTabOnly, heldGame, heldOfGame, heldThen, keepHelp, keepThen, markReviewed,
          setGamePartner, setGameSettings, tabOnlyLines, type StoredGame } from "./games.ts";
@@ -169,6 +169,41 @@ test("a delete whose variations the browser does not remove: the game is gone, a
   assert.equal(left(), 0);
   assert.equal(await store.loadGame("w-ab"), undefined);
   assert.equal(store.lastReview(), null);
+  db.rows(STORES.branches).clear();
+});
+
+test("a delete that the browser fails throws also when the tab holds a later change of the game: both are still there", async () => {
+  db.rows(STORES.games).clear();
+  await store.saveGame("a b", { moves: ["a", "b"] });
+  const settings = { network: "n1", visits: 1024 };
+  db.full();
+  await setGameSettings("w-ab", settings);
+  db.full(false);
+  const left = db.fail(1, "readwrite", STORES.games);
+  await assert.rejects(store.deleteGame("w-ab"), { message: "the browser did not delete the game" });
+  assert.equal(left(), 0);
+  assert.equal((db.rows(STORES.games).get("w-ab") as StoredGame).settings, undefined); // the store's older game
+  assert.deepEqual((await store.loadGame("w-ab"))?.game.settings, settings);
+  assert.deepEqual(tabChange(STORES.games, "w-ab"), { why: "full", fault: false });
+  await store.deleteGame("w-ab");
+  assert.equal(await store.loadGame("w-ab"), undefined);
+  assert.equal(holdsTabOnly(), false);
+});
+
+test("a deleted game's variations leave the tab's memory, also when the browser keeps its older ones", async () => {
+  db.rows(STORES.games).clear();
+  await store.saveGame("a b", { moves: ["a", "b"] });
+  const older = { version: 2, nodes: [["a b x", 0]] };
+  await dbPut(STORES.branches, "w-ab", older);
+  db.full();
+  await dbPut(STORES.branches, "w-ab", { version: 2, nodes: [["a b x", 0], ["a b y", 0]] });
+  db.full(false);
+  assert.equal(holdsTabOnly(), true);
+  const left = db.fail(1, "readwrite", STORES.branches);
+  await store.deleteGame("w-ab");
+  assert.equal(left(), 0);
+  assert.equal(holdsTabOnly(), false); // a load of the page loses nothing now
+  assert.deepEqual(await dbGet(STORES.branches, "w-ab"), older);
   db.rows(STORES.branches).clear();
 });
 
