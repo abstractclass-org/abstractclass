@@ -208,7 +208,7 @@ async function readStored(reads: Read[]) {
   const wanted = reads.flatMap(({ position, unread, text }) => unread.map(kind => ({ key: kind.prefix + text, kind, position })));
   (await dbGetMany(STORES.analysis, wanted.map(w => w.key))).forEach((value, i) => {
     const { kind, position } = wanted[i];
-    kind.results.set(position, value ?? kind.results.get(position));
+    kind.results.set(position, kind.results.get(position) ?? value);
   });
 }
 

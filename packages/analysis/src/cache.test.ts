@@ -247,6 +247,16 @@ test("a read asked just before a put, and one that the store answers after it, b
   assert.deepEqual(await again, { put: 2 });
 });
 
+test("a result put while the store is read stays, though the store answers with an older one", async () => {
+  const moves = ["a1", "b2"], key = analysisKey("t8", "n1", moves, 512);
+  db.rows(STORES.analysis).set(key, { put: 0 });
+  const waiting = cacheGetAtLeast("t8", "n1", moves, 512); // the store's answer to it is the older result
+  const written = cachePut(key, { put: 1 });
+  assert.deepEqual(await waiting, { put: 1 });
+  await written;
+  assert.deepEqual(await cacheGetAtLeast("t8", "n1", moves, 512), { put: 1 });
+});
+
 test("a review snapshot never takes the added maps as a search", () => {
   const maps = line.map(m => mapKey("s1", "n1", m)).map(k => k.replace(`|${MAP_VISITS}|`, "|512|"));
   assert.equal(searchHolding(maps, "n1", line, 512), undefined);
