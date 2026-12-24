@@ -306,6 +306,23 @@ test("the same, and a full store refused the old board's write: the page's note 
   assert.deepEqual([keysOf(inStore.nodes), g.whyNotKept], [["a k", "a m", "a n", "a x", "a y"], null]);
 });
 
+test("a deletion that a full store refused before the old board opened, which the browser gave nothing: its reason stays", async () => {
+  await dbPut(STORES.games, ID, {});
+  await dbPut(STORES.branches, ID, { version: 2, nodes: [["a x", 0]] } satisfies KeptBranches);
+  const { g: first } = await analysis();
+  db.full(true);
+  await first.deleteFrom(["a", "x"]);
+  db.full(false);
+  failRead();
+  const { g: old } = await analysis(), { g } = await analysis(); // the tab's memory has the tree without a x
+  assert.deepEqual([shown(old), old.whyNotKept], [[], "full"]);
+  await g.takeFrom(old);
+  await written(g);
+  assert.deepEqual([shown(g), g.whyNotKept, keysOf((db.rows(STORES.branches).get(ID) as { nodes: KeptNode[] }).nodes)], [[], "full", ["a x"]]);
+  await g.addLine(["a", "m"]);
+  assert.deepEqual([g.whyNotKept, keysOf((db.rows(STORES.branches).get(ID) as { nodes: KeptNode[] }).nodes)], [null, ["a m"]]);
+});
+
 test("the browser gave neither the kept variations: the new review reads them again to write the old board's change", async () => {
   for (const fails of [false, true]) {
     const { old, g } = await again(XY, { unread: ["old", "new"] });

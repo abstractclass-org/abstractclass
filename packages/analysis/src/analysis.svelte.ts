@@ -38,7 +38,7 @@ import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, 
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
-import { STORES, dbKeep, dbPut, dbRead, dbUpdate, refusedAtOpen, tabChange, tabOnly, type StoreFailure } from "@abstractclass/storage/db.ts";
+import { STORES, dbKeep, dbRead, dbUpdate, refusedAtOpen, tabChange, tabOnly, type StoreFailure } from "@abstractclass/storage/db.ts";
 import type { WhyNotKept } from "./games.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
@@ -93,11 +93,11 @@ export interface BranchNode<G extends GameTypes> {
 /** The nodes of `tree` as the browser keeps them. */
 const asKept = <G extends GameTypes>(tree: Record<string, BranchNode<G>>): KeptNode[] =>
   Object.entries(tree).map(([key, n]) => keptNode(key, n.order, n.judged));
-/** For each tree of which this tab's memory alone holds a change of the player's, by its id: why (GameAnalysis,
+/** For each tree of which the browser did not keep a change of the player's in this tab, by its id: why (GameAnalysis,
  *  whyNotKept). While the tab's memory holds a change, the site opens its pages again in the tab (@abstractclass/site's
  *  tabPage.svelte.ts), and the next analysis of the tree starts from this. The memory itself does not tell the player's
  *  changes from the page's own lines (keepBranches, `own`). */
-const refusedIds = new Map<string, WhyNotKept>();
+const whyById = new Map<string, WhyNotKept>();
 /** The reason of a write that ended with `failure` (db.ts), or null: the browser kept it. */
 async function whyOf(failure: StoreFailure | null): Promise<WhyNotKept | null> {
   if (!failure) return null;
@@ -306,8 +306,8 @@ export class GameAnalysis<G extends GameTypes> {
   private unreadLines = $state.raw<string[]>([]);
   private deletions: string[] = []; // the path keys that the player deleted in this visit, in order (deletedSince)
   private promoted: string[] = []; // the path keys of the promotions that the writes carried, the latest last (nodesToKeep)
-  private replacing: Promise<WhyNotKept | null> | null = null; // the write of the board that replaces the kept one (replaceKept)
-  private replaced: WhyNotKept | null = null; // why the browser did not keep the latest such board, or null
+  // The latest write of a board that replaces the kept one (replaceKept), with the reason as whyNotKept's, or null: none
+  private replacing: Promise<WhyNotKept | null> | null = null;
   private changes = new Set<Promise<unknown>>(); // the tree's changes under way, with their writes (changing, takeFrom)
   private readonly game: Game<G>;
   private readonly id: string; // the game's id in the site's store, under which its variations are kept, or the board's
@@ -469,9 +469,10 @@ export class GameAnalysis<G extends GameTypes> {
       // Before rulesReady: a change from then on finds the kept lines held (addNodes), or not read (readAgain)
       if (read) ({ kept, unread: this.unread } = await read);
       this.openedUnread = this.unread;
-      const held = tabOnly(STORES.branches, this.id) ?? tabChange(STORES.branches, this.id);
-      if (!held) refusedIds.delete(this.id); // an import of the game took the changes along, or the game is gone
-      else this.notKept = refusedIds.get(this.id) ?? null; // since an earlier opening in the tab
+      // A game with no variations that has a row there was deleted in another tab, and its changes with it (db.ts, present)
+      const held = this.board || kept ? tabOnly(STORES.branches, this.id) ?? tabChange(STORES.branches, this.id) : null;
+      if (!held) whyById.delete(this.id); // an import of the game took the changes along, or the game is gone
+      else this.notKept = whyById.get(this.id) ?? null; // since an earlier opening in the tab
       this.played = played;
       this.positions = positions;
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -880,7 +881,8 @@ export class GameAnalysis<G extends GameTypes> {
     // The old board's own moves. A deletion there took none of the kept ones, which the player did not see
     const own = asKept(old.branches).sort((a, b) => a[1] - b[1]);
     if (own.length) void this.keepBranches({ add: own, judged: own.filter(n => n[2]).map(n => n[0]) }); // no wait: the page shows this one first
-    else this.notKept = null; // the player deleted each of them again
+    // The player deleted each of them again. A change that the tab's memory holds since an earlier opening is still there
+    else this.notKept = whyById.get(this.id) ?? null;
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
@@ -1069,14 +1071,15 @@ export class GameAnalysis<G extends GameTypes> {
         this.writing = this.write(changes);
       }
       const refused = await this.writing;
-      if (refused === null) { // with every change that the tab's memory held (db.ts, dbUpdate)
-        this.notKept = null;
-        refusedIds.delete(this.id);
-      } else if (refused !== "board" && (own || this.notKept)) { // the page's own change can carry the player's
-        this.notKept = refused;
-        refusedIds.set(this.id, refused);
-      }
+      // A kept write takes every change that the tab's memory held (db.ts, dbUpdate). The page's own can carry the player's
+      if (refused !== "board" && (!refused || own || this.notKept)) this.noteWhy(refused);
     });
+  }
+
+  /** Notes why the browser did not keep a change of the player's (whyNotKept), or null: it lacks none. */
+  private noteWhy(why: WhyNotKept | null) {
+    this.notKept = why;
+    if (why) whyById.set(this.id, why); else whyById.delete(this.id);
   }
 
   /** Whether the reviewed game was deleted meanwhile, in another tab. A read that fails does not tell. */
@@ -1124,7 +1127,7 @@ export class GameAnalysis<G extends GameTypes> {
     });
     void keepStorage(); // the board's analysis is the player's too
     if (!other) return whyOf(refused);
-    if (await this.once(() => this.replaceKept())) return this.replaced;
+    if (await this.once(() => this.replaceKept())) return this.replacing; // not `writing`: a later change can be there
     this.unkept.push(...changes);
     return "board";
   }
@@ -1158,7 +1161,7 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** Asks the player whether the board on the screen replaces the kept one, which it cannot join (AnalysisOptions,
    *  `replace`), and then writes it whole, with every change up to then. Answers whether the player replaces it. `writing`
-   *  then tells the changes that waited for a read whether the browser kept the board, and `replaced` those of a write. */
+   *  then tells the changes that waited for a read whether the browser kept the board, and `replacing` those of a write. */
   private async replaceKept(): Promise<boolean> {
     if (!this.replace) return false;
     if (!(await this.replace.ask())) {
@@ -1167,19 +1170,24 @@ export class GameAnalysis<G extends GameTypes> {
     }
     this.unread = false;
     this.unkept = [];
-    this.writing = this.replacing = dbKeep(STORES.branches, this.id, this.keptBoard()).then(whyOf)
-      .finally(() => (this.replacing = null));
-    this.replaced = await this.replacing;
+    this.writing = this.replacing = this.writeWhole();
+    await this.replacing;
     return true;
   }
 
-  /** Writes the board whole in place of the kept one, as the page does with a board that a link, a file or New brought.
-   *  Answers whether the browser kept it. A change that the browser did not keep before was of the board that it
-   *  replaces, so its reason goes (whyNotKept). */
-  async keepWhole(): Promise<boolean> {
-    this.notKept = null;
-    refusedIds.delete(this.id);
-    return dbPut(STORES.branches, this.id, this.keptBoard());
+  /** Writes the board whole in place of the kept one. Answers why the browser did not keep it, or null. */
+  private async writeWhole(): Promise<WhyNotKept | null> {
+    return whyOf(await dbKeep(STORES.branches, this.id, this.keptBoard()));
+  }
+
+  /** Keeps the board that a link, a file or New brought in place of the kept one (writeWhole). Answers whether the
+   *  browser kept it. A change that the browser did not keep before was of the board that it replaces, so its reason goes
+   *  (whyNotKept). Where the browser does not keep this board, the page says why at once, but not where a link still has
+   *  the board (`linked`): the player changed nothing of it yet. */
+  async keepWhole(linked: boolean): Promise<boolean> {
+    const why = await this.writeWhole();
+    this.noteWhy(linked ? null : why);
+    return !why;
   }
 
   /** The nodes of `tree` for what takes this tab's tree whole: a link, a file, a board that replaces the kept one, and the

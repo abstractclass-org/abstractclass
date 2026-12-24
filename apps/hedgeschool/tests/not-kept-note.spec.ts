@@ -19,17 +19,17 @@
 // npm run test:layout -- --project=chromium tests/not-kept-note.spec.ts
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { BOARD_ID, OPENINGS_ID } from "../src/lib/game/store.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { STANDARD_START } from "../src/lib/engine/notation.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
-import { keepBefore } from "./keep-before.ts";
+import { answeredAndOff, keepBefore } from "./keep-before.ts";
 import { keepBoard, storedBoard } from "./keep-board.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, keepEngineOff } from "./mistak-review.ts";
-import { blockStorage, faultWritesNow, fillStorageAfterWrites, freeStorage, fullAtOpen } from "./not-kept.ts";
+import { blockStorage, faultWritesNow, fillStorageAfterWrites, freeStorage, fullAtOpen, noteOf } from "./not-kept.ts";
 import { REVIEW_SITES, gameShown, keepOpenings, openWithVariation } from "./review-file.ts";
 import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
@@ -49,9 +49,6 @@ const TEXT = {
     + "another tab. You lose them when you leave this page or load it again.",
 };
 const VARIATIONS = "the variations of this game", OPENINGS = "your lines on Openings", ANALYSIS = "this analysis";
-
-/** The note, also while the test hides it (a locator by role would not find it then). */
-const noteOf = (page: Page) => page.locator('[role="status"]', { hasText: "The browser did not keep your latest changes" });
 
 /** Where the page's parts are: each element of the page's own area that shows, but the note. */
 const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll("header, main, main [data-path], main svg")]
@@ -144,9 +141,8 @@ interface Board {
 const BOARDS: Record<(typeof REVIEW_SITES)[number][1], Board> = {
   hedgeschool: {
     kept: { version: 2, main: [], nodes: [["D10-F13", 0]] },
-    async prepare(page) {
-      await keepBefore(page, CONSENT_KEY, { games: "denied" });
-      await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+    async prepare(_, context) {
+      await answeredAndOff(context);
       return "";
     },
   },
@@ -222,6 +218,22 @@ test("Hedge School's Analysis board, where the browser blocks site data: the fir
     await expect(noteOf(page).locator("p")).toHaveText(TEXT.blocked(ANALYSIS));
   }
 });
+
+for (const via of ["new", null]) {
+  test(`Hedge School's Analysis board, where the browser blocks site data and ${via ? "New" : "a link"} brings the board: `
+       + (via ? "the note is there as the board opens" : "no note before the first move"), async ({ page, context }) => {
+    test.setTimeout(300_000);
+    await BOARDS.hedgeschool.prepare(page, context);
+    await blockStorage(page);
+    await page.goto(`/analysis#${new URLSearchParams({ position: STANDARD_START, ...(via ? { via } : {}) })}`);
+    await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
+    if (!via) {
+      await expect(noteOf(page)).toHaveCount(0);
+      await playFromStart(page, PLAYS.hedgeschool[0]);
+    }
+    await expect(noteOf(page).locator("p")).toHaveText(TEXT.blocked(ANALYSIS));
+  });
+}
 
 test("Hedge School's openings page, where a full store does not open: the note asks for a new load, and no more moves", async ({ page, context }) => {
   test.setTimeout(300_000);

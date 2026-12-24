@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
-import type { HeldOfGame, WhyNotKept } from "@abstractclass/analysis/games.ts";
+import { notKeptText, type HeldOfGame, type WhyNotKept } from "@abstractclass/analysis/games.ts";
 
 const { default: LinesOver } = await import("./LinesOver.svelte");
 
@@ -51,6 +51,8 @@ test("each other reason has its note beside that line, and a game that this tab 
   for (const whyNotKept of ["full", "fault", "fullAtOpen", "blocked", "deleted"] as const) {
     const game = { ...READ, whyNotKept };
     assert.deepEqual([lines(null, game), lines(CHANGE, game), lines(GAME, game)], [["note"], ["tab", "note"], ["tab"]]);
+    assert.ok(html(null, game).includes(`>${notKeptText(whyNotKept, "variations")}<`));
+    assert.ok(html(CHANGE, game).includes(`>${notKeptText(whyNotKept, "variations", true)}<`));
   }
 });
 

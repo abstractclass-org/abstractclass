@@ -51,6 +51,10 @@ export const faultWrites = (target: Page | BrowserContext) => target.addInitScri
   IDBObjectStore.prototype.put = () => { throw new DOMException("fault", "UnknownError"); };
 });
 
+/** The note of the player's changes that the browser did not keep (NotKeptNote.svelte in packages/review), also while a
+ *  test hides it (a locator by role would not find it then). */
+export const noteOf = (page: Page) => page.locator('[role="status"]', { hasText: "The browser did not keep your latest changes" });
+
 /** The same fault (faultWrites) in the page on screen, from now on. Answers the call that ends it. */
 export async function faultWritesNow(page: Page) {
   await page.evaluate(() => {

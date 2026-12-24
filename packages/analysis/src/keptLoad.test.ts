@@ -534,6 +534,21 @@ test("a refused change that an import of the game takes along: no note when the 
   assert.deepEqual([(await openReview()).whyNotKept, inStore()], [null, [...marks(LINES), "a m", "a n"].sort()]);
 });
 
+test("a refused change of a game that another tab then deletes and brings again: no note when it opens, since the change went with it", async () => {
+  for (const why of ["full", "fault"]) {
+    const game = await openRead();
+    if (why === "full") db.full(true); else db.fail(1, "readwrite", STORES.branches);
+    await game.addLine(["a", "n"]);
+    db.full(false);
+    assert.equal((await openReview()).whyNotKept, why);
+    db.rows(STORES.branches).delete("g"); // in the store alone: this tab's memory still has its row
+    const again = await openReview();
+    assert.deepEqual([again.whyNotKept, again.branches], [null, {}]);
+    await again.addLine(["a", "m"]);
+    assert.deepEqual([again.whyNotKept, inStore()], [null, ["a m"]]);
+  }
+});
+
 test("a write that fails for another reason than space: the reason, also when the game opens again, until a write takes the change along", async () => {
   const game = await openRead(), left = db.fail(1, "readwrite", STORES.branches);
   await game.addLine(["a", "n"]);
@@ -641,6 +656,29 @@ test("the board that replaces the kept one by the player's word, refused by a fu
   }
 });
 
+test("two moves at once on such a board, and one more while it is written: each ends, with the reason of the last write", async () => {
+  for (const unread of [true, false]) for (const why of ["full", "fault"]) {
+    const other = { ...BOARD, komi: unread ? 4 : 5 };
+    await dbPut(STORES.branches, BOARD_ID, other);
+    const yes = question(true), game = new GameAnalysis(words, rulesPool(), [], BOARD_ID, null, { ...yes, unread });
+    await game.start();
+    const write = game["writeWhole"].bind(game);
+    let third: Promise<unknown> | undefined;
+    game["writeWhole"] = () => {
+      if (why === "full") db.full(true); else db.fail(2, "readwrite", STORES.branches);
+      const written = write();
+      third = game.playLine(["x"]);
+      return written;
+    };
+    await Promise.all([game.playLine(["e"]), game.playLine(["f"])]);
+    await third;
+    assert.deepEqual([yes.said, game.whyNotKept, db.rows(STORES.branches).get(BOARD_ID)], [["ask"], why, other]);
+    db.full(false);
+    await game.playLine(["g"]);
+    assert.deepEqual([game.whyNotKept, keysOf((await stored())!.nodes)], [null, ["e", "f", "g", "x"]]);
+  }
+});
+
 test("a board brought in place of one with a refused change: that change is gone with its board, and so is its reason", async () => {
   await dbPut(STORES.branches, BOARD_ID, BOARD);
   const game = await openBoard();
@@ -650,7 +688,27 @@ test("a board brought in place of one with a refused change: that change is gone
     db.full(!kept);
     const brought = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
     await brought.start();
-    assert.deepEqual([await brought.keepWhole(), brought.whyNotKept], [kept, null]);
+    assert.deepEqual([await brought.keepWhole(true), brought.whyNotKept], [kept, null]);
+  }
+});
+
+test("a board brought that the browser does not keep: the reason at once where no link has the board, also when it opens again", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const open = async () => {
+    const game = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
+    await game.start();
+    return game;
+  };
+  for (const linked of [false, true]) {
+    const brought = await open(), why = linked ? null : "full";
+    await brought.loadBoard({ version: 2, main: ["e"], nodes: [["e", 0]] });
+    db.full(true);
+    assert.deepEqual([await brought.keepWhole(linked), brought.whyNotKept], [false, why]);
+    db.full(false);
+    assert.equal((await open()).whyNotKept, why);
+    await brought.playLine(["e", "f"]); // takes the board along
+    assert.deepEqual([brought.whyNotKept, keysOf((db.rows(STORES.branches).get(BOARD_ID) as KeptBoard).nodes)], [null, ["e", "e f"]]);
+    assert.equal((await open()).whyNotKept, null);
   }
 });
 

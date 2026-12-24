@@ -7,7 +7,7 @@
 	// over the page's foot (NotKeptNote.svelte), and no UnreadLine meanwhile. The note leaves out how to make space where
 	// the first line says it, and a game that this tab alone holds has no such note.
 	import type { HeldOfGame, WhyNotKept } from '@abstractclass/analysis/games.ts';
-		import NotKeptNote from './NotKeptNote.svelte';
+	import NotKeptNote from './NotKeptNote.svelte';
 	import TabOnlyLine from './TabOnlyLine.svelte';
 	import UnreadLine from './UnreadLine.svelte';
 

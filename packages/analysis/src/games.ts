@@ -39,13 +39,13 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
 };
 
 const MAKE_SPACE = "make space on this device, or delete the data of other sites in the browser's settings.";
+const LET_KEEP = "open this site in a window that is not private. Make sure that the browser's settings let the site keep data.";
 
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
  *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical
  *  English. */
 const KEEP_GAMES: Record<StoreFailure, string> = {
-  blocked: "To keep your games, open this site in a window that is not private. Make sure that the browser's settings "
-    + "let the site keep data.",
+  blocked: `To keep your games, ${LET_KEEP}`,
   full: `To keep your games, ${MAKE_SPACE}`,
 };
 
@@ -96,8 +96,7 @@ export function notKeptText(why: WhyNotKept, what: Changed, spaceTold = false): 
     case "fullAtOpen": return `${because("its storage is full")} To keep your next changes, ${MAKE_SPACE} Then load the page `
       + "again. That load removes your latest changes.";
     case "blocked": return `${because("it does not let this site keep data")} You lose them when you close this tab or load `
-      + "the page again. To keep your next changes, open this site in a window that is not private. Make sure that the "
-      + "browser's settings let the site keep data.";
+      + `the page again. To keep your next changes, ${LET_KEEP}`;
     case "deleted": return `${because("you deleted the game in another tab")} You lose them when you leave this page or load it `
       + "again.";
   }

@@ -202,8 +202,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        the two reasons of a store that did not open. When the browser keeps the game and refused a change of the game
        too, the line over the review says how to make space. The note then ends: "because its storage is full. After you
        make space, add one more move in this tab."
-     - On the Analysis board, a link, a file or New that replaces the board is a new write of the whole board. Once the
-       browser keeps it, the note of the board before goes (`GameAnalysis.keepWhole`).
+     - On the Analysis board, a link, a file or New that replaces the board is a new write of the whole board
+       (`GameAnalysis.keepWhole`). The note of the board before goes, because its changes went with that board. When the
+       browser does not keep the new board, the note comes as the board opens, but not for a board from a link: the link
+       still has it, so the note waits for the player's first change.
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped

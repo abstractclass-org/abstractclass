@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
-import { NOT_KEPT, fillStorageAfterWrites } from "./not-kept.ts";
+import { NOT_KEPT, fillStorageAfterWrites, noteOf } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { PLAYS, playFromStart } from "./start-moves.ts";
 
@@ -136,9 +136,8 @@ test("a full store refuses the result: the review shows it, says that the browse
   expect(await keptGame(page, id)).toEqual(before);
   // A new variation is refused too: its note leaves the way to make space to the line, and asks for the move after it
   await playFromStart(page, PLAYS.hedgeschool[0]);
-  await expect(page.locator('[role="status"] p', { hasText: "The browser did not keep" })).toHaveText("The browser did not "
-    + "keep your latest changes to the variations of this game, because its storage is full. After you make space, add one "
-    + "more move in this tab.");
+  await expect(noteOf(page).locator("p")).toHaveText("The browser did not keep your latest changes to the variations of this "
+    + "game, because its storage is full. After you make space, add one more move in this tab.");
   await expect(line).toBeVisible();
   await page.reload();
   await expect(page.getByText(UNFINISHED)).toBeVisible({ timeout: 60_000 });
