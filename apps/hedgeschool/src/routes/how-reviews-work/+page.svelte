@@ -1,5 +1,5 @@
 <script lang="ts">
-  // How a review works (designs 05, 10, 14 and 16), for a player who wants to know where the labels, the accuracy, the
+  // How a review works (designs 05, 10, 14, 16 and 35), for a player who wants to know where the labels, the accuracy, the
   // hard positions and the meter come from: the rules and their numbers, in words, with the sources they follow. The
   // sections that Cyanotype's page shares are in @abstractclass/review/howReviews, and their numbers are the code's: a
   // change there changes this page.
@@ -40,9 +40,9 @@
 
   <Accuracy />
 
-  <HardPositions moves="edges" />
+  <HardPositions moves={GAME_FACTS.words.moves} />
 
-  <Meter moves="edges" />
+  <Meter moves={GAME_FACTS.words.moves} />
 
   <LearnMistakes game={GAME_FACTS} />
 

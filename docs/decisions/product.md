@@ -15847,7 +15847,9 @@ refusal takes longer, and that the engine can be wrong.
 - **`noLearn` in the facts is the one switch.** The view takes it from there. It keeps the mode's buttons out of the
   Report and the section off the page. So the ticket that takes it away on Cyanotype or Mistak turns both on.
 - **The page does not load the view.** With the view, its JavaScript grew by 38.6 KB on Hedge School, 38.2 KB on
-  Cyanotype and 28.8 KB on Mistak (brotli, as Chromium loads it), most of it the board's. The facts have no board.
+  Cyanotype and 28.8 KB on Mistak (brotli, as Chromium loads it), most of it the board's. The facts have no board, and
+  the page grows by about 3 KB on each site. `gameFacts.test.ts` fails on an import there that brings a component, or
+  code of the engine, the analysis or the review.
 - **The hints follow the view:** the area map where the view has one (`map`), and the ring where it has `startOf`. The
   facts only say that they exist, so each site's `gameFacts.test.ts` loads the view and compares the two. The hints in
   words of design 35, items 7 and 8, need their own sentence with their tickets.

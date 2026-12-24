@@ -50,13 +50,13 @@
 
   <Accuracy />
 
-  <HardPositions moves="moves" />
+  <HardPositions moves={GAME_FACTS.words.moves} />
   <p>In the game of {ENGINE_NAME} against itself above, to the end of turn 20, 4 of the 39 positions before a move
     are hard. Each move played in them is an Inaccuracy or a Mistake.</p>
   <p>An edit counts by the cell that it moves: the network gives its likelihood to that cell, whatever its new
     place. Two moves that give one position count once. The meter below counts the moves in the same way.</p>
 
-  <Meter moves="moves" />
+  <Meter moves={GAME_FACTS.words.moves} />
 
   <LearnMistakes game={GAME_FACTS} />
 

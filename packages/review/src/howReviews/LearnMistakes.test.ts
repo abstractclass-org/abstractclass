@@ -24,6 +24,7 @@ registerHooks({
 });
 const { default: LearnMistakes } = await import("./LearnMistakes.svelte");
 
+// Enclosure's facts, and Blueprints' and Tak's as they are once those sites have the mode, with the ring as their hint.
 const EDGE = { move: "edge", moves: "edges", Move: "Edge" }, MOVE = { move: "move", moves: "moves", Move: "Move" };
 const ENCLOSURE = { words: EDGE, hints: { map: true, startOf: true } };
 const BLUEPRINTS = { words: MOVE, hints: { map: false, startOf: true } };
@@ -62,5 +63,7 @@ test("the section has the game's own words, and only the hints that it has", () 
   assert.match(blueprints, /"Hint" puts a ring/);
   assert.match(tak, /"Learn from White's mistakes" and "Learn from Black's mistakes"/);
   assert.doesNotMatch(tak, /\bturn\b|edge|with a pass|"Review by"/); // each turn is one move, and Tak has no pass
-  assert.doesNotMatch(textOf({ ...TAK, hints: { map: false, startOf: false } }), /hint/i);
+  const noHints = textOf({ ...TAK, hints: { map: false, startOf: false } });
+  assert.doesNotMatch(noHints, /hint/i);
+  assert.match(noHints, /"Show the solution" plays the engine's best move/); // the card has this button with no hint too
 });

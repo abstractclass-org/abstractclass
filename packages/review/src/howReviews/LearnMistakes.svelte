@@ -3,7 +3,7 @@
   // takes as a mistake (learn.ts, momentsOf), its hints (learn.svelte.ts), the verdict and its two looks (learn.ts,
   // judgeTry). `game` is the site's facts of its game (game.ts, GameFacts), with no board. Its switch `noLearn` keeps the
   // mode's buttons out of the Report, and this section off the page. The words and the hints are the view's too.
-  // Text that a player follows: strict Simplified Technical English. The names in quotes are the buttons' (learnText.ts).
+  // The text is strict Simplified Technical English, as the card's. The names in quotes are the buttons' (learnText.ts).
   import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
   import { FIRST_LOOK_SECONDS, MOMENT_LABELS, SECOND_LOOK_SECONDS } from "@abstractclass/analysis/learn.ts";
   import { LABEL_TEXT } from "@abstractclass/analysis/model.ts";
@@ -27,17 +27,16 @@
       {#if !game.words.pass}A turn with a pass does not count, because the player's clock ran out.{/if}
       {#if !game.oneMoveATurn}If you set "Review by" to {game.words.Move}, a mistake is one {move}, and you look for a
         better {move}.{/if}</li>
-    {#if game.hints.map || game.hints.startOf}
-      <li><strong>The hints:</strong>
-        {#if game.hints.map}"Hint" shows an area map. Its minus signs show where the game's {unit} lost area.{/if}
-        {#if game.hints.startOf}"{game.hints.map ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best
-          {unit} starts.
-          {#if !game.oneMoveATurn}If one {move} of the game's turn is already right, the ring shows where the other {move}
-            starts.{/if}
-          {#if game.hints.map}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
-        {/if}
-        "Show the solution" plays the engine's best {unit}.</li>
-    {/if}
+    <li>
+      {#if game.hints.map || game.hints.startOf}<strong>The hints:</strong>{/if}
+      {#if game.hints.map}"Hint" shows an area map. Its minus signs show where the game's {unit} lost area.{/if}
+      {#if game.hints.startOf}"{game.hints.map ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best
+        {unit} starts.
+        {#if !game.oneMoveATurn}If one {move} of the game's turn is already right, the ring shows where the other {move}
+          starts.{/if}
+        {#if game.hints.map}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
+      {/if}
+      "Show the solution" plays the engine's best {unit}.</li>
     <li><strong>When the page accepts your {unit}:</strong> the {unit} must have the quality label {LABEL_TEXT.good} or
       better. Such a {unit} loses {wholePct(GOOD_WIN)} of win chance or less, or it is the engine's best {unit}. The
       page always refuses the {unit} from the game.</li>

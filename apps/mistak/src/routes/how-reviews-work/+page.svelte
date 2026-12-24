@@ -43,11 +43,11 @@
 
   <Accuracy />
 
-  <HardPositions moves="moves" />
+  <HardPositions moves={GAME_FACTS.words.moves} />
   <p>Each placement and each stack move with its drops is a move of its own: the network gives each one its
     likelihood. The meter below counts the moves in the same way.</p>
 
-  <Meter moves="moves" />
+  <Meter moves={GAME_FACTS.words.moves} />
 
   <LearnMistakes game={GAME_FACTS} />
 

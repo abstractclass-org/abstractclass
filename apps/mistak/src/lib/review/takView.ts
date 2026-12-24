@@ -12,7 +12,6 @@ import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
 import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
 import { inputStatus } from "../board/input.ts";
-import { PLAYER_NAMES } from "../board/position.ts";
 import { TakInput } from "../board/takInput.svelte.ts";
 import { NETWORKS, networkMB, networkName } from "../analysis/engineSettings.ts";
 import { ENGINE_NAME, SITE_NAME } from "../site.ts";
