@@ -164,7 +164,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     const ms = this.humanSince === null ? null : Math.round(performance.now() - this.humanSince);
     try {
       await this.answer(this.bot.command(`play ${gtpColor(this.human)} ${move}`));
-      await this.answer(this.addMove(move, ms));
+      await this.addMove(move, ms);
       await this.next();
     } catch (e) {
       this.fail(e);
@@ -249,7 +249,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       const since = (this.thinkingSince = performance.now());
       for (let p = this.mover; !this.over && p !== null && p !== this.human; p = this.mover) {
         const t0 = performance.now(), move = await this.answer(this.botMove(p));
-        await this.answer(this.addMove(move, Math.round(performance.now() - t0)));
+        await this.addMove(move, Math.round(performance.now() - t0));
       }
       this.lastTurnMs = performance.now() - since;
       this.thinkingSince = null;
@@ -265,8 +265,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   }
 
   /** Each answer of the bot or the rules that the flow waits for. The game can end meanwhile (Resign, Abort, or the
-   *  page left), and the answer is then too late: it throws, so that the flow stops there and changes nothing of the
-   *  ended game, neither its status nor the browser's copy. The page hears nothing of it (fail). */
+   *  page left), and the answer is then too late: it throws, so that the flow stops there and leaves the ended game's
+   *  status, its rules and the browser's copy as they are. The page hears nothing of it (fail). A site's `add` has set
+   *  its late move's position by then. */
   private async answer<T>(answer: Promise<T>): Promise<T> {
     const got = await answer;
     if (this.closed) throw new Error("the game has ended");
@@ -276,7 +277,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   /** A move played, with its time for the stored game, kept by the site's game (add). */
   private async addMove(move: string, ms: number | null) {
     (this.kept.ms ??= []).push(ms);
-    await this.add(move);
+    await this.answer(this.add(move));
   }
 
   /** The game stops on an error, and the page reports it once, unless `report` is false. Not once it has ended: then

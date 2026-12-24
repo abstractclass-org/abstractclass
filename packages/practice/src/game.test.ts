@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
+import { settle } from "@abstractclass/analysis/testing/pool.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
@@ -310,7 +311,7 @@ for (const end of ["resign", "abort"] as const) {
       if (from === "rules") game.ruled = ask;
       else bot.command = async line => { const answer = await command(line); await ask(); return answer; };
       const going = step === "play" ? game.play("r1") : game.takeback();
-      await new Promise(r => setTimeout(r));
+      await settle();
       assert.ok(game.status === "playing" || game.status === "bot"); // the answer is held
       await game[end]();
       const now = () =>
@@ -333,7 +334,7 @@ test("Resign while the rules answer the move that ends the game: one end, the re
   const { ask, release } = holdAnswer(1);
   game.ruled = ask;
   const going = game.play("r3");
-  await new Promise(r => setTimeout(r));
+  await settle();
   await game.resign();
   const writes = game.kepts.length;
   release();
@@ -357,7 +358,7 @@ test("a game that ends as it starts is not written back as the game in progress"
   const game = gameOf(kept(0), fakeBot([])), { ask, release } = holdAnswer(1);
   Object.assign(game, { fromRules: ask }); // the last answer of the start, after which the bot gets nothing
   const starting = game.start();
-  await new Promise(r => setTimeout(r));
+  await settle();
   await game.abort();
   const writes = game.kepts.length;
   release();
