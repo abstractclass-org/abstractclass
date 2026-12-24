@@ -16086,5 +16086,11 @@ abscls-63xft. The browser keeps a page's audio context suspended until the visit
   that the browser does not permit has a promise that waits. The next permitted one settles every promise, and it comes
   with a later call, so only that call's sound plays. The Web Audio specification has this rule (`resume()`), and so
   has the code of Chromium (`audio_context.cc`), Firefox and WebKit (`AudioContext.cpp`). Only Chromium was run.
+- **A later sound drops one that waits for the context's start too.** A context made before the click took 36 to 115 ms
+  to start after it, in 8 games on Mistak that the page resumed on the bot's turn (headless Chromium 153, on the CPU).
+  At 1 visit the bot answered 15 to 47 ms after the player's first move, and only the bot's sound played, in 5 of 5
+  games. At 64 visits, the default, it answered after 174 ms or more, and both sounds played, in 3 of 3. A context that
+  is made after a click runs at once in Chromium 153: there both sounds played in each of 10 games, at 1 and at 64
+  visits. By the specification such a context starts suspended.
 - **The "Move sounds" switch, when it goes off, now drops a sound that waits** (`dropWaiting`), which the entry before
   this one left as it was.
