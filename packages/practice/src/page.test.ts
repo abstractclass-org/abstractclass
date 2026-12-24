@@ -1,4 +1,5 @@
-// Checks what becomes of the game in progress when the settings card starts a new one (page.svelte.ts, PracticePage):
+// Checks what becomes of the game in progress when the settings card starts a new one, or when the player plays from a
+// start brought (page.svelte.ts, PracticePage):
 // the browser keeps one game in progress, so a game with moves goes into Your games first. The page has a fake site,
 // whose game and bot never start: the test has no manifest. The pages in the browser: tests/check-failure.spec.ts and
 // practice-start.spec.ts of Hedge School. Run: npm test.
@@ -112,6 +113,15 @@ test("the card's line about one game lets no other game go: that one gets the li
   assert.equal(seen.errors.length, 2);
   await page.newGame("blue");
   assert.deepEqual(moves(), []);
+});
+
+test("the last game, whose end this tab saves, is not set aside, unless another tab has played it on", async t => {
+  for (const [now, aside] of [[["a"], []], [["a", "b"], [["a", "b"]]]] as const) {
+    const { page, seen } = cardOver(t, game([...now], { id: "one" }));
+    Object.assign(page, { endSent: { kept: game(["a"], { id: "one" }) } });
+    await page.newGame("blue");
+    assert.deepEqual(seen.aside, aside);
+  }
 });
 
 test("a game set aside goes without its id: another tab can play it on, and its end goes to the site under the id", async t => {

@@ -593,11 +593,11 @@ engine takes it, and no tag at komi 0.
    `CYANOTYPE_STORE_PRACTICE_GAMES` as its `VITE_STORE_PRACTICE_GAMES`, not Hedge School's
    `HEDGESCHOOL_STORE_PRACTICE_GAMES`. So Cyanotype's consent banner and its sending start only after its databases are
    bound (docs/hosting.md, "Cyanotype's practice games").
-6. **A game set aside whose start the engine cannot read** goes neither into Your games nor to the site
-   (`saveUnfinished` answers null, and Hedge School's lets the engine's error through). The page then does as on Hedge
-   School (design 24, item 9): the game stays in progress, the card says "The page has an error. Start a new game.",
-   and the next game replaces it. The game could not go on anyway: the page refuses such a start when it prepares the
-   game.
+6. **A game whose start the engine cannot read** is not set aside: it goes neither into Your games nor to the site.
+   `saveUnfinished` answers null for it, where Hedge School's lets the engine's error through. The page then does the
+   same on both sites (design 24, item 9). The game stays in progress, and the card says "The page has an error. Start a
+   new game." The next game then replaces it. The game could not go on anyway: the page refuses such a start when it
+   prepares the game.
 
 **The layout** (chosen 2026-10-30, after screenshots of three layouts at design 06's sizes):
 

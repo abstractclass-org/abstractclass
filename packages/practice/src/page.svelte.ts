@@ -48,7 +48,7 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   ended?(game: G, outcome: PracticeOutcome): void; // the site's part of a game's end, after its event
   // The game in progress, when another game replaces it, into Your games: a game that the browser does not keep
   // throws why (NotKept), which the page says (notKept). Answers the game's id in Your games, or null for a game with no
-  // moves or one that the site cannot read, which the page says too (unmade).
+  // moves, which the page never gives, and for one that the site cannot read, which the page says (unmade).
   setAside?(kept: K, rules: EngineWorker): Promise<string | null>;
   settings?(): void; // the site's part as the page goes back to the settings card
   forward?(move: G["played"][number]): void; // a step forward, through `move`
@@ -276,18 +276,20 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   }
 
   /** Sets the game that the browser keeps in progress aside, so that another can take its place: one with moves goes
-   *  into Your games, unfinished. It can be another tab's. Answers whether the next game can start. It cannot when the
-   *  card has first to tell the player what became of that game: the side pressed again starts the next game.
+   *  into Your games, unfinished. It can be another tab's. Answers whether the next game can start. It cannot once the
+   *  visitor has left the page, or when the card has first to tell the player what became of that game: the side
+   *  pressed again then starts the next game.
    *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
    *  - It could not be set aside (the engine cannot read it, or the page failed): it stays in progress, and the card
    *    gives the line of a game that the page could not make (tellUnmade). The next game then replaces it.
    *  The game set aside has no id, and the site stores it under a new one: the other tab can play the same game to its
    *  end, and the site keeps only the first game sent with an id (Hedge School's design 25). */
   private async setAside(): Promise<boolean> {
-    const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside;
+    const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside, ended = this.endSent?.kept;
     if (!kept?.moves.length || !aside) return true;
-    // The last game, whose end is still on its way into Your games (PracticeGame's finish)
-    if (kept.id && kept.id === this.endSent?.kept.id) return true;
+    // The last game, whose end is still on its way into Your games (PracticeGame's finish). Another tab that had the
+    // same game can have played it on since: it is then set aside as any other.
+    if (ended && ended.id === kept.id && ended.moves.join() === kept.moves.join()) return true;
     if (!rules) return false;
     this.settingAside = true;
     this.notKept = null;

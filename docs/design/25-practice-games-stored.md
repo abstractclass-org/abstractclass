@@ -120,12 +120,12 @@ Lichess and chess.com keep every game played on them:
   table `practice_games` (`migrations/0001_practice_games.sql`): the columns that the calibration reads most (the
   setting, the side, the outcome, the edges), and the game as sent. The table `deleted_browsers`
   (`migrations/0002_deleted_browsers.sql`): the numbers whose games were deleted, each alone.
-- **The sending** (`src/lib/practice/send.ts`): when a game ends, by the rules, by Resign, by Abort, or set aside: a
-  game in progress that another game replaces: the player chose the start that the Analysis board's Play brings (the
-  page asks first), or started a new game over it from the card, such as a game of another tab (design 24, item 9). A
-  set-aside game has an outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. It goes
-  under a new id: the other tab can play the same game to its end, which the site then keeps too, under the game's own
-  id. A game with no move played against the bot sends nothing. A send that fails waits in the browser (50 games at
+- **The sending** (`src/lib/practice/send.ts`): when a game ends, by the rules, by Resign, by Abort, or set aside. A
+  game in progress is set aside when another game replaces it (design 24, item 9): a start that the Analysis board's
+  Play brings (the page asks first), or a new game from the card while another tab has a game. A set-aside game has an
+  outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. It goes under a new id. The other
+  tab can play the same game to its end, and the site then keeps that end too, under the game's own id. A game with no
+  move played against the bot sends nothing. A send that fails waits in the browser (50 games at
   most) and goes on the next visit to any page. A game that the server refuses leaves the queue. A waiting game goes
   with the number only if the visitor still accepts the link when it goes, and the number is still the browser's. Only
   a build with `VITE_STORE_PRACTICE_GAMES=on` sends: production and the previews, so that a build on a developer's
