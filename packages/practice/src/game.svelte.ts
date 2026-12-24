@@ -59,6 +59,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   readonly kept: K;
   ending: Promise<void> | null = null; // the end by the rules or by Resign: done once Your games has the game, or not
   private closed = false; // the bot is ended: no move is kept after it
+  private asked: K | null = null; // the browser's copy with a move that the rules have not answered yet (addMove)
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
 
   /** `keptStore` keeps the game in this browser, as the game in progress (practice.ts). keep(null): none. */
@@ -87,9 +88,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected async startProblem(_start: string): Promise<string | null> { return null; }
   /** Sets the positions and the moves played of the moves kept, as prepare() does, from the rules alone. */
   protected abstract fromRules(): Promise<void>;
-  /** A move played, by either side: its position from the rules, kept with the game (its time is in it already), in the
-   *  browser too (keptStore): the game's end knows the game in progress by its moves. Never once the game has ended. */
-  protected abstract add(move: string): Promise<void>;
+  /** A move played, by either side, the last of `moves`: asks the rules for its position, and answers what adds the
+   *  move to the positions and the moves played. The flow runs that once the game has the move (addMove). */
+  protected abstract add(moves: string[]): Promise<() => void>;
   /** The site's part of a takeback: the moves taken back, last first, are already out of the kept game. */
   protected undid(_undone: string[]): void {}
   /** The rules of the player's move on the latest position. */
@@ -214,6 +215,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
    *  the site keeps, or null. */
   async abort(): Promise<string | null> {
     this.end();
+    this.dropAsked();
     const id = await this.aborted();
     this.clearKept();
     return id;
@@ -238,6 +240,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.rules = null;
     this.thinkingSince = null;
     this.end();
+    this.dropAsked();
     this.ending = this.finished().then(() => this.clearKept());
     await this.ending;
   }
@@ -266,18 +269,33 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** Each answer of the bot or the rules that the flow waits for. The game can end meanwhile (Resign, Abort, or the
    *  page left), and the answer is then too late: it throws, so that the flow stops there and leaves the ended game's
-   *  status, its rules and the browser's copy as they are. The page hears nothing of it (fail). A site's `add` has set
-   *  its late move's position by then. */
+   *  status, its moves, its rules and the browser's copy as they are. The page hears nothing of it (fail). */
   private async answer<T>(answer: Promise<T>): Promise<T> {
     const got = await answer;
     if (this.closed) throw new Error("the game has ended");
     return got;
   }
 
-  /** A move played, with its time for the stored game, kept by the site's game (add). */
+  /** A move played, with its time for the stored game. The browser's copy has it first, so that a load of the page
+   *  during the rules' answer goes on from it. The game has it with that answer, as the board does. A game that ends
+   *  before the answer ends without the move, in its record and in its stored game (dropAsked). */
   private async addMove(move: string, ms: number | null) {
-    (this.kept.ms ??= []).push(ms);
-    await this.answer(this.add(move));
+    const { kept } = this, moves = [...kept.moves, move], times = [...(kept.ms ?? []), ms];
+    this.asked = { ...kept, moves, ms: times };
+    this.keptStore.keep(this.asked);
+    const show = await this.answer(this.add(moves));
+    this.asked = null;
+    kept.moves = moves;
+    kept.ms = times;
+    show();
+  }
+
+  /** The game's end, before the site's part: the browser's copy loses the move that the rules did not answer (addMove),
+   *  so that it is the game that ended (isCopyOf). Another game in its place, or another tab's, stays. */
+  private dropAsked() {
+    const now = this.asked && this.keptStore.load();
+    if (now && isCopyOf(now, this.asked!)) this.keptStore.keep(this.kept);
+    this.asked = null;
   }
 
   /** The game stops on an error, and the page reports it once, unless `report` is false. Not once it has ended: then

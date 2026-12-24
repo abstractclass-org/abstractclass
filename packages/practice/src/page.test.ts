@@ -160,7 +160,7 @@ class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, 
   protected over = false;
   protected async prepare() { await this.fromRules(); }
   protected async fromRules() { this.positions = [{ scores: [0, 0] }]; }
-  protected async add() {}
+  protected async add() { return () => {}; }
   protected async humanRules() { return null; }
   protected async finished() { await this.aborted(); }
   protected async aborted() {

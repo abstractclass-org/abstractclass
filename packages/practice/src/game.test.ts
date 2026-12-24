@@ -54,12 +54,13 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
     this.positions = Array.from({ length: this.kept.moves.length + 1 }, (_, n) => positionAt(n));
     this.played = this.kept.moves.map((word, n) => ({ player: positionAt(n).player, word }));
   }
-  protected async add(word: string) {
-    const n = this.kept.moves.push(word);
-    this.keptStore.keep(this.kept);
+  protected async add(moves: string[]) {
+    const n = moves.length;
     await this.ruled();
-    this.played = [...this.played, { player: positionAt(n - 1).player, word }];
-    this.positions = [...this.positions, positionAt(n)];
+    return () => {
+      this.played = [...this.played, { player: positionAt(n - 1).player, word: moves[n - 1] }];
+      this.positions = [...this.positions, positionAt(n)];
+    };
   }
   protected undid() {}
   protected async humanRules() {
@@ -340,6 +341,52 @@ test("Resign while the rules answer the move that ends the game: one end, the re
   release();
   await going;
   assert.deepEqual([game.status, game.resigned, game.ended, game.kepts.length], ["over", true, 1, writes]);
+});
+
+test("a move whose answer the end did not wait for counts nowhere, and the browser keeps it while the game goes on", async () => {
+  for (const what of ["resign", "abort", "leave", "fail"] as const) {
+    const game = new KeptWordGame(kept(1), fakeBot(["b1", "b2"]));
+    await game.start();
+    let answer = (_why?: Error) => {};
+    game.ruled = () => new Promise((r, no) => { answer = why => (why ? no(why) : r()); });
+    const going = game.play("r1");
+    await settle();
+    const all = () => [game.kept.moves, game.kept.ms?.length, game.played.map(m => m.word)];
+    assert.deepEqual(game.kepts.at(-1)?.moves, ["b1", "r1"]); // a load of the page goes on from the move
+    assert.equal(game.kepts.at(-1)?.ms?.length, 2);
+    assert.deepEqual(all(), [["b1"], 1, ["b1"]], what);
+    if (what === "leave") game.end(); // the visitor leaves the page: the game goes on at the next visit
+    else if (what !== "fail") await game[what]();
+    answer(what === "fail" ? new Error("RuntimeError: unreachable") : undefined);
+    await going;
+    assert.deepEqual(all(), [["b1"], 1, ["b1"]], what);
+    if (what === "fail") {
+      assert.deepEqual([game.status, game.kepts.at(-1)?.moves], ["failed", ["b1", "r1"]]);
+      await game.abort(); // the way out: the game in progress goes, with the move that it holds
+    }
+    assert.deepEqual(game.kepts.at(-1)?.moves, what === "leave" ? ["b1", "r1"] : undefined, what);
+  }
+});
+
+test("while the end of a game that lost its last move is saved, the browser's copy has no such move, and another tab's stays",
+     async () => {
+  for (const other of [null, kept(0, { id: "new", started: "2026-11-11T01:00:00.000Z" })]) {
+    const game = new KeptWordGame(kept(1), fakeBot(["b1"])), { ask, release } = holdAnswer(1);
+    let saved = () => {};
+    game.store = () => new Promise(r => { saved = () => r("kept-id"); });
+    await game.start();
+    game.ruled = ask;
+    const going = game.play("r1");
+    await settle();
+    if (other) game.kepts.push(other); // another tab started a game meanwhile
+    const ending = game.resign();
+    await settle();
+    assert.deepEqual(game.kepts.at(-1)?.moves, other ? [] : ["b1"]);
+    saved();
+    release();
+    await Promise.all([ending, going]);
+    assert.deepEqual(game.kepts.at(-1), other);
+  }
 });
 
 test("Resign confirmed while an Abort is still being saved does nothing: the game has ended once", async () => {

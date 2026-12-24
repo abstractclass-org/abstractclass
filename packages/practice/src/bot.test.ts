@@ -80,7 +80,8 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
   protected async fromRules() { this.positions = [{ player: 0 }]; }
   protected async add() {
     this.rulesStep("add");
-    this.positions = [...this.positions, { player: (1 - this.position!.player) as Player }];
+    const after = { player: (1 - this.position!.player) as Player };
+    return () => { this.positions = [...this.positions, after]; };
   }
   protected async humanRules() {
     this.rulesStep("humanRules");

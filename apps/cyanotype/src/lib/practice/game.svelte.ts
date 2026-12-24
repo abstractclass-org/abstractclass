@@ -142,15 +142,15 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
    *  reviewed. */
   protected async aborted() { return this.played.length ? this.save() : null; }
 
-  /** A move played, by either side: its position from the rules, kept with the game. */
-  protected async add(name: string) {
-    const from = this.kept.moves.length;
-    this.kept.moves.push(name);
-    this.keptStore.keep(this.kept);
-    const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.setUp, this.kept.moves), from)).reply.positions;
-    this.described = [...this.described, after];
-    this.played = [...this.played, playedOf(name, before, after)];
-    this.positions = [...this.positions, this.positionOf(after)];
+  /** A move played, by either side: its position from the rules. */
+  protected async add(moves: string[]) {
+    const from = moves.length - 1;
+    const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.setUp, moves), from)).reply.positions;
+    return () => {
+      this.described = [...this.described, after];
+      this.played = [...this.played, playedOf(moves[from], before, after)];
+      this.positions = [...this.positions, this.positionOf(after)];
+    };
   }
 
   /** The player's legal moves on the latest position. */
