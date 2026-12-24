@@ -240,7 +240,7 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
       (`answeredStartProblem`, the three sites' rule in `packages/engine/src/startCheck.ts`). An engine that fails in
       the check (a worker that fails or ends, a trap of its module) gives no answer. The kept board then opens, as
       before the check. A link or a file does not open: its notice gives the failure, and the analytics count it as
-      `link` or `file`, not `rejected`. A record and a position alone go by the engine's answer too, on the Analysis
+      `engine`, not `rejected`. A record and a position alone go by the engine's answer too, on the Analysis
       board, on the import page and in the Review tab's form (`answered` in `startCheck.ts`, the same rule on the
       three sites). An engine that fails in their check refuses nothing: the page gives StampDuty's line for the
       failure (`engineLine`), the kept board opens on the Analysis board, and the analytics count the import as
