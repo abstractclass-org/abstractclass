@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { positionOf } from "./position.ts";
+import { squareOf } from "./squares.ts";
 import { carriedOf, choosePiece, clickReserve, clickSquare, countKey, firstStatus, IDLE, inputStatus, legalOf, reserveChosen, shownOf, targetsOf,
          type Click, type InputRules, type InputState } from "./input.ts";
 
@@ -12,7 +13,7 @@ const LEGAL = ["a1", "Sa1", "Ca1", "b1", "Sb1", "c3>", "2c3>", "3c3>", "2c3>11",
                "c3+", "2c3+", "3c3+", "2c3+11", "3c3+21", "c3-", "2c3-", "3c3-", "3c3-12"];
 const rules: InputRules = { position, legal: LEGAL };
 const legal = legalOf(rules);
-const sq = (name: string) => (Number(name[1]) - 1) * 5 + name.charCodeAt(0) - 97;
+const sq = (name: string) => squareOf(5, name);
 
 /** The steps in order from nothing begun: a square's name (a click), "key:", a count and a name (a count's key on that
  *  square), or a piece (its button). The last step's result. */
