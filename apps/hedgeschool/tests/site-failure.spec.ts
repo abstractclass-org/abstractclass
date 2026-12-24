@@ -12,6 +12,7 @@ import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGames } from "./kept-game.ts";
 import { testRecord } from "./cyanotype-review.ts";
+import { generateImage } from "./line-image.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
   from "../../cyanotype/src/lib/site.ts";
@@ -62,11 +63,7 @@ const noImages = (page: Page) => page.addInitScript(() => {
   HTMLCanvasElement.prototype.toBlob = function (done: BlobCallback) { setTimeout(() => done(null)); };
 });
 /** Saves the image of the move list's second move, from its menu. */
-async function saveImage(page: Page) {
-  await page.locator(".mv").nth(1).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Generate image" }).click();
-  await page.getByRole("menuitem", { name: "Save static" }).click();
-}
+const saveImage = (page: Page) => generateImage(page, 1, "Save static");
 
 lookLikeAVisitor();
 

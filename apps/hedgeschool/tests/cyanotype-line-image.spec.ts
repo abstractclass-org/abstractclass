@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, reviewTestGame } from "./cyanotype-review.ts";
-import { expectThemedImages, type ImageChecks } from "./line-image.ts";
+import { expectThemedImages, generateImage, type ImageChecks } from "./line-image.ts";
 import { expect, test, type Page } from "./page-log.ts";
 
 /** Where the board's colour shows in Cyanotype's image: the field's top left corner, under Blue's hand. The board is
@@ -64,11 +64,7 @@ async function goTo(page: Page, move: number) {
 
 /** Chooses `item` in the Generate image submenu of the move `move`, and gives the saved file. */
 async function saveImage(page: Page, move: number, item: string) {
-  const [file] = await Promise.all([page.waitForEvent("download"), (async () => {
-    await page.locator(".mv").nth(move).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Generate image" }).click();
-    await page.getByRole("menuitem", { name: item }).click();
-  })()]);
+  const [file] = await Promise.all([page.waitForEvent("download"), generateImage(page, move, item)]);
   return file;
 }
 

@@ -61,7 +61,7 @@ const decode = (page: Page, file: Buffer, type: string, boardAt?: [number, numbe
 }, { base64: file.toString("base64"), type, look: !!LOOK_DIR, boardAt });
 
 /** Chooses `item` in the move menu's Generate image submenu, of the move `move`. */
-async function generate(page: Page, move: number, item: string) {
+export async function generateImage(page: Page, move: number, item: string) {
   await page.locator(".mv").nth(move).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Generate image" }).click();
   await page.getByRole("menuitem", { name: item }).click();
@@ -76,7 +76,7 @@ async function downloaded(page: Page, act: Promise<unknown>, name?: string): Pro
 
 /** The PNG that "Copy static" puts on the clipboard. */
 async function copied(page: Page, move: number): Promise<Buffer> {
-  await generate(page, move, "Copy static");
+  await generateImage(page, move, "Copy static");
   await expect(page.getByText("Image copied", { exact: true })).toBeVisible();
   return Buffer.from(await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
@@ -94,7 +94,7 @@ async function savedAfterRefusedCopy(page: Page, move: number, other: Theme): Pr
       return Promise.reject(new DOMException("The test refuses the image.", "NotAllowedError"));
     };
   });
-  await generate(page, move, "Copy static");
+  await generateImage(page, move, "Copy static");
   await expect(page.getByText("This browser cannot copy an image. Save the image as a file.")).toBeVisible();
   await setTheme(page, other);
   return downloaded(page, page.getByRole("button", { name: "Save image" }).click());
@@ -128,11 +128,11 @@ export async function expectThemedImages(page: Page, place: string, move: number
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const want = await tokens(page);
-    const copy = await copied(page, move), save = await downloaded(page, generate(page, move, "Save static"), name);
+    const copy = await copied(page, move), save = await downloaded(page, generateImage(page, move, "Save static"), name);
     const refused = await savedAfterRefusedCopy(page, move, other);
     await setTheme(page, theme);
     await changeThemeAtFirstBoard(page, other);
-    const gif = await downloaded(page, generate(page, move, "Save animated"), name?.replace(/\.png$/, "-animated.gif"));
+    const gif = await downloaded(page, generateImage(page, move, "Save animated"), name?.replace(/\.png$/, "-animated.gif"));
     await expect(page.locator("html"), `${place}, ${theme}: the change of theme`).toHaveAttribute("data-theme", other);
     const changed = await tokens(page);
     await setTheme(page, theme);
