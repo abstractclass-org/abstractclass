@@ -855,6 +855,8 @@
     : { index: pointedPreview.index, position: gamePositions[pointedPreview.index + 1], move: moves[pointedPreview.index] });
   // Either preview: the board shows nothing of the position on screen.
   const previewing = $derived(!!branchPreview || !!movePreview);
+  // The line on the board is the mode's own at the mistake's start: a move that the player begins takes it off.
+  const overLine = $derived(!!learnLine && !!learn?.atStart);
   // A preview starts when the pointer comes onto a move and ends a moment after it leaves the move (PREVIEW_END_MS),
   // so that the pointer can cross the gap to the next move without the board going back between them. Each preview is
   // a display setting (Move list).
@@ -3351,7 +3353,8 @@
           oncandidateclick={numbers.click}
           oncandidatedblclick={numbers.dblclick}
           {input}
-          inputOn={!!input.rules && (!previewing || (!!learnLine && !!learn?.atStart))}
+          inputOn={!!input.rules && (!previewing || overLine)}
+          {overLine}
           preview={line || previewing ? null : hover ?? (picked ? view.parseMove(picked.at(-1)!) : null)}
           previewPlayer={mover}
           marks={previewing ? [] : marks}

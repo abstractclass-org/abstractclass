@@ -53,12 +53,12 @@ export function learnText<G extends GameTypes>(s: LearnState<G>, w: LearnWords):
   const { right = null } = w;
   if (hint === "kind" && w.kind) {
     // Nothing on the board shows this hint, so the status line gives it, and not what to do next as it does beside a map
-    const { noun, does = `is ${noun}` } = w.kind;
-    const said = (which: string, text: string) => ({ text, short: `${which} ${move}: ${noun}.` });
+    const { noun, does = `is ${noun}`, short = noun } = w.kind;
+    const said = (which: string, text: string) => ({ text, short: `${which} ${move}: ${short}.` });
     if (unit === move) return said("Best", `The best ${move} ${does}. ${next}`);
     if (right === null) return said("First", `The best ${unit} starts with ${noun}. ${next}`);
-    return right === 0 ? said("Second", `The first ${move} of the game's turn is right. The best turn goes on with ${noun}.`)
-      : said("Other", `The second ${move} of the game's turn is right. The best turn also has ${noun}.`);
+    return right === 0 ? said("Second", `The first ${move} of the game's turn is right. The best turn goes on with ${short}.`)
+      : said("Other", `The second ${move} of the game's turn is right. The best turn also has ${short}.`);
   }
   if (hint === "start" && w.ring) {
     const at = w.ring;

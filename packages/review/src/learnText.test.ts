@@ -68,22 +68,22 @@ test("the hints, the enemy's answer and the game's turn have the design's words 
 });
 
 /** The design's rows of Blueprints' hints (item 7), each with its state. */
-const PLACE = { noun: "a placement of blueprint 1" }, EDIT = { noun: "an edit that takes a cell from blueprint 2" };
+const PLACE = { noun: "a placement of blueprint 1" }, EDIT = { noun: "an edit that takes a cell from blueprint 2", short: "an edit from blueprint 2" };
 const kinds = (more: Hint[] = []) => ({ ...state("find"), hints: ["kind" as const, ...more] });
 const BLUEPRINTS: [string, LearnState<Words>, Partial<LearnWords>][] = [
   ["Find, after the kind of an edit", kinds(), { kind: EDIT }],
   ["Find, after the kind of a placement", kinds(), { kind: PLACE }],
   ["Find, after the kind, where the first move of the game's turn is right", kinds(), { kind: PLACE, right: 0 }],
   ["Find, after the kind, where only its second move is right", kinds(), { kind: EDIT, right: 1 }],
-  ["Find, after the ring on a cell of a hand", kinds(["start"]), { ring: "the cell 2:1,0" }],
-  ["Find, after the ring on a hex of the field", kinds(["start"]), { ring: "the hex 3,-1", right: 0 }],
+  ["Find, after the ring on a cell of a hand", kinds(["start"]), { ring: "2:1,0" }],
+  ["Find, after the ring on a hex of the field", kinds(["start"]), { ring: "3,-1", right: 0 }],
   ["Refused, after the kind of a move there", { ...state("refused"), hints: ["kind"], asked: "hint" }, { kind: PLACE }],
 ];
 test("the hint in words and the ring have the design's words on Cyanotype, and the buttons name the opponent", () => {
   for (const [row, s, more] of BLUEPRINTS) {
     const { text, short } = learnText(s, { ...WORDS, move: "move", ...more });
     assert.equal(text, table.get(row)?.text, row);
-    assert.ok(s.hints.at(-1) === "kind" && s.asked !== "line" ? short.endsWith(`: ${more?.kind?.noun}.`) : short && text.includes(short), row);
+    assert.ok(s.hints.at(-1) === "kind" && s.asked !== "line" ? short.endsWith(`: ${more?.kind?.short ?? more?.kind?.noun}.`) : short && text.includes(short), row);
     assert.deepEqual(words(s, s.hints.at(-1) === "kind", "opponent"), buttons(row), row);
   }
 });

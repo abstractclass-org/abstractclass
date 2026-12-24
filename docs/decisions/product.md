@@ -15939,21 +15939,33 @@ the section of "How a review works". The site has no area map, so its first hint
   cell.
 - **Found in the browser.** While the opponent's answer showed, Cyanotype's board took no move, because the hand on it
   is the one after the answer's moves. A click there now takes the cell at its place before them. On the field of the
-  whole game, the ring was 8 pixels across. It now has a radius of at least 9 pixels. The longest hint had a fourth
-  line in the card at 360 pixels, which has room for three, so the ring's words give a cell in the notation (`the cell
-  1:1,1`).
+  whole game, the ring was 8 pixels across. It now has a radius of at least 9 pixels. The dashed outline of the game's
+  turn was 0.8 pixels wide there and on a phone, and 1.5 pixels in the short game on a wide screen. It now has at least
+  1.5 pixels, and the short game's outline did not change.
+- **The card and the status line at 360 pixels, in two fonts.** The card's text has 253 pixels and three lines there,
+  and the status line has 313 pixels. In DejaVu Sans, Linux's font, the two hints in words after a right move took four
+  lines ("The best turn goes on with an edit that takes a cell from blueprint 1."), and so did the longest texts of the
+  ring ("the hex -12,-10"). The status line was 23 pixels too long. Of a fourth line for the card and fewer words, the
+  words keep the board in view. After a right move the hint says "an edit from blueprint 1", as the status line does,
+  and the ring's place is its notation alone. Then each text has three lines at most, in Segoe UI and in DejaVu Sans.
 - **The phone's status line gives the first hint in short.** It said "Find a better turn for Blue.", as it does beside
   Hedge School's map, but nothing on Cyanotype's board shows the hint. The card's sentence lost its last word there,
-  the blueprint's number, at 390 pixels. The line now says "First move: an edit that takes a cell from blueprint 3."
+  the blueprint's number, at 390 pixels. The line now says "First move: an edit from blueprint 3."
 - **Whether the game's second move is the best turn's first one** is now asked of the game's own rule for the same
   turn (`isSameTurn`), not of the two names. On Enclosure the answer is the same as before. On Blueprints, a name can
   mean another move after an edit, and the order of two placements can change the score.
+- **Only the mode's own line lets a move begin.** The board took a move while any line showed: a pinned engine line and
+  the threat too, whose hands are not the position's. The view now says that the line is the mode's (`overLine`).
+- **Hedge School's hints did not change.** The hints of this version and of the one before it are the same in 11,552
+  comparisons: each turn of the 6 stored reviews, with each candidate as the best turn, with and without a search
+  after the first edge, and with made-up turns that share one edge or both with the best turn.
 - **"Opponent" is a word that each site states** (`words.opponent`): the button "Show the opponent's answer" takes it.
   Hedge School keeps "enemy".
 - **Tests:** `tests/cyanotype-learn.spec.ts` runs the mode on the stored reviews of the test game, of the whole game
   and of the game with a twin, with the engine off and made-up results for the tries. A turn whose other order gives
   another hand needs its own result there, so the page does not take it for the best turn at once. Two mistakes of the
   whole game test the best turn's two placements in the other order. At Blue's turn 41 the rules give 1847 to 1988 in
-  both orders, so the page takes it at once. At Red's turn 40 they give 1635 to 1887 in one order and 1635 to 1890 in
-  the other, because a capture scores the stars on the board, so the page searches it. No mistake of the two stored
-  games has only its second move right: unit tests cover that hint.
+  both orders. At Red's turn 40 they give 1635 to 1887 in the engine's order and 1635 to 1890 in the other, because a
+  capture scores the stars on the board. The page takes both at once. With the two orders of turn 40 turned round (made
+  up), the player's order has fewer points, and the page searches it. No mistake of the two stored games has only its
+  second move right: unit tests cover that hint.

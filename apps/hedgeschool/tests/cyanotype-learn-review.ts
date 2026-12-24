@@ -65,7 +65,7 @@ export function choiceAt(name: LearnGame, n: number, not: string[] = []): string
 }
 
 /** A hand's drawing, and a point of the window at a hex of one of its blueprints. */
-const hand = (page: Page, player: 0 | 1) => page.locator(`svg.hand.p${player}`);
+export const hand = (page: Page, player: 0 | 1) => page.locator(`svg.hand.p${player}`);
 export const handSpot = (page: Page, player: 0 | 1, c: HandCell) =>
   hand(page, player).locator("xpath=./*[local-name()='svg']").nth(c.blueprint - 1).locator("xpath=./*[local-name()='g']").evaluate((g, [x, y]) => {
     const p = new DOMPoint(x, y).matrixTransform((g as unknown as SVGGElement).getScreenCTM()!);

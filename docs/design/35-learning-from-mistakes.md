@@ -547,17 +547,20 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   | Find, after the kind of an edit | "The best turn starts with an edit that takes a cell from blueprint 2. Find a better turn for Blue." | Next hint, Show the solution, Skip |
   | Find, after the kind of a placement | "The best turn starts with a placement of blueprint 1. Find a better turn for Blue." | Next hint, Show the solution, Skip |
   | Find, after the kind, where the first move of the game's turn is right | "The first move of the game's turn is right. The best turn goes on with a placement of blueprint 1." | Next hint, Show the solution, Skip |
-  | Find, after the kind, where only its second move is right | "The second move of the game's turn is right. The best turn also has an edit that takes a cell from blueprint 2." | Next hint, Show the solution, Skip |
-  | Find, after the ring on a cell of a hand | "The engine's best turn starts at the cell 2:1,0 (the ring). Find a better turn for Blue." | Next hint, Show the solution, Skip |
-  | Find, after the ring on a hex of the field | "The first move of the game's turn is right. Find a different second move. It starts at the hex 3,-1 (the ring)." | Next hint, Show the solution, Skip |
+  | Find, after the kind, where only its second move is right | "The second move of the game's turn is right. The best turn also has an edit from blueprint 2." | Next hint, Show the solution, Skip |
+  | Find, after the ring on a cell of a hand | "The engine's best turn starts at 2:1,0 (the ring). Find a better turn for Blue." | Next hint, Show the solution, Skip |
+  | Find, after the ring on a hex of the field | "The first move of the game's turn is right. Find a different second move. It starts at 3,-1 (the ring)." | Next hint, Show the solution, Skip |
   | Refused, after the kind of a move there | "The best turn starts with a placement of blueprint 1. Try another turn for Blue." | Show the opponent's answer, Next hint, Show the solution, Skip |
 
   - **Where only the game's second move is right,** the two moves must give the same turn in either order. If the order
     changes the score, the hints name the best turn's first move, also where the game's turn has it as its second one:
     the order is then what the player looks for.
   - **On a phone the status line gives the first hint in short,** because nothing on the board shows it: "First move: an
-    edit that takes a cell from blueprint 2." The line has no room for the card's sentence at 390 pixels, and the
-    blueprint's number is its last word.
+    edit from blueprint 2." The line has no room for the card's sentence at 390 pixels, and the blueprint's number is
+    its last word.
+  - **The card has room for three lines at 360 pixels,** in DejaVu Sans too, a wide font. So after a sentence on the
+    right move, an edit has its short name ("an edit from blueprint 2"), and the ring's words give the place in the
+    notation alone, as on Hedge School.
   - **A cell of a hand can have another place after an edit,** because each blueprint goes back to its own frame. The
     ring and its words use the frames of the hand that the board shows. At the mistake's start, a cell that the turn's
     first move brings to its place is ringed where it stands before that move. If the player's first move gives
@@ -566,7 +569,9 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
     arrow and new place in the hand.
   - **A try can begin while the opponent's answer shows,** as on Hedge School. The hand on the board is then the one
     after the answer's moves, so a click on it takes the cell at its place before them.
-  - **The ring keeps a radius of at least 9 pixels on the field,** because a big game makes the hexes small.
+    While any other line shows, such as a pinned engine line, Cyanotype's board takes no move.
+  - **The ring keeps a radius of at least 9 pixels on the field,** because a big game makes the hexes small. The dashed
+    outline of the game's turn keeps a width of at least 1.5 pixels there.
 - **The wait is longer.** On a desktop, 256 visits take 16 to 25 seconds, so an acceptance comes then, and a refusal
   after 30. On a slow device both take about 30. The progress bar matters more, and so does the later step that searches
   likely turns ahead.

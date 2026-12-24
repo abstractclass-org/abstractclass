@@ -196,6 +196,9 @@ export interface BoardProps<G extends ViewTypes> {
   layers: G["display"]["layers"];
   input: G["input"]; // the player's own moves
   inputOn: boolean; // the board takes them: the rules have come, and no preview shows
+  // `line` is one that a move takes off the board: the enemy's answer to a refused try, in learning from mistakes. A board
+  // that takes no move while a line shows takes one then
+  overLine?: boolean;
   areaMap: (AreaMark | null)[] | null; // the area map, by point (the game's `map.index`)
   // The map that the area map's marks come from: a game whose maps carry their place reads it there (Blueprints' view)
   areaOf: number[] | null;
@@ -434,8 +437,9 @@ export type GameFacts = Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "
   & { hints: { map: boolean; kindOf: boolean; startOf: boolean } };
 
 /** A move's kind, as a hint of "learning from mistakes" says it: a noun with its article ("a placement of blueprint 1",
- *  "a stack move"). `does`: the words after "The best move", where "is" and the noun do not say it ("places a flat"). */
-export interface MoveKind { noun: string; does?: string }
+ *  "a stack move"). `does`: the words after "The best move", where "is" and the noun do not say it ("places a flat").
+ *  `short`: the noun in fewer words, where there is less room for it: after another sentence, and in the status line. */
+export interface MoveKind { noun: string; does?: string; short?: string }
 
 /** What a site gives the view about its game. */
 export interface ViewGame<G extends ViewTypes> extends Game<G> {

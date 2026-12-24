@@ -23,12 +23,12 @@ const at = (h: HandHex) => `${h.blueprint}:${hexKey(h.hex)}`;
 
 test("the first hint names the kind of the move and its blueprint", () => {
   assert.deepEqual(kindOf(PLACE), { noun: "a placement of blueprint 2" });
-  assert.deepEqual(kindOf(move("2:1,0>1:0,-1")), { noun: "an edit that takes a cell from blueprint 2" });
+  assert.deepEqual(kindOf(move("2:1,0>1:0,-1")), { noun: "an edit that takes a cell from blueprint 2", short: "an edit from blueprint 2" });
 });
 
 test("a placement starts at its anchor hex, and an edit at the cell that it takes", () => {
-  assert.deepEqual(startOf(PLACE, AT, [], AT), { place: { hand: null, hex: [3, -1] }, name: "the hex 3,-1" });
-  assert.deepEqual(startOf(move("2:1,0>1:0,-1"), AT, [], AT), { place: cell(2, 1, 0), name: "the cell 2:1,0" });
+  assert.deepEqual(startOf(PLACE, AT, [], AT), { place: { hand: null, hex: [3, -1] }, name: "3,-1" });
+  assert.deepEqual(startOf(move("2:1,0>1:0,-1"), AT, [], AT), { place: cell(2, 1, 0), name: "2:1,0" });
   assert.deepEqual(startOf(move("2:1,0>1:0,-1"), AT, [PLACE], AT).place, cell(2, 1, 0), "a placement leaves the hand as it is");
 });
 
@@ -36,10 +36,10 @@ test("the turn's second edit starts at its cell in the hand that the board shows
   const plain = move("1:-1,1>2:0,-1"), star = move("1:0,0>2:0,-1");
   assert.notEqual(afterKey(STAR, AT), "", "the hand has the cell");
   // At the turn's start, the plain cell is at 1,0, and the star has not moved yet
-  assert.deepEqual(startOf(plain, AT, [STAR], AT), { place: cell(1, 1, 0), name: "the cell 1:1,0" });
+  assert.deepEqual(startOf(plain, AT, [STAR], AT), { place: cell(1, 1, 0), name: "1:1,0" });
   assert.deepEqual(startOf(star, AT, [STAR], AT).place, cell(1, 0, 0));
   // After the first edit, both are at the hexes that the move names
-  assert.deepEqual(startOf(plain, AT, [STAR], after(STAR)), { place: cell(1, -1, 1), name: "the cell 1:-1,1" });
+  assert.deepEqual(startOf(plain, AT, [STAR], after(STAR)), { place: cell(1, -1, 1), name: "1:-1,1" });
   // Another first edit gives another hand, which does not have the place
   assert.equal(startOf(plain, AT, [STAR], after(move("1:0,0>2:0,-1"))).place, null);
 });

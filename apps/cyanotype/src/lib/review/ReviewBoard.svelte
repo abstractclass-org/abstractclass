@@ -18,7 +18,7 @@
   import { boardLine } from "./boardLine.ts";
   import { hexAtStart, turnAtStart } from "./learnHints.ts";
 
-  let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, areaMap, areaOf, oncandidate,
+  let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, overLine, areaMap, areaOf, oncandidate,
         oncandidateclick, onpointat, mapControls, notes, onnotes, ghost, ring }: BoardProps<Blueprints> = $props();
 
   const hands = handsPlace();
@@ -36,7 +36,7 @@
     label: m.label, note: m.note,
   })));
   /** The place in the position's own hand of a hex of the hand after the line's moves drawn: the player can begin a move
-   *  there while the opponent's answer shows (Hedge School's design 35, item 3). */
+   *  there while the opponent's answer shows (Hedge School's design 35, item 3), and not while any other line does. */
   const startHex = (player: Player, at: HandHex) =>
     hexAtStart(at, position.blueprints[player], (line ?? []).flatMap(l => (l.step && l.player === player ? [l.move] : [])));
 </script>
@@ -45,7 +45,7 @@
        pointed={pointed && moveName(pointed)} line={boardLines}
        layers={{ candidates: layers.candidates }} {input} {inputOn} hands={hands.current} bind:place={panel.place} bind:size={panel.size}
        {labels} {areaMap} {areaOf} controls={mapControls} {notes} {onnotes}
-       ghost={ghost?.length ? turnAtStart(ghost, position.player, position.blueprints) : []} {ring} {startHex}
+       ghost={ghost?.length ? turnAtStart(ghost, position.player, position.blueprints) : []} {ring} startHex={overLine ? startHex : undefined}
        oncandidate={name => oncandidate(name ? moves.parseMove(name) : null)}
        oncandidateclick={name => oncandidateclick(moves.parseMove(name))}
        onhexat={at => onpointat(at && !at.hand ? at.hex : null)} />

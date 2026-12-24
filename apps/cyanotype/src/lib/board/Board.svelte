@@ -224,6 +224,9 @@
   const fitted = $derived(hasPanel && !placedByPlayer ? fitAround(fitHexes, field, panelAt, 1.2)
                                                       : fit(fitBox, field, 1.2));
   const view = $derived(manual ?? held ?? fitted);
+  /** The width of the outline of the game's turn, in the plane's units: at least 1.5 pixels, where a big game or a phone
+   *  makes the hexes small. Its dashes keep their proportion to it. */
+  const gameTurnWidth = $derived(Math.max(0.13, 1.5 / view.scale));
   const vb = $derived(viewBox(view, field));
   /** Shows all the cells: the fit, with the panel again. */
   function fitAll() { manual = null; placedByPlayer = false; }
@@ -735,7 +738,8 @@
              player's colour. The outline of each placement's footprint alone, so that it does not look like the
              footprint under the pointer. -->
         {#each ghostPlaces as m, i (i)}
-          <path d={outlinePath(m.footprint.map(s => s.hex))} class="game-turn p{m.player}" />
+          <path d={outlinePath(m.footprint.map(s => s.hex))} class="game-turn p{m.player}"
+                stroke-width={gameTurnWidth} stroke-dasharray="{gameTurnWidth * 25 / 13} {gameTurnWidth * 20 / 13}" />
         {/each}
 
         <!-- The candidates: each placement's candidate outline, the cells of the active one faded in the mover's colour,
@@ -931,7 +935,7 @@
   .last-move-outline { fill: none; stroke: var(--last); stroke-width: 0.28; stroke-linecap: round; pointer-events: none; }
   .target { fill: var(--accent); fill-opacity: 0.35; stroke: var(--accent); stroke-width: 0.3; stroke-opacity: 0.6; pointer-events: none; }
   /* Learning from mistakes: the game's turn, and the last hint's ring, as on Hedge School's board */
-  .game-turn { fill: none; stroke-width: 0.13; stroke-dasharray: 0.25 0.2; opacity: 0.6; pointer-events: none; }
+  .game-turn { fill: none; opacity: 0.6; pointer-events: none; }
   .game-turn.p0 { stroke: var(--blue); }
   .game-turn.p1 { stroke: var(--red); }
   .ring-halo { fill: none; stroke: var(--board-bg); stroke-width: 0.3; pointer-events: none; }

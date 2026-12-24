@@ -10,9 +10,8 @@ import type { Move } from "../game/notation.ts";
 import { moveBefore, type Position } from "./blueprints.ts";
 
 /** A move's kind and its blueprint: the first hint. */
-export const kindOf = (move: Move): MoveKind => ({
-  noun: move.kind === "place" ? `a placement of blueprint ${move.blueprint}` : `an edit that takes a cell from blueprint ${move.from.blueprint}`,
-});
+export const kindOf = (move: Move): MoveKind => move.kind === "place" ? { noun: `a placement of blueprint ${move.blueprint}` }
+  : { noun: `an edit that takes a cell from blueprint ${move.from.blueprint}`, short: `an edit from blueprint ${move.from.blueprint}` };
 
 /** An edit of a hand, with the hand before it. */
 interface Edited { hand: Hand; from: HandHex; to: HandHex; anchors: ReturnType<typeof editHand>["anchors"] }
@@ -45,7 +44,7 @@ const handKey = (hand: Hand) => hand.map(b => Object.keys(b).map(hex => hex + b[
  *  turn, whose frames can differ. Null: the hand of `on` is another one, so the cell has no place in it. */
 export function startOf(move: Move, position: Pick<Position, "player" | "blueprints">, before: Move[],
                         on: Pick<Position, "blueprints">): { place: BoardHex | null; name: string } {
-  if (move.kind === "place") return { place: { hand: null, hex: [move.q, move.r] }, name: `the hex ${move.q},${move.r}` };
+  if (move.kind === "place") return { place: { hand: null, hex: [move.q, move.r] }, name: `${move.q},${move.r}` };
   const { player } = position, { edits, after } = editsFrom(position.blueprints[player], before);
   const shown = handKey(on.blueprints[player]);
   let at = handHexOf(move.from), found = handKey(after) === shown;
@@ -54,7 +53,7 @@ export function startOf(move: Move, position: Pick<Position, "player" | "bluepri
     at = cellBefore(at, e);
     found = handKey(e.hand) === shown;
   }
-  return { place: found ? { hand: { player, ...at }, hex: at.hex } : null, name: `the cell ${at.blueprint}:${hexKey(at.hex)}` };
+  return { place: found ? { hand: { player, ...at }, hex: at.hex } : null, name: `${at.blueprint}:${hexKey(at.hex)}` };
 }
 
 /** The place in `hand` of a hex of the hand after a player's moves from it: where a click on the hand that a line shows
