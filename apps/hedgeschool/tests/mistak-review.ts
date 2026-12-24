@@ -148,11 +148,11 @@ export async function openMistakReview(page: Page, file: ReviewFileInput = MISTA
 }
 
 /** Loads a review file in Mistak's Review tab with the engine settings `engine`, and waits until the page shows the
- *  review in place of its skeleton. The move list's rows come after that, in a task of their own (ReviewView.svelte,
- *  `rowsDrawn`). It does not wait for "Review done": where the engine fails, the panel says the engine's error in that
- *  text's place. With the engine on, a position with a stored result takes it, and the engine searches the others. It
- *  first checks that the preview serves the file's search and network (checkStored). Each page that opens next in
- *  `page` counts what it asks of the engine's workers (expectNoSearch). */
+ *  review in place of its skeleton. The move list's rows can come after that, in a task of their own
+ *  (ReviewView.svelte, `rowsDrawn`). It does not wait for "Review done": where the engine fails, the panel says the
+ *  engine's error in that text's place. With the engine on, a position with a stored result takes it, and the engine
+ *  searches the others. It first checks that the preview serves the file's search and network (checkStored). Each page
+ *  that opens next in `page` counts what it asks of the engine's workers (expectNoSearch). */
 export async function loadMistakReview(page: Page, file: ReviewFileInput, engine: object) {
   await checkStored(page);
   await keepEngineAt(page, engine);
