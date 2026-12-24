@@ -191,8 +191,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
      its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
      engine's failure, and the reliability report must not count a visitor who left early. A page also ends its
-     engine as it goes, and a check that still waits for an answer then sends no report (`reportCheck`). `engineError`
-     reads the page's events (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
+     engine as it goes, and a check that still waits for an answer then sends no report (`reportCheck`, and Practice's
+     `mount` in `packages/practice/src/page.svelte.ts`). `engineError` reads the page's events
+     (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
      - After `pagehide`, the page has gone: the report does not go. Chromium stops the download just after
        `pagehide`.
      - After `beforeunload`, the visitor started to leave: the report waits up to 10 seconds. If `pagehide` comes in

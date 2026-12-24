@@ -10,7 +10,8 @@
 // An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
 // The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts.
 // Practice checks a start brought on its own rules worker: a failure there stops the page with the line for an engine
-// that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). Run:
+// that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). A visitor
+// who leaves Practice for another page of the site ends its engine: that is no failure, and nothing starts after. Run:
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -90,13 +91,85 @@ for (const [what, parts, fail] of [
   });
 }
 
+/** Practice's game in progress, kept in this browser: Blue, the bot, has played, and the player is to move. */
+const IN_PROGRESS = {
+  version: 1, bot: { network: "b10c128-s89066368-d17827487", visits: 1, variety: "low" }, human: 1, name: "", seed: 1,
+  moves: ["D10-G10"], builds: [], started: new Date().toISOString(),
+};
+/** Holds the rules' check of a record in the page: its request to describe the game waits (`waits`) until `answer`
+ *  sends it. A page that the visitor leaves before that never gets an answer. */
+async function holdCheck(page: Page) {
+  type Held = { heldCheck?: () => void };
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+      const send = () => Reflect.apply(post, this, args);
+      if ((args[0] as { request?: { action?: string } })?.request?.action !== "describe_game") return send();
+      (window as Held).heldCheck = send;
+    };
+  });
+  return {
+    waits: () => page.waitForFunction(() => !!(window as Held).heldCheck, null, { timeout: 120_000 }),
+    answer: () => page.evaluate(() => (window as Held).heldCheck!()),
+  };
+}
+/** Leaves Practice for the Review tab by the site's own menu, in the same document: the page ends its engine. */
+async function leaveForReview(page: Page) {
+  await page.getByRole("link", { name: "Review", exact: true }).first().click();
+  await page.waitForURL("**/review");
+}
+
+test("Practice's record brought beside a game in progress: the question's answers wait for the rules' check", async ({ page }) => {
+  await keepBefore(page, PRACTICE_GAME_KEY, IN_PROGRESS);
+  const check = await holdCheck(page);
+  await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
+  await check.waits();
+  const answers = page.getByRole("dialog").getByRole("button");
+  await expect(answers).toHaveText(["Go on with mine", "Play from the record"]);
+  for (const answer of await answers.all()) await expect(answer).toBeDisabled();
+  await check.answer();
+  for (const answer of await answers.all()) await expect(answer).toBeEnabled();
+});
+
+test("Practice left while the rules check a record brought: no side started a game, and no report goes", async ({ page }) => {
+  const check = await holdCheck(page);
+  await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
+  await check.waits();
+  await expect(page.getByRole("button", { name: "Play as Blue" })).toBeDisabled();
+  await leaveForReview(page);
+  await page.goto("/privacy"); // the document goes: its last events come by the beacons, with its page leave
+  await expect.poll(async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length, { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  expect(await reports(page)).toEqual([]);
+});
+
+// Before, the game in progress went on here: its bot ran on a page that was gone, or its start failed with a report.
+for (const [what, files] of [
+  ["its rules load", /\/enclosure-engine\.wasm$/],
+  ["its bot starts", /\/(enclosure-bot[^/]*|enclosure-eval)\.wasm$/],
+] as const) {
+  test(`Practice left with a game in progress while ${what}: no worker stays, and no report goes`, async ({ page }) => {
+    await keepBefore(page, PRACTICE_GAME_KEY, IN_PROGRESS);
+    let load = () => {}, ask = () => {};
+    const loaded = new Promise<void>(r => (load = r)), asked = new Promise<void>(r => (ask = r));
+    await page.route(url => files.test(url.pathname), async route => { ask(); await loaded; await route.continue(); });
+    await page.goto("/practice");
+    await asked;
+    await expect.poll(() => page.workers().length).toBeGreaterThan(0);
+    await leaveForReview(page);
+    const answered = page.waitForResponse(r => files.test(new URL(r.url()).pathname));
+    load();
+    await answered;
+    await expect.poll(() => page.workers().length, { timeout: 30_000 }).toBe(0);
+    expect(await reports(page)).toEqual([]);
+    expect(named(await withBeacons(page, sent), "practice_start")).toEqual([]);
+  });
+}
+
 // The question on the record brought opens with the page, and its answers wait for the engine. An engine that does not
 // start leaves no question over the page's line.
 test("Practice's record brought beside a game in progress, and an engine that fails: the line shows, with no question", async ({ page }) => {
-  await keepBefore(page, PRACTICE_GAME_KEY, {
-    version: 1, bot: { network: "b10c128-s89066368-d17827487", visits: 1, variety: "low" }, human: 1, name: "", seed: 1,
-    moves: ["D10-G10"], builds: [], started: new Date().toISOString(),
-  });
+  await keepBefore(page, PRACTICE_GAME_KEY, IN_PROGRESS);
   await page.route("**/engine/manifest.json", r => r.fulfill({ status: 404, body: "" }));
   await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
   await expect(page.getByText(UNSTARTED_LINK)).toBeVisible({ timeout: 120_000 });

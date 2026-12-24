@@ -138,6 +138,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
+  private left = false; // the visitor left the page for another of the site: nothing starts on it, and nothing reports
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
 
@@ -161,7 +162,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
       });
     });
-    onDestroy(() => { this.game?.end(); this.rules?.terminate(); });
+    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); });
   }
 
   /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules, which check
@@ -183,9 +184,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.phase = found && !bringing ? "game" : "settings";
     try {
       this.manifest = await manifest();
-      const w = new EngineWorker();
+      if (this.left) return;
+      const w = (this.rules = new EngineWorker()); // before its start: a page that goes meanwhile ends it
       await w.init(this.manifest);
-      this.rules = w;
       if (bringing) {
         const problem = await bringing.problem(w);
         if (problem) this.refuse(bringing.what, errorSentence(problem));
@@ -200,6 +201,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       else if (kept) await this.play(kept, "resumed");
       else this.phase = "settings";
     } catch (e) {
+      if (this.left) return; // the page ended its engine as it went, which is no failure (design 17)
       this.failed = true;
       this.replacing = false; // no answer can start a game: the question would cover the line that says so
       this.site.engineError(e, "practice");
@@ -225,6 +227,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     // the error report and Abort. The status line gives the site's own words for it (PracticeLine, "unstarted").
     const bot = await startBot(this.site.game, this.manifest, kept.bot.network, this.site.engine(), kept.seed)
       .catch((e: unknown) => PracticeBot.failed(this.site.game, e));
+    if (this.left) return bot.terminate(); // the page went while its bot started
     try {
       const g = (this.game = this.site.create(kept, this.rules, bot, this.site.kept));
       g.onFail = e => this.site.engineError(e, "practice");
