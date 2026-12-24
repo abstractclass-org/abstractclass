@@ -295,9 +295,11 @@
     const warm = search && model
       ? warmCache(search, model, lineKeyMoves(moves, komi), SWEEP_VISITS).catch(() => {})
       : Promise.resolve();
+    let opens = false; // whether the game opened: else the page shows why
     const g = await session.start(pool => new GameAnalysis(blueprints, pool, moves, kept!.id, null, { komi }), async (g, pool) => {
       // The rules, then the record's capture marks (storedReview.ts, whose steps the label snapshot takes too)
       const problem = await startChecked(g, record, budget);
+      opens = reviewOpens(g, !!problem, engineError, track); // at once: the player can leave before the network loads
       if (problem) { error = problem; return; }
       await warm;
       if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
@@ -305,9 +307,7 @@
       preloaded = true;
       game = g;
     });
-    if (!g) return; // the session ended, or a later start took its place
-    // `error`: the record's capture marks refused the game. The page shows why
-    if (!reviewOpens(g, !!error, engineError, track)) return;
+    if (!g || !opens) return; // no `g`: the session ended, or a later start took its place
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || bar.done; // done from the store: nothing has searched yet
     const why = doneBefore ? null : reviewAgainWhy(markBefore, want);

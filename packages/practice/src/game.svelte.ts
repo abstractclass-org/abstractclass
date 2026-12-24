@@ -10,7 +10,7 @@
 // review. A game that the browser cannot copy has no id, and the page offers no review.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
-import type { EngineWorker } from "@abstractclass/engine/client.ts";
+import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
@@ -134,22 +134,24 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** Starts the game: its start and the moves kept (a game from an earlier visit, or a start brought), then the turn.
    *  A start that fails before prepare() has set the moves kept still sets them, from the rules alone: Abort then keeps
-   *  them in Your games (aborted), and the stored game has them (Hedge School's design 25). `rules`: the sizes of a
-   *  game that has several. A size's empty board is a standard start, which needs no check (startProblem). */
+   *  them in Your games (aborted), and the stored game has them (Hedge School's design 25). A start or moves kept that
+   *  the rules refuse send no report: the fault is in the game kept. `rules`: the sizes of a game that has several. A
+   *  size's empty board is a standard start, which needs no check (startProblem). */
   async start(rules?: PracticeRules) {
-    let refused = false; // the site's check refused the start
+    let problem: string | null = null; // why the site's check refused the start
     try {
       this.noteStored();
-      const { start } = this.kept, problem = isSetUpStart(rules, start) ? await this.startProblem(start) : null;
-      refused = !!problem;
+      const { start } = this.kept;
+      if (isSetUpStart(rules, start)) problem = await this.startProblem(start);
       if (problem) throw refusal(problem); // as the bot refuses it
       await this.prepare();
       this.keptStore.keep(this.kept);
       await this.next();
     } catch (e) {
+      const unread = !this.played.length && this.kept.moves.length > 0; // prepare() did not set the moves kept
       // When the rules fail too, the game has no moves to keep: the report gives the first error.
-      if (!this.played.length && this.kept.moves.length) await this.fromRules().catch(() => {});
-      this.fail(e, !refused);
+      if (unread) await this.fromRules().catch(() => {});
+      this.fail(e, !problem && !(unread && e instanceof EngineError)); // EngineError: the rules' refusal of those moves
     }
   }
 

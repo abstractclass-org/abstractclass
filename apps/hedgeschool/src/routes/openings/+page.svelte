@@ -309,11 +309,9 @@
         const [chosen, { kept: board, unread }] = await Promise.all([opening, read]);
         await g.start();
         if (board) await g.loadBoard(board);
+        reportCheck(g.openFailure, engineError); // the engine's own words go in the report only
         game = g; // the main line's book moves need the tree's notation (notationAt)
         await setMain(g, mainLoad);
-        // After the main line, whose failure sends the one report from the catch below. The engine's own words go in
-        // the report only
-        reportCheck(g.openFailure, engineError);
         // The stored results of the board's lines, read before the board shows, as the Analysis board reads its own
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
@@ -341,7 +339,8 @@
       await session.sweep(g); // none when another network's pool sweeps it (EngineSession.sweep)
     } catch (e) {
       error = engineLine("unstarted", undefined, again);
-      engineError(e, "load");
+      // An engine that failed as the board opened, and then at the main line (setMain), has sent its report
+      if (!(e instanceof EngineFailed && game?.openFailure)) engineError(e, "load");
     }
   });
   onDestroy(() => session.end());

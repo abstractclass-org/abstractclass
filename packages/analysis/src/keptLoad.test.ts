@@ -718,14 +718,14 @@ test("a start that the rules take or refuse, or whose pool the page ended, is no
 /** A pool whose rules take the start, their first question, and fail at each kept line after it, with an error of
  *  `error` for each, in `thrown`. */
 function failingLines(error: () => Error) {
-  const pool = rulesPool(), thrown: Error[] = [];
+  const thrown: Error[] = [];
   let started = false;
-  const rules = { describeGame: (q: unknown) => {
-    if (!started) { started = true; return pool.rules.describeGame(q as never); }
+  const pool = rulesPool({ reached: () => {
+    if (!started) { started = true; return; }
     thrown.push(error());
-    return Promise.reject(thrown.at(-1));
-  } };
-  return { pool: { ...pool, rules } as unknown as EnginePool, thrown };
+    throw thrown.at(-1)!;
+  } });
+  return { pool, thrown };
 }
 test("kept lines that the engine fails to read as a board or a review opens are one failure, the first", async () => {
   await dbPut(STORES.branches, BOARD_ID, BOARD);

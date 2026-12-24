@@ -9,7 +9,7 @@
 //   in Openings when the manifest loads and the engine's module does not (abscls-utjmu). A link's board that a full
 //   store refused says so too, in the panel as well, and the engine's own error goes in a `load` report
 //   (abscls-6w2qz). A board's own start that the engine fails sends that report too, one for one failure
-//   (abscls-f129p);
+//   (abscls-f129p), and so do a review's game and a kept line of a review, a board or Openings (abscls-ae0un);
 // - `link`: a review that a partner kept did not come, because the link names no partner of the site, or the partner's
 //   page says that it cannot send it;
 // - `file`: the partner's page sent a file that the site cannot read;
@@ -34,6 +34,8 @@ import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES } from "./mistak-review.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { answerRequests, failOnce } from "./engine-fault.ts";
+import { holdNetworks } from "./network-hold.ts";
+import { leavePage } from "./review-events.ts";
 import { boardLink, boardOfRecord } from "../src/lib/game/board.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -159,6 +161,15 @@ async function expectOneReport(page: Page, opened: "analysis_open" | "openings_o
   expect(await loadReports(page)).toHaveLength(1);
 }
 
+/** The page's failure went as one `load` report with its event, and no other failure went by the time that the page has
+ *  left for `to`, another page of the site. */
+async function expectOneFailure(page: Page, to: string) {
+  await expectReport(page);
+  await leavePage(page, sent, to);
+  expect(await loadReports(page)).toHaveLength(1);
+  expect(named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind)).toEqual(["load"]);
+}
+
 /** Fails each request of the page to describe a position or a game, as an engine does that works no more. */
 const failDescribes = (page: Page) => answerRequests(page, message => m =>
   (m.request?.action?.startsWith("describe") ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
@@ -262,6 +273,7 @@ for (const site of SITES) {
       expect(await trapped(page)).toBe(true);
       await expect(boardMoves(page)).toHaveCount(0);
       await expectNoHash(page);
+      await expectOneReport(page);
       // The tab's memory holds the board that the store refused, so the link asks before it replaces that one
       await page.goto(at(site.board, baseURL));
       await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
@@ -274,6 +286,21 @@ for (const site of SITES) {
       await page.goto(at(`/analysis#${new URLSearchParams({ record: site.brought })}`, baseURL));
       await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
       await expectOneReport(page);
+    });
+
+    // The page's line says to load it again as soon as the engine fails, so the report does not wait for the network,
+    // which the case holds. It is no refusal by the rules (`rules`).
+    test("a review whose game the engine fails to read sends one `load` report while the network loads",
+         async ({ page, baseURL }) => {
+      await page.goto(at("/review", baseURL));
+      await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(site.file) });
+      await expect(page).toHaveURL(/\/review#game=/, { timeout: 120_000 });
+      await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
+      await holdNetworks(page);
+      await failDescribes(page);
+      await page.reload();
+      await expectLine(page, failed(site, "Load the page"));
+      await expectOneFailure(page, at("/about", baseURL));
     });
 
     // The tab's memory holds a game, so the page mounts again in place of a load (tabPage.svelte.ts, reloadPage).
@@ -426,6 +453,21 @@ for (const site of SITES) {
   });
 }
 
+test("Hedge School: a review whose kept line the engine fails to read opens, and sends one `load` report",
+     async ({ page, context }) => {
+  const line = "D10-F12", file = { ...JSON.parse(enclosure.text), branches: { version: 2, nodes: [[line, 0]] } };
+  await HEDGE_SCHOOL.before(context);
+  await page.goto("/review");
+  await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await expect(page.locator(`[data-path="${line}"]`).first()).toBeAttached({ timeout: 120_000 });
+  await failLineOnce(page, line);
+  await page.reload();
+  await expect(page.getByRole("alert")).toHaveText(failed(HEDGE_SCHOOL, "Load the page"), { timeout: 120_000 });
+  expect(await trapped(page)).toBe(true);
+  await expect(page.locator("main.review:not([aria-busy])")).toBeVisible();
+  await expectOneFailure(page, "/about");
+});
+
 test.describe("Hedge School's Analysis board", () => {
   /** A set-up start that a game reaches, and one that no game reaches (analysis-unreached.spec.ts). */
   const REACHED = "A10-D10,D10-E13* Q10-T10 r2 0/0 1", UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
@@ -536,6 +578,23 @@ test.describe("Hedge School's Openings", () => {
       await expectOneReport(page, "openings_open");
     });
   }
+
+  // The kept line fails, then the book's main line, which the case holds until the report has gone: the page shows the
+  // engine's line before the book loads.
+  test("an engine that fails at a kept line and at the book's main line sends one report, before the book loads",
+       async ({ page }) => {
+    let release!: () => void;
+    const released = new Promise<void>(resolve => (release = resolve));
+    await page.route("**/test-book/**", async route => { await released; await route.continue(); });
+    await keepBoard(page, { version: 2, main: [], nodes: [["D10-G10", 0]] }, undefined, OPENINGS_ID);
+    await answerRequests(page, message => m => (m.request?.action === "describe_game" && m.request.moves?.length
+      ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
+    await page.goto("/openings");
+    await expectReport(page);
+    release();
+    await expectLine(page, unstarted(HEDGE_SCHOOL, "Load the page"));
+    await expectOneFailure(page, "/about");
+  });
 
   test("a line not kept beside a kept line that the engine fails to read: the panel says to open the link again",
        async ({ page }) => {

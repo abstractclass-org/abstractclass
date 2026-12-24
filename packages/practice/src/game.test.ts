@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
-import type { EngineWorker } from "@abstractclass/engine/client.ts";
+import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { PracticeBot, refusal } from "./bot.ts";
 import type { KeptPractice, PracticeRules } from "./practice.ts";
@@ -28,6 +28,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   setAside = "set-aside-id"; // what `aborted` answers
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
+  rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
   constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
     const kepts: (KeptPractice | null)[] = [];
     super(k, rules, bot, { keep: now => { kepts.push(now && structuredClone(now)); } });
@@ -44,6 +45,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
     await this.fromRules();
   }
   protected async fromRules() {
+    if (this.rulesFail) throw this.rulesFail;
     this.positions = Array.from({ length: this.kept.moves.length + 1 }, (_, n) => positionAt(n));
     this.played = this.kept.moves.map((word, n) => ({ player: positionAt(n).player, word }));
   }
@@ -296,6 +298,21 @@ test("a start that the site's check takes and the bot refuses sends the report: 
   await game.start();
   assert.equal(game.stop, "refused");
   assert.deepEqual(reported, [refused]);
+});
+
+test("moves kept that the rules refuse send no report, and a failure of the engine at them sends one", async () => {
+  const refusal = new EngineError({ error: "illegal move", field: "moves" }), trap = new Error("RuntimeError: unreachable");
+  const reports = async (why: Error, moves: string[]) => {
+    const game = gameOf(kept(1, { moves }), fakeBot([])), reported: unknown[] = [];
+    game.rulesFail = why;
+    game.onFail = e => reported.push(e);
+    await game.start();
+    assert.deepEqual([game.status, game.stop, game.played], ["failed", "page", []]);
+    return reported;
+  };
+  assert.deepEqual(await reports(refusal, ["b1", "r1"]), []); // the fault is in the game kept
+  assert.deepEqual(await reports(trap, ["b1", "r1"]), [trap]);
+  assert.deepEqual(await reports(refusal, []), [refusal]); // a new game: nothing kept is at fault
 });
 
 test("a size's empty board is a standard start: the check of a set-up start does not run on it", async () => {

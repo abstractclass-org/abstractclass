@@ -309,8 +309,10 @@
     const model = modelOf(manifest, settings.network)?.sha256, search = moduleOf(manifest)?.search, komi = gameKomi();
     const warm = search && model ? warmCache(search, model, lineKeyMoves(moves, komi), SWEEP_VISITS).catch(() => {})
       : Promise.resolve();
+    let opens = false; // whether the game opened: else the page shows why
     const g = await session.start(pool => new GameAnalysis(enclosure, pool, moves, kept!.id, null, { komi }), async (g, pool) => {
       await g.start();
+      opens = reviewOpens(g, false, engineError, track); // at once: the player can leave before the network loads
       performance.mark("review:rules"); // the start's steps, for measuring it (the browser's performance timeline)
       // The book's values of the game's book positions, which the stages then do not search: they come while the review
       // works, as the book's parts load (design 32, "The review")
@@ -322,8 +324,7 @@
       performance.mark("review:shown");
       game = g;
     });
-    if (!g) return; // the session ended, or a later start took its place
-    if (!reviewOpens(g, false, engineError, track)) return; // the page shows why
+    if (!g || !opens) return; // no `g`: the session ended, or a later start took its place
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || reviewDone; // done from the store: nothing has searched yet
     const why = doneBefore ? null : reviewAgainWhy(markBefore, want);

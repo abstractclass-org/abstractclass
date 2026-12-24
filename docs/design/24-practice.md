@@ -202,8 +202,9 @@ How strong each setting plays against people is not measured yet.
       whose script does not load fails each request that the page sends to it, so the start does not wait for good.
     - **A game that stops later** stops for one of four faults, and the status line gives the site's own words for
       each, with the site's bot: what failed, then what the player can do (`stoppedLine` in the practice package).
-      The error's message goes into the one report only. A new game has a new bot's worker. A page loaded again has
-      new workers, and resumes the game in progress from its moves kept.
+      The error's message goes into the one report only. Kept moves that the rules refuse send none (design 17). A new
+      game has a new bot's worker. A page loaded again has new workers, and resumes the game in progress from its
+      moves kept.
       - The bot refuses a command: "HedgeFund cannot continue this game. Abort the game. Then start a new game."
       - The bot's worker throws as it runs a command, such as a WebAssembly trap: "HedgeFund has an error. Abort the
         game. Then start a new game."

@@ -43,6 +43,11 @@ test("a review whose engine fails at a kept line sends one `load` report, and go
   assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: trapped }), { goes: true, sent: ["report load"] });
 });
 
+test("a review whose record the site refuses, and whose engine failed at a kept line, sends both: they are two faults", () => {
+  assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: trapped }, true),
+                   { goes: false, sent: ["report load", "engine_error rules"] });
+});
+
 test("a review that opens sends nothing, and neither does one whose engine the page ended", () => {
   assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: null }), { goes: true, sent: [] });
   assert.deepEqual(opens({ rulesReady: false, refused: false, openFailure: null }), { goes: false, sent: [] });

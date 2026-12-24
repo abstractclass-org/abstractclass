@@ -164,21 +164,23 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      One failure sends one report. Hedge School's board checks a link's record or position in a rules worker of its own.
      An engine that does not start fails that check and the board's start, and only the start sends the report. An
      engine that starts, and then fails both that check and the board's start, sends the check's report only. The
-     other sites do the same. In Openings the start's report stands for the line brought too. Several kept lines that
-     the engine fails to read in one opening are one failure, and the first one goes in the report. A failure at the
-     start or in the check stands for the kept lines too.
+     other sites do the same. Several kept lines that the engine fails to read in one opening are one failure, and the
+     first one goes in the report. A failure at the start or in the check stands for the kept lines too. In Openings
+     the report of the start or of a kept line stands for the book's main line and the line brought too.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.
    - A review whose game the rules refuse (`rules`) sends only the event: the fault is in the game, not in the site.
      A review whose engine fails as it reads the game sends the `load` report, and no `rules` event (`reviewOpens`,
-     `packages/site/src/checkReport.ts`).
+     `packages/site/src/checkReport.ts`). An engine that fails at a kept line of a game whose record the site refuses
+     is a second fault, and sends its report too. The event and the report do not wait for the network, because the
+     page already says why the game does not open, and the player can leave.
    - Practice's rules engine that does not start sends one `practice` report. No game can start then (design 24,
      item 14).
    - A game that the page cannot make sends one `practice` report, and the settings card says so (design 24,
      item 14).
-   - A practice game reports its first error, from the game itself. A kept start that the rules refuse stops the game
-     with no report and no event.
+   - A practice game reports its first error, from the game itself. A kept start or kept moves that the rules refuse
+     stop the game with no report and no event.
    - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
      its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
      engine's failure, and the reliability report must not count a visitor who left early. `engineError` reads the
