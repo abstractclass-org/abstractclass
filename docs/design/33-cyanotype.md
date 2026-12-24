@@ -346,8 +346,9 @@ list marks a few hexes where the game has dozens, and the page then reads as if 
    pointer in a hand finds no candidate: a candidate's line would show its own hands under the pointer, in other
    frames than the dots'. A click on the board goes to the input too, unless nothing is begun and the hex is a
    candidate's: that click finds the candidate, as before. While a line shows, the board takes no move: its hands
-   are the line's. The board decides this itself, so the review gets the same rule as the lab. The candidates' edits
-   are clicked in the review's table.
+   are the line's. The board decides this itself, so the review gets the same rule as the lab. One line is an
+   exception: the opponent's answer in learning from mistakes ([design 35](35-learning-from-mistakes.md), item 7). The
+   candidates' edits are clicked in the review's table.
 
 **How strategyjam.org does it** (its game page's Blueprints module, saved by the game watch in the engine repository's
 `runs/strategyjam/blueprints/`). The mover always has a chosen blueprint: the first, or the one that the keys 1 to 3,
