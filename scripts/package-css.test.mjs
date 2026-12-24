@@ -154,12 +154,13 @@ test("a package's own max-NAME variant is not another package's breakpoint NAME"
   const root = repository(t, PACKAGES, {
     "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",
     "packages/site/src/site.css": "@custom-variant max-wide (@media (max-width: 500px));",
-    "packages/site/src/Header.svelte":
-      "<nav class=\"max-wide:hidden\">\n<nav class=\"not-max-wide:hidden\">\n<nav class=\"min-wide:hidden\">",
+    "packages/practice/src/practice.css": "@custom-variant min-wide (@media (min-width: 500px));",
+    "packages/site/src/Header.svelte": "<nav class=\"max-wide:hidden\">\n<nav class=\"not-max-wide:hidden\">\n" +
+      "<nav class=\"min-wide:hidden\">\n<nav class=\"wide:hidden\">", // min-wide: is a variant that site does not reach
     "packages/site/src/header.css": ".menu { @variant max-wide { display: none; } }",
   });
   assert.deepEqual(check(root).refused.map(({ line, text, name }) => [line, text, name]),
-                   [[3, "min-wide:hidden", "the breakpoint wide"]]);
+                   [[3, "min-wide:hidden", "the variant min-wide:"], [4, "wide:hidden", "the breakpoint wide"]]);
 });
 
 test("not- before a variant or a breakpoint takes its name", t => {

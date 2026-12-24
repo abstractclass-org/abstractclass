@@ -179,8 +179,9 @@ function tokenAt(text, index) {
 
 const patterns = new Map();
 /** Each place in `text` (one file's, comments blanked) where it takes one of `keys`: the key, the text as the file
- *  writes it (with its variants), the line and, for a variant or a breakpoint, the whole variant (max-NAME). In code (`css` false), a class, a variant, a colour or a font counts
- *  only where the code writes a class (classPlaces); a property counts anywhere. */
+ *  writes it (with its variants), the line and, for a variant or a breakpoint, the whole variant (max-NAME). In code
+ *  (`css` false), a class, a variant, a colour or a font counts only where the code writes a class (classPlaces); a
+ *  property counts anywhere. */
 function uses(text, keys, css = false) {
   const places = css ? null : classPlaces(text);
   return keys.flatMap(key => {
@@ -311,9 +312,9 @@ export function check(root) {
   const keys = [...definers.keys()].filter(key => !tailwind(key));
   const appKeys = [...appDefiners.keys()].filter(key => !definers.has(key) && !tailwind(key));
   const allKeys = [...keys, ...appKeys];
-  /** Whether a package's own `@custom-variant` has the whole name that `use` takes for another name's: max-NAME is a
-   *  breakpoint's variant only where no package defines it. */
-  const ownVariant = ({ key, variant }) => variant !== null && [variant, variant.replace(/^not-/, "")]
+  /** Whether the whole variant that `use` writes is a `@custom-variant` of some package, and not the name of its key:
+   *  max-NAME is a breakpoint's variant only where no package defines it. The variant's own key checks such a use. */
+  const isOtherVariant = ({ key, variant }) => variant !== null && [variant, variant.replace(/^not-/, "")]
     .some(name => key !== `variant:${name}` && definers.has(`variant:${name}`));
 
   const refused = [], taken = new Map();
@@ -325,7 +326,7 @@ export function check(root) {
       files++;
       const file = rel(path), css = file.endsWith(".css"), text = withoutComments(readFileSync(path, "utf8"), css);
       for (const use of uses(text, allKeys, css)) {
-        if (ownVariant(use)) continue;
+        if (isOtherVariant(use)) continue;
         const where = definers.get(use.key);
         if (!where) { // a name that only the apps define
           if (!taken.has(use.key)) taken.set(use.key, []);
