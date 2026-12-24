@@ -16,15 +16,33 @@ const KEPT = {
   "replay-results.ts": "its worker answers each search from a table, in the place of the engine",
 };
 
-/** The ways to put something in the place of Worker: an assignment to it, on any object, of anything but a new Proxy,
- *  and Object's and Reflect's functions that set a property by its name. */
-const REPLACES = [
-  /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\])\s*=(?![=>])(?!\s*new\s+Proxy\b)/,
-  /\b(?:defineProperty|Reflect\s*\.\s*set)\s*\([^;]*?,\s*["'`]Worker["'`]/,
-  /\bObject\s*\.\s*(?:assign|defineProperties)\s*\([^;]*?[{,]\s*(?:Worker|["'`]Worker["'`])\s*[:,}(]/,
-];
-/** Whether the source `text` puts something in the place of Worker that is not a new Proxy. A comment does not count. */
-const replacesWorker = text => REPLACES.some(form => form.test(withoutComments(text)));
+/** An assignment to Worker, on any object, of anything but a new Proxy. */
+const ASSIGNS = /(?:\.\s*Worker|\[\s*["'`]Worker["'`]\s*\])\s*=(?![=>])(?!\s*new\s+Proxy\b)/;
+/** The start of a call of Object's and Reflect's functions that set a property by its name. */
+const SETTER = /\b(?:Object|Reflect)\s*\.\s*(?:assign|defineProperty|defineProperties|set)\s*\(/g;
+/** Worker as a property's name in the call's arguments: a string, or a key of an object. */
+const NAMES_WORKER = /,\s*["'`]Worker["'`]|[{,]\s*(?:Worker|["'`]Worker["'`])\s*[:,}(]/;
+
+/** The text of a call's arguments, from `start` to the parenthesis that closes the call. A parenthesis in a string
+ *  counts too. */
+function argumentsAt(code, start) {
+  let depth = 1, end = start;
+  for (; end < code.length && depth > 0; end++) depth += code[end] === "(" ? 1 : code[end] === ")" ? -1 : 0;
+  return code.slice(start, end);
+}
+
+/** Whether the source `text` puts anything but a new Proxy in the place of Worker. A comment does not count. */
+function replacesWorker(text) {
+  const code = withoutComments(text);
+  return ASSIGNS.test(code)
+    || [...code.matchAll(SETTER)].some(m => NAMES_WORKER.test(argumentsAt(code, m.index + m[0].length)));
+}
+
+/** What a failure tells the test's author to write. */
+const RULE = "a browser test puts no class in the place of Worker, and this check takes only a Proxy that stands in "
+  + "the assignment itself. Write window.Worker = new Proxy(Worker, { ... }), as countEngineWork does "
+  + "(tests/engine-work.ts), or wrap the worker's requests with answerRequests (tests/engine-fault.ts). A file that "
+  + "must keep its class goes into KEPT (scripts/worker-class.test.mjs), with its reason";
 
 test("a class in the place of Worker is found, and a Proxy, a prototype's method and a comment are not", () => {
   for (const text of ["window.Worker = class extends Base {", "globalThis.Worker = class extends Worker {",
@@ -35,17 +53,22 @@ test("a class in the place of Worker is found, and a Proxy, a prototype's method
                       "Object.assign(window, { Worker: Counted });", "Object.assign(globalThis, { Worker });",
                       'Object.defineProperty(window, "Worker", { value: Counted });',
                       "Object.defineProperties(self, { Worker: { value: Counted } });",
-                      'Reflect.set(window, "Worker", Counted);'])
+                      'Reflect.set(window, "Worker", Counted);',
+                      "const Counted = new Proxy(Worker, {});\nwindow.Worker = Counted;", // RULE says what to write
+                      "Object.assign(window, {\n  fetch: () => { calls++; return answer(); },\n  Worker: Counted\n});"])
     assert.ok(replacesWorker(text), text);
   for (const text of ["window.Worker = new Proxy(Worker, {", "Worker.prototype.postMessage = function () {",
                       "(window as any).Worker = new Proxy(Worker, {", "if (window.Worker === Real) return;",
                       'Object.defineProperty(Worker.prototype, "onmessage", { ...d });',
+                      "Object.assign(window, { calls: 0 });\nconst made = { Worker: 1 };",
                       "// window.Worker = class extends Base {", "/* window.Worker = class { */"])
     assert.ok(!replacesWorker(text), text);
 });
 
 test("no browser test puts a subclass in the place of Worker, but the files that keep one by their reason", () => {
   const files = readdirSync(TESTS, { recursive: true, encoding: "utf8" }).filter(f => /\.[cm]?[jt]sx?$/.test(f));
-  const found = files.filter(f => replacesWorker(readFileSync(join(TESTS, f), "utf8"))).sort();
-  assert.deepEqual(found, Object.keys(KEPT).sort());
+  const found = files.filter(f => replacesWorker(readFileSync(join(TESTS, f), "utf8")));
+  const others = found.filter(f => !(f in KEPT));
+  assert.deepEqual(others, [], `${others.join(", ")}: ${RULE}`);
+  assert.deepEqual(Object.keys(KEPT).filter(f => !found.includes(f)), [], "a file in KEPT keeps no class: take it out");
 });
