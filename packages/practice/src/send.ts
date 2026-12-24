@@ -40,7 +40,8 @@ export function practiceSender<Side extends string = BlueRed>(site: SendingSite<
     const brought = kept.brought ?? 0;
     if (kept.moves.length <= brought) return null;
     return {
-      version: 1, id: (outcome !== "set_aside" && kept.id) || crypto.randomUUID(), browser, ended: storedDay(new Date()), site: site.version,
+      version: 1, id: (outcome === "set_aside" ? null : kept.id) ?? crypto.randomUUID(),
+      browser, ended: storedDay(new Date()), site: site.version,
       bot: { ...kept.bot, form: kept.form ?? null, builds: kept.builds }, ...(kept.komi ? { komi: kept.komi } : {}),
       side: sides[kept.human],
       outcome, result, record, brought, takebacks: kept.undone ?? [],

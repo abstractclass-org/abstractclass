@@ -287,7 +287,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside, ended = this.endSent?.kept;
     if (!kept?.moves.length || !aside) return true;
     // The last game, whose end is still on its way into Your games (PracticeGame's finish). Another tab that had the
-    // same game can have played it on since: it is then set aside as any other.
+    // same game can have played it on since, or taken a move back: it is then set aside as any other.
     if (ended && isCopyOf(kept, ended)) return true;
     if (!rules) return false;
     this.settingAside = true;

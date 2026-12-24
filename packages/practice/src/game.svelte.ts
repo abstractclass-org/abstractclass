@@ -14,7 +14,8 @@ import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts"
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gtpColor, isCopyOf, isSetUpStart, takebackCount, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
+import { gtpColor, isCopyOf, isSetUpStart, takebackCount, type KeptPractice, type KeptStore,
+         type PracticeRules } from "./practice.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */

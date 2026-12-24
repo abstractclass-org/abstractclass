@@ -204,8 +204,8 @@ export interface KeptStore<K extends KeptPractice = KeptPractice> { load(): K | 
 
 /** Whether `copy`, the game in progress that the browser holds, is `game` at its moves now or at earlier ones. The
  *  browser can refuse a write (a full store): its copy then stays at the moves before it, and after a takeback it has
- *  the moves taken back. Another tab with the same game can have played it on, or taken a move back: its copy then has
- *  what `game` never had. The time that a game started tells it: a game has no id until its bot is ready. */
+ *  the moves taken back. A copy with a move or a takeback more than `game` had is another tab's, which went on with the
+ *  same game. The time that a game started identifies it: it has no id until its bot is ready. */
 export function isCopyOf(copy: KeptPractice, game: KeptPractice): boolean {
   const takebacks = game.undone ?? [], had = copy.undone?.length ?? 0;
   if (copy.started !== game.started || had > takebacks.length) return false;
