@@ -348,6 +348,30 @@ test("the changes that wait for one question are made in their order, once the b
   assert.deepEqual(keysOf(board().nodes), ["a", "a b", "a c", "e", "x"]);
 });
 
+test("a change made while the board that replaces the kept one is written stays, also when the browser refuses that board", async () => {
+  const other: KeptBoard = { version: 2, main: ["k"], nodes: [["k", -1]], komi: 2 };
+  for (const kept of [true, false]) {
+    await A.clear();
+    branches.set(BOARD_ID, BOARD);
+    const yes = question(true), a = await A.board(yes);
+    branches.set(BOARD_ID, other);
+    db.hold();
+    const first = a.playLine(["e"]);
+    await turns();
+    db.release(); // the change's own write finds the other board, and the player says that this one replaces it
+    db.hold();
+    await turns();
+    const second = a.playLine(["f"]); // while the whole board is written
+    await turns();
+    db.release(kept);
+    await Promise.all([first, second]);
+    const whole = ["a", "a b", "a c", "e", "f", "x"];
+    assert.deepEqual([yes.said, keysOf((await A.seen(BOARD_ID))!.nodes)], [["ask"], whole], `kept: ${kept}`);
+    await a.playLine(["g"]);
+    assert.deepEqual([yes.said, keysOf(board().nodes), board().komi], [["ask"], [...whole, "g"].sort(), undefined]);
+  }
+});
+
 test("one tab opens a new board of the same start: a move in the other tab joins it, and the old board does not come back", async () => {
   const a = await A.board();
   branches.set(BOARD_ID, { version: 2, main: ["k"], nodes: [["k", -1]] });
@@ -386,6 +410,22 @@ test("a board whose engine failed: the store's main line stays, and a new move p
   await a.promote(["x", "n"]);
   await a.setMain(["x"]); // the screen's alone
   assert.deepEqual([board().main, after(board().nodes, "x"), after(board().nodes, "")], [["a", "b"], ["n", "m"], ["a", "x"]]);
+});
+
+test("a board whose engine failed: its link and its file have the variations in the store's order", async () => {
+  branches.set(BOARD_ID, { ...BOARD, nodes: [...BOARD.nodes, ["x k", 0]] });
+  const a = await A.board({}, { traps: ["a b"] });
+  const orders = () => [after(a.keptBoard().nodes, "x"), after(board().nodes, "x")];
+  await a.playLine(["x", "m"]);
+  await a.playLine(["x", "n"]);
+  assert.deepEqual(orders(), [["k", "m", "n"], ["k", "m", "n"]]);
+  await a.promote(["x", "n"]);
+  assert.deepEqual(orders(), [["n", "k", "m"], ["n", "k", "m"]]);
+  await a.promote(["x", "m"]);
+  assert.deepEqual(orders(), [["m", "n", "k"], ["m", "n", "k"]]);
+  await a.deleteFrom(["x", "m"]);
+  await a.playLine(["x", "m"]); // played again: its promotion went with the deletion
+  assert.deepEqual(orders(), [["n", "k", "m"], ["n", "k", "m"]]);
 });
 
 test("a tab that did not read the tree at its start, and another tab: each tab's changes stay", async () => {

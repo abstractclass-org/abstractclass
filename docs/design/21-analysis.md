@@ -135,6 +135,11 @@ engine does by itself.
      back. A new board of another start or komi has no place for the move, also when it has no moves yet. The other
      tab's page then asks "Replace your analysis?", as below. A network chosen for the board in one tab stays through a
      move in the other.
+   - **A move at the end of the main line is a choice of the main line,** also in a tab that does not show the other
+     tab's changes. When one tab makes another line the main line, and the player then plays at the end of the main line
+     that the other tab still shows, that line with its new move is the main line again. It is the player's later choice
+     ([design 07](07-lines-and-variations.md), item 7), and it is the main line on the screen where they play. The line
+     that the first tab chose stays as a variation.
    - **A deletion, a promotion, "Make main line" and "Evaluate quality" of a kept move** show on the screen in that
      visit, and the store does not get them. The board on the screen is not the whole tree, so a deletion there could
      take moves away that the player does not see. The panel's line tells the player to load the page again, and the
@@ -159,6 +164,7 @@ engine does by itself.
      page again to see them." The lines that the page adds from the book do not bring it, because the book gives them
      again at each visit.
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
+     A new move that the player promoted comes before the kept ones there, as in the browser's store.
      The link counts its place on the main line on the screen, so it can open at another move of the kept main line.
    - The same rule holds for a link's board as it opens, for the Openings page's board, and for a game's variations in
      its review ([design 07](07-lines-and-variations.md), item 7), on the three sites.

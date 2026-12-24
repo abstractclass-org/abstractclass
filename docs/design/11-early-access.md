@@ -186,15 +186,18 @@ one item for each turn, separated by spaces.
 
 ### One tab for each game's review
 
-- **The problem:** a review keeps the game's variations in memory, reads them once when it opens, and stores them whole
-  after each change. Two tabs on one game would store over each other's variations: a variation added in one tab would
-  be lost after a change in the other, and a deleted variation could come back. Both tabs would also run the engine on
-  the same positions, each with its own workers.
+- **The problem:** a review searches every position of its game. Two tabs on one game would each run the engine, with
+  their own workers, on the same positions in the same order. A search first looks for its result in the browser's
+  store, but the other tab would still be at work on that position. So the machine would do most of the work twice.
+- **The variations need no lock.** Two tabs keep each other's changes ([design 07](07-lines-and-variations.md), item 7).
+  But a tab reads the variations once, when it opens, so two open reviews of one game could show different ones. With
+  the lock, one tab shows the review, and a tab that takes it over loads the page and so has every change.
 - **A tab holds the game's lock** (the Web Locks API, `navigator.locks`) while its review runs. Another tab for the same
   game starts no engine. It says "This game is open in another tab", with a **Review here** button. The button takes
   the lock (`steal`) and loads the page again. The tab that held the lock stops its engine at once, and says that the
   game is now open in another tab, with the same button. The browser frees the lock when its tab closes. Reviews of
-  different games in two tabs run as before: they share only the machine.
+  different games in two tabs run as before: they share only the machine. The Analysis board takes no lock, because it
+  searches only the position on the screen and the moves evaluated.
 - **A game deleted while its review is open** (in the Review tab, in another tab): the review stores no more variations
   for it, so a later import of the same game does not bring them back.
 
