@@ -264,8 +264,9 @@ test("the best turn's moves in the other order are the best turn, also where the
 for (const [width, height, colorScheme] of [[360, 640, "light"], [800, 900, "dark"], [1260, 900, "light"], [1376, 952, "dark"]] as const) {
   test(`at ${width} pixels in the ${colorScheme} theme, Cyanotype's card has one height in all its states`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    // The longest hint in words: the first move of the game's turn is right (made up), and an edit goes on
-    const edit = "1:1,1>2:0,4";
+    // The longest hint in words: the first move of the game's turn is right (made up), and an edit goes on. It is not
+    // BAD_TRY's edit: that try would be the best turn in the other order
+    const edit = "1:1,1>2:1,3";
     await open(page, learnFile("stored", { tries: TRIES, first: { [EDIT_START]: [GAME_TURN[0], edit], [EDIT_START + 1]: [edit] } }), { width, height });
     const heights: Record<string, number> = {};
     async function measure(step: string, shown = "") {

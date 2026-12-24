@@ -1193,7 +1193,7 @@ test("layout of learning from mistakes", async ({ page }) => {
 test("layout of learning from mistakes on Cyanotype", async ({ page }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
-  const edit = "1:1,1>2:0,4"; // made up: the game's first move is right, and an edit goes on
+  const edit = "1:1,1>2:1,3"; // made up: the game's first move is right, and an edit goes on, which is not BAD_TRY's
   await page.setViewportSize({ width: 1376, height: 952 });
   await declineGames(page.context());
   await loadStoredFile(page, cyanotypeLearn.learnFile("stored", { tries: cyanotypeLearn.TRIES,
