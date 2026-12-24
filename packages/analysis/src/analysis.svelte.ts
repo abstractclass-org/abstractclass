@@ -152,10 +152,12 @@ export class GameAnalysis<G extends GameTypes> {
   // read the game (its worker did not start, or it threw): `error` is the code's message, and the pages show their
   // own line (engineLine).
   refused = $state(false);
-  /** The engine's failure as it read the game (start), which the board's page sends in the error report (Hedge School's
-   *  design 17). Its cause is the engine's own error. Null where the rules took or refused the game, and where the page
-   *  ended the engine (Stopped), which is no failure of it. A later failure at a kept line changes `error`, not this. */
-  startFailure: EngineFailed | null = null;
+  /** The engine's first failure as the game or the board opened: as it read the game (start), or a kept line
+   *  (addNodes). The page sends it in one error report (Hedge School's design 17), so that several failed lines are one
+   *  failure. Its cause is the engine's own error. Null where the rules took or refused all of it, and where the page
+   *  ended the engine (Stopped), which is no failure of it. A line that the engine fails to read later changes nothing
+   *  here. */
+  openFailure: EngineFailed | null = null;
   // The engine's failures that still hold, with their errors, the latest last: the panel shows it (engineError).
   // - A search's failure, by its position's path key. Only the moves that wait for the position say so (judgeFailed).
   //   It clears when a new search of the position runs, or when a result of the position comes: from any search of it
@@ -474,7 +476,7 @@ export class GameAnalysis<G extends GameTypes> {
     } catch (e) {
       this.error = errorText(e);
       this.refused = e instanceof EngineError;
-      if (!this.refused && !(e instanceof Stopped)) this.startFailure = new EngineFailed("error", e);
+      if (!this.refused && !(e instanceof Stopped)) this.openFailure = new EngineFailed("error", e);
       return;
     }
     if (!this.board) await this.addNodes(branchNodes(kept)); // the board's come from its page (loadBoard)
@@ -1191,11 +1193,11 @@ export class GameAnalysis<G extends GameTypes> {
   /** Adds kept nodes to the tree: the game's from an earlier visit, or the board's, whose main line is `main`. A node
    *  that the rules refuse is dropped, and so is one whose name the site's own code cannot read. A failure of the
    *  engine refuses nothing (addLine, EngineFailed): the lines that it can read still load, the panel shows the failure
-   *  (error), the kept tree stays as it was (heldTree), and the nodes that it did not read are noted (unreadLines). The load
-   *  itself writes nothing: a refused node drops from the store at the next change. No page shows the tree before its load
-   *  ends, so no player changes it meanwhile: on Review again they change the old board's, whose changes come then
-   *  (takeFrom). A change in that time would lose no variation all the same: its write carries the change alone, and a
-   *  node deleted then stays deleted, with the lines through it. */
+   *  (error), the page reports the first one (openFailure), the kept tree stays as it was (heldTree), and the nodes that
+   *  it did not read are noted (unreadLines). The load itself writes nothing: a refused node drops from the store at the
+   *  next change. No page shows the tree before its load ends, so no player changes it meanwhile: on Review again they
+   *  change the old board's, whose changes come then (takeFrom). A change in that time would lose no variation all the
+   *  same: its write carries the change alone, and a node deleted then stays deleted, with the lines through it. */
   private async addNodes(kept: KeptNode[], main: string[] = []) {
     const nodes = wholeLines(kept, this.mainNames), keys = nodes.map(n => n[0]);
     const parents = new Set(keys.map(parentKey)), since = this.deletions.length;
@@ -1223,6 +1225,7 @@ export class GameAnalysis<G extends GameTypes> {
           if (k === leaf || !(await taken(k))) { refused.push(k); break; }
       } catch (e) {
         this.error = errorText(e);
+        if (e instanceof EngineFailed && !(e.cause instanceof Stopped)) this.openFailure ??= e;
         if (held.failed) continue;
         const now = this.treeNodes(); // with the changes that the player made before the failure
         held.nodes = held.nodes.map(n => (now[n[0]] ? keptNode(n[0], now[n[0]].order, now[n[0]].judged) : n));

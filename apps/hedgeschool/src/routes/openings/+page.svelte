@@ -308,10 +308,12 @@
       }, async (g, pool) => {
         const [chosen, { kept: board, unread }] = await Promise.all([opening, read]);
         await g.start();
-        reportCheck(g.startFailure, engineError); // the engine's own words go in the report only
         if (board) await g.loadBoard(board);
         game = g; // the main line's book moves need the tree's notation (notationAt)
         await setMain(g, mainLoad);
+        // After the main line, whose failure sends the one report from the catch below. The engine's own words go in
+        // the report only
+        reportCheck(g.openFailure, engineError);
         // The stored results of the board's lines, read before the board shows, as the Analysis board reads its own
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
@@ -323,7 +325,7 @@
           } catch (e) {
             notice = cannotOpen(inSiteWords(e, undefined, again));
             failed = e instanceof EngineFailed;
-            if (!g.startFailure) reportCheck(e, engineError); // else the start's failure has sent the report
+            if (!g.openFailure) reportCheck(e, engineError); // else the opening's failure has sent the report
             if (!failed) again = "page"; // the link would be refused again
           }
         }

@@ -27,7 +27,7 @@ import { moveText } from "../game/notation.ts";
 import { enginePosition } from "../game/position.ts";
 import { parseRecord } from "../game/record.ts";
 import { keepGame } from "../game/store.ts";
-import { rulesBy, startProblem } from "../review/recordCheck.ts";
+import { answeredStartProblem, rulesBy } from "../review/recordCheck.ts";
 import { ENGINE_NAME } from "../site.ts";
 import { botCommands, endResult, practiceRecord, type KeptPractice } from "./stampduty.ts";
 import { sendPractice, storedGame, type StoredPractice } from "./send.ts";
@@ -71,8 +71,8 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
   }
 
   /** The set-up start's check by the engine's rules, in the words of the card's notice (recordCheck.ts). The bot
-   *  refuses such a start too, with the position check's first reason. */
-  protected startProblem(start: string) { return startProblem(rulesBy(this.rulesWorker), start, "its start"); }
+   *  refuses such a start too, with the position check's first reason. An engine that fails in the check throws. */
+  protected startProblem(start: string) { return answeredStartProblem(rulesBy(this.rulesWorker), start, "its start"); }
 
   /** Gives the bot the game's settings and its komi, sets its game to the game's start and the moves kept (a start
    *  brought, a game from an earlier visit), and notes a new build. */

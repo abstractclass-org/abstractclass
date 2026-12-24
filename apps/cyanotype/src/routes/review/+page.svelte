@@ -49,6 +49,7 @@
   import { changeOwn, loadEngine, networkName, offersNetwork, ownSettings, reviewChoice, reviewVisits, saveEngine,
            withOwn, type EngineSettings, type OwnSettings } from "#lib/analysis/engineSettings.ts";
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
+  import { reportCheck, reviewOpens } from "@abstractclass/site/checkReport.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { trackExport } from "#lib/game/sources.ts";
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
@@ -305,8 +306,8 @@
       game = g;
     });
     if (!g) return; // the session ended, or a later start took its place
-    // The rules, or the record's capture marks, refused the game: the page shows why
-    if (error || !g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; }
+    // `error`: the record's capture marks refused the game. The page shows why
+    if (!reviewOpens(g, !!error, engineError, track)) return;
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || bar.done; // done from the store: nothing has searched yet
     const why = doneBefore ? null : reviewAgainWhy(markBefore, want);
@@ -336,6 +337,7 @@
       session.network = network;
       preloaded = true;
       game = snapshotGame = g;
+      reportCheck(g.openFailure, engineError); // at a kept line
       track("review_open", { ...reviewParams(), done_before: true });
       trackOnce(`${kept!.id} snapshot opened`, "feature", { feature_name: "snapshot opened" });
       return true;

@@ -7,7 +7,8 @@ import "@abstractclass/analysis/testing/svelteModules.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
-import { PracticeBot } from "./bot.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+import { PracticeBot, refusal } from "./bot.ts";
 import type { KeptPractice, PracticeRules } from "./practice.ts";
 
 const { PracticeGame, keptOrTold } = await import("./game.svelte.ts");
@@ -26,6 +27,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   ended = 0; // the calls of `ended`, the site's part of a game's end
   setAside = "set-aside-id"; // what `aborted` answers
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
+  checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
     const kepts: (KeptPractice | null)[] = [];
     super(k, rules, bot, { keep: now => { kepts.push(now && structuredClone(now)); } });
@@ -33,7 +35,10 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   }
   get mover(): Player | null { return this.position?.player ?? null; }
   protected get over(): boolean { return !!this.position?.over; }
-  protected async startProblem() { return this.problem; }
+  protected async startProblem() {
+    if (this.checkFails) throw this.checkFails;
+    return this.problem;
+  }
   protected async prepare() {
     await this.bot.command("words-new-game"); // the bot's part first, as each site's setUpBot
     await this.fromRules();
@@ -256,7 +261,7 @@ test("a game kept with moves, whose bot started in no form, keeps its moves from
   assert.deepEqual(game.kepts, []); // the game in progress stays as the browser keeps it, for a new load of the page
 });
 
-test("a start that the site's check refuses stops the game before the bot gets it, as the bot's refusal", async () => {
+test("a start that the site's check refuses stops the game before the bot gets it, as the bot's refusal, with no report", async () => {
   const bot = fakeBot(["b1"]), game = gameOf(kept(1, { start: "a set-up start", moves: ["b1", "r1"] }), bot);
   game.problem = "no game can reach its start.";
   const reported: unknown[] = [];
@@ -264,11 +269,33 @@ test("a start that the site's check refuses stops the game before the bot gets i
   await game.start();
   assert.equal(game.status, "failed");
   assert.equal(game.stop, "refused"); // the site's words for a start that the bot refuses (practice.ts, stoppedLine)
-  assert.equal(game.error, "no game can reach its start."); // the check's words, for the error report
-  assert.equal(reported.length, 1);
+  assert.equal(game.error, "no game can reach its start.");
+  assert.deepEqual(reported, []); // the fault is in the game kept, not in the engine or the site
   assert.deepEqual(bot.lines, []); // the bot got nothing
   assert.deepEqual(game.played.map(m => m.word), ["b1", "r1"]); // from the rules alone: Abort keeps them
   assert.equal(await game.abort(), "set-aside-id");
+});
+
+test("an engine that fails in the check of a kept start stops the game with one report, and keeps the moves", async () => {
+  const bot = fakeBot(["b1"]), game = gameOf(kept(1, { start: "a set-up start", moves: ["b1", "r1"] }), bot);
+  const failed = (game.checkFails = new EngineFailed("error", new Error("RuntimeError: unreachable")));
+  const reported: unknown[] = [];
+  game.onFail = e => reported.push(e);
+  await game.start();
+  assert.deepEqual([game.status, game.stop], ["failed", "page"]); // the page's rules engine failed (PracticeStop)
+  assert.deepEqual(reported, [failed]);
+  assert.deepEqual(bot.lines, []);
+  assert.deepEqual(game.played.map(m => m.word), ["b1", "r1"]);
+});
+
+test("a start that the site's check takes and the bot refuses sends the report: the bot is at fault", async () => {
+  const bot = fakeBot([]), refused = refusal("the bot refuses it"), reported: unknown[] = [];
+  bot.command = async () => { throw refused; };
+  const game = gameOf(kept(1, { start: "a set-up start" }), bot);
+  game.onFail = e => reported.push(e);
+  await game.start();
+  assert.equal(game.stop, "refused");
+  assert.deepEqual(reported, [refused]);
 });
 
 test("a size's empty board is a standard start: the check of a set-up start does not run on it", async () => {

@@ -71,13 +71,9 @@ const positionProblem = (d: DescribeReply, what?: Unreached): string | null =>
   what ? unreached(d.check, what) : checkProblem(d.check, "No game can reach this position");
 
 /** What is wrong with a game's set-up start by the engine's rules, or null: the engine reads it, and a game can reach
- *  it (protocol 0.5's check, with the engine's reasons). A start that the engine cannot read gets its refusal. `rules`:
- *  a rules worker that has started, as Practice's (practice/game.svelte.ts checks a kept game's start with it). */
-export const startProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
-  shared.startProblem(() => describeStart(rules, start), errorText, "its start");
-
-/** startProblem by the engine's own answer only: any other failure of the engine throws (@abstractclass/engine's
- *  startCheck.ts, answeredStartProblem). */
+ *  it (protocol 0.5's check, with the engine's reasons). A start that the engine cannot read gets its refusal. Any
+ *  other failure of the engine throws (@abstractclass/engine's startCheck.ts, answeredStartProblem). `rules`: a rules
+ *  worker that has started, as Practice's (practice/game.svelte.ts checks a kept game's start with it). */
 export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, start: string): Promise<string | null> =>
   shared.answeredStartProblem(() => describeStart(rules, start), errorText, "its start");
 

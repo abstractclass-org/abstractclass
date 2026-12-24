@@ -10,7 +10,7 @@ import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import type { EdgeRules } from "#lib/board/edgeInput.svelte.ts";
-import { startProblem } from "#lib/game/check.ts";
+import { answeredStartProblem } from "#lib/game/check.ts";
 import { parseRecord } from "#lib/game/record.ts";
 import { keepGame } from "#lib/game/store.ts";
 import type { Move, Player, Position } from "#lib/review/enclosure.ts";
@@ -35,8 +35,8 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
     return withKomi(boardPosition(fields), this.kept.komi ?? 0);
   }
 
-  /** The set-up start's check by the engine's rules (game/check.ts). */
-  protected startProblem(start: string) { return startProblem(this.rulesWorker, start); }
+  /** The set-up start's check by the engine's rules (game/check.ts). An engine that fails in it throws. */
+  protected startProblem(start: string) { return answeredStartProblem(this.rulesWorker, start); }
 
   /** Gives the bot the game's settings, its komi and its start (a set-up start, interface 0.1.1), plays the game's
    *  moves into it (a game kept from an earlier visit, or a record brought), and notes a new build. */

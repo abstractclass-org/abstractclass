@@ -90,8 +90,8 @@ test("a record refused while a game is in progress keeps its notice beside the g
 const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
 
 // The page checks a record brought, not a game kept in this browser: the game checks its own start with the rules
-// before the bot gets it (game/check.ts, startProblem). The status line gives the bot's refusal in the site's words, and
-// the check's words go into the report only. The bot gets no command, so it plays no move.
+// before the bot gets it (game/check.ts, answeredStartProblem). The status line gives the bot's refusal in the site's
+// words. The bot gets no command, so it plays no move.
 test("a kept game from a start that no game reaches stops before the bot gets it", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));

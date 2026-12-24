@@ -691,8 +691,9 @@ test("a kept board that the browser did not read is missing on the new board, un
   assert.equal(missing(replaced), null);
 });
 
-// The pages send the failure of a board's own start in one error report (Hedge School's design 17). A trap of the module
-// comes as a plain error, and a pool that the page ended rejects with Stopped.
+// The pages send the engine's first failure as a game or a board opens in one error report (Hedge School's design 17):
+// at the start, or at a kept line. A trap of the module comes as a plain error, and a pool that the page ended rejects
+// with Stopped.
 const startOf = async (pool: EnginePool) => {
   const game = new GameAnalysis(words, pool, [], BOARD_ID);
   await game.start();
@@ -703,13 +704,52 @@ test("a start that the engine fails keeps the engine's own error, also after a k
   const rules = { describeGame: ({ moves }: { moves: string[] }) => Promise.reject(moves.length ? new Error("later") : trap) };
   const game = await startOf({ ...rulesPool(), rules } as unknown as EnginePool);
   await game.loadBoard(BOARD);
-  assert.deepEqual([game.rulesReady, game.refused, game.startFailure instanceof EngineFailed], [false, false, true]);
-  assert.equal(game.startFailure!.cause, trap);
+  assert.deepEqual([game.rulesReady, game.refused, game.openFailure instanceof EngineFailed], [false, false, true]);
+  assert.equal(game.openFailure!.cause, trap);
 });
 test("a start that the rules take or refuse, or whose pool the page ended, is no failure of the engine", async () => {
-  assert.equal((await startOf(rulesPool())).startFailure, null);
+  assert.equal((await startOf(rulesPool())).openFailure, null);
   const refused = await startOf(rulesPool({ refuses: [""] }));
-  assert.deepEqual([refused.refused, refused.startFailure], [true, null]);
+  assert.deepEqual([refused.refused, refused.openFailure], [true, null]);
   const ended = await startOf({ ...rulesPool(), rules: { describeGame: () => Promise.reject(new Stopped()) } } as unknown as EnginePool);
-  assert.deepEqual([ended.rulesReady, ended.startFailure], [false, null]);
+  assert.deepEqual([ended.rulesReady, ended.openFailure], [false, null]);
+});
+
+/** A pool whose rules take the start, their first question, and fail at each kept line after it, with an error of
+ *  `error` for each, in `thrown`. */
+function failingLines(error: () => Error) {
+  const pool = rulesPool(), thrown: Error[] = [];
+  let started = false;
+  const rules = { describeGame: (q: unknown) => {
+    if (!started) { started = true; return pool.rules.describeGame(q as never); }
+    thrown.push(error());
+    return Promise.reject(thrown.at(-1));
+  } };
+  return { pool: { ...pool, rules } as unknown as EnginePool, thrown };
+}
+test("kept lines that the engine fails to read as a board or a review opens are one failure, the first", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  await dbPut(STORES.branches, "g", VARIATIONS);
+  const trap = () => new Error(TRAP), board = failingLines(trap), review = failingLines(trap);
+  const opened = await openBoard(undefined, board.pool);
+  const g = new GameAnalysis(words, review.pool, ["a", "b", "c"], "g");
+  await g.start();
+  for (const [game, { thrown }] of [[opened, board], [g, review]] as const) {
+    assert.ok(thrown.length > 1);
+    assert.equal(game.rulesReady, true);
+    assert.equal(game.openFailure?.cause, thrown[0]);
+    assert.equal(game.engineError, TRAP); // the panel's line
+  }
+});
+test("kept lines that the rules take or refuse, or whose pool the page ended, are no failure of the engine", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  assert.equal((await openBoard()).openFailure, null);
+  assert.equal((await openBoard({ refuses: ["a c d"] })).openFailure, null);
+  assert.equal((await openBoard(undefined, failingLines(() => new Stopped()).pool)).openFailure, null);
+});
+test("a line that the engine fails to read after the board opened leaves the opening's failure as it was", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const game = await openBoard({ traps: ["e"] });
+  await assert.rejects(game.playLine(["e"]));
+  assert.equal(game.openFailure, null);
 });

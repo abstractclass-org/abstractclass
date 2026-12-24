@@ -20,7 +20,7 @@ import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition } from "../bo
 import type { InputRules } from "../board/input.ts";
 import { parseRecord } from "../game/record.ts";
 import { keepGame } from "../game/store.ts";
-import { rulesBy, startProblem, takQuery } from "../review/recordCheck.ts";
+import { answeredStartProblem, rulesBy, takQuery } from "../review/recordCheck.ts";
 import { positionOf, type Position } from "../review/tak.ts";
 import { ENGINE_NAME } from "../site.ts";
 import { browserNumber } from "../analytics.svelte.ts";
@@ -54,8 +54,9 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
   /** A position from the rules, with the game's komi in Black's score (Hedge School's design 24). */
   private withGameKomi(fields: GamePosition): Position { return withKomi(positionOf(fields), this.kept.komi ?? 0); }
 
-  /** The set-up start's check by the engine's rules, in the words of the card's notice (recordCheck.ts). */
-  protected startProblem(start: string) { return startProblem(rulesBy(this.rulesWorker), start, "its start"); }
+  /** The set-up start's check by the engine's rules, in the words of the card's notice (recordCheck.ts). An
+   *  engine that fails in the check throws. */
+  protected startProblem(start: string) { return answeredStartProblem(rulesBy(this.rulesWorker), start, "its start"); }
 
   /** Gives the bot the game's size, settings and komi, sets its game to the game's start and the moves kept, and notes a
    *  new build. */

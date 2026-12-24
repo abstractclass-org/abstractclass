@@ -46,6 +46,7 @@
   import { siteBook } from "#lib/book/place.svelte.ts";
   import { bookStep } from "#lib/review/storedReview.ts";
   import { afterNavigate, replaceState } from "$app/navigation";
+  import { reportCheck, reviewOpens } from "@abstractclass/site/checkReport.ts";
   import { engineError, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { trackExport } from "#lib/game/sources.ts";
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
@@ -322,7 +323,7 @@
       game = g;
     });
     if (!g) return; // the session ended, or a later start took its place
-    if (!g.rulesReady) { track("engine_error", { error_kind: "rules" }); return; } // the rules refused the game: the page shows why
+    if (!reviewOpens(g, false, engineError, track)) return; // the page shows why
     const want = reviewMark(manifest, session.network, budget);
     doneBefore = reviewCovers(markBefore, want) || reviewDone; // done from the store: nothing has searched yet
     const why = doneBefore ? null : reviewAgainWhy(markBefore, want);
@@ -355,6 +356,7 @@
       session.network = network;
       preloaded = true;
       game = snapshotGame = g;
+      reportCheck(g.openFailure, engineError); // at a kept line
       track("review_open", { ...reviewParams(), done_before: true });
       trackOnce(`${kept!.id} snapshot opened`, "feature", { feature_name: "snapshot opened" });
       return true;

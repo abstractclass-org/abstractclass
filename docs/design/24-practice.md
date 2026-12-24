@@ -107,11 +107,12 @@ How strong each setting plays against people is not measured yet.
      the settings card (`notice` in `packages/practice/src/page.svelte.ts`). Cyanotype's Practice does the same.
    - **The bot from a set-up start:** `enclosure-set-position` (the bot's interface 0.1.1, request 20), before the
      record's moves. The bot refuses a position that no game reaches, as the position check does.
-   - **A kept game's set-up start is checked with the rules before the bot gets it** (`startProblem` in
-     `src/lib/game/check.ts`, through the practice's `startProblem` hook). The page checks a record brought, not a game
-     kept in this browser. A start that the engine cannot read, or that no game reaches, stops the game as the bot's
-     refusal: "HedgeFund cannot continue this game. Abort the game. Then start a new game." The check's words go into
-     the error report. The bot gets no command. Cyanotype's Practice does the same.
+   - **A kept game's set-up start is checked with the rules before the bot gets it** (`answeredStartProblem` in
+     `src/lib/game/check.ts`, through the practice's `startProblem` hook). The page checks a record brought, not a
+     game kept in this browser. A start that the engine cannot read, or that no game reaches, stops the game as the
+     bot's refusal: "HedgeFund cannot continue this game. Abort the game. Then start a new game." The bot gets no
+     command. No error report goes, because the fault is in the game kept. An engine that fails in the check refuses
+     nothing: the game stops with the page's line, and one report goes. The other sites' Practice does the same.
    - **The record's edges are the game's start:** a takeback stops at them, as they were not played against the bot.
      The kept game counts them, and the stored game will too (design 25).
    - **The record and the move list number the turns from the start's own** (the engine repository's design 04,

@@ -79,7 +79,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected abstract prepare(): Promise<void>;
   /** What is wrong with the game's set-up start (`kept.start`) by the site's rules, or null. The page checks a start
    *  brought, not a game kept in this browser. A start that the check refuses stops the game before the bot gets
-   *  anything, as the bot's refusal (refusal), with the check's words for the error report. */
+   *  anything, as the bot's refusal (refusal), with no error report: the fault is in the game kept. An engine that
+   *  fails in the check refuses nothing: the check throws its failure (@abstractclass/engine's startCheck.ts,
+   *  answeredStartProblem), which stops the game with a report, as any other failure does. */
   protected async startProblem(_start: string): Promise<string | null> { return null; }
   /** Sets the positions and the moves played of the moves kept, as prepare() does, from the rules alone. */
   protected abstract fromRules(): Promise<void>;
@@ -135,9 +137,11 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
    *  them in Your games (aborted), and the stored game has them (Hedge School's design 25). `rules`: the sizes of a
    *  game that has several. A size's empty board is a standard start, which needs no check (startProblem). */
   async start(rules?: PracticeRules) {
+    let refused = false; // the site's check refused the start
     try {
       this.noteStored();
       const { start } = this.kept, problem = isSetUpStart(rules, start) ? await this.startProblem(start) : null;
+      refused = !!problem;
       if (problem) throw refusal(problem); // as the bot refuses it
       await this.prepare();
       this.keptStore.keep(this.kept);
@@ -145,7 +149,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     } catch (e) {
       // When the rules fail too, the game has no moves to keep: the report gives the first error.
       if (!this.played.length && this.kept.moves.length) await this.fromRules().catch(() => {});
-      this.fail(e);
+      this.fail(e, !refused);
     }
   }
 
@@ -256,14 +260,15 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     await this.add(move);
   }
 
-  /** The game stops on an error, and the page reports it once. Not once it has ended: then the bot's worker ended on
-   *  purpose, and its search with it. Not once it has failed: a later error comes from the first. */
-  protected fail(e: unknown) {
+  /** The game stops on an error, and the page reports it once, unless `report` is false. Not once it has ended: then
+   *  the bot's worker ended on purpose, and its search with it. Not once it has failed: a later error comes from the
+   *  first. */
+  protected fail(e: unknown, report = true) {
     if (this.closed || this.status === "failed") return;
     this.status = "failed";
     this.thinkingSince = null;
     this.error = errorText(e);
     this.stop = this.mode === null ? "unstarted" : (botFault(e) ?? "page");
-    this.onFail(e);
+    if (report) this.onFail(e);
   }
 }

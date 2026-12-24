@@ -276,8 +276,8 @@
                                 { komi: board?.komi, unread: keptUnread && !brought, replace });
       }, async (g, pool) => {
         await g.start();
-        if (!(why instanceof EngineFailed)) reportCheck(g.startFailure, engineError); // one report for one failure
         if (board) await g.loadBoard(board);
+        if (!(why instanceof EngineFailed)) reportCheck(g.openFailure, engineError); // one report for one failure
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
         // A brought board is now this browser's, unless the browser refuses it: a new load would lose it then

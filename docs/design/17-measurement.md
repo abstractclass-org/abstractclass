@@ -77,7 +77,7 @@ The events use the site's words (design 22), each for one thing:
 | `editor_analyze` | the board editor's Analyze: a position that a game can reach goes to the Analysis board | none | whether an editor's position reaches the board |
 | `review_done` | the review ends, in this visit (a review that opened done, `done_before`, sends none) | as `review_open`, and `review_seconds` (a number), `minutes`, `worker_speed` (a CPU worker's visits a second, by 5), `gpu_used` | the engine's defaults: how long a review takes on real machines, by settings and cores |
 | `gpu_test` | Auto's first test of a GPU | `gpu_outcome` (faster, slower), `gpu_ratio` (the GPU's speed over a worker's), `gpu` (maker and kind, as WebGPU gives them), `network` | the GPU's default, and whether it pays off on laptops and phones |
-| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a record, a position, a file or a link that the player brought, or as it read a line brought to Openings, rules, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
+| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a record, a position, a file or a link that the player brought, or as it read a line brought to Openings, or a game or a kept line as a review or a board opened, rules: the rules refused a review's game, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
 | `setting_change` | an engine setting changes | `setting`, `setting_value`, `setting_scope` (browser, game) | whether the defaults fit |
 | `feature` | a feature's first use in a review, or on the Analysis board or in Openings in a visit | `feature_name` (the feature, below) | what to keep, to improve, or to explain |
 | `export` | an export, from the review or the Analysis board (the page's address tells which) | `export_kind` (share_link, review_file, analysis_file, record_copy, record_file, partner_save: the review file saved to a partner site, design 18), `link_length`, `link_too_long` | whether players share, and whether links fit a Discord message |
@@ -149,8 +149,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      task ran on it. A worker that fails in the pool's start makes the start fail, and the page sends the `load`
      report.
    - A Board editor whose engine does not start sends one `load` report. So does an engine that fails as it reads a
-     line brought to Openings, at the start of the Analysis board or of Openings (`GameAnalysis.startFailure`), or in
-     the check of what the player brings (`reportCheck`, `packages/site/src/checkReport.ts`):
+     line brought to Openings, as it reads the game, the board's start or a kept line while a review, the Analysis
+     board or Openings opens (`GameAnalysis.openFailure`), or in the check of what the player brings (`reportCheck`,
+     `packages/site/src/checkReport.ts`):
      - on the Analysis board, a record, a position, a shared analysis or an analysis file, and the Import dialog's
        position and moves. The dialog counts no `import_failed`, but it sends the report.
      - on the import page, a record. In the Review tab, a record or a review file, and an analysis file when the
@@ -158,21 +159,26 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      - a shared review, and a review that a partner's page sends.
 
      The page shows the site's line, and the engine's own words go in the report only. A refusal by the rules sends no
-     report. Practice sends its `practice` report for such a check.
+     report. When the engine fails in Practice's check of a kept start, Practice sends its `practice` report.
 
      One failure sends one report. Hedge School's board checks a link's record or position in a rules worker of its own.
      An engine that does not start fails that check and the board's start, and only the start sends the report. An
      engine that starts, and then fails both that check and the board's start, sends the check's report only. The
-     other sites do the same. In Openings the start's report stands for the line brought too.
+     other sites do the same. In Openings the start's report stands for the line brought too. Several kept lines that
+     the engine fails to read in one opening are one failure, and the first one goes in the report. A failure at the
+     start or in the check stands for the kept lines too.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.
-   - A game that the rules refuse (`rules`) sends only the event: the fault is in the game, not in the site.
+   - A review whose game the rules refuse (`rules`) sends only the event: the fault is in the game, not in the site.
+     A review whose engine fails as it reads the game sends the `load` report, and no `rules` event (`reviewOpens`,
+     `packages/site/src/checkReport.ts`).
    - Practice's rules engine that does not start sends one `practice` report. No game can start then (design 24,
      item 14).
    - A game that the page cannot make sends one `practice` report, and the settings card says so (design 24,
      item 14).
-   - A practice game reports its first error, from the game itself.
+   - A practice game reports its first error, from the game itself. A kept start that the rules refuse stops the game
+     with no report and no event.
    - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
      its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
      engine's failure, and the reliability report must not count a visitor who left early. `engineError` reads the

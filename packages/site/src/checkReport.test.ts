@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "./engineLines.ts";
-import { reportCheck } from "./checkReport.ts";
+import { reportCheck, reviewOpens } from "./checkReport.ts";
 
 test("an engine that failed in a check sends one `load` report, with the engine's own error as its cause", () => {
   const trap = new Error("RuntimeError: unreachable"), sent: [unknown, string][] = [];
@@ -17,4 +17,33 @@ test("any other failure of a way in sends no report: the rules' refusal, a recor
   const sent: unknown[] = [];
   for (const e of [new Error("the move 3 is not legal"), "a text", null, undefined]) reportCheck(e, x => sent.push(x));
   assert.deepEqual(sent, []);
+});
+
+/** What a review's page sends as its game opens, and whether the review goes on. `sent`: each report's kind, then each
+ *  event's. */
+function opens(g: { rulesReady: boolean; refused: boolean; openFailure: EngineFailed | null }, refused = false) {
+  const sent: string[] = [];
+  const goes = reviewOpens(g, refused, (_, kind) => sent.push(`report ${kind}`),
+                           (name, { error_kind }) => sent.push(`${name} ${error_kind}`));
+  return { goes, sent };
+}
+const trapped = new EngineFailed("error", new Error("RuntimeError: unreachable"));
+
+test("a review whose engine fails at the game sends one `load` report, and counts no refusal of the rules", () => {
+  assert.deepEqual(opens({ rulesReady: false, refused: false, openFailure: trapped }), { goes: false, sent: ["report load"] });
+});
+
+test("a review whose game the rules refuse, or whose record the site refuses, sends the event `rules` alone", () => {
+  const rules = { goes: false, sent: ["engine_error rules"] };
+  assert.deepEqual(opens({ rulesReady: false, refused: true, openFailure: null }), rules);
+  assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: null }, true), rules);
+});
+
+test("a review whose engine fails at a kept line sends one `load` report, and goes on", () => {
+  assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: trapped }), { goes: true, sent: ["report load"] });
+});
+
+test("a review that opens sends nothing, and neither does one whose engine the page ended", () => {
+  assert.deepEqual(opens({ rulesReady: true, refused: false, openFailure: null }), { goes: true, sent: [] });
+  assert.deepEqual(opens({ rulesReady: false, refused: false, openFailure: null }), { goes: false, sent: [] });
 });

@@ -287,8 +287,8 @@
         const chosen = await opening;
         own = chosen.board?.network ?? null;
         await g.start();
-        if (!chosen.checkFailed) reportCheck(g.startFailure, engineError); // one report for one failure
         if (chosen.board) await g.loadBoard(chosen.board);
+        if (!chosen.checkFailed) reportCheck(g.openFailure, engineError); // one report for one failure
         // The stored results of the board's lines, read before the board shows, as the review reads its own: the labels
         // and notes of the moves evaluated, and the hard positions' marks, come in the first frame, and do not move the
         // bar under the moves when they come (the layout shift). Reads only: the engine searches nothing more. The
