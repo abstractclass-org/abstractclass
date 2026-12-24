@@ -383,16 +383,23 @@ for (const [name, write, answer] of [
   assert.deepEqual(await refusedBeforeDelete(write), [answer, true, undefined, undefined, null], "a record of the store");
 });
 
-test("a delete takes no write of another record, and none that is called after it", async () => {
+test("a delete takes no refused write of another record, none that is called after it, and none when the browser fails "
+     + "the delete", async () => {
   const other = () => dbUpdate<Row>(STORES.games, "q2", () => ({ a: 1 }));
-  await refusedBeforeDelete(() => Promise.all([make(), other()]));
-  assert.deepEqual([await dbGet(STORES.games, "q"), await dbGet(STORES.games, "q2")], [undefined, { a: 1 }]);
+  assert.deepEqual(await refusedBeforeDelete(other), ["full", true, undefined, undefined, null]);
+  assert.deepEqual([await dbGet(STORES.games, "q2"), tabOnly(STORES.games, "q2")], [{ a: 1 }, FULL]);
   await dbDelete(STORES.games, "q2");
   // A whole value kept during the delete stands, and so does a refused change that comes once the delete has ended
   assert.deepEqual(await refusedBeforeDelete(make, () => dbKeep(STORES.games, "q", { a: 9 })), ["full", true, { a: 9 }, { a: 9 }, null]);
   await dbDelete(STORES.games, "q");
   db.full();
   assert.equal(await make(), "full");
+  db.full(false);
+  assert.deepEqual([await dbGet(STORES.games, "q"), tabOnly(STORES.games, "q")], [{ a: 1 }, FULL]);
+  await dbDelete(STORES.games, "q");
+  // The store refuses the write and the delete: the game that the write made stays
+  db.full();
+  assert.deepEqual(await Promise.all([make(), dbDelete(STORES.games, "q")]), ["full", false]);
   db.full(false);
   assert.deepEqual([await dbGet(STORES.games, "q"), tabOnly(STORES.games, "q")], [{ a: 1 }, FULL]);
   await dbDelete(STORES.games, "q");

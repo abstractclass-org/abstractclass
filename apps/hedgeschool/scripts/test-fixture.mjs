@@ -102,13 +102,12 @@ if (!isMainThread) {
   const main = await analyze(positions.slice(0, over ? -1 : undefined).map((_, i) => moves.slice(0, i)));
   const analysisAt = i => { const r = main.get(moves.slice(0, i).join(" ")); return r && toAnalysis(r); };
   const player = i => (positions[i].mover === "b" ? 0 : 1);
-  // The positions that confirm a Great: those that the review asks for (reviewDataOf), in the game's order.
-  const asked = moves.map(() => []);
+  // The positions that confirm a Great: those that the review asks for (reviewDataOf).
+  const extra = new Set();
   reviewDataOf(enclosure, { players: { blue: "", red: "" }, positions: positions.map(enclosure.position),
                             played: moves.map((m, i) => enclosure.played(m, positions[i], positions[i + 1])),
                             own: positions.map((_, i) => analysisAt(i)) },
-               (i, name) => { asked[i].push([...moves.slice(0, i), name].join(" ")); return undefined; });
-  const extra = new Set(asked.flat());
+               (i, name) => { extra.add([...moves.slice(0, i), name].join(" ")); return undefined; });
   for (const k of main.keys()) extra.delete(k);
   const confirms = await analyze([...extra].map(k => k.split(" ")));
 

@@ -14,9 +14,10 @@
 // change of another tab is lost between the two. It makes the memory's changes of the record first, on the store's
 // record as it is then, so that no old value goes over a newer one. A record that the store had and that is deleted
 // meanwhile stays deleted.
-// A delete takes the record from the store and from the memory, and a write called before it does not bring the record
-// back when the browser refuses that write (removedSince). One that the browser fails, while the store holds a value
-// of the record, is no delete: the memory keeps its changes too (dbDelete).
+// A delete (dbDelete) takes the record from the store and from the memory, and a write called before it does not bring
+// the record back when the browser refuses that write (removedSince). One that the browser fails, while the store holds
+// a value of the record, is no delete: the memory keeps its changes too. A removal of chosen keys (dbReadThenDelete)
+// has no such rule: a refused write called before it can bring its record back, in the memory.
 // dbRead tells a read that failed from a record that is not there: a caller that later writes over the record asks it.
 // The memory never deletes or clears a record of the store, and only a caller's own write changes one. A value that the
 // browser cannot copy keeps nothing, in the store or in the memory, and the console shows the error: the fault is in
