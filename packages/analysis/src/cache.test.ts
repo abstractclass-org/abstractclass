@@ -4,6 +4,8 @@
 // shape that they read is found, and the removal of older shapes takes the others, once. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, cachePut, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
          mapPut, parentKeyMoves, removalDue, searchHolding, snapshotPositions, snapshotSearch, warmCache } from "./cache.ts";
 import type { BoardSize } from "./game.ts";
@@ -169,6 +171,76 @@ test("a long game's keys are read in parts, and the parts find what one read fin
   assert.equal(whole.length, 14 + 10);
   assert.deepEqual(strip(parts), strip(whole));
   assert.deepEqual(await cacheGetAtLeast("w2", "n1", long[39], 512), { visits: 1 });
+});
+
+test("two lines with a common start: each position of both finds its own result", async () => {
+  const one = ["a1", "b2", "c3", "d4"], two = ["a1", "b2", "e5", "d4"];
+  store([one, two].map(m => analysisKey("t1", "n1", m, 512)));
+  db.rows(STORES.analysis).set(analysisKey("t1", "n1", one.slice(0, 2), 512), { visits: 512, common: true });
+  await warmCache("t1", "n1", [...lineKeyMoves(one), ...lineKeyMoves(two)], 512);
+  assert.deepEqual(await cacheGetAtLeast("t1", "n1", ["a1", "b2"], 512), { visits: 512, common: true });
+  assert.deepEqual(await cacheGetAtLeast("t1", "n1", one, 512), { visits: 1 });
+  assert.deepEqual(await cacheGetAtLeast("t1", "n1", two, 512), { visits: 1 });
+  assert.equal(await cacheGetAtLeast("t1", "n1", one.slice(0, 3), 512), undefined);
+  assert.equal(await cacheGetAtLeast("t1", "n1", two.slice(0, 3), 512), undefined);
+});
+
+test("a line read from its middle, then from its start, finds what the store has", async () => {
+  const moves = Array.from({ length: 9 }, (_, i) => `p${i}`), positions = lineKeyMoves(moves);
+  store([2, 5, 9].map(i => analysisKey("t2", "n1", positions[i], 512)));
+  assert.deepEqual(await cacheGetAtLeast("t2", "n1", positions[5], 512), { visits: 1 });
+  assert.equal(await cacheGetAtLeast("t2", "n1", positions[6], 512), undefined);
+  const found = [];
+  for (const p of positions) found.push(!!(await cacheGetAtLeast("t2", "n1", p, 512)));
+  assert.deepEqual(found, positions.map((_, i) => [2, 5, 9].includes(i)));
+});
+
+test("a position reached by two orders of moves keeps a result for each order, as the stored keys do", async () => {
+  const one = ["a1", "b2", "c3"], other = ["c3", "b2", "a1"];
+  await cachePut(analysisKey("t3", "n1", one, 512), { visits: 512, order: 1 });
+  assert.equal(await cacheGetAtLeast("t3", "n1", other, 512), undefined);
+  await cachePut(analysisKey("t3", "n1", other, 512), { visits: 512, order: 2 });
+  assert.deepEqual(await cacheGetAtLeast("t3", "n1", one, 512), { visits: 512, order: 1 });
+  assert.deepEqual(await cacheGetAtLeast("t3", "n1", other, 512), { visits: 512, order: 2 });
+});
+
+test("the same key asked twice, at once and later, gives the same result", async () => {
+  const moves = ["a1", "b2"];
+  store([analysisKey("t4", "n1", moves, 1024)]);
+  const [a, b] = await Promise.all([1, 2].map(() => cacheGetAtLeast("t4", "n1", moves, 512)));
+  assert.deepEqual([a, b, await cacheGetAtLeast("t4", "n1", [...moves], 512)], [{ visits: 1 }, { visits: 1 }, { visits: 1 }]);
+  const [c, d] = await Promise.all([1, 2].map(() => cacheGetAtLeast("t4", "n1", ["b2"], 512)));
+  assert.deepEqual([c, d, await cacheGetAtLeast("t4", "n1", ["b2"], 512)], [undefined, undefined, undefined]);
+});
+
+test("a result put after a read did not find it is found at each depth that it answers, and is stored under its key", async () => {
+  const moves = ["a1", "b2", "c3"], key = analysisKey("t5", "n1", moves, 1024);
+  await warmCache("t5", "n1", lineKeyMoves(moves), 32);
+  await cachePut(key, { visits: 1024 });
+  for (const least of [32, 512, 1024]) assert.deepEqual(await cacheGetAtLeast("t5", "n1", moves, least), { visits: 1024 });
+  assert.equal(await cacheGetAtLeast("t5", "n1", moves, 2048), undefined);
+  assert.deepEqual(db.rows(STORES.analysis).get(key), { visits: 1024 });
+  assert.equal(key, `${SHAPE}|t5|n1|1024|a1 b2 c3`); // the stored form, which a player's results of today have
+  assert.deepEqual(await warmCache("t5", "n1", lineKeyMoves(moves), 32), [key]); // the keys found, as they are stored
+});
+
+// What a long line keeps, by the heap after a collection: a line of N plies whose positions each keep their moves, or
+// whose reads each make their keys, grows with the square of N: at 2,000 plies, the cache of whole texts kept 15 MB, and
+// its reads held 310 MB while they waited. This one keeps 1.4 MB, and its reads hold 0.9 MB more.
+setFlagsFromString("--expose-gc");
+const collect = runInNewContext("gc") as () => void;
+const heapMB = () => { collect(); return process.memoryUsage().heapUsed / 1e6; };
+
+test("a long line's positions that are not stored keep each move once, and reading them again makes no keys", async () => {
+  const positions = lineKeyMoves(Array.from({ length: 2000 }, (_, i) => `m${1000 + i}`));
+  const before = heapMB();
+  await warmCache("t6", "n1", positions, 32);
+  const kept = heapMB() - before;
+  const reads = Promise.all(positions.map(p => cacheGetAtLeast("t6", "n1", p, 32)));
+  const reading = heapMB() - before; // every read has started, and none has ended
+  assert.ok((await reads).every(a => a === undefined));
+  assert.ok(kept < 5, `${kept.toFixed(1)} MB kept`);
+  assert.ok(reading < 10, `${reading.toFixed(1)} MB while the reads wait`);
 });
 
 test("a review snapshot never takes the added maps as a search", () => {

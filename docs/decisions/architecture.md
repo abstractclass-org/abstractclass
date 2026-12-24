@@ -724,3 +724,36 @@ public repository and the history rewrites.
     and most of the 10 GB. It costs one more workflow and a release to `main`.
   - No npm cache on Linux. It would save 212 MB for each branch and lose no time. The cache also spares the npm
     registry's downloads, so a fault of the registry stops fewer runs. How often that happens is not measured.
+
+### The result cache keeps each move of a line once (2026-12-24)
+
+- **What:** `packages/analysis/src/cache.ts` keeps what a visit knows of the store by the position's number
+  (abscls-shfz.18.39). `PositionNumbers` (`positionNumbers.ts`) gives the numbers: a position is its parent's number and
+  one move, so a line of N plies keeps N moves. Before, each position kept all its moves, about N²/2 for the line. The
+  stored keys are the same, so a player's stored results are found as before.
+- **The peak had another cause:** the texts of the keys. A review reads each position again after `warmCache`
+  (`fromStore`), all of them at the same time, and each read made its 24 keys again only to find them noted as not
+  stored. The heap profile at 3,212 plies gave 4.9 of 6.4 GB of allocations to that code. A read now makes a key's text
+  only for a key that it must ask the store for.
+- **Measured** on Mistak, before (790cbae0) and after, in headless Chromium on the CPU with the engine off: the first
+  plies of a legal 6x6 game, opened by a link, until all its moves are listed. The peak is the highest JSHeapUsedSize of
+  the DevTools protocol, read about every 100 ms. The CPU time is that of the page's thread. Other jobs ran on the
+  machine, so the same load took up to five times longer on the clock. The CPU time varied by at most 20% at 1,600
+  plies and more.
+
+  | Plies | Loads of each | Peak heap | Live heap after a collection | CPU time (loads) |
+  | --- | --- | --- | --- | --- |
+  | 100 | 29 | 11 to 18 MB, then 10 to 13 | 8 to 11 MB, then 8 to 10 | median 0.26 s, then 0.23 (12) |
+  | 1,600 | 5 | 227 to 270 MB, then 79 to 97 | 47 MB, then 38 | 1.8 and 2.1 s, then 1.4 and 1.4 (2) |
+  | 3,212 | 5 | 889 to 915 MB, then 201 to 343 | 113 MB, then 82 | 5.2 and 5.6 s, then 3.6 and 3.8 (2) |
+  | 5,598 | 7 | 2,469 to 2,658 MB, then 574 to 731 | 265 MB, then 176 | 13.6 and 13.9 s, then 8.9 and 9.3 (2) |
+
+  The two loads at 5,598 plies whose CPU time was read took 29 and 32 s on the clock before, and 24 and 26 s after.
+- **What stays, with its reason.** The rest of the peak and of the live heap still grows with the square of the length:
+  - `analysis.svelte.ts` makes the largest part: a path key, a stored result's key and a copy of the moves for each
+    position that it searches (`pathKey`, `analysisKey`, `keyMovesOf`). They come from the analysis, not from the cache,
+    and are a later step if the peak must fall further.
+  - `keyMoves` and `lineKeyMoves` copy each position's moves. One copy in place of two or three left the peak as it was
+    (653 to 704 MB), so they stay as they were.
+  - `warmCache` makes each key's text once, in parts, because the store is asked by it.
+  - `depthKinds` makes a position's 24 prefixes for each read. This grows with the length, not with its square.
