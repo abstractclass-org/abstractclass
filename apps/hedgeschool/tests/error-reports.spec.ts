@@ -5,7 +5,7 @@
 // Mistak's Import page takes a link with a record, as its own page reads it.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
-import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
+import { answerPostHog, inCaptureOrder, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { firstTurns } from "./records.ts";
 import { toolLink } from "./cyanotype-review.ts";
 
@@ -91,10 +91,14 @@ for (const { site, missing = false, base, record: text, game = "a tool's game",
       await page.evaluate(r => history.replaceState(null, "", `#record=${encodeURIComponent(r)}`), text);
       await uncaught(page, "throw new Error('the page failed at ' + location.href)");
       await uncaught(page, "Promise.reject(new TypeError('the promise failed at ' + location.href))");
-      await expect.poll(() => reports(sent).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-      const errors = exceptions(sent);
-      expect(errors).toContainEqual({ type: "Error", value: `the page failed at ${at("/about")}#…` });
-      expect(errors).toContainEqual({ type: "TypeError", value: `the promise failed at ${at("/about")}#…` });
+      // One report of each error, and no other: a second report of the two is captured before the last error's.
+      await uncaught(page, "throw new Error('the last error')");
+      await expect.poll(() => exceptions(sent).map(x => x.value), { timeout: 15_000 }).toContain("the last error");
+      expect(exceptions(inCaptureOrder(sent, []))).toEqual([
+        { type: "Error", value: `the page failed at ${at("/about")}#…` },
+        { type: "TypeError", value: `the promise failed at ${at("/about")}#…` },
+        { type: "Error", value: "the last error" },
+      ]);
       for (const e of reports(sent)) expect(e.properties.$current_url).toBe(at("/about"));
       expect(leaked(sent, text)).toEqual([]);
       expect(JSON.stringify(sent)).not.toContain("record=");
