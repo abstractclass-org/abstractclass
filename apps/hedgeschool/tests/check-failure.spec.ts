@@ -11,7 +11,7 @@
 // The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts. Run:
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, failNextGame, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
@@ -72,6 +72,19 @@ test("a link's record that the engine fails to check: the failure's line, and im
   await expect.poll(() => importFailed(page), { timeout: 30_000 })
     .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "engine" }]);
   await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
+});
+
+// The question on the record brought opens with the page, and its answers wait for the engine. An engine that does not
+// start leaves no question over the page's line.
+test("Practice's record brought beside a game in progress, and an engine that fails: the line shows, with no question", async ({ page }) => {
+  await keepBefore(page, PRACTICE_GAME_KEY, {
+    version: 1, bot: { network: "b10c128-s89066368-d17827487", visits: 1, variety: "low" }, human: 1, name: "", seed: 1,
+    moves: ["D10-G10"], builds: [], started: new Date().toISOString(),
+  });
+  await page.route("**/engine/manifest.json", r => r.fulfill({ status: 404, body: "" }));
+  await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
+  await expect(page.getByText(UNSTARTED_LINK)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("the Import of a position and of moves that the engine fails to check: the failure's line", async ({ page }) => {

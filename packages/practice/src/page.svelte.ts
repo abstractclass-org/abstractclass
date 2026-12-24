@@ -187,6 +187,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       else this.phase = "settings";
     } catch (e) {
       this.failed = true;
+      this.replacing = false; // no answer can start a game: the question would cover the line that says so
       this.site.engineError(e, "practice");
     }
   }
