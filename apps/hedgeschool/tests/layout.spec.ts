@@ -610,9 +610,10 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
   await expect(row).toBeVisible({ timeout: 60_000 });
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await settle(page);
-  /** How far the bars of each card run past it, in pixels. */
+  /** How far the bars of each card run past it, in pixels. The dot between two numbers has no box here (NUMBER_DOT). */
   const past = await row.locator("> div > div:has(span)").evaluateAll(cards => cards.map(card => {
-    const own = card.getBoundingClientRect(), bars = [...card.querySelectorAll("span")].map(e => e.getBoundingClientRect());
+    const own = card.getBoundingClientRect();
+    const bars = [...card.querySelectorAll("span")].map(e => e.getBoundingClientRect()).filter(bar => bar.width > 0);
     return Math.max(...bars.map(bar => Math.max(own.left - bar.left, bar.right - own.right)));
   }));
   expect(past.length, "the cards").toBe(2);
