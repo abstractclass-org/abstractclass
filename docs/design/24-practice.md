@@ -170,10 +170,11 @@ How strong each setting plays against people is not measured yet.
    then asks nothing.
    - **A new game does not silently replace a game with moves.** Each new game starts in one place (`newGame` in
      `packages/practice/src/page.svelte.ts`), which first sets the game in progress aside: it goes into Your games,
-     unfinished. It can be a game that another tab started after this page showed its card. When the browser does not
-     keep it in Your games, the card says so (item 10), and the side pressed again starts the new game. When the rules
-     refuse its moves, or the page fails, the game stays in progress, and the card says "The page has an error. Start
-     a new game." The side pressed again then replaces it.
+     unfinished. It can be a game that another tab started after this page showed its card. That tab can play it on, and
+     its end then goes into Your games as another game. When the browser does not keep the game set aside in Your games,
+     the card says so (item 10), and the side pressed again starts the new game. When the engine cannot read the game,
+     or the page fails, the game stays in progress, and the card says "The page has an error. Start a new game." The
+     side pressed again then replaces it. Each site's Practice does the same.
    - **A game with no moves** gives way to a new game with no message: it has nothing to review.
 10. **A game that ends goes into Your games** in the Review tab, kept at once, and its review is one click away.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the

@@ -47,7 +47,8 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
   ended?(game: G, outcome: PracticeOutcome): void; // the site's part of a game's end, after its event
   // The game in progress, when another game replaces it, into Your games: a game that the browser does not keep
-  // throws why (NotKept), which the page says (notKept). Answers the game's id in Your games, or null for no moves.
+  // throws why (NotKept), which the page says (notKept). Answers the game's id in Your games, or null for a game with no
+  // moves or one that the site cannot read, which the page says too (unmade).
   setAside?(kept: K, rules: EngineWorker): Promise<string | null>;
   settings?(): void; // the site's part as the page goes back to the settings card
   forward?(move: G["played"][number]): void; // a step forward, through `move`
@@ -85,9 +86,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // What the player opens again then (engineLine): the link, for a start that came in the address. The start has left
   // the address, and the browser keeps none, so a new load shows Practice without it.
   again = $state<Again>("page");
-  // The page could not make the last game, or could not set it aside (setAside): the settings card says so
-  // (UNMADE_LINE) until a new game starts.
-  unmade = $state(false);
+  // The page could not make the last game, or could not set it aside (tellUnmade): the settings card says so
+  // (UNMADE_LINE) until a new game starts. `unmadeGame`: the game that the line is about, by the time it started.
+  private unmadeGame = $state<string | null>(null);
+  unmade = $derived(this.unmadeGame !== null);
   // The site no longer has the network of the game in progress, whose bot cannot start: the page let the game go, and
   // the settings card says so until a new game starts.
   dropped = $state(false);
@@ -242,7 +244,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     } catch (e) { // the page could not make the game: the settings card, for a new game (UNMADE_LINE)
       bot.terminate();
       this.toSettings();
-      this.unmade = true;
+      this.tellUnmade(kept);
       this.site.engineError(e, "practice");
     }
   }
@@ -261,7 +263,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (this.settingAside) return;
     this.choices.side = side;
     if (!(await this.setAside())) return;
-    this.unmade = false;
+    this.unmadeGame = null;
     this.dropped = false;
     this.notice = "";
     const chosen = $state.snapshot(this.choices);
@@ -276,9 +278,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   /** Sets the game that the browser keeps in progress aside, so that another can take its place: one with moves goes
    *  into Your games, unfinished. It can be another tab's. Answers whether the next game can start. It cannot when the
    *  card has first to tell the player what became of that game: the side pressed again starts the next game.
-   *  - The browser did not keep it in Your games: the card says why, and whether this tab holds it.
-   *  - It could not be set aside (its moves are refused, or the page failed): it stays in progress, and the card gives
-   *    the line of a game that the page could not make (UNMADE_LINE). The next game then replaces it. */
+   *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
+   *  - It could not be set aside (the engine cannot read it, or the page failed): it stays in progress, and the card
+   *    gives the line of a game that the page could not make (tellUnmade). The next game then replaces it.
+   *  The game set aside has no id, and the site stores it under a new one: the other tab can play the same game to its
+   *  end, and the site keeps only the first game sent with an id (Hedge School's design 25). */
   private async setAside(): Promise<boolean> {
     const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside;
     if (!kept?.moves.length || !aside) return true;
@@ -289,19 +293,29 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.notKept = null;
     this.tabOnly = null;
     try {
-      this.tellKept(await keptOrTold(() => aside(kept, rules), this.tellNotKept));
+      const id = await keptOrTold(() => aside({ ...kept, id: undefined }, rules), this.tellNotKept);
       if (this.left) return false;
+      if (!id) return this.tellUnmade(kept); // nothing holds it: the site cannot read it, or this tab cannot copy it
+      this.tellKept(id);
       this.site.kept.keep(null);
       return !this.notKept && !this.tabOnly;
     } catch (e) {
       if (this.left) return false; // the page ended its engine as it went, which is no failure (design 17)
-      if (this.unmade) return true; // the card has said so
-      this.unmade = true;
-      if (!(e instanceof EngineError)) this.site.engineError(e, "practice"); // the rules' refusal: a fault of the game kept
-      return false;
+      const told = this.tellUnmade(kept);
+      // The rules' refusal (EngineError) is a fault of the game kept, which sends no report
+      if (!told && !(e instanceof EngineError)) this.site.engineError(e, "practice");
+      return told;
     } finally {
       this.settingAside = false;
     }
+  }
+
+  /** The page cannot make the game `kept`, or set it aside: the card says so (unmade). Answers whether the card had said
+   *  so of this game already, and not of another: a new game can then replace it. */
+  private tellUnmade(kept: K): boolean {
+    const told = this.unmadeGame === kept.started;
+    this.unmadeGame = kept.started;
+    return told;
   }
 
   /** Back to the settings card, for the next game. */
@@ -329,8 +343,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   /** The answer to the question on a start brought: play from it (the game in progress is set aside), or go on with
    *  the game in progress. It answers once the rules are loaded. */
   async answer(fromBrought: boolean) {
+    if (!this.replacing) return; // answered already: a double press
     this.replacing = false;
-    if (fromBrought) return void (await this.setAside());
+    if (fromBrought) {
+      await this.setAside();
+      return;
+    }
     const kept = this.site.kept.load();
     if (!kept) return; // a game that another tab ended leaves the start brought
     this.brought = null;

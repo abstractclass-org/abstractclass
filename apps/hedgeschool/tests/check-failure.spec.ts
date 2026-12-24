@@ -96,15 +96,17 @@ const IN_PROGRESS = {
   version: 1, bot: { network: "b10c128-s89066368-d17827487", visits: 1, variety: "low" }, human: 1, name: "", seed: 1,
   moves: ["D10-G10"], builds: [], started: new Date().toISOString(),
 };
-/** Holds the rules' check of a record in the page: its request to describe the game waits (`waits`) until `answer`
- *  sends it. A page that the visitor leaves before that never gets an answer. */
+/** Holds the rules' check of a record in the page: its request to describe the game, the page's first, waits (`waits`)
+ *  until `answer` sends it. Later ones go at once: a game that goes on after the check describes its moves too. A page
+ *  that the visitor leaves before that never gets an answer. */
 async function holdCheck(page: Page) {
   type Held = { heldCheck?: () => void };
   await page.addInitScript(() => {
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
       const send = () => Reflect.apply(post, this, args);
-      if ((args[0] as { request?: { action?: string } })?.request?.action !== "describe_game") return send();
+      const check = (args[0] as { request?: { action?: string } })?.request?.action === "describe_game";
+      if (!check || (window as Held).heldCheck) return send();
       (window as Held).heldCheck = send;
     };
   });
@@ -147,6 +149,7 @@ for (const [what, dismiss] of [
     await dismiss(page);
     await page.waitForTimeout(500); // a dialog that closes has gone by then
     await expect(question).toBeVisible();
+    expect(await question.evaluate(d => d.contains(document.activeElement))).toBe(true); // the keyboard stays in it
     await check.answer();
     await expect(question.getByRole("button", { name: "Go on with mine" })).toBeEnabled();
     await dismiss(page);

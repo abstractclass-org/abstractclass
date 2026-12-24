@@ -121,13 +121,16 @@ Lichess and chess.com keep every game played on them:
   setting, the side, the outcome, the edges), and the game as sent. The table `deleted_browsers`
   (`migrations/0002_deleted_browsers.sql`): the numbers whose games were deleted, each alone.
 - **The sending** (`src/lib/practice/send.ts`): when a game ends, by the rules, by Resign, by Abort, or set aside: a
-  game in progress that the player leaves for a new start that the Analysis board's Play brings (the page asks first).
-  A set-aside game has an outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. A game with no move played against the bot sends
-  nothing. A send that fails waits in the browser (50 games at most) and goes on the next visit to any page. A game that
-  the server refuses leaves the queue. A waiting game goes with the number only if the visitor still accepts the link
-  when it goes, and the number is still the browser's. Only a build with `VITE_STORE_PRACTICE_GAMES=on` sends: production and the
-  previews, so that a build on a developer's machine sends nothing. The deploy gives Hedge School's build the
-  repository variable `HEDGESCHOOL_STORE_PRACTICE_GAMES` as `VITE_STORE_PRACTICE_GAMES` (docs/hosting.md, section 7).
+  game in progress that another game replaces: the player chose the start that the Analysis board's Play brings (the
+  page asks first), or started a new game over it from the card, such as a game of another tab (design 24, item 9). A
+  set-aside game has an outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. It goes
+  under a new id: the other tab can play the same game to its end, which the site then keeps too, under the game's own
+  id. A game with no move played against the bot sends nothing. A send that fails waits in the browser (50 games at
+  most) and goes on the next visit to any page. A game that the server refuses leaves the queue. A waiting game goes
+  with the number only if the visitor still accepts the link when it goes, and the number is still the browser's. Only
+  a build with `VITE_STORE_PRACTICE_GAMES=on` sends: production and the previews, so that a build on a developer's
+  machine sends nothing. The deploy gives Hedge School's build the repository variable
+  `HEDGESCHOOL_STORE_PRACTICE_GAMES` as `VITE_STORE_PRACTICE_GAMES` (docs/hosting.md, section 7).
 - **The kept game** (`KeptPractice`) gains its id, where the bot ran, each takeback (the edges played before it, and
   the edges it undid) and each move's time: the player's from the moment the move was theirs, the bot's for its
   search of that edge. A move from before a visit's resumption has no time (null).

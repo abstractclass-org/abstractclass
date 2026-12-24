@@ -24,7 +24,7 @@ const game = (moves: string[], more: Partial<KeptPractice> = {}): KeptPractice =
 
 /** A page at its settings card, its rules loaded, in a browser that keeps `kept`. `aside` is the site's setAside. */
 function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promise<string | null> = async () => "id") {
-  const seen = { kept, aside: [] as string[][], errors: [] as unknown[] };
+  const seen = { kept, aside: [] as string[][], ids: [] as unknown[], errors: [] as unknown[] };
   let page!: InstanceType<typeof PracticePage<KeptPractice, never>>;
   t.after(effect_root(() => {
     push({}, true);
@@ -33,7 +33,7 @@ function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promis
       kept: { load: () => seen.kept, keep: k => { seen.kept = k; } },
       networkName: id => id, engine: () => { throw new Error("no engine here"); }, create: () => { throw new Error("no game here"); },
       track: () => {}, trackOnce: () => {}, engineError: e => { seen.errors.push(e); },
-      setAside: k => { seen.aside.push(k.moves); return aside(); },
+      setAside: k => { seen.aside.push(k.moves); seen.ids.push(k.id); return aside(); },
     });
     pop();
   }));
@@ -73,7 +73,7 @@ test("a side pressed again while the game is set aside starts no second game", a
 });
 
 test("a game that the browser does not keep in Your games: the card says why first, and the next press starts", async t => {
-  const why = new NotKept("blocked");
+  const why = new NotKept("blocked", "held"); // this tab's memory holds it
   const { page, seen, moves } = cardOver(t, game(["a"]), async () => { throw why; });
   await page.newGame("blue");
   assert.equal(page.notKept, why);
@@ -85,8 +85,13 @@ test("a game that the browser does not keep in Your games: the card says why fir
 
 test("a game that cannot be set aside stays, and the card says so before a new game replaces it", async t => {
   const refused = new EngineError({ error: "not legal" } as ConstructorParameters<typeof EngineError>[0]);
-  for (const [error, reports] of [[new Error("a fault"), 1], [refused, 0]] as const) {
-    const { page, seen, moves } = cardOver(t, game(["a"]), async () => { throw error; });
+  const throws = (error: Error) => async () => { throw error; };
+  for (const [aside, reports] of [
+    [throws(new Error("a fault")), 1], [throws(refused), 0],
+    [async () => null, 0], // the site cannot read it
+    [throws(new NotKept("blocked")), 0], // not even this tab's memory holds it
+  ] as const) {
+    const { page, seen, moves } = cardOver(t, game(["a"]), aside);
     await page.newGame("blue");
     assert.equal(page.unmade, true);
     assert.deepEqual(moves(), ["a"]);
@@ -98,11 +103,28 @@ test("a game that cannot be set aside stays, and the card says so before a new g
   }
 });
 
+test("the card's line about one game lets no other game go: that one gets the line first", async t => {
+  const { page, seen, moves } = cardOver(t, game(["a"]), async () => { throw new Error("a fault"); });
+  await page.newGame("blue");
+  seen.kept = game(["b"], { started: "2026-12-24T01:00:00.000Z" }); // another tab's game, meanwhile
+  await page.newGame("blue");
+  assert.deepEqual(moves(), ["b"]);
+  assert.equal(seen.errors.length, 2);
+  await page.newGame("blue");
+  assert.deepEqual(moves(), []);
+});
+
+test("a game set aside goes without its id: another tab can play it on, and its end goes to the site under the id", async t => {
+  const { page, seen } = cardOver(t, game(["a"], { id: "the other tab's" }));
+  await page.newGame("blue");
+  assert.deepEqual(seen.ids, [undefined]);
+});
+
 test("the answer to play from a start brought sets the game in progress aside once, before the side is chosen", async t => {
   const { page, seen, moves } = cardOver(t, game(["a"]));
   page.brought = { start: null, moves: ["x"] };
   page.replacing = true;
-  await page.answer(true);
+  await Promise.all([page.answer(true), page.answer(true)]); // a double press answers once
   assert.equal(page.replacing, false);
   assert.equal(seen.kept, null);
   await page.newGame("blue");
