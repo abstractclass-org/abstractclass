@@ -27,7 +27,8 @@ import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, 
 import { blockStorage, expectReported, expectTabReview, fillStorage, fillStorageAfterWrites } from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { answerPostHog, expectLoadReport, expectOneBoardReport, keepBeacons, loadReports, lookLikeAVisitor, named,
+         withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview, testRecord } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -146,27 +147,12 @@ async function expectFailed(page: Page, source: string, failure: string) {
   expect(named(await withBeacons(page, sent), "load_failed").map(e => e.load_source)).toEqual([source]);
 }
 
-/** The `load` error reports that the pages sent so far. */
-const loadReports = async (page: Page) => (await withBeacons(page, sent))
-  .filter(e => e.event === "$exception" && e.properties.error_kind === "load");
-/** The engine's own words, which no page shows, go in the error report. */
-const expectReport = (page: Page) => expect.poll(async () => (await loadReports(page))
-  .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value)), { timeout: 30_000 })
-  .toContain("RuntimeError: unreachable");
-/** One such report went, and no other. The page counts its open (the event `opened`) after every report of the start,
- *  so a second report has gone too once that event has. */
-async function expectOneReport(page: Page, opened: "analysis_open" | "openings_open" = "analysis_open") {
-  await expectReport(page);
-  await expect.poll(async () => named(await withBeacons(page, sent), opened).length, { timeout: 60_000 }).toBe(1);
-  expect(await loadReports(page)).toHaveLength(1);
-}
-
 /** The page's failure went as one `load` report with its event, and no other failure went by the time that the page has
  *  left for `to`, another page of the site. */
 async function expectOneFailure(page: Page, to: string) {
-  await expectReport(page);
+  await expectLoadReport(page, sent);
   await leavePage(page, sent, to);
-  expect(await loadReports(page)).toHaveLength(1);
+  expect(await loadReports(page, sent)).toHaveLength(1);
   expect(named(await withBeacons(page, sent), "engine_error").map(e => e.error_kind)).toEqual(["load"]);
 }
 
@@ -203,7 +189,7 @@ for (const site of SITES) {
       await expect(alert(page)).toContainText(failed(site, "Load the page"), { timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectFailed(page, "review_file", "engine");
-      await expectReport(page);
+      await expectLoadReport(page, sent);
     });
 
     test("a shared review whose game the engine fails to check counts as `engine`", async ({ page, baseURL }) => {
@@ -213,7 +199,7 @@ for (const site of SITES) {
       await expect(alert(page)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectFailed(page, "review_share_link", "engine");
-      await expectReport(page);
+      await expectLoadReport(page, sent);
     });
 
     test("a kept review from a site that is no partner counts as `link`", async ({ page, baseURL }) => {
@@ -259,7 +245,7 @@ for (const site of SITES) {
       await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
       await expectNoHash(page);
-      await expectOneReport(page);
+      await expectOneBoardReport(page, sent);
     });
 
     // The board shows without its line, with the panel's own line for the failure (ReviewView's opensAgain).
@@ -273,7 +259,7 @@ for (const site of SITES) {
       expect(await trapped(page)).toBe(true);
       await expect(boardMoves(page)).toHaveCount(0);
       await expectNoHash(page);
-      await expectOneReport(page);
+      await expectOneBoardReport(page, sent);
       // The tab's memory holds the board that the store refused, so the link asks before it replaces that one
       await page.goto(at(site.board, baseURL));
       await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
@@ -285,7 +271,7 @@ for (const site of SITES) {
       await failDescribes(page);
       await page.goto(at(`/analysis#${new URLSearchParams({ record: site.brought })}`, baseURL));
       await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
-      await expectOneReport(page);
+      await expectOneBoardReport(page, sent);
     });
 
     // The page's line says to load it again as soon as the engine fails, so the report does not wait for the network,
@@ -448,7 +434,7 @@ for (const site of SITES) {
       await expect(alert(arrival)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(arrival)).toBe(true);
       await expectFailed(arrival, "partner_review", "engine");
-      await expectReport(arrival);
+      await expectLoadReport(arrival, sent);
     });
   });
 }
@@ -480,7 +466,7 @@ test.describe("Hedge School's Analysis board", () => {
     await expect(page.getByRole("alert")).toHaveText(
       `The Analysis board cannot load this link: ${failed(HEDGE_SCHOOL, "Open the link")} ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_share_link", "engine");
-    await expectReport(page);
+    await expectLoadReport(page, sent);
   });
 
   test("an analysis file whose start the engine fails to check counts as `engine`", async ({ page }) => {
@@ -491,7 +477,7 @@ test.describe("Hedge School's Analysis board", () => {
     await expect(page.getByRole("alert")).toHaveText(
       `The Analysis board cannot load this file: ${failed(HEDGE_SCHOOL, "Load the page")} ${HERE}`, { timeout: 60_000 });
     await expectFailed(page, "analysis_file", "engine");
-    await expectReport(page);
+    await expectLoadReport(page, sent);
   });
 
   test("a link whose start no game reaches counts as `rejected`", async ({ page }) => {
@@ -575,7 +561,7 @@ test.describe("Hedge School's Openings", () => {
       await failDescribes(page);
       await page.goto(path);
       await expectLine(page, failed(HEDGE_SCHOOL, advice));
-      await expectOneReport(page, "openings_open");
+      await expectOneBoardReport(page, sent, "openings_open");
     });
   }
 
@@ -590,7 +576,7 @@ test.describe("Hedge School's Openings", () => {
     await answerRequests(page, message => m => (m.request?.action === "describe_game" && m.request.moves?.length
       ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
     await page.goto("/openings");
-    await expectReport(page);
+    await expectLoadReport(page, sent);
     release();
     await expectLine(page, unstarted(HEDGE_SCHOOL, "Load the page"));
     await expectOneFailure(page, "/about");
@@ -615,7 +601,7 @@ test.describe("Hedge School's Openings", () => {
     await expect(page.getByRole("alert")).toHaveText(`Openings cannot open this record: ${failed(HEDGE_SCHOOL, "Open the link")} `
       + "Openings shows your last position instead.", { timeout: 60_000 });
     expect(await trapped(page)).toBe(true);
-    await expectReport(page);
+    await expectLoadReport(page, sent);
     await page.goto(LINK);
     await expect(here(page)).toHaveAttribute("data-path", LINE, { timeout: 60_000 });
     await expect(page.getByRole("alert")).toHaveCount(0);

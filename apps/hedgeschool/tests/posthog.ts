@@ -147,14 +147,22 @@ export async function withBeacons(page: Page, sent: Sent[]): Promise<Sent[]> {
   return inCaptureOrder(sent, kept.map(b => ({ url: b.url, body: Buffer.from(b.body, "base64") })));
 }
 
-/** The Analysis board on screen opened after a trap of its engine (keep-board.ts, failFirstDescribe), and sent one
- *  `load` error report, with the engine's own words. The page counts its open (`analysis_open`) after the opening's
- *  report, so a second report has gone too once that event has. */
-export async function expectOneBoardReport(page: Page, sent: Sent[]) {
-  await expect.poll(async () => named(await withBeacons(page, sent), "analysis_open").length, { timeout: 60_000 })
-    .toBe(1);
-  const words = (await withBeacons(page, sent))
-    .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
-    .map(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
-  expect(words).toEqual([expect.arrayContaining(["RuntimeError: unreachable"])]);
+/** The `load` error reports that the pages sent so far, each as its errors' words. */
+export const loadReports = async (page: Page, sent: Sent[]) => (await withBeacons(page, sent))
+  .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
+  .map(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
+
+/** The engine's own words of a trap (engine-fault.ts, keep-board.ts), which no page shows, went in a `load` report. */
+export const expectLoadReport = (page: Page, sent: Sent[]) =>
+  expect.poll(async () => (await loadReports(page, sent)).flat(), { timeout: 30_000 })
+    .toContain("RuntimeError: unreachable");
+
+/** The board on screen, the Analysis board's or Openings', opened after a trap of its engine (keep-board.ts,
+ *  failFirstDescribe), and sent one `load` error report, with the engine's own words. The page counts its open (the
+ *  event `opened`) after every report of the start, so a second report has gone too once that event has. */
+export async function expectOneBoardReport(page: Page, sent: Sent[],
+                                           opened: "analysis_open" | "openings_open" = "analysis_open") {
+  await expectLoadReport(page, sent);
+  await expect.poll(async () => named(await withBeacons(page, sent), opened).length, { timeout: 60_000 }).toBe(1);
+  expect(await loadReports(page, sent)).toEqual([expect.arrayContaining(["RuntimeError: unreachable"])]);
 }
