@@ -15910,8 +15910,9 @@ stayed silent. The page log and each spec's own `pageerror` listener missed such
 - **A page error still fails no case by itself.** Some cases cause one by intent (those of the load notice block
   the page's code). A case that allows none keeps its `pageerror` listener. So that no error of a passed case stays
   unseen, the run's reporter lists each such case with its errors at the end.
-- **The specs' own listeners stay.** 11 spec files besides `support-open.spec.ts` listen to `pageerror`. Each fails its
-  case on an error, or waits for one, which the page log does not do. `support-open.spec.ts` lost its own list.
+- **The specs' own listeners stay.** 11 spec files besides `support-open.spec.ts` and the new `page-log.spec.ts` listen
+  to `pageerror`. Each fails its case on an error, or waits for one, which the page log does not do.
+  `support-open.spec.ts` lost its own list.
 - **PostHog's requests are blocked on the site's own path too** in `error-page.spec.ts` and `load-notice.spec.ts`
   (`toPostHog`): they blocked posthog.com alone.
 - **The whole suite with it** (Tests 51566702561, Linux, Windows and WebKit): green, none skipped, and no error shows a
