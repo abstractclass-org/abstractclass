@@ -8,7 +8,7 @@ import { onDestroy, untrack } from "svelte";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
 import type { EngineSettings } from "@abstractclass/analysis/settings.ts";
-import { EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { EngineError, EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
@@ -46,7 +46,7 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   trackOnce(key: string, name: string, params?: EventParams): void;
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
   ended?(game: G, outcome: PracticeOutcome): void; // the site's part of a game's end, after its event
-  // The game in progress, when a start brought replaces it, into Your games: a game that the browser does not keep
+  // The game in progress, when another game replaces it, into Your games: a game that the browser does not keep
   // throws why (NotKept), which the page says (notKept). Answers the game's id in Your games, or null for no moves.
   setAside?(kept: K, rules: EngineWorker): Promise<string | null>;
   settings?(): void; // the site's part as the page goes back to the settings card
@@ -85,7 +85,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // What the player opens again then (engineLine): the link, for a start that came in the address. The start has left
   // the address, and the browser keeps none, so a new load shows Practice without it.
   again = $state<Again>("page");
-  // The page could not make the last game: the settings card says so (UNMADE_LINE) until a new game starts.
+  // The page could not make the last game, or could not set it aside (setAside): the settings card says so
+  // (UNMADE_LINE) until a new game starts.
   unmade = $state(false);
   // The site no longer has the network of the game in progress, whose bot cannot start: the page let the game go, and
   // the settings card says so until a new game starts.
@@ -138,6 +139,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
+  private settingAside = false; // a game goes into Your games now (setAside): no other game starts until it is there
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
@@ -253,9 +255,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.notice = `Practice cannot start from this ${what}: ${reason}`;
   }
 
-  /** A new game with the settings chosen and the side picked, from the standard start or the start brought. */
-  newGame(side: "blue" | "red" | "random") {
+  /** A new game with the settings chosen and the side picked, from the standard start or the start brought. Each new
+   *  game starts here. It takes the place of the game in progress, which is set aside first (setAside). */
+  async newGame(side: "blue" | "red" | "random") {
+    if (this.settingAside) return;
     this.choices.side = side;
+    if (!(await this.setAside())) return;
     this.unmade = false;
     this.dropped = false;
     this.notice = "";
@@ -266,6 +271,37 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.brought = null;
     this.site.kept.keep(kept);
     void this.play(kept, from);
+  }
+
+  /** Sets the game that the browser keeps in progress aside, so that another can take its place: one with moves goes
+   *  into Your games, unfinished. It can be another tab's. Answers whether the next game can start. It cannot when the
+   *  card has first to tell the player what became of that game: the side pressed again starts the next game.
+   *  - The browser did not keep it in Your games: the card says why, and whether this tab holds it.
+   *  - It could not be set aside (its moves are refused, or the page failed): it stays in progress, and the card gives
+   *    the line of a game that the page could not make (UNMADE_LINE). The next game then replaces it. */
+  private async setAside(): Promise<boolean> {
+    const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside;
+    if (!kept?.moves.length || !aside) return true;
+    // The last game, whose end is still on its way into Your games (PracticeGame's finish)
+    if (kept.id && kept.id === this.endSent?.kept.id) return true;
+    if (!rules) return false;
+    this.settingAside = true;
+    this.notKept = null;
+    this.tabOnly = null;
+    try {
+      this.tellKept(await keptOrTold(() => aside(kept, rules), this.tellNotKept));
+      if (this.left) return false;
+      this.site.kept.keep(null);
+      return !this.notKept && !this.tabOnly;
+    } catch (e) {
+      if (this.left) return false; // the page ended its engine as it went, which is no failure (design 17)
+      if (this.unmade) return true; // the card has said so
+      this.unmade = true;
+      if (!(e instanceof EngineError)) this.site.engineError(e, "practice"); // the rules' refusal: a fault of the game kept
+      return false;
+    } finally {
+      this.settingAside = false;
+    }
   }
 
   /** Back to the settings card, for the next game. */
@@ -294,16 +330,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  the game in progress. It answers once the rules are loaded. */
   async answer(fromBrought: boolean) {
     this.replacing = false;
+    if (fromBrought) return void (await this.setAside());
     const kept = this.site.kept.load();
-    if (fromBrought) {
-      const rules = this.rules;
-      if (kept && rules && this.site.setAside)
-        this.tellKept(await keptOrTold(() => this.site.setAside!(kept, rules), this.tellNotKept));
-      this.site.kept.keep(null);
-    } else if (kept) { // a game that another tab ended leaves the start brought
-      this.brought = null;
-      await this.play(kept, "resumed");
-    }
+    if (!kept) return; // a game that another tab ended leaves the start brought
+    this.brought = null;
+    await this.play(kept, "resumed");
   }
 
   /** The browser did not keep the last game in Your games: the page says why (notKept). */

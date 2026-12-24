@@ -131,6 +131,31 @@ test("Practice's record brought beside a game in progress: the question's answer
   for (const answer of await answers.all()) await expect(answer).toBeEnabled();
 });
 
+// Before, either one closed the question for good: "Play as Blue" then started the record's game over the game in
+// progress, which went nowhere. The question stays until the rules are ready, and closing it then goes on with that game.
+for (const [what, dismiss] of [
+  ["Escape", (page: Page) => page.keyboard.press("Escape")],
+  ["a click outside", (page: Page) => page.mouse.click(5, 5)],
+] as const) {
+  test(`${what} on Practice's question, during the rules' check and after it: the game in progress goes on`, async ({ page }) => {
+    await keepBefore(page, PRACTICE_GAME_KEY, IN_PROGRESS);
+    const check = await holdCheck(page);
+    await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
+    await check.waits();
+    const question = page.getByRole("dialog", { name: "Play from this record?" });
+    await expect(question).toBeVisible();
+    await dismiss(page);
+    await page.waitForTimeout(500); // a dialog that closes has gone by then
+    await expect(question).toBeVisible();
+    await check.answer();
+    await expect(question.getByRole("button", { name: "Go on with mine" })).toBeEnabled();
+    await dismiss(page);
+    await expect(question).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: /^Your turn/ })).toBeVisible({ timeout: 120_000 });
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).moves, PRACTICE_GAME_KEY)).toEqual(IN_PROGRESS.moves);
+  });
+}
+
 test("Practice left while the rules check a record brought: no side started a game, and no report goes", async ({ page }) => {
   const check = await holdCheck(page);
   await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);

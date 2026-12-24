@@ -1,8 +1,11 @@
 <script lang="ts">
   // The question when a start is brought to Practice while a game is in progress (design 24, item 4): the player
   // chooses the game in progress or the start brought, since a browser keeps one game in progress. The answers wait
-  // for the page's rules (`ready`). Closing the dialog keeps the game in progress. Each site gives its words: what
-  // becomes of the game in progress, and what was brought.
+  // for the page's rules (`ready`), and so does closing the dialog, which keeps the game in progress. Until then Escape
+  // and a click outside leave it open: a dialog that closed and came back would move the keyboard's focus twice, and a
+  // screen reader would read the question again. The function binding makes the dialog follow the page's `open` alone:
+  // without it, bits-ui closes the dialog itself. Each site gives its words: what becomes of the game in progress, and
+  // what was brought.
   import { Dialog } from "bits-ui";
 
   let { open, ready, title, description, play, onanswer }: {
@@ -15,7 +18,7 @@
   } = $props();
 </script>
 
-<Dialog.Root {open} onOpenChange={o => { if (!o && open && ready) onanswer(false); }}>
+<Dialog.Root bind:open={() => open, o => { if (!o && open && ready) onanswer(false); }}>
   <Dialog.Portal>
     <Dialog.Overlay class="dialog-overlay" />
     <Dialog.Content class="dialog-box w-[min(94vw,28rem)]">
