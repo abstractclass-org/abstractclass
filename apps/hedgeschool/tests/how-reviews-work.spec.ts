@@ -13,12 +13,19 @@ test("Hedge School's How a review works explains learning from mistakes", async 
   await expect(page.getByRole("heading", { name: "Learn from mistakes", exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toContainText(`"Learn from Blue's mistakes"`);
 });
-for (const [site, base, skip] of [["Cyanotype", CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview"],
-                                  ["Mistak", MISTAK, NO_MISTAK]] as const) {
-  test(`${site}'s How a review works does not name learning from mistakes yet`, async ({ page }) => {
-    test.skip(!base, skip);
-    await page.goto(new URL(PATH, base).href);
-    await expect(page.getByRole("heading", { name: "Hard positions", exact: true })).toBeVisible();
-    await expect(page.getByRole("main")).not.toContainText(MODE);
-  });
-}
+test("Cyanotype's How a review works explains learning from mistakes in Blueprints' words", async ({ page }) => {
+  test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
+  await page.goto(new URL(PATH, CYANOTYPE).href);
+  const heading = page.locator("h2", { hasText: /^Learn from mistakes$/ }), section = page.locator("h2:text-is('Learn from mistakes') + p + ul");
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(`"Learn from Blue's mistakes"`);
+  await expect(section).toContainText(`"Hint" tells you in words which kind of move starts the engine's best turn.`);
+  await expect(section).toContainText(`"Next hint" puts a ring on the board where the engine's best turn starts.`);
+  await expect(section).not.toContainText(/\b(edges?|enemy|area|map|minus)\b/i);
+});
+test("Mistak's How a review works does not name learning from mistakes yet", async ({ page }) => {
+  test.skip(!MISTAK, NO_MISTAK);
+  await page.goto(new URL(PATH, MISTAK).href);
+  await expect(page.getByRole("heading", { name: "Hard positions", exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(MODE);
+});

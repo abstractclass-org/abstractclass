@@ -24,12 +24,12 @@ registerHooks({
 });
 const { default: LearnMistakes } = await import("./LearnMistakes.svelte");
 
-// Enclosure's facts, and Blueprints' and Tak's as they are once those sites have the mode, with the ring as their hint.
-const EDGE = { move: "edge", moves: "edges", Move: "Edge" }, MOVE = { move: "move", moves: "moves", Move: "Move" };
-const ENCLOSURE = { words: EDGE, hints: { map: true, startOf: true } };
-const BLUEPRINTS = { words: MOVE, hints: { map: false, startOf: true } };
+// Enclosure's facts, and Blueprints' and Tak's as they are once Mistak has the mode, with the kind in words and the ring as their hints.
+const EDGE = { move: "edge", moves: "edges", Move: "Edge", opponent: "enemy" }, MOVE = { move: "move", moves: "moves", Move: "Move", opponent: "opponent" };
+const ENCLOSURE = { words: EDGE, hints: { map: true, kindOf: false, startOf: true } };
+const BLUEPRINTS = { words: MOVE, hints: { map: false, kindOf: true, startOf: true } };
 const TAK = { words: { ...MOVE, pass: { you: "", side: "", noun: "" } }, players: ["White", "Black"] as const, oneMoveATurn: true,
-              hints: { map: false, startOf: true } };
+              hints: { map: false, kindOf: true, startOf: true } };
 /** The section's text, with no tags. */
 const textOf = (game: GameFacts) => render(LearnMistakes, { props: { game } }).body
   .replace(/<!--.*?-->|<[^>]+>/gs, " ").replace(/\s+/g, " ").trim();
@@ -43,7 +43,7 @@ test("a game with noLearn gets no section, and the switch alone turns it on", ()
 
 test("the section names the buttons as the card has them", () => {
   const text = textOf(ENCLOSURE), state = learnStart([]);
-  const button = (b: "hint" | "solution", hints: Hint[]) => learnButtonText(b, { ...state, step: "find", hints }, "", "turn", true);
+  const button = (b: "hint" | "solution", hints: Hint[]) => learnButtonText(b, { ...state, step: "find", hints }, { other: "", unit: "turn", opponent: "enemy" }, true);
   for (const name of [button("hint", []), button("hint", ["map"]), button("solution", [])])
     assert.ok(text.includes(`"${name}"`), name);
   for (const side of ["Blue", "Red"]) assert.ok(text.includes(`"Learn from ${side}'s mistakes"`), side);
@@ -61,11 +61,15 @@ test("the section's numbers are the code's", () => {
 
 test("the section has the game's own words, and only the hints that it has", () => {
   const blueprints = textOf(BLUEPRINTS), tak = textOf(TAK);
-  assert.doesNotMatch(blueprints, /edge|map|"Next hint"/);
-  assert.match(blueprints, /"Hint" puts a ring/);
+  assert.doesNotMatch(blueprints, /edge|enemy|area|map|minus/i);
+  assert.match(blueprints, /"Hint" tells you in words which kind of move starts the engine's best turn\. "Next hint" puts a ring/);
+  assert.match(blueprints, /the hints are about the other move\./);
+  assert.match(textOf({ ...BLUEPRINTS, hints: { map: false, kindOf: false, startOf: true } }), /The hints: "Hint" puts a ring/);
+  assert.match(textOf(ENCLOSURE), /the ring shows where the other edge starts\. If the page has no map to show,/);
   assert.match(tak, /"Learn from White's mistakes" and "Learn from Black's mistakes"/);
   assert.doesNotMatch(tak, /\bturns?\b|edge|with a pass|"Review by"/); // each turn is one move, and Tak has no pass
-  const noHints = textOf({ ...TAK, hints: { map: false, startOf: false } });
+  assert.match(tak, /"Hint" tells you in words which kind of move the engine's best move is\. "Next hint" puts a ring/);
+  const noHints = textOf({ ...TAK, hints: { map: false, kindOf: false, startOf: false } });
   assert.doesNotMatch(noHints, /hint/i);
   assert.match(noHints, /"Show the solution" plays the engine's best move/); // the card has this button with no hint too
 });

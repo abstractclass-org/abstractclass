@@ -18,6 +18,8 @@
     placed: { blueprint: BlueprintNumber; name: string; rank: number }[]; // the placements' blueprints, for their chips
     line: (HandEdit & { n: number })[];
     labels: { at: HandHex; label: Label; note?: string }[]; // the quality labels of the turn just played's edits, on their new places
+    ghost: HandEdit[]; // the edits of the game's turn where a mistake starts (learning from mistakes), drawn faintly
+    ring: HandHex | null; // the cell that the last hint rings
   }
   /** The player's own move in the mover's hand: the blueprint and the cell chosen, the cell's marked new places, and
    *  the new place where the cell shows faded (the one that a tap shows, or the one under a mouse's pointer). */
@@ -33,7 +35,7 @@
    *  legal edit can have is in the box. The box does not depend on the player's own move: the hands keep their scale
    *  and their places whether the input is on or off, and when the player chooses a blueprint or a cell. */
   export function blueprintBoxes(hand: Hand, marks: HandMarks): Box[] {
-    const edits = [marks.last, ...marks.turn, ...marks.candidates, ...marks.line].filter(e => !!e);
+    const edits = [marks.last, ...marks.turn, ...marks.candidates, ...marks.line, ...marks.ghost].filter(e => !!e);
     return hand.map((b, i) => {
       const n = (i + 1) as BlueprintNumber;
       const hexes: Hex[] = [[0, 0]];
@@ -205,6 +207,14 @@
     {@render arrow(e, "last")}
   {/each}
 
+  <!-- The game's turn where a mistake starts: the edit's arrow and the cell's new place, faint and dashed. -->
+  {#each marks.ghost as e, i (i)}
+    <g class="game-turn">
+      <path d={hexPath(...at(e.to), 0.86 * unit)} class="game-turn-to" />
+      {@render arrow(e, "line")}
+    </g>
+  {/each}
+
   <!-- The candidates' edits: the rank on the cell that the edit moves, an arrow, and the cell's new place dashed. -->
   {#each marks.candidates.toSorted((a, b) => b.rank - a.rank) as c (c.name)}
     {@const [x, y] = at(c.to)}
@@ -251,6 +261,12 @@
     {/each}
   {/if}
 
+  <!-- The last hint's ring, as the board draws one (Board.svelte). -->
+  {#if marks.ring}
+    {@const [cx, cy] = at(marks.ring)}
+    <circle {cx} {cy} r={0.62 * unit} class="ring-halo" /><circle {cx} {cy} r={0.62 * unit} class="ring" />
+  {/if}
+
   <!-- The quality label of an edit of the turn just played, at the upper right of the cell's new place, as the board
        puts a placement's (Board.svelte). -->
   {#each marks.labels as l (cellKey(l.at.blueprint, l.at.hex))}
@@ -291,6 +307,10 @@
   .arrow-head.cand { fill: var(--candidate); }
   .first .arrow-head.cand { fill: var(--engine); }
   .arrow-head.line { fill: var(--own); }
+  .game-turn { opacity: 0.6; pointer-events: none; }
+  .game-turn-to { fill: none; stroke: var(--own); stroke-width: 1.5; stroke-dasharray: 3 2; }
+  .ring-halo { fill: none; stroke: var(--board-bg); stroke-width: 5; pointer-events: none; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; pointer-events: none; }
   .target { fill: none; stroke: var(--candidate); stroke-width: 1.5; stroke-dasharray: 2 2; }
   .first .target { stroke: var(--engine); }
   .rank-chip, .rank { fill: var(--candidate); stroke: var(--board-bg); stroke-width: 1; }

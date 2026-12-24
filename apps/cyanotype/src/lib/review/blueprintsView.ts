@@ -30,6 +30,7 @@ import { alignMap, boardState, mapIndex } from "./blueprintsMap.ts";
 import { loadDisplay, saveDisplay } from "./display.ts";
 import { IMAGE_WORDS } from "./blueprintsImage.ts";
 import { GAME_FACTS } from "./gameFacts.ts";
+import { kindOf, startOf } from "./learnHints.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
 import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
 import { captures } from "../sound.ts";
@@ -86,6 +87,8 @@ export const blueprintsView: ViewGame<Blueprints> = {
   trainedKomi: TRAINED_KOMI.blueprints, // past it, the notice of a komi that the network did not learn (design 33)
   oneMoveALine: true,
   noLearn: GAME_FACTS.noLearn,
+  kindOf,
+  startOf,
   // The table's name takes its cell's width, in the move list's monospaced font. Each name is as large as its cell
   // allows (`fitName`): the longest names are edits (1:-12,-10>3:-11,-12, 19 characters), which get smaller where the
   // cell is narrower, down to NAME_LEAST (table.ts), and are cut there. A placement's name is short, and keeps its

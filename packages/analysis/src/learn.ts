@@ -60,14 +60,17 @@ export interface BestStart<M> { move: M; before: M[]; right: 0 | 1 | null }
 /** Where the engine's best turn starts, for the hint: its first move. Where the game's turn already has that move, the hint
  *  names the best turn's other one, because a move of the game's turn tells the player nothing (design 35, item 3). After
  *  the game's own first move, that is the first choice of the search there (`middle`). It can differ from the second move
- *  of `best`, which the solution shows: judgeTry accepts both. */
+ *  of `best`, which the solution shows: judgeTry accepts both. The game's second move is the best turn's first one where the
+ *  game's turn is the same turn with that move played first. Its name alone does not say so: a name can mean another move
+ *  after the game's first one (Blueprints' edits), and two names one move. In a turn whose order counts, the best turn's
+ *  first move stays the hint, because the order is what the player looks for. */
 export function bestStart<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, { moves, best, position }: Moment<G>,
                                                middle?: Analysis<G["move"]>): BestStart<G["move"]> {
   const [first, second] = best;
   if (moves.length > 1) {
     const other = isSameTurn(game, moves.slice(0, 1), [first], position) ? middle?.candidates[0]?.edge ?? second : undefined;
     if (other !== undefined) return { move: other, before: moves.slice(0, 1), right: 0 };
-    if (second !== undefined && game.equal(moves[1], first)) return { move: second, before: [first], right: 1 };
+    if (second !== undefined && isSameTurn(game, moves, [first, moves[0]], position)) return { move: second, before: [first], right: 1 };
   }
   return { move: first, before: [], right: null };
 }
@@ -168,7 +171,7 @@ export type LearnStep = "none" | "find" | "first" | "waiting" | "evaluating" | "
 export type Outcome = "solved" | "shown" | "skipped";
 
 /** A hint of a moment, by what it shows: the area map of the game's turn, or where the engine's best turn starts. */
-export type Hint = "map" | "start";
+export type Hint = "map" | "kind" | "start";
 
 /** The mode's state for one side. The moments are fixed when the mode opens. */
 export interface LearnState<G extends GameTypes> {

@@ -15921,3 +15921,39 @@ stayed silent. The page log and each spec's own `pageerror` listener missed such
   load notice's cases block. The third is a SecurityError in 4 cases of `layout.spec.ts`: its script `answerConsent`
   writes to `localStorage` with no catch, and it also runs in frames with no storage (the first about:blank, and
   Ko-fi's blocked frame).
+
+### Learning from mistakes on Cyanotype (2026-12-24)
+
+Cyanotype's review has the mode of design 35, by its item 7 (abscls-7e9.5): the Report's two buttons, the card, and
+the section of "How a review works". The site has no area map, so its first hint is in words.
+
+- **The hint in words is a part of the shared mode.** A game's view gives `kindOf`, the kind of a move in words, or
+  nothing at a position where the words say nothing. The hint comes after the area map and before the ring, so an area
+  map that comes later is the first hint without a change of the mode. Mistak's hint of design 35, item 8, fits the
+  same function: its facts still keep the mode out, and nothing changed on its pages.
+- **The place that a ring marks has its own type** (`place` in the view's types). On Cyanotype it is a hex of the
+  field or a cell of a hand, and the type of a note's point stays the hex.
+- **An edit moves the frames of the hand.** After an edit, each blueprint goes back to its own frame, so a cell that
+  the turn's second move names can stand at another hex of the hand that the board shows. `learnHints.ts` maps the
+  ring and the faint turn back through the edits before them. A check that compared the names alone would ring a wrong
+  cell.
+- **Found in the browser.** While the opponent's answer showed, Cyanotype's board took no move, because the hand on it
+  is the one after the answer's moves. A click there now takes the cell at its place before them. On the field of the
+  whole game, the ring was 8 pixels across. It now has a radius of at least 9 pixels. The longest hint had a fourth
+  line in the card at 360 pixels, which has room for three, so the ring's words give a cell in the notation (`the cell
+  1:1,1`).
+- **The phone's status line gives the first hint in short.** It said "Find a better turn for Blue.", as it does beside
+  Hedge School's map, but nothing on Cyanotype's board shows the hint. The card's sentence lost its last word there,
+  the blueprint's number, at 390 pixels. The line now says "First move: an edit that takes a cell from blueprint 3."
+- **Whether the game's second move is the best turn's first one** is now asked of the game's own rule for the same
+  turn (`isSameTurn`), not of the two names. On Enclosure the answer is the same as before. On Blueprints, a name can
+  mean another move after an edit, and the order of two placements can change the score.
+- **"Opponent" is a word that each site states** (`words.opponent`): the button "Show the opponent's answer" takes it.
+  Hedge School keeps "enemy".
+- **Tests:** `tests/cyanotype-learn.spec.ts` runs the mode on the stored reviews of the test game, of the whole game
+  and of the game with a twin, with the engine off and made-up results for the tries. A turn whose other order gives
+  another hand needs its own result there, so the page does not take it for the best turn at once. Two mistakes of the
+  whole game test the best turn's two placements in the other order. At Blue's turn 41 the rules give 1847 to 1988 in
+  both orders, so the page takes it at once. At Red's turn 40 they give 1635 to 1887 in one order and 1635 to 1890 in
+  the other, because a capture scores the stars on the board, so the page searches it. No mistake of the two stored
+  games has only its second move right: unit tests cover that hint.

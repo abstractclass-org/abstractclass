@@ -354,7 +354,7 @@
   const learn = untrack(() => (board || view.noLearn ? null : new LearnMode<G>({
     view, review: () => R, game: () => game, unit: () => unit, names: () => mainNames, path: () => path, depth: () => reviewVisits,
     settings: () => `${unit} ${display.reviewFor} ${engine?.network} ${reviewVisits}`,
-    mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
+    mapHint, kindHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
     ended: end => onlearnend?.(end),
   })));
   // As the page goes, `learn_end` goes with the last events that PostHog's client sends
@@ -368,8 +368,8 @@
     if (!before || !after) return game.paused || paths.some(p => game.hasNoMap(p) || game.mapFailed(p)) ? "none" : "comes";
     return differenceMap(aligned(before, after), after, m.player, display.mapMin.difference).some(x => x?.kind === "fall") ? "ready" : "empty";
   }
-  /** The place that the ring marks, with its name: where the engine's best turn starts. */
-  const hintPlace = $derived(learn?.moment && learn.best ? view.startOf?.(learn.best.move, learn.moment.position, learn.best.before) : undefined);
+  /** Whether the kind of the best turn's start can be a hint: the game has words for it at that position. */
+  function kindHint(m: Moment<G>): boolean { return !!learn && !!view.kindOf?.(learn.bestOf(m).move, m.position); }
   // The game's moves and positions: the same arrays from one result to the next, so that what is derived from them is
   // not derived again at each result.
   const moves = $derived(R.data.moves);
@@ -382,6 +382,8 @@
   const pos = $derived(mainAt ?? sharedLength(path, mainNames)); // on the game's line: here, or where the variation leaves it
   const branchNode = $derived(mainAt === null ? branches[here] : undefined);
   const position = $derived(branchNode?.position ?? R.data.positions[pos]);
+  /** The place that the ring marks, with its name: where the engine's best turn starts. */
+  const hintPlace = $derived(learn?.moment && learn.best ? view.startOf?.(learn.best.move, learn.moment.position, learn.best.before, position) : undefined);
   // The game has ended here: only the rules end it. A game that ended early (a resignation, a forfeit) or a line that
   // stops (the Analysis board's, an unfinished game) has a search at its last position, as any position.
   const over = $derived(!!position.over);
@@ -1998,7 +2000,8 @@
     return learnText(s, {
       side: sideName[learn.player], enemy: sideName[learn.player === 0 ? 1 : 0], unit: tryWord, move: view.words.move, first: learn.first,
       played: m ? `${turnBefore(m.start)}${names(m.moves)}` : "", best: m ? names(m.best) : "",
-      ring: hintPlace && learn.best ? { at: hintPlace.name, right: learn.best.right } : undefined, answer: names(learn.line?.answer ?? []),
+      right: learn.best?.right, kind: learn.best && learn.moment && view.kindOf?.(learn.best.move, learn.moment.position), ring: hintPlace?.name,
+      answer: names(learn.line?.answer ?? []),
       wait: learn.error ? engineLine("error", view.engineName) : game?.engineReady ? undefined : NETWORK_LOADS,
     });
   });
@@ -2497,7 +2500,7 @@
 <!-- The Analysis: the candidates table, or the book's table in its place, and the move list. -->
 {#snippet analysisView()}
   {#if learn && learnWords}
-    <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} unit={tryWord} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
+    <LearnCard mode={learn} side={sideName[learn.player]} text={learnWords.text} unit={tryWord} opponent={view.words.opponent} onother={() => openLearn(learn.player === 0 ? 1 : 0)}
                other={learnSides.length > 1 ? sideName[learn.player === 0 ? 1 : 0] : null} />
   {/if}
   {#if hidden}
@@ -3353,7 +3356,7 @@
           previewPlayer={mover}
           marks={previewing ? [] : marks}
           ghost={previewing ? [] : learn?.ghost}
-          ring={!previewing && learn?.marksBest ? hintPlace?.point : null}
+          ring={!previewing && learn?.marksBest ? hintPlace?.place : null}
           layers={display.layers}
           areaMap={shownMap}
           areaOf={shownMap ? shownOwnership ?? null : null}

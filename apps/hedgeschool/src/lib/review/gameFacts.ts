@@ -4,5 +4,5 @@
 import type { GameFacts, GameWords } from "@abstractclass/review/game.ts";
 
 /** Enclosure's word for a move: the review's, and a shared review's intro (Arrival.svelte). */
-export const WORDS: GameWords = { move: "edge", moves: "edges", Move: "Edge" };
-export const GAME_FACTS: GameFacts = { words: WORDS, hints: { map: true, startOf: true } };
+export const WORDS: GameWords = { move: "edge", moves: "edges", Move: "Edge", opponent: "enemy" };
+export const GAME_FACTS: GameFacts = { words: WORDS, hints: { map: true, kindOf: false, startOf: true } };

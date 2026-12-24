@@ -29,6 +29,7 @@ export interface LearnPage<G extends GameTypes> {
    *  the mode, and so does another analysis of the game (Review again), whose results the moments did not come from. */
   settings(): string;
   mapHint(moment: Moment<G>): MapHint;
+  kindHint(moment: Moment<G>): boolean; // the best turn's start has a kind to say in words (the view game's `kindOf`)
   rings: boolean; // the board can mark where a move starts (the view game's `startOf`)
   showBoard(): void; // the board comes into view, where the card is under it (a phone): the card drew on it
   go(path: string[]): void; // the board goes to a position of the tree
@@ -210,7 +211,8 @@ export class LearnMode<G extends GameTypes> {
   /** The hints that the page has for a moment, in the order that they come. */
   #hintsOf(moment: Moment<G>): Hint[] {
     const map = this.#page.mapHint(moment);
-    return [...(map === "ready" || map === "comes" ? ["map" as const] : []), ...(this.#page.rings ? ["start" as const] : [])];
+    return [...(map === "ready" || map === "comes" ? ["map" as const] : []), ...(this.#page.kindHint(moment) ? ["kind" as const] : []),
+            ...(this.#page.rings ? ["start" as const] : [])];
   }
   /** The next hint of the moment on the card, or null: the page has no more. */
   readonly nextHint = $derived.by((): Hint | null => {
@@ -222,8 +224,9 @@ export class LearnMode<G extends GameTypes> {
     this.#after({ type: "hint", hint: this.nextHint });
     this.#page.showBoard();
   }
-  /** What the hint of the best turn's start points at, or null with no open moment. */
-  readonly best = $derived.by(() => this.moment && bestStart(this.#page.view, this.moment, this.#page.review().data.analysis[this.moment.start + 1]));
+  /** What the hints of the best turn's start are about, or null with no open moment. */
+  readonly best = $derived.by(() => this.moment && this.bestOf(this.moment));
+  bestOf(moment: Moment<G>) { return bestStart(this.#page.view, moment, this.#page.review().data.analysis[moment.start + 1]); }
   /** The board marks that place: at the moment's start, and after the try's first move only where the hint is about the
    *  turn's other one. */
   get marksBest(): boolean {

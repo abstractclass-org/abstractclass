@@ -74,8 +74,8 @@ export const enclosureView: ViewGame<Enclosure> = {
   nameText: "[--name-x:max(4.1,var(--name-em,0))] [--name-fit:calc(90.2cqi/var(--name-x))] w-[calc(var(--name-x)*1em)] truncate text-[length:clamp(0.7em,var(--name-fit),1em)]",
 
   startOf: (edge, position, before) => {
-    const point = startPoint(edge, position, before);
-    return { point, name: pointName(...point) };
+    const place = startPoint(edge, position, before);
+    return { place, name: pointName(...place) };
   },
 
   movesLeft: p => p.movesLeft,

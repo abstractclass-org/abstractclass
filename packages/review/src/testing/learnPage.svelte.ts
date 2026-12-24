@@ -14,6 +14,7 @@ export class LearnTestPage {
   path = $state.raw<string[]>([]);
   settings = $state("turn both lite 512");
   map = $state<MapHint>("ready"); // the area map of a mistake's turn, as a hint
+  kind = $state(false); // the best turn's start has a kind to say in words
   after = $state.raw<Record<string, Analysis<string>>>({}); // the analyses outside the game, by path key
   opened: (Moment<Words> | null)[] = []; // each moment that the mode opened, and null for none
   looks = 0; // how often the card brought the board into view
@@ -48,7 +49,7 @@ export class LearnTestPage {
     this.end = $effect.root(() => {
       mode = new LearnMode<Words>({
         view, review: () => R, game: () => this.#game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
-        settings: () => this.settings, mapHint: () => this.map, rings, showBoard: () => this.looks++, go: p => this.go(p),
+        settings: () => this.settings, mapHint: () => this.map, kindHint: () => this.kind, rings, showBoard: () => this.looks++, go: p => this.go(p),
         playLine: async p => { this.played.push(pathKey(p)); this.go(p); }, ended: end => { this.ended.push(end); },
       });
     });

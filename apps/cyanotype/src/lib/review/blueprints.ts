@@ -18,7 +18,7 @@ import { boardMove, playerOf, sitePosition, stepOf, type DescribeReply, type Eng
 import { hexKey } from "../board/hex.ts";
 import type { BlueprintInput } from "../board/blueprintInput.svelte.ts";
 import type { InputRules } from "../board/input.ts";
-import { editHand, footprintOf, starsOf, type Blueprint, type BoardMove, type Hand, type Kind, type SitePosition } from "../board/position.ts";
+import { editHand, footprintOf, starsOf, type Blueprint, type BoardHex, type BoardMove, type Hand, type Kind, type SitePosition } from "../board/position.ts";
 import type { Display } from "./display.ts";
 import { mapWithView } from "./blueprintsMap.ts";
 
@@ -73,6 +73,7 @@ export interface Blueprints extends ViewTypes {
   note: BoardNote;
   input: BlueprintInput;
   point: readonly [number, number];
+  place: BoardHex;
   book: never;
 }
 

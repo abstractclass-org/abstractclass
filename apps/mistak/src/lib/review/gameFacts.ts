@@ -8,7 +8,7 @@ import { PLAYER_NAMES } from "../board/position.ts";
  *  names the notation's row a move, as PTN does ("Ply 15 of 15 · Move 8 · White to play"). The candidates' table heads
  *  the mover's win with "Wins", and its title names the side ("White wins"), so that the heading fits its column. Tak
  *  has no pass: the threat is the other player's best move if the player skips a move (design 34, "The threat"). */
-export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", ply: "ply", Ply: "Ply", Turn: "Move",
+export const WORDS: GameWords = { move: "move", moves: "moves", Move: "Move", opponent: "opponent", ply: "ply", Ply: "Ply", Turn: "Move",
                                   Wins: "Wins",
                                   pass: { you: "skip your move", side: "skips a move", noun: "skipped move" } };
 export const GAME_FACTS: GameFacts = {
@@ -16,5 +16,5 @@ export const GAME_FACTS: GameFacts = {
   players: PLAYER_NAMES,
   oneMoveATurn: true,
   noLearn: true, // learning from mistakes comes to Mistak with abscls-7e9.9
-  hints: { map: false, startOf: false },
+  hints: { map: false, kindOf: false, startOf: false },
 };

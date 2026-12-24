@@ -4,7 +4,8 @@
 ("Questions under review"), so an answer can still change. Hedge School's review has the card, with the two hints, the
 enemy's answer to a refused turn and the game's turn after a solved moment. These texts of the card are under review
 too: "Finish" on the last mistake, no loss in the text where it reads 0.0%, and the words of the hints, of the enemy's
-answer and of the game's turn. Cyanotype and Mistak keep the Report's buttons out.
+answer and of the game's turn. Cyanotype's review has the mode too, with its hint in words and its ring (item 7).
+The texts of item 7's table are under review too. Mistak keeps the Report's buttons out.
 **Decided:** 2026-12-23.
 
 ## Context
@@ -182,7 +183,7 @@ status region, so a screen reader says each new state.
 The text is text that a player follows, so it is strict Simplified Technical English. The moves and the numbers in it
 are examples. A line of the card never breaks inside a move's name. With "Review by" set to Edge, the texts say "edge"
 for "turn". On a phone the status line repeats one sentence of the text, the one that says what to do or what the
-verdict is.
+verdict is. A hint in words is there in short (item 7).
 
 | State | Text | Buttons |
 |---|---|---|
@@ -252,11 +253,12 @@ verdict is.
    ([`puzzle/src/ctrl.ts`](https://github.com/lichess-org/lila/blob/6c77a4e067d18dead9bdeafb9c1b9a126b247112/ui/puzzle/src/ctrl.ts#L529-L532)).
 
 **Where the game's turn already has the best turn's first edge,** the hints name the second one: "The first edge of the
-game's turn is right. Find a different second edge." The ring is then on the second edge's first point. Only the ring's
-hint says so, because the first hint gives nothing of the answer. This second edge is the engine's first choice at the
-game's position between the two edges, which has a search of its own. A hint that names an edge of the game's turn
-tells the player nothing. This is so at 3 of the 29 moments of Blueprints ("How many moments a game gives"). Where the
-game's second edge is the best turn's first one, the ring is on the best turn's other edge, for the same reason.
+game's turn is right. Find a different second edge." The ring is then on the second edge's first point. The ring's hint
+and the hint in words (items 7 and 8) say so. The area map's does not, because it gives nothing of the answer. This
+second edge is the engine's first choice at the game's position between the two edges, which has a search of its own. A
+hint that names an edge of the game's turn tells the player nothing. This is so at 3 of the 29 moments of Blueprints
+("How many moments a game gives"). Where the game's second edge is the best turn's first one, the ring is on the best
+turn's other edge, for the same reason.
 
 **The hint's second edge and the solution's can differ.** The solution is the line of the search at the turn's start,
 and the hint reads the search after the first edge. In the stored reviews, the two name different second edges at 12 of
@@ -452,11 +454,13 @@ By [design 29](29-shared-packages.md), item 11, the mode is shared from its firs
 | When two turns are the same turn (item 2) | the analysis's game interface (`packages/analysis/src/game.ts`), an optional function. Without it, the same moves in either order (Enclosure). Cyanotype gives its own (item 7) |
 | The mode's state on the page, and the card | `packages/review/src/learn.svelte.ts`, `packages/review/src/LearnCard.svelte` (new) |
 | The Report's buttons, the hidden answers, the keys | `packages/review/src/ReviewView.svelte` |
-| The words of the two hints of item 3 | `packages/review/src/learnText.ts` |
+| The words of the hints | `packages/review/src/learnText.ts` |
 | The game's own hints of items 7 and 8 (their words and what they mark), and the word for a turn | the view's game interface (`packages/review/src/game.ts`), filled in by each site |
 | "A move is final now" (item 8) | the view's game interface: the view tells the game's input while a moment is open. Mistak needs it |
 | The switch that keeps the Report's buttons out | the view's game interface: `noLearn`, as `noLead` keeps the lead out. Mistak sets it (item 8) |
+| The kind of a move, in words | the view's game interface: `kindOf`, an optional function. It gives no kind where the words say nothing at a position. The hint comes after the area map and before the ring |
 | The place that a hint marks, with its name | the view's game interface: `startOf`, an optional function. Without it, the game has no such hint |
+| The word for the other player | the view's game interface: `words.opponent` |
 | The mark of a hint (`ring`), and the game's turn drawn faintly (`ghost`) | each site's board |
 
 The player's own moves use the view's `input`, which takes them on the engine's rules on each site.
@@ -536,7 +540,33 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
 
   Where the game's first move already gives the position of the best turn's first move, both hints name the second move
   (item 3): "The first move of the game's turn is right. The best turn goes on with a placement of blueprint 1." If an
-  area map comes later, it becomes the first hint, as on Hedge School.
+  area map comes later, it becomes the first hint, as on Hedge School. The texts that item 3's table does not have:
+
+  | State | Text | Buttons |
+  |---|---|---|
+  | Find, after the kind of an edit | "The best turn starts with an edit that takes a cell from blueprint 2. Find a better turn for Blue." | Next hint, Show the solution, Skip |
+  | Find, after the kind of a placement | "The best turn starts with a placement of blueprint 1. Find a better turn for Blue." | Next hint, Show the solution, Skip |
+  | Find, after the kind, where the first move of the game's turn is right | "The first move of the game's turn is right. The best turn goes on with a placement of blueprint 1." | Next hint, Show the solution, Skip |
+  | Find, after the kind, where only its second move is right | "The second move of the game's turn is right. The best turn also has an edit that takes a cell from blueprint 2." | Next hint, Show the solution, Skip |
+  | Find, after the ring on a cell of a hand | "The engine's best turn starts at the cell 2:1,0 (the ring). Find a better turn for Blue." | Next hint, Show the solution, Skip |
+  | Find, after the ring on a hex of the field | "The first move of the game's turn is right. Find a different second move. It starts at the hex 3,-1 (the ring)." | Next hint, Show the solution, Skip |
+  | Refused, after the kind of a move there | "The best turn starts with a placement of blueprint 1. Try another turn for Blue." | Show the opponent's answer, Next hint, Show the solution, Skip |
+
+  - **Where only the game's second move is right,** the two moves must give the same turn in either order. If the order
+    changes the score, the hints name the best turn's first move, also where the game's turn has it as its second one:
+    the order is then what the player looks for.
+  - **On a phone the status line gives the first hint in short,** because nothing on the board shows it: "First move: an
+    edit that takes a cell from blueprint 2." The line has no room for the card's sentence at 390 pixels, and the
+    blueprint's number is its last word.
+  - **A cell of a hand can have another place after an edit,** because each blueprint goes back to its own frame. The
+    ring and its words use the frames of the hand that the board shows. At the mistake's start, a cell that the turn's
+    first move brings to its place is ringed where it stands before that move. If the player's first move gives
+    another hand, the board has no ring.
+  - **The game's turn shows faintly** at the mistake's start: each placement's outline on the field, and each edit's
+    arrow and new place in the hand.
+  - **A try can begin while the opponent's answer shows,** as on Hedge School. The hand on the board is then the one
+    after the answer's moves, so a click on it takes the cell at its place before them.
+  - **The ring keeps a radius of at least 9 pixels on the field,** because a big game makes the hexes small.
 - **The wait is longer.** On a desktop, 256 visits take 16 to 25 seconds, so an acceptance comes then, and a refusal
   after 30. On a slow device both take about 30. The progress bar matters more, and so does the later step that searches
   likely turns ahead.
@@ -753,7 +783,7 @@ mistake of its own in the first version.
 
 ## Where it is
 
-Built, with the card on Hedge School's review:
+Built, on Hedge School's review and on Cyanotype's:
 
 - `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
   `learnAfter`, `learnCounts`), the moment that is open (`momentOpen`), where the best turn starts for the ring
@@ -775,17 +805,20 @@ Built, with the card on Hedge School's review:
 - `packages/review/src/howReviews/LearnMistakes.svelte`: the section "Learn from mistakes" of the page "How a review
   works". It reads the site's facts of its game (`GameFacts` in `game.ts`, each site's
   `apps/<site>/src/lib/review/gameFacts.ts`): `noLearn`, the words, the players' names, whether a turn is one move, and
-  which hints the game has. The view takes all but the hints from the same module, which has no board, so the page stays
-  light. Each site's `gameFacts.test.ts` checks the facts against its view, and that they load no board and no engine
-  code (`packages/review/src/testing/gameFacts.ts`).
-- `packages/review/src/game.ts`: `noLearn`, `startOf`, and the board's `ghost` and `ring`
+  which hints the game has (`map`, `kindOf`, `startOf`). The view takes all but the hints from the same module, which
+  has no board, so the page stays light. Each site's `gameFacts.test.ts` checks the facts against its view, and that
+  they load no board and no engine code (`packages/review/src/testing/gameFacts.ts`).
+- `packages/review/src/game.ts`: `noLearn`, `kindOf`, `startOf`, and the board's `ghost` and `ring`
   (`apps/hedgeschool/src/lib/board/Board.svelte`). Enclosure's `startOf` is `startPoint` in
   `apps/hedgeschool/src/lib/review/enclosure.ts`.
+- `apps/cyanotype/src/lib/review/learnHints.ts`: Blueprints' `kindOf` and `startOf`, and the game's turn in the hands at
+  its start (`turnAtStart`). `apps/cyanotype/src/lib/board/Board.svelte` and `Hand.svelte` draw the ring and the faint
+  turn, on the field and in the hands.
 - The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, `tests/how-reviews-work.spec.ts`, the counts in
-  `tests/analytics.spec.ts`, and "layout of learning from mistakes" in `tests/layout.spec.ts`.
+  `tests/analytics.spec.ts`, and "layout of learning from mistakes" in `tests/layout.spec.ts`. Cyanotype's are
+  `tests/cyanotype-learn.spec.ts` and "layout of learning from mistakes on Cyanotype" there.
 
-Not built: the parts of Cyanotype and Mistak (items 7 and 8). Their review pages already send the counts, once their
-mode opens.
+Not built: the part of Mistak (item 8). Its review page already sends the counts, once its mode opens.
 
 ## Log entries
 

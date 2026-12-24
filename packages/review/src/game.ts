@@ -151,6 +151,7 @@ export interface ViewTypes extends GameTypes {
   note: unknown; // a note that the player draws on a position (Enclosure: a ring round a point, or a line)
   input: MoveInput<this["rules"]>; // the player's own moves on the board (Enclosure: the edge input)
   point: unknown; // a place on the board that the area map marks (Enclosure: a point, [x, y])
+  place: unknown; // a place that a hint's ring marks, where a move starts (`startOf`; Blueprints': also a cell of a hand)
   book: ViewBook<this["move"]>; // the opening book where the view shows it (Hedge School's book/place.svelte.ts)
 }
 
@@ -191,7 +192,7 @@ export interface BoardProps<G extends ViewTypes> {
   // The game's turn, drawn faintly on the position before it, while the player looks for a better one (learning from
   // mistakes, Hedge School's design 35)
   ghost?: G["move"][];
-  ring?: G["point"] | null; // the place that a hint marks, with a ring (`startOf`)
+  ring?: G["place"] | null; // the place that a hint marks, with a ring (`startOf`)
   layers: G["display"]["layers"];
   input: G["input"]; // the player's own moves
   inputOn: boolean; // the board takes them: the rules have come, and no preview shows
@@ -408,6 +409,8 @@ export interface NetworkParts {
 /** The game's word for a move: "edge", "edges", "Edge" (Enclosure's), "move", "moves", "Move" (Blueprints'). */
 export interface GameWords {
   move: string; moves: string; Move: string;
+  /** The other player, in the texts of "learning from mistakes": "enemy" (Enclosure's), "opponent" (Blueprints', Tak's). */
+  opponent: string;
   /** The status line's word for a position's count ("Ply 15 of 15", Tak's), lower case where it starts no sentence.
    *  None: the move's word. */
   ply?: string; Ply?: string;
@@ -425,9 +428,14 @@ export interface GameWords {
 /** What the page "How a review works" says of a game's part of "learning from mistakes" (howReviews/LearnMistakes.svelte).
  *  Each site has it in a module with no board (its review/gameFacts.ts), so that the page does not load the view, and
  *  the site's view takes these values from there: the switch `noLearn` is one. `hints`: whether the view has the area map
- *  (`map`) and the place where a move starts (`startOf`). testing/gameFacts.ts checks them against the view. */
+ *  (`map`), the kind of a move in words (`kindOf`) and the place where a move starts (`startOf`). testing/gameFacts.ts
+ *  checks them against the view. */
 export type GameFacts = Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "words" | "players">
-  & { hints: { map: boolean; startOf: boolean } };
+  & { hints: { map: boolean; kindOf: boolean; startOf: boolean } };
+
+/** A move's kind, as a hint of "learning from mistakes" says it: a noun with its article ("a placement of blueprint 1",
+ *  "a stack move"). `does`: the words after "The best move", where "is" and the noun do not say it ("places a flat"). */
+export interface MoveKind { noun: string; does?: string }
 
 /** What a site gives the view about its game. */
 export interface ViewGame<G extends ViewTypes> extends Game<G> {
@@ -521,11 +529,16 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   /** The Report has no buttons of "learning from mistakes" (Hedge School's design 35), so the mode never opens: the game's
    *  part of it is still to come. None: the Report shows them. */
   noLearn?: boolean;
+  /** The kind of `move`, a move of the turn that starts at `position`: a hint of "learning from mistakes" says it in words
+   *  before the last hint marks the move's place (Hedge School's design 35, items 7 and 8). Null: the kind says nothing at
+   *  this position (Tak's first two plies), so the hint is left out there. None: the game has no such hint. */
+  kindOf?(move: G["move"], position: G["position"]): MoveKind | null;
   /** Where the player begins to play `move`, a move of the turn that starts at `position`, with the turn's moves `before` it
-   *  on the board, and the place's name: the last hint of "learning from mistakes" rings it (`BoardProps.ring`), and its
-   *  card names it (Hedge School's design 35, item 3). Enclosure's: the point that the player clicks first. None: the game
-   *  has no such hint. */
-  startOf?(move: G["move"], position: G["position"], before: G["move"][]): { point: G["point"]; name: string };
+   *  played, and the place's name: the last hint of "learning from mistakes" rings it (`BoardProps.ring`), and its card
+   *  names it (Hedge School's design 35, item 3). `on`: the position that the board shows, the turn's start or one after a
+   *  move of a try, for a place that a move can shift (Blueprints' cells in a hand). Enclosure's: the point that the player
+   *  clicks first. A null place: that position does not have it. None: the game has no such hint. */
+  startOf?(move: G["move"], position: G["position"], before: G["move"][], on: G["position"]): { place: G["place"] | null; name: string };
 
   // --- Who plays each move
   /** The moves left in the turn from a position, for its mover. */

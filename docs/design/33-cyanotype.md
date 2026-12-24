@@ -11,7 +11,8 @@ strategyjam.org"). Their test on strategyjam.org waits for the owner (abscls-8tl
 release `engine-887be290` (StampDuty 0.2, protocol 0.8.0), as Hedge School fetches its own ("The engine's files"). It
 has the GPU module and the practice bot's three forms, so the engine runs on the visitor's GPU as Hedge School's does.
 Practice against StampDuty (`/practice`) is built ("Practice against StampDuty"). The review and the Analysis board
-are built (abscls-8tl1.7, "The review and the Analysis board"), with no area map yet. A position's notation, the board
+are built (abscls-8tl1.7, "The review and the Analysis board"), with no area map yet. Learning from mistakes is
+built, with hints of its own ([design 35](35-learning-from-mistakes.md), item 7). A position's notation, the board
 editor and starts from a set-up position are built (abscls-8tl1.39, "Decision", item 10, and "The board editor"), with
 the engine's check that a game can reach a position (abscls-8tl1.59). The Analysis board's "Play the bot from here"
 and Practice from a set-up start are built (abscls-8tl1.40, "Practice against StampDuty", "From a position"). The
@@ -1038,7 +1039,8 @@ gives its own parts:
 Cyanotype shows no area map (design 30): no switch, no legend and no shading, on the review and on the Analysis
 board. The area map is essential to Enclosure, where the enclosed area decides the game. For Blueprints, it is not known
 yet which view of the analysis helps a player. A later study can choose one, and the area map can then be one option:
-`AREA_MAP` in `blueprintsView.ts`, with `blueprintsMap.ts` and its tests, is kept for it.
+`AREA_MAP` in `blueprintsView.ts`, with `blueprintsMap.ts` and its tests, is kept for it. The first hint of learning
+from mistakes says the kind of the move in words in its place ([design 35](35-learning-from-mistakes.md), item 7).
 
 The map would take the engine's ownership as it is: the rule's view, a rhombus of 67 × 67 hexes round the mover's last
 placements (the engine repository's `games/blueprints/README.md`, "The ownership"), with no mark outside it. The

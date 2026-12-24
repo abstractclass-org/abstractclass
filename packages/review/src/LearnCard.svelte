@@ -17,16 +17,17 @@
     other: string | null; // the other side's name, or null where the review does not explain its moves ("Review for")
     text: string; // the state's words
     unit: string; // the word for what a try is (learnText.ts)
+    opponent: string; // the game's word for the other player (game.ts, GameWords)
     onother: () => void; // the other side's mistakes
   }
-  let { mode, side, other, text, unit, onother }: Props = $props();
+  let { mode, side, other, text, unit, opponent, onother }: Props = $props();
   const id = $props.id();
   const total = $derived(mode.state?.moments.length ?? 0);
   const buttons = $derived.by(() => {
     const s = mode.state, more = mode.nextHint !== null;
     const has = (b: LearnButton) => (b === "other" ? other !== null : b === "hint" ? more || !!s?.hints.length : b === "line" ? !!mode.line : true);
     return !s ? [] : LEARN_BUTTONS[s.step].filter(has).map(button => ({
-      button, words: learnButtonText(button, s, other ?? "", unit, more),
+      button, words: learnButtonText(button, s, { other: other ?? "", unit, opponent }, more),
       disabled: button === "hint" && !more, pressed: button === "line" ? !!mode.drawn : undefined,
     }));
   });

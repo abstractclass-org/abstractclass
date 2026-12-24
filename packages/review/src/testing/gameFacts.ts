@@ -31,8 +31,8 @@ registerHooks({
  *  component (a board), or a module of the engine, the analysis or the review. */
 const HEAVY = /\.svelte\b|^(?:packages\/)?(?:engine|analysis|review)\//;
 
-/** What the facts are compared with: the view's own fields, and its two hints. */
-type FactsOfView = Omit<GameFacts, "hints"> & { map?: unknown; startOf?: unknown };
+/** What the facts are compared with: the view's own fields, and its hints. */
+type FactsOfView = Omit<GameFacts, "hints"> & { map?: unknown; kindOf?: unknown; startOf?: unknown };
 
 /** `loadFacts` and `loadView` import the two, each by a dynamic import: a static one loads before the hooks above. */
 export function testGameFacts(loadFacts: () => Promise<GameFacts>, loadView: () => Promise<FactsOfView>) {
@@ -48,7 +48,7 @@ export function testGameFacts(loadFacts: () => Promise<GameFacts>, loadView: () 
       noLearn: !!facts.noLearn, words: facts.words, players: facts.players, oneMoveATurn: !!facts.oneMoveATurn, hints: facts.hints,
     }, {
       noLearn: !!view.noLearn, words: view.words, players: view.players, oneMoveATurn: !!view.oneMoveATurn,
-      hints: { map: !!view.map, startOf: !!view.startOf },
+      hints: { map: !!view.map, kindOf: !!view.kindOf, startOf: !!view.startOf },
     });
   });
 }

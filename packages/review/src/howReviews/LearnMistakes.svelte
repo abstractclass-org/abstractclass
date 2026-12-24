@@ -28,13 +28,15 @@
       {#if !game.oneMoveATurn}If you set "Review by" to {game.words.Move}, a mistake is one {move}, and you look for a
         better {move}.{/if}</li>
     <li>
-      {#if game.hints.map || game.hints.startOf}<strong>The hints:</strong>{/if}
+      {#if game.hints.map || game.hints.kindOf || game.hints.startOf}<strong>The hints:</strong>{/if}
       {#if game.hints.map}"Hint" shows an area map. Its minus signs show where the game's {unit} lost area.{/if}
-      {#if game.hints.startOf}"{game.hints.map ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best
+      {#if game.hints.kindOf}"{game.hints.map ? "Next hint" : "Hint"}" tells you in words which kind of {move}
+        {game.oneMoveATurn ? `the engine's best ${move} is` : "starts the engine's best turn"}.{/if}
+      {#if game.hints.startOf}"{game.hints.map || game.hints.kindOf ? "Next hint" : "Hint"}" puts a ring on the board where the engine's best
         {unit} starts.
-        {#if !game.oneMoveATurn}If one {move} of the game's turn is already right, the ring shows where the other {move}
-          starts.{/if}
-        {#if game.hints.map}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
+        {#if !game.oneMoveATurn}If one {move} of the game's turn is already right, {game.hints.kindOf
+          ? `the hints are about the other ${move}` : `the ring shows where the other ${move} starts`}.{/if}
+        {#if game.hints.map && !game.hints.kindOf}If the page has no map to show, or the map has no minus signs, the ring is the only hint.{/if}
       {/if}
       "Show the solution" plays the engine's best {unit}.</li>
     <li><strong>When the page accepts your {unit}:</strong> the {unit} must have the quality label {LABEL_TEXT.good} or

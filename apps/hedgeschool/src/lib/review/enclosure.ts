@@ -109,6 +109,7 @@ export interface Enclosure extends ViewTypes {
   note: BoardNote;
   input: EdgeInput;
   point: [number, number];
+  place: [number, number];
   book: BookPlace;
 }
 

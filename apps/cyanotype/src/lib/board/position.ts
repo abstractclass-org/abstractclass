@@ -33,6 +33,9 @@ export interface BlueprintCell { hex: Hex; kind: Kind }
 export interface HandHex { blueprint: BlueprintNumber; hex: Hex }
 export const sameHandHex = (a: HandHex, b: HandHex): boolean => a.blueprint === b.blueprint && sameHex(a.hex, b.hex);
 
+/** A hex that the board shows: of the board (`hand` null), or of a blueprint's frame in a player's hand. */
+export type BoardHex = { hand: null; hex: Hex } | { hand: { player: Player } & HandHex; hex: Hex };
+
 /** An edit of a hand (design 33, item 5): its cell goes from `from` to `to`, both in the frames before the edit, and
  *  each blueprint then goes back to its own frame, with its anchor cell at 0,0 (hex.ts, inFrame): it moves by its
  *  anchor cell after the edit, `anchors[i]` for blueprint i + 1. `hand` is the hand after the edit, null when the hand

@@ -480,6 +480,12 @@ test("the hint points at the best turn's first move, or at its other one where t
   assert.deepEqual(bestStart(twos, at("d e", "d y")), { move: "y", before: ["d"], right: 0 });
   // Its second move is the best turn's first
   assert.deepEqual(bestStart(twos, at("e d", "d y"), choice("z")), { move: "y", before: ["d"], right: 1 });
+  // By the game's own rule: another name for that move, which gives the same turn
+  const sorted = { ...twos, turnKey: (moves: string[]) => moves.map(m => m.toLowerCase()).sort().join() };
+  assert.deepEqual(bestStart(sorted, at("e D", "d y")), { move: "y", before: ["d"], right: 1 });
+  // A game whose order counts (Blueprints'): the best turn starts with the game's second move, and the hint says it
+  const ordered = { ...twos, turnKey: (moves: string[]) => moves.join() };
+  assert.deepEqual(bestStart(ordered, at("e d", "d e")), { move: "d", before: [], right: null });
   // An edge, and a best turn of one move
   assert.deepEqual(bestStart(twos, at("d", "x")), { move: "x", before: [], right: null });
   assert.deepEqual(bestStart(twos, at("d e", "d")), { move: "d", before: [], right: null }, "nothing else is known");

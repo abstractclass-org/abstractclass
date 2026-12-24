@@ -41,11 +41,12 @@ import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { BAD_TRY, BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
+import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
 import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
   from "./mistak-review.ts";
-import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, noReview, readStored, reviewStoredFile, storeReview,
+import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, loadStoredFile, noReview, readStored, reviewStoredFile, storeReview,
          testRecord, toolLink } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -1180,6 +1181,35 @@ test("layout of learning from mistakes", async ({ page }) => {
   await cardIs(page, "accepted");
   await press("Show the game's turn");
   await swept("a turn accepted, with the game's turn");
+  expect(reports.filter(Boolean).join("\n")).toBe("");
+});
+
+// The same card on Cyanotype (design 35, item 7): the longest hint in words and the ring in a hand, then a turn refused
+// with the opponent's answer, by made-up results (cyanotype-learn-review.ts). Each state's height, in both themes, is in
+// cyanotype-learn.spec.ts.
+test("layout of learning from mistakes on Cyanotype", async ({ page }) => {
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  const edit = "1:1,1>2:0,4"; // made up: the game's first move is right, and an edit goes on
+  await page.setViewportSize({ width: 1376, height: 952 });
+  await declineGames(page.context());
+  await loadStoredFile(page, cyanotypeLearn.learnFile("stored", { tries: cyanotypeLearn.TRIES,
+    first: { [cyanotypeLearn.EDIT_START]: [cyanotypeLearn.GAME_TURN[0], edit], [cyanotypeLearn.EDIT_START + 1]: [edit] } }));
+  const holds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
+    es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
+  const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
+  const swept = async (state: string) => {
+    reports.push(await sweep(page, `Cyanotype's /review, learning from mistakes, ${state}`, holds));
+    await page.setViewportSize({ width: 1376, height: 952 });
+  };
+  await openLearn(page);
+  await press("Hint");
+  await swept("the hint in words");
+  await press("Next hint");
+  await cyanotypeLearn.playMoves(page, cyanotypeLearn.BAD_TRY);
+  await cardIs(page, "refused");
+  await press("Show the opponent's answer");
+  await swept("a turn refused, with the opponent's answer");
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 

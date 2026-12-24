@@ -5,17 +5,21 @@
   // move that the rules have not played yet on its anchor hex, with no captures. The hands go in a panel over the board
   // on a computer, and under it in one column (keptPanel.svelte.ts), as on Practice, with the panel's place and size
   // kept in this browser. The area map's switch and legend take the strip along the field's foot. The moves of the turn
-  // so far are marked together: the last move and an earlier one of its turn. The player's notes go to the board as
-  // they are: the view keeps them by position, and gives none while a preview shows another position.
+  // so far are marked together: the last move and an earlier one of its turn. In learning from mistakes, the game's turn
+  // (`ghost`) draws faintly from the hands at its start (learnHints.ts), and the last hint's ring marks a hex or a
+  // cell. The player's notes go to the board as they are: the view keeps them by position, and gives none while a
+  // preview shows another position.
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import Board, { type BoardCandidate, type BoardLabel } from "../board/Board.svelte";
+  import type { HandHex, Player } from "../board/position.ts";
   import { handsPlace, keptPanel } from "../board/keptPanel.svelte.ts";
   import { moveName, moves } from "../game/notation.ts";
   import { moveBefore, type Blueprints } from "./blueprints.ts";
   import { boardLine } from "./boardLine.ts";
+  import { hexAtStart, turnAtStart } from "./learnHints.ts";
 
   let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, areaMap, areaOf, oncandidate,
-        oncandidateclick, onpointat, mapControls, notes, onnotes }: BoardProps<Blueprints> = $props();
+        oncandidateclick, onpointat, mapControls, notes, onnotes, ghost, ring }: BoardProps<Blueprints> = $props();
 
   const hands = handsPlace();
   const panel = keptPanel();
@@ -31,12 +35,17 @@
       ?? moveBefore(m.move, last?.player ?? position.player, position.blueprints),
     label: m.label, note: m.note,
   })));
+  /** The place in the position's own hand of a hex of the hand after the line's moves drawn: the player can begin a move
+   *  there while the opponent's answer shows (Hedge School's design 35, item 3). */
+  const startHex = (player: Player, at: HandHex) =>
+    hexAtStart(at, position.blueprints[player], (line ?? []).flatMap(l => (l.step && l.player === player ? [l.move] : [])));
 </script>
 
 <Board {position} last={last?.drawn ?? null} earlier={earlier.map(m => m.drawn)} candidates={boardCandidates}
        pointed={pointed && moveName(pointed)} line={boardLines}
        layers={{ candidates: layers.candidates }} {input} {inputOn} hands={hands.current} bind:place={panel.place} bind:size={panel.size}
        {labels} {areaMap} {areaOf} controls={mapControls} {notes} {onnotes}
+       ghost={ghost?.length ? turnAtStart(ghost, position.player, position.blueprints) : []} {ring} {startHex}
        oncandidate={name => oncandidate(name ? moves.parseMove(name) : null)}
        oncandidateclick={name => oncandidateclick(moves.parseMove(name))}
        onhexat={at => onpointat(at && !at.hand ? at.hex : null)} />

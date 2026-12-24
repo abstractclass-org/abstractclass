@@ -21,7 +21,8 @@ const ROWS: Record<LearnStep, string> = {
 const buttons = (state: string) => table.get(state)?.buttons.filter(b => b !== "Close");
 
 const WORDS = { side: "Blue", enemy: "Red", unit: "turn", move: "edge", played: "7. G10-J13 H13-L14", first: "N9-Q10", best: "N9-Q10 M6-N9",
-                answer: "N12-Q11 Q11-R10", ring: { at: "N9", right: null } };
+                answer: "N12-Q11 Q11-R10", ring: "N9" };
+const BUTTON = { other: "Red", unit: "turn", opponent: "enemy" };
 const VERDICTS: Partial<Record<LearnStep, Verdict>> = {
   refused: { kind: "refused", loss: 0.1234, label: "mistake" }, accepted: { kind: "accepted", loss: 0.0118, label: "good" },
 };
@@ -30,7 +31,7 @@ const state = (step: LearnStep, outcomes: Outcome[] = ["solved", "solved", "solv
   ({ step, verdict: VERDICTS[step], outcomes, moments: Array(6).fill({ loss: 0.2584 }), at, looked: false, hints: [], asked: undefined, tries: 0,
      hintsShown: 0 }) as unknown as LearnState<Words>;
 /** The words of a state's buttons. `more`: another hint follows. */
-const words = (s: LearnState<Words>, more = true) => LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, "Red", "turn", more));
+const words = (s: LearnState<Words>, more = true, opponent = "") => LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, opponent ? { ...BUTTON, opponent } : BUTTON, more));
 const STEPS = Object.keys(ROWS) as LearnStep[];
 
 test("each state has the design's words", () => {
@@ -49,8 +50,8 @@ test("each state has the design's buttons", () => {
 const ASKED: [string, LearnState<Words>, Partial<LearnWords>?][] = [
   ["Find, after the area map", { ...state("find"), hints: ["map"] }],
   ["Find, after the ring", { ...state("find"), hints: ["map", "start"] }],
-  ["Find, after the ring, where the first edge of the game's turn is right", { ...state("find"), hints: ["map", "start"] }, { ring: { at: "M6", right: 0 } }],
-  ["Find, after the ring, where only its second edge is right", { ...state("find"), hints: ["map", "start"] }, { ring: { at: "M6", right: 1 } }],
+  ["Find, after the ring, where the first edge of the game's turn is right", { ...state("find"), hints: ["map", "start"] }, { ring: "M6", right: 0 }],
+  ["Find, after the ring, where only its second edge is right", { ...state("find"), hints: ["map", "start"] }, { ring: "M6", right: 1 }],
   ["Refused, or The game's turn, after a hint there", { ...state("refused"), hints: ["map"], asked: "hint" }],
   ["Refused, with the enemy's answer on the board", { ...state("refused"), hints: ["map"], asked: "line" }],
   ["Solved, or Solution, with the game's turn on the board", { ...state("accepted"), asked: "line" }],
@@ -66,6 +67,33 @@ test("the hints, the enemy's answer and the game's turn have the design's words 
   assert.equal(learnText({ ...hinted, step: "game" }, WORDS).text, learnText(hinted, WORDS).text);
 });
 
+/** The design's rows of Blueprints' hints (item 7), each with its state. */
+const PLACE = { noun: "a placement of blueprint 1" }, EDIT = { noun: "an edit that takes a cell from blueprint 2" };
+const kinds = (more: Hint[] = []) => ({ ...state("find"), hints: ["kind" as const, ...more] });
+const BLUEPRINTS: [string, LearnState<Words>, Partial<LearnWords>][] = [
+  ["Find, after the kind of an edit", kinds(), { kind: EDIT }],
+  ["Find, after the kind of a placement", kinds(), { kind: PLACE }],
+  ["Find, after the kind, where the first move of the game's turn is right", kinds(), { kind: PLACE, right: 0 }],
+  ["Find, after the kind, where only its second move is right", kinds(), { kind: EDIT, right: 1 }],
+  ["Find, after the ring on a cell of a hand", kinds(["start"]), { ring: "the cell 2:1,0" }],
+  ["Find, after the ring on a hex of the field", kinds(["start"]), { ring: "the hex 3,-1", right: 0 }],
+  ["Refused, after the kind of a move there", { ...state("refused"), hints: ["kind"], asked: "hint" }, { kind: PLACE }],
+];
+test("the hint in words and the ring have the design's words on Cyanotype, and the buttons name the opponent", () => {
+  for (const [row, s, more] of BLUEPRINTS) {
+    const { text, short } = learnText(s, { ...WORDS, move: "move", ...more });
+    assert.equal(text, table.get(row)?.text, row);
+    assert.ok(s.hints.at(-1) === "kind" && s.asked !== "line" ? short.endsWith(`: ${more?.kind?.noun}.`) : short && text.includes(short), row);
+    assert.deepEqual(words(s, s.hints.at(-1) === "kind", "opponent"), buttons(row), row);
+  }
+});
+
+test("in a game of one move a turn, the hint in words names the move's kind, in the game's own verb where it has one", () => {
+  const tak = { ...WORDS, side: "White", unit: "move", move: "move" }, s = { ...state("find"), hints: ["kind"] } as LearnState<Words>;
+  assert.equal(learnText(s, { ...tak, kind: { noun: "a stack move" } }).text, "The best move is a stack move. Find a better move for White.");
+  assert.equal(learnText(s, { ...tak, kind: { noun: "a flat", does: "places a flat" } }).text, "The best move places a flat. Find a better move for White.");
+});
+
 test("a verdict's words come before those of an earlier hint, and an unknown answer is left out", () => {
   for (const step of ["refused", "game"] as const)
     assert.equal(learnText({ ...state(step), hints: ["map"] }, WORDS).text, table.get(ROWS[step])?.text);
@@ -73,7 +101,7 @@ test("a verdict's words come before those of an earlier hint, and an unknown ans
 });
 
 test("the hint's button keeps its words once the last hint shows", () => {
-  const hint = (hints: Hint[], more: boolean) => learnButtonText("hint", { ...state("find"), hints }, "Red", "turn", more);
+  const hint = (hints: Hint[], more: boolean) => learnButtonText("hint", { ...state("find"), hints }, BUTTON, more);
   assert.deepEqual([hint([], true), hint(["map"], true), hint(["map", "start"], false)], ["Hint", "Next hint", "Next hint"]);
   assert.equal(hint(["start"], false), "Hint", "the only hint");
 });
@@ -106,6 +134,15 @@ test("by edge the words name the edge, and a wait can have the page's own words"
   assert.equal(learnText(state("solution"), edge).text, "The engine's best edge: M6-N9.");
   assert.equal(learnText(state("waiting"), { ...WORDS, wait: "Loading the engine's network…" }).text, "Loading the engine's network…");
   assert.equal(learnText({ ...state("find"), hints: ["map"] }, edge).text, "The minus signs show where the game's edge lost area for Blue. Find a better edge for Blue.");
-  assert.equal(learnButtonText("line", state("accepted"), "Red", "edge", true), "Show the game's edge");
+  assert.equal(learnButtonText("line", state("accepted"), { ...BUTTON, unit: "edge" }, true), "Show the game's edge");
   assert.match(learnText(state("end", ["shown", "shown"]), WORDS).text, /0 solved, 2 solutions shown, 0 skipped\.$/);
+});
+
+test("the status line gives a hint in words in short, because nothing on the board shows it", () => {
+  const words = { ...WORDS, move: "move", kind: { noun: "a placement of blueprint 1" } };
+  const said = { ...state("find"), hints: ["kind"] } as Parameters<typeof learnText>[0];
+  assert.equal(learnText(said, words).short, "First move: a placement of blueprint 1.");
+  assert.equal(learnText(said, { ...words, right: 0 }).short, "Second move: a placement of blueprint 1.");
+  assert.equal(learnText(said, { ...words, right: 1 }).short, "Other move: a placement of blueprint 1.");
+  assert.equal(learnText(said, { ...words, unit: "move" }).short, "Best move: a placement of blueprint 1.");
 });

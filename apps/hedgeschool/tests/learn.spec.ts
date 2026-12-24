@@ -11,7 +11,6 @@ import { armFault, failOnce, faultMaps, mapHeld } from "./engine-fault.ts";
 import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
 const OFF = { on: false }, ON = { on: true, gpu: "off", workers: 1 }, SECOND = 39; // the start of Blue's turn 21, a Blunder where `wins` says so
@@ -590,15 +589,8 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
   });
 }
 
-// The switch `noLearn` (packages/review/src/game.ts) keeps the buttons out until these sites' own tickets
-test("Cyanotype's Report has no button of the mode yet", async ({ page }) => {
-  const skip = await noReview(page);
-  test.skip(!!skip, skip);
-  await page.setViewportSize({ width: 1376, height: 952 });
-  await loadStoredFile(page);
-  await expect(page.getByRole("cell", { name: "Accuracy", exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/^Learn from/)).toHaveCount(0);
-});
+// The switch `noLearn` (packages/review/src/game.ts) keeps the buttons out until Mistak's own ticket. Cyanotype's cases are
+// in cyanotype-learn.spec.ts
 test("Mistak's Report has no button of the mode yet", async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await page.setViewportSize({ width: 1376, height: 952 });

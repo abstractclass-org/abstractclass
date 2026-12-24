@@ -69,6 +69,7 @@ export interface Tak extends ViewTypes {
   note: BoardNote;
   input: TakInput;
   point: number;
+  place: number;
   book: never;
 }
 

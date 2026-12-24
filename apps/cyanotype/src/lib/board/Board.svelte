@@ -4,7 +4,7 @@
   import type { BrushKeys } from "@abstractclass/review/notes.ts";
   import type { BlueprintInput } from "./blueprintInput.svelte.ts";
   import type { Box, Hex } from "./hex.ts";
-  import type { BoardMove, Hand as HandOf, HandHex, Player, SitePosition } from "./position.ts";
+  import type { BoardHex, BoardMove, Hand as HandOf, HandHex, Player, SitePosition } from "./position.ts";
 
   /** An engine candidate: its name (the move's string, its one spelling), its rank (1 is the engine's first choice),
    *  and a note shown on hover. */
@@ -14,8 +14,7 @@
   export interface BoardLineMove { move: BoardMove; hands?: readonly [HandOf, HandOf] }
   export interface BoardLayers { candidates: boolean; grid: boolean }
   export const DEFAULT_LAYERS: BoardLayers = { candidates: true, grid: true };
-  /** A hex under the pointer: of the board (`hand` null), or of a blueprint's frame. */
-  export type BoardHex = { hand: null; hex: Hex } | { hand: { player: Player } & HandHex; hex: Hex };
+  export type { BoardHex };
   /** A quality label on a move of the turn just played (the review's marks), with its note: a placement's on the
    *  board, an edit's in the hand. The move is in the frames of the hands that the board shows. */
   export interface BoardLabel { move: BoardMove; label: Label; note?: string }
@@ -97,6 +96,14 @@
     // keeps the view as it is, as a pan does, so that the next click finds its hex where it was.
     onedit?: (at: BoardHex, how: { right: boolean }) => void;
     chosen?: ({ player: Player } & HandHex) | null; // the editor's chosen cell in a hand, ringed as the input rings one
+    // Learning from mistakes (Hedge School's design 35, items 3 and 7), at a mistake's start: the game's turn, drawn
+    // faintly with its edits in the frames of the hands shown, and the place that the last hint rings
+    ghost?: BoardMove[];
+    ring?: BoardHex | null;
+    // While a line shows (the opponent's answer to a refused turn), a click in the mover's hand can begin a move, which
+    // takes the line off the board: the place in the position's own hand of a hex of the hand that the line shows.
+    // Without it, the board takes no move while a line shows
+    startHex?: (player: Player, at: HandHex) => HandHex;
     // The board editor's drag with Shift (design 33, "The board editor"): each hex of the board that the drag passes, in
     // order, as the pointer reaches it (`first` for the drag's first hex), then the drag's end. The right button's drag
     // is the other player's, as its click is. Off the board on screen (outside the field, or under the hands' panel),
@@ -120,6 +127,7 @@
     oncandidate, oncandidateclick, onhexat, input = null, inputOn = true, hands: handsForm = "box",
     place = $bindable(FIRST_PLACE), size = $bindable(FIRST_SIZE), labels = [], areaMap = null, areaOf = null, controls,
     notes = [], onnotes, still = false, onedit, chosen = null, onpaint, onpaintend, targets = [], image = null, zoom = null,
+    ghost = [], ring = null, startHex,
   }: Props = $props();
   const layers = $derived({ ...DEFAULT_LAYERS, ...layersSet });
 
@@ -188,8 +196,14 @@
   let manual = $state.raw<View | null>(null);
   let held = $state.raw<View | null>(null);
   let placedByPlayer = $state(false); // the player dragged or resized the panel
+  /** The board's scale, in pixels, under which the last hint's ring stops shrinking: its radius is then 9 pixels. */
+  const RING_SCALE = 14.5;
+  // The placements of the turn drawn faintly, and the ring's hex on the field: the fit holds them too, so that each is in
+  // view also where no rules give the anchor hexes.
+  const ghostPlaces = $derived(ghost.filter(m => m.type === "place"));
+  const ringHex = $derived(ring && !ring.hand ? ring.hex : null);
   const fitHexes = $derived([...allCells.map(c => c.hex), ...(lastPlace?.captured ?? []).map(c => c.hex), ...(input?.allAnchors ?? []),
-                             ...(image?.fit ?? [])]);
+                             ...ghostPlaces.flatMap(m => m.footprint.map(c => c.hex)), ...(ringHex ? [ringHex] : []), ...(image?.fit ?? [])]);
   const fitBox = $derived(zoom ?? boxOf(fitHexes) ?? boxOf([[-2, -2], [2, 2]])!);
   const hasPanel = $derived(handsForm === "panel" && field.width > 0 && field.height > 0);
   // When the cells, the legal moves or the area change, the fit may move the panel to a corner, before the board
@@ -302,10 +316,10 @@
   $effect(() => { onhexat?.(pointer); });
   let told: string | null = null; // the candidate last given to oncandidate
   $effect(() => { const name = hovered?.name ?? null; if (name !== told) oncandidate?.((told = name)); });
-  // The player's own moves: on while the input has its rules, the page lets it, and no line shows (the line's hands
-  // are in other frames than the dots'). While it is on, a click in the mover's hand goes to it, and a click on the
+  // The player's own moves: on while the input has its rules, the page lets it, and no line shows, but with `startHex`
+  // (the line's hands are in other frames than the dots'). While it is on, a click in the mover's hand goes to it, and a click on the
   // board too, unless nothing is begun and the hex is a candidate's.
-  const takes = $derived(inputOn && input?.rules && !drawn.length ? input : null);
+  const takes = $derived(inputOn && input?.rules && (!drawn.length || startHex) ? input : null);
   const mover = $derived(takes?.rules?.mover ?? null);
   const begun = $derived(takes?.pending ?? null);
   const anchorKeys = $derived(new Set((takes?.anchors ?? []).map(hexKey)));
@@ -360,6 +374,8 @@
       : [],
     line: drawn.flatMap((l, i) => l.move.player === p && l.move.type === "edit" ? [{ ...l.move, n: i + 1 }] : []),
     labels: lineHasEdit ? [] : labels.flatMap(l => (l.move.type === "edit" && l.move.player === p ? [{ at: l.move.to, label: l.label, note: l.note }] : [])),
+    ghost: ghost.flatMap(m => (m.type === "edit" && m.player === p ? [m] : [])),
+    ring: ring?.hand?.player === p ? ring.hand : null,
   })));
   const boxes = $derived(players.map(p => blueprintBoxes(hands[p], marks[p])));
   // One scale for the six blueprints: the largest at which each fits its panel, a hex at most 36 pixels across.
@@ -579,7 +595,7 @@
           if (onedit) { onedit({ hand: { player: p, ...at }, hex: at.hex }, { right: false }); return; }
           const c = handCandidate(p, at);
           if (c) oncandidateclick?.(c.name);
-          else takes?.clickHand(p, at, touch);
+          else takes?.clickHand(p, drawn.length && startHex ? startHex(p, at) : at, touch);
         }} />
 {/snippet}
 
@@ -715,6 +731,13 @@
           <path d={outlinePath(m.footprint.map(s => s.hex))} clip-path="url(#{lastId}-{i})" class="last-move-outline" />
         {/each}
 
+        <!-- The game's turn where a mistake starts, as Hedge School's board draws its edges: faint and dashed, in the
+             player's colour. The outline of each placement's footprint alone, so that it does not look like the
+             footprint under the pointer. -->
+        {#each ghostPlaces as m, i (i)}
+          <path d={outlinePath(m.footprint.map(s => s.hex))} class="game-turn p{m.player}" />
+        {/each}
+
         <!-- The candidates: each placement's candidate outline, the cells of the active one faded in the mover's colour,
              then all the ranks over them. The first choice is drawn last, so that it stays on top. -->
         {#if showCandidates}
@@ -785,6 +808,15 @@
               <path d={outlinePath(foot.cells.map(s => s.hex))} class="foot" class:off={!foot.legal} />
               <path d={hexPath(...center(foot.at), 0.8)} class="foot-anchor" class:off={!foot.legal} />
             {/if}
+          </g>
+        {/if}
+
+        <!-- The last hint's ring, with a halo in the board's colour, so that it reads on a cell of either player. A
+             circle, where a note's ring is a hex. It keeps its size on the screen where a big game makes the hexes small. -->
+        {#if ringHex}
+          {@const [cx, cy] = center(ringHex)}
+          <g transform="translate({cx} {cy}) scale({Math.max(1, RING_SCALE / view.scale)})">
+            <circle r="0.62" class="ring-halo" /><circle r="0.62" class="ring" />
           </g>
         {/if}
 
@@ -898,6 +930,12 @@
   /* The last move's outline: 0.14 of a hex's radius shows, inside the footprint. */
   .last-move-outline { fill: none; stroke: var(--last); stroke-width: 0.28; stroke-linecap: round; pointer-events: none; }
   .target { fill: var(--accent); fill-opacity: 0.35; stroke: var(--accent); stroke-width: 0.3; stroke-opacity: 0.6; pointer-events: none; }
+  /* Learning from mistakes: the game's turn, and the last hint's ring, as on Hedge School's board */
+  .game-turn { fill: none; stroke-width: 0.13; stroke-dasharray: 0.25 0.2; opacity: 0.6; pointer-events: none; }
+  .game-turn.p0 { stroke: var(--blue); }
+  .game-turn.p1 { stroke: var(--red); }
+  .ring-halo { fill: none; stroke: var(--board-bg); stroke-width: 0.3; pointer-events: none; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 0.16; pointer-events: none; }
   .hover { fill: var(--last); fill-opacity: 0.25; stroke: var(--last); stroke-width: 0.08; pointer-events: none; }
   /* The area map, in the players' colours, as Hedge School's board draws it. */
   .hold, .change-hex { stroke: none; pointer-events: none; }

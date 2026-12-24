@@ -89,7 +89,7 @@ test("the players' names: the game's where it gives them (Tak's White and Black)
 });
 
 test("the chart's lines: Hedge School's and Cyanotype's as on dev; Tak's names its score and has no second line", () => {
-  const move = { move: "edge", moves: "edges", Move: "Edge" };
+  const move = { opponent: "enemy", move: "edge", moves: "edges", Move: "Edge" };
   const area = { legend: "Area difference", setting: "Area line", help: "Shown when a review opens: the difference of the areas each player encloses, above the middle when Blue's is larger. Its box under the chart shows or hides it for the moment.", swatch: "bg-area", tint: "accent-area" };
   const stars = { ...area, legend: "Star difference", setting: "Star line" };
   const second = (chart?: typeof area) => ({ of: () => [1, 2] as const, word: "area", title: "", after: "", name: "Area", ...(chart ? { chart } : {}) });

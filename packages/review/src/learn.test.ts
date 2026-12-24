@@ -278,6 +278,30 @@ test("a page with no map gives the ring first, and a page with neither has no hi
   q.end();
 });
 
+test("the kind of the best turn's start comes before the ring, after a map, and not where the game has no words for it", () => {
+  const given = (map: "none" | "ready", kind: boolean) => {
+    const p = page();
+    p.map = map;
+    p.kind = kind;
+    p.mode.open(0);
+    while (p.mode.nextHint) p.mode.hint();
+    const all = p.mode.state!.hints;
+    p.end();
+    return all;
+  };
+  assert.deepEqual(given("none", true), ["kind", "start"]); // Cyanotype
+  assert.deepEqual(given("ready", true), ["map", "kind", "start"]);
+  assert.deepEqual(given("none", false), ["start"]); // Tak's first two plies
+  // The board has no mark for the words
+  const p = page();
+  p.map = "none";
+  p.kind = true;
+  p.mode.open(0);
+  p.mode.hint();
+  assert.deepEqual([hints(p), p.mode.mapOf, p.mode.marksBest], [["kind", "next", "start"], null, false]);
+  p.end();
+});
+
 test("the engine off, or a failed search, while the map comes: the hint is the ring, and no button waits", () => {
   const p = page();
   p.map = "comes"; // the engine is on, and the review has no map
