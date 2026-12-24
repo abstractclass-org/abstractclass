@@ -282,3 +282,16 @@ test("Abort pressed again during a slow save: neither its end nor its fault is t
   assert.deepEqual([page.phase, page.abortedId, moves()], ["game", null, ["x"]]);
   assert.deepEqual([page.notKept, page.tabOnly], [null, null]);
 });
+
+test("the rules end the game while the question on Abort or Resign is open: the question goes, and the game stays", async t => {
+  for (const what of ["abort", "resign"] as const) {
+    const { page, games } = await pageWithGame(t);
+    page.confirming = what;
+    Object.assign(games[0], { over: true, bot: { command: async () => "", terminate() {} } });
+    void games[0].play("c"); // the move that ends the game
+    await settled();
+    assert.deepEqual([games[0].status, page.confirming], ["over", null]);
+    await page.confirm(); // a press that came late
+    assert.deepEqual([page.phase, page.game === games[0], page.abortedId, games[0].saves.length], ["game", true, null, 1]);
+  }
+});

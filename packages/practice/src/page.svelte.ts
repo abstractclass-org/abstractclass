@@ -165,11 +165,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       const tick = setInterval(() => (this.now = performance.now()), 250);
       return () => clearInterval(tick);
     });
-    // A game's end, once, by the rules, Resign or Abort. The engine's error goes from the game (play: onFail).
+    // A game's end, once, by the rules, Resign or Abort. The engine's error goes from the game (play: onFail). The
+    // rules can end the game while the question on Abort or Resign is open: it closes, as nothing is left to end.
     $effect(() => {
       const g = this.game;
       if (g?.status !== "over") return;
       untrack(() => {
+        this.confirming = null;
         const { scores, result } = g.position!;
         this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
       });
@@ -298,7 +300,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.settingAside = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<void>(r => { timer = setTimeout(r, SAVE_WAIT_MS); });
-    await Promise.race([saving.catch(() => {}), limit]); // an error of the site's code stops the last game's end alone
+    await Promise.race([saving, limit]);
     clearTimeout(timer);
     this.settingAside = false;
     return !this.left && (this.notKept ?? this.tabOnly) === told;

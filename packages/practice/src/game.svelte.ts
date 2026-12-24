@@ -48,7 +48,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   status = $state<PracticeStatus>("starting");
   error = $state("");
   stop = $state<PracticeStop | null>(null); // why the game stopped, once it has failed
-  onFail: (error: unknown) => void = () => {}; // the page's report of the error that stops the game (PracticePage)
+  // The page's report of the error that stops the game, or of one in the save of its end (PracticePage)
+  onFail: (error: unknown) => void = () => {};
   onNotKept: (why: NotKept) => void = () => {}; // the page hears why the browser did not keep the game (PracticePage)
   onKept: (id: string | null) => void = () => {}; // the page hears the id of the game kept, or null (PracticePage)
   savedId = $state<string | null>(null); // the game's id in Your games, once the browser has kept it there
@@ -234,14 +235,15 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.bot.terminate();
   }
 
-  /** The game is over: no longer the game in progress (the next visit starts a new one). */
+  /** The game is over: no longer the game in progress (the next visit starts a new one). An error of the site's own
+   *  code in the save goes to the page's report from here, as fail() reports nothing of a game that has ended. */
   private async finish() {
     this.status = "over";
     this.rules = null;
     this.thinkingSince = null;
     this.end();
     this.dropAsked();
-    this.ending = this.finished().then(() => this.clearKept());
+    this.ending = this.finished().then(() => this.clearKept()).catch(e => this.onFail(e));
     await this.ending;
   }
 

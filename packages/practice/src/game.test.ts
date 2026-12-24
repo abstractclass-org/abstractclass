@@ -389,6 +389,20 @@ test("while the end of a game that lost its last move is saved, the browser's co
   }
 });
 
+test("an error of the site's own code in the save of a game's end is reported once, and the game stays over", async () => {
+  for (const end of ["rules", "resign"] as const) {
+    const game = new KeptWordGame(kept(1), fakeBot(["b1", "b2", "b3"])), fault = new TypeError("a fault");
+    const reported: unknown[] = [];
+    game.onFail = e => reported.push(e);
+    game.store = async () => { throw fault; };
+    await game.start();
+    if (end === "resign") await game.resign();
+    else for (const word of ["r1", "r2", "r3"]) await game.play(word);
+    await game.ending; // the next game waits for it (PracticePage's lastSaved)
+    assert.deepEqual([reported, game.status, game.error, game.savedId], [[fault], "over", "", null], end);
+  }
+});
+
 test("Resign confirmed while an Abort is still being saved does nothing: the game has ended once", async () => {
   const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
   const saves: (() => void)[] = [];
