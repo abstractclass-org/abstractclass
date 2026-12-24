@@ -16011,3 +16011,32 @@ game came back at the next load.
   640 pixels the list keeps the banner's room under it while the line shows. Below 640 pixels the page keeps that
   room already (design 25).
 - **Openings reports an image that the browser did not make,** as the review and the Analysis board do (kind `image`).
+
+### Blueprints takes a turn's two moves in either order again (2026-12-24)
+
+abscls-8tl1.149. The rule of abscls-8tl1.26 and abscls-h64c5 is dropped: the engine's rules no longer judge a turn's
+other order. The same two moves in either order are one turn, as on Enclosure and as on the live site. The owner: "I
+feel like this is the engine's fault for treating essentially equivalent moves with different scores. Let's drop the
+special rule for now, though. don't need to complicate things too much".
+
+- **The reason:** the rule had more parts than a rare case is worth. A game gave four functions for it, the analysis
+  asked the rules worker for each turn as a game loaded, and a turn had no label before the answer. No new rule takes
+  its place.
+- **The labels that come back** are the live site's. In StampDuty's game of seed 12, turn 4 is Excellent, and in the one
+  of seed 13, turn 2 is Excellent: the rule had made them Best. In the whole test game, turn 33 is Best: the rule had
+  made it Good. By move, the first move of turn 4 and of turn 2 and both moves of turn 33 change with them. Turns 25 and
+  26 stay Best. No other label in the snapshots moves.
+- **Why turns 2 and 4 were Best with the rule:** each plays two edits with the targets of the engine's two exchanged,
+  so the hand after them is the engine's. The rule compared the hands, and the default compares the moves' names.
+- **Known and accepted: an order that scores fewer points can be Best.** Turn 33 has 84 points, and the engine's order
+  has 88. "Learning from mistakes" accepts such a try at once too, and it refuses the game's own two moves in the other
+  order at once, also where they give more points.
+- **The two orders can also leave another hand.** To place a blueprint and then edit it is not the position of the edit
+  and then the placement. The default takes these as one turn too.
+- **A move under another name:** two moves can give one position (1@-1,-4 and 3@-1,-4 at the start). In the engine's or
+  the game's own order, such a move counts as the same move. In the other order the names decide, so a try there is
+  searched.
+- **The hint "The second move of the game's turn is right"** goes by the names too. On the 41 turns with the label
+  Mistake or Blunder in Cyanotype's stored reviews, both sides, the hint is the same as with the rule. Of all their 342
+  turns of two moves, 5 would get another hint, and none of them is a mistake.
+- **The home board's scenes** came out byte for byte the same.

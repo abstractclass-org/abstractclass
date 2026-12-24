@@ -123,20 +123,20 @@ test("a placement starts the best turn: the ring on its hex, at a size that show
 
 // The rules' scores after the two orders of a turn (describe_game): 1847 to 1988 both times at Blue's turn 41. At Red's
 // turn 40, 1635 to 1887 in the engine's order and 1635 to 1890 in the other: a capture scores the stars on the board. The
-// last case has the two orders turned round (made up), so that the engine's order is the one with 1890.
+// last case has the two orders turned round (made up), so that the engine's order is the one with 1890. The two orders
+// are one turn all the same (item 7).
 const TURN_40 = ["3@-1,6", "2@-27,-1"], START_40 = 2 * 40 - 3;
-for (const { side, turn, best, state, first, points } of [
-  { side: "Blue", turn: 41, best: ["2@-29,2", "2@-1,6"], state: "best", points: "as many" },
-  { side: "Red", turn: 40, best: TURN_40, state: "best", points: "more" },
-  { side: "Red", turn: 40, best: TURN_40.toReversed(), state: "off", points: "fewer",
+for (const { side, turn, best, first, points } of [
+  { side: "Blue", turn: 41, best: ["2@-29,2", "2@-1,6"], points: "as many" },
+  { side: "Red", turn: 40, best: TURN_40, points: "more" },
+  { side: "Red", turn: 40, best: TURN_40.toReversed(), points: "fewer",
     first: { [START_40]: TURN_40.toReversed(), [START_40 + 1]: TURN_40.slice(0, 1) } },
 ]) {
-  test(`the best turn with its placements in the other order and ${points} points ${state === "best" ? "is as good, at once" : "needs a search"}`, async ({ page }) => {
+  test(`the best turn with its placements in the other order and ${points} points is the best turn, at once`, async ({ page }) => {
     await open(page, learnFile("whole", { first }), { side });
     await skipTo(page, turn);
-    // The rules answer with the engine off. "off": the turn needs a search
-    await playMoves(page, best.toReversed(), side === "Blue" ? 0 : 1);
-    await cardIs(page, state);
+    await playMoves(page, best.toReversed(), side === "Blue" ? 0 : 1); // with the engine off
+    await cardIs(page, "best");
   });
 }
 
@@ -254,15 +254,11 @@ test("the best turn under another name is the best turn, and the hints know the 
   await cardIs(page, "best");
 });
 
-test("the best turn's moves in the other order are another turn where the hand differs: it is evaluated", async ({ page }) => {
-  // The placement before the edit places blueprint 2 without the edit's cell
-  const other = BEST.toReversed();
+test("the best turn's moves in the other order are the best turn, also where the hand differs after them", async ({ page }) => {
+  // The placement before the edit places blueprint 2 without the edit's cell. The names of the moves alone count
   await open(page, learnFile());
-  await playMoves(page, other);
-  await cardIs(page, "off"); // no stored result, and the engine is off
-  await open(page, learnFile("stored", { tries: [{ from: EDIT_START, turn: other, blueWin: 0.2 }] }));
-  await playMoves(page, other);
-  await cardIs(page, "refused");
+  await playMoves(page, BEST.toReversed());
+  await cardIs(page, "best");
 });
 
 for (const [width, height, colorScheme] of [[360, 640, "light"], [800, 900, "dark"], [1260, 900, "light"], [1376, 952, "dark"]] as const) {

@@ -22,7 +22,6 @@ import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { SCENE_CANDIDATES, sceneHold, sceneOf, storedGameReview, storedResults, turnSoFar }
   from "@abstractclass/analysis/homeScene.ts";
 import { LABEL_TEXT, shownCandidates, withTwins } from "@abstractclass/analysis/model.ts";
-import { ordersOf, settled } from "@abstractclass/analysis/orders.ts";
 import { sitePosition } from "../src/lib/board/described.ts";
 import { moveName } from "../src/lib/game/notation.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -53,14 +52,8 @@ for (let a = 0; a < args.length; a += 2) {
   while (n > 0 && !resultOf(all.slice(0, n))) n--;
   const moves = all.slice(0, n);
   const fields = call({ id: "g", action: "describe_game", moves }).positions;
-  const described = fields.map(blueprints.position);
+  const positions = fields.map(blueprints.position);
   const played = moves.map((m, i) => blueprints.played(m, fields[i], fields[i + 1]));
-  // The turns whose other order only the rules can judge, as the review asks them (GameAnalysis.start)
-  const positions = settled(described, await ordersOf(blueprints, played, described, async (at, turn) => {
-    const { error, positions: [end] = [] } = call({ id: "o", action: "describe_game", moves: [...moves.slice(0, at), ...turn], from: at + 2 });
-    if (error) throw new Error(error);
-    return blueprints.position(end);
-  }));
   const analysis = positions.map((_, i) => { const r = resultOf(moves.slice(0, i)); return r && withTwins(blueprints, r, positions[i]); });
   const R = storedGameReview(blueprints, { moves, positions, played, analysis, resultOf }, LABEL_VISITS);
 

@@ -19,7 +19,7 @@ export type MapHint = "ready" | "comes" | "empty" | "none";
 
 /** What the mode reads of the view, and how it moves the board. */
 export interface LearnPage<G extends GameTypes> {
-  view: Pick<Game<G>, "equal" | "turnKey" | "moveName" | "parseMove">
+  view: Pick<Game<G>, "equal" | "moveName" | "parseMove">
     & { lineMovers(position: G["position"], n: number): Player[]; kindOf?(move: G["move"], position: G["position"]): MoveKind | null };
   review(): Review<G>;
   game(): Pick<ReviewGame<G>, "openMoment" | "playTry" | "dropTry" | "trySeconds" | "tryError" | "analysisOf" | "positionAt"> | undefined;
@@ -324,7 +324,7 @@ export class LearnMode<G extends GameTypes> {
       if (pathKey(theirs) === pathKey(own)) return true;
       if ([...theirs, ...own].includes(pass)) return false;
       const moves = (turn: string[]) => turn.map(m => view.parseMove(m));
-      return isSameTurn(view, moves(theirs), moves(own), R.data.positions[t.start]);
+      return isSameTurn(view, moves(theirs), moves(own));
     });
   }
 }

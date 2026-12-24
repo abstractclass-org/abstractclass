@@ -3,8 +3,8 @@
 # (apps/cyanotype/src/lib/review/labels.snapshot.engine.test.ts).
 # Update this file only as the test's header says. The commit message says why each label moved.
 # "-": no label.
-# Labels by move: great 1, best 18, excellent 20, good 5, mistake 1
-# Labels by turn: best 5, excellent 12, good 5, mistake 1
+# Labels by move: great 1, best 17, excellent 21, good 5, mistake 1
+# Labels by turn: best 4, excellent 13, good 5, mistake 1
 # Turns of two moves in the other order than the engine's best turn: 0
 # Positions with a twin: none. Turns of two moves that start at one: 0. Played moves that are a twin: 0
 
@@ -14,7 +14,7 @@
   3  turn  2  Red   1:0,0>2:0,-1      excellent
   4  turn  3  Blue  1:0,1>2:0,-1      excellent
   5  turn  3  Blue  1:0,0>2:-2,4      best
-  6  turn  4  Red   1:0,1>2:0,4       best
+  6  turn  4  Red   1:0,1>2:0,4       excellent
   7  turn  4  Red   1:2,0>2:-2,2      best
   8  turn  5  Blue  1:0,1>2:2,0       best
   9  turn  5  Blue  2@-6,-5           excellent
@@ -59,7 +59,7 @@
 turn  1  Blue  1:0,0>2:2,1                        excellent
 turn  2  Red   1:0,0>2:2,1 1:0,0>2:0,-1           excellent
 turn  3  Blue  1:0,1>2:0,-1 1:0,0>2:-2,4          excellent
-turn  4  Red   1:0,1>2:0,4 1:2,0>2:-2,2           best
+turn  4  Red   1:0,1>2:0,4 1:2,0>2:-2,2           excellent
 turn  5  Blue  1:0,1>2:2,0 2@-6,-5                excellent
 turn  6  Red   3:0,2>2:-2,4 2@8,1                 excellent
 turn  7  Blue  3:0,0>2:-2,2 2@-2,2x               excellent

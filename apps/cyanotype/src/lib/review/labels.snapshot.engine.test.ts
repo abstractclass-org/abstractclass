@@ -15,8 +15,8 @@
 //   end of turn 20. Its first note is a Mistake at turn 12. It reaches Best, Excellent, Good, Inaccuracy and Mistake.
 // - cyanotype-whole-review.json: the whole test game. It reaches a Blunder by move and by turn (move 60, turn 31), 3
 //   turns that play the engine's best turn in the other order (turn 25 at its score, turn 26 at 4 points more and turn
-//   33 at 4 points fewer, so turns 25 and 26 are Best and turn 33 is not), and twins (two moves that give one position,
-//   design 33, item 9) at the positions after 85 and 93 moves (before turns 44 and 48).
+//   33 at 4 points fewer: each is Best), and twins (two moves that give one position, design 33, item 9) at the
+//   positions after 85 and 93 moves (before turns 44 and 48).
 // - cyanotype-seed12-review.json: the game of seed 12 (fixtures/stampduty-seed12.txt) to the end of turn 23. It
 //   reaches a Great by move (move 39, turn 20, Red's placement 2@-27,-17).
 // - cyanotype-seed12-whole-review.json, cyanotype-seed13-review.json and cyanotype-seed14-review.json: the whole games
@@ -114,8 +114,7 @@ const TITLES: Record<string, string[]> = {
 const titleOf = ({ file }: StoredReview) => TITLES[file] ?? assert.fail(`TITLES has no title for ${file}`);
 
 const { engineTest, manifest } = engineTests(app);
-/** The engine's rules, as the pool's rules worker answers them: a refusal throws, as of a turn's other order that is
- *  illegal (@abstractclass/analysis/orders.ts). */
+/** The engine's rules, as the pool's rules worker answers them: a refusal throws. */
 const rules = manifest && await nodeRules(app);
 
 /** A stored review as the review page labels it from the store alone. */
@@ -157,9 +156,8 @@ const counts = (R: Review<Blueprints>, unit: Unit) =>
     Record<Label, number>;
 
 /** What a stored review reaches of the rules that Hedge School's label snapshot reports too: the turns that play the
- *  engine's best turn in the other order, by the moves' names (the game's turnKey and asGoodTurn say which are Best),
- *  and the twins (a candidate's `twinOf`: two moves that give one position, design 33, item 9). A stored review that
- *  stops reaching one shows in the snapshot's diff. */
+ *  engine's best turn in the other order (model.ts, reachesTurn), and the twins (a candidate's `twinOf`: two moves that
+ *  give one position, design 33, item 9). A stored review that stops reaching one shows in the snapshot's diff. */
 function reaches(R: Review<Blueprints>) {
   const twins = (i: number) => R.data.analysis[i]?.candidates.filter(c => c.twinOf) ?? [];
   const twoMoves = R.turns.filter(t => t.label !== null && t.edges.length === 2);

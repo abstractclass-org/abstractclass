@@ -1649,7 +1649,7 @@ test("Evaluate quality on a variation's book move: the book's label and loss, by
   const after = valuesAfter(node.position, at(["a", "x"]), "lead", LABEL_VISITS);
   assert.equal(after?.book, true);
   assert.equal(judgeBranchMove(words, at(["a"]), after, 1, "x", "lead", LABEL_VISITS, game.secondAt(["a"]), game.earlierAt(["a"], 1)), "good");
-  const turn = judgeTurn(words, 1, ["x"], game.positionAt(["a"])!, at(["a"]), undefined, after, false, game.otherAt(["a"], ["x"]), undefined,
+  const turn = judgeTurn(words, 1, ["x"], at(["a"]), undefined, after, false, game.otherAt(["a"], ["x"]), undefined,
                          game.earlierAt(["a"], 1), "lead", LABEL_VISITS)!;
   assert.equal(turn.label, "good");
   assert.ok(Math.abs(turn.rawLoss - 0.05) < 1e-9);

@@ -16,7 +16,7 @@ import { tak } from "./tak.ts";
 memoryDb(queueMicrotask);
 const { GameAnalysis } = await import("@abstractclass/analysis/analysis.svelte.ts");
 
-engineTest("a game's load asks the rules once: a turn of one move has no other order", async () => {
+engineTest("a game's load asks the rules once, and a line added to it once more", async () => {
   const rules = await engine.nodeRules(APP), asked: number[] = [];
   const describeGame = (q: PositionQuery, from = 0) => { asked.push(q.moves.length); return rules.describeGame(q, from); };
   const { moves } = takeRecord(readFileSync(join(import.meta.dirname, "fixtures", "test-game.ptn"), "utf8"));

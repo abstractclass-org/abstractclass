@@ -1484,8 +1484,7 @@
     if (game?.awaitsGreat(pathKey(p))) return { paths, judgment: null }; // a Great's searches still run
     const parent = p.slice(0, -1), twice = paths.length > 1;
     const start = p.slice(0, twice ? -2 : -1), turn = paths.map(q => moveInto(q)?.edge ?? null);
-    return { paths, judgment: judgeTurn(view, node.move.player, turn, positionOf(start)!, analysisAt(start),
-                                        twice ? analysisAt(parent) : undefined,
+    return { paths, judgment: judgeTurn(view, node.move.player, turn, analysisAt(start), twice ? analysisAt(parent) : undefined,
                                         valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), !!node.position.over,
                                         game?.otherAt(start, turn), twice ? game?.secondAt(parent) : undefined,
                                         game?.earlierAt(start, node.move.player), scoreKind, labelVisits) };

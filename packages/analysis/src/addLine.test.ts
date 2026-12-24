@@ -20,8 +20,6 @@ const { GameAnalysis } = await import("./analysis.svelte.ts");
 
 /** Turns of two moves after the first, as Enclosure's. */
 const twos: Game<Words> = { ...words, turn: turnFromCount };
-/** The same turns, where the rules are asked for each turn's other order too, as Cyanotype's are. */
-const swaps: Game<Words> = { ...twos, otherOrder: moves => (moves.length < 2 ? null : moves.toReversed()), settleOrder: before => before };
 
 let games = 0;
 /** The game a b c with the variations `kept`, or the Analysis board where `board`. `hold` keeps back the rules' answer
@@ -54,24 +52,21 @@ function opened({ game = twos, kept = [], board = false }: { game?: Game<Words>;
 }
 const path = (line: string) => line.split(" ");
 
-// The rules are asked twice for a turn's second move: for its position, then for the turn's other order
-for (const [wait, question] of [["the line's positions", "a x y"], ["the turn's other order", "a y x"]]) {
-  test(`a move whose start is deleted while the rules answer on ${wait} is dropped`, async () => {
-    const t = opened({ game: swaps, kept: [["a k", 0], ["a x", 1]] }), release = t.hold(question);
-    await t.started;
-    const added = t.g.addLine(path("a x y"));
-    await turns();
-    assert.equal(t.asked.at(-1), question);
-    await t.g.deleteFrom(path("a x"));
-    release();
-    assert.equal(await added, false);
-    assert.deepEqual([t.tree(), await t.stored()], [["a k"], ["a k"]]);
-  });
-}
+test("a move whose start is deleted while the rules answer on it is dropped", async () => {
+  const t = opened({ kept: [["a k", 0], ["a x", 1]] }), release = t.hold("a x y");
+  await t.started;
+  const added = t.g.addLine(path("a x y"));
+  await turns();
+  assert.equal(t.asked.at(-1), "a x y");
+  await t.g.deleteFrom(path("a x"));
+  release();
+  assert.equal(await added, false);
+  assert.deepEqual([t.tree(), await t.stored()], [["a k"], ["a k"]]);
+});
 
 test("a line from the game's own line stays, whatever variation is deleted meanwhile", async () => {
   for (const line of ["a x", "x", "a b c x y"]) {
-    const t = opened({ game: swaps, kept: [["a k", 0]] }), release = t.hold(line);
+    const t = opened({ kept: [["a k", 0]] }), release = t.hold(line);
     await t.started;
     const added = t.g.addLine(path(line));
     await turns();
@@ -85,7 +80,7 @@ test("a line from the game's own line stays, whatever variation is deleted meanw
 
 test("two quick moves both stay, whichever answer of the rules comes first", async () => {
   for (const order of [["a x", "a x y"], ["a x y", "a x"]]) {
-    const t = opened({ game: swaps }), release = Object.fromEntries(order.map(line => [line, t.hold(line)]));
+    const t = opened(), release = Object.fromEntries(order.map(line => [line, t.hold(line)]));
     await t.started;
     const added = ["a x", "a x y"].map(line => t.g.addLine(path(line)));
     for (const line of order) {

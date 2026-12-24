@@ -136,7 +136,7 @@ test("a record that stops in a turn's middle: the try is a whole turn, and so is
   assert.equal(turnDone(open, position(2)), false);
   const after = position(3);
   assert.equal(judge("x y", { at: open, after }), "best");
-  assert.equal(judge("v w", { at: open, after, game: keyed({ "x y": "B", "v w": "B" }) }), "best");
+  assert.equal(judge("y x", { at: open, after }), "best");
   assert.equal(judge("b q", { at: open, after }), null); // the game's one edge is no whole turn: the search judges the try
   const [edge] = momentsOf(reviewed(["a", "b"], [0.2, 0.2, 0.5]), "edge", RED);
   assert.deepEqual(edge.best, ["x"]);
@@ -278,45 +278,6 @@ test("the rules say when a try is whole: the other side moves, or the game is ov
   assert.equal(turnDone(moment, position(4, true)), true); // the first edge ended the game
   const [edge] = momentsOf(line, "edge", BLUE);
   assert.equal(turnDone(edge, position(4)), true); // by edge, one edge is a try
-});
-
-// --- The same turn, by a game's own rule ---------------------------------------------------------------------------------
-/** The game with the keys of some turns. A turn that is not in `keys` has a key of its own. */
-const keyed = (keys: Record<string, string | null>): Game<Words> => ({
-  ...twos, turnKey: moves => { const t = moves.join(" "); return t in keys ? keys[t] : `only ${t}`; } });
-
-test("a game's own rule: equal keys are the same turn, in whatever moves", () => {
-  const game = keyed({ "d e": "G", "p q": "G", "x y": "B", "v w": "B" });
-  assert.equal(judge("p q", { game }), "game");
-  assert.equal(judge("v w", { game }), "best");
-});
-
-test("a game's own rule: different keys are two turns, though the moves are the same in the other order", () => {
-  assert.equal(judge("e d", { game: keyed({}) }), null);
-  assert.equal(judge("e d", { game: keyed({}), win: 0.78, visits: DEPTH }), "accepted 0.020");
-});
-
-test("a game's own rule: a turn as good as the engine's best is accepted at once, and one as good as the game's is searched", () => {
-  const good = (...pairs: string[]): Game<Words> =>
-    ({ ...keyed({}), asGoodTurn: (moves, other) => pairs.includes(`${moves.join(" ")} / ${other.join(" ")}`) });
-  assert.equal(judge("y x", { game: good("y x / x y") }), "best");
-  assert.equal(judge("y x", { game: good("x y / y x") }), null); // the engine's is the better one
-  assert.equal(judge("e d", { game: good("e d / d e") }), null);
-  assert.equal(judge("e d", { game: good("e d / d e"), win: 0.78, visits: DEPTH }), "accepted 0.020");
-});
-
-test("a game's own rule: a key not known is not the same turn, on one side and on both", () => {
-  assert.equal(judge("e d", { game: keyed({ "e d": null, "d e": "G" }) }), null);
-  assert.equal(judge("e d", { game: keyed({ "e d": "G", "d e": null }) }), null);
-  assert.equal(judge("e d", { game: keyed({ "e d": null, "d e": null }) }), null);
-  assert.equal(judge("d e", { game: keyed({ "d e": null }) }), "game"); // the game's own moves in their order need no key
-});
-
-test("a game's own rule reads the moves in their order, and the position before the turn", () => {
-  const asked: [string[], unknown][] = [];
-  judge("e d", { game: { ...twos, turnKey: (moves, before) => { asked.push([moves, before]); return moves.join(" "); } } });
-  assert.ok(asked.some(([moves]) => moves.join(" ") === "e d") && asked.some(([moves]) => moves.join(" ") === "d e"));
-  assert.ok(asked.every(([, before]) => before === moment.position));
 });
 
 // --- The steps ---------------------------------------------------------------------------------------------------------
@@ -480,17 +441,15 @@ test("the hint points at the best turn's first move, or at its other one where t
   assert.deepEqual(bestStart(twos, at("d e", "d y")), { move: "y", before: ["d"], right: 0 });
   // Its second move is the best turn's first
   assert.deepEqual(bestStart(twos, at("e d", "d y"), choice("z")), { move: "y", before: ["d"], right: 1 });
-  // By the game's own rule: another name for that move, which gives the same turn
-  const sorted = { ...twos, turnKey: (moves: string[]) => moves.map(m => m.toLowerCase()).sort().join() };
-  assert.deepEqual(bestStart(sorted, at("e D", "d y")), { move: "y", before: ["d"], right: 1 });
-  // A game whose order counts (Blueprints'): the best turn starts with the game's second move, and the hint says it
-  const ordered = { ...twos, turnKey: (moves: string[]) => moves.join() };
-  assert.deepEqual(bestStart(ordered, at("e d", "d e")), { move: "d", before: [], right: null });
   // An edge, and a best turn of one move
   assert.deepEqual(bestStart(twos, at("d", "x")), { move: "x", before: [], right: null });
   assert.deepEqual(bestStart(twos, at("d e", "d")), { move: "d", before: [], right: null }, "nothing else is known");
-  // A game whose own rule says that two moves give one position (Blueprints')
-  assert.equal(bestStart({ ...twos, turnKey: () => "K" }, at("d e", "x y")).right, 0);
+  // The game's first move is the best one under another name (Blueprints' twins by position). A mirror image is not it
+  const twin = (samePosition?: true): Moment<Words> => ({ ...at("d e", "x y"), analysis: { ...choice("x y"),
+    candidates: [...choice("x y").candidates, { edge: "d", visits: 512, blueWin: 0.5, twinOf: "x", samePosition }] } });
+  assert.deepEqual(bestStart(twos, twin(true), choice("z r")), { move: "z", before: ["d"], right: 0 });
+  assert.deepEqual(bestStart(twos, twin(true)), { move: "y", before: ["d"], right: 0 });
+  assert.deepEqual(bestStart(twos, twin()), { move: "x", before: [], right: null });
 });
 
 test("the answer to a turn is the enemy's next turn from the engine's line, and no more", () => {

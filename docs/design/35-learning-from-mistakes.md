@@ -136,11 +136,8 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
   so has the last turn of a whole game (120 edges). The card never asks for a second edge there.
 - **A record can stop in a turn's middle,** where a player resigned after the turn's first edge. The label judges that
   edge as a turn of one edge. The try is a whole turn there too, and the engine's best turn has both its edges.
-- **Two turns are the same turn** when they give the same position and the same score. In Enclosure, the same two edges
-  in the other order are the same turn. Blueprints needs a rule of its own (item 7). There the page asks the engine's
-  rules for the other order of a try before its verdict. Where they do not say that the position and the score are the
-  same, only the same moves in the same order are the same turn. A try that gives the position of the engine's best turn
-  with more points for the player is accepted as the best turn, with no search. Any other try is searched.
+- **Two turns are the same turn** when they have the same moves, in either order ([design 29](29-shared-packages.md),
+  item 9). The labels have the same rule.
 - **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text
@@ -345,8 +342,7 @@ engine's best turn.
 
 **These verdicts need no search:**
 
-- the engine's best turn (the same turn or its position with more points, by item 2, or each edge the first choice of
-  its own search): accepted
+- the engine's best turn (the same turn, by item 2, or each edge the first choice of its own search): accepted
 - the game's turn (the same turn, by item 2): refused
 - a turn that ends the game: its result judges it
 - a position with the opening book's values: the values judge it
@@ -451,7 +447,7 @@ By [design 29](29-shared-packages.md), item 11, the mode is shared from its firs
 |---|---|
 | The moments, the verdict and the steps, as functions with no page | `packages/analysis/src/learn.ts` (new) |
 | The try's search: the position on screen's, with the verdict's two looks | `packages/analysis/src/analysis.svelte.ts` |
-| When two turns are the same turn (item 2) | the analysis's game interface (`packages/analysis/src/game.ts`), an optional function. Without it, the same moves in either order (Enclosure). Cyanotype gives its own (item 7) |
+| When two turns are the same turn (item 2) | `packages/analysis/src/model.ts` (`isSameTurn`), for the labels too |
 | The mode's state on the page, and the card | `packages/review/src/learn.svelte.ts`, `packages/review/src/LearnCard.svelte` (new) |
 | The Report's buttons, the hidden answers, the keys | `packages/review/src/ReviewView.svelte` |
 | The words of the hints | `packages/review/src/learnText.ts` |
@@ -519,19 +515,12 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
 (item 2).
 
 - **The words:** "move" for "edge", and "opponent" for "enemy".
-- **The same turn.** The order of two moves matters in Blueprints. A placement scores the opponent's stars that it
-  captures, times the mover's own stars on the board before the move. So two placements can score another number in the
-  other order, or be illegal in it. The better turn can be the game's own two moves in the other order, and the mode
-  must not refuse that turn at once.
-  - Two turns are the same turn when they give the same position and the same score.
-  - A try that gives the position of the engine's best turn with more points is as good or better, so the mode accepts
-    it at once. A try that gives the position of the game's turn with more points is not the game's turn: it is
-    searched. Any other order is searched too.
+- **The same turn.** The rule of item 2 holds here too, though the order of two moves can change the score in Blueprints
+  ([design 33](33-cyanotype.md), "Decision", item 9). So the mode accepts the engine's two moves in the other order at
+  once, also where that order gives fewer points. It refuses the game's own two moves in the other order at once, also
+  where that order gives more points.
   - Two different moves can also give one position (design 33, "Decision", item 9), and they are then the same move.
-    The shared code has this rule now: `nodesOf` for the tree, and the twins for the engine's turn.
-  - The review's labels and this mode have one rule for the other order: Cyanotype's `turnKey`
-    ([design 33](33-cyanotype.md), "Decision", item 9). It asks the engine's rules where the order can change the
-    score. The labels take the engine's position with more points as Best too (`asGoodTurn`).
+    The shared code has this rule: `nodesOf` for the tree, and the twins for the engine's turn in its own order.
 - **The hints.** Cyanotype has no area map ([design 33](33-cyanotype.md), "No area map yet"), so both hints come from
   the engine's best turn:
   1. The kind of its first move, and its blueprint, in words: "The best turn starts with an edit that takes a cell from
@@ -552,11 +541,9 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   | Find, after the ring on a hex of the field | "The first move of the game's turn is right. Find a different second move. It starts at 3,-1 (the ring)." | Next hint, Show the solution, Skip |
   | Refused, after the kind of a move there | "The best turn starts with a placement of blueprint 1. Try another turn for Blue." | Show the opponent's answer, Next hint, Show the solution, Skip |
 
-  - **Where only the game's second move is right,** the two moves must give the same turn in either order. If the order
-    changes the score, the hints name the best turn's first move, also where the game's turn has it as its second one:
-    the order is then what the player looks for. The hints also name that move after two edits where the second one
-    gives a blueprint of the first one another frame, because the first edit's name then means another cell. That is
-    rare: about 1 turn in 20 of the stored games has two edits.
+  - **Where only the game's second move is right,** the hints go by the moves' names, as the same turn does (item 2).
+    They say that the second move is right, also where the order changes the score, or where an edit gives the first
+    one's blueprint another frame, so that its name means another cell.
   - **On a phone the status line gives the first hint in short,** because nothing on the board shows it: "First move: an
     edit from blueprint 2." The line has no room for the card's sentence at 390 pixels, and the blueprint's number is
     its last word.
@@ -794,7 +781,7 @@ Built, on Hedge School's review and on Cyanotype's:
 
 - `packages/analysis/src/learn.ts`: the moments (`momentsOf`), the verdict (`judgeTry`), the steps (`learnStart`,
   `learnAfter`, `learnCounts`), the moment that is open (`momentOpen`), where the best turn starts for the ring
-  (`bestStart`), and a turn with the enemy's answer to it (`withAnswer`). The game interface has `turnKey` (item 2).
+  (`bestStart`), and a turn with the enemy's answer to it (`withAnswer`).
 - `packages/analysis/src/analysis.svelte.ts`: the open moment (`openMoment`), and a try of it (`playTry`, `dropTry`,
   `trySeconds`, `tryError`), and whether a map's search failed (`mapFailed`). `playTry` tells the page each event that
   `learnAfter` takes. A view shows the variations with the try from `shownBranches`. All else reads `branches`, the

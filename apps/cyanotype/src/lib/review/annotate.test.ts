@@ -21,7 +21,7 @@ const at = (blueWin: number, lead: number, candidates: Candidate<Move>[] = []): 
   ({ blueWin, visits: 512, lead, spread: 100, candidates });
 // Red's turn loses 0.3 of win chance: a Blunder, where the engine's best turn was X then Y.
 const best: Candidate<Move> = { edge: parseMove(X), visits: 300, blueWin: 0.5, line: [parseMove(X), parseMove(Y)] };
-// What the review reads of a position, to tell whether two turns are the same (turnKey): empty hands, and no star
+// What the review reads of a position: the mover and empty hands
 const EMPTY = { player: 0, blueprints: [[{}, {}, {}], [{}, {}, {}]], stars: [0, 0] };
 const data: ReviewData = {
   players: { blue: "Ann", red: "Ben" }, result: { blue: 30, red: 0 },

@@ -160,7 +160,6 @@ engineTest("the stored reviews reach the turn rules, the twins, the Greats and t
   assert.ok(some(r => r.twinStarts), "no turn of two edges starts at a position with a symmetric twin");
   assert.ok(some(r => r.greatEdges) && some(r => r.greatTurns), "no Great, by edge and by turn");
   assert.ok(some(r => r.bookPositions.length), "no position takes the test book's values");
-  // Enclosure's other order is always the same turn: each load describes its game, with and without the book, and
-  // asks the rules no more (@abstractclass/analysis/orders.ts)
+  // Each load describes its game, with and without the book, and asks the rules no more
   assert.equal(rules.asked, 2 * REVIEWS.length);
 });

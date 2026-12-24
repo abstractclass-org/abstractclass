@@ -135,25 +135,13 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
      and the complexity count the network's prior once.
    - **A turn of two moves** is the engine's turn when each of its moves gives the position of the engine's move in
      the same order. A symmetric twin of the first move does not count: after it, the position is the mirror image,
-     so the engine's second move is another move there.
-   - **A turn's moves in another order** make the same turn only when they give the same position and the same score.
-     The order can change the score: a placement scores the captured stars times the mover's own stars on the board
-     before the move. So the site gives the key of a turn (`turnKey`, in `src/lib/review/blueprints.ts`; design 29,
-     item 9): the number of its moves, the mover's hand after it, and the hexes that its placements fill. Two edits
-     with their targets exchanged have one key, and so have an edit and a placement that do not affect each other.
-   - **Two placements in the other order** have one key when neither places a star, or when the opponent has no star on
-     the board: then no order can change the score. In all other cases the score needs the captures, which only the
-     engine's rules know, and the site does not copy those rules. So the site asks the rules (`describe_game`) for the
-     position after the other order (`otherOrder`; design 29, item 9). When the board, the hands and the scores are
-     those of the turn as played, both orders have one key (`settleOrder`). Else the key keeps the placements in their
-     order: the other order gives another score, or it is illegal. It then counts as another turn. Two other placements
-     can fill the same hexes, cut in another way. Their score can differ, so there they are another turn too.
-   - **The engine's position with more points is Best.** Two orders that give one board and the same hands differ only
-     in the score. The site compares the mover's margin after each order (the mover's score less the opponent's). Only
-     the mover scores in a turn, so the order with the better margin is the one with more points. It is better than the
-     engine's order, and its label is Best (`asGoodTurn`; design 29, item 9). The order with the worse margin is not
-     the engine's turn, and the review judges it by its search. The review also judges a turn by its search where the
-     rules refuse the other order.
+     so the engine's second move is another move there. In the other order, the moves compare by their names (design 29,
+     item 9).
+   - **The other order can give another result,** and the review still takes it as the same turn. A placement scores
+     the captured stars times the mover's own stars on the board before the move, so two placements can score another
+     number in the other order. A placement and an edit of its blueprint can leave another board or another hand. So an
+     order that gives fewer points than the engine's can be Best. A rule for these rare cases needs the engine's rules
+     for the other order, and more parts than the cases are worth.
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.

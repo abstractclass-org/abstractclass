@@ -7,7 +7,7 @@
 import { LABEL_VISITS } from "./cache.ts";
 import type { Game, GameTypes, Player, PositionInfo } from "./game.ts";
 import { BAD_LABELS, type Label } from "./labels.ts";
-import { isAsGoodTurn, isSameTurn, judgeTurn, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
+import { isSameTurn, judgeTurn, samePosition, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
          type Unit } from "./model.ts";
 
 /** The quality labels that make a turn a moment. The sites' pages "How a review works" give them. */
@@ -60,17 +60,15 @@ export interface BestStart<M> { move: M; before: M[]; right: 0 | 1 | null }
 /** Where the engine's best turn starts, for the hint: its first move. Where the game's turn already has that move, the hint
  *  names the best turn's other one, because a move of the game's turn tells the player nothing (design 35, item 3). After
  *  the game's own first move, that is the first choice of the search there (`middle`). It can differ from the second move
- *  of `best`, which the solution shows: judgeTry accepts both. The game's second move is the best turn's first one where the
- *  game's turn is the same turn with that move played first. Its name alone does not say so: a name can mean another move
- *  after the game's first one (Blueprints' edits), and two names one move. In a turn whose order counts, the best turn's
- *  first move stays the hint, because the order is what the player looks for. */
-export function bestStart<G extends GameTypes>(game: Pick<Game<G>, "equal" | "turnKey">, { moves, best, position }: Moment<G>,
+ *  of `best`, which the solution shows: judgeTry accepts both. Another name for the first move counts, where the moment's
+ *  analysis knows that the two give one position (samePosition). The game's second move is compared by its name. */
+export function bestStart<G extends GameTypes>(game: Pick<Game<G>, "equal">, { moves, best, analysis }: Moment<G>,
                                                middle?: Analysis<G["move"]>): BestStart<G["move"]> {
   const [first, second] = best;
   if (moves.length > 1) {
-    const other = isSameTurn(game, moves.slice(0, 1), [first], position) ? middle?.candidates[0]?.edge ?? second : undefined;
+    const other = samePosition(game, analysis, moves[0], first) ? middle?.candidates[0]?.edge ?? second : undefined;
     if (other !== undefined) return { move: other, before: moves.slice(0, 1), right: 0 };
-    if (second !== undefined && isSameTurn(game, moves, [first, moves[0]], position)) return { move: second, before: [first], right: 1 };
+    if (second !== undefined && game.equal(moves[1], first)) return { move: second, before: [first], right: 1 };
   }
   return { move: first, before: [], right: null };
 }
@@ -136,12 +134,12 @@ const ANY_VALUES: AfterValues = { blueWin: 0.5, blueScore: undefined };
 export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, tried: Try<G>, depth: number,
                                               { result, seconds, ended }: TrySearch<G["move"]> = NO_SEARCH,
                                               looked = false): Verdict | "deeper" | null {
-  const { player, moves, best, position, analysis } = moment;
-  if (isSameTurn(game, tried.moves, moves, position)) return { kind: "game" };
-  if (isAsGoodTurn(game, tried.moves, best, position)) return { kind: "best" };
+  const { player, moves, best, analysis } = moment;
+  if (isSameTurn(game, tried.moves, moves)) return { kind: "game" };
+  if (isSameTurn(game, tried.moves, best)) return { kind: "best" };
   const values = valuesAfter(tried.after, result, "lead", LABEL_VISITS);
   // `ends` is true so that the label is never Great, whose searches a try does not have
-  const judged = judgeTurn(game, player, tried.moves, position, analysis, tried.middle, values ?? ANY_VALUES, true,
+  const judged = judgeTurn(game, player, tried.moves, analysis, tried.middle, values ?? ANY_VALUES, true,
                            undefined, undefined, undefined, "lead", LABEL_VISITS);
   if (judged?.label === "best") return { kind: "best" };
   if (!judged || !values) return null;

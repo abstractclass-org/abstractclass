@@ -228,11 +228,6 @@ test("an engine's line ends at the start of a mistake that is not solved, in eit
   assert.deepEqual(p.mode.cut(main(1), ["b", "z", "x", "y"]), ["b", "z", "x", "y"], "a line that leaves the game before");
   assert.deepEqual(p.mode.cut(main(5), ["f", "g", "x", "y"]), ["f", "g"], "a mistake that is not on the card");
   p.end();
-  // A game whose own rule says that the other order is another turn (Blueprints')
-  const q = page("turn", { ...twos, turnKey: moves => moves.join(" ") });
-  q.mode.open(0);
-  assert.deepEqual(q.mode.cut(main(1), ["c", "b", "x", "y"]), ["c", "b", "x", "y"]);
-  q.end();
 });
 
 /** The hints that show, and the next one. */

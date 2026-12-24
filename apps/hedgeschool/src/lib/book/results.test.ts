@@ -9,7 +9,7 @@ import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { moverOf } from "@abstractclass/analysis/turns.ts";
 import { edgeName, mirrorEdge, parseEdge } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
-import { enclosure, judgeBranchMove, judgeTurn, moverWin, review, valuesAfter, type Analysis, type ReviewData, type Position } from "#lib/review/enclosure.ts";
+import { enclosure, judgeBranchMove, judgeTurn, moverWin, review, valuesAfter, type Analysis, type ReviewData } from "#lib/review/enclosure.ts";
 import { decodeArea } from "./area.ts";
 import { bookMove, openBook } from "./book.ts";
 import type { BookPart, BookPosition } from "./form.ts";
@@ -147,8 +147,7 @@ test("a variation's book move, evaluated: the table's label and loss, by edge an
   assert.ok(Math.abs(moverWin(at!.blueWin, red) - moverWin(after!.blueWin, red) - moveLoss(middle, k12)) < 1e-6);
   // By turn: N11-Q10 K12-N11, the label and the loss of the table's row at the turn's start
   const row = turnRows(start, await Promise.all(start.moves.map(m => book.get(m.to)))).find(r => r.move === "N11-Q10 K12-N11")!;
-  const turn = judgeTurn(enclosure, red, ["N11-Q10", "K12-N11"].map(parseEdge),
-                         { ...position, player: red, count: edgeCount(start) } as Position, before, at, afterValues, false,
+  const turn = judgeTurn(enclosure, red, ["N11-Q10", "K12-N11"].map(parseEdge), before, at, afterValues, false,
                          undefined, undefined, undefined, "lead", LABEL_VISITS)!;
   assert.equal(turn.label, row.label);
   assert.ok(Math.abs(turn.rawLoss - lossTo(start, row.blueWin)) < 1e-6);

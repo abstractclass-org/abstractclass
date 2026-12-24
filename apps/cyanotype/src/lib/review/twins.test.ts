@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
+import { judgeTry, type Moment } from "@abstractclass/analysis/learn.ts";
 import { sameNodes } from "@abstractclass/analysis/tree.ts";
-import { afterKey, asGoodTurn, blueprints, handAfter, otherOrder, settleOrder, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
+import { afterKey, blueprints, handAfter, shortNote, type Blueprints, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 
@@ -25,7 +26,7 @@ const RED: Hand = [
     "0,4": "plain", "1,1": "wall", "1,2": "star", "2,2": "plain", "3,1": "plain" },
   { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain", "1,1": "plain" },
 ];
-const AT_83 = { player: 0, blueprints: [BLUE, RED], stars: [0, 0] } as unknown as Position;
+const AT_83 = { player: 0, blueprints: [BLUE, RED] } as unknown as Position;
 const move = (name: string) => blueprints.parseMove(name);
 const STAR = "1:0,0>1:2,-1", PLAIN = "1:1,0>1:-1,1", OTHER = "1:0,0>1:1,-1"; // OTHER: the plain cell below the star
 
@@ -73,7 +74,7 @@ test("the engine's two candidates that give one hand are one move: one row, one 
   assert.equal(judgeBranchMove(blueprints, a, after, 0, move(PLAIN)), "best");
   assert.equal(judgeBranchMove(blueprints, a, after, 0, move(OTHER)), "excellent");
   // A turn of two, the first choice's line with the other edit first: Best, though the middle has no search yet
-  assert.equal(judgeTurn(blueprints, 0, [move(PLAIN), move("1@8,-1")], AT_83, a, undefined, after, false, undefined, undefined,
+  assert.equal(judgeTurn(blueprints, 0, [move(PLAIN), move("1@8,-1")], a, undefined, after, false, undefined, undefined,
                          undefined)?.label, "best");
   // The engine's analysis as it came, without the game's key, keeps them two
   assert.equal(rankOf(blueprints, raw, move(PLAIN)), 4);
@@ -106,82 +107,20 @@ test("the tree takes a move that gives the same hand as a move of the tree along
   assert.deepEqual(sameNodes([OTHER], children, keyAt), [OTHER]);
 });
 
-const keyOf = (names: string[], before: Position = AT_83) => turnKey(names.map(move), before);
-
-test("two turns have one key (turnKey) where they give one position and one score, whatever their moves' names", () => {
-  const same = (a: string[], b: string[]) => { assert.ok(keyOf(a)); assert.equal(keyOf(a), keyOf(b), `${a} / ${b}`); };
-  const other = (a: string[], b: string[]) => assert.notEqual(keyOf(a), keyOf(b), `${a} / ${b}`);
-  // Two edits, with their targets exchanged: one hand, under other names and in the other order
-  same(["3:1,0>3:1,2", "3:1,1>3:2,0"], ["3:1,1>3:1,2", "3:1,0>3:2,0"]);
-  // An edit of one blueprint and a placement of another, in either order. The placement of the edited blueprint is not
-  // the same turn: it places the cells of its time.
-  same(["3:1,0>3:2,0", "1@8,-1"], ["1@8,-1", "3:1,0>3:2,0"]);
-  other([STAR, "1@8,-1"], ["1@8,-1", STAR]);
-  // A twin edit, then the same placement
-  same([STAR, "2@8,-1"], [PLAIN, "2@8,-1"]);
-  other([STAR, "2@8,-1"], [OTHER, "2@8,-1"]);
-  // One move is not a turn of two, and a move that the hand cannot make has no key
-  other([STAR], [STAR, "1@8,-1"]);
-  assert.equal(keyOf(["1:5,5>1:6,6"]), null);
-});
-
-test("two placements in the other order have one key only where no capture can change the score", () => {
-  const turn = ["1@8,-1", "2@20,20"], swapped = turn.toReversed();
-  assert.equal(keyOf(turn), keyOf(swapped)); // the opponent has no star on the board
-  const stars = { ...AT_83, stars: [3, 4] } as Position;
-  assert.ok(keyOf(turn, stars));
-  assert.notEqual(keyOf(turn, stars), keyOf(swapped, stars)); // a star placed first scores in the second's capture
-});
-
-test("the engine's rules are asked for two placements whose key keeps their order, and their answer settles it", () => {
-  const stars = { ...AT_83, stars: [3, 4] } as Position, turn = ["1@8,-1", "2@20,20"].map(move), swapped = turn.toReversed();
-  assert.deepEqual(otherOrder(turn, stars), swapped);
-  // Nothing to ask where the key says it, for an edit, for one move, or for a move that the hand cannot make
-  for (const [moves, before] of [[turn, AT_83], [[move(STAR), turn[0]], stars], [turn.slice(0, 1), stars],
-                                 [[turn[0], move("1@8,-1")], { ...stars, blueprints: [[{}, {}, {}], RED] }]] as const)
-    assert.equal(otherOrder([...moves], before as unknown as Position), null);
-  const end = (cells: Position["cells"], points: number) => ({ ...stars, cells, scores: [points, 0] }) as Position;
-  const cells = { "8,-1": [0, "star"], "9,-1": [0, "plain"] } as Position["cells"];
-  const settled = settleOrder(stars, turn, end(cells, 7), end(Object.fromEntries(Object.entries(cells).reverse()), 7));
-  assert.equal(turnKey(turn, settled), turnKey(swapped, settled));
-  assert.equal(otherOrder(turn, settled), null); // known now, in either order
-  assert.equal(otherOrder(swapped, settled), null);
-  // Another pair stays not known, and another board leaves the two orders two turns
-  const pair = ["1@8,-1", "2@30,20"].map(move);
-  assert.notEqual(turnKey(pair, settled), turnKey(pair.toReversed(), settled));
-  assert.equal(settleOrder(stars, turn, end(cells, 7), end({ "8,-1": [0, "star"] }, 7)), stars);
-});
-
-test("of two orders that give one position at two scores, the one with the mover's better margin is as good as the other", () => {
-  const turn = ["1@8,-1", "2@20,20"].map(move), swapped = turn.toReversed();
-  // The mover, the scores after the turn and after its other order, and which of the two is as good as the other
-  const cases: [0 | 1, [number, number], [number, number], boolean, boolean][] = [
-    [0, [67, 5], [63, 5], true, false], [0, [63, 5], [67, 5], false, true],
-    [1, [5, 67], [5, 63], true, false], [1, [5, 63], [5, 67], false, true],
-    // Both scores change: more points for the mover, and still more for the opponent. Then one margin at two scores
-    [0, [67, 15], [63, 5], false, true], [1, [15, 67], [5, 63], false, true], [0, [67, 9], [63, 5], true, true],
-  ];
-  for (const [player, after, other, played, reversed] of cases) {
-    const before = { ...AT_83, player, stars: [3, 4] } as Position, said = `${player}: ${after} / ${other}`;
-    const end = (scores: [number, number]) => ({ ...before, player: 1 - player, cells: {}, scores }) as Position;
-    assert.deepEqual([asGoodTurn(turn, swapped, before), asGoodTurn(swapped, turn, before)], [false, false], said); // not asked yet
-    const known = settleOrder(before, turn, end(after), end(other));
-    assert.deepEqual([asGoodTurn(turn, swapped, known), asGoodTurn(swapped, turn, known)], [played, reversed], said);
-    assert.notEqual(turnKey(turn, known), turnKey(swapped, known), said); // still two turns
-    assert.deepEqual([otherOrder(turn, known), otherOrder(swapped, known)], [null, null], said); // nothing more to ask
-    // Only the turn's own other order: not another turn, and not a turn with an edit
-    assert.equal(asGoodTurn(turn, ["2@20,20", "1@9,-1"].map(move), known), false);
-    assert.equal(asGoodTurn([move("3:1,0>3:2,0"), turn[0]], swapped, known), false);
-  }
-});
-
-test("one move from a turn's middle has the key of each move that gives its position", () => {
-  const middle = { ...AT_83, movesLeft: 1, stars: [3, 4] } as Position;
-  assert.ok(keyOf([STAR], middle));
-  assert.equal(keyOf([STAR], middle), keyOf([PLAIN], middle));
-  assert.notEqual(keyOf([STAR], middle), keyOf([OTHER], middle));
-  // Blueprints 1 and 3 alike: their placements on one hex are one move
-  const alike = { ...middle, blueprints: [[BLUE[0], BLUE[1], BLUE[0]], RED] } as unknown as Position;
-  assert.equal(keyOf(["1@8,-1"], alike), keyOf(["3@8,-1"], alike));
-  assert.notEqual(keyOf(["1@8,-1"], alike), keyOf(["1@9,-1"], alike));
+test("a try of the game's turn under another name is the game's turn in its order, and is searched in the other", () => {
+  // The game moved the star and placed blueprint 2. Its tree has these two moves from position 83
+  const PLACE = "2@-13,1", game = [STAR, PLACE], a = analysis(ENGINE.slice(1, 3));
+  const children = (path: string[]) => (path.length < 2 && path.every((m, i) => m === game[i]) ? [game[path.length]] : []);
+  const keyAt = (path: string[], name: string) => (path.length ? null : afterKey(move(name), AT_83));
+  const moment: Moment<Blueprints> = { unit: "turn", player: 0, start: 83, end: 85, moves: game.map(move), label: "mistake",
+    loss: 0.1, best: a.candidates[0].line!, position: AT_83, analysis: a };
+  const verdict = (tried: string[]) => {
+    const path = sameNodes(tried, children, keyAt); // as the board's moves go into the tree
+    return judgeTry(blueprints, moment, { moves: path.map(move), after: { ...AT_83, over: false } }, 512);
+  };
+  assert.deepEqual(verdict([STAR, PLACE]), { kind: "game" });
+  assert.deepEqual(verdict([PLACE, STAR]), { kind: "game" });
+  assert.deepEqual(verdict([PLAIN, PLACE]), { kind: "game" });
+  // The tree has no move of the game that starts with the placement, so the edit keeps its name there
+  assert.equal(verdict([PLACE, PLAIN]), null);
 });
