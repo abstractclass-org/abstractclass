@@ -14,7 +14,8 @@
 // change of another tab is lost between the two. It makes the memory's changes of the record first, on the store's
 // record as it is then, so that no old value goes over a newer one. A record that the store had and that is deleted
 // meanwhile stays deleted.
-// A delete takes the record from the store and from the memory. One that the browser fails, while the store holds a value
+// A delete takes the record from the store and from the memory, and a write called before it does not bring the record
+// back when the browser refuses that write (removedSince). One that the browser fails, while the store holds a value
 // of the record, is no delete: the memory keeps its changes too (dbDelete).
 // dbRead tells a read that failed from a record that is not there: a caller that later writes over the record asks it.
 // The memory never deletes or clears a record of the store, and only a caller's own write changes one. A value that the
@@ -301,20 +302,27 @@ function forget(store: string, keys: string[]) {
   if (rows?.size) for (const key of keys) rows.delete(key);
 }
 
-/** The latest call of dbKeep for each record, by store and key, until it ends. */
-const latest = new Map<string, symbol>();
+/** The calls of dbKeep, dbUpdate and dbDelete so far: each takes the next number. */
+let calls = 0;
+const idOf = (store: string, key: string) => `${store} ${key}`;
+/** The latest call of dbKeep for each record (idOf), until it ends. */
+const latest = new Map<string, number>();
+/** The latest delete of each record (idOf) that the browser took, by its call. */
+const removals = new Map<string, number>();
+/** Whether the browser took a delete of the record that was called after `call`: a refused write of `call` goes with it. */
+const removedSince = (call: number, store: string, key: string) => (removals.get(idOf(store, key)) ?? 0) > call;
 /** Puts a value. Answers null when the browser kept it, else why not (StoreFailure). After a refusal or a fault the tab's
  *  memory holds it (tabOnly), unless the browser cannot copy it, or a later call for the same record came meanwhile: the
- *  tab's newer value then stands, in the store or in the memory. */
+ *  tab's newer value then stands, in the store or in the memory, or the record stays deleted (removedSince). */
 export async function dbKeep(store: string, key: string, value: unknown): Promise<StoreFailure | null> {
-  const id = `${store} ${key}`, call = Symbol(id);
+  const id = idOf(store, key), call = ++calls;
   latest.set(id, call);
   try {
     const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
     if ("value" in outcome) { forget(store, [key]); return null; }
     if (outcome.uncopyable) return outcome.failure; // the memory cannot copy it either, and the console showed why
     const older = answerOf(await ask(store, key));
-    if (latest.get(id) !== call) return outcome.failure;
+    if (latest.get(id) !== call || removedSince(call, store, key)) return outcome.failure;
     const held = keepInTab(store, () => {
       const copy = structuredClone(value);
       return [[key, { value: copy, stored: holdsOlder(older, tab.get(store)?.get(key)), changes: [whole(copy, older)] }]];
@@ -332,10 +340,11 @@ export const dbPut = async (store: string, key: string, value: unknown) => (awai
  *  can run more than once, and changes nothing in place. Answers as dbKeep: null when the browser kept the record, also
  *  when nothing changed. After a refusal or a fault the tab's memory holds the change (tabOnly), where it gives a
  *  value. `owner`: the store whose record of the same key this one belongs to (a game, for its variations). The same
- *  transaction reads it: where it is gone, nothing is written, and the memory's changes go too. */
+ *  transaction reads it: where it is gone, nothing is written, and the memory's changes go too.
+ *  A refused change goes with a delete that was called after it (removedSince). */
 export async function dbUpdate<T>(store: string, key: string, change: (value: T | undefined) => T | undefined,
                                   owner?: string): Promise<StoreFailure | null> {
-  const own = change as Change;
+  const own = change as Change, call = ++calls;
   let sent: Change[] = [], gone = false;
   let thrown = null as { error: unknown } | null; // the change's own error, which is the caller's
   const outcome = await attempt(store, "readwrite", (s, tx, fail) => {
@@ -377,6 +386,7 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
   if (outcome.uncopyable) return outcome.failure;
   // The memory's row is read after the store's answer, with the changes that other calls added meanwhile
   const older = answerOf(await ask(store, key)), row = tab.get(store)?.get(key);
+  if (removedSince(call, store, key)) return outcome.failure;
   // The changes of a record that the store had and that is deleted meanwhile go with it
   const earlier = row?.stored && older && older.value === undefined ? [] : row?.changes ?? [];
   const value = own(older ? apply(older.value, earlier) : row?.value);
@@ -391,12 +401,12 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
  *  and the memory keeps its later change of it: the record stays as it was. `later` "drop" takes that change out of the
  *  memory all the same, for a value that no page reads any more (a deleted game's variations). */
 export async function dbDelete(store: string, key: string, later: "keep" | "drop" = "keep") {
-  const row = tab.get(store)?.get(key), alone = !!row && !row.stored;
+  const row = tab.get(store)?.get(key), alone = !!row && !row.stored, call = ++calls;
   // A row that waits for no answer goes at once, so that a change which comes meanwhile does not bring it back
   if (alone || later === "drop") forget(store, [key]);
   const removed = (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;
   // Also a row that a write called before the delete has put there meanwhile. A later write's row comes after this
-  if (removed) forget(store, [key]);
+  if (removed) { forget(store, [key]); removals.set(idOf(store, key), call); }
   // The store can hold a lone row's record by now: it took a change that this tab had sent, or another tab's write.
   // A read that fails too finds none: the store most likely never had it
   return removed || (alone && (await dbGet(store, key)) === undefined);
