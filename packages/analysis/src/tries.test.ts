@@ -31,6 +31,9 @@ const GOOD = 0.52, BAD = 0.6; // Blue's win chance after a try that loses 0.02, 
 
 const analysis = (blueWin: number, visits = DEPTH, line = ["x", "y"]): Analysis<string> =>
   ({ blueWin, visits, candidates: [{ edge: line[0], visits, blueWin, line }] });
+/** The engine's first choice d wins `blueWin` for Blue, and its second choice z 0.2 less. */
+const onlyGood = (blueWin: number): Analysis<string> => ({ ...analysis(blueWin, DEPTH, ["d", "e"]), candidates:
+  [["d", blueWin], ["z", blueWin - 0.2]].map(([edge, w]) => ({ edge, visits: DEPTH / 2, blueWin: w, line: [edge] })) as Analysis<string>["candidates"] });
 const win = (visits: number, blueWin: number) => ({ rootInfo: { ...reply(visits).rootInfo, winrate: blueWin } });
 
 /** The rules of the game: a line that ends with "end" ends the game, with Red ahead. `traps`: the lines at which the
@@ -56,17 +59,18 @@ let games = 0;
  *  an earlier visit. `on`: the engine's switch. `stored`: Blue's win chance and the visits of results in the store, by
  *  line. `wins`: Blue's win chance at each position of the game. Red's moment is open, and `play` tries a line from the
  *  start, as the page does: the mode's state (learn.ts) hears each event. `tree`: the variations on the screen. `own`:
- *  the player's, which the page's exports and links read. `kept`: those in the store. */
-async function opened({ engines, kept = [], on = true, stored = {}, traps = [], unit = "turn", wins = WINS }: {
+ *  the player's, which the page's exports and links read. `kept`: those in the store. `great`: Blue's last turn, d e, is
+ *  the only good one, so the review asks for its Great's confirmation, the search after z. */
+async function opened({ engines, kept = [], on = true, stored = {}, traps = [], unit = "turn", wins = WINS, great = false }: {
   engines?: number; kept?: KeptNode[]; on?: boolean; stored?: Record<string, [number, number]>; traps?: string[];
-  unit?: "turn" | "edge"; wins?: number[];
+  unit?: "turn" | "edge"; wins?: number[]; great?: boolean;
 } = {}) {
   const { pool, searches } = fakePool(engines), rules = rulesOf(traps), id = `try${++games}`;
   Object.assign(pool, { rules });
   const put = (p: EnginePool, line: string[], a: Analysis<string>) =>
     cachePut(analysisKey(p.search!, p.model!.sha256, keyMoves(null, line, 0), a.visits), a);
   const reviewed = async (p: EnginePool) => {
-    for (const [i, w] of wins.entries()) await put(p, GAME.slice(0, i), analysis(w));
+    for (const [i, w] of wins.entries()) await put(p, GAME.slice(0, i), great && i === 3 ? onlyGood(w) : analysis(w));
   };
   await reviewed(pool);
   for (const [line, [w, visits]] of Object.entries(stored)) await put(pool, line.split(" "), analysis(w, visits));
@@ -88,7 +92,7 @@ async function opened({ engines, kept = [], on = true, stored = {}, traps = [], 
   };
   game.openMoment(momentOpen(state));
   return {
-    game, pool, searches, rules, events, reviewed, tell,
+    game, pool, searches, rules, events, reviewed, tell, moment: momentOpen(state),
     get step() { return state.step; },
     get verdict() { return state.verdict; },
     play: async (line: string) => { void game.playTry(line.split(" "), tell); await turns(); },
@@ -251,6 +255,44 @@ test("a busy pool: the try waits first in the queue, and the wait is no part of 
   await slice(t.searches[1], 300, GOOD, 9);
   assert.equal(t.step, "evaluating");
   assert.equal(t.game.trySeconds(["a", "p", "q"]), 9);
+});
+
+for (const runs of ["before the moment opens", "while the moment is open"])
+  test(`one engine: a Great's confirmation that starts ${runs} gives way to a try, and ends after it`, async () => {
+    const t = await opened({ engines: 1, great: true });
+    if (runs === "before the moment opens") t.game.openMoment(null);
+    t.game.confirmGreats();
+    await turns();
+    t.game.openMoment(t.moment);
+    assert.deepEqual([t.searches.length, t.searches[0].moves, t.game.greatChecks], [1, ["a", "b", "c", "z"], { total: 1, done: 0 }]);
+    assert.equal(t.searches[0].stopped, false); // it goes on while the player thinks
+    await t.play("a p q");
+    assert.equal(t.searches[0].stopped, true, "the confirmation gives way");
+    assert.deepEqual(t.searches[0].query.slice, { visits: 32 }); // at its slice's end: 4 seconds at 8.5 visits a second
+    await ends(t.searches[0], 96, 0.6, 11);
+    assert.deepEqual([t.step, t.searches[1].moves], ["evaluating", ["a", "p", "q"]]);
+    await ends(t.searches[1], DEPTH, GOOD, 7);
+    assert.equal(t.step, "accepted");
+    assert.deepEqual([t.searches.length, t.searches[2].moves], [3, ["a", "b", "c", "z"]]); // it runs again
+    t.game.openMoment(null);
+    await ends(t.searches[2], DEPTH, 0.6, 60);
+    mock.timers.tick(BATCH_MS);
+    assert.deepEqual(t.game.greatChecks, { total: 1, done: 1 });
+  });
+
+test("the engine off while a moment is open stops a Great's confirmation, and the engine on asks for it again", async () => {
+  const t = await opened({ engines: 1, great: true });
+  t.game.confirmGreats();
+  await turns();
+  t.game.setPaused(true);
+  assert.equal(t.searches[0].stopped, true);
+  t.game.setPaused(false);
+  t.game.confirmGreats(); // the page asks as the engine comes on, before the stopped search has ended
+  await ends(t.searches[0], 96, 0.6, 11);
+  assert.deepEqual([t.searches.length, t.searches[1].moves], [2, ["a", "b", "c", "z"]]);
+  await ends(t.searches[1], DEPTH, 0.6, 60);
+  mock.timers.tick(BATCH_MS);
+  assert.deepEqual(t.game.greatChecks, { total: 1, done: 1 });
 });
 
 test("before the network has loaded, a try hears the engine's switch, and its search starts once the engine is ready", async () => {

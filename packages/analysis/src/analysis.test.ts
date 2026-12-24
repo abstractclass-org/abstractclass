@@ -17,7 +17,7 @@ import { BOARD_ID, type KeptBoard } from "./kept.ts";
 import { reply, wordFields, wordRules, words } from "./testing/game.ts";
 import { fakePool, settle, turns, turnsOfTwo } from "./testing/pool.ts";
 import type { Player, PositionInfo } from "./game.ts";
-import { LABEL_VISITS, MAP_VISITS, SWEEP_VISITS, analysisKey, cachePut, keyMoves, parentKeyMoves, mapGet, mapPut,
+import { LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, cachePut, keyMoves, parentKeyMoves, mapGet, mapPut,
          readAnalysisKey } from "./cache.ts";
 import { judgeBranchMove, judgeTurn, review, valuesAfter, type Analysis } from "./model.ts";
 import { toAnalysis } from "./reply.ts";
@@ -238,7 +238,8 @@ test("the map stage gives way to the player: a position that it holds in its que
   await turns();
   game.askOwnership([["a", "b", "c"]]); // the player steps to the last position, which the stage would search last
   await turns();
-  searches.at(-1)!.end(MAP_VISITS, false, { ownership: [0.1] }); // the pass's search of ""
+  assert.equal(searches[0].stopped, true); // the pass's search of "" gives way, and runs again after the others
+  searches[0].end(MAP_SLICE);
   await turns();
   const asked = searches.at(-1)!;
   assert.deepEqual([asked.query.moves, !!asked.query.slice], [["a", "b", "c"], false]); // the page's own search, first
@@ -246,12 +247,12 @@ test("the map stage gives way to the player: a position that it holds in its que
   await turns();
   assert.equal(game.mapState(["a", "b", "c"]), "ready");
   // The stage searches the rest, and not "a b c" again
-  for (const moves of [["a"], ["a", "b"]]) {
+  for (const moves of [["a"], ["a", "b"], []]) {
     assert.deepEqual(searches.at(-1)!.query.moves, moves);
     searches.at(-1)!.end(MAP_VISITS, false, { ownership: [0.2] });
     await turns();
   }
-  assert.equal(searches.length, 4);
+  assert.equal(searches.length, 5);
   assert.equal(game.mapPass, null);
 });
 
@@ -1129,7 +1130,7 @@ async function storedGreat() {
     await turns();
     mock.timers.tick(BATCH_MS);
   };
-  return { game, pool, confirms, end };
+  return { game, pool, searches, confirms, end };
 }
 
 test("the engine off and on again before a Great's confirmation ends: it is asked for again, and Review done comes", async () => {
@@ -1174,6 +1175,26 @@ test("a Great's confirmation that runs while the engine goes off and on ends wit
   game.confirmGreats(); // the page asks again at the result
   await turns();
   assert.deepEqual([confirms().length, pool.waiting, game.greatChecks], [1, 0, { total: 1, done: 1 }]);
+});
+
+test("a normal review: the player's steps do not stop a Great's confirmation, and it shows no result under 256 visits", async () => {
+  const { game, pool, searches, confirms, end } = await storedGreat();
+  game.confirmGreats();
+  await turns();
+  for (const [k, path] of [["a"], ["a", "b"], ["a", "b", "c"]].entries()) {
+    game.focus(path); // each position on screen asks for its search, with one engine
+    confirms()[0].partial(32 * (k + 1));
+    await turns();
+    mock.timers.tick(BATCH_MS);
+  }
+  assert.deepEqual([searches.length, confirms()[0].stopped, pool.waiting], [1, false, 1]);
+  assert.equal(game.analysisOf(["a", "b", "z"]), undefined);
+  confirms()[0].partial(LABEL_VISITS);
+  mock.timers.tick(BATCH_MS);
+  assert.equal(game.analysisOf(["a", "b", "z"])?.visits, LABEL_VISITS);
+  await end();
+  assert.deepEqual([confirms().length, game.greatChecks], [1, { total: 1, done: 1 }]);
+  assert.deepEqual(searches[1].moves, ["a", "b", "c"]); // then the position on screen's
 });
 
 test("a Great's confirmation that ends with the engine on runs no more, nor at an engine off and on after its end", async () => {

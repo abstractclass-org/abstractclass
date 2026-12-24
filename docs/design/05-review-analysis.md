@@ -57,7 +57,8 @@ noise.
    - A pool of workers runs the most urgent work first: the position on screen, then the moves that the player asked
      to evaluate (design 07), then the label stage and the Greats' confirmations, then the sweep. A search in slices
      gives way: when the position on screen finds no free worker, the pool stops a search of the map stage (design 30),
-     which runs again later. When the player leaves a focus, its search does not start.
+     which runs again later. A Great's confirmation gives way only while the player looks for a better turn (design 35,
+     item 4). When the player leaves a focus, its search does not start.
    - **The results show in batches:** the page applies the searches' results together, at most every 100 ms
      (`BATCH_MS`): their results so far and their final results, the deepest result of each position. A search's end
      shows in the same batch as its result: the progress bar, the "time limit" note, and the end of the marks of a

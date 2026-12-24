@@ -11,7 +11,9 @@ let models = 0;
  *  posts a result so far, `end` the final result (`late`: its time limit ended it), `fail` an engine error. Each result
  *  takes the reply's other fields (`more`), and the search's milliseconds in the worker so far (`ms`). `stopped`
  *  once the page stops the search, `maxMs` its time limit. A task runs when an engine is free, the most urgent first,
- *  then first come first served, as the pool runs them (pool.ts). `waiting`: the tasks that wait for an engine. `halt`
+ *  then first come first served, as the pool runs them (pool.ts). A more urgent task that finds no free engine stops the
+ *  least urgent running search in slices, whose task runs again later (giveWay). `waiting`: the tasks that wait for an
+ *  engine. `halt`
  *  drops the waiting tasks and stops the running searches in slices, as the pool does. `cancel` drops the waiting tasks
  *  of the tags that it takes, and lets the running ones end, as the pool does. `cpu`: the tags of the tasks that asked
  *  for a CPU worker alone. */
@@ -36,8 +38,17 @@ export function fakePool(engines = Infinity) {
     },
   };
   let busy = 0;
-  const queue: { priority: number; tag: string; start: () => void; reject: (e: Error) => void }[] = [];
-  const stops = new Set<() => void>(); // the running searches in slices
+  interface Task { priority: number; tag: string; start: () => void; reject: (e: Error) => void; stop?: () => void; stopped?: boolean }
+  const queue: Task[] = [];
+  const running = new Set<Task>();
+  const enqueue = (task: Task) => { queue.push(task); queue.sort((a, b) => b.priority - a.priority); };
+  const giveWay = () => {
+    const victim = [...running].filter(t => t.stop && !t.stopped && t.priority < queue[0].priority)
+      .sort((a, b) => a.priority - b.priority)[0];
+    if (!victim) return;
+    victim.stopped = true;
+    victim.stop!();
+  };
   const pool = {
     search: "test", model: { sha256: `m${++models}` }, // a network of its own: the cache's memory outlives a test
     rules: wordRules,
@@ -45,19 +56,21 @@ export function fakePool(engines = Infinity) {
       if (opts?.cpu) cpu.push(tag);
       const start = () => {
         busy++;
-        let stop = () => {};
-        work(engine as never, s => { stop = s; stops.add(s); }).then(resolve, reject)
-          .finally(() => { stops.delete(stop); busy--; queue.shift()?.start(); });
+        running.add(task);
+        const ended = (settle: () => void) => {
+          if (!task.stopped) settle();
+          else { task.stopped = false; enqueue(task); }
+        };
+        work(engine as never, s => { task.stop = s; }).then(value => ended(() => resolve(value)), e => ended(() => reject(e)))
+          .finally(() => { running.delete(task); task.stop = undefined; busy--; queue.shift()?.start(); });
       };
+      const task: Task = { priority, tag, start, reject };
       if (busy < engines) start();
-      else {
-        queue.push({ priority, tag, start, reject });
-        queue.sort((a, b) => b.priority - a.priority);
-      }
+      else { enqueue(task); giveWay(); }
     }),
     halt() {
       for (const t of queue.splice(0)) t.reject(new Cancelled());
-      for (const stop of stops) stop();
+      for (const t of running) if (!t.stopped) t.stop?.();
     },
     cancel(match: (tag: string) => boolean) {
       for (const t of queue.filter(t => match(t.tag))) { queue.splice(queue.indexOf(t), 1); t.reject(new Cancelled()); }

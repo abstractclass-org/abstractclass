@@ -184,6 +184,8 @@ export class GameAnalysis<G extends GameTypes> {
   private held = $state<string | null>(null); // the path key of the position whose search the page holds (holdFocus)
   private passes = 0; // a new run of the stages, or another network, makes the earlier one stop after its sweep
   private greatSearches = new Set<string>(); // the Greats' searches queued or running (searchOnce)
+  // Those that run and that the pool cannot stop yet: each call lets the pool stop one, to give way (openMoment)
+  private greatStops = new Set<() => void>();
   private pauses = 0; // how many times the engine went off (searchOnce)
   // The positions whose search runs now, by path key, with each search's visits: their analysis can still change (the
   // page's gleam on a line)
@@ -801,13 +803,16 @@ export class GameAnalysis<G extends GameTypes> {
    *  - A search that the player's evaluation asks for does not wait behind the same search at the review's priority. The
    *    later of the two to start searches nothing once the first has stored its result.
    *  The engine off drops the waiting searches with no result (setPaused), and the page asks for the Greats as the engine
-   *  comes on. A search that has not ended by then is skipped, so it asks for the Greats again at its end. */
+   *  comes on. A search that has not ended by then is skipped, so it asks for the Greats again at its end.
+   *  It gives way to a more urgent search only while a moment of learning from mistakes is open (openMoment). A search
+   *  that stops starts again from no visits: in a normal review, a player who steps through the game would stop it at
+   *  each step, and it would never end. */
   private searchOnce(path: string[], visits: number, priority: number, tag: string) {
     const key = `${pathKey(path)}|${visits}|${this.labelVisits}|${priority}`;
     if (!this.engineReady || this.paused || this.greatSearches.has(key) || this.searched(path, visits)) return;
     this.greatSearches.add(key);
     const pauses = this.pauses;
-    this.search(path, visits, priority, tag, { early: LABEL_VISITS }).catch(keptBySearch).finally(() => {
+    this.search(path, visits, priority, tag, { early: LABEL_VISITS, givesWay: true }).catch(keptBySearch).finally(() => {
       this.greatSearches.delete(key);
       if (pauses !== this.pauses) this.confirmGreats(); // the engine went off: nothing starts while it stays off
     });
@@ -1548,7 +1553,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  (null): the moment is solved, its solution shows, or the mode is closed (learn.ts, momentOpen). While a moment is
    *  open, the other searches of the position on screen stay off, the focus and the threat with its size, so that the
    *  workers are free for the tries. They start again at its end. The review's own searches go on: the stages, the
-   *  Greats' confirmations and the maps. A try with no verdict yet ends with its moment. */
+   *  Greats' confirmations and the maps. A confirmation now gives way to a try that finds no free worker, one that runs
+   *  already too, and runs again after it (searchOnce). A try with no verdict yet ends with its moment. */
   openMoment(moment: Moment<G> | null) {
     if (moment === this.moment) return;
     this.dropTry();
@@ -1556,6 +1562,8 @@ export class GameAnalysis<G extends GameTypes> {
     if (moment) {
       this.dropFocus();
       this.dropThreat();
+      for (const letStop of this.greatStops) letStop();
+      this.greatStops.clear();
     } else this.askThreat(this.threatAsked);
   }
 
@@ -2231,17 +2239,19 @@ export class GameAnalysis<G extends GameTypes> {
    *  never get.
    *  Options: `sliced` searches in slices, which show their results as they come and can stop; `seconds` is a sliced
    *  search's time limit, and `ontime` runs when it stops there. `early` shows the result at that many visits too
-   *  (slices of that size, which do not stop), so that a deep label search shows a label from 256 visits on. `onrun`
+   *  (slices of that size, which do not stop), so that a deep label search shows a label from 256 visits on. `givesWay`
+   *  searches in short slices too, shows its results as `early` says, and lets the pool stop it only once a moment of
+   *  learning from mistakes is open (greatStops). `onrun`
    *  runs each time that an engine starts the search, with the search's stop. `record` gets each result that the batch
    *  shows, and whether the search ended with it (its visits, or its time limit). `clock` runs once each result is in the
    *  batch, with the milliseconds that the search has run in its worker, and whether it ended by itself. */
   private async search(path: string[], visits: number, priority: number, tag: string, options: {
     sliced?: boolean; wanted?: () => boolean; seconds?: number | null; ontime?: () => void; early?: number;
     onrun?: (stop: () => void) => void; record?: (a: Analysis<G["move"]>, done: boolean) => void;
-    clock?: (ms: number, ended: boolean) => void;
+    clock?: (ms: number, ended: boolean) => void; givesWay?: boolean;
   } = {}): Promise<void> {
-    const { sliced = false, wanted = () => true, seconds = null, ontime, early, onrun, record, clock } = options;
-    const slice = sliced ? SLICE_VISITS : early && early < visits ? early : null;
+    const { sliced = false, wanted = () => true, seconds = null, ontime, early, onrun, record, clock, givesWay = false } = options;
+    const slice = sliced || givesWay ? SLICE_VISITS : early && early < visits ? early : null;
     const era = this.era, pool = this.pool, keyed = this.keyMovesOf(path);
     const key = analysisKey(pool.search!, pool.model!.sha256, keyed, visits);
     const at = pathKey(path), met = () => this.searched(path, visits);
@@ -2258,9 +2268,11 @@ export class GameAnalysis<G extends GameTypes> {
       // The time limit counts from the search's start in the worker, not from its wait in the queue. The worker keeps
       // it, and ends the search at the end of the slice in which it passes (channel.ts, searchInSlices): a timer of the
       // page would run late in a hidden tab (decisions/product.md, "A review in a hidden tab").
+      let shows = givesWay && early ? early : 0; // the least visits of the next result to show
       const run = engine.analyse(this.searchQuery(path, visits, slice),
                                  (r, ms) => {
-                                   if (era !== this.era) return;
+                                   if (era !== this.era || r.rootInfo.visits < shows) return;
+                                   if (shows) shows = r.rootInfo.visits + early!;
                                    this.markFailed(at, null); // a result: another search's failure holds no more
                                    this.toBatch(at, r.rootInfo.visits, () => {
                                      const a = toAnalysis(this.game, r);
@@ -2270,7 +2282,12 @@ export class GameAnalysis<G extends GameTypes> {
                                    clock?.(ms, false);
                                  },
                                  sliced && seconds !== null ? seconds * 1000 : undefined);
-      if (sliced) onStop(run.stop); // the pool may stop it to give way, and runs it again later
+      if (sliced || (givesWay && this.moment)) onStop(run.stop); // the pool may stop it to give way, and runs it again later
+      else if (givesWay) {
+        const letStop = () => onStop(run.stop), ended = () => { this.greatStops.delete(letStop); };
+        this.greatStops.add(letStop);
+        run.done.then(ended, ended);
+      }
       onrun?.(run.stop);
       const shown = run.done.then(async t => {
         const a = endedAt(toAnalysis(this.game, t.reply), t.reply, visits), final = !t.reply.terminated && a.visits >= visits;

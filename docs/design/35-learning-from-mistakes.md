@@ -415,9 +415,19 @@ turn's label.
 
 - **The sweep and the label stage** are done when the mode opens. They start again only after a change of the engine's
   settings, and then they search what the store lacks.
-- **The Greats' confirmations** can still run. A try waits for one of them only where no worker is free. The one that
-  runs does not stop for the try. At Lite's 512 visits, a slow device takes up to 20 seconds for it with HedgeFund Lite,
-  and 60 with StampDuty. It takes longer where the review or the position after the played turn is deeper.
+- **The Greats' confirmations** can still run. Where no worker is free, one of them gives way to the try, also one that
+  ran before the moment opened. A confirmation runs in slices of 32 visits, and it stops at its slice's end. By the
+  speeds of the table above, a slow device takes up to 1.2 seconds for a slice with HedgeFund Lite, and 3.8 with
+  StampDuty. Without the stop, the try waits for the whole confirmation: 20 and 60 seconds at Lite's 512 visits, and
+  longer where the review or the position after the played turn is deeper.
+  - **It gives way only while a moment is open.** A confirmation that stops starts again from no visits, as a try's
+    search does. In a normal review, the position on screen would stop it at each step of the player through the game,
+    and it could never end. So nothing stops it there, and the position on screen waits for it.
+  - **Each try stops it once at most.** It goes on while the player thinks, and it runs again after the try. The last
+    ones end after the mode at the latest, and the review's progress bar then reaches its end. One that still runs as
+    a moment ends can stop once more, for the position on screen.
+  - **Its result does not change.** A search in slices gives the same result as one search (design 09). A Great reads
+    only a confirmation that has its full depth.
 - **The area maps** come from the stored results, or else from short searches. The first hint can need one. The map
   stage gives way to a try at once.
 
@@ -706,6 +716,10 @@ No engine search ran for this design. The counts come from the stored results an
 - **The mode in the place of the move list too** ([design 06](06-review-layout.md), "Consequences"): more room, but the
   player loses the game's context. The build changes that line of design 06.
 - **A page of its own:** the board, the tree, the engine and the move list would be there twice.
+- **No Great's confirmation while a moment is open:** the one that runs as the moment opens needs a stop all the same.
+  The other workers then stay idle while the player thinks, and the review's last step waits for the end of the mode.
+- **A Great's confirmation that gives way at any time:** simpler, but in a normal review with one worker, a player who
+  steps through the game stops it again and again.
 
 ## Questions under review
 
