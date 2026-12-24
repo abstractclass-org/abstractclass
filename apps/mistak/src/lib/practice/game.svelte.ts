@@ -16,7 +16,7 @@ import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts
 import { gtpColor, type PracticeOutcome } from "@abstractclass/practice/practice.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { withKomi, type Player } from "@abstractclass/analysis/game.ts";
-import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition } from "../board/described.ts";
+import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition, type TakQuery } from "../board/described.ts";
 import type { InputRules } from "../board/input.ts";
 import { parseRecord } from "../game/record.ts";
 import { keepGame } from "../game/store.ts";
@@ -146,18 +146,21 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
 }
 
 /** Keeps a game in the player's games from its moves alone, unfinished: a start brought to the page replaces it before
- *  its bot has started (Hedge School's saveUnfinished). The game set aside goes to the site as set aside (Hedge
- *  School's design 25), whether or not the browser keeps it. Nothing for a game with no moves, or with a start or moves
- *  that the engine cannot read: the page says so, and that game stays in progress until the next new game. A game that
- *  the browser does not keep throws why (NotKept), which the page says. */
+ *  its bot has started (Hedge School's saveUnfinished). Nothing for a game with no moves. The game set aside goes to
+ *  the site as set aside (Hedge School's design 25), whether or not the browser keeps it. It answers null for a game
+ *  that names no start, or one that the site cannot read (startOfGame). An error of the engine goes through: its refusal
+ *  of the start or the moves, or its failure, which the page reports. In each case the page says so, and the game stays
+ *  in progress (PracticePage's setAside). A game that the browser does not keep throws why (NotKept), which the page
+ *  says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
-  let described: GamePosition[];
+  let query: TakQuery;
   try {
-    described = await describedOf(kept, rulesWorker);
+    query = queryOf(kept);
   } catch {
-    return null;
+    return null; // the fault is in the game kept, which sends no report
   }
+  const described = (await rulesWorker.describeGame<GamePosition>(query)).reply.positions;
   const flattened = described.slice(1).map(p => !!p.flattened);
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, flattened, "*"), "*", "set_aside", browserNumber()));
   const text = practiceRecord(kept, flattened, "*");
