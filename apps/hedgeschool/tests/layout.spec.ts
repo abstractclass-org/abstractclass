@@ -772,7 +772,7 @@ for (const [site, base, below] of [["Hedge School", "", 1024], ["Cyanotype", CYA
 for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mistak", MISTAK]] as const) {
   test(`layout of the Support Us dialog on ${site}`, async ({ page }) => {
     test.skip(base === undefined, NO_PREVIEW[site]);
-    await page.addInitScript(answerConsent);
+    await page.addInitScript(answerConsent, CONSENT_KEY);
     await declineGames(page.context());
     // Mistak's card shows its logo too, which the count of the logo's fills below would take.
     if (site === "Mistak") await declineMistakGames(page.context());
@@ -784,6 +784,7 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
       await page.goto(base ? new URL(path, base).href : path);
       await page.waitForLoadState("networkidle");
       const dialog = await openSupport(page);
+      await expect(page.locator("div.fixed[role=region]"), "the consent notice, answered above").toHaveCount(0);
       await expect(dialog.getByRole("link", { name: "open the page on Ko-fi" })).toBeAttached();
       if (site === "Mistak") await expect(page.locator('svg [fill^="url(#"]')).toHaveCount(2);
       await settle(page);
