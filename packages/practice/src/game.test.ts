@@ -30,6 +30,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
+  ruled: () => Promise<void> = async () => {}; // the rules' answer to a move played, or of the player's move: its wait
   constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
     const kepts: (KeptPractice | null)[] = [], browser = { full: false };
     super(k, rules, bot, { load: () => kepts.at(-1) ?? null,
@@ -55,11 +56,15 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   protected async add(word: string) {
     const n = this.kept.moves.push(word);
     this.keptStore.keep(this.kept);
+    await this.ruled();
     this.played = [...this.played, { player: positionAt(n - 1).player, word }];
     this.positions = [...this.positions, positionAt(n)];
   }
   protected undid() {}
-  protected async humanRules() { return `${this.kept.moves.length} moves`; }
+  protected async humanRules() {
+    await this.ruled();
+    return `${this.kept.moves.length} moves`;
+  }
   protected async finished() { this.ended++; }
   protected async aborted(): Promise<string | null> { return this.setAside; }
 }
@@ -273,6 +278,79 @@ test("Abort of a game that the browser keeps with no id yet, as its bot did not 
   await game.start();
   await game.abort();
   assert.equal(game.kepts.at(-1), null);
+});
+
+/** Holds the answer number `nth` from now: `ask` is each answer's wait, and `release` gives the answer held. */
+function holdAnswer(nth: number) {
+  let release = () => {};
+  const ask = async () => { if (--nth === 0) await new Promise<void>(r => (release = r)); };
+  return { ask, release: () => release() };
+}
+
+// Each answer that a turn waits for, by its number in the turn: the player's move r1 gets the first two of the rules,
+// around the bot's search, and the third gives the rules of the next move.
+const MOMENTS = [
+  ["the rules of the player's move", "rules", 1, "play"], ["the rules of the bot's move", "rules", 2, "play"],
+  ["the rules of the player's next move", "rules", 3, "play"], ["the rules after a takeback", "rules", 1, "takeback"],
+  ["the bot's answer to the player's move", "bot", 1, "play"], ["the bot's move", "bot", 2, "play"],
+  ["the bot's first undo", "bot", 1, "takeback"], ["the bot's last undo", "bot", 2, "takeback"],
+] as const;
+
+for (const end of ["resign", "abort"] as const) {
+  for (const [moment, from, nth, step] of MOMENTS) {
+    test(`${end} during ${moment}: nothing after it changes the status, the rules or the browser's copy`, async () => {
+      const bot = fakeBot(["b1", "b2", "b3"], false, true), game = new KeptWordGame(kept(1), bot);
+      let saves = 0;
+      const reported: unknown[] = [];
+      game.store = async () => { saves++; return "kept-id"; };
+      game.onFail = e => reported.push(e);
+      await game.start();
+      if (step === "takeback") await game.play("r1");
+      const { ask, release } = holdAnswer(nth), command = bot.command;
+      if (from === "rules") game.ruled = ask;
+      else bot.command = async line => { const answer = await command(line); await ask(); return answer; };
+      const going = step === "play" ? game.play("r1") : game.takeback();
+      await new Promise(r => setTimeout(r));
+      assert.ok(game.status === "playing" || game.status === "bot"); // the answer is held
+      await game[end]();
+      const now = () =>
+        ({ status: game.status, rules: game.rules, moves: [...game.kept.moves], writes: game.kepts.length });
+      const ended = now();
+      if (end === "resign") assert.deepEqual([ended.status, ended.rules], ["over", null]);
+      assert.equal(game.kepts.at(-1), null);
+      release();
+      await going;
+      assert.deepEqual(now(), ended);
+      assert.deepEqual([saves, reported, game.error], [1, [], ""]); // one end, and no report
+    });
+  }
+}
+
+test("Resign while the rules answer the move that ends the game: one end, the resignation", async () => {
+  const game = gameOf(kept(1), fakeBot(["b1", "b2", "b3"]));
+  await game.start();
+  for (const word of ["r1", "r2"]) await game.play(word);
+  const { ask, release } = holdAnswer(1);
+  game.ruled = ask;
+  const going = game.play("r3");
+  await new Promise(r => setTimeout(r));
+  await game.resign();
+  const writes = game.kepts.length;
+  release();
+  await going;
+  assert.deepEqual([game.status, game.resigned, game.ended, game.kepts.length], ["over", true, 1, writes]);
+});
+
+test("a game that ends as it starts is not written back as the game in progress", async () => {
+  const game = gameOf(kept(0), fakeBot([])), { ask, release } = holdAnswer(1);
+  Object.assign(game, { fromRules: ask }); // the last answer of the start, after which the bot gets nothing
+  const starting = game.start();
+  await new Promise(r => setTimeout(r));
+  await game.abort();
+  const writes = game.kepts.length;
+  release();
+  await starting;
+  assert.deepEqual([game.status, game.rules, game.kepts.length], ["starting", null, writes]);
 });
 
 test("keptOrTold: the keep's answer, or why for a game not kept and the id that the tab holds. Another error goes on", async () => {

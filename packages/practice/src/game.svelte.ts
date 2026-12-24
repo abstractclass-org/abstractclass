@@ -143,9 +143,9 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     try {
       this.noteStored();
       const { start } = this.kept;
-      if (isSetUpStart(rules, start)) problem = await this.startProblem(start);
+      if (isSetUpStart(rules, start)) problem = await this.answer(this.startProblem(start));
       if (problem) throw refusal(problem); // as the bot refuses it
-      await this.prepare();
+      await this.answer(this.prepare());
       this.keptStore.keep(this.kept);
       await this.next();
     } catch (e) {
@@ -162,8 +162,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.status = "playing"; // nothing else moves until the bot has the move
     const ms = this.humanSince === null ? null : Math.round(performance.now() - this.humanSince);
     try {
-      await this.bot.command(`play ${gtpColor(this.human)} ${move}`);
-      await this.addMove(move, ms);
+      await this.answer(this.bot.command(`play ${gtpColor(this.human)} ${move}`));
+      await this.answer(this.addMove(move, ms));
       await this.next();
     } catch (e) {
       this.fail(e);
@@ -187,7 +187,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     const n = this.takebacks;
     this.status = "playing"; // nothing else moves until the bot has undone the moves
     try {
-      for (let k = 0; k < n; k++) await this.bot.command("undo");
+      for (let k = 0; k < n; k++) await this.answer(this.bot.command("undo"));
       const undone = this.kept.moves.splice(-n).reverse();
       this.noteTakeback(undone);
       this.undid(undone);
@@ -246,8 +246,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       this.status = "bot";
       const since = (this.thinkingSince = performance.now());
       for (let p = this.mover; !this.over && p !== null && p !== this.human; p = this.mover) {
-        const t0 = performance.now(), move = await this.botMove(p);
-        await this.addMove(move, Math.round(performance.now() - t0));
+        const t0 = performance.now(), move = await this.answer(this.botMove(p));
+        await this.answer(this.addMove(move, Math.round(performance.now() - t0)));
       }
       this.lastTurnMs = performance.now() - since;
       this.thinkingSince = null;
@@ -257,15 +257,22 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       this.keptStore.keep(this.kept);
     }
     if (this.over) return this.finish();
-    this.rules = await this.humanRules();
+    this.rules = await this.answer(this.humanRules());
     this.status = "human";
     this.humanSince = performance.now();
   }
 
-  /** A move played, with its time for the stored game, kept by the site's game (add): never once the game has ended,
-   *  as the bot's worker has. */
-  private async addMove(move: string, ms: number | null) {
+  /** Each answer of the bot or the rules that the flow waits for. The game can end meanwhile (Resign, Abort, or the
+   *  page left), and the answer is then too late: it throws, so that the flow stops there and changes nothing of the
+   *  ended game, neither its status nor the browser's copy. The page hears nothing of it (fail). */
+  private async answer<T>(answer: Promise<T>): Promise<T> {
+    const got = await answer;
     if (this.closed) throw new Error("the game has ended");
+    return got;
+  }
+
+  /** A move played, with its time for the stored game, kept by the site's game (add). */
+  private async addMove(move: string, ms: number | null) {
     (this.kept.ms ??= []).push(ms);
     await this.add(move);
   }
