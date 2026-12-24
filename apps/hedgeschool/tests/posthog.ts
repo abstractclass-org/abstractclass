@@ -16,7 +16,7 @@ import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 const POSTHOG = /(^|\.)posthog\.com$/;
 
 /** Whether a request goes to PostHog: to the site's path for it, or to PostHog's hosts. It picks the requests that the
- *  route answers, the beacons that keepBeacons keeps, and the requests that support-open.spec.ts blocks. */
+ *  route answers, the beacons that keepBeacons keeps, and the requests that some specs block (`route.abort`). */
 export const toPostHog = (url: URL) => url.pathname.startsWith(`${POSTHOG_PATH}/`) || POSTHOG.test(url.hostname);
 
 /** An event that a page sent to PostHog, with its request's origin and path. */
