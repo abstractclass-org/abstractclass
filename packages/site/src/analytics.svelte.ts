@@ -36,7 +36,8 @@ export type EngineErrorKind = "load" | "gpu" | "practice" | "worker";
 
 /** The kinds of the site's other caught failures (Analytics.siteError, Hedge School's design 17): a page that failed,
  *  which the error page shows in its place (pageError), the image of a line that the review did not make, an export of
- *  the Export menu that did not complete, and the practice games that the site did not delete. */
+ *  the Export menu that did not complete, and what the browser did not delete: the practice games, or a game of the
+ *  Review tab's list. */
 export type SiteErrorKind = "page" | "image" | "export" | "delete";
 
 /** What a site gives its analytics: Cloudflare Web Analytics' token from its build (none in development), the keys of

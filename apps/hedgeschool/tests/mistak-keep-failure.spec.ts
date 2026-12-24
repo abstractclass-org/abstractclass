@@ -1,5 +1,5 @@
 // A game that the browser refuses to keep, on Mistak's ways in that keep a game, as keep-failure.spec.ts checks Hedge
-// School's, on its preview (MISTAK_BASE_URL): the Review tab's paste of a PTN record (ReviewHome.svelte), the import
+// School's, on its preview (MISTAK_BASE_URL): the Review tab's paste of a PTN record (ReviewTab.svelte), the import
 // page's review of a tool's game (routes/import/+page.svelte) and a shared review (`#packed=`, SharedArrival.svelte).
 // The tab's memory holds the game, so its review opens, with the line that says that this tab alone holds it
 // (not-kept.ts, expectTabReview), for blocked site data and for a full store. A fault of the store (each write fails

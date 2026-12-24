@@ -1,5 +1,5 @@
 // A game that the browser refuses to keep, on each of Hedge School's ways in that keep a game, other than the review
-// file (review-file.spec.ts): the Review tab's paste (ReviewHome.svelte), and the arrival step (Arrival.svelte, design
+// file (review-file.spec.ts): the Review tab's paste (ReviewTab.svelte), and the arrival step (Arrival.svelte, design
 // 22) on the import page, for a tool's game, and on the review, for a shared review (`#packed=`) and for a review that
 // a partner kept (`#from=`). The tab's memory holds the game, so its review opens, with the line that says that this
 // tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. A load of the page

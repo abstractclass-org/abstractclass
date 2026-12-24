@@ -1,5 +1,5 @@
 // A game that the browser refuses to keep, on Cyanotype's ways in that keep a game, as keep-failure.spec.ts checks
-// Hedge School's, on its preview (CYANOTYPE_BASE_URL): the Review tab's paste (ReviewHome.svelte) and a shared review
+// Hedge School's, on its preview (CYANOTYPE_BASE_URL): the Review tab's paste (ReviewTab.svelte) and a shared review
 // (`#packed=`, SharedArrival.svelte). The tab's memory holds the game, so its review opens, with the line that says
 // that this tab alone holds it (not-kept.ts, expectTabReview), for blocked site data and for a full store. A fault of
 // the store (each write fails for another reason, not-kept.ts, faultWrites) keeps the game in the tab's memory too, on
