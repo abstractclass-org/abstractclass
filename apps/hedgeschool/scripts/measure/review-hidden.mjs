@@ -54,7 +54,7 @@ import { DEPTHS, TIME_LIMITS } from "@abstractclass/analysis/settings.ts";
 const [build] = process.argv.slice(2, 3);
 const runs = Number(process.argv[3] ?? 3), setups = (process.argv[4] ?? "front,hidden,late").split(",");
 const browsers = browserList(process.argv[5]), end = process.argv[6] ?? "sweep";
-// After the gate: speed.mjs loads Playwright, which takes most of the start (edge.test.mjs waits for the gate).
+// After the gate: speed.mjs loads Playwright, which adds to the start (edge.test.mjs waits for the gate).
 const { FIXTURE, launchHideable, longTasks, machineLoad, median, preview, sweepGaps, tasksBetween, trace, watchSweep } =
   await import("./speed.mjs");
 const port = Number(process.argv[7] ?? 4391);
