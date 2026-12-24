@@ -16076,8 +16076,8 @@ abscls-63xft. The browser keeps a page's audio context suspended until the visit
 `playMove` started its sources on the suspended context. They all played together at the next sound after that click.
 
 - **Where it happened:** a Practice game that the page resumes on the bot's turn. The bot's turn has two moves on Hedge
-  School and Cyanotype, and one on Mistak. The code of the reviews and the Analysis boards showed no other sound
-  before a click or a key. Openings was not traced to its end.
+  School and Cyanotype, and one on Mistak. In the code, the reviews, the Analysis boards and Openings play a sound only
+  after a click or a key.
 - **Measured** in headless Chromium with its usual autoplay rule, on a resumed game of each site at 1 visit: 2, 2 and 1
   sources started before any input, on a suspended context. A click on no control played nothing. The next step forward
   played 3, 3 and 2 sounds, which ended in the same millisecond. After the change, no source starts before the input,
