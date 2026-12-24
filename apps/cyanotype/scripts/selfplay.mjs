@@ -15,7 +15,7 @@
 //
 // The bot and the rules run on the CPU in Node, from the site's static/engine, as the site's checks run them
 // (@abstractclass/engine/node-engine.mjs). The output's default is src/lib/review/fixtures/stampduty.txt.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf } from "@abstractclass/engine/client.ts";
