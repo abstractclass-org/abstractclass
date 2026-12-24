@@ -88,7 +88,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, Move, EdgeRul
   /** An aborted game goes into Your games as unfinished (`*`) when it has moves, so that it can still be reviewed. */
   protected async aborted() { return this.played.length ? this.save() : null; }
 
-  /** A move played, by either side: its position from the rules. */
+  /** A move played, by either side: its position from the rules, then what adds the two to the game. */
   protected async add(moves: string[]) {
     const from = moves.length - 1;
     const [, after] = (await this.rulesWorker.describeGame<GamePosition>(positionQuery(this.kept.start ?? null, moves), from)).reply.positions;

@@ -5,13 +5,13 @@
 // the test's moves.
 import assert from "node:assert/strict";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
-import type { EngineTest } from "@abstractclass/engine/testing/engineTests.ts";
 import type { PracticeBot } from "../bot.ts";
 import type { PracticeGame } from "../game.svelte.ts";
 import type { KeptPractice, KeptStore, PracticeOutcome } from "../practice.ts";
 import type { StoredPractice } from "../stored.ts";
 
 type Rules = Pick<EngineWorker, "describe" | "describeGame">;
+type EngineTest = (name: string, run: () => Promise<void>) => unknown; // the engine package's engineTest
 type SiteGame<K extends KeptPractice> = PracticeGame<K, unknown, { player: 0 | 1 }, unknown> & {
   stored(outcome: PracticeOutcome, browser: string | null): StoredPractice<string> | null;
 };

@@ -59,6 +59,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   lastTurnMs = $state<number | null>(null); // how long the bot's last turn took
   readonly kept: K;
   ending: Promise<unknown> | null = null; // the end by the rules or Resign: done once Your games has the game, or not
+  unsaved = false; // the site's own code failed in the save of its end: the browser still has it as the game in progress
   private closed = false; // the bot is ended: no move is kept after it
   private asked: K | null = null; // the browser's copy with a move that the rules have not answered yet (addMove)
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
@@ -220,15 +221,16 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   /** Ends the bot, then runs the site's part of the game's end (`save`), and answers what that answers. The game is then
    *  no longer the game in progress. An error of the site's own code in `save` goes to the page's report from here, as
    *  fail() reports nothing of a game that has ended, and the answer is null. The browser then still keeps the game in
-   *  progress, as nothing else holds it. */
+   *  progress, as nothing else holds it, and the page's next game sets it aside first (`unsaved`). */
   private async endWith<T>(save: () => Promise<T>): Promise<T | null> {
     this.end();
     this.dropAsked();
     try {
-      const answer = await save();
+      const saved = await save();
       this.clearKept();
-      return answer;
+      return saved;
     } catch (e) {
+      this.unsaved = true;
       this.onFail(e);
       return null;
     }

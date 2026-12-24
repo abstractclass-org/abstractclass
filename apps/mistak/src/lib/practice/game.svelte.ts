@@ -115,7 +115,7 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
    *  reviewed. */
   protected async aborted() { return this.played.length ? this.save() : null; }
 
-  /** A move played, by either side: its position from the rules. */
+  /** A move played, by either side: its position from the rules, then what adds the two to the game. */
   protected async add(moves: string[]) {
     const from = moves.length - 1;
     const [before, after] = (await this.rulesWorker.describeGame<GamePosition>(queryOf({ ...this.kept, moves }), from)).reply.positions;

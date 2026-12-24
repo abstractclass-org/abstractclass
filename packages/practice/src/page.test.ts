@@ -296,13 +296,17 @@ test("the rules end the game while the question on Abort or Resign is open: the 
   }
 });
 
-test("an error of the site's own code in Abort's save: one report, and the page goes to the settings card", async t => {
-  const { page, seen, moves, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
-  const ending = end("abort");
-  games[0].saves[0](fault);
-  await ending;
-  assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], ["a", "b"]]);
-  await page.newGame("blue"); // it takes the place of the game that the browser still keeps
-  await settled();
-  assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [], 1]);
+test("an error of the site's own code in the save of an end: one report, and the next game sets the game aside first",
+     async t => {
+  for (const what of ["abort", "resign"] as const) {
+    const { page, seen, moves, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
+    const ending = end(what);
+    games[0].saves[0](fault);
+    await ending;
+    if (what === "resign") page.toSettings(); // its New game button. Abort goes to the card itself
+    assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], ["a", "b"]], what);
+    await page.newGame("blue");
+    await settled();
+    assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [["a", "b"]], 1], what);
+  }
 });
