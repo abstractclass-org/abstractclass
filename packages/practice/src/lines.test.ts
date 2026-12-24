@@ -14,7 +14,7 @@ const { default: GameEnd } = await import("./GameEnd.svelte");
 const { default: PracticeCard } = await import("./PracticeCard.svelte");
 
 const PAGE = { unmade: null as Unmade | null, notice: "", abortedId: null, brought: null, dropped: false,
-               notKept: null as NotKept | null, tabOnly: null, toSettings: () => {},
+               notKept: null as NotKept | null, tabOnly: null, linesAt: () => () => {}, toSettings: () => {},
                game: { status: "over", savedId: null, kept: { start: null }, record: () => "" } };
 const text = (body: string) => body.replace(/<!--.*?-->/gs, "").replace(/\s+/g, " ");
 

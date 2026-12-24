@@ -5,7 +5,8 @@
   // or save its end (UNMADE_LINES), the page refused a start brought, the game aborted, the start of the next game, and
   // a kept game whose network the site no longer has. After a fault, the line of the game aborted does not show: the
   // fault's line says that the game is not in Your games. Beside a game, only the refusal shows, as the game in
-  // progress goes on.
+  // progress goes on. The card's lines on the last game are in one box, which the page scrolls to when a side pressed
+  // starts no game (PracticePage, linesAt).
   import type { NotKept } from "@abstractclass/analysis/games.ts";
   import type { TabOnly } from "@abstractclass/storage/db.ts";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
@@ -17,6 +18,7 @@
       unmade: Unmade | null; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean;
       notKept: NotKept | null; // why the browser did not keep the last game, if it did not
       tabOnly: TabOnly | null; // why the browser did not keep the last game, which this tab alone holds
+      linesAt: (element: HTMLElement) => () => void; // an attachment for the box of the lines on the last game
       gameRules?: PracticeRules; // a game with board sizes, for the line of a start brought
     };
     place: "card" | "game";
@@ -28,9 +30,14 @@
 {#if place === "game"}
   {#if page.notice}<p class="mt-1 text-xs text-error" role="alert">{page.notice}</p>{/if}
 {:else}
-  <NotKeptLine why={page.notKept} />
-  {#if page.tabOnly}<TabOnlyLine why={page.tabOnly} last told={!!page.notKept} class="mb-1" />{/if}
-  {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert">{UNMADE_LINES[page.unmade]}</p>{/if}
+  {#if page.notKept || page.tabOnly || page.unmade}
+    <!-- A grid with the card's gap (PracticeCard), so that the lines lie as the card's other lines do -->
+    <div class="grid grid-cols-1 gap-1 scroll-mt-2" {@attach page.linesAt}>
+      <NotKeptLine why={page.notKept} />
+      {#if page.tabOnly}<TabOnlyLine why={page.tabOnly} last told={!!page.notKept} class="mb-1" />{/if}
+      {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert">{UNMADE_LINES[page.unmade]}</p>{/if}
+    </div>
+  {/if}
   {#if page.notice}<p class="mb-1 text-sm text-error" role="alert">{page.notice}</p>{/if}
   {#if page.abortedId && !page.notKept}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
   {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, page.gameRules)}</p>{/if}

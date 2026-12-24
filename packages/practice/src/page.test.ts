@@ -173,6 +173,59 @@ test("a game set aside after its line, which this tab then holds: the line goes,
   assert.deepEqual([page.unmade, page.notKept?.held, seen.kept], [null, "held", null]);
 });
 
+/** The card's lines on the last game, in a window: what each scroll into view asked for. */
+function linesOf(page: { linesAt(e: HTMLElement): () => void }, t: TestContext, reduced = false) {
+  const scrolls: unknown[] = [], g = globalThis as { matchMedia?: unknown }, before = g.matchMedia;
+  g.matchMedia = () => ({ matches: reduced });
+  t.after(() => { g.matchMedia = before; });
+  const gone = page.linesAt({ style: {}, scrollIntoView: (o: unknown) => { scrolls.push(o); } } as unknown as HTMLElement);
+  return { scrolls, gone };
+}
+const SCROLL = { block: "nearest", behavior: "smooth" };
+
+test("a side pressed that starts no game: the card brings the line that says why into view, once for each press", async t => {
+  const asides: [string, () => Promise<string | null>][] = [
+    ["the page failed", async () => { throw new Error("a fault"); }], ["not read", async () => null],
+    ["this tab holds it", async () => { throw new NotKept("blocked", "held"); }],
+    ["nothing holds it", async () => { throw new NotKept("full"); }]];
+  for (const [what, aside] of asides) {
+    const { page } = cardOver(t, game(["a"]), aside), { scrolls } = linesOf(page, t);
+    await page.newGame("blue");
+    assert.deepEqual(scrolls, [SCROLL], what);
+    await page.newGame("blue"); // the game starts
+    assert.deepEqual(scrolls, [SCROLL], what);
+  }
+});
+
+test("the answer to play from a start brought, with no set aside: the card brings the line into view", async t => {
+  const { page } = cardOver(t, game(["a"]), async () => null), { scrolls } = linesOf(page, t, true);
+  page.replacing = true;
+  await page.answer(true);
+  assert.deepEqual(scrolls, [{ block: "nearest", behavior: "instant" }]); // the player asks for reduced motion
+});
+
+test("a game that the page cannot make: the line comes into view after a side pressed, and not as the page opens", async t => {
+  const { page, seen } = cardOver(t, game([])), { scrolls } = linesOf(page, t);
+  Object.assign((page as unknown as { site: object }).site, { engine: () => ({}) }); // its `create` throws
+  Object.assign(page, { manifest: { artifacts: [] } });
+  await page.play(seen.kept!, "resumed");
+  assert.deepEqual([page.unmade, scrolls], ["unmade", []]);
+  await page.newGame("blue");
+  while (page.phase === "game") await settle();
+  await settle();
+  assert.deepEqual([page.unmade, scrolls], ["unmade", [SCROLL]]);
+});
+
+test("a side pressed that starts a game, or a page that the visitor has left: no scroll", async t => {
+  const { page } = cardOver(t, game(["a"])), { scrolls } = linesOf(page, t);
+  await page.newGame("blue");
+  assert.deepEqual(scrolls, []);
+  const bad = cardOver(t, game(["a"]), async () => null), lines = linesOf(bad.page, t);
+  lines.gone(); // the card is gone
+  await bad.page.newGame("blue");
+  assert.deepEqual(lines.scrolls, []);
+});
+
 test("a game set aside for over a second: the card says that the page saves it, until the wait ends", async t => {
   for (const start of ["new game", "brought"] as const) {
     let save = () => {};

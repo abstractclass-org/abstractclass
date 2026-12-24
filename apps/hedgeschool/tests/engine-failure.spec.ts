@@ -8,7 +8,7 @@ import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } 
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { armFault, failOnce, FAULT_MESSAGE } from "./engine-fault.ts";
+import { answerRequests, armFault, failOnce, FAULT_MESSAGE } from "./engine-fault.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { chooseReviewFile, keepSettings, LITE } from "./cyanotype-review.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -32,6 +32,8 @@ const SITES = [
 const UNSTARTED = (engine: string) => `${engine} did not start. Load the page again.`;
 const ERROR = (engine: string) => `${engine} has an error. Load the page again.`;
 const UNMADE = "The page has an error. Start a new game.";
+const NOT_SET_ASIDE = "The page has an error. Your last game is not in Your games. To try to open that game again, " +
+  "load the page again. If you start a new game, you can lose that game.";
 
 /** The reports of the engine's errors of one kind: the event engine_error, and PostHog's exception. */
 const reports = (sent: Sent[], kind: string) => sent.filter(e => (e.event === "engine_error" || e.event === "$exception")
@@ -88,12 +90,16 @@ for (const { site, base, engine, key, engineKey, first, more } of SITES) {
       expect(reports(await allEvents(page, base(), sent), "practice")).toEqual(["$exception", "engine_error"]);
     });
 
-    test("a kept game that the page cannot make: the settings card's line, one report, and a new game", async () => {
+    /** Keeps a game with a field that the site's code cannot read: the page resumes it at each load. */
+    const keepUnmade = async (moves: string[]) => {
       const manifest = await page.request.get(new URL("/engine/manifest.json", base()).href).then(r => r.json());
       const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
-      // A game kept with a field that the site's code cannot read: the page resumes it at each load
       await keepBefore(page, key, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "",
-                                    seed: 1, moves: [], builds: null, started: new Date().toISOString(), ...more });
+                                    seed: 1, moves, builds: null, started: new Date().toISOString(), ...more });
+    };
+
+    test("a kept game that the page cannot make: the settings card's line, one report, and a new game", async () => {
+      await keepUnmade([]);
       await page.goto(new URL("/practice", base()).href);
       await shows(page, UNMADE);
       await expect(page.getByText(/is not iterable/)).toHaveCount(0); // the code's message
@@ -105,6 +111,27 @@ for (const { site, base, engine, key, engineKey, first, more } of SITES) {
       await page.getByRole("button", { name: play }).click();
       await expect(page.getByText(UNMADE)).toHaveCount(0);
       await expect(page.getByRole("button", { name: play })).toHaveCount(0, { timeout: 60_000 });
+    });
+
+    // The scroll is the practice package's (PracticePage, showLines), so one site has the case. The side buttons are at
+    // the card's foot, and the line is at its top.
+    if (site === "Hedge School") test("a side that starts no game, on a phone: its line comes into view", async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await keepUnmade(["D10-G10"]);
+      await answerRequests(page, message => m => { // once armed, the rules engine fails as it reads a game
+        if ((window as { failing?: boolean }).failing && m.request?.action?.startsWith("describe"))
+          return { type: "error", id: m.id, message };
+      }, FAULT_MESSAGE);
+      await page.goto(new URL("/practice", base()).href);
+      await shows(page, UNMADE);
+      await expect(page.getByText(UNMADE)).toBeInViewport({ ratio: 1 });
+      const side = page.getByRole("button", { name: play });
+      await side.evaluate(e => e.scrollIntoView({ block: "start" })); // the page's end
+      await expect(page.getByText(UNMADE)).not.toBeInViewport();
+      await page.evaluate(() => { (window as { failing?: boolean }).failing = true; });
+      await side.click();
+      await expect(page.getByText(NOT_SET_ASIDE)).toBeInViewport({ ratio: 1 });
+      await expect(side).toBeFocused();
     });
 
     test("the Board editor's engine that does not start: the line and one report", async () => {

@@ -193,6 +193,13 @@ How strong each setting plays against people is not measured yet.
      line above them says "Saving your last game…". The wait has no limit, as the game must be in Your games before
      another takes its place. A shorter wait shows nothing (item 10 gives the reason for the second). The same holds
      after the answer to play from a start brought.
+   - **The line that says why no game starts comes into view.** The side buttons are at the card's foot and its lines
+     at the top, so on a phone the line can be out of view as the player presses a side. A player who misses it presses
+     again, and that press replaces the game. When a side pressed, or the answer to play from a start brought, starts
+     no game, the page scrolls to the card's lines on the last game (`showLines` in `page.svelte.ts`). Lines in full
+     view do not move, and nothing scrolls as the page opens. The scroll is smooth, and instant for a player who asks
+     for reduced motion. The focus stays where it is, as a screen reader says the lines by their roles (alert or
+     status).
    - **A game with no moves** gives way to a new game with no message: it has nothing to review.
 10. **A game that ends goes into Your games** in the Review tab, kept at once, and its review is one click away.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the

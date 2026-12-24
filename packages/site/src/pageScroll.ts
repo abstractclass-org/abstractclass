@@ -14,15 +14,21 @@ export const pageScrollTop = () => (pageArea()?.scrollTop ?? 0) + window.scrollY
  *  review.css in packages/review): an element already in view does not move. */
 export const intoView = (element: HTMLElement) => element.scrollIntoView({ block: "nearest" });
 
-/** An attachment for the lines that tell why an action failed and what to do (the Review tab's paste and review file):
- *  while the corner card shows (CornerCard, the consent banner), as they show, the page scrolls them into view, clear
- *  of the part of the window that the card covers (--corner-card), with 0.5rem between. Lines already in that clear
- *  part do not move. Below 640 pixels the page keeps room at its end for the card (site.css), so a last line can scroll
- *  clear. The scroll is smooth, and instant for a player who asks for reduced motion. Without the card the page does
- *  not scroll. */
-export const intoViewClearOfCard = (element: HTMLElement) => {
-  if (!document.documentElement.style.getPropertyValue("--corner-card")) return;
-  element.style.scrollMarginBottom = "calc(var(--corner-card) + 0.5rem)";
+/** Brings lines that tell why an action failed into view, clear of the part of the window that the corner card covers
+ *  while it shows (--corner-card: CornerCard, the consent banner), with 0.5rem between. Lines already in that clear part
+ *  do not move. The site's header covers no part of what scrolls (above), so the lines need no room for it. The scroll
+ *  is smooth, and instant for a player who asks for reduced motion. The focus stays where it is. */
+export const intoViewSmoothly = (element: HTMLElement) => {
+  element.style.scrollMarginBottom = "calc(var(--corner-card, 0px) + 0.5rem)";
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   element.scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" });
+};
+
+/** An attachment for the lines that tell why an action failed and what to do (the Review tab's paste and review file):
+ *  while the corner card shows, as they show, the page scrolls them into view, clear of the card (intoViewSmoothly).
+ *  Below 640 pixels the page keeps room at its end for the card (site.css), so a last line can scroll clear. Without
+ *  the card the page does not scroll. */
+export const intoViewClearOfCard = (element: HTMLElement) => {
+  if (!document.documentElement.style.getPropertyValue("--corner-card")) return;
+  intoViewSmoothly(element);
 };

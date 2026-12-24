@@ -4,7 +4,7 @@
 // a start comes while a game is in progress, the player's notes by position, and the game's events (design 17). Each
 // site gives its game, its storage, its networks' names, its engine settings and its analytics (PracticeSite), and the
 // page's text, board and score. Make it as the page's component starts: it starts effects.
-import { onDestroy, untrack } from "svelte";
+import { onDestroy, tick, untrack } from "svelte";
 import type { Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
 import type { EngineSettings } from "@abstractclass/analysis/settings.ts";
@@ -13,6 +13,7 @@ import { errorSentence } from "@abstractclass/engine/errors.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import type { EventParams } from "@abstractclass/site/analytics.svelte.ts";
 import type { Again } from "@abstractclass/site/engineLines.ts";
+import { intoViewSmoothly } from "@abstractclass/site/pageScroll.ts";
 import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
@@ -154,6 +155,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private settingAside = false;
   saving = $state(false); // a game set aside has taken over a second (SAVE_WAIT_MS): the card says so, its sides off
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
+  private lines: HTMLElement | null = null; // the settings card's lines on the last game, while they show (linesAt)
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
 
@@ -266,6 +268,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       this.toSettings();
       this.tellUnmade(kept, "unmade");
       this.site.engineError(e, "practice");
+      if (from !== "resumed") await this.showLines(); // a side pressed, and not a game that the page resumes by itself
     }
   }
 
@@ -279,13 +282,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** A new game with the settings chosen and the side picked, from the standard start or the start brought. Each new
    *  game starts here, once the last game's end is saved (lastSaved). It takes the place of the game in progress, which
-   *  is set aside first (setAside). */
+   *  is set aside first (setAside). A side that starts no game brings the line that says why into view (showLines). */
   async newGame(side: "blue" | "red" | "random") {
     if (this.settingAside) return;
     this.choices.side = side;
     const saving = this.endSent?.ending;
-    if (saving && !(await this.lastSaved(saving))) return;
-    if (!(await this.setAside())) return;
+    if (saving && !(await this.lastSaved(saving))) return this.showLines();
+    if (!(await this.setAside())) return this.showLines();
     this.unmadeGame = null;
     this.dropped = false;
     this.notice = "";
@@ -367,6 +370,19 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     return last?.game === kept.started && last.why !== "unmade" && last.why !== "unsaved";
   }
 
+  /** An attachment for the settings card's lines on the last game (PracticeNotice): the element that showLines scrolls to. */
+  linesAt = (element: HTMLElement) => {
+    this.lines = element;
+    return () => { if (this.lines === element) this.lines = null; };
+  };
+  /** Brings the card's lines on the last game into view, once they show: a side pressed, or the answer to play from a
+   *  start brought, started no game. The side buttons are at the card's foot and the lines at its top, out of view on a
+   *  phone, and a player who misses them presses again, which can replace the last game. With no line, or once the
+   *  visitor has left, it does nothing. */
+  private async showLines() {
+    await tick();
+    if (this.lines) intoViewSmoothly(this.lines);
+  }
   /** Back to the settings card, for the next game. */
   toSettings() {
     this.game?.end();
@@ -396,7 +412,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (!this.replacing) return; // answered already: a double press
     this.replacing = false;
     if (fromBrought) {
-      await this.setAside();
+      if (!(await this.setAside())) await this.showLines();
       return;
     }
     const kept = this.site.kept.load();
