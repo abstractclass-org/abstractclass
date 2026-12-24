@@ -118,9 +118,13 @@ test("the card's line about one game lets no other game go: that one gets the li
 });
 
 test("the last game, whose end this tab saves, is not set aside, unless another tab has played it on", async t => {
-  for (const [now, aside] of [[["a"], []], [["a", "b"], [["a", "b"]]]] as const) {
+  for (const [now, aside] of [
+    [["a", "b"], []],
+    [["a"], []], // the browser refused the write of the last move
+    [["a", "b", "c"], [["a", "b", "c"]]],
+  ] as const) {
     const { page, seen } = cardOver(t, game([...now], { id: "one" }));
-    Object.assign(page, { endSent: { kept: game(["a"], { id: "one" }) } });
+    Object.assign(page, { endSent: { kept: game(["a", "b"], { id: "one" }) } });
     await page.newGame("blue");
     assert.deepEqual(seen.aside, aside);
   }
@@ -136,6 +140,16 @@ test("the answer to play from a start brought sets the game in progress aside on
   await page.newGame("blue");
   assert.deepEqual(seen.aside, [["a"]]);
   assert.deepEqual(moves(), ["x"]);
+});
+
+test("an engine that fails as the answer sets the game aside: one report, and the game and the start brought stay", async t => {
+  const { page, seen, moves } = cardOver(t, game(["a"]), async () => { throw new Error("RuntimeError: unreachable"); });
+  page.brought = { start: null, moves: ["x"] };
+  page.replacing = true;
+  await page.answer(true);
+  assert.deepEqual([page.unmade, moves(), page.brought?.moves, seen.errors.length], [true, ["a"], ["x"], 1]);
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, moves(), seen.errors.length], [false, ["x"], 1]);
 });
 
 /** A game on the page, on the player's turn, whose save at its end waits until the test calls the save that `saves`

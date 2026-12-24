@@ -202,11 +202,18 @@ export interface KeptPractice<Form extends string = string> {
 /** The browser's store of the game in progress, as a game and its page use it (keptStore). */
 export interface KeptStore<K extends KeptPractice = KeptPractice> { load(): K | null; keep(kept: K | null): void }
 
-/** Whether two kept games are one game at the same moves. Another tab that has the game can have played it on: its
- *  moves then differ. A game gets its id as it starts (PracticeGame), so the browser can hold it with none yet: the
- *  time that it started then tells it. */
-export const sameGame = (a: KeptPractice, b: KeptPractice): boolean =>
-  (a.id && b.id ? a.id === b.id : a.started === b.started) && a.moves.join() === b.moves.join();
+/** Whether `copy`, the game in progress that the browser holds, is `game` at its moves now or at earlier ones. The
+ *  browser can refuse a write (a full store): its copy then stays at the moves before it, and after a takeback it has
+ *  the moves taken back. Another tab with the same game can have played it on, or taken a move back: its copy then has
+ *  what `game` never had. The time that a game started tells it: a game has no id until its bot is ready. */
+export function isCopyOf(copy: KeptPractice, game: KeptPractice): boolean {
+  const takebacks = game.undone ?? [], had = copy.undone?.length ?? 0;
+  if (copy.started !== game.started || had > takebacks.length) return false;
+  let moves = game.moves; // then the moves before each takeback that the copy does not have, the last takeback first
+  for (const { at, undone } of takebacks.slice(had).reverse())
+    moves = [...moves.slice(0, at - undone.length), ...[...undone].reverse()];
+  return copy.moves.every((move, i) => move === moves[i]);
+}
 
 /** A game's start brought to Practice (design 24, item 4): a set-up start in the game's notation (null: the standard
  *  start), and the moves of a record from it. The moves are the game's start: they were not played against the bot. In a

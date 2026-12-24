@@ -20,7 +20,7 @@ import type { BotMode } from "./botMessages.ts";
 import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
 import type { TabOnly } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
-import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, sameGame, type Brought, type KeptPractice, type KeptStore,
+import { isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type KeptStore,
          type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
@@ -288,7 +288,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (!kept?.moves.length || !aside) return true;
     // The last game, whose end is still on its way into Your games (PracticeGame's finish). Another tab that had the
     // same game can have played it on since: it is then set aside as any other.
-    if (ended && sameGame(ended, kept)) return true;
+    if (ended && isCopyOf(kept, ended)) return true;
     if (!rules) return false;
     this.settingAside = true;
     this.notKept = null;

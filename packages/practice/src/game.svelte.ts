@@ -14,7 +14,7 @@ import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts"
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gtpColor, isSetUpStart, sameGame, takebackCount, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
+import { gtpColor, isCopyOf, isSetUpStart, takebackCount, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */
@@ -220,7 +220,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
    *  meanwhile, a new one or another tab's, stays. */
   private clearKept() {
     const now = this.keptStore.load();
-    if (now && sameGame(now, this.kept)) this.keptStore.keep(null);
+    if (now && isCopyOf(now, this.kept)) this.keptStore.keep(null);
   }
 
   /** Ends the bot's worker. */

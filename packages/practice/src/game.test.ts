@@ -24,15 +24,18 @@ const positionAt = (n: number): WordPosition =>
 /** The test game: its positions from the move count, and each move's player by its place. */
 class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string> {
   kepts: (KeptPractice | null)[]; // each keep, as the site's storage would hold it
+  browser: { full: boolean }; // `full`: the site's storage refuses each write, and still forgets the game
   ended = 0; // the calls of `ended`, the site's part of a game's end
   setAside = "set-aside-id"; // what `aborted` answers
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
   constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
-    const kepts: (KeptPractice | null)[] = [];
-    super(k, rules, bot, { load: () => kepts.at(-1) ?? null, keep: now => { kepts.push(now && structuredClone(now)); } });
+    const kepts: (KeptPractice | null)[] = [], browser = { full: false };
+    super(k, rules, bot, { load: () => kepts.at(-1) ?? null,
+                           keep: now => { if (!now || !browser.full) kepts.push(now && structuredClone(now)); } });
     this.kepts = kepts;
+    this.browser = browser;
   }
   get mover(): Player | null { return this.position?.player ?? null; }
   protected get over(): boolean { return !!this.position?.over; }
@@ -224,7 +227,7 @@ test("a game that the tab's memory holds after a fault has its id, at its end an
 test("a game's end clears the game in progress only when that is still the game that ended", async () => {
   const other = kept(0, { id: "new", started: "2026-11-11T01:00:00.000Z" }); // a new game, or another tab's
   for (const end of ["rules", "resign", "abort"] as const) {
-    for (const now of ["the same", "another game", "played on"] as const) {
+    for (const now of ["the same", "another game", "played on", "taken back"] as const) {
       const game = new KeptWordGame(kept(1), fakeBot(["b1", "b2", "b3"])), what = `${end}, ${now}`;
       let saved = () => {};
       game.store = () => new Promise(r => { saved = () => r("kept-id"); });
@@ -234,12 +237,32 @@ test("a game's end clears the game in progress only when that is still the game 
       await new Promise(r => setTimeout(r));
       const last = game.kepts.at(-1)!;
       assert.deepEqual(last.moves, game.kept.moves, what); // in progress until it is in Your games
-      const kepts = { "the same": last, "another game": other, "played on": { ...last, moves: [...last.moves, "x"] } };
+      const kepts = {
+        "the same": last, "another game": other, "played on": { ...last, moves: [...last.moves, "x"] },
+        "taken back": { ...last, moves: last.moves.slice(0, -1), undone: [{ at: last.moves.length, undone: last.moves.slice(-1) }] },
+      };
       game.kepts.push(kepts[now]);
       saved();
       await ending;
       assert.deepEqual(game.kepts.at(-1), now === "the same" ? null : kepts[now], what);
     }
+  }
+});
+
+test("a game's end clears the copy of it that stayed behind, as the browser refused the later writes", async () => {
+  const brought = kept(1, { moves: ["b1", "r1"], brought: 2 });
+  for (const [refused, moves] of [["start", ["b1", "r1"]], ["takeback", ["b1", "r1", "b2", "r2", "b3"]]] as const) {
+    const game = new KeptWordGame(brought, fakeBot(["b2", "b3", "b4"]));
+    game.kepts.push(brought); // as the page keeps a new game, before its start
+    game.browser.full = refused === "start";
+    await game.start();
+    await game.play("r2");
+    game.browser.full = true;
+    await game.takeback();
+    await game.play("r3");
+    assert.deepEqual(game.kepts.at(-1)?.moves, moves, refused);
+    await game.resign();
+    assert.equal(game.kepts.at(-1), null, refused);
   }
 });
 
