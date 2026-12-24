@@ -409,7 +409,7 @@
   <div class={MESSAGE}>
     <p class="mb-3">{elsewhere === "taken" ? "This game is now open in another tab, so its review here stopped."
       : "This game is open in another tab."} Hedge School reviews a game in one tab at a time, so that two tabs do not
-      store over each other's variations.</p>
+      do the same work twice.</p>
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
 {:else if failure}
