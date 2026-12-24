@@ -15830,4 +15830,8 @@ abscls-8tl1.105, the parts of the image of a line that the sites still repeated.
   `@import`). But the board's colour is each site's own (design 29): Mistak has another `--board-bg`, and no
   `--board-dot`. And `scripts/package-css.mjs` names the sites that lack a token only while the sites' own CSS defines
   it. With the tokens in a package's sheet, the check would pass on a shared part that takes `--board-dot`, and Mistak
-  would lose the colour with no word.
+  would lose the colour with no message from the check. The check does not see the image's own read of `--board-dot`
+  today, because the code computes that name. abscls-p4u5v has Mistak's part.
+- **Not taken:** one written `$derived` for the size of Cyanotype's board, in place of the measured size beside the
+  image's (`Board.svelte`). The page's measure would write over the image's own size. Design 33 ("The image of a line",
+  item 4) takes that size from the image alone, so that no layout of the page can change what the image draws.

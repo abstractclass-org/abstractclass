@@ -135,7 +135,7 @@ type Scores = { scores: readonly number[] };
 
 /** The place where the line starts, as the caption needs it: the turn of its next move and whether that move opens the
  *  turn, and the position's mover, moves left, end and numbers (`N`). */
-export type CaptionStart<N extends Scores> =
+type CaptionStart<N extends Scores> =
   N & { player: Player; movesLeft: number; over: boolean; turn: number; first: boolean };
 
 /** The caption's lines (text that explains): the turn and who plays where the line starts, then each player's score
