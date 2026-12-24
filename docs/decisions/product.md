@@ -16086,11 +16086,17 @@ abscls-63xft. The browser keeps a page's audio context suspended until the visit
   that the browser does not permit has a promise that waits. The next permitted one settles every promise, and it comes
   with a later call, so only that call's sound plays. The Web Audio specification has this rule (`resume()`), and so
   has the code of Chromium (`audio_context.cc`), Firefox and WebKit (`AudioContext.cpp`). Only Chromium was run.
-- **A later sound drops one that waits for the context's start too.** A context made before the click took 36 to 115 ms
-  to start after it, in 8 games on Mistak that the page resumed on the bot's turn (headless Chromium 153, on the CPU).
-  At 1 visit the bot answered 15 to 47 ms after the player's first move, and only the bot's sound played, in 5 of 5
-  games. At 64 visits, the default, it answered after 174 ms or more, and both sounds played, in 3 of 3. A context that
-  is made after a click runs at once in Chromium 153: there both sounds played in each of 10 games, at 1 and at 64
-  visits. By the specification such a context starts suspended.
+- **A later sound drops one that waits for the context's start too.** So the bot's answer can drop the player's own
+  first sound. It stays so: one sound is lost, and [design 08](../design/08-sound.md) has the rule already. To play both
+  would take a queue of sounds.
+  - **Run** in headless Chromium 153, on the CPU: 8 games on Mistak that the page resumed on the bot's turn, so that the
+    context was made before the click. From the call for the player's first sound, it took 36 to 115 ms to start. At 1
+    visit the bot's call came 15 to 47 ms after the player's, and only the bot's sound played, in 5 of 5 games. At 64
+    visits, the default, it came after 174 ms or more, and both sounds played, in 3 of 3. In 10 games on Mistak and
+    Hedge School where the player moved first, both sounds played at 1 and at 64 visits: there Chromium's new context
+    ran at once.
+  - **Read, not run:** by the specification, and in the code of Firefox and WebKit, a context that is made after a click
+    starts suspended too. So there a new game can lose its first sound in the same way.
+  - **Not measured:** Cyanotype, and an arrow key that is held down.
 - **The "Move sounds" switch, when it goes off, now drops a sound that waits** (`dropWaiting`), which the entry before
   this one left as it was.
