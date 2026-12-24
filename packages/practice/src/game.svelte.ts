@@ -57,6 +57,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   thinkingSince = $state<number | null>(null); // when the bot's turn began (performance.now), while it searches
   lastTurnMs = $state<number | null>(null); // how long the bot's last turn took
   readonly kept: K;
+  ending: Promise<void> | null = null; // the end by the rules or by Resign: done once Your games has the game, or not
   private closed = false; // the bot is ended: no move is kept after it
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
 
@@ -236,8 +237,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.rules = null;
     this.thinkingSince = null;
     this.end();
-    await this.finished();
-    this.clearKept();
+    this.ending = this.finished().then(() => this.clearKept());
+    await this.ending;
   }
 
   /** Takes the turn up: the bot plays its turn, timed, then the game ends or the player gets the rules of their move. */

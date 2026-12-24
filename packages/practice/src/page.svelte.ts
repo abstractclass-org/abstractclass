@@ -79,7 +79,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   phase = $state<"loading" | "settings" | "game">("loading");
   choices = $state<PracticeChoices>() as PracticeChoices;
   game = $state<G | null>(null);
-  starting = $state.raw<K | null>(null); // the game whose bot starts: its players' names, for the skeleton
+  // The latest game that the page started, from its bot's start: its players' names, for the skeleton, and the game
+  // that a fault of a save must be about (notKept)
+  starting = $state.raw<K | null>(null);
   // The engine's rules did not start: only the site's line for it shows (engineLine's "unstarted"), and the error goes
   // into the report.
   failed = $state(false);
@@ -141,7 +143,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
-  private settingAside = false; // a game goes into Your games now (setAside): no other game starts until it is there
+  // A game goes into Your games now (lastSaved, setAside): no other game starts until it is there
+  private settingAside = false;
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
@@ -235,8 +238,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     try {
       const g = (this.game = this.site.create(kept, this.rules, bot, this.site.kept));
       g.onFail = e => this.site.engineError(e, "practice");
-      g.onNotKept = this.tellNotKept;
-      g.onKept = this.tellKept;
+      // A save that ends once another game has started tells nothing: its fault is not that game's
+      g.onNotKept = why => { if (this.starting === kept) this.tellNotKept(why); };
+      g.onKept = id => { if (this.starting === kept) this.tellKept(id); };
       await g.start(this.gameRules); // it reports its own errors (onFail)
       if (g.status !== "failed" && g.mode)
         this.site.track("practice_start", { ...this.params(g, g.mode), practice_from: from });
@@ -258,10 +262,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   }
 
   /** A new game with the settings chosen and the side picked, from the standard start or the start brought. Each new
-   *  game starts here. It takes the place of the game in progress, which is set aside first (setAside). */
+   *  game starts here, once the last game's end is saved (lastSaved). It takes the place of the game in progress, which
+   *  is set aside first (setAside). */
   async newGame(side: "blue" | "red" | "random") {
     if (this.settingAside) return;
     this.choices.side = side;
+    const saving = this.endSent?.ending;
+    if (saving && !(await this.lastSaved(saving))) return;
     if (!(await this.setAside())) return;
     this.unmadeGame = null;
     this.dropped = false;
@@ -273,6 +280,18 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.brought = null;
     this.site.kept.keep(kept);
     void this.play(kept, from);
+  }
+
+  /** Waits until the last game's end is saved (`saving`): its New game button shows before that. Answers whether the
+   *  next game can start. It cannot once the visitor has left the page, or when the browser did not keep the last game
+   *  and the card says so only now: a next game would take that line away unread. The side pressed again then starts
+   *  it. */
+  private async lastSaved(saving: Promise<void>): Promise<boolean> {
+    const told = this.notKept ?? this.tabOnly;
+    this.settingAside = true;
+    await saving.catch(() => {}); // an error of the site's code goes from the game's end itself
+    this.settingAside = false;
+    return !this.left && (this.notKept ?? this.tabOnly) === told;
   }
 
   /** Sets the game that the browser keeps in progress aside, so that another can take its place: one with moves goes
