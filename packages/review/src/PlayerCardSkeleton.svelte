@@ -7,7 +7,8 @@
   // A player in a skeleton's row above the board (the review's, the Analysis board's, Practice's): the card's own layout
   // (PlayerCard), with bars as high as its text where the text is not known yet, so that the row has the card's height.
   // `second`: the word of the game's second number (Enclosure's "area"), when the card shows one, or its widest text
-  // where the card shows a text (Tak's reserve, CardText). `word`: the score's word ("points").
+  // where the card shows a text (Tak's reserve, CardText), which has the card's data-card-text, so that a site's rule
+  // for that text (Mistak's app.css) holds for its bar too. `word`: the score's word ("points").
   import Swatch from "@abstractclass/site/Swatch.svelte";
   import { NUMBER_DOT, playerBox, playerName, playerNumbers, TEXT_BREAKS } from "./PlayerCard.svelte";
   import type { Player } from "@abstractclass/analysis/game.ts";
@@ -28,7 +29,7 @@
     <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {word}</span></span>
     {#if second}
       <span class={[NUMBER_DOT, "invisible"]} aria-hidden="true">·</span>
-      <span class={[BONE, typeof second !== "string" && TEXT_BREAKS]}><span class="invisible">{#if typeof second === "string"}<strong class="text-[1.1em]">0</strong> {second}{:else}{#each second as part, i (i)}{#if typeof part === "number"}<strong
+      <span class={[BONE, typeof second !== "string" && TEXT_BREAKS]} data-card-text={typeof second !== "string" ? "" : undefined}><span class="invisible">{#if typeof second === "string"}<strong class="text-[1.1em]">0</strong> {second}{:else}{#each second as part, i (i)}{#if typeof part === "number"}<strong
         class="text-[1.1em]">{part}</strong>{:else}{part}{/if}{/each}{/if}</span></span>
     {/if}
   </span>
