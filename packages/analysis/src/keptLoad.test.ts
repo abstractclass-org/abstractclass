@@ -15,9 +15,10 @@ import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError, Stopped } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { BOARD_ID, addBranches, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
+import { parentKey } from "./tree.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
 import type { AnalysisOptions } from "./analysis.svelte.ts";
-import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
+import { STORES, dbDelete, dbGet, dbPut, tabChange, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { fakePool, rulesPool, settle, turns } from "./testing/pool.ts";
 
@@ -483,6 +484,34 @@ test("a full store that refuses a new variation of a kept game: the page's note,
   await game.addLine(["a", "o"]);
   assert.deepEqual([game.storeFull, inStore()], [false, [...marks(LINES), "a m", "a o"].sort()]);
 });
+
+/** The variations on the screen, each position's in their order, with "!" after a move to evaluate. */
+const screen = (game: InstanceType<typeof GameAnalysis<Words>>) => Object.entries(game.branches)
+  .sort(([, a], [, b]) => a.order - b.order).map(([key, n]) => key + (n.judged ? "!" : ""))
+  .sort((a, b) => parentKey(a).localeCompare(parentKey(b)));
+/** Each kind of change that a player makes to a game's variations. */
+const KINDS: [string, (game: InstanceType<typeof GameAnalysis<Words>>) => Promise<unknown>][] = [
+  ["a new move", game => game.addLine(["a", "n"])],
+  ["a deletion", game => game.deleteFrom(["a", "x", "z"])],
+  ["a promotion", game => game.promote(["a", "k"])],
+  ["a move to evaluate", game => game.judge(["a", "x"])],
+];
+for (const [i, [kind, change]] of KINDS.entries()) {
+  const [next, takeAlong] = KINDS[(i + 1) % KINDS.length];
+  test(`a full store that refuses ${kind}: the note stays over a fault of a later write, and ${next} takes both along`, async () => {
+    const game = await openRead();
+    db.full(true);
+    await change(game);
+    assert.deepEqual([game.storeFull, inStore()], [true, marks(LINES)]);
+    db.full(false);
+    const left = db.fail(1, "readwrite", STORES.branches);
+    await game.addLine(["a", "p"]);
+    assert.deepEqual([left(), game.storeFull], [0, true]); // still in the tab's memory alone
+    await takeAlong(game);
+    assert.deepEqual([game.storeFull, tabOnly(STORES.branches, "g"), tabChange(STORES.branches, "g")], [false, null, null]);
+    assert.deepEqual(screen(await openReview()), screen(game));
+  });
+}
 
 test("a refused change of a game that opens again in the tab: the note is there from the opening, until a write takes it along", async () => {
   const game = await openRead();

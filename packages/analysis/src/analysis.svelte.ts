@@ -93,11 +93,11 @@ export interface BranchNode<G extends GameTypes> {
 /** The nodes of `tree` as the browser keeps them. */
 const asKept = <G extends GameTypes>(tree: Record<string, BranchNode<G>>): KeptNode[] =>
   Object.entries(tree).map(([key, n]) => keptNode(key, n.order, n.judged));
-/** The trees, by their ids, of which a full store refused a change of the player's in this tab (GameAnalysis.storeFull).
+/** The ids of the trees of which a full store refused a change of the player's in this tab (GameAnalysis.storeFull).
  *  While the tab's memory holds a change, the site opens its pages again in the tab (@abstractclass/site's
  *  tabPage.svelte.ts), and the next analysis of the tree starts from this. The memory itself does not tell the player's
  *  changes from the page's own lines (keepBranches, `own`). */
-const refusedTrees = new Set<string>();
+const refusedIds = new Set<string>();
 /** What a page gives its analysis besides the game. */
 export interface AnalysisOptions {
   /** The board's form (design 21), for a board kept under another id than BOARD_ID. */
@@ -480,7 +480,8 @@ export class GameAnalysis<G extends GameTypes> {
       if (read) ({ kept, unread: this.unread } = await read);
       this.openedUnread = this.unread;
       const held = tabOnly(STORES.branches, this.id) ?? tabChange(STORES.branches, this.id);
-      if (held && refusedTrees.has(this.id)) this.notKept = "full"; // since an earlier opening in the tab
+      if (!held) refusedIds.delete(this.id); // an import of the game took the changes along, or the game is gone
+      else if (refusedIds.has(this.id)) this.notKept = "full"; // since an earlier opening in the tab
       this.played = played;
       this.positions = settled(positions, orders);
       this.mainNames = this.played.map(m => this.game.moveName(m.edge));
@@ -1109,10 +1110,10 @@ export class GameAnalysis<G extends GameTypes> {
       const refused = await this.writing;
       if (refused === null) { // with every change that the tab's memory held (db.ts, dbUpdate)
         this.notKept = null;
-        refusedTrees.delete(this.id);
+        refusedIds.delete(this.id);
       } else if (refused === "full" && (own || this.changesUnkept)) { // the page's own change can carry the player's
         this.notKept = "full";
-        refusedTrees.add(this.id);
+        refusedIds.add(this.id);
       }
     });
   }

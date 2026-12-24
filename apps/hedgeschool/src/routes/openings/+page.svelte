@@ -111,8 +111,9 @@
   // line brought leaves the address until this browser keeps the line or the page refuses it. "Study in Openings" is a
   // link too.
   let again = $state<Again>("page");
-  // The board has shown for a moment. A brought line that the browser did not keep has its line from the opening on: the
-  // text then comes into a status that the page has already, so that a screen reader can say it (UnreadLine.svelte)
+  // The board has shown for a moment. Where the browser did not keep the moves that a link brought, the page says so from
+  // its opening on. The text then comes into a status that the page has already, so that a screen reader can say it
+  // (UnreadLine.svelte)
   let settled = $state(false);
   $effect(() => {
     if (!start) return;
