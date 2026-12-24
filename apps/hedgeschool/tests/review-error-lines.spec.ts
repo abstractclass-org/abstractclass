@@ -5,10 +5,9 @@
 // MISTAK_BASE_URL gives none. Run: npx playwright test tests/review-error-lines.spec.ts --project=chromium, with
 // BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Locator } from "./page-log.ts";
-import { CYANOTYPE } from "./cyanotype-review.ts";
 import { inEachTheme } from "./each-theme.ts";
-import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
+import { SITES } from "./three-sites.ts";
 
 /** The error's colour (--error, site.css) in each theme. */
 const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
@@ -18,23 +17,16 @@ const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
 const expectErrorColour = (line: Locator, property = "color") =>
   inEachTheme(line.page(), theme => expect(line, theme).toHaveCSS(property, ERROR[theme]));
 
-const SITES = [
-  { name: "Hedge School", origin: () => undefined, skip: "" },
-  { name: "Cyanotype", origin: () => CYANOTYPE, skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview" },
-  { name: "Mistak", origin: () => MISTAK, skip: MISTAK ? "" : NO_MISTAK },
-];
-
 for (const site of SITES) {
   test.describe(site.name, () => {
     test.skip(!!site.skip, site.skip);
-    const at = (path: string) => (site.origin() ? new URL(path, site.origin()).href : path);
 
     // Mistak's game record field also marks a record that the site cannot read, with a border (aria-invalid). Hedge
     // School's and Cyanotype's fields have no such border.
     const border = site.name === "Mistak";
     const what = border ? "the form's error line and the field's border have" : "the form's error line has";
     test(`the Review tab: ${what} the error's colour, in both themes`, async ({ page }) => {
-      await page.goto(at("/review"));
+      await page.goto(site.at("/review"));
       // The page has chosen the tab (ReviewTab.svelte, `data-ready`): Svelte has then attached the form's handler
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
       const field = page.locator("form textarea");
@@ -50,7 +42,7 @@ for (const site of SITES) {
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {
-      await page.goto(at("/review"));
+      await page.goto(site.at("/review"));
       await loadReviewFile(page, { name: "not-a-review.json", mimeType: "application/json",
                                    buffer: Buffer.from("{}") });
       const line = page.getByRole("alert").filter({ hasText: `${site.name} could not load this file` });

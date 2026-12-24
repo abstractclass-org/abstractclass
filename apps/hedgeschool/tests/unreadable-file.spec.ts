@@ -6,9 +6,8 @@
 // preview, and Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test tests/unreadable-file.spec.ts
 // --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { CYANOTYPE } from "./cyanotype-review.ts";
-import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
 import { fileInput } from "./review-file.ts";
+import { SITES } from "./three-sites.ts";
 
 const UNREADABLE = "unreadable.json";
 /** Why the read failed, in the site's words, after the notice's start. */
@@ -26,22 +25,15 @@ const rejectRead = (page: Page) => page.addInitScript(name => {
 const chooseUnreadable = (page: Page) =>
   fileInput(page).setInputFiles({ name: UNREADABLE, mimeType: "application/json", buffer: Buffer.from("{}") });
 
-const SITES = [
-  { name: "Hedge School", origin: () => undefined, skip: "" },
-  { name: "Cyanotype", origin: () => CYANOTYPE, skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview" },
-  { name: "Mistak", origin: () => MISTAK, skip: MISTAK ? "" : NO_MISTAK },
-];
-
 for (const site of SITES) {
   test.describe(site.name, () => {
     test.skip(!!site.skip, site.skip);
-    const at = (path: string) => (site.origin() ? new URL(path, site.origin()).href : path);
 
     test.beforeEach(({ page }) => rejectRead(page));
 
     test("the Review tab: a file that the browser cannot read shows the notice, and the tab leaves its loading state",
          async ({ page }) => {
-      await page.goto(at("/review"));
+      await page.goto(site.at("/review"));
       // The page has chosen the tab (ReviewTab.svelte, `data-ready`): its code then reads a chosen file
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
       await chooseUnreadable(page);
@@ -52,7 +44,7 @@ for (const site of SITES) {
     });
 
     test("the Analysis board: a file that the browser cannot read shows the notice", async ({ page }) => {
-      await page.goto(at("/analysis"));
+      await page.goto(site.at("/analysis"));
       await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
       await chooseUnreadable(page);
       await expect(page.getByRole("alert")).toHaveText(`The Analysis board cannot load this file: ${WHY}`,

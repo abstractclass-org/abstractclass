@@ -6,22 +6,14 @@
 // npx playwright test tests/analysis-address.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
-import { CYANOTYPE } from "./cyanotype-review.ts";
-import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
-
-const SITES = [
-  { name: "Hedge School", origin: () => undefined, skip: "" },
-  { name: "Cyanotype", origin: () => CYANOTYPE, skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview" },
-  { name: "Mistak", origin: () => MISTAK, skip: MISTAK ? "" : NO_MISTAK },
-];
+import { SITES } from "./three-sites.ts";
 
 for (const site of SITES) {
   test.describe(site.name, () => {
     test.skip(!!site.skip, site.skip);
-    const at = (path: string) => (site.origin() ? new URL(path, site.origin()).href : path);
 
     test("an address of #via=x is refused as a link that does not load, and leaves the address", async ({ page }) => {
-      await page.goto(at("/analysis#via=x"));
+      await page.goto(site.at("/analysis#via=x"));
       await expect(page.getByRole("alert")).toHaveText("The Analysis board cannot load this link: the link is from another " +
         "version of this site. Your own analysis is here instead.", { timeout: 120_000 });
       await expect(page).toHaveURL(url => url.pathname === "/analysis" && !url.hash);
