@@ -758,3 +758,21 @@ public repository and the history rewrites.
     (653 to 704 MB), so they stay as they were.
   - `warmCache` makes each key's text once, in parts, because the store is asked by it.
   - `depthKinds` makes a position's 24 prefixes for each read. This grows with the length, not with its square.
+
+### A kept change of the board walks each node of its tree once (2026-12-24)
+
+- **The fault** (abscls-tj2zs): each kept change of the Analysis board made every path key before each node of its tree
+  (`wholeLines` in `packages/analysis/src/kept.ts`), and the main line's moves are nodes there. The page stood still for
+  that time. Now a walk goes up from each node and stops where an earlier walk passed. The nodes, their orders and their
+  places in the array are the same as before.
+- **Measured** for one move added at the end of a made-up main line: `boardAfter` alone, in Node 26 on a busy Windows
+  machine, with no browser and no IndexedDB. The last column is a later run, on the same machine under another load:
+
+  | Plies | Before | With the first form of the change | With the form kept |
+  | --- | --- | --- | --- |
+  | 200 | 49 to 117 ms | 1 to 2 ms | 0.4 to 0.9 ms |
+  | 800 | 550 to 660 ms | 4 to 10 ms | 3 to 5 ms |
+  | 5,598 | 41.5 s (one run) | 0.48 s (one run) | 0.17 and 0.20 s (two runs) |
+
+- **Not taken:** the first form, which stopped at each kept node too. In a version 1 tree whose later line ends on an
+  earlier line's way, it gave the nodes before that end the later line's order, so another variation could come first.

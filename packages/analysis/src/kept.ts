@@ -5,7 +5,7 @@ import { STORES, asFirstSeen, dbRead, dbUpdate } from "@abstractclass/storage/db
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
 import { keyMoves } from "./cache.ts";
-import { branchLine, isWithin, parentKey, pathKey, prefixKeys } from "./tree.ts";
+import { isWithin, parentKey, pathKey, prefixKeys } from "./tree.ts";
 
 /** A game's variations as kept in the browser (analysis.svelte.ts): each node's path key (its moves, as the review's
  *  tree names them), its order, and 1 when its move was evaluated. Version 1 kept the lines. */
@@ -131,8 +131,18 @@ export function standingChanges(changes: TreeChange[]): (kept: KeptBranches | Ke
  *  before it takes the order of its first line. `main`: the game's own moves, which are no nodes (a board has none). */
 export function wholeLines(nodes: KeptNode[], main: string[]): KeptNode[] {
   const all = [...nodes], have = new Set(nodes.map(n => n[0]));
-  for (const [key, order] of nodes)
-    for (const k of branchLine(key.split(" "), main).keys) if (!have.has(k)) { have.add(k); all.push([k, order]); }
+  // Up from each node to the first position that is the game's or that an earlier walk passed, and not down from the
+  // start, which makes every key before each node. A walk goes on past a node of `nodes`: with a stop there, the nodes
+  // before it would take their order from its own line, which can be a later one.
+  const passed = new Set(prefixKeys(main));
+  for (const [key, order] of nodes) {
+    const lacking: KeptNode[] = [];
+    for (let k = key; !passed.has(k); k = parentKey(k)) {
+      passed.add(k);
+      if (!have.has(k)) lacking.push([k, order]);
+    }
+    all.push(...lacking.reverse()); // from the line's start
+  }
   return all;
 }
 
