@@ -21,7 +21,7 @@
   }
 
   /** A kept game as its site shows it: the players' names, what its row says before its length (Mistak's board size),
-   *  whether it opens on the Analysis board (a set-up start), and the network and the depth that it reviews with. */
+   *  whether it opens on the Analysis board (`setUp`), and the network and the depth that it reviews with. */
   interface TabGame {
     players: { blue: string; red: string }; before?: string; setUp: boolean; settings: GameSettings;
   }
@@ -238,19 +238,19 @@
   }
 
   const title = ({ players }: TabGame) => `${players.blue} against ${players.red}`;
-  const length = ({ moves }: R) => `${moves.length} ${moves.length === 1 ? words.move : words.moves}`;
+  const lengthText = ({ moves }: R) => `${moves.length} ${moves.length === 1 ? words.move : words.moves}`;
   const last = $derived(games.find(g => g.game.id === lastId)); // the game reviewed last, when it is still kept
   // "Continue your last review" and its room: two lines on a phone and one from 640 pixels, and the link cuts its game
   // to fit. So the page knows the link's height before it reads the games.
   const CONTINUE = "flex-col sm:flex-row sm:items-baseline gap-x-3 gap-y-1 px-5 py-3.5 bg-panel border border-line rounded-lg";
-  // The list's rows (GameList). A game from a set-up start (a practice game from the Analysis board's Play) opens on the
-  // Analysis board, since the Review tab reviews games from the standard start.
+  // The list's rows (GameList). A game that its site gives as `setUp` (a practice game from a set-up position) opens on
+  // the Analysis board, not in the review.
   const rows = $derived(games.map((stored): GameRow => {
     const { game, record } = stored, shown = describe(stored), { setUp, settings } = shown;
     return {
       id: game.id, title: title(shown),
       href: setUp ? `/analysis#${new URLSearchParams({ record: game.record, via: "your_games" })}` : `/review#game=${game.id}`,
-      detail: `${shown.before ?? ""}${length(record)}${record.result && record.result !== "*" ? ` · ${record.result}` : ""} · `
+      detail: `${shown.before ?? ""}${lengthText(record)}${record.result && record.result !== "*" ? ` · ${record.result}` : ""} · `
         + `added ${new Date(game.added).toLocaleDateString()}`,
       exports: { run: async kind => exports.run(kind, game.id, game.record, await manifestLoad), items: exports.items(),
         ontrack: events.trackExport, onfail: events.siteError,
@@ -270,7 +270,7 @@
          is. min-w-0: the game's text, on one line, does not widen the page's column. -->
     <a class="{CONTINUE} flex min-w-0 text-ink no-underline hover:border-accent" href="/review#game={last.game.id}" data-sveltekit-reload>
       <strong class="shrink-0">Continue your last review</strong>
-      <span class="truncate text-muted">{title(shown)}, {length(last.record)}</span>
+      <span class="truncate text-muted">{title(shown)}, {lengthText(last.record)}</span>
     </a>
   {:else if !read}
     <div class="{CONTINUE} hidden review-last:flex invisible"><strong>Continue your last review</strong><span>&nbsp;</span></div>

@@ -35,17 +35,18 @@
   const asks = (text: string) => ["playtak", "short"].includes(wayOf(text));
   /** The board's size, from the start: "6x6". */
   const sizeText = (r: GameRecord) => { const n = r.tags.Size?.trim() || ""; return /^\d$/.test(n) ? `${n}x${n} · ` : ""; };
+  /** Whether the game opens on the Analysis board: a practice game from a set-up start, as its own "Analyze the game"
+   *  does. An imported record with a `TPS` tag keeps its review. */
+  const setUp = (r: GameRecord) => r.tags.Event === PRACTICE_EVENT && !!setUpStart(startOf(r.tags));
 </script>
 
-<!-- A practice game from a set-up start opens on the Analysis board, as its own "Analyze the game" does and as on both
-     sites. An imported record with a `TPS` tag keeps its review. -->
 <ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Tak game"
            intro="See where the game turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your browser."
            fileHint="Load a review file that {SITE_NAME} exported, from this browser or from a different browser. You can also drop the file on this page. The review opens immediately, with the results of the engine in the file."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), before: sizeText(record),
-             setUp: record.tags.Event === PRACTICE_EVENT && !!setUpStart(startOf(record.tags)), settings: settingsFor(game, engine),
+             setUp: setUp(record), settings: settingsFor(game, engine),
            })}
            imports={{
              source: text => pastedSource(wayOf(text)), unread: text => (wayOf(text) === "pasted" ? "record" : "link"),
