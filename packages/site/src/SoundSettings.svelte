@@ -2,7 +2,7 @@
   // The move sounds' settings (Hedge School's design 08), in the review's display settings and in Practice's: on or
   // off, which sound, and the volume. A change of sound or volume plays the sound. `set` changes the page's own
   // settings. `move`: the game's word for a move ("edge" on Hedge School).
-  import { MOVE_SOUND_NAMES, playMove, type MoveSound } from "./sound.ts";
+  import { MOVE_SOUND_NAMES, dropWaiting, playMove, type MoveSound } from "./sound.ts";
   import { SETTINGS_HEAD } from "./settings.ts";
   import SettingChoice from "./SettingChoice.svelte";
   import SettingToggle from "./SettingToggle.svelte";
@@ -13,7 +13,8 @@
 </script>
 
 <h3 class={SETTINGS_HEAD}>Sound</h3>
-<SettingToggle label="Move sounds" help={`A sound for each ${move} played or stepped through.`} get={() => sound} set={v => set({ sound: v })} />
+<SettingToggle label="Move sounds" help={`A sound for each ${move} played or stepped through.`} get={() => sound}
+               set={v => { set({ sound: v }); if (!v) dropWaiting(); }} />
 {#if SOUND_CHOICES.length > 1}
   <SettingChoice label="Sound" help="The sound of a move." options={SOUND_CHOICES} get={() => moveSound}
                  set={v => { set({ moveSound: v as MoveSound }); if (sound) void playMove(volume, v as MoveSound); }} />

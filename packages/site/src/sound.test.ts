@@ -1,8 +1,8 @@
 // Checks the loading of the move sounds (sound.ts): what a page requests, what it plays, and what a clip that does not
 // load leaves behind. Each case takes a fresh copy of the module, as a page that loads does, with a fetch and an
 // AudioContext made here: a clip's bytes are its address, a decoded sound holds those bytes, and a sound counts as
-// played when its source starts. So the cases cannot show that a browser decodes the site's clips, or that a sound is
-// heard. Run: npm test.
+// played when its source has started and the context runs. So the cases cannot show that a browser decodes the site's
+// clips, or that a sound is heard. Run: npm test.
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { MOVE_SOUNDS } from "./sound.ts";
@@ -18,23 +18,40 @@ const broken: Answer = async () => new Response("no sound");
 
 let requests: string[], played: string[], unhandled: unknown[];
 let answers: Record<string, Answer[]>; // an address's next answers, in order; then its clip arrives
+let clicked: boolean; // the visitor has clicked or pressed a key on the page: the browser lets a context run
 
 const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
 const real = { fetch: globalThis.fetch, AudioContext: globalThis.AudioContext };
 
+/** Before the visitor's first click, a context is suspended: a resume's promise waits, and so does a source that starts.
+ *  The click alone changes nothing. The next resume after it settles each promise that waits and plays each source. */
 class FakeAudioContext {
-  state = "running";
+  state = clicked ? "running" : "suspended";
   destination = {};
+  waiting: (() => void)[] = [];
+  resume() {
+    const resumed = new Promise<void>(done => { this.waiting.push(done); });
+    if (clicked) {
+      this.state = "running";
+      for (const go of this.waiting.splice(0)) go();
+    }
+    return resumed;
+  }
   async decodeAudioData(data: ArrayBuffer) {
     const clip = new TextDecoder().decode(structuredClone(data, { transfer: [data] })); // takes the bytes, as a browser
     if (!clip.startsWith("/sounds/")) throw new DOMException("Unable to decode audio data", "EncodingError");
     return { clip };
   }
   createBufferSource() {
+    const context = this;
     return {
       buffer: null as { clip: string } | null, playbackRate: { value: 1 },
       connect: <T>(node: T) => node,
-      start() { played.push(this.buffer!.clip); },
+      start() {
+        const play = () => { played.push(this.buffer!.clip); };
+        if (context.state === "running") play();
+        else context.waiting.push(play);
+      },
     };
   }
   createGain() { return { gain: { value: 1 }, connect: <T>(node: T) => node }; }
@@ -55,7 +72,7 @@ function hold(url: string, answer: Answer = async () => new Response(bytes(url))
 }
 
 beforeEach(() => {
-  requests = []; played = []; unhandled = []; answers = {};
+  requests = []; played = []; unhandled = []; answers = {}; clicked = true;
   globalThis.fetch = (async (url: string) => {
     requests.push(url);
     return (answers[url]?.shift() ?? (async () => new Response(bytes(url))))();
@@ -193,6 +210,36 @@ test("a later move at a volume of 0 drops the sound that waits too", async () =>
   arrive();
   await first;
   assert.deepEqual(played, []);
+});
+
+// A Practice game that the page resumes on the bot's turn: the bot moves before the visitor's first click
+test("moves before the visitor's first click have no sound, then or later, and the click's own move has its sound", async () => {
+  clicked = false;
+  const { playMove } = await openPage();
+  const before = [playMove(VOLUME, "button")];
+  await settle(); // the clips are there
+  before.push(playMove(VOLUME, "button"));
+  await settle();
+  clicked = true;
+  await settle();
+  assert.deepEqual(played, []);
+  await playMove(VOLUME, "button", true);
+  await Promise.all(before);
+  assert.deepEqual(played, [REMOVAL]);
+  await playMove(VOLUME, "button");
+  assert.deepEqual(played, [REMOVAL, MOVE]);
+});
+
+test("the switch that goes off drops the sound that waits, and the next move after it has its sound", async () => {
+  const arrive = hold(MOVE);
+  const { playMove, dropWaiting } = await openPage();
+  const first = playMove(VOLUME, "button");
+  dropWaiting();
+  arrive();
+  await first;
+  assert.deepEqual(played, []);
+  await playMove(VOLUME, "button");
+  assert.deepEqual(played, [MOVE]);
 });
 
 test("a preload that fails: nothing stays unhandled, and the first move requests the clips again", async () => {

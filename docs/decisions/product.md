@@ -16069,3 +16069,20 @@ and the older game came back at the next load.
   before the delete goes with the game.
 - **A deleted game's variations** leave the memory also when the browser fails to remove its older ones (`dbDelete`'s
   "drop"). Else the tab would hold a record of a game that is gone.
+
+### Move sounds: no sound for a move before the visitor's first click (2026-12-24)
+
+abscls-63xft. The browser keeps a page's audio context suspended until the visitor's first click or key, and
+`playMove` started its sources on the suspended context. They all played together at the next sound after that click.
+
+- **Where it happened:** a Practice game that the page resumes on the bot's turn. The bot's turn has two moves on Hedge
+  School and Cyanotype, and one on Mistak. Every other sound follows a click or a key.
+- **Measured** in headless Chromium with its usual autoplay rule, on a resumed game of each site at 1 visit: 2, 2 and 1
+  sources started before any input, on a suspended context. A click on no control played nothing. The next step forward
+  played 3, 3 and 2 sounds, which ended in the same millisecond.
+- **Now `playMove` waits for the resume as it waits for the file,** before its check that no later call came. A resume
+  that the browser does not permit has a promise that waits. The next permitted one settles every promise, and it comes
+  with a later call, so only that call's sound plays. The sources of Chromium, Firefox and WebKit do so. Only Chromium
+  was run.
+- **The "Move sounds" switch, when it goes off, now drops a sound that waits** (`dropWaiting`), which the entry before
+  this one left as it was.
