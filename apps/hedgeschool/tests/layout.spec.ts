@@ -598,6 +598,26 @@ test("the reserve stays in its card on Mistak's review at 320 pixels", async ({ 
   expect([...heights], "the text's height, the same at each width").toHaveLength(1);
   await expectNoMistakSearch(page);
 });
+// The reserve's grey bar in the cards' skeleton (PlayerCardSkeleton.svelte), which takes the same rule by the card's
+// data-card-text. Without it, the bar ran as far past its card as the text above. The engine's manifest never comes, so
+// the skeleton stays. Run this case with HS_TEST_FONTS too.
+test("the reserve's grey bar stays in its card while Mistak's Analysis board loads, at 320 pixels", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await page.route("**/engine/manifest.json", () => {});
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(new URL("/analysis", MISTAK).href);
+  const row = page.locator('main[aria-busy="true"] [data-strip]').filter({ visible: true });
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await page.waitForFunction(() => document.fonts.status === "loaded");
+  await settle(page);
+  /** How far the bars of each card run past it, in pixels. */
+  const past = await row.locator("> div > div:has(span)").evaluateAll(cards => cards.map(card => {
+    const own = card.getBoundingClientRect(), bars = [...card.querySelectorAll("span")].map(e => e.getBoundingClientRect());
+    return Math.max(...bars.map(bar => Math.max(own.left - bar.left, bar.right - own.right)));
+  }));
+  expect(past.length, "the cards").toBe(2);
+  expect(Math.max(...past), "a bar past its card").toBeLessThanOrEqual(0);
+});
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
