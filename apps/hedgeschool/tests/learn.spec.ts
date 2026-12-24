@@ -514,6 +514,7 @@ test("by edge, the label of an edge does not count a kept turn that the page lea
   await expect(first).toHaveCount(0);
   await expect(whole).toHaveCount(0);
   await move(at).click(); // not toMove: the arrow keys stop at the first mistake
+  await page.mouse.move(2, 2); // off the list: a move under the pointer shows its preview, and the board takes no click
   await cardIs(page, "elsewhere");
   for (const point of OTHER_ORDER[0].split("-")) await board(page).locator(`circle.hit[aria-label='${point}']`).click();
   await page.mouse.move(2, 2);
