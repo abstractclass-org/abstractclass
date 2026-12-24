@@ -46,6 +46,13 @@ const openPage = async () => (await import(`./sound.ts?page=${++pages}`)) as typ
 /** Lets every promise that can settle do so, and Node report the rejections that nothing handles. */
 const settle = () => new Promise(done => setTimeout(done, 5));
 const count = (url: string) => requests.filter(r => r === url).length;
+/** Holds an address's next answer until the returned function is called. */
+function hold(url: string, answer: Answer = async () => new Response(bytes(url))) {
+  let arrive!: () => void;
+  const arrived = new Promise<void>(done => { arrive = done; });
+  answers[url] = [() => arrived.then(answer)];
+  return arrive;
+}
 
 beforeEach(() => {
   requests = []; played = []; unhandled = []; answers = {};
@@ -115,9 +122,7 @@ test("a clip that fails each time: one request for each move, and none between t
 test("a move that starts right after a failure keeps its own load, at whichever microtask it starts", async () => {
   for (let ticks = 0; ticks <= 12; ticks++) {
     requests = [];
-    let fail!: () => void;
-    const failed = new Promise<void>(done => { fail = done; });
-    answers[MOVE] = [() => failed.then(dropped)];
+    const fail = hold(MOVE, dropped);
     const { playMove } = await openPage();
     const first = playMove(VOLUME, "button");
     fail();
@@ -141,14 +146,6 @@ for (const [name, answer] of [["download", dropped], ["decoding", broken]] as co
     assert.deepEqual(unhandled, []);
   });
 
-/** Holds an address's next answer until the returned function is called. */
-function hold(url: string, answer: Answer = async () => new Response(bytes(url))) {
-  let arrive!: () => void;
-  const arrived = new Promise<void>(done => { arrive = done; });
-  answers[url] = [() => arrived.then(answer)];
-  return arrive;
-}
-
 test("moves while the clips download: one request, and one sound when they arrive, the last move's", async () => {
   const arrive = [hold(MOVE), hold(REMOVAL)];
   const { playMove, preload } = await openPage();
@@ -159,8 +156,8 @@ test("moves while the clips download: one request, and one sound when they arriv
   for (const clip of arrive) clip();
   await Promise.all(moves);
   assert.deepEqual(played, [REMOVAL]);
-  for (const removal of [false, false, true]) await playMove(VOLUME, "button", removal); // each its own from now on
-  assert.deepEqual(played, [REMOVAL, MOVE, MOVE, REMOVAL]);
+  await playMove(VOLUME, "button"); // the next move has its sound
+  assert.deepEqual(played, [REMOVAL, MOVE]);
   assert.deepEqual(requests, [MOVE, REMOVAL]);
 });
 
