@@ -56,7 +56,8 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
-  import { skeletonView, takView } from "#lib/review/takView.ts";
+  import { skeletonOpens } from "#lib/review/reserve.ts";
+  import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
   import { answeredStartProblem, checkRecord, checkStart, recordChecked, rulesBy }
     from "#lib/review/recordCheck.ts";
@@ -86,9 +87,9 @@
   let error = $state("");
   let notice = $state(""); // a line brought, or a kept board (keptBoardProblem), that could not open
   let start = $state<string[] | null>(null); // where the view opens
-  /** The position that the skeleton's cards stand for: the new board's, or the kept board's place (keptBoard). A board
-   *  brought after the `#` opens at the start of its lines as a rule, so it has the new board's too. */
-  let opens = $state.raw<{ start?: string; moves: string[] }>({ start: NEW_BOARD.start, moves: [] });
+  /** What the skeleton's cards hold: the new board's, then the kept board's at its place (keptBoard), or those of a board
+   *  brought after the `#` (broughtOpens). */
+  let opens = $state.raw(skeletonOpens(NEW_BOARD.start));
   let current = $state<string[]>([]); // the position on screen
   const engine = $state(loadEngine());
   $effect(() => saveEngine($state.snapshot(engine)));
@@ -166,11 +167,22 @@
     if (!problem) {
       const at = readLocal(BOARD_AT_KEY) ?? "";
       if (kept && !holdsGame(location.hash))
-        opens = { start: kept.start, moves: kept.nodes.some(([key]) => key === at) ? at.split(" ") : [] };
+        opens = skeletonOpens(kept.start, kept.nodes.some(([key]) => key === at) ? at.split(" ") : [], kept.komi);
       return kept;
     }
     keptGone = problem;
     return null;
+  }
+  /** The skeleton's cards for a board brought after the `#`, which chooseBoard reads once the engine's files come. A
+   *  link's board has no main line yet (readBoardLink), so its cards are its start's. A board that does not read has
+   *  the new board's cards. */
+  function broughtOpens(p: URLSearchParams) {
+    const text = p.get("record"), position = p.get("position"), at = p.get("at");
+    try {
+      const board = text !== null ? boardOfRecord(takeRecord(text))
+        : position !== null ? boardOfLine([], givenStart(position)) : readBoardLink(p.get("packed") ?? "", at).board;
+      opens = skeletonOpens(board.start, board.main.slice(0, linkAt(at)), board.komi);
+    } catch { /* chooseBoard says why */ }
   }
   /** The board kept here (`kept`, from keptBoard), at its kept place, and a board brought after the `#`, which leaves
    *  the address: a record's line, a start alone (`position`), or a link's or a file's lines, once they are read. The engine checks it before it
@@ -228,6 +240,7 @@
   const networkChoice = new NetworkChoice();
 
   onMount(async () => {
+    if (holdsGame(location.hash)) broughtOpens(new URLSearchParams(location.hash.slice(1)));
     try {
       const [, kept] = await Promise.all([session.load(), keptBoard()]);
       // The engine starts with the network of the board that opens unless the board kept here stays: an analysis
@@ -434,8 +447,7 @@
     {/snippet}
   </ReviewView>
 {:else}
-  {@const gauge = loadDisplay().win === "gauge"}
-  {@render reviewSkeleton(skeletonView(gauge, opens.start, opens.moves), false, gauge, PLAYERS, true)}
+  {@render reviewSkeleton({ ...takView, opens }, false, loadDisplay().win === "gauge", PLAYERS, true)}
 {/if}
 
 <ReplaceAnalysis {question} />

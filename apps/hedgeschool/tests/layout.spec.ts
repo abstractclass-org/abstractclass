@@ -601,15 +601,17 @@ test("the reserve stays in its card on Mistak's review at 320 pixels", async ({ 
   await expectNoMistakSearch(page);
 });
 // The reserve's grey bar in the cards' skeleton (PlayerCardSkeleton.svelte), which takes the same rule by the card's
-// data-card-text. Without it, the bar ran as far past its card as the text above. The engine's manifest never comes, so
-// the skeleton stays. Run this case with HS_TEST_FONTS too.
+// data-card-text. Without it, the bar ran as far past its card as the text above. The board after the `#` starts with
+// both capstones placed: "0 capstones" is the widest line, and "1 capstone" fits in Segoe UI without the rule. The
+// engine's manifest never comes, so the skeleton stays. Run this case with HS_TEST_FONTS too.
 test("the reserve's grey bar stays in its card while Mistak's Analysis board loads, at 320 pixels", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await page.route("**/engine/manifest.json", () => {});
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(new URL("/analysis", MISTAK).href);
+  await page.goto(new URL(`/analysis#${new URLSearchParams({ position: "1C,x4/x5/x5/x5/x4,2C 1 5" })}`, MISTAK).href);
   const row = page.locator('main[aria-busy="true"] [data-strip]').filter({ visible: true });
   await expect(row).toBeVisible({ timeout: 60_000 });
+  await expect(row.locator("[data-card-text]")).toHaveText([/0\scapstones$/, /0\scapstones$/]);
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await settle(page);
   /** How far the bars of each card run past it, in pixels. The dot between two numbers has no box here (NUMBER_DOT). */
@@ -622,17 +624,20 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
   expect(Math.max(...past), "a bar past its card").toBeLessThanOrEqual(0);
 });
 // With the gauge, the reserve breaks after its comma in some widths where "0 capstones" does not fit and "1 capstone" does:
-// at 390 pixels in Segoe UI. The skeleton holds the reserve of the position that opens (Mistak's reserve.ts), so the row
-// has the height of the cards that follow, and the board keeps its place: on the new Analysis board, whose players have
-// their capstones, on a kept board whose players placed them, and in a game in progress after White placed one, where the
-// two cards share the row's room. Run this case with HS_TEST_FONTS too.
+// at 390 pixels in Segoe UI. The komi on Black's card moves the breaks: at 490. The skeleton holds what the cards of the
+// position that opens hold (Mistak's reserve.ts), so the row has the height of the cards that follow, and the board keeps
+// its place: on the new Analysis board, whose players have their capstones, on a kept board whose players placed them, on
+// the board of a record with a komi, and in a game in progress with a komi after White placed a capstone, where the two
+// cards share the row's room. Run this case with HS_TEST_FONTS too.
+const KOMI_RECORD = '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. c3 c2 *';
 for (const [name, path, moves] of [
   ["the new Analysis board", "/analysis", []],
   ["a kept Analysis board after both capstones", "/analysis", ["a1", "e5", "c3", "c2", "Cb3", "Cd2"]],
-  ["Practice after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"]],
+  ["the Analysis board of a record with a komi", `/analysis#${new URLSearchParams({ record: KOMI_RECORD })}`, []],
+  ["Practice with a komi, after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"]],
 ] as const) test(`the board keeps its place when Mistak's cards come: ${name}, with the gauge`, async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
-  if (path === "/practice") await keepPractice(page, { moves: [...moves] });
+  if (path === "/practice") await keepPractice(page, { moves: [...moves], komi: 2 });
   else await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
   await keepBefore(page, MISTAK_DISPLAY_KEY, { win: "gauge" });
   await keepBefore(page, MISTAK_PRACTICE_DISPLAY_KEY, { bar: true, area: false, form: "gauge" });

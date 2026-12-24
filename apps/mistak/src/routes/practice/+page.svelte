@@ -58,7 +58,7 @@
   import { cardKomi } from "#lib/review/komiCard.ts";
   import { answeredStartProblem, recordChecked, rulesBy } from "#lib/review/recordCheck.ts";
   import { fmtMargin, numberOf } from "#lib/review/tak.ts";
-  import { skeletonReserves } from "#lib/review/reserve.ts";
+  import { skeletonOpens } from "#lib/review/reserve.ts";
   import { takView } from "#lib/review/takView.ts";
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
@@ -207,7 +207,7 @@
       {:else}
         {@const k = g?.kept ?? page.starting ?? keptGame.load()}<!-- the kept game, before the page starts it -->
         <PlayersSkeleton {gauge} names={k ? [nameOf(k, 0), nameOf(k, 1)] : undefined} word={takView.score!.word}
-                         second={skeletonReserves(k?.start, k?.moves)} bar={score.bar} />
+                         opens={skeletonOpens(k?.start, k?.moves, k?.komi)} bar={score.bar} />
       {/if}
     {/snippet}
     {#snippet beside()}

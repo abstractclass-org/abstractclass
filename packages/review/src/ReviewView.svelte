@@ -16,8 +16,8 @@
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
   import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
   import type { BranchNode, MapState, ThreatCost, ThreatState, WallState } from "@abstractclass/analysis/analysis.svelte.ts";
-  import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardText, type PlayerNames,
-           type ViewTypes } from "./game.ts";
+  import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardKomi, type CardText,
+           type PlayerNames, type ViewTypes } from "./game.ts";
   import { resultAt, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
   import { trainedKomiNotice } from "@abstractclass/analysis/trainedKomi.ts";
 
@@ -131,6 +131,9 @@
   export interface SkeletonParts {
     EmptyBoard: Component;
     second?: { word: string; card?: { widest: CardText } };
+    /** What the two cards hold as the game opens, where the page knows it before the engine comes: each card's text in
+     *  place of the widest, and the komi on the second player's card (Mistak's reserve.ts). */
+    opens?: { cards: readonly [CardText, CardText]; komi: CardKomi | null };
     score?: { word: string };
     players?: PlayerNames;
     box?: { form: "fill"; oneColumn: string };
@@ -3268,9 +3271,9 @@
     <section class="board-col">
       <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip>
         <div class={stripRow(gauge)}>
-          <PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.second?.card?.widest ?? parts.second?.word} />
+          <PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />
           {#if gauge}<div></div>{:else}<div class="h-[1.15rem] {BONE}"></div>{/if}
-          <PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.second?.card?.widest ?? parts.second?.word} />
+          <PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />
         </div>
       </div>
       <div class="flex">

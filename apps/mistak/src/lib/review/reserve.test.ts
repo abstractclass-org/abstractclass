@@ -1,7 +1,8 @@
 // The skeleton's reserve (reserve.ts), counted from the start and the moves. The games are made up.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reserveText, skeletonReserve, skeletonReserves, WIDEST_RESERVE } from "./reserve.ts";
+import { cardKomi } from "./komiCard.ts";
+import { reserveText, skeletonOpens, skeletonReserves, WIDEST_RESERVE } from "./reserve.ts";
 
 const E5 = "x5/x5/x5/x5/x5 1 1", E6 = "x6/x6/x6/x6/x6/x6 1 1";
 const words = (text: readonly (string | number)[]) => text.join("").replaceAll("\u00a0", " ");
@@ -32,9 +33,14 @@ test("a start that does not read, or of another size, gives the widest text of a
   assert.deepEqual(skeletonReserves("no position", ["a1"]), [WIDEST_RESERVE, WIDEST_RESERVE]);
 });
 
-test("one text for both cards: the wider with the bar, the narrower with the gauge", () => {
-  for (const moves of [["a1", "e5", "Cc3"], ["a1", "e5", "c3", "Cc2"]]) {
-    assert.match(words(skeletonReserve(false, E5, moves)), /0 capstones$/);
-    assert.match(words(skeletonReserve(true, E5, moves)), /1 capstone$/);
-  }
+test("a damaged kept game, with a start or moves that are no text, still gives the cards a text", () => {
+  assert.deepEqual(skeletonReserves(5 as unknown as string), [WIDEST_RESERVE, WIDEST_RESERVE]);
+  assert.deepEqual(said(E5, ...[null, 7, "a1"] as string[]), ["20 stones, 1 capstone", "21 stones, 1 capstone"]);
+});
+
+test("the skeleton's cards hold each player's own reserve, and Black's the komi as the card shows it", () => {
+  const { cards, komi } = skeletonOpens(E5, ["a1", "e5", "Cc3"], 2.5);
+  assert.deepEqual(cards.map(words), ["20 stones, 0 capstones", "20 stones, 1 capstone"]);
+  assert.deepEqual(komi, cardKomi(2.5));
+  assert.equal(skeletonOpens(E5).komi, null);
 });

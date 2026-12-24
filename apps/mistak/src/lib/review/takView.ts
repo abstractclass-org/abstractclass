@@ -7,7 +7,6 @@
 // book.
 import type { ImageBoard, ViewGame } from "@abstractclass/review/game.ts";
 import type { ComponentProps } from "svelte";
-import type { SkeletonParts } from "@abstractclass/review/ReviewView.svelte";
 import { imageParts, joinedSvg } from "@abstractclass/review/boardImage.ts";
 import { BRUSH_KEYS } from "@abstractclass/review/notes.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
@@ -21,7 +20,7 @@ import EmptyBoard from "./EmptyBoard.svelte";
 import { GAME_FACTS } from "./gameFacts.ts";
 import { cardKomi } from "./komiCard.ts";
 import MoveShape from "./MoveShape.svelte";
-import { reserveText, skeletonReserve, WIDEST_RESERVE } from "./reserve.ts";
+import { reserveText, WIDEST_RESERVE } from "./reserve.ts";
 import ReviewBoard from "./ReviewBoard.svelte";
 import { endingText, fmtMargin, lineMovers, shortNote, tak, turnShortNote, type Tak } from "./tak.ts";
 import { FILE_WORDS, imageCaption } from "./takImage.ts";
@@ -148,8 +147,3 @@ export const takView: ViewGame<Tak> = {
     site: SITE_NAME,
   }),
 };
-
-/** The view's parts for the skeleton of a game that opens after `moves` from `start` (TPS), with the gauge or the bar:
- *  its cards hold the reserve of that position (reserve.ts). */
-export const skeletonView = (gauge: boolean, start: string | null | undefined, moves: readonly string[] = []): SkeletonParts =>
-  ({ ...takView, second: { word: takView.second!.word, card: { widest: skeletonReserve(gauge, start, moves) } } });

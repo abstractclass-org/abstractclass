@@ -8,14 +8,16 @@
   // (PlayerCard), with bars as high as its text where the text is not known yet, so that the row has the card's height.
   // `second`: the word of the game's second number (Enclosure's "area"), when the card shows one, or its widest text
   // where the card shows a text (Tak's reserve, CardText). The bar of a text has the card's data-card-text: a site's
-  // rule for the card's text (Mistak's app.css) then holds for the bar too. `word`: the score's word ("points").
+  // rule for the card's text (Mistak's app.css) then holds for the bar too. `word`: the score's word ("points"), and
+  // `komi`: the game's komi after it, where the card shows one.
   import Swatch from "@abstractclass/site/Swatch.svelte";
   import { NUMBER_DOT, playerBox, playerName, playerNumbers, TEXT_BREAKS } from "./PlayerCard.svelte";
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import type { CardText } from "./game.ts";
+  import type { CardKomi, CardText } from "./game.ts";
 
-  let { player: p, name, tag = null, word = "points", second }:
-    { player: Player; name?: string; tag?: string | null; word?: string; second?: string | CardText } = $props();
+  let { player: p, name, tag = null, word = "points", second, komi = null }:
+    { player: Player; name?: string; tag?: string | null; word?: string; second?: string | CardText; komi?: CardKomi | null } =
+    $props();
 </script>
 
 <div class={playerBox(p)}>
@@ -26,7 +28,7 @@
     {#if tag}<span class="text-xs text-muted">{tag}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {word}</span></span>
+    <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {word}{#if komi}{" "}{komi.text}{/if}</span></span>
     {#if second}
       <span class={[NUMBER_DOT, "invisible"]} aria-hidden="true">·</span>
       {#if typeof second === "string"}
