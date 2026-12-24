@@ -594,10 +594,11 @@ engine takes it, and no tag at komi 0.
    `HEDGESCHOOL_STORE_PRACTICE_GAMES`. So Cyanotype's consent banner and its sending start only after its databases are
    bound (docs/hosting.md, "Cyanotype's practice games").
 6. **A game whose start the engine cannot read** is not set aside: it goes neither into Your games nor to the site.
-   `saveUnfinished` answers null for it, where Hedge School's lets the engine's error through. The page then does the
-   same on both sites (design 24, item 9). The game stays in progress, and the card says "The page has an error. Start a
-   new game." The next game then replaces it. The game could not go on anyway: the page refuses such a start when it
-   prepares the game.
+   `saveUnfinished` answers null for a start that the site's code cannot turn into the engine's position. An error of
+   the engine goes through, as on Hedge School. The page then does the same on both sites (design 24, item 9). The game
+   stays in progress, and the card says "The page has an error. Start a new game." The next game then replaces it. The
+   game could not go on anyway: the page refuses such a start when it prepares the game. An engine that fails sends one
+   error report. A refusal sends none, as the fault is in the game kept.
 
 **The layout** (chosen 2026-10-30, after screenshots of three layouts at design 06's sizes):
 

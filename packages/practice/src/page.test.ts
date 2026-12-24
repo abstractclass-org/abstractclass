@@ -27,7 +27,7 @@ const game = (moves: string[], more: Partial<KeptPractice> = {}): KeptPractice =
 
 /** A page at its settings card, its rules loaded, in a browser that keeps `kept`. `aside` is the site's setAside. */
 function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promise<string | null> = async () => "id") {
-  const seen = { kept, aside: [] as string[][], ids: [] as unknown[], errors: [] as unknown[] };
+  const seen = { kept, aside: [] as string[][], errors: [] as unknown[] };
   let page!: InstanceType<typeof PracticePage<KeptPractice, never>>;
   t.after(effect_root(() => {
     push({}, true);
@@ -36,7 +36,7 @@ function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promis
       kept: { load: () => seen.kept, keep: k => { seen.kept = k; } },
       networkName: id => id, engine: () => { throw new Error("no engine here"); }, create: () => { throw new Error("no game here"); },
       track: () => {}, trackOnce: () => {}, engineError: e => { seen.errors.push(e); },
-      setAside: k => { seen.aside.push(k.moves); seen.ids.push(k.id); return aside(); },
+      setAside: k => { seen.aside.push(k.moves); return aside(); },
     });
     pop();
   }));
@@ -124,12 +124,6 @@ test("the last game, whose end this tab saves, is not set aside, unless another 
     await page.newGame("blue");
     assert.deepEqual(seen.aside, aside);
   }
-});
-
-test("a game set aside goes without its id: another tab can play it on, and its end goes to the site under the id", async t => {
-  const { page, seen } = cardOver(t, game(["a"], { id: "the other tab's" }));
-  await page.newGame("blue");
-  assert.deepEqual(seen.ids, [undefined]);
 });
 
 test("the answer to play from a start brought sets the game in progress aside once, before the side is chosen", async t => {

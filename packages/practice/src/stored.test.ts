@@ -40,6 +40,14 @@ test("a game that gives no side words: blue and red, as written and as checked",
   }
 });
 
+test("a game set aside gets a new id: another tab can play it on, and its end goes to the site under its own", () => {
+  const { storedGame } = practiceSender(site), k = kept();
+  const aside = storedGame(k, "north east", "*", "set_aside", null), ended = storedGame(k, "north east", "*", "aborted", null);
+  assert.notEqual(aside?.id, k.id);
+  assert.equal(storedProblem(aside, WORDS), null); // the new id is one that the site takes
+  assert.equal(ended?.id, k.id);
+});
+
 test("a game's own check of the komi, with the record that names its size", () => {
   const { storedGame } = practiceSender({ ...site, rules: SIZED });
   const at = (komi: number, size: number) => storedGame(kept({ komi }), `[Size "${size}"] north east`, "1-0", "won", null);

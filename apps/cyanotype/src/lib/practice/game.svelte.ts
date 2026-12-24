@@ -173,19 +173,20 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
 
 /** Keeps a game in the player's games from its moves alone, unfinished: a start brought to the page replaces it before
  *  its bot has started (Hedge School's saveUnfinished). Nothing for a game with no moves. The game set aside goes to
- *  the site as set aside (Hedge School's design 25). A kept start that the engine cannot read keeps nothing: the game
- *  is dropped, as it was before the player's games. A game that the browser does not keep throws why (NotKept), which
- *  the page says. */
+ *  the site as set aside (Hedge School's design 25). It answers null for a kept start that the site cannot read
+ *  (enginePosition). An error of the engine goes through: its refusal of the start or the moves, or its failure, which
+ *  the page reports. In each case the page says so, and the game stays in progress (PracticePage's setAside). A game
+ *  that the browser does not keep throws why (NotKept), which the page says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
-  let played: PlayedMove[];
+  let setUp: string | null;
   try {
-    const setUp = kept.start ? enginePosition(kept.start) : null;
-    const described = (await rulesWorker.describeGame<GamePosition>(positionQuery(setUp, kept.moves))).reply.positions;
-    played = kept.moves.map((m, i) => playedOf(m, described[i], described[i + 1]));
+    setUp = kept.start ? enginePosition(kept.start) : null;
   } catch {
-    return null;
+    return null; // the fault is in the game kept, which sends no report
   }
+  const described = (await rulesWorker.describeGame<GamePosition>(positionQuery(setUp, kept.moves))).reply.positions;
+  const played = kept.moves.map((m, i) => playedOf(m, described[i], described[i + 1]));
   const texts = played.map(m => m.text), movers = played.map(m => m.player);
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, texts, movers, "*"), "*", "set_aside", browserNumber()));
   const text = practiceRecord(kept, texts, movers, "*");

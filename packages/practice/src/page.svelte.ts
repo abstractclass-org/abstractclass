@@ -282,8 +282,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
    *  - It could not be set aside (the engine cannot read it, or the page failed): it stays in progress, and the card
    *    gives the line of a game that the page could not make (tellUnmade). The next game then replaces it.
-   *  The game set aside has no id, and the site stores it under a new one: the other tab can play the same game to its
-   *  end, and the site keeps only the first game sent with an id (Hedge School's design 25). */
+   *  The site stores the game set aside under a new id (send.ts, storedGame). */
   private async setAside(): Promise<boolean> {
     const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside, ended = this.endSent?.kept;
     if (!kept?.moves.length || !aside) return true;
@@ -295,7 +294,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.notKept = null;
     this.tabOnly = null;
     try {
-      const id = await keptOrTold(() => aside({ ...kept, id: undefined }, rules), this.tellNotKept);
+      const id = await keptOrTold(() => aside(kept, rules), this.tellNotKept);
       if (this.left) return false;
       if (!id) return this.tellUnmade(kept); // nothing holds it: the site cannot read it, or this tab cannot copy it
       this.tellKept(id);
