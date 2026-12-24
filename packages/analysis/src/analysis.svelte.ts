@@ -1875,9 +1875,10 @@ export class GameAnalysis<G extends GameTypes> {
         else this.wallless = new Set(this.wallless).add(key); // a position after a move not in the tree can end the game
       })
       .finally(() => {
+        if (era !== this.era) return; // another network: the state is a new search's, or none
         set(null);
         // Asked for again when its task gave up without a try (the engine off), while the page still wants it
-        if (!tried && era === this.era && this.wallsAsked && pathKey(this.wallsAsked) === key)
+        if (!tried && this.wallsAsked && pathKey(this.wallsAsked) === key)
           queueMicrotask(() => this.askWalls(this.wallsAsked));
       });
   }
@@ -1990,11 +1991,11 @@ export class GameAnalysis<G extends GameTypes> {
     })()
       // A position after a candidate can end the game, and the engine searches no ended position: it has no map
       .catch(e => {
-        if (notRun(e)) return;
+        if (notRun(e) || era !== this.era) return;
         tried = true;
         if (!inTree) this.mapless = new Set(this.mapless).add(key);
         // An engine error: the panel shows it until the position has a map (keepMap, or a search's result with one)
-        else if (era === this.era) this.markFailed(`map ${key}`, errorText(e));
+        else this.markFailed(`map ${key}`, errorText(e));
       })
       .finally(() => {
         if (holds()) {

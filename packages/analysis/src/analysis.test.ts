@@ -1995,6 +1995,44 @@ test("the weak walls: a task that fails before its work runs (no CPU worker left
   assert.equal(game.engineError, failure.message);
 });
 
+test("the weak walls: another network that does not load, and the old search's end leaves the new one's state", async () => {
+  const { game, searches } = await noMaps(2, "g-walls9");
+  void game.sweep();
+  await turns();
+  game.askWalls(["a"]);
+  await turns();
+  const walls = () => searches.filter(s => s.query.includeWeakWalls);
+  await networkFails(game); // the walls are asked for again (askAgain), while the old search still runs
+  assert.equal(walls().length, 2);
+  walls()[0].end(1, false, { weakWalls: WALLS });
+  await turns();
+  assert.equal(game.wallState(["a"]), "searching");
+  game.askWalls(["a"]); // the page asks again: the new search still runs
+  await turns();
+  assert.equal(walls().length, 2);
+  walls()[1].end(1, false, { weakWalls: WALLS });
+  await turns();
+  assert.equal(game.wallState(["a"]), "ready");
+});
+
+test("a line's map: another network that does not load, and the old search's failure leaves the new one's state", async () => {
+  const { game, searches } = await noMaps(2, "g-lineMap");
+  void game.sweep();
+  await turns();
+  const line = ["a", "q"]; // a position outside the tree, as after a candidate
+  game.askOwnership([line]);
+  await turns();
+  const maps = () => searches.filter(s => s.moves.join(" ") === "a q");
+  await networkFails(game); // the map is asked for again (askAgain), while the old search still runs
+  assert.equal(maps().length, 2);
+  maps()[0].fail(new Error("the engine failed"));
+  await turns();
+  assert.deepEqual([game.mapState(line), game.hasNoMap(line)], ["searching", false]);
+  maps()[1].end(maps()[1].query.maxVisits!, false, { ownership: [0.5] });
+  await turns();
+  assert.equal(game.mapState(line), "ready");
+});
+
 test("the panel's engine error goes with the variation deleted: no search of its positions runs again", async () => {
   const { game, searches } = await greatBranch();
   await game.addLine(["a", "x"], false);
