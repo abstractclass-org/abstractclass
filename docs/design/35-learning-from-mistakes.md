@@ -720,8 +720,8 @@ No engine search ran for this design. The counts come from the stored results an
 - **A page of its own:** the board, the tree, the engine and the move list would be there twice.
 - **No Great's confirmation while a moment is open:** the one that runs as the moment opens needs a stop all the same.
   The other workers then stay idle while the player thinks, and the review's last step waits for the end of the mode.
-- **A Great's confirmation that gives way at any time:** simpler, but in a normal review with one worker, a player who
-  steps through the game stops it again and again.
+- **A Great's confirmation that gives way at any time:** this is simpler. But in a normal review with one worker, a
+  player who steps through the game stops it again and again.
 
 ## Questions under review
 

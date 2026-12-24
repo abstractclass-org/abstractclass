@@ -2269,11 +2269,11 @@ export class GameAnalysis<G extends GameTypes> {
       // The time limit counts from the search's start in the worker, not from its wait in the queue. The worker keeps
       // it, and ends the search at the end of the slice in which it passes (channel.ts, searchInSlices): a timer of the
       // page would run late in a hidden tab (decisions/product.md, "A review in a hidden tab").
-      let shows = givesWay && early ? early : 0; // the least visits of the next result to show
+      let nextShown = givesWay && early ? early : 0; // the least visits of the next result to show
       const run = engine.analyse(this.searchQuery(path, visits, slice),
                                  (r, ms) => {
-                                   if (era !== this.era || r.rootInfo.visits < shows) return;
-                                   if (shows) shows = r.rootInfo.visits + early!;
+                                   if (era !== this.era || r.rootInfo.visits < nextShown) return;
+                                   if (nextShown) nextShown = r.rootInfo.visits + early!;
                                    this.markFailed(at, null); // a result: another search's failure holds no more
                                    this.toBatch(at, r.rootInfo.visits, () => {
                                      const a = toAnalysis(this.game, r);
@@ -2285,9 +2285,9 @@ export class GameAnalysis<G extends GameTypes> {
                                  sliced && seconds !== null ? seconds * 1000 : undefined);
       if (sliced || (givesWay && this.moment)) onStop(run.stop); // the pool may stop it to give way, and runs it again later
       else if (givesWay) {
-        const letStop = () => onStop(run.stop), ended = () => { this.greatStops.delete(letStop); };
+        const letStop = () => onStop(run.stop), forget = () => { this.greatStops.delete(letStop); };
         this.greatStops.add(letStop);
-        run.done.then(ended, ended);
+        run.done.then(forget, forget);
       }
       onrun?.(run.stop);
       const shown = run.done.then(async t => {

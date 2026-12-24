@@ -8,7 +8,7 @@ import "./testing/svelteModules.ts";
 import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { STORES, dbGet, dbPut } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { LABEL_VISITS, analysisKey, cachePut, keyMoves } from "./cache.ts";
+import { LABEL_VISITS, MAP_VISITS, analysisKey, cachePut, keyMoves } from "./cache.ts";
 import type { Game } from "./game.ts";
 import type { KeptBranches, KeptNode } from "./kept.ts";
 import { learnAfter, learnStart, momentOpen, momentsOf, type LearnEvent } from "./learn.ts";
@@ -281,6 +281,40 @@ for (const runs of ["before the moment opens", "while the moment is open"])
     mock.timers.tick(BATCH_MS);
     assert.deepEqual(t.game.greatChecks, { total: 1, done: 1 });
   });
+
+test("a map that the page asks for while a moment is open stops a Great's confirmation, which runs again after it", async () => {
+  const t = await opened({ engines: 1, great: true });
+  t.game.confirmGreats();
+  await turns();
+  t.game.askOwnership([["a"]]);
+  await turns();
+  assert.equal(t.searches[0].stopped, true);
+  await ends(t.searches[0], 96, 0.6, 11);
+  assert.deepEqual(t.searches[1].moves, ["a"]);
+  t.searches[1].end(MAP_VISITS, false, { ownership: [0.1] });
+  await turns();
+  assert.deepEqual([t.game.mapState(["a"]), t.searches.length, t.searches[2].moves], ["ready", 3, ["a", "b", "c", "z"]]);
+});
+
+test("a Great's confirmation that still runs as the moment ends stops once more at most, for the position on screen", async () => {
+  const t = await opened({ engines: 1, great: true });
+  t.game.confirmGreats();
+  await turns();
+  t.game.openMoment(null);
+  t.game.focus(["a"]);
+  await turns();
+  assert.equal(t.searches[0].stopped, true);
+  await ends(t.searches[0], 96, 0.6, 11);
+  assert.deepEqual(t.searches[1].moves, ["a"]);
+  t.game.focus(["a", "b"]); // the player steps on: the position's search ends, and the next one takes the engine first
+  await ends(t.searches[1], 32, 0.5, 4);
+  assert.deepEqual(t.searches[2].moves, ["a", "b"]);
+  await ends(t.searches[2], t.game.focusVisits, 0.5, 60);
+  assert.deepEqual(t.searches[3].moves, ["a", "b", "c", "z"]);
+  t.game.focus(["a"]);
+  await turns();
+  assert.equal(t.searches[3].stopped, false); // no moment is open: nothing stops it now
+});
 
 test("the engine off while a moment is open stops a Great's confirmation, and the engine on asks for it again", async () => {
   const t = await opened({ engines: 1, great: true });
