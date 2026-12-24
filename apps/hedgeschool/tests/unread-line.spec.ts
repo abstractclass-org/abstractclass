@@ -37,12 +37,18 @@ const failReads = (page: Page) => page.addInitScript(([store, key]) => {
 }, [STORES.branches, READS] as const);
 const letReads = (page: Page) => page.evaluate(key => sessionStorage.setItem(key, "yes"), READS);
 
-/** The line's room: its height, and how far under its top the page goes on after it. */
+/** The line's room: its height, and how far under its top the page goes on after it. A toast's status (Toast.svelte)
+ *  is no part of what follows: it is fixed to the window, and has no size with no text. */
 const room = (page: Page) => page.locator("[data-unread-line]").evaluate(line => {
+  const after = (el: Element) => {
+    let next = el.nextElementSibling;
+    while (next?.matches('.fixed[role="status"]')) next = next.nextElementSibling;
+    return next;
+  };
   let over: Element = line;
-  while (!over.nextElementSibling) over = over.parentElement!;
+  while (!after(over)) over = over.parentElement!;
   const at = line.getBoundingClientRect();
-  return { height: at.height, next: over.nextElementSibling.getBoundingClientRect().top - at.top };
+  return { height: at.height, next: after(over)!.getBoundingClientRect().top - at.top };
 });
 
 /** The page is open without its kept lines `kept`, which the browser under `id` still has. Two of the player's moves
