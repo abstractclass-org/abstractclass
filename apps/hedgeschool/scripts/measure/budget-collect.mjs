@@ -19,7 +19,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine, readManifest } from "@abstractclass/engine/node-engine.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { edgeName } = await import(new URL("../../src/lib/engine/notation.ts", import.meta.url).href);
@@ -48,7 +48,7 @@ if (isMainThread) {
     for (const line of readFileSync(outPath, "utf8").split("\n")) if (line.trim()) { const r = JSON.parse(line); done.add(`${r.game}:${r.index}`); }
   const tasks = games.flatMap(g => g.moves.map((_, i) => ({ game: g.id, index: i, moves: g.moves.slice(0, i), played: g.moves[i] })))
     .filter(t => !done.has(`${t.game}:${t.index}`));
-  const manifest = JSON.parse(readFileSync(join(root, "static", "engine", "manifest.json"), "utf8"));
+  const manifest = readManifest(root);
   const networks = manifest.artifacts.filter(a => a.kind === "model").map(a => a.id);
   const network = arg("network", networks.find(id => id.startsWith("b10c128")));
   if (!networks.includes(network)) {

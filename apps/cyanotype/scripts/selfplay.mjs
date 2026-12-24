@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf } from "@abstractclass/engine/client.ts";
-import { hasEngine, nodeEngine, nodePracticeBot } from "@abstractclass/engine/node-engine.mjs";
+import { hasEngine, nodeEngine, nodePracticeBot, readManifest } from "@abstractclass/engine/node-engine.mjs";
 import { gtpAnswer, gtpColor, settingsCommands } from "@abstractclass/practice/practice.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { writeRecord } from "@abstractclass/record/record.ts";
@@ -34,7 +34,7 @@ const OPENING = option("opening", "").split(" ").filter(Boolean), MOVES = Number
 const HALFLIFE = 19; // the practice's (src/lib/practice/stampduty.ts)
 
 if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
-const manifest = JSON.parse(readFileSync(join(app, "static", "engine", "manifest.json"), "utf8"));
+const manifest = readManifest(app);
 const network = fileOf(manifest, "model");
 if (!network) throw new Error("static/engine/manifest.json has no model");
 const { bot } = await nodePracticeBot(app, manifest, { model: network });
