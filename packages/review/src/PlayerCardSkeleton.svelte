@@ -29,8 +29,12 @@
     <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {word}</span></span>
     {#if second}
       <span class={[NUMBER_DOT, "invisible"]} aria-hidden="true">·</span>
-      <span class={[BONE, typeof second !== "string" && TEXT_BREAKS]} data-card-text={typeof second !== "string" ? "" : undefined}><span class="invisible">{#if typeof second === "string"}<strong class="text-[1.1em]">0</strong> {second}{:else}{#each second as part, i (i)}{#if typeof part === "number"}<strong
-        class="text-[1.1em]">{part}</strong>{:else}{part}{/if}{/each}{/if}</span></span>
+      {#if typeof second === "string"}
+        <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {second}</span></span>
+      {:else}
+        <span class={[BONE, TEXT_BREAKS]} data-card-text><span class="invisible">{#each second as part, i (i)}{#if typeof part === "number"}<strong
+          class="text-[1.1em]">{part}</strong>{:else}{part}{/if}{/each}</span></span>
+      {/if}
     {/if}
   </span>
 </div>
