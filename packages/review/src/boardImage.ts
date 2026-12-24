@@ -192,7 +192,8 @@ async function gifInOneTheme(drawing: Drawing, frames: { props: BoardProps; ms: 
     const board = styledBoard(drawing, props, width);
     const canvas = await boardCanvas(board, caption, width, drawing.site), { width: w, height: h } = canvas;
     const now = canvas.getContext("2d")!.getImageData(0, 0, w, h).data;
-    if (!before) fixed = Object.values(board.colour).map(rgbOf);
+    // A token that the site does not give is empty, and a canvas would draw it black: it fixes no colour.
+    if (!before) fixed = Object.values(board.colour).filter(css => css).map(rgbOf);
     addFrame(out, before, now, w, h, ms);
     before = now;
   }
@@ -200,7 +201,8 @@ async function gifInOneTheme(drawing: Drawing, frames: { props: BoardProps; ms: 
 }
 
 /** The tokens whose colours the image fills flat areas with: the board, its dots, the players'
- *  colours, the numbers on the line's badges, and the caption's background and text. */
+ *  colours, the numbers on the line's badges, and the caption's background and text. A site may leave out the token of
+ *  a part that its board does not have (Mistak's has no dots). */
 const FLAT = ["board-bg", "board-dot", "blue", "red", "on-badge", "panel", "text", "muted"] as const;
 
 const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) =>

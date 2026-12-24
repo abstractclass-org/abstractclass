@@ -392,10 +392,11 @@ cut edges that are on the board, so a line drawn over the board can show edges t
       holds only the box of the pixels that changed, at its offset, drawn over the frame before it.
     - **The colours:** a GIF holds 256 colours, and the image holds more: its anti-aliased pixels blend the flat
       colours. The flat colours stay exact. The palette holds first the theme's colours of the board, its dots,
-      the players, the numbers on the badges and the caption, then each colour that fills a 2 × 2 block of pixels
-      somewhere (the regions, for example, blend a player's colour over the board), the colour of the most blocks
-      first, to 192 colours. A median cut of the other colours gives the places that are left. Each pixel keeps its
-      own colour where the palette holds it, and takes the nearest colour where it does not. Nothing is dithered.
+      the players, the numbers on the badges and the caption. A colour that the site does not give, such as the dots'
+      on Mistak, takes no place. Then comes each colour that fills a 2 × 2 block of pixels somewhere (the regions,
+      for example, blend a player's colour over the board), the colour of the most blocks first, to 192 colours. A
+      median cut of the other colours gives the places that are left. Each pixel keeps its own colour where the
+      palette holds it, and takes the nearest colour where it does not. Nothing is dithered.
     - **No "Copy animated":** the clipboard keeps one frame. Chromium's clipboard refuses an `image/gif`, and it
       encodes a PNG that a page writes again, as one frame: an animated PNG loses its frames there (the tests are in
       decisions/product.md, "An animated image of a line" and "The animated image of a line is a GIF"). So the

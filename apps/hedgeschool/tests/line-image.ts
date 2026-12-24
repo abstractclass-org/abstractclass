@@ -4,7 +4,8 @@
 // background is the theme's panel colour and whose board is the theme's board colour. The copied and the saved image
 // have the same pixels. Where the browser refuses the copy, the note's "Save image" saves the copy's image, also after
 // a change of theme. A change of theme while the site makes the animated image starts it again: each of its frames has
-// the new theme. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
+// the new theme, and its colour table starts with the colours that the site's tokens give. With LINE_IMAGE_DIR set,
+// each image is also saved there, for a look.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTheme, type Theme } from "./each-theme.ts";
@@ -12,8 +13,13 @@ import { expect, type Page } from "./page-log.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 
-/** The page's panel and board colours now, as a canvas draws them ("rgb(r, g, b)"). */
-const tokens = (page: Page) => page.evaluate(() => {
+/** The tokens of the image's flat colours, in the order of FLAT (@abstractclass/review/boardImage.ts). A site may give
+ *  no colour for one: Mistak's board has no dots. */
+const FLAT = ["board-bg", "board-dot", "blue", "red", "on-badge", "panel", "text", "muted"];
+
+/** The page's panel and board colours now, as a canvas draws them ("rgb(r, g, b)"), and each colour that its tokens of
+ *  FLAT give, once. */
+const tokens = (page: Page) => page.evaluate(flat => {
   const css = getComputedStyle(document.documentElement);
   const ctx = new OffscreenCanvas(1, 1).getContext("2d")!;
   const rgb = (name: string) => {
@@ -22,8 +28,13 @@ const tokens = (page: Page) => page.evaluate(() => {
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     return `rgb(${r}, ${g}, ${b})`;
   };
-  return { panel: rgb("--panel"), board: rgb("--board-bg") };
-});
+  const given = flat.map(name => `--${name}`).filter(name => css.getPropertyValue(name).trim());
+  return { panel: rgb("--panel"), board: rgb("--board-bg"), flat: [...new Set(given.map(rgb))] };
+}, FLAT);
+
+/** The first `n` colours of a GIF's global colour table, which starts at byte 13. */
+const firstColours = (gif: Buffer, n: number) =>
+  Array.from({ length: n }, (_, i) => `rgb(${[...gif.subarray(13 + 3 * i, 16 + 3 * i)].join(", ")})`);
 
 /** Each frame of an image file, decoded in the page as a viewer shows it (a PNG has one): the caption's background at
  *  the bottom left corner, the board's at `boardAt` (fractions of the width, from the top left corner; by default 4
@@ -148,5 +159,7 @@ export async function expectThemedImages(page: Page, place: string, move: number
     expect.soft([...looks], `${at}, one theme in all frames`).toHaveLength(1);
     expect.soft(animated.frames[0].panel, `${at}, its caption in the new theme`).toBe(changed.panel);
     expect.soft(animated.frames[0].board, `${at}, its board in the new theme`).toBe(changed.board);
+    // The image holds more than 256 colours, so the table starts with the fixed ones (gif.ts, gifPalette).
+    expect.soft(firstColours(gif, changed.flat.length), `${at}, the fixed colours of its table`).toEqual(changed.flat);
   }
 }
