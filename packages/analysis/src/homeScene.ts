@@ -6,7 +6,7 @@
 import type { Game, GameTypes } from "./game.ts";
 import { readAnalysisKey } from "./cache.ts";
 import { BAD_LABELS } from "./labels.ts";
-import { otherCandidate, review, secondChoice, type Analysis, type MoveReview, type Review, type TurnReview } from "./model.ts";
+import { review, reviewDataOf, type Analysis, type MoveReview, type Review, type TurnReview } from "./model.ts";
 
 /** The turns before a scene's labelled move. */
 export const SCENE_BEFORE = 9;
@@ -37,28 +37,13 @@ export interface GameWithResults<G extends GameTypes> {
   resultOf(moves: string[]): Analysis<G["move"]> | undefined;
 }
 
-/** The game's review by its stored results, as the Review tab reads them (GameAnalysis.data): with the positions after
- *  each move's second choice and after each turn's other candidate, which confirm a Great. Nothing names the players. */
-export function storedGameReview<G extends GameTypes>(game: Game<G>, g: GameWithResults<G>,
-                                                      minVisits: number): Review<G> {
-  const { moves, positions, played, analysis, resultOf } = g;
-  const after = (i: number, c: { edge: G["move"] } | undefined) =>
-    (c ? resultOf([...moves.slice(0, i), game.moveName(c.edge)]) : undefined);
-  /** The moves of the turn that opens with move i, or none when move i does not open a turn. */
-  const turnAt = (i: number) => {
-    const m = played[i];
-    if (!m || (i > 0 && played[i - 1].player === m.player)) return undefined;
-    const next = played[i + 1];
-    return next && next.player === m.player ? [m.edge, next.edge] : [m.edge];
-  };
-  const seconds = played.map((_, i) => (i + 1 < played.length ? after(i, secondChoice(analysis[i])) : undefined));
-  const others = played.map((_, i) => {
-    const t = turnAt(i);
-    return t && i + t.length < played.length ? after(i, otherCandidate(game, analysis[i], t)) : undefined;
-  });
-  const end = positions.at(-1)!.scores;
-  return review(game, { players: { blue: "", red: "" }, result: { blue: end[0], red: end[1] }, moves: played, positions,
-                        analysis, seconds, others }, "lead", minVisits);
+/** The game's review by its stored results, as the Review tab makes it (reviewDataOf). Nothing names the players, and no
+ *  opening book gives values. */
+export function storedGameReview<G extends GameTypes>(game: Game<G>, g: GameWithResults<G>, minVisits: number): Review<G> {
+  const { moves, positions, played, analysis: own, resultOf } = g;
+  const data = reviewDataOf(game, { players: { blue: "", red: "" }, positions, played, own },
+                            (i, name) => resultOf([...moves.slice(0, i), name]));
+  return review(game, data, "lead", minVisits);
 }
 
 /** A scene of a reviewed game: its labelled move (`key`), the turn that the scene starts with (`first`, SCENE_BEFORE

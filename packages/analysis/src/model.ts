@@ -410,6 +410,40 @@ function summarize(items: Judged[]): [PlayerSummary, PlayerSummary] {
   }) as [PlayerSummary, PlayerSummary];
 }
 
+/** The moves of the turn that opens with move `i` of the game's moves `played`, or undefined where no turn opens. */
+export function turnFrom<G extends GameTypes>(played: G["played"][], i: number): (G["move"] | null)[] | undefined {
+  const m = played[i];
+  if (!m || (i > 0 && played[i - 1].player === m.player)) return undefined;
+  const next = played[i + 1];
+  return next && next.player === m.player ? [m.edge, next.edge] : [m.edge];
+}
+
+/** A game as the review reads it, from its positions, its moves `played` and the engine's analysis of each position
+ *  (`own`). `after` gives the analysis of the position after a move, by its name, from position i. For each move but the
+ *  last, it gives the position after the engine's second choice, which confirms a Great. For each turn but the last, it
+ *  gives the position after the turn's other candidate, which confirms a Great by turn. A position that the opening
+ *  book holds (`book`, by index) takes the book's values, and the engine's own results stay for the analysis column. */
+export function reviewDataOf<G extends GameTypes>(
+  game: Game<G>,
+  { players, positions, played, own, book = [], ending }: Pick<ReviewData<G>, "players" | "positions" | "ending"> & {
+    played: G["played"][];
+    own: ReviewData<G>["analysis"];
+    book?: ReviewData<G>["analysis"];
+  },
+  after: (i: number, name: string) => Analysis<G["move"]> | undefined,
+): ReviewData<G> {
+  const afterChoice = (i: number, c: Candidate<G["move"]> | undefined) => (c ? after(i, game.moveName(c.edge)) : undefined);
+  const seconds = played.map((_, i) => (i + 1 < played.length ? afterChoice(i, secondChoice(own[i])) : undefined));
+  const others = played.map((_, i) => {
+    const turn = turnFrom<G>(played, i);
+    return turn && i + turn.length < played.length ? afterChoice(i, otherCandidate(game, own[i], turn)) : undefined;
+  });
+  const end = positions.at(-1)!.scores;
+  return { players, result: { blue: end[0], red: end[1] }, moves: played, positions,
+           analysis: book.length ? own.map((a, i) => book[i] ?? a) : own,
+           seconds, others, ...(book.length ? { searched: own } : {}), ...(ending ? { ending } : {}) };
+}
+
 export function review<G extends GameTypes>(game: Game<G>, data: ReviewData<G>, kind: ScoreKind = "lead", minVisits = 0): Review<G> {
   const n = data.moves.length, over = data.positions[n]?.over ?? true;
   const final = endValues(finalOf(data));

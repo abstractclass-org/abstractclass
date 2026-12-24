@@ -16100,3 +16100,13 @@ abscls-63xft. The browser keeps a page's audio context suspended until the visit
   - **Not measured:** Cyanotype, and an arrow key that is held down.
 - **The "Move sounds" switch, when it goes off, now drops a sound that waits** (`dropWaiting`), which the entry before
   this one left as it was.
+
+### The home board's scenes stay whole frames, with no format of changes (2026-12-25)
+
+abscls-8tl1.107. Cyanotype's `src/lib/home/replay.json` gives each frame whole, so most of a frame repeats the one
+before it. A format that gives only what changes from frame to frame was measured and dropped.
+
+- **Measured:** with Brotli, the format of changes takes 10.4 KB and today's file 11.1 KB. With gzip they take 14.4 KB
+  and 19.9 KB.
+- **Why it is dropped:** the site sends the file with Brotli, so a visitor would save 0.7 KB. The page would need code
+  that builds each frame from the changes, and the file would be harder to read and to compare.

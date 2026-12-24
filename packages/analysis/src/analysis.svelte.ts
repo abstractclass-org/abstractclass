@@ -33,8 +33,8 @@ import { BOARD_ID, boardAfter, boardOf, boardsJoin, branchNodes, cutLine, isRead
          standingChanges, treeAfter, wholeLines, type BoardSetting, type KeptBoard, type KeptBranches, type KeptNode,
          type TreeChange } from "./kept.ts";
 import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
-import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, sameMove, secondChoice, withTwins, type Analysis,
-         type Candidate, type GameEnding, type ReviewData } from "./model.ts";
+import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, reviewDataOf, sameMove, secondChoice,
+         turnFrom, withTwins, type Analysis, type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
@@ -368,21 +368,10 @@ export class GameAnalysis<G extends GameTypes> {
   /** The game as the review reads it. */
   data(players: ReviewData<G>["players"], ending?: GameEnding): ReviewData<G> | null {
     if (!this.rulesReady) return null;
-    const end = this.positions.at(-1)!.scores;
-    // For each edge but the last, the position after the engine's second choice, which confirms a Great. For each turn
-    // but the last, the position after its other candidate, which confirms a Great by turn.
-    const after = (i: number, c: Candidate<G["move"]> | undefined) => (c ? this.analysisAfter(i, this.game.moveName(c.edge)) : undefined);
     // Each position's analysis with its twins by position (withTwins). A game without them keeps its own array.
     const own = this.game.afterKey ? this.analysis.map((_, i) => this.mainAnalysis(i)) : this.analysis;
-    const seconds = this.played.map((_, i) => (i + 1 < this.played.length ? after(i, secondChoice(own[i])) : undefined));
-    const others = this.played.map((_, i) => {
-      const turn = this.turnAt(i);
-      return turn && i + turn.length < this.played.length ? after(i, otherCandidate(this.game, own[i], turn)) : undefined;
-    });
-    // A position that the book holds takes the book's values, and the engine's own results stay for the analysis column
-    const book = this.bookResults, analysis = book.length ? own.map((a, i) => book[i] ?? a) : own;
-    return { players, result: { blue: end[0], red: end[1] }, moves: this.played, positions: this.positions, analysis,
-             seconds, others, ...(book.length ? { searched: own } : {}), ...(ending ? { ending } : {}) };
+    return reviewDataOf(this.game, { players, positions: this.positions, played: this.played, own, book: this.bookResults, ending },
+                        (i, name) => this.analysisAfter(i, name));
   }
 
   /** Takes the opening book's values (model.ts, Analysis `book`) for the game's positions that the book holds, by
@@ -436,14 +425,6 @@ export class GameAnalysis<G extends GameTypes> {
       this.bookAsked.set(key, asked);
     }
     return asked;
-  }
-
-  /** The game's edges of the turn that starts with edge `i`, or undefined when no turn starts there. */
-  private turnAt(i: number): (G["move"] | null)[] | undefined {
-    const m = this.played[i];
-    if (!m || (i > 0 && this.played[i - 1].player === m.player)) return undefined;
-    const next = this.played[i + 1];
-    return next && next.player === m.player ? [m.edge, next.edge] : [m.edge];
   }
 
   /** The analysis of the position after the turn's other candidate at `path` (otherCandidate), which confirms a Great by
@@ -725,7 +706,7 @@ export class GameAnalysis<G extends GameTypes> {
       check(true, this.analysisOf(before), () => before, node.move.edge, node.move.player, !!node.position.over);
     }
     for (let i = 0; i < this.played.length; i++) {
-      const turn = this.turnAt(i);
+      const turn = turnFrom<G>(this.played, i);
       if (turn && i + turn.length < this.played.length && turn.every((_, k) => asked(i + k)))
         checkTurn(this.board, this.mainAnalysis(i), () => this.mainNames.slice(0, i), turn, this.played[i].player);
     }
