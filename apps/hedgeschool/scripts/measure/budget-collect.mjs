@@ -17,7 +17,7 @@
 // and the played move's candidate values when the search visited it.
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nodeEngine, readManifest } from "@abstractclass/engine/node-engine.mjs";
 
