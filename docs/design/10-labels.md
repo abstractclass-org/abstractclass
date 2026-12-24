@@ -57,7 +57,9 @@ reason. Design 05 gives the searches that the labels read: their schedule, their
    - **By edge, both edges of the engine's best turn played in the other order are Best.** The first edge played is
      then the second edge of the engine's line, so it is not the first choice of its search, and its loss comes from
      the search between the two edges alone (turn 9 of the sample game: J11-M13 was Good, with a loss
-     of 27 in the lead by that search). The same is true of a variation that holds both edges (`labelInTurn`).
+     of 27 in the lead by that search). The same is true of a variation that holds both edges (`labelInTurn`). The
+     engine's best turn counts once the turn's first position is searched to 256 visits or more, or has the opening
+     book's values. Until then the second edge has its own label.
    - **At a book position,** the values are the opening book's, not a search's (design 32, "A book position's
      values"). The rule above does not apply to an edge between two positions with the book's values: the book's
      minimax values each such edge, and the book's table gives it its own label. It still applies to an edge that
@@ -163,12 +165,11 @@ reason. Design 05 gives the searches that the labels read: their schedule, their
      their own, with no margin, and a flat win takes the scores with the komi ([design 34](34-tak-site.md), "Draws").
    - **A variation's moves** have no labels until the player asks ("Evaluate quality" in the move menu). Then every
      variation move of that turn is searched and judged as the game's moves are (`judgeTurn`, `judgeMove`,
-     `labelInTurn`). A variation
-     that stops in a turn's middle has no turn label until the turn ends. A move that would be Great waits for its extra
-     searches (the position before the enemy's last turn, then the confirmation of the gap) and shows "Evaluating…"
-     until they end (`GameAnalysis.awaitsGreat`). It waits only while the engine is on and its network is loaded.
-     Before that, or with the engine off, it shows the label that the searches done give: Best, until the Great's
-     searches end. A move with no label says "Not analyzed yet" and why (design 07, item 11).
+     `labelInTurn`). A variation that stops in a turn's middle has no turn label until the turn ends. A move that would
+     be Great waits for its extra searches (the position before the enemy's last turn, then the confirmation of the gap)
+     and shows "Evaluating…" until they end (`GameAnalysis.awaitsGreat`). It waits only while the engine is on and its
+     network is loaded. Before that, or with the engine off, it shows the label that the searches done give: Best, until
+     the Great's searches end. A move with no label says "Not analyzed yet" and why (design 07, item 11).
    - **A turn's note** gives the turn's cost, then each edge's loss in the lead, in the turn's order: "Blunder:
      −25.2% · −144.0 (−144.0, 0.0)". The parts are rounded together, in tenths, so that they make the turn's loss in
      the lead (Hamilton's largest remainders, `roundTogether`). The engine's own turn, Best or Great, has no parts:

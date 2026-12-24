@@ -1060,6 +1060,7 @@ test.describe("a variation's label and ◆", () => {
     for (const key of [L10_O11, K10_N11]) await expect(moveAt(page, key)).toHaveAttribute("title", "Best");
     // The board marks the turn's two moves with the same label as the list
     await moveAt(page, K10_N11).click();
+    await page.mouse.move(5, 5); // off the move list, whose preview shows no marks
     const badges = page.locator("svg[aria-label='Enclosure board'] g.mark-group g[role=img]");
     await expect(badges).toHaveCount(2);
     for (const k of [0, 1]) await expect(badges.nth(k)).toHaveAttribute("aria-label", "Best");

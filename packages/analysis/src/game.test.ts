@@ -138,62 +138,59 @@ test("the book's values judge as a search's do, below the label budget too, and 
   assert.deepEqual(review(words, data([0, 1, 2, 3, 4]), "lead", 256).turns.map(t => t.label), ["best", "best", "best", "best"]);
 });
 
+// The first player's turn y x, for the three tests below: the engine's best turn is x y, and its second choice y loses
+// nothing (Excellent). After y (`middle`): w first, and x 0.02 worse (Excellent).
+const at = (count: number) => words.position({ mover: count < 2 ? 0 : 1, scores: [0, 0], over: false, count });
+const start: Analysis<string> = { blueWin: 0.6, visits: 256, candidates: [
+  { edge: "x", visits: 256, blueWin: 0.6, line: ["x", "y"] }, { edge: "y", visits: 256, blueWin: 0.6 }] };
+const middle = analysis(0.62, "w", 256, [["x", 0.6]]), end = analysis(0.6, "z");
+
 test("by edge, the best turn in the other order is Best, but an edge between two positions with the book's values", () => {
-  // The first player's turn y x: the engine's best turn is x y, and its second choice y loses nothing (Excellent)
-  const at = (count: number) => words.position({ mover: count < 2 ? 0 : 1, scores: [0, 0], over: false, count });
-  const start: Analysis<string> = { blueWin: 0.6, visits: 256, candidates: [
-    { edge: "x", visits: 256, blueWin: 0.6, line: ["x", "y"] }, { edge: "y", visits: 256, blueWin: 0.6 }] };
-  // After y: w first, and x 0.02 worse (Excellent)
-  const middle = analysis(0.62, "w", 256, [["x", 0.6]]);
-  const labels = (book: number[]) => review(words, {
+  const labels = (book: number[], before = start) => review(words, {
     players: { blue: "First", red: "Second" }, result: { blue: 0, red: 0 },
     moves: [{ player: 0, edge: "y" }, { player: 0, edge: "x" }, { player: 1, edge: "z" }],
     positions: [0, 1, 2, 3].map(at),
-    analysis: [start, middle, analysis(0.6, "z"), analysis(0.6, "v")]
+    analysis: [before, middle, end, analysis(0.6, "v")]
       .map((a, k) => (book.includes(k) ? { ...a, book: true as const } : a)),
   }, "lead", 256).edges.slice(0, 2).map(e => e.label);
   assert.deepEqual(labels([]), ["best", "best"], "design 10: both edges of the best turn");
   assert.deepEqual(labels([0, 1, 2]), ["excellent", "excellent"], "two book moves: each its own label, as the book's table");
   assert.deepEqual(labels([0]), ["best", "best"], "y leaves the book, and x is played outside it");
   assert.deepEqual(labels([1, 2]), ["best", "excellent"], "y comes into the book, and x is a book move");
+  // While a review runs, the turn's end can have the label budget before its start has more than the sweep
+  assert.deepEqual(labels([], { ...start, visits: SWEEP_VISITS }), [null, "excellent"], "design 10: the sweep gives no label");
 });
 
 test("by edge, a variation's best turn in the other order is Best on each of its moves that has a label", () => {
-  // The turn of the test above: the engine's best turn is x y, and the variation plays y x
-  const at = (count: number) => words.position({ mover: count < 2 ? 0 : 1, scores: [0, 0], over: false, count });
-  const start: Analysis<string> = { blueWin: 0.6, visits: 256, candidates: [
-    { edge: "x", visits: 256, blueWin: 0.6, line: ["x", "y"] }, { edge: "y", visits: 256, blueWin: 0.6 }] };
-  const middle = analysis(0.62, "w", 256, [["x", 0.6]]), end = analysis(0.6, "z");
   const alone = (before: Analysis<string>, count: number, after: Analysis<string> | undefined, edge: string) =>
     judgeBranchMove(words, before, valuesAfter(at(count), after, "lead", 256), 0, edge, "lead", 256);
   const first = alone(start, 1, middle, "y"), second = alone(middle, 2, end, "x");
   assert.deepEqual([first, second], ["excellent", "excellent"], "each move judged alone");
-  const inTurn = (label: typeof first, played: (string | null)[], book = false) =>
-    labelInTurn(words, label, book, played, start, middle);
-  assert.deepEqual([inTurn(first, ["y", "x"]), inTurn(second, ["y", "x"])], ["best", "best"], "design 10: the engine's turn");
+  const inTurn = (label: typeof first, k: number, played: (string | null)[], around = [start, middle, end]) =>
+    labelInTurn(words, label, k, played, around, 256);
+  assert.deepEqual([inTurn(first, 0, ["y", "x"]), inTurn(second, 1, ["y", "x"])], ["best", "best"], "design 10: the engine's turn");
   // The turn's end has no result yet: the second move waits, and the first is Best already
   const waiting = alone(middle, 2, undefined, "x");
-  assert.deepEqual([inTurn(first, ["y", "x"]), inTurn(waiting, ["y", "x"])], ["best", null], "one move evaluated");
-  assert.equal(inTurn(first, ["y"]), "excellent", "a turn with one move so far: judged alone");
-  assert.equal(inTurn(second, ["y", "w"]), "excellent", "another turn");
-  assert.equal(inTurn("great", ["y", "x"]), "great");
-  assert.equal(inTurn(second, ["y", "x"], true), "excellent", "an edge between two positions with the book's values");
+  assert.deepEqual([inTurn(first, 0, ["y", "x"]), inTurn(waiting, 1, ["y", "x"])], ["best", null], "one move evaluated");
+  assert.equal(inTurn(first, 0, ["y"]), "excellent", "a turn with one move so far: judged alone");
+  assert.equal(inTurn(second, 1, ["y", "w"]), "excellent", "another turn");
+  assert.equal(inTurn("great", 0, ["y", "x"]), "great");
+  // x's own two positions are deep, and the search before the turn still runs: its first choice can change
+  assert.equal(inTurn(second, 1, ["y", "x"], [{ ...start, visits: 255 }, middle, end]), "excellent", "a shallow start");
+  const [bookMiddle, bookEnd] = [middle, end].map(a => ({ ...a, book: true as const }));
+  assert.equal(inTurn(second, 1, ["y", "x"], [start, bookMiddle, bookEnd]), "excellent", "an edge between two positions with the book's values");
 });
 
 test("by edge, a variation's move that completes the game's move to the best turn is Best, and the game's keeps its label", () => {
   // The game plays y v, and the variation x after the game's y. The page takes the game's label from review().
-  const at = (count: number) => words.position({ mover: count < 2 ? 0 : 1, scores: [0, 0], over: false, count });
-  const start: Analysis<string> = { blueWin: 0.6, visits: 256, candidates: [
-    { edge: "x", visits: 256, blueWin: 0.6, line: ["x", "y"] }, { edge: "y", visits: 256, blueWin: 0.6 }] };
-  const middle = analysis(0.62, "w", 256, [["x", 0.6]]);
   const R = review(words, {
     players: { blue: "First", red: "Second" }, result: { blue: 0, red: 0 },
     moves: [{ player: 0, edge: "y" }, { player: 0, edge: "v" }], positions: [0, 1, 2].map(at),
-    analysis: [start, middle, analysis(0.6, "z")],
+    analysis: [start, middle, end],
   }, "lead", 256);
   assert.equal(R.edges[0].label, "excellent", "the game's own turn is not the engine's");
-  const own = judgeBranchMove(words, middle, valuesAfter(at(2), analysis(0.6, "z"), "lead", 256), 0, "x", "lead", 256);
-  assert.equal(labelInTurn(words, own, false, ["y", "x"], start, middle), "best");
+  const own = judgeBranchMove(words, middle, valuesAfter(at(2), end, "lead", 256), 0, "x", "lead", 256);
+  assert.equal(labelInTurn(words, own, 1, ["y", "x"], [start, middle, end], 256), "best");
 });
 
 test("moves compare by the game's equality, symmetric twins too", () => {

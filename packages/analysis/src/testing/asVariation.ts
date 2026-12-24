@@ -6,9 +6,9 @@ import type { Label } from "../labels.ts";
 import { earlierIndex, judgeBranchMove, labelInTurn, valuesAfter, type Review } from "../model.ts";
 
 /** A turn of two moves: its number, its moves' names, and their labels by edge: the game's (`game`), each move's judged
- *  alone (`alone`), and with the variation's whole turn (`variation`). `best`: the engine's best turn, by its moves' names. */
+ *  alone (`alone`), and with the variation's whole turn (`variation`). */
 export interface TurnAsVariation {
-  turn: number; moves: string[]; best: string[]; game: (Label | null)[]; alone: (Label | null)[]; variation: (Label | null)[];
+  turn: number; moves: string[]; game: (Label | null)[]; alone: (Label | null)[]; variation: (Label | null)[];
 }
 
 export function turnsAsVariations<G extends GameTypes>(game: Game<G>, R: Review<G>, minVisits: number): TurnAsVariation[] {
@@ -19,12 +19,11 @@ export function turnsAsVariations<G extends GameTypes>(game: Game<G>, R: Review<
       return judgeBranchMove(game, analysis[i], valuesAfter(positions[i + 1], analysis[i + 1], R.kind, minVisits), player, edge,
                              R.kind, minVisits, seconds?.[i], earlier === undefined ? undefined : analysis[earlier]);
     });
-    const played = t.edges.map(e => e.edge);
+    const played = t.edges.map(e => e.edge), around = analysis.slice(t.start, t.end + 1);
     return {
-      turn: t.number, moves: played.map(m => game.moveName(m)), best: (t.best ?? []).map(m => game.moveName(m)),
+      turn: t.number, moves: played.map(m => game.moveName(m)),
       game: t.edges.map(e => e.label), alone,
-      variation: alone.map((label, k) => labelInTurn(game, label, !!analysis[t.start + k]?.book && !!analysis[t.start + k + 1]?.book,
-                                                     played, analysis[t.start], analysis[t.start + 1])),
+      variation: alone.map((label, k) => labelInTurn(game, label, k, played, around, minVisits)),
     };
   });
 }

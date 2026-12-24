@@ -365,15 +365,18 @@ export const finalOf = (data: FinalData): Ended =>
 const bestTurn = <M>(first: Candidate<M> | undefined, twoEdges: boolean): M[] | undefined =>
   first && (twoEdges && (first.line?.length ?? 0) >= 2 ? [first.edge, first.line![1]] : [first.edge]);
 
-/** By edge, the label of an edge of the turn `played`, the game's or a variation's, from its own label `label`: Best where
- *  the turn is the engine's best turn (reachesTurn; design 10). The same two edges in the other order make the same
- *  turn, so its first edge, the second of the engine's line, is not judged by the search between them. A Great stays, and
- *  so does an edge between two positions with the book's values (Analysis `book`; `byBook`): the book's minimax values it,
- *  and its table gives it its own label. `start` is the analysis before the turn, `middle` the one after its first edge. */
-export function labelInTurn<M>(game: Moves<M>, label: Label | null, byBook: boolean, played: (M | null)[],
-                               start: Analysis<M> | undefined, middle: Analysis<M> | undefined): Label | null {
-  if (!label || label === "great" || byBook || played.length < 2) return label;
-  const best = bestTurn(start?.candidates[0], true);
+/** By edge, the label of edge `k` (0 or 1) of the turn `played`, the game's or a variation's, from its own label `label`:
+ *  Best where the turn is the engine's best turn (reachesTurn; design 10). The same two edges in the other order make the
+ *  same turn, so its first edge, the second of the engine's line, is not judged by the search between them. A Great stays,
+ *  and so does an edge between two positions with the book's values (Analysis `book`): the book's minimax values it, and
+ *  its table gives it its own label. `around` has the analyses of the turn's positions, from the one before it. That one
+ *  gives the engine's best turn once it is deep enough for a label (deepEnough): the second edge has its own label
+ *  without it, and a shallow search's first choice can change. The one after the first edge needs no such check: each
+ *  edge's own label needs it that deep. */
+export function labelInTurn<M>(game: Moves<M>, label: Label | null, k: number, played: (M | null)[],
+                               around: (Analysis<M> | undefined)[], minVisits: number): Label | null {
+  if (!label || label === "great" || played.length < 2 || (around[k]?.book && around[k + 1]?.book)) return label;
+  const [start, middle] = around, best = deepEnough(start, minVisits) && bestTurn(start.candidates[0], true);
   return best && reachesTurn(game, played, best, start, middle) ? "best" : label;
 }
 
@@ -502,9 +505,8 @@ export function review<G extends GameTypes>(game: Game<G>, data: ReviewData<G>, 
     Object.assign(t, hardness(turnComplexity(t.edges.map(e => e.complexity))));
     const p = t.player, first = data.analysis[t.start]?.candidates[0], played = t.edges.map(e => e.edge);
     t.best = bestTurn(first, t.edges.length > 1);
-    for (const e of t.edges)
-      e.label = labelInTurn(game, e.label, !!data.analysis[e.index]?.book && !!data.analysis[e.index + 1]?.book, played,
-                            data.analysis[t.start], data.analysis[t.start + 1]);
+    const around = data.analysis.slice(t.start, t.end + 1);
+    t.edges.forEach((e, k) => { e.label = labelInTurn(game, e.label, k, played, around, minVisits); });
     if (!known(t.start, t.end)) continue;
     const j = judgeTurn(game, p, played, data.analysis[t.start], played.length > 1 ? data.analysis[t.start + 1] : undefined,
                         { blueWin: blueWin[t.end], blueScore: blueScore[t.end], visits: data.analysis[t.end]?.visits,

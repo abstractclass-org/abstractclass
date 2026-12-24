@@ -1419,18 +1419,19 @@
   // A variation move's label, when the player asked for its quality (its menu's "Evaluate quality"): judged as the game's
   // moves are, once its two positions have the label budget. Other variation moves have none: a line played to show
   // something should cost no search (design 07). Where the tree holds its whole turn, the turn counts too (labelInTurn), as
-  // on the game's line. A move that begins several turns is Best when one of them is the engine's.
+  // on the game's line. A move that begins several turns is Best when one of them is the engine's. A turn that learning
+  // from mistakes hides does not count: the label would tell of it.
   function branchLabel(p: string[]): Label | null {
     const key = pathKey(p), node = branches[key];
     if (!node?.judged || game?.awaitsGreat(key)) return null; // a Great's searches still run: "Evaluating…"
-    const parent = p.slice(0, -1), before = analysisAt(parent), after = analysisAt(p), { player } = node.move;
-    const own = judgeBranchMove(view, before, valuesAfter(node.position, after, scoreKind, labelVisits), player,
+    const parent = p.slice(0, -1), { player } = node.move;
+    const own = judgeBranchMove(view, analysisAt(parent), valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), player,
                                 node.move.edge, scoreKind, labelVisits, game?.secondAt(parent), game?.earlierAt(parent, player));
     const turns = moveInto(parent)?.player === player ? [[parent, p]]
-      : allKids(p).filter(q => moveInto(q)?.player === player).map(q => [p, q]);
-    return turns.reduce((label, [first, second]) =>
-      labelInTurn(view, label, !!before?.book && !!after?.book, [first, second].map(q => moveInto(q)?.edge ?? null),
-                  analysisAt(first.slice(0, -1)), analysisAt(first)), own);
+      : allKids(p).filter(q => moveInto(q)?.player === player && !learn?.hidesBranch(q)).map(q => [p, q]);
+    return turns.reduce((label, turn) =>
+      labelInTurn(view, label, turn.indexOf(p), turn.map(q => moveInto(q)?.edge ?? null),
+                  [turn[0].slice(0, -1), ...turn].map(analysisAt), labelVisits), own);
   }
   /** The move that leads to `p` (none at the start), and the analysis at `p`: the game's or a variation's. */
   function moveInto(p: string[]): G["played"] | undefined {
