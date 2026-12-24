@@ -16006,8 +16006,8 @@ game came back at the next load.
   variations.
 - **Where the line is:** in the game's row, under its Delete. Two other places did not work. Under the whole list,
   the line of the first of 30 games was 567 to 2,526 pixels below the window, once the consent banner was answered
-  (three sites, 390 and 700 pixels wide). There, and with one game, the banner covered up to 161 pixels of the
-  line's width from 640 to 800 pixels wide, because the page had no room to scroll. So from 640 pixels the list
-  keeps the banner's room under it while the line shows. Below 640 pixels the page keeps that room already (design
-  25).
+  (three sites, 390 and 700 pixels wide). In the same place with one game, in a window 640 to 800 pixels wide and
+  800 tall, the banner covered up to 161 pixels of the line's width, because the page had no room to scroll. So from
+  640 pixels the list keeps the banner's room under it while the line shows. Below 640 pixels the page keeps that
+  room already (design 25).
 - **Openings reports an image that the browser did not make,** as the review and the Analysis board do (kind `image`).

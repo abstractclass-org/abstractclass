@@ -10,7 +10,8 @@ import { LAST_REVIEW } from "../src/lib/game/store.ts";
 import { LAST_REVIEW_KEY as CYANOTYPE_LAST } from "../../cyanotype/src/lib/site.ts";
 import { LAST_REVIEW_KEY as MISTAK_LAST } from "../../mistak/src/lib/site.ts";
 
-const SITES = [
+/** Each site: its Review tab, the key of its last review, and a game's record by the length that the tab gives it. */
+const SITES: { name: string; url: () => string; last: string; missing?: boolean; lengths: Record<string, string> }[] = [
   { name: "Hedge School", url: () => "/review", last: LAST_REVIEW,
     lengths: { "1 edge": "1. D10-G10 *", "3 edges": "1. D10-G10 2. N11-Q10 L10-N11 *" } },
   { name: "Cyanotype", url: () => new URL("/review", CYANOTYPE).href, last: CYANOTYPE_LAST, missing: !CYANOTYPE,
