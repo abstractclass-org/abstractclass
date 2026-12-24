@@ -15893,3 +15893,24 @@ late, the newest call's.
 - **Lichess has no such rule** (`ui/site/src/sound.ts`): it plays a sound when its load ends, and limits the move sounds
   to one per 100 ms at the call.
 - **Tests:** `sound.test.ts` holds the load, and checks which sounds start when it ends. No test hears a sound.
+
+### The browser tests see a promise that fails with no catch where PostHog's client runs (2026-12-24)
+
+abscls-leapi, from the review of abscls-8hhym. PostHog's client sets `window.onunhandledrejection`, and its handler
+returns false, which cancels the event. The browser then reports no error, so Playwright's `pageerror` and `weberror`
+stayed silent. The page log and each spec's own `pageerror` listener missed such a fault on every page with the client.
+
+- **The gap, shown:** `tests/page-log.spec.ts` fails a promise with no catch on each site's About page, in the case's
+  own context and in one that the case makes, once on a page that stays and once on a page that goes at once. With the
+  page log as it was, all 6 cases saw no error.
+- **The fix keeps the browser's report, not a list in the page.** `tests/page-log.ts` gives each context a script that
+  holds `window.onunhandledrejection`: PostHog's handler still runs, and what it returns cancels nothing. A list in the
+  page goes with the page, and each spec's listener would need it too. Now the page log and every listener see the
+  error as any page error.
+- **A page error still fails no case by itself.** Some cases cause one by intent (the load notice's block the page's
+  code). A case that allows none keeps its `pageerror` listener. So that no error of a passed case stays unseen, the
+  run's reporter lists each such case with its errors at the end.
+- **The specs' own listeners stay.** 11 spec files besides `support-open.spec.ts` listen to `pageerror`. Each fails its
+  case on an error, or waits for one, which the page log does not do. `support-open.spec.ts` lost its own list.
+- **PostHog's requests are blocked on the site's own path too** in `error-page.spec.ts` and `load-notice.spec.ts`
+  (`toPostHog`): they blocked posthog.com alone.

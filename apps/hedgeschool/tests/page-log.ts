@@ -16,17 +16,37 @@
 // page log starts (a beforeAll that fails), Playwright stops the worker in that case's cleanup, and the reader then
 // writes and attaches the case's page-log.txt. Playwright's trace keeps the same events, but it also writes each
 // response's body, the engine's files too, for every case.
+//
+// A page error is also a promise that fails with no catch, on a page with PostHog's client too (reportRejections,
+// below). A page error fails no case by itself. A case that allows none listens to `pageerror` and expects no error.
+// For a case that passes, the reporter lists its page errors at the run's end.
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
   type TestInfo, type WebError } from "@playwright/test";
-import { PAGE_LOG } from "./page-log-reporter.ts";
+import { PAGE_ERROR, PAGE_LOG } from "./page-log-reporter.ts";
 
 export { expect } from "@playwright/test";
 export type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
 /** One event of a page, at its time (Date.now()). */
 interface Line { time: number; text: string }
+
+/** The start of a page error's line. */
+const PAGE_ERROR_LINE = "page error: ";
+
+/** Runs in each page before its scripts: a promise that fails with no catch stays a page error. PostHog's client sets
+ *  `window.onunhandledrejection`, and its handler returns false, which cancels the event: the browser then reports no
+ *  error, and Playwright's `pageerror` and `weberror` stay silent. Here the handler that a page sets still runs, but
+ *  what it returns cancels nothing. The browser reports the error at once, so a page that goes loses none. */
+function reportRejections() {
+  let handler: typeof window.onunhandledrejection = null;
+  Object.defineProperty(window, "onunhandledrejection", {
+    configurable: true, enumerable: true, get: () => handler,
+    set: value => { handler = typeof value === "function" ? value : null; },
+  });
+  addEventListener("unhandledrejection", e => { handler?.call(window, e); });
+}
 
 /** The log's text: each line with its time since `start`, in seconds. */
 const logText = (lines: Line[], start: number, head: string) => head + (lines.length === 0 ? "(nothing)" :
@@ -69,7 +89,7 @@ body{font-family:"HS test font" !important}`;
       lines.push({ time: Date.now(), text });
     };
     // A script that did not load gives a page error with no text: the failed request's line names it.
-    const onError = (e: WebError) => log(`page error: ${e.error().stack || e.error().message || e.error().name}`);
+    const onError = (e: WebError) => log(`${PAGE_ERROR_LINE}${e.error().stack || e.error().message || e.error().name}`);
     const onConsole = (m: ConsoleMessage) => {
       if (m.type() === "error") log(`console error: ${m.text()} (${m.location().url})`);
     };
@@ -80,6 +100,9 @@ body{font-family:"HS test font" !important}`;
     const onCrash = () => log("the page crashed");
     const onPage = (page: Page) => page.on("crash", onCrash);
     const readContext = (c: BrowserContext) => {
+      // Playwright gives the context here before the case has it, so the script is in place before the first page. It
+      // fails only when the context closes first.
+      c.addInitScript(reportRejections).catch(() => {});
       c.on("weberror", onError).on("console", onConsole).on("requestfailed", onFailed).on("response", onResponse)
         .on("page", onPage);
       c.pages().forEach(onPage);
@@ -116,6 +139,10 @@ body{font-family:"HS test font" !important}`;
         ? "Times before 0 s: before the case started, in its file's beforeAll.\n" : "";
       await writeFile(path, logText(lines, start, before));
       await testInfo.attach("page-log", { path, contentType: "text/plain" });
+    } else for (const { text } of lines) {
+      if (!text.startsWith(PAGE_ERROR_LINE)) continue;
+      const description = text.slice(PAGE_ERROR_LINE.length).split("\n", 2).map(line => line.trim()).join("\n");
+      testInfo.annotations.push({ type: PAGE_ERROR, description });
     }
   }, { auto: true }],
 });

@@ -6,6 +6,7 @@
 // MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { CYANOTYPE } from "./cyanotype-review.ts";
+import { toPostHog } from "./posthog.ts";
 import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 import { HOME_ACTION, NOT_FOUND_LINE } from "../../../packages/site/src/pageError.ts";
 
@@ -23,7 +24,7 @@ const at = (base: string | undefined, path: string) => (base ? new URL(path, bas
 for (const { site, base } of SITES) {
   test.describe(site, () => {
     test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
-    test.beforeEach(({ context }) => context.route(/^https:\/\/([^/]+\.)?posthog\.com\//, route => route.abort()));
+    test.beforeEach(({ context }) => context.route(toPostHog, route => route.abort()));
 
     test("a link to a page whose code does not load shows the error page, and its button loads the page",
       async ({ page }) => {

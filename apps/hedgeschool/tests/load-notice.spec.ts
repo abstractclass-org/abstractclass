@@ -10,6 +10,7 @@
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { CYANOTYPE } from "./cyanotype-review.ts";
+import { toPostHog } from "./posthog.ts";
 import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
@@ -42,7 +43,7 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
 for (const { site, base, replay = true } of SITES) {
   test.describe(site, () => {
     test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
-    test.beforeEach(({ context }) => context.route(/^https:\/\/([^/]+\.)?posthog\.com\//, route => route.abort()));
+    test.beforeEach(({ context }) => context.route(toPostHog, route => route.abort()));
 
     test("a page whose start.js does not load says to load it again, and its button does", async ({ page,
       browserName }) => {
