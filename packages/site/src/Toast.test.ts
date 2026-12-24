@@ -7,11 +7,12 @@ import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
 
 const { default: Toast } = await import("./Toast.svelte");
-const html = (props: { text: string; failed?: boolean; onclose?: () => void }) =>
+const html = (props: { text?: string; failed?: boolean; onclose?: () => void }) =>
   render(Toast, { props }).body.replace(/<!--.*?-->/gs, "").trim();
 
 test("a toast with no text is an empty status: nothing shows, and the text has a status to come into", () => {
-  assert.match(html({ text: "", failed: true, onclose() {} }), /^<div [^>]*role="status"[^>]*>\s*<\/div>$/);
+  for (const none of [{}, { text: "" }])
+    assert.match(html({ ...none, failed: true, onclose() {} }), /^<div [^>]*role="status"[^>]*>\s*<\/div>$/);
 });
 
 test("the text and its × are in that status", () => {

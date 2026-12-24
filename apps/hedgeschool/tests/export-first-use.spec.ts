@@ -113,16 +113,17 @@ for (const site of SITES) {
     test("the stand-in reads as the closed trigger: the row's tree and the button's attributes", async ({ page }) => {
       const row = firstRow(page);
       const button = await standIn(page);
-      // But the toast's status, which the first use brings with no text (Toast.svelte): a screen reader says nothing of it
-      const tree = async () => (await row.ariaSnapshot()).replace(/\n *- status$/m, "");
-      const before = { tree: await tree(), attributes: await attributes(button) };
+      const before = { tree: await row.ariaSnapshot(), attributes: await attributes(button) };
       await button.click();
       await expect(menu(page)).toBeVisible({ timeout: 5_000 });
       await page.keyboard.press("Escape");
       await expect(menu(page)).toHaveCount(0);
       expect(await button.evaluate(b => b.id), "the menu's trigger, after its first use").not.toBe("");
       await page.mouse.move(0, 0);
-      expect({ tree: await tree(), attributes: await attributes(button) }).toEqual(before);
+      // The first use brings one thing more, the toast's status (Toast.svelte): it has no text, so nothing reads it
+      const tree = await row.ariaSnapshot(), status = /\n *- status$/m;
+      expect(tree).toMatch(status);
+      expect({ tree: tree.replace(status, ""), attributes: await attributes(button) }).toEqual(before);
     });
 
     test.describe("on a touch screen", () => {

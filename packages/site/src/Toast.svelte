@@ -1,7 +1,7 @@
 <script lang="ts">
   // A note in a box at the foot of the window (a toast, as Gmail's "Link copied"), that says what an action did or why
-  // it failed: the Export menu's, and the move menu's image. `text`: "" for no toast. `action`: a button beside the
-  // text, such as "Save image" where the clipboard refuses an image. `onclose`: the × that closes it, none while the
+  // it failed: the Export menu's, and the move menu's image. `text`: none, or "", for no toast. `action`: a button beside
+  // the text, such as "Save image" where the clipboard refuses an image. `onclose`: the × that closes it, none while the
   // action runs. With `onclose`, it also closes itself, `ms` after its text shows: by default 4 seconds, and 10 for a
   // longer text, which takes longer to read. `ms` null: it stays until the page or the × takes it away
   // (NotKeptNote.svelte in packages/review). On a phone it shows above the step bar (--step-dock, review.css in
@@ -13,11 +13,11 @@
   // The empty status has no size, and moves nothing.
   import { tick } from "svelte";
 
-  let { text, failed = false, action, onclose, ms }:
-    { text: string; failed?: boolean; action?: { label: string; onclick: () => void }; onclose?: () => void; ms?: number | null } = $props();
+  let { text = "", failed = false, action, onclose, ms }:
+    { text?: string; failed?: boolean; action?: { label: string; onclick: () => void }; onclose?: () => void; ms?: number | null } = $props();
 
-  // A status that comes with its text already there, as on a board that opens with a note, holds the text back for the
-  // 100 ms that React Aria's LiveAnnouncer waits after it adds its own. With no window (a render in Node) it holds
+  // A toast can come into the page with its text, as on a board that opens with a note. It then holds the text back for
+  // 100 ms, as React Aria's LiveAnnouncer does after it adds its status. With no window (a render in Node) it holds
   // nothing back.
   let held = $state(typeof window !== "undefined");
   $effect(() => {
@@ -28,6 +28,7 @@
 
   const wait = $derived(ms === undefined ? (shown.length > 40 ? 10000 : 4000) : ms);
   $effect(() => {
+    void text; // a new toast with the same text, as of a second image copied, has the whole time again
     if (!shown || !onclose || wait === null) return;
     const timer = setTimeout(onclose, wait);
     return () => clearTimeout(timer);
@@ -50,21 +51,25 @@
     run();
   };
   const TABBABLE = "a[href], button, input, select, textarea, summary, [tabindex]";
-  function giveBack() {
+  /** Gives `el` the focus, and says whether it took it: one that is gone, hidden or disabled does not. */
+  function tryFocus(el: HTMLElement | null) {
+    el?.focus();
+    return !!el && document.activeElement === el;
+  }
+  function giveBack(to: HTMLElement | null) {
+    if (tryFocus(to)) return;
     const all = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(el => el.tabIndex >= 0);
-    const after = all.findIndex(el => status.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const near = after < 0 ? all.reverse() : [...all.slice(0, after).reverse(), ...all.slice(after)];
-    for (const el of [before, ...near]) {
-      el?.focus(); // an element that is gone, hidden or disabled does not take it
-      if (el && document.activeElement === el) return;
-    }
+    const earlier = all.filter(el => status.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);
+    [...earlier.reverse(), ...all.slice(earlier.length)].some(tryFocus);
   }
   // Before each change of what the toast shows
   $effect.pre(() => {
-    void [shown, action, onclose];
+    void [action, onclose];
+    const to = before;
+    if (!shown) before = null; // the next toast has nothing to do with this one's
     if (!byKey || !status?.contains(document.activeElement)) return;
     void tick().then(() => {
-      if (status?.isConnected && document.activeElement === document.body) giveBack();
+      if (status?.isConnected && document.activeElement === document.body) giveBack(to);
     });
   });
 </script>

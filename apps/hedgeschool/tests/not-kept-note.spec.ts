@@ -12,8 +12,9 @@
 // of the words fails the tests. kept-result.spec.ts has the note beside the line of a full store over the review.
 // @abstractclass/analysis's keptLoad.test.ts, takeFrom.test.ts and fullAtOpen.test.ts check the state, also for a
 // deleted game whose reads fail, and @abstractclass/review's LinesOver.test.ts the other lines beside the note.
-// Two cases check the toast itself (Toast.svelte), for each toast of the three sites: its status is in the page before
-// its text, and a close by key gives the focus back. @abstractclass/site's Toast.test.ts checks the empty status.
+// Some cases check the toast itself (Toast.svelte), which the Export menu and the image's note show too. Its status is
+// in the page before its text. A close gives a key's focus back. A new toast has its whole time.
+// @abstractclass/site's Toast.test.ts checks the empty status.
 // The full store is Chromium's (not-kept.ts, fillStorageAfterWrites), and one that does not open is a simulation
 // (fullAtOpen). The engine is off: the rules worker plays the moves.
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview with the engine's files, and Mistak's when
@@ -29,6 +30,7 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
 import { answeredAndOff, keepBefore } from "./keep-before.ts";
 import { keepBoard, storedBoard } from "./keep-board.ts";
+import { generateImage } from "./line-image.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, keepEngineOff } from "./mistak-review.ts";
 import { blockStorage, faultWritesNow, fillStorageAfterWrites, freeStorage, fullAtOpen, noteOf } from "./not-kept.ts";
@@ -56,21 +58,28 @@ const VARIATIONS = "the variations of this game", OPENINGS = "your lines on Open
 const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll("header, main, main [data-path], main svg")]
   .map(el => { const { x, y, width, height } = el.getBoundingClientRect(); return [x, y, width, height]; }));
 
-/** Keeps, from the page's next load, each status that came into the page with the note already in it. Some screen readers
- *  do not say such a text. Answers the call that reads how many came. */
-async function lateStatuses(page: Page) {
-  await page.addInitScript(() => {
+/** The page that has just opened has no note. A toast that comes into the page with its text holds the text back for
+ *  100 ms (Toast.svelte), so this looks after that time, by the page's own clock. */
+async function expectNoNoteAtOpen(page: Page) {
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
+  await expect(noteOf(page)).toHaveCount(0);
+}
+
+/** Counts, from the page's next load, each status that came into the page with `words` already in it. Some screen
+ *  readers do not say such a text. Answers the call that reads the count. */
+async function lateStatuses(page: Page, words: string) {
+  await page.addInitScript(words => {
     const found = window as { lateStatuses?: number };
     found.lateStatuses = 0;
     new MutationObserver(changes => {
       for (const node of changes.flatMap(c => [...c.addedNodes])) {
         if (!(node instanceof Element)) continue;
         for (const el of [node, ...node.querySelectorAll("*")]) {
-          if (el.matches('[role="status"]') && el.textContent!.includes("The browser did not keep")) found.lateStatuses!++;
+          if (el.matches('[role="status"]') && el.textContent!.includes(words)) found.lateStatuses!++;
         }
       }
     }).observe(document, { childList: true, subtree: true });
-  });
+  }, words);
   return () => page.evaluate(() => (window as { lateStatuses?: number }).lateStatuses);
 }
 
@@ -233,7 +242,7 @@ test("Hedge School's Analysis board, where the browser blocks site data: the fir
   await blockStorage(page);
   await page.goto("/analysis");
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
-  await expect(noteOf(page)).toHaveCount(0);
+  await expectNoNoteAtOpen(page);
   for (const play of PLAYS.hedgeschool) { // one more move keeps nothing either
     await playFromStart(page, play);
     await expect(noteOf(page).locator("p")).toHaveText(TEXT.blocked(ANALYSIS));
@@ -246,11 +255,11 @@ for (const via of ["new", null]) {
     test.setTimeout(300_000);
     await BOARDS.hedgeschool.prepare(page, context);
     await blockStorage(page);
-    const late = await lateStatuses(page);
+    const late = await lateStatuses(page, TEXT.blocked(ANALYSIS));
     await page.goto(`/analysis#${new URLSearchParams({ position: STANDARD_START, ...(via ? { via } : {}) })}`);
     await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 });
     if (!via) {
-      await expect(noteOf(page)).toHaveCount(0);
+      await expectNoNoteAtOpen(page);
       await playFromStart(page, PLAYS.hedgeschool[0]);
     }
     await expect(noteOf(page).locator("p")).toHaveText(TEXT.blocked(ANALYSIS));
@@ -260,7 +269,7 @@ for (const via of ["new", null]) {
 
 for (const there of [true, false]) {
   test(`Hedge School's Analysis board: a close of the note by key gives the focus ${there ? "back to the control that had it"
-    : "to another control, where the one that had it is disabled"}`, async ({ page, context }) => {
+    : "to the nearest control before the note, where the one that had it is disabled"}`, async ({ page, context }) => {
     test.setTimeout(300_000);
     await BOARDS.hedgeschool.prepare(page, context);
     await blockStorage(page);
@@ -275,9 +284,69 @@ for (const there of [true, false]) {
     await page.keyboard.press("Enter");
     await expect(note).toHaveCount(0);
     if (there) await expect(had).toBeFocused();
-    else await expect(page.locator("a:focus, button:focus, input:focus, select:focus, summary:focus")).toHaveCount(1);
+    else await expect(page.getByRole("banner").locator("a:visible, button:visible").last()).toBeFocused();
   });
 }
+
+test("Hedge School's Analysis board: the Export menu's toast closes itself and gives a key's focus back, and the next toast "
+     + "forgets that control", async ({ page, context }) => {
+  test.setTimeout(300_000);
+  await BOARDS.hedgeschool.prepare(page, context);
+  // A clipboard that refuses the link gives a long text, which stays for 10 seconds: enough for the keys below
+  await page.addInitScript(() => { navigator.clipboard.writeText = () => Promise.reject(new DOMException("refused", "NotAllowedError")); });
+  const late = await lateStatuses(page, "Exporting…");
+  await page.goto("/analysis");
+  const button = page.getByRole("button", { name: "Export", exact: true });
+  await expect(button).toBeEnabled({ timeout: 120_000 });
+  await playFromStart(page, PLAYS.hedgeschool[0]);
+  const toast = page.getByRole("status").filter({ hasText: "The site did not complete the export." });
+  const close = toast.getByRole("button", { name: "Close" });
+  const exportLink = async () => {
+    await button.click();
+    await page.getByRole("menuitem", { name: /^Copy a link/ }).click();
+    await expect(toast).toBeVisible();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+  await exportLink();
+  const next = (await toast.locator("xpath=following::button[not(@disabled)]").first().elementHandle())!;
+  await next.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await expect(toast).toHaveCount(0, { timeout: 20_000 });
+  expect(await next.evaluate(el => el === document.activeElement), "the focus is back at the control that had it").toBe(true);
+
+  // The focus comes to the next toast from no control, so its close gives it to the nearest one before the toast
+  await exportLink();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await close.focus();
+  await page.keyboard.press("Enter");
+  await expect(toast).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(await late(), "the toast's status is in the page before the text").toBe(0);
+});
+
+test("Hedge School: the note of a second image copied stays its whole time, also where the first one still shows", async ({ page, context }) => {
+  test.setTimeout(300_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const late = await lateStatuses(page, "Image copied");
+  await openWithVariation.hedgeschool(page, context);
+  const note = page.getByText("Image copied", { exact: true });
+  await generateImage(page, 1, "Copy static");
+  await expect(note).toBeVisible();
+  await page.evaluate(() => {
+    const { clipboard } = navigator, { write } = clipboard;
+    clipboard.write = async items => {
+      await write.call(clipboard, items);
+      (window as { copiedAt?: number }).copiedAt = performance.now();
+    };
+  });
+  await page.waitForTimeout(1_500);
+  await generateImage(page, 1, "Copy static");
+  await page.waitForFunction(() => (window as { copiedAt?: number }).copiedAt);
+  await expect(note).toHaveCount(0, { timeout: 15_000 });
+  expect(await page.evaluate(() => performance.now() - (window as { copiedAt?: number }).copiedAt!)).toBeGreaterThan(3_900);
+  expect(await late(), "the note's status is in the page before the text").toBe(0);
+});
 
 test("Hedge School's openings page, where a full store does not open: the note asks for a new load, and no more moves", async ({ page, context }) => {
   test.setTimeout(300_000);
@@ -286,7 +355,7 @@ test("Hedge School's openings page, where a full store does not open: the note a
   const response = await page.goto("/openings");
   test.skip(response!.status() === 404 || !(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
   await expect(page.getByRole("link", { name: "Open in Analysis" })).toBeVisible({ timeout: 60_000 }); // no line yet
-  await expect(noteOf(page)).toHaveCount(0);
+  await expectNoNoteAtOpen(page);
   const [first, second] = PLAYS.openings;
   await playFromStart(page, first);
   await expect(noteOf(page).locator("p")).toHaveText(TEXT.fullAtOpen(OPENINGS));
