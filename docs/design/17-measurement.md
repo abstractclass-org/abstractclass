@@ -77,7 +77,7 @@ The events use the site's words (design 22), each for one thing:
 | `editor_analyze` | the board editor's Analyze: a position that a game can reach goes to the Analysis board | none | whether an editor's position reaches the board |
 | `review_done` | the review ends, in this visit (a review that opened done, `done_before`, sends none) | as `review_open`, and `review_seconds` (a number), `minutes`, `worker_speed` (a CPU worker's visits a second, by 5), `gpu_used` | the engine's defaults: how long a review takes on real machines, by settings and cores |
 | `gpu_test` | Auto's first test of a GPU | `gpu_outcome` (faster, slower), `gpu_ratio` (the GPU's speed over a worker's), `gpu` (maker and kind, as WebGPU gives them), `network` | the GPU's default, and whether it pays off on laptops and phones |
-| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a record, a position, a file or a link that the player brought, or as it read a line brought to Openings, or a game or a kept line as a review or a board opened, rules: the rules refused a review's game, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
+| `engine_error` | the engine fails | `error_kind` (load: the engine or a network of a page did not load, the Board editor's too, or the engine failed in the check of a record, a position, a file or a link that the player brought, or of the kept board's start, or as it read a line brought to Openings, or a game or a kept line as a review or a board opened, rules: the rules refused a review's game, gpu: the GPU did not start, or it left the pool, practice: Practice's rules engine or its bot did not start, the bot stopped, or the page could not make the game, worker: a search worker failed for good), and `rerun` for a worker that failed after it loaded (succeeded, failed, cancelled: how the task that ran on it ended) | reliability |
 | `setting_change` | an engine setting changes | `setting`, `setting_value`, `setting_scope` (browser, game) | whether the defaults fit |
 | `feature` | a feature's first use in a review, or on the Analysis board or in Openings in a visit | `feature_name` (the feature, below) | what to keep, to improve, or to explain |
 | `export` | an export, from the review or the Analysis board (the page's address tells which) | `export_kind` (share_link, review_file, analysis_file, record_copy, record_file, partner_save: the review file saved to a partner site, design 18), `link_length`, `link_too_long` | whether players share, and whether links fit a Discord message |
@@ -170,9 +170,10 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
 
      The Analysis board also checks the set-up start of the board kept in this browser (design 21, item 9). An engine
      that fails in that check refuses nothing: the board opens, and the page shows no line. The failure sends a `load`
-     report once the kept lines have loaded (`boardOpens`, `packages/site/src/checkReport.ts`). It sends none when the
-     check of what the player brings, the board's start or a kept line fails too, because that failure's report stands
-     for it.
+     report once the kept lines have loaded (`boardOpens`, `packages/site/src/checkReport.ts`). Another failure of the
+     engine in the same opening sends its report in place of this one: in the check of what the player brings, at the
+     board's start, or at a kept line. A limit: when the page asks if a board brought may replace the kept one, the
+     report waits for the player's answer. A player who leaves at that question sends none.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.
@@ -189,8 +190,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      stop the game with no report and no event.
    - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
      its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
-     engine's failure, and the reliability report must not count a visitor who left early. `engineError` reads the
-     page's events (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
+     engine's failure, and the reliability report must not count a visitor who left early. A page also ends its
+     engine as it goes, and a check that still waits for an answer then sends no report (`reportCheck`). `engineError`
+     reads the page's events (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
      - After `pagehide`, the page has gone: the report does not go. Chromium stops the download just after
        `pagehide`.
      - After `beforeunload`, the visitor started to leave: the report waits up to 10 seconds. If `pagehide` comes in

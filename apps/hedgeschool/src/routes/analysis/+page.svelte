@@ -153,6 +153,7 @@
     const gone = keptKomiProblem(kept);
     return { board: gone ? null : kept, gone, unread: read.unread };
   }
+  let keptFailure: unknown = null; // the engine's failure in the check of the kept board's start (reachedKept)
   /** The kept board (`kept`, from keptBoard), once the engine's `rules` find that a game can reach its set-up start:
    *  one kept before the check does not open (design 21). An engine that fails in the check says nothing of the start
    *  (answeredStartProblem): the board opens, as before the check, and the failure goes in the opening's report
@@ -163,7 +164,6 @@
     const gone = await answeredStartProblem(await rules, setUp).catch(e => { keptFailure = e; return null; });
     return gone ? { board: null, gone, unread: false } : kept;
   }
-  let keptFailure: unknown = null; // the engine's failure in that check
   /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
    *  imported one replaces the kept one, after the player agrees when the kept one has moves. It leaves the address at
    *  once, then the analytics start (design 22), and a reload keeps the analysis's own state. An analysis file's board

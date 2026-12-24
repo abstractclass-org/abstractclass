@@ -1,5 +1,6 @@
 // The error report of an engine that failed in a check of what a player brings (a record, a position, a file or a
-// link), or as a game or a board opened: at its start, or at a kept line (Hedge School's design 17, "Error reports").
+// link), or as a game or a board opened: in the check of the kept board's start, at its start, or at a kept line (Hedge
+// School's design 17, "Error reports").
 // The page shows the site's line for it (engineLines.ts), and counts the import or the load that a check fails as
 // `engine`. The engine's own words go in this report only.
 import { Stopped } from "@abstractclass/engine/channel.ts";
