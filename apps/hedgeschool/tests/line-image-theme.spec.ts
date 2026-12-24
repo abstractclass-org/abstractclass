@@ -6,7 +6,7 @@
 // copy, the note's "Save image" saves the copy's image, also after a change of theme. A change of theme while the site
 // makes the animated image starts it again: each of its frames has the new theme. The engine is off. With
 // LINE_IMAGE_DIR set, the spec also saves each image there, for a look. The checks are line-image.ts's, which
-// Cyanotype's spec (cyanotype-line-image.spec.ts) shares. Run:
+// Cyanotype's spec (cyanotype-line-image.spec.ts) and Mistak's (mistak-line-image.spec.ts) share. Run:
 // npx playwright test tests/line-image-theme.spec.ts --project=chromium.
 import { keepBefore } from "./keep-before.ts";
 import { expectThemedImages } from "./line-image.ts";
