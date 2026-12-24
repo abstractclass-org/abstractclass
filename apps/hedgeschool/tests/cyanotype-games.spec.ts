@@ -16,6 +16,7 @@ import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, REFUSED, keptGame, noReview, openReviewTab, pasteRecord, readStored, storeReview,
          testRecord } from "./cyanotype-review.ts";
+import { keptRows } from "./kept-game.ts";
 
 /** The test game up to the end of turn `turns`, with the players `blue` and `red`. */
 const game = (blue: string, red: string, turns: number) => testRecord(turns)
@@ -47,7 +48,6 @@ const keptIds = (page: Page) => page.evaluate(([name, store]) => new Promise<str
     keys.onsuccess = () => { open.result.close(); resolve(keys.result.map(String)); };
   };
 }), [NAME, STORES.games] as const);
-const rows = (page: Page) => page.getByRole("region", { name: "Review a game" }).locator("li");
 
 // The visitor's Decline of the practice games' link: the consent banner would cover the page (cyanotype-consent.ts).
 test.beforeEach(async ({ context }) => { await declineGames(context); });
@@ -68,11 +68,11 @@ test.describe("with the engine's files", () => {
     await openReviewTab(page);
     await expect(page.getByRole("heading", { name: "Your games" })).toBeVisible();
     const newest = [...GAMES].reverse();
-    await expect(rows(page).getByRole("link")).toHaveText(newest.map(g => g.title));
+    await expect(keptRows(page).getByRole("link")).toHaveText(newest.map(g => g.title));
     for (const [i, g] of newest.entries()) {
-      await expect(rows(page).nth(i)).toContainText(`${g.moves} moves · added `);
+      await expect(keptRows(page).nth(i)).toContainText(`${g.moves} moves · added `);
       // Each review ran to its end, so each game's Export opens
-      await expect(rows(page).nth(i).getByRole("button", { name: "Export" })).toBeEnabled();
+      await expect(keptRows(page).nth(i).getByRole("button", { name: "Export" })).toBeEnabled();
     }
     // "Continue your last review" names the last game reviewed, and opens it
     const last = page.getByRole("link", { name: /^Continue your last review/ });
@@ -82,7 +82,7 @@ test.describe("with the engine's files", () => {
     expect(id).toMatch(/^review-23-/);
     expect(parseRecord(String((await keptGame(page, id)).record)).marked.filter(Boolean).length).toBeGreaterThan(0);
     // A game's link opens its review
-    await rows(page).getByRole("link", { name: GAMES[0].title }).click();
+    await keptRows(page).getByRole("link", { name: GAMES[0].title }).click();
     await page.waitForURL(url => url.hash.startsWith("#game=review-7-"));
     await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
     expect(await local(page, LAST_REVIEW_KEY)).toMatch(/^review-7-/);
@@ -128,7 +128,7 @@ test.describe("with the engine's files", () => {
     test.setTimeout(4 * 60_000);
     for (const g of GAMES.slice(0, 2)) await paste(page, g.record);
     await openReviewTab(page);
-    await expect(rows(page)).toHaveCount(2);
+    await expect(keptRows(page)).toHaveCount(2);
     const question = page.getByRole("alertdialog", { name: "Delete this game?" });
     await page.getByRole("button", { name: `Delete ${GAMES[1].title}` }).click();
     await expect(question).toBeVisible();
@@ -136,18 +136,18 @@ test.describe("with the engine's files", () => {
     await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
     await question.getByRole("button", { name: "Cancel" }).click();
     await expect(question).toHaveCount(0);
-    await expect(rows(page)).toHaveCount(2);
+    await expect(keptRows(page)).toHaveCount(2);
     // The second game was the last one reviewed: its delete takes "Continue your last review" with it
     await page.getByRole("button", { name: `Delete ${GAMES[1].title}` }).click();
     await expect(question.getByRole("button", { name: "Delete" })).toBeEnabled(); // after the double-click time
     await question.getByRole("button", { name: "Delete" }).click();
     await expect(question).toHaveCount(0);
-    await expect(rows(page).getByRole("link")).toHaveText([GAMES[0].title]);
+    await expect(keptRows(page).getByRole("link")).toHaveText([GAMES[0].title]);
     await expect(page.getByText("Continue your last review")).toHaveCount(0);
     expect(await keptIds(page)).toEqual([expect.stringMatching(/^review-7-/)]);
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
     await page.reload();
-    await expect(rows(page).getByRole("link")).toHaveText([GAMES[0].title]);
+    await expect(keptRows(page).getByRole("link")).toHaveText([GAMES[0].title]);
   });
 
   for (const [answer, line] of [[true, "Kept in this browser until you delete them."],
