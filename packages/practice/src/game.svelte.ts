@@ -14,7 +14,7 @@ import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts"
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gtpColor, isSetUpStart, takebackCount, type KeptPractice, type PracticeRules } from "./practice.ts";
+import { gtpColor, isSetUpStart, sameGame, takebackCount, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */
@@ -61,7 +61,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
 
   /** `keptStore` keeps the game in this browser, as the game in progress (practice.ts). keep(null): none. */
   constructor(kept: K, protected rulesWorker: EngineWorker, protected bot: PracticeBot,
-              protected keptStore: { keep(kept: K | null): void }) {
+              protected keptStore: KeptStore<K>) {
     this.kept = { ...kept, moves: [...kept.moves], builds: [...kept.builds] };
   }
 
@@ -85,8 +85,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected async startProblem(_start: string): Promise<string | null> { return null; }
   /** Sets the positions and the moves played of the moves kept, as prepare() does, from the rules alone. */
   protected abstract fromRules(): Promise<void>;
-  /** A move played, by either side: its position from the rules, kept with the game (its time is in it already).
-   *  Never once the game has ended. */
+  /** A move played, by either side: its position from the rules, kept with the game (its time is in it already), in the
+   *  browser too (keptStore): the game's end knows the game in progress by its moves. Never once the game has ended. */
   protected abstract add(move: string): Promise<void>;
   /** The site's part of a takeback: the moves taken back, last first, are already out of the kept game. */
   protected undid(_undone: string[]): void {}
@@ -212,8 +212,15 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   async abort(): Promise<string | null> {
     this.end();
     const id = await this.aborted();
-    this.keptStore.keep(null);
+    this.clearKept();
     return id;
+  }
+
+  /** The game that ended is no longer the game in progress. Its save can take long: a game that took its place
+   *  meanwhile, a new one or another tab's, stays. */
+  private clearKept() {
+    const now = this.keptStore.load();
+    if (now && sameGame(now, this.kept)) this.keptStore.keep(null);
   }
 
   /** Ends the bot's worker. */
@@ -229,7 +236,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     this.thinkingSince = null;
     this.end();
     await this.finished();
-    this.keptStore.keep(null);
+    this.clearKept();
   }
 
   /** Takes the turn up: the bot plays its turn, timed, then the game ends or the player gets the rules of their move. */

@@ -199,6 +199,15 @@ export interface KeptPractice<Form extends string = string> {
   ms?: (number | null)[];
 }
 
+/** The browser's store of the game in progress, as a game and its page use it (keptStore). */
+export interface KeptStore<K extends KeptPractice = KeptPractice> { load(): K | null; keep(kept: K | null): void }
+
+/** Whether two kept games are one game at the same moves. Another tab that has the game can have played it on: its
+ *  moves then differ. A game gets its id as it starts (PracticeGame), so the browser can hold it with none yet: the
+ *  time that it started then tells it. */
+export const sameGame = (a: KeptPractice, b: KeptPractice): boolean =>
+  (a.id && b.id ? a.id === b.id : a.started === b.started) && a.moves.join() === b.moves.join();
+
 /** A game's start brought to Practice (design 24, item 4): a set-up start in the game's notation (null: the standard
  *  start), and the moves of a record from it. The moves are the game's start: they were not played against the bot. In a
  *  game with sizes, `start` is never null: a record from a standard start gives its size's empty board. With null, its

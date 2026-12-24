@@ -20,8 +20,8 @@ import type { BotMode } from "./botMessages.ts";
 import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
 import type { TabOnly } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
-import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type PracticeChoices,
-         type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
+import { komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, sameGame, type Brought, type KeptPractice, type KeptStore,
+         type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
 /** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
@@ -34,14 +34,14 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   game: string; // the game's name in the bot's commands (startBot)
   choices: { load(): PracticeChoices; save(choices: PracticeChoices): void }; // the player's choices (choicesStore)
   // The game in progress (keptStore), with what a game with board sizes or its own komi gives (PracticeRules)
-  kept: { load(): K | null; keep(kept: K | null): void; rules?: PracticeRules };
+  kept: KeptStore<K> & { rules?: PracticeRules };
   networkName(id: string): string; // a network's name in the events (practiceEvents)
   boardSize?(kept: K): string; // a game's board size in the events, in a game with several
   offers?(network: string): boolean; // whether the site still has a kept game's network. None: it has each one
   engine(): EngineSettings; // the engine settings, for the bot's form
   // The site's game, which writes the game in progress to `store`: the site's `kept`, which the page gives, so that
   // both use one store
-  create(kept: K, rules: EngineWorker, bot: PracticeBot, store: { keep(kept: K | null): void }): G;
+  create(kept: K, rules: EngineWorker, bot: PracticeBot, store: KeptStore<K>): G;
   track(name: string, params?: EventParams): void;
   trackOnce(key: string, name: string, params?: EventParams): void;
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
@@ -289,7 +289,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (!kept?.moves.length || !aside) return true;
     // The last game, whose end is still on its way into Your games (PracticeGame's finish). Another tab that had the
     // same game can have played it on since: it is then set aside as any other.
-    if (ended && ended.id === kept.id && ended.moves.join() === kept.moves.join()) return true;
+    if (ended && sameGame(ended, kept)) return true;
     if (!rules) return false;
     this.settingAside = true;
     this.notKept = null;
@@ -338,6 +338,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (what === "resign") return g.resign();
     this.trackEnd(g, "aborted");
     const id = await g.abort();
+    if (this.game !== g) return; // Abort pressed twice, during a slow save: the first took the player to the card
     this.toSettings();
     this.abortedId = id;
   }

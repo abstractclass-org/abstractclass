@@ -88,7 +88,7 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
   }
 }
 
-const noStore = { keep() {} }; // a game that no browser keeps
+const noStore = { load: () => null, keep() {} }; // a game that no browser keeps
 const kept = (human: Player): KeptPractice => ({
   version: 1, bot: { network: "test", visits: 1, variety: "low" }, human, name: "", seed: 1, moves: [], builds: [],
   started: "2026-11-17T00:00:00.000Z",

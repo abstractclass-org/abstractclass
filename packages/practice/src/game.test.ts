@@ -31,7 +31,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
   constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
     const kepts: (KeptPractice | null)[] = [];
-    super(k, rules, bot, { keep: now => { kepts.push(now && structuredClone(now)); } });
+    super(k, rules, bot, { load: () => kepts.at(-1) ?? null, keep: now => { kepts.push(now && structuredClone(now)); } });
     this.kepts = kepts;
   }
   get mover(): Player | null { return this.position?.player ?? null; }
@@ -51,6 +51,7 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   }
   protected async add(word: string) {
     const n = this.kept.moves.push(word);
+    this.keptStore.keep(this.kept);
     this.played = [...this.played, { player: positionAt(n - 1).player, word }];
     this.positions = [...this.positions, positionAt(n)];
   }
@@ -218,6 +219,37 @@ test("a game that the tab's memory holds after a fault has its id, at its end an
     assert.equal(game.savedId, "held-id"); // its review opens: "Review the game"
     assert.deepEqual(game.told.map(why => why.storeFailure), ["blocked"]);
   }
+});
+
+test("a game's end clears the game in progress only when that is still the game that ended", async () => {
+  const other = kept(0, { id: "new", started: "2026-11-11T01:00:00.000Z" }); // a new game, or another tab's
+  for (const end of ["rules", "resign", "abort"] as const) {
+    for (const now of ["the same", "another game", "played on"] as const) {
+      const game = new KeptWordGame(kept(1), fakeBot(["b1", "b2", "b3"])), what = `${end}, ${now}`;
+      let saved = () => {};
+      game.store = () => new Promise(r => { saved = () => r("kept-id"); });
+      await game.start();
+      for (const word of end === "rules" ? ["r1", "r2"] : []) await game.play(word);
+      const ending = end === "rules" ? game.play("r3") : end === "resign" ? game.resign() : game.abort();
+      await new Promise(r => setTimeout(r));
+      const last = game.kepts.at(-1)!;
+      assert.deepEqual(last.moves, game.kept.moves, what); // in progress until it is in Your games
+      const kepts = { "the same": last, "another game": other, "played on": { ...last, moves: [...last.moves, "x"] } };
+      game.kepts.push(kepts[now]);
+      saved();
+      await ending;
+      assert.deepEqual(game.kepts.at(-1), now === "the same" ? null : kepts[now], what);
+    }
+  }
+});
+
+test("Abort of a game that the browser keeps with no id yet, as its bot did not start, clears it", async () => {
+  const k = kept(0, { moves: ["b1", "r1"] });
+  const game = new WordGame(k, null!, PracticeBot.failed("words", new Error("the engine worker failed: no message")));
+  game.kepts.push(k); // as the page keeps a new game, before its start gives it an id
+  await game.start();
+  await game.abort();
+  assert.equal(game.kepts.at(-1), null);
 });
 
 test("keptOrTold: the keep's answer, or why for a game not kept and the id that the tab holds. Another error goes on", async () => {

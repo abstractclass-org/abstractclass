@@ -8,9 +8,11 @@ import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
+import type { PracticeBot } from "./bot.ts";
 import type { KeptPractice, PracticeChoices } from "./practice.ts";
 
 const { PracticePage } = await import("./page.svelte.ts");
+const { PracticeGame } = await import("./game.svelte.ts");
 const { flushSync } = await import("svelte");
 // A component's context, which the page's onDestroy needs: Svelte exports it to compiled components only
 // @ts-expect-error Svelte gives this module no types
@@ -140,4 +142,57 @@ test("the answer to play from a start brought sets the game in progress aside on
   await page.newGame("blue");
   assert.deepEqual(seen.aside, [["a"]]);
   assert.deepEqual(moves(), ["x"]);
+});
+
+/** A game on the page, on the player's turn, whose save at its end waits until the test calls the save that `saves`
+ *  holds. */
+class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, { player: 0 | 1 }, null> {
+  saves: (() => void)[] = [];
+  mover = 0 as const;
+  protected over = false;
+  protected async prepare() { await this.fromRules(); }
+  protected async fromRules() { this.positions = [{ scores: [0, 0] }]; }
+  protected async add() {}
+  protected async humanRules() { return null; }
+  protected async finished() { await this.aborted(); }
+  protected async aborted() { return this.saveWith(() => new Promise(r => { this.saves.push(() => r("id")); })); }
+}
+
+/** A page with a game under way, of the moves `a` and `b`. */
+async function pageWithGame(t: TestContext) {
+  const { page, seen, moves } = cardOver(t, game(["a", "b"], { id: "last" }));
+  const bot = { mode: "single", command: async () => "", terminate() {} } as unknown as PracticeBot;
+  const g = new SlowGame(seen.kept!, null!, bot, { load: () => seen.kept, keep: k => { seen.kept = k; } });
+  await g.start();
+  Object.assign(page, { game: g, phase: "game" });
+  page.brought = { start: null, moves: ["x"] }; // the next game's moves, which tell it from the last
+  return { page, seen, moves, g };
+}
+
+test("a new game started while the last one, resigned, is still being saved stays in the browser", async t => {
+  const { page, seen, moves, g } = await pageWithGame(t);
+  page.confirming = "resign";
+  const ending = page.confirm();
+  flushSync(); // the game's end: its New game button shows, while the save runs
+  page.toSettings();
+  await page.newGame("blue");
+  assert.deepEqual(moves(), ["x"]);
+  g.saves[0]();
+  await ending;
+  assert.deepEqual(moves(), ["x"]);
+  assert.deepEqual(seen.aside, []); // the last game's own save keeps it
+});
+
+test("Abort pressed again during a slow save does not take the player out of the next game", async t => {
+  const { page, moves, g } = await pageWithGame(t);
+  const abort = () => { page.confirming = "abort"; return page.confirm(); };
+  const first = abort(), second = abort();
+  g.saves[0]();
+  await first;
+  assert.deepEqual([page.phase, page.abortedId, moves()], ["settings", "id", undefined]);
+  await page.newGame("blue");
+  Object.assign(page, { phase: "game", abortedId: null }); // as play does, which needs a manifest
+  g.saves[1]();
+  await second;
+  assert.deepEqual([page.phase, page.abortedId, moves()], ["game", null, ["x"]]);
 });
