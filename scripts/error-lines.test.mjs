@@ -5,7 +5,9 @@
 //    files are read with Svelte's own parser, so a tag over several lines and a class in an expression count. An alert
 //    that shows its text through a snippet or a component takes the class itself: the rule does not look in there.
 //    Nor does it know which text is the failure's own: in an alert with other lines, the author gives it the class.
-// 2. text-blunder, the ink of the quality label Blunder, stands only in its places (BLUNDER_PLACES).
+// 2. The ink of the quality label Blunder stands only in its places (BLUNDER_PLACES): the class text-blunder, and its
+//    token read by name, as in text-(--blunder) and var(--blunder). Rule 2 does not see a class name that code puts
+//    together. No source file has one, and Tailwind makes no class from it.
 //
 // A failure names the file, the line and the rule. Rule 1 does not see a role that a spread or a variable gives (no
 // file has one), nor an alert that a script makes. There is one, in packages/site/src/loadNotice.ts: its box shows when
@@ -22,11 +24,14 @@ const ROOT = join(import.meta.dirname, "..");
 /** The options of a test that needs Svelte's parser. */
 const WITH_SVELTE = { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" };
 
-/** The places of text-blunder: the file, and a part of the line that holds it. */
+/** Blunder's ink: the class, or a read of its token (review.css's --blunder and --color-blunder). */
+const INK = /text-blunder(?![\w-])|\(\s*--(?:color-)?blunder(?![\w-])/;
+/** The places of Blunder's ink: the file, and a part of the line that holds it. */
 const BLUNDER_PLACES = [
   { file: "apps/hedgeschool/src/routes/puzzles/+page.svelte", line: 'change < 0 && "text-blunder"' }, // a score's fall
   { file: "packages/practice/src/PracticeActions.svelte", line: "const DANGER = " }, // Abort and Resign, on hover
   { file: "packages/review/src/review.css", line: "Blunder's ink (text-blunder) also marks" }, // the token's comment
+  { file: "packages/review/src/review.css", line: "--color-blunder: var(--blunder);" }, // the class's own colour
 ];
 
 const ALERT_RULE = 'an element with role="alert" says that something failed, so it, or an element in it, takes the '
@@ -69,7 +74,7 @@ function uncolouredAlerts(parse, file, text) {
 
 /** Rule 2's failures in one file's text. */
 const strayBlunders = (file, text) => text.split("\n").flatMap((line, i) =>
-  /text-blunder(?![\w-])/.test(line) && !placed(file, line) ? `${file}:${i + 1}: ${BLUNDER_RULE}` : []);
+  INK.test(line) && !placed(file, line) ? `${file}:${i + 1}: ${BLUNDER_RULE}` : []);
 
 test("each role=\"alert\" of the sites and the packages has text-error", WITH_SVELTE, async () => {
   const { parse } = await import("svelte/compiler");
@@ -83,7 +88,7 @@ test("text-blunder stands only in its places, and each place still holds it", ()
   assert.deepEqual(files.flatMap(([file, text]) => strayBlunders(file, text)), []);
   const lines = new Map(files.map(([file, text]) => [file, text.split("\n")]));
   assert.deepEqual(BLUNDER_PLACES.filter(p =>
-    !lines.get(p.file)?.some(line => line.includes(p.line) && line.includes("text-blunder"))), []);
+    !lines.get(p.file)?.some(line => line.includes(p.line) && INK.test(line))), []);
 });
 
 test("rule 1 names the line of an alert with no text-error, and takes each way to give it the class",
@@ -113,5 +118,9 @@ test("rule 2 names the line of a text-blunder outside its places", () => {
   assert.deepEqual(strayBlunders(file, `<p>\n${line}\n<p class="text-blunder" role="alert">`),
     [`${file}:3: ${BLUNDER_RULE}`]);
   assert.equal(strayBlunders("apps/mistak/src/new.svelte", line).length, 1, "a place is one file's");
-  assert.deepEqual(strayBlunders("apps/mistak/src/new.svelte", "text-blunder-fill"), []);
+  for (const bad of ['<p class="text-(--blunder)">', '<p class="hover:text-[var(--blunder)]/50">',
+                     '<p class="text-[color:var(--color-blunder)]">', "  color: var( --blunder, red);"])
+    assert.equal(strayBlunders("apps/mistak/src/new.svelte", bad).length, 1, bad);
+  for (const good of ["text-blunder-fill", "var(--blunder-fill)", "  --blunder: #c62b2f;"])
+    assert.deepEqual(strayBlunders("apps/mistak/src/new.svelte", good), [], good);
 });
