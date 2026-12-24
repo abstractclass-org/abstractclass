@@ -8,35 +8,25 @@ import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { PositionNumbers } from "./positionNumbers.ts";
 
 /** The results of one kind: a key's part before the moves (a shape, a search, a network and its visits, or their added
- *  maps), and what this visit knows of the store under it, by the positions' numbers: every result put or read, and the
- *  positions read and not found, which are read again only after a put. A position's reads try 24 kinds (depthKinds), and
- *  a game can have 6,000 moves, so nothing here holds a key: its text is made only to read the store (readStored). */
-interface Kind { prefix: string; found: Map<number, unknown>; absent: Set<number> }
+ *  maps), and every result put or read under it in this visit, by the positions' numbers. Undefined is a position read
+ *  and not found, which is read again only after a put. A position's reads try 24 kinds (depthKinds), and a game can have
+ *  6,000 moves, so nothing here holds a key: its text is made only to read the store (toRead). */
+interface Kind { prefix: string; results: Map<number, unknown> }
 const kinds = new Map<string, Kind>();
 const positions = new PositionNumbers();
 function kindOf(prefix: string): Kind {
   let kind = kinds.get(prefix);
-  if (!kind) kinds.set(prefix, (kind = { prefix, found: new Map(), absent: new Set() }));
+  if (!kind) kinds.set(prefix, (kind = { prefix, results: new Map() }));
   return kind;
 }
-/** Where a key's moves start, after the shape, the search, the network and the visits. Undefined for a key whose form is
- *  not an analysis's. */
-function movesAt(key: string): number | undefined {
-  let at = key.startsWith(MAP_PREFIX) ? MAP_PREFIX.length : 0;
-  for (let field = 0; field < 4; field++) {
-    const bar = key.indexOf("|", at);
-    if (bar < 0) return undefined;
-    at = bar + 1;
-  }
-  return at;
-}
+/** A key's part before the moves: the shape, the search, the network and the visits, with MAP_PREFIX for an added map. */
+const PREFIX = /^(?:map\|)?(?:[^|]*\|){4}/;
 
 export async function cachePut(key: string, value: unknown): Promise<void> {
-  const at = movesAt(key);
-  if (at !== undefined) { // a key of another form is stored alone: no read here asks for one
-    const kind = kindOf(key.slice(0, at)), position = positions.of(at < key.length ? key.slice(at).split(" ") : []);
-    kind.found.set(position, value);
-    kind.absent.delete(position);
+  const prefix = PREFIX.exec(key)?.[0];
+  if (prefix !== undefined) { // a key of another form is stored alone: no read here asks for one
+    const moves = key.slice(prefix.length);
+    kindOf(prefix).results.set(positions.of(moves ? moves.split(" ") : []), value);
   }
   await dbPut(STORES.analysis, key, value);
 }
@@ -189,10 +179,12 @@ export function cacheGetAt<T>(search: string, model: string, moves: string[], vi
 }
 /** The position's result of the last of these kinds that the store has one of, read into memory first. */
 async function lastStored<T>(asked: Kind[], moves: string[]): Promise<T | undefined> {
-  const position = positions.of(moves), unread = unreadOf(asked, moves, position);
-  if (unread.length) await readStored(unread);
-  return asked.findLast(k => k.found.has(position))?.found.get(position) as T | undefined;
+  const read = toRead(asked, moves);
+  await readStored([read]);
+  return held(asked, read.position).at(-1)?.results.get(read.position) as T | undefined;
 }
+/** The kinds of `asked` that have a result of the position in memory. */
+const held = (asked: Kind[], position: number) => asked.filter(k => k.results.get(position) !== undefined);
 /** The kinds of a position's results at `visits`, in the shapes that the readers read, the oldest first. */
 const shapeKinds = (search: string, model: string, visits: number) =>
   READ_SHAPES.map(s => kindOf(keyPrefix(search, model, visits, s)));
@@ -201,22 +193,21 @@ const shapeKinds = (search: string, model: string, visits: number) =>
 const depthKinds = (search: string, model: string, visits: number) =>
   [visits, ...BUDGETS.filter(v => v > visits)].flatMap(v => shapeKinds(search, model, v));
 
-/** A key to read from the store: its text, and where its result goes. */
-interface Unread { key: string; kind: Kind; position: number }
-/** The position's keys of these kinds not read yet in this visit. They join its moves once, and not at all when there
- *  are none: a review reads each position again after warmCache, a long game's all at the same time. */
-function unreadOf(asked: Kind[], moves: string[], position: number): Unread[] {
-  const unread = asked.filter(k => !k.found.has(position) && !k.absent.has(position));
-  if (!unread.length) return [];
-  const text = moves.join(" ");
-  return unread.map(kind => ({ key: kind.prefix + text, kind, position }));
+/** A position to read: the kinds of its results not read yet in this visit, and its moves as its keys' text, which is
+ *  made once, and not at all when there are none: a review reads each position again after warmCache, a long game's all
+ *  at the same time. */
+interface Read { moves: string[]; position: number; unread: Kind[]; text?: string }
+function toRead(asked: Kind[], moves: string[]): Read {
+  const position = positions.of(moves), unread = asked.filter(k => !k.results.has(position));
+  return { moves, position, unread, text: unread.length ? moves.join(" ") : undefined };
 }
-/** Reads these keys into memory, in one transaction, and notes the ones not stored. */
-async function readStored(unread: Unread[]) {
-  (await dbGetMany(STORES.analysis, unread.map(u => u.key))).forEach((value, i) => {
-    const { kind, position } = unread[i];
-    if (value !== undefined) kind.found.set(position, value);
-    else kind.absent.add(position);
+/** Reads the positions' unread kinds into memory, in one transaction, and notes the ones not stored. A result put while
+ *  the store was read stays. */
+async function readStored(reads: Read[]) {
+  const asked = reads.flatMap(({ position, unread, text }) => unread.map(kind => ({ key: kind.prefix + text, kind, position })));
+  (await dbGetMany(STORES.analysis, asked.map(a => a.key))).forEach((value, i) => {
+    const { kind, position } = asked[i];
+    kind.results.set(position, value ?? kind.results.get(position));
   });
 }
 
@@ -300,21 +291,19 @@ export async function warmCache(search: string, model: string, line: string[][],
                                 part = WARM_CHARACTERS): Promise<string[]> {
   const asked = depthKinds(search, model, least), found: string[] = [];
   for (let next = 0; next < line.length;) {
-    const first = next, unread: Unread[] = [];
+    const reads: Read[] = [];
     let characters = 0;
-    while (next < line.length && (next === first || characters < part)) {
-      const more = unreadOf(asked, line[next], positions.of(line[next]));
-      unread.push(...more);
-      characters += more.reduce((sum, u) => sum + u.key.length, 0);
-      next++;
+    while (next < line.length && (!reads.length || characters < part)) {
+      const read = toRead(asked, line[next++]);
+      reads.push(read);
+      characters += read.unread.reduce((sum, k) => sum + k.prefix.length + read.text!.length, 0);
     }
-    if (unread.length) await readStored(unread);
-    for (const moves of line.slice(first, next)) {
-      const position = positions.of(moves), held = asked.filter(k => k.found.has(position));
-      if (held.length) {
-        const text = moves.join(" ");
-        found.push(...held.map(k => k.prefix + text));
-      }
+    await readStored(reads);
+    for (const { moves, position, text } of reads) {
+      const kinds = held(asked, position);
+      if (!kinds.length) continue;
+      const own = text ?? moves.join(" ");
+      found.push(...kinds.map(k => k.prefix + own));
     }
   }
   return found;

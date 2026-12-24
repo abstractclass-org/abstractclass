@@ -4,8 +4,6 @@
 // shape that they read is found, and the removal of older shapes takes the others, once. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, cachePut, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
          mapPut, parentKeyMoves, removalDue, searchHolding, snapshotPositions, snapshotSearch, warmCache } from "./cache.ts";
 import type { BoardSize } from "./game.ts";
@@ -224,23 +222,29 @@ test("a result put after a read did not find it is found at each depth that it a
   assert.deepEqual(await warmCache("t5", "n1", lineKeyMoves(moves), 32), [key]); // the keys found, as they are stored
 });
 
-// What a long line keeps, by the heap after a collection: a line of N plies whose positions each keep their moves, or
-// whose reads each make their keys, grows with the square of N: at 2,000 plies, the cache of whole texts kept 15 MB, and
-// its reads held 310 MB while they waited. This one keeps 1.4 MB, and its reads hold 0.9 MB more.
-setFlagsFromString("--expose-gc");
-const collect = runInNewContext("gc") as () => void;
-const heapMB = () => { collect(); return process.memoryUsage().heapUsed / 1e6; };
+// A long line's cost is its keys' texts: each holds its position's moves, so the texts of a line grow with the square of
+// its length, and a review reads all its positions at the same time. The test counts the texts made from the moves.
+test("reading a line makes each position's text once, and reading it again makes none", async () => {
+  let texts = 0;
+  const positions = lineKeyMoves(Array.from({ length: 200 }, (_, i) => `m${i}`));
+  for (const p of positions) p.join = by => (texts++, Array.prototype.join.call(p, by));
+  const made = async (work: () => Promise<unknown>) => { texts = 0; await work(); return texts; };
+  store(positions.slice(0, 50).map(p => analysisKey("t6", "n1", [...p], 512)));
+  assert.equal(await made(() => warmCache("t6", "n1", positions, 32)), positions.length);
+  assert.equal(await made(() => Promise.all(positions.map(p => cacheGetAtLeast("t6", "n1", p, 32)))), 0);
+  assert.equal(await made(() => warmCache("t6", "n1", positions.slice(50), 32)), 0);
+});
 
-test("a long line's positions that are not stored keep each move once, and reading them again makes no keys", async () => {
-  const positions = lineKeyMoves(Array.from({ length: 2000 }, (_, i) => `m${1000 + i}`));
-  const before = heapMB();
-  await warmCache("t6", "n1", positions, 32);
-  const kept = heapMB() - before;
-  const reads = Promise.all(positions.map(p => cacheGetAtLeast("t6", "n1", p, 32)));
-  const reading = heapMB() - before; // every read has started, and none has ended
-  assert.ok((await reads).every(a => a === undefined));
-  assert.ok(kept < 5, `${kept.toFixed(1)} MB kept`);
-  assert.ok(reading < 10, `${reading.toFixed(1)} MB while the reads wait`);
+test("a read asked just before a put, and one that the store answers after it, both give the put's result", async () => {
+  const moves = ["a1", "b2"], key = analysisKey("t7", "n1", moves, 512);
+  const waiting = cacheGetAtLeast("t7", "n1", moves, 512);
+  const first = cachePut(key, { put: 1 });
+  assert.deepEqual(await waiting, { put: 1 });
+  await first;
+  assert.equal(await cacheGetAtLeast("t7", "n1", ["a1"], 512), undefined);
+  const again = cacheGetAtLeast("t7", "n1", ["a1"], 512); // noted as not stored: it asks the store for nothing
+  await cachePut(analysisKey("t7", "n1", ["a1"], 512), { put: 2 });
+  assert.deepEqual(await again, { put: 2 });
 });
 
 test("a review snapshot never takes the added maps as a search", () => {

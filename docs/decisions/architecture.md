@@ -737,9 +737,10 @@ public repository and the history rewrites.
   only for a key that it must ask the store for.
 - **Measured** on Mistak, before (790cbae0) and after, in headless Chromium on the CPU with the engine off: the first
   plies of a legal 6x6 game, opened by a link, until all its moves are listed. The peak is the highest JSHeapUsedSize of
-  the DevTools protocol, read about every 100 ms. The CPU time is that of the page's thread. Other jobs ran on the
-  machine, so the same load took up to five times longer on the clock. The CPU time varied by at most 20% at 1,600
-  plies and more.
+  the DevTools protocol, asked for every 100 ms. A busy page answered late, up to 8 seconds after the answer before, so
+  a short higher peak can be missed, before and after alike. The CPU time is that of the page's thread. Other jobs ran
+  on the machine, so the same load took up to five times longer on the clock. The CPU time varied by at most 20% at
+  1,600 plies and more.
 
   | Plies | Loads of each | Peak heap | Live heap after a collection | CPU time (loads) |
   | --- | --- | --- | --- | --- |
