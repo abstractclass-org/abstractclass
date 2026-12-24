@@ -18,8 +18,9 @@
 // response's body, the engine's files too, for every case.
 //
 // A page error is also a promise that fails with no catch, on a page with PostHog's client too (reportRejections,
-// below). A page error fails no case by itself. A case that allows none listens to `pageerror` and expects no error.
-// For a case that passes, the reporter lists its page errors at the run's end.
+// below). A page error fails no case by itself, since a case that blocks a request can cause one by intent. A case that
+// allows none listens to `pageerror` and expects no error. For a case that passes, the reporter lists its page errors
+// at the run's end.
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
@@ -29,11 +30,8 @@ import { PAGE_ERROR, PAGE_LOG } from "./page-log-reporter.ts";
 export { expect } from "@playwright/test";
 export type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
-/** One event of a page, at its time (Date.now()). */
-interface Line { time: number; text: string }
-
-/** The start of a page error's line. */
-const PAGE_ERROR_LINE = "page error: ";
+/** One event of a page, at its time (Date.now()). `pageError`: the error's own text, when the event is one. */
+interface Line { time: number; text: string; pageError?: string }
 
 /** Runs in each page before its scripts: a promise that fails with no catch stays a page error. PostHog's client sets
  *  `window.onunhandledrejection`, and its handler returns false, which cancels the event: the browser then reports no
@@ -80,16 +78,19 @@ body{font-family:"HS test font" !important}`;
   pageLogReader: [async ({ browser }, use) => {
     // The lines of each case whose log is not written yet, and the cases whose page log has ended
     const open = new Map<TestInfo, Line[]>(), ended = new WeakSet<TestInfo>();
-    const log = (text: string) => {
+    const log = (text: string, pageError?: string) => {
       let info: TestInfo;
       try { info = base.info(); } catch { return; } // between two cases: no case owns the event
       if (ended.has(info)) return;
       let lines = open.get(info);
       if (!lines) open.set(info, lines = []);
-      lines.push({ time: Date.now(), text });
+      lines.push({ time: Date.now(), text, pageError });
     };
     // A script that did not load gives a page error with no text: the failed request's line names it.
-    const onError = (e: WebError) => log(`${PAGE_ERROR_LINE}${e.error().stack || e.error().message || e.error().name}`);
+    const onError = (e: WebError) => {
+      const error = e.error().stack || e.error().message || e.error().name;
+      log(`page error: ${error}`, error);
+    };
     const onConsole = (m: ConsoleMessage) => {
       if (m.type() === "error") log(`console error: ${m.text()} (${m.location().url})`);
     };
@@ -132,6 +133,11 @@ body{font-family:"HS test font" !important}`;
     const start = Date.now();
     await use();
     const lines = pageLogReader(testInfo);
+    for (const { pageError } of lines) {
+      if (pageError === undefined) continue;
+      const description = pageError.split("\n", 2).map(line => line.trim()).join("\n");
+      testInfo.annotations.push({ type: PAGE_ERROR, description });
+    }
     if (testInfo.status !== testInfo.expectedStatus) {
       // A file, not an attachment's body: Playwright writes no body to test-results, and its list cuts it short.
       const path = testInfo.outputPath("page-log.txt");
@@ -139,10 +145,6 @@ body{font-family:"HS test font" !important}`;
         ? "Times before 0 s: before the case started, in its file's beforeAll.\n" : "";
       await writeFile(path, logText(lines, start, before));
       await testInfo.attach("page-log", { path, contentType: "text/plain" });
-    } else for (const { text } of lines) {
-      if (!text.startsWith(PAGE_ERROR_LINE)) continue;
-      const description = text.slice(PAGE_ERROR_LINE.length).split("\n", 2).map(line => line.trim()).join("\n");
-      testInfo.annotations.push({ type: PAGE_ERROR, description });
     }
   }, { auto: true }],
 });

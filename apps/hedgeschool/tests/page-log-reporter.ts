@@ -13,16 +13,15 @@
 // no chance to start.
 //
 // It also lists, at the run's end, each case that passed with a page error (a script's error, or a promise that failed
-// with no catch), with the error's first two lines. The page log gives such a case an annotation for each. The list
-// fails nothing: a case that blocks a request can cause such an error by intent. A case that allows none listens to
-// `pageerror` itself. A case that failed has its page-log.txt in place of the list.
+// with no catch), with the error's first two lines. The page log gives a case an annotation for each. The list fails
+// nothing: tests/page-log.ts says why. A case that did not pass is not in it: a failed one has its page-log.txt.
 import type { FullResult, Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter";
 import { caseName } from "./case-name.ts";
 
 /** The annotation that tests/page-log.ts gives each case that it reads. page-log.ts takes it from here. */
 export const PAGE_LOG = "page-log";
 
-/** The annotation that tests/page-log.ts gives a passed case for each page error, with the error as its description. */
+/** The annotation that tests/page-log.ts gives a case for each page error, with the error as its description. */
 export const PAGE_ERROR = "page-error";
 
 const failedBeforeFixtures = (steps: TestStep[]) =>
@@ -33,15 +32,20 @@ export default class PageLogReporter implements Reporter {
   private readonly withPageErrors: string[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
+    if (result.status === "passed") this.listPageErrors(test, result);
+    if (result.status === "skipped" || result.annotations.some(a => a.type === PAGE_LOG)) return;
+    if (failedBeforeFixtures(result.steps)) return;
+    this.withoutPageLog.push(caseName(test));
+  }
+
+  private listPageErrors(test: TestCase, result: TestResult) {
     const errors = new Map<string, number>(); // each error's text, with its count
     for (const { type, description = "" } of result.annotations) {
       if (type === PAGE_ERROR) errors.set(description, (errors.get(description) ?? 0) + 1);
     }
-    if (errors.size > 0) this.withPageErrors.push([`  ${caseName(test)}`,
-      ...[...errors].map(([text, count]) => `    ${count} x ${text.replaceAll("\n", "\n      ")}`)].join("\n"));
-    if (result.status === "skipped" || result.annotations.some(a => a.type === PAGE_LOG)) return;
-    if (failedBeforeFixtures(result.steps)) return;
-    this.withoutPageLog.push(caseName(test));
+    if (errors.size === 0) return;
+    const rows = [...errors].map(([text, count]) => `    ${count} x ${text.replaceAll("\n", "\n      ")}`);
+    this.withPageErrors.push([`  ${caseName(test)}`, ...rows].join("\n"));
   }
 
   async onEnd(result: FullResult): Promise<{ status?: FullResult["status"] } | undefined> {

@@ -181,8 +181,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   use (`tests/page-log-reporter.ts`). A command line's `--reporter` replaces the config's reporters, and then this
   check and the skip check do not run. For a JSON report, set `PLAYWRIGHT_JSON_OUTPUT_FILE` to its file instead: the
   config adds the JSON reporter to its list.
-- **A promise that fails with no catch** is a page error on every page of the tests. PostHog's client cancels the
-  browser's report of it, so `tests/page-log.ts` runs a script in each page that keeps the report (`reportRejections`).
+- **A promise that fails with no catch** is a page error on every page that the page log reads. PostHog's client
+  cancels the browser's report of it, so `tests/page-log.ts` runs a script in each page that keeps the report
+  (`reportRejections`). A browser that a case launches itself has neither the page log nor the script.
   A page error fails no case by itself: a case that allows none listens to `pageerror`, and expects no error. The
   run's end lists each case that passed with a page error (`tests/page-log-reporter.ts`). Some are intended, such as
   those of the load notice's cases, which block the page's code.

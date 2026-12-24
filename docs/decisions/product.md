@@ -15907,9 +15907,9 @@ stayed silent. The page log and each spec's own `pageerror` listener missed such
   holds `window.onunhandledrejection`: PostHog's handler still runs, and what it returns cancels nothing. A list in the
   page goes with the page, and each spec's listener would need it too. Now the page log and every listener see the
   error as any page error.
-- **A page error still fails no case by itself.** Some cases cause one by intent (the load notice's block the page's
-  code). A case that allows none keeps its `pageerror` listener. So that no error of a passed case stays unseen, the
-  run's reporter lists each such case with its errors at the end.
+- **A page error still fails no case by itself.** Some cases cause one by intent (those of the load notice block
+  the page's code). A case that allows none keeps its `pageerror` listener. So that no error of a passed case stays
+  unseen, the run's reporter lists each such case with its errors at the end.
 - **The specs' own listeners stay.** 11 spec files besides `support-open.spec.ts` listen to `pageerror`. Each fails its
   case on an error, or waits for one, which the page log does not do. `support-open.spec.ts` lost its own list.
 - **PostHog's requests are blocked on the site's own path too** in `error-page.spec.ts` and `load-notice.spec.ts`

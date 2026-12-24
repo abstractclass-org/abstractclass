@@ -9,8 +9,8 @@ const caseOf = (line, title) => ({
   location: { file: join(process.cwd(), "tests", "x.spec.ts"), line },
   titlePath: () => ["", "chromium", "x.spec.ts", title],
 });
-const passed = (...errors) => ({
-  status: "passed", steps: [],
+const result = (status, ...errors) => ({
+  status, steps: [],
   annotations: [{ type: PAGE_LOG }, ...errors.map(description => ({ type: PAGE_ERROR, description }))],
 });
 
@@ -30,8 +30,8 @@ async function run(ends) {
 
 test("a case that passed with page errors is listed, each error once with its count, and the run passes", async () => {
   const { verdict, printed } = await run([
-    [caseOf(3, "quiet"), passed()],
-    [caseOf(9, "loud"), passed("Error: a\n    at f (x.js:1:2)", "Error: b", "Error: b")],
+    [caseOf(3, "quiet"), result("passed")],
+    [caseOf(9, "loud"), result("passed", "Error: a\n    at f (x.js:1:2)", "Error: b", "Error: b")],
   ]);
   assert.equal(verdict, undefined);
   assert.equal(printed, [
@@ -43,6 +43,11 @@ test("a case that passed with page errors is listed, each error once with its co
   ].join("\n"));
 });
 
+test("a case that did not pass is not listed: a failed one has its page-log.txt", async () => {
+  const ends = ["failed", "timedOut", "skipped"].map((status, i) => [caseOf(i, status), result(status, "Error: a")]);
+  assert.deepEqual(await run(ends), { verdict: undefined, printed: "" });
+});
+
 test("a run with no page error prints no list", async () => {
-  assert.deepEqual(await run([[caseOf(3, "quiet"), passed()]]), { verdict: undefined, printed: "" });
+  assert.deepEqual(await run([[caseOf(3, "quiet"), result("passed")]]), { verdict: undefined, printed: "" });
 });
