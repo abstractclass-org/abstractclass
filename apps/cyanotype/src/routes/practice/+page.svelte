@@ -176,7 +176,7 @@
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="The network that {ENGINE_NAME} plays with."
                 nameHelp={'The name above the board. Without a name, the page shows "You".'}
-                bot={ENGINE_NAME} ready={page.ready} onside={side => page.newGame(side)}>
+                bot={ENGINE_NAME} ready={page.ready} saving={page.saving} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against {ENGINE_NAME}, the engine, in your browser, with no clock: it searches each move to
       the visits you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}

@@ -178,9 +178,21 @@ How strong each setting plays against people is not measured yet.
      `packages/practice/src/page.svelte.ts`), which first sets the game in progress aside: it goes into Your games,
      unfinished. It can be a game that another tab started after this page showed its card. That tab can play it on, and
      its end then goes into Your games as another game. When the browser does not keep the game set aside in Your games,
-     the card says so (item 10), and the side pressed again starts the new game. When the engine cannot read the game,
-     or the page fails, the game stays in progress, and the card says "The page has an error. Start a new game." The
-     side pressed again then replaces it. Each site's Practice does the same.
+     the card says so (item 10), and the side pressed again starts the new game. Each site's Practice does the same.
+   - **A game that the page cannot set aside** stays in progress. The card says so first, and that the player can lose
+     the game. The side pressed again tries once more, and then the new game replaces it. The lines are
+     `UNMADE_LINES` in the practice package, one for each case:
+     - The page fails, in its rules engine or in the site's code. A page loaded again has a new rules engine and
+       resumes the game, so the line offers that first: "The page has an error. Your last game is not in Your games.
+       To try to open that game again, load the page again. If you start a new game, you can lose that game."
+     - The rules or the site cannot read the game. A new load does not help: "The page cannot read your last game. That
+       game is not in Your games. If you start a new game, you lose that game."
+     - The browser does not keep the game in Your games, and this tab cannot hold it. The fault's line (item 10) says
+       why, and then: "To open that game again, load the page again. If you start a new game, you can lose that game."
+   - **A wait of over a second** while the page sets a game aside shows on the card: the side buttons go off, and the
+     line above them says "Saving your last game…". The wait has no limit, as the game must be in Your games before
+     another takes its place. A shorter wait shows nothing (item 10 gives the reason for the second). The same holds
+     after the answer to play from a start brought.
    - **A game with no moves** gives way to a new game with no message: it has nothing to review.
 10. **A game that ends goes into Your games** in the Review tab, kept at once, and its review is one click away.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the
@@ -202,6 +214,12 @@ How strong each setting plays against people is not measured yet.
     ([Nielsen, "Response Times: The 3 Important Limits"](https://www.nngroup.com/articles/response-times-3-important-limits/)).
     After the second, the next game starts. When the save fails later, only the last game's review says that this tab
     alone holds the game.
+    When the site's own code fails in the save of an end, the game's end has New game alone. The browser still has the
+    game as the game in progress, and the next game sets it aside first (item 9). The game's end and the card say so:
+    "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to put
+    your last game into Your games." An end sends one error report at most: the stored game (design 25) and the game in
+    Your games come from the same record, so one fault can fail both. An error in the sending of the stored game does
+    not stop an Abort. Abort confirmed again during a slow save waits for that save.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the
@@ -267,10 +285,11 @@ How strong each setting plays against people is not measured yet.
       works in the same tab (`again` and `linked` of `PracticePage`,
       [design 29](29-shared-packages.md)). A page with a game in progress stays as it is when a link opens in its tab.
     - **A game that the page cannot make** goes back to the settings card, which says "The page has an error. Start a
-      new game." (`UNMADE_LINE` in the practice package), and the error goes in one report. The game has no Abort:
+      new game." (`UNMADE_LINES` in the practice package), and the error goes in one report. The game has no Abort:
       the page has no game to show. The cause is most often a kept game that the site's code cannot read. The page
       resumes the kept game at each load, so a new load fails again on it. A new game replaces the kept game.
-      A kept game with moves goes into Your games first, when the site can still read it (item 9).
+      A kept game with moves goes into Your games first, when the site can still read it. When it cannot, the card
+      says so before a new game replaces the game (item 9).
     - **The threads:** 16 search threads on the GPU, and two for each CPU worker. They are the most that a move
       uses. KataGo's play settings give each thread at least 8 of a move's new playouts (`minPlayoutsPerThread`,
       KataGo's default for GTP). So a move with N new playouts searches with T threads: N / 8, rounded down, at least
@@ -515,12 +534,13 @@ How strong each setting plays against people is not measured yet.
   the move list's frame, which keeps the position shown in view, and its skeleton while the bot starts. The page gives
   the list's rows, and a game whose notation gives one number to two turns makes them with the review's helper
   (`numberedRows` in `packages/analysis/src/model.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on
-  the card or beside the game (the browser did not keep the last game, the page could not make the last game, a start
-  refused, a game aborted, the next game's start, a kept game whose network the site no longer has). The card says
-  first that this tab alone holds the last game, when it does (`TabOnlyLine.svelte`, from `@abstractclass/review`).
-  `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and the settings that
-  Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a game's end, and the
-  line of a game that this tab alone holds, after a refusal or a fault. `NotKeptLine.svelte`: the error line of a fault,
+  the card or beside the game (the browser did not keep the last game, the page could not make the last game, set it
+  aside or save its end, a start refused, a game aborted, the next game's start, a kept game whose network the site no
+  longer has). The card says first that this tab alone holds the last game, when it does (`TabOnlyLine.svelte`, from
+  `@abstractclass/review`). `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings,
+  and the settings that Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after
+  a game's end, the line of a game that this tab alone holds, after a refusal or a fault, and the line of a save that
+  failed in the site's own code. `NotKeptLine.svelte`: the error line of a fault,
   which both show above the tab's line. Each site's game keeps its end in Your games through the practice's game
   (`saveWith`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
   tab alone holds it, `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next

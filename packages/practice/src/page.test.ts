@@ -89,18 +89,18 @@ test("a game that the browser does not keep in Your games: the card says why fir
 test("a game that cannot be set aside stays, and the card says so before a new game replaces it", async t => {
   const refused = new EngineError({ error: "not legal" } as ConstructorParameters<typeof EngineError>[0]);
   const throws = (error: Error) => async () => { throw error; };
-  for (const [aside, reports] of [
-    [throws(new Error("a fault")), 1], [throws(refused), 0],
-    [async () => null, 0], // the site cannot read it
-    [throws(new NotKept("blocked")), 0], // not even this tab's memory holds it
+  for (const [aside, reports, why] of [
+    [throws(new Error("a fault")), 1, "fault"], [throws(refused), 0, "unread"],
+    [async () => null, 0, "unread"], // the site cannot read it
+    [throws(new NotKept("blocked")), 0, "unkept"], // not even this tab's memory holds it
   ] as const) {
     const { page, seen, moves } = cardOver(t, game(["a"]), aside);
     await page.newGame("blue");
-    assert.equal(page.unmade, true);
+    assert.equal(page.unmade, why);
     assert.deepEqual(moves(), ["a"]);
     assert.equal(seen.errors.length, reports); // a refusal's fault is in the game kept
     await page.newGame("blue");
-    assert.equal(page.unmade, false);
+    assert.equal(page.unmade, null);
     assert.deepEqual(moves(), []);
     assert.equal(seen.errors.length, reports);
   }
@@ -147,9 +147,56 @@ test("an engine that fails as the answer sets the game aside: one report, and th
   page.brought = { start: null, moves: ["x"] };
   page.replacing = true;
   await page.answer(true);
-  assert.deepEqual([page.unmade, moves(), page.brought?.moves, seen.errors.length], [true, ["a"], ["x"], 1]);
+  assert.deepEqual([page.unmade, moves(), page.brought?.moves, seen.errors.length], ["fault", ["a"], ["x"], 1]);
   await page.newGame("blue");
-  assert.deepEqual([page.unmade, moves(), seen.errors.length], [false, ["x"], 1]);
+  assert.deepEqual([page.unmade, moves(), seen.errors.length], [null, ["x"], 1]);
+});
+
+test("a game that the page cannot make, and then cannot set aside: the card says so before a new game replaces it", async t => {
+  const { page, seen, moves } = cardOver(t, game(["a"]), async () => null);
+  Object.assign((page as unknown as { site: object }).site, { engine: () => ({}) }); // its `create` throws
+  Object.assign(page, { manifest: { artifacts: [] } });
+  await page.play(seen.kept!, "resumed");
+  assert.deepEqual([page.phase, page.unmade], ["settings", "unmade"]); // this line does not say that the game can go
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, moves()], ["unread", ["a"]]);
+  await page.newGame("blue");
+  assert.deepEqual(moves(), []);
+});
+
+test("a game set aside after its line, which this tab then holds: the line goes, as the game is in progress no more", async t => {
+  const answers = [new Error("a fault"), new NotKept("blocked", "held")];
+  const { page, seen } = cardOver(t, game(["a"]), async () => { throw answers.shift()!; });
+  await page.newGame("blue");
+  assert.equal(page.unmade, "fault");
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, page.notKept?.held, seen.kept], [null, "held", null]);
+});
+
+test("a game set aside for over a second: the card says that the page saves it, until the wait ends", async t => {
+  for (const start of ["new game", "brought"] as const) {
+    let save = () => {};
+    const { page } = cardOver(t, game(["a"]), () => new Promise(r => { save = () => r("id"); }));
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    page.replacing = start === "brought";
+    const wait = start === "brought" ? page.answer(true) : page.newGame("blue");
+    t.mock.timers.tick(999);
+    assert.equal(page.saving, false, start);
+    t.mock.timers.tick(1);
+    assert.equal(page.saving, true, start);
+    save();
+    await wait;
+    assert.equal(page.saving, false, start);
+    t.mock.timers.reset();
+  }
+});
+
+test("a game set aside in under a second shows no sign, then or later", async t => {
+  const { page } = cardOver(t, game(["a"]));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await page.newGame("blue");
+  t.mock.timers.tick(5000);
+  assert.equal(page.saving, false);
 });
 
 /** A game on the page, on the player's turn, whose save at its end waits until the test calls the save that `saves`
@@ -269,18 +316,35 @@ test("a visitor who leaves while a side waits for the last game's save starts no
   assert.deepEqual([moves(), games.length], [undefined, 1]);
 });
 
-test("Abort pressed again during a slow save: neither its end nor its fault is the next game's", async t => {
-  const { page, moves, games, end } = await pageWithGame(t);
-  const first = end("abort"), second = end("abort");
+test("Abort confirmed again during a slow save: one save, and one report when it fails", async t => {
+  for (const fault of [null, new TypeError("a fault")]) {
+    const { page, seen, games, end } = await pageWithGame(t);
+    const first = end("abort"), second = end("abort");
+    assert.equal(games[0].saves.length, 1);
+    games[0].saves[0](fault ?? undefined);
+    await Promise.all([first, second]);
+    assert.deepEqual([page.phase, page.abortedId, seen.errors], ["settings", fault ? null : "id", fault ? [fault] : []]);
+  }
+});
+
+test("the site's code fails as it sends the stored game: the first Abort works, with one report", async t => {
+  for (const saveFails of [false, true]) { // the save can fail on the same fault, which is no second report
+    const { page, seen, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
+    Object.assign((page as unknown as { site: object }).site, { ended: () => { throw fault; } });
+    const ending = end("abort");
+    games[0].saves[0](saveFails ? new TypeError("a fault") : undefined);
+    await ending;
+    assert.deepEqual([page.phase, page.abortedId, seen.errors.length], ["settings", saveFails ? null : "id", 1]);
+  }
+});
+
+test("the site's code fails as it sends a resigned game: one report, and the game's end shows", async t => {
+  const { page, seen, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
+  Object.assign((page as unknown as { site: object }).site, { ended: () => { throw fault; } });
+  const ending = end("resign");
   games[0].saves[0]();
-  await first;
-  assert.deepEqual([page.phase, page.abortedId, moves()], ["settings", "id", undefined]);
-  await page.newGame("blue");
-  await settled();
-  games[0].saves[1](new NotKept("blocked", "held"));
-  await second;
-  assert.deepEqual([page.phase, page.abortedId, moves()], ["game", null, ["x"]]);
-  assert.deepEqual([page.notKept, page.tabOnly], [null, null]);
+  await ending;
+  assert.deepEqual([page.phase, page.line, games[0].savedId, seen.errors], ["game", "resigned", "id", [fault]]);
 });
 
 test("the rules end the game while the question on Abort or Resign is open: the question goes, and the game stays", async t => {
@@ -305,8 +369,35 @@ test("an error of the site's own code in the save of an end: one report, and the
     await ending;
     if (what === "resign") page.toSettings(); // its New game button. Abort goes to the card itself
     assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], ["a", "b"]], what);
+    assert.equal(page.unmade, "unsaved", what); // at the game's end and on the card
     await page.newGame("blue");
     await settled();
     assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [["a", "b"]], 1], what);
+    assert.equal(page.unmade, null, what);
   }
+});
+
+test("an error in the save of an end: no line says that the next game saves it again when that is not so", async t => {
+  for (const now of [null, game(["c"], { started: "2026-12-24T01:00:00.000Z" })]) { // the browser has no copy, or another game
+    const { page, seen, games, end } = await pageWithGame(t);
+    const ending = end("resign");
+    seen.kept = now;
+    games[0].saves[0](new TypeError("a fault"));
+    await ending;
+    assert.equal(page.unmade, null);
+  }
+});
+
+test("an error in the save of an end that comes once the next game has started is not that game's", async t => {
+  const { page, seen, games, end } = await pageWithGame(t);
+  const ending = end("resign");
+  page.toSettings();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const next = page.newGame("blue");
+  t.mock.timers.tick(1000);
+  await next;
+  await settled();
+  games[0].saves[0](new TypeError("a fault"));
+  await ending;
+  assert.deepEqual([page.phase, page.unmade, seen.errors.length], ["game", null, 1]);
 });

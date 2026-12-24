@@ -1,8 +1,8 @@
 // The engine's failure on each page that runs it, on each site: Practice, the Board editor, the review and the Analysis
 // board, and Hedge School's Openings. Cyanotype's cases run with CYANOTYPE_BASE_URL, and Mistak's with MISTAK_BASE_URL.
-// Each page shows the site's line (engineLine in packages/site, UNMADE_LINE in packages/practice): what failed, then what the player can do. The error's message
-// is the code's: it goes into the error report only, and the page never shows it. The engine's worker fails one
-// request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
+// Each page shows the site's line (engineLine in packages/site, UNMADE_LINES in packages/practice): what failed, then
+// what the player can do. The error's message is the code's: it goes into the error report only, and the page never
+// shows it. The engine's worker fails one request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
 import { expect, test, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";

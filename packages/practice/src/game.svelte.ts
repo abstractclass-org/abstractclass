@@ -60,6 +60,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   readonly kept: K;
   ending: Promise<unknown> | null = null; // the end by the rules or Resign: done once Your games has the game, or not
   unsaved = false; // the site's own code failed in the save of its end: the browser still has it as the game in progress
+  private aborting: Promise<string | null> | null = null; // the Abort, once the player confirmed it
   private closed = false; // the bot is ended: no move is kept after it
   private asked: K | null = null; // the browser's copy with a move that the rules have not answered yet (addMove)
   private humanSince: number | null = null; // when the player's move began (performance.now), on the player's turn
@@ -215,8 +216,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   }
 
   /** The game ends without a result, at any time: it is no longer the game in progress. Answers the id of the game that
-   *  the site keeps, or null. */
-  abort(): Promise<string | null> { return this.endWith(() => this.aborted()); }
+   *  the site keeps, or null. Abort confirmed again during a slow save waits for that save. */
+  abort(): Promise<string | null> { return (this.aborting ??= this.endWith(() => this.aborted())); }
 
   /** Ends the bot, then runs the site's part of the game's end (`save`), and answers what that answers. The game is then
    *  no longer the game in progress. An error of the site's own code in `save` goes to the page's report from here, as

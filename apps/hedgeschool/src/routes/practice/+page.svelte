@@ -158,7 +158,7 @@
      side, which starts the game. -->
 {#snippet settingsCard()}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(networkName(n.id), networkMB(n.id))])}
-                networkHelp="The larger network plays stronger, and takes longer." bot={BOT_NAME} ready={page.ready} onside={side => page.newGame(side)}>
+                networkHelp="The larger network plays stronger, and takes longer." bot={BOT_NAME} ready={page.ready} saving={page.saving} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against the engine, in your browser, with no clock: the bot searches each move to the visits
       you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}

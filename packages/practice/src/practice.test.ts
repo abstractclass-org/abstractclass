@@ -7,7 +7,7 @@ import {
   botLabel, broughtLine, choicesStore, gtpAnswer, HEAD_START, keptStore, komiHelp, komiLine, komiSide, komiTaken, newPractice,
   nextStart, gaugeWidth, practiceFrom, practiceHref, practiceOutcome, resignResult, scoreResult, scoreStore, scoreTitle,
   networkLabel, settingsCommands, stoppedLine, takebackCount,
-  turnsOf, UNMADE_LINE, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
+  turnsOf, UNMADE_LINES, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
 } from "./practice.ts";
 import { numberedRows } from "@abstractclass/analysis/model.ts";
 
@@ -94,9 +94,20 @@ test("a game that stopped says why in the site's words, with the site's bot, and
   assert.equal(stoppedLine("threw", "Bot"), "Bot has an error. Abort the game. Then start a new game.");
   assert.equal(stoppedLine("crashed", "Bot"), "Bot stopped. Load the page again.");
   assert.equal(stoppedLine("page", "Bot"), "The page has an error. Abort the game. Then load the page again.");
-  assert.equal(UNMADE_LINE, "The page has an error. Start a new game.");
   for (const line of ["starting", "human", "bot", "over", "resigned", "failed", "toString"])
     assert.equal(stoppedLine(line, "Bot"), null, line);
+});
+
+test("the lines on a last game that the page could not make, set aside or save: what is so, and what a new game does", () => {
+  assert.deepEqual(UNMADE_LINES, {
+    unmade: "The page has an error. Start a new game.",
+    fault: "The page has an error. Your last game is not in Your games. To try to open that game again, load the page again. "
+      + "If you start a new game, you can lose that game.",
+    unread: "The page cannot read your last game. That game is not in Your games. If you start a new game, you lose that game.",
+    unkept: "To open that game again, load the page again. If you start a new game, you can lose that game.",
+    unsaved: "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to "
+      + "put your last game into Your games.",
+  });
 });
 
 test("the bot's GTP: its answers, its settings with the site's half-life, and its name", () => {

@@ -322,11 +322,33 @@ export function stoppedLine(line: string, bot: string): string | null {
   return Object.hasOwn(words, line) ? words[line as PracticeStop] : null;
 }
 
-/** The settings card's line about a game that the page could not make, or could not set aside for the next one
- *  (PracticePage.unmade), in the form of stoppedLine's lines. The game has no Abort then: the page has no game to show.
- *  The page keeps the game in progress, and a page loaded again resumes it, so when that game is the cause (a kept game
- *  that the site's code cannot read), the page fails on it again. A new game replaces the game kept. */
-export const UNMADE_LINE = "The page has an error. Start a new game.";
+/** What the page could not do with the last game (PracticePage.unmade):
+ *  - `unmade`: the page could not make it.
+ *  - `fault`, `unread` and `unkept`: the page could not set it aside for the next one, so the browser still has it as
+ *    the game in progress. The page failed (its rules engine, or the site's code), the rules or the site cannot read
+ *    the game, or neither the browser nor this tab could hold it in Your games.
+ *  - `unsaved`: the site's code failed in the save of its end. The browser still has it as the game in progress, and
+ *    the next game sets it aside first. */
+export type Unmade = "unmade" | "fault" | "unread" | "unkept" | "unsaved";
+
+/** The line for each, on the settings card (PracticeNotice.svelte) and for `unsaved` at the game's end too
+ *  (GameEnd.svelte). Text that a player follows: strict Simplified Technical English. "Your last game" is NotKeptLine's
+ *  name for it, as it can be a game in progress, another tab's or one that ended.
+ *  - `unmade`: a page loaded again resumes the game kept, so when that game is the cause, the page fails on it again. A
+ *    new game sets it aside or replaces it, and the card says so first when it cannot set it aside.
+ *  - The three of a game not set aside say that the player can lose it: the side pressed again tries once more, and then
+ *    the new game replaces it. A page loaded again has a new rules engine and resumes the game. That does not help a
+ *    game that the rules cannot read. After a fault it can fail again, so the line says "try".
+ *  - `unkept` comes under NotKeptLine, which says that the game is not in Your games, and why. */
+export const UNMADE_LINES: Record<Unmade, string> = {
+  unmade: "The page has an error. Start a new game.",
+  fault: "The page has an error. Your last game is not in Your games. To try to open that game again, load the page again. "
+    + "If you start a new game, you can lose that game.",
+  unread: "The page cannot read your last game. That game is not in Your games. If you start a new game, you lose that game.",
+  unkept: "To open that game again, load the page again. If you start a new game, you can lose that game.",
+  unsaved: "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to "
+    + "put your last game into Your games.",
+};
 
 /** A GTP response's text: `= TEXT` gives TEXT. Throws on `? ERROR`, with the bot's message (the engine package's
  *  gtpText reads the response). */

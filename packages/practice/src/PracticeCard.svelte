@@ -17,6 +17,7 @@
     nameHelp?: string; // what the player's name is for (Hedge School's: the game's record)
     bot?: string; // the bot's name, at a sentence's start: "HedgeFund starts 300 points ahead"
     ready: boolean; // the rules are loaded: a game can start
+    saving: boolean; // the page saves the last game first, for over a second (PracticePage.saving): no game can start
     intro: Snippet; // what the game is, under the heading
     notes?: Snippet; // the site's notices: a record brought, a game aborted
     settings?: Snippet; // the game's own settings, above the network: the board's size
@@ -25,7 +26,7 @@
     onside: (side: PracticeChoices["side"]) => void; // a side chosen: the game starts
   }
   let { choices = $bindable(), networks, networkHelp,
-        nameHelp = `For the game's record. Without one, the record says "You".`, bot = "The bot", ready, intro, notes,
+        nameHelp = `For the game's record. Without one, the record says "You".`, bot = "The bot", ready, saving, intro, notes,
         settings, komiRule = HEAD_START, names = ["Blue", "Red"], onside }: Props = $props();
 
   // The visits box's text while the player types in it (null: it shows the setting). The visits change when the box is
@@ -118,10 +119,12 @@
          padding on each side. A row wider than that (Mistak's White and Black, in a wide font at 320 pixels) puts its
          last side on a second line, inside the card's border. -->
     <div class="mt-3 pt-4 border-t border-line">
-      <p class="mb-3 text-sm font-medium text-center">{ready ? "Choose your side to start" : "Loading the rules…"}</p>
+      <p class="mb-3 text-sm font-medium text-center" role="status">
+        {!ready ? "Loading the rules…" : saving ? "Saving your last game…" : "Choose your side to start"}
+      </p>
       <div class="-mx-4 flex flex-wrap justify-center items-end gap-4">
         {#each [["blue", 0, names[0]], ["random", "either", "Random"], ["red", 1, names[1]]] as const as [side, dot, label] (side)}
-          <button type="button" disabled={!ready || visitsWrong || komiWrong} onclick={() => onside(side)}
+          <button type="button" disabled={!ready || saving || visitsWrong || komiWrong} onclick={() => onside(side)}
                   class={["grid justify-items-center gap-1.5 rounded-lg", side === "random" ? "px-5 py-4" : "px-4 py-3",
                           choices.side === side && "border-accent"]}
                   aria-label="Play as {label}">

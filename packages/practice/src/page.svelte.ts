@@ -21,7 +21,7 @@ import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
 import type { TabOnly } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
 import { isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type KeptStore,
-         type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules } from "./practice.ts";
+         type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules, type Unmade } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
 /** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
@@ -54,9 +54,9 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   forward?(move: G["played"][number]): void; // a step forward, through `move`
 }
 
-/** The longest wait for the last game's save before the next game starts, in milliseconds (lastSaved). The page shows
- *  nothing of the wait: a second is Nielsen's limit for a person's flow of thought, under which a wait needs no sign
- *  (design 24, item 10). */
+/** The longest wait for the last game's save before the next game starts (lastSaved), and the wait for a game set aside
+ *  before the card says so (setAside), in milliseconds. A second is Nielsen's limit for a person's flow of thought, under
+ *  which a wait needs no sign (design 24, items 9 and 10). */
 const SAVE_WAIT_MS = 1000;
 
 /** Seconds, as the side column gives the bot's time: one decimal under 10. */
@@ -93,10 +93,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // What the player opens again then (engineLine): the link, for a start that came in the address. The start has left
   // the address, and the browser keeps none, so a new load shows Practice without it.
   again = $state<Again>("page");
-  // The page could not make the last game, or could not set it aside (tellUnmade): the settings card says so
-  // (UNMADE_LINE) until a new game starts. `unmadeGame`: the game that the line is about, by the time it started.
-  private unmadeGame = $state<string | null>(null);
-  unmade = $derived(this.unmadeGame !== null);
+  // The page could not make the last game, set it aside or save its end (tellUnmade): the settings card says so
+  // (UNMADE_LINES), and the game's end for a save, until a new game starts. `game`: the game that the line is about, by
+  // the time it started.
+  private unmadeGame = $state.raw<{ game: string; why: Unmade } | null>(null);
+  unmade = $derived(this.unmadeGame?.why ?? null);
   // The site no longer has the network of the game in progress, whose bot cannot start: the page let the game go, and
   // the settings card says so until a new game starts.
   dropped = $state(false);
@@ -148,8 +149,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
+  private endFailed: G | null = null; // the game whose end sent its error report (reportEnd)
   // The page waits for a game to go into Your games (lastSaved, setAside): a side pressed meanwhile starts no game
   private settingAside = false;
+  saving = $state(false); // a game set aside has taken over a second (SAVE_WAIT_MS): the card says so, its sides off
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
@@ -244,7 +247,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (this.left) return bot.terminate(); // the page went while its bot started
     try {
       const g = (this.game = this.site.create(kept, this.rules, bot, this.site.kept));
-      g.onFail = e => this.site.engineError(e, "practice");
+      g.onFail = e => {
+        if (!g.unsaved) return this.site.engineError(e, "practice");
+        this.reportEnd(g, e);
+        // The next game sets this one aside first, when the browser still has it with moves (setAside)
+        const now = this.site.kept.load();
+        if (this.starting === kept && !g.savedId && now?.moves.length && isCopyOf(now, g.kept)) this.tellUnmade(kept, "unsaved");
+      };
       // A save that ends once another game has started tells nothing: its fault is not that game's
       g.onNotKept = why => { if (this.starting === kept) this.tellNotKept(why); };
       g.onKept = id => { if (this.starting === kept) this.tellKept(id); };
@@ -252,10 +261,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       if (g.status !== "failed" && g.mode)
         this.site.track("practice_start", { ...this.params(g, g.mode), practice_from: from });
       if (g.status !== "failed" && kept.komi) this.used("practice komi"); // design 17's feature: a game with a komi
-    } catch (e) { // the page could not make the game: the settings card, for a new game (UNMADE_LINE)
+    } catch (e) { // the page could not make the game: the settings card, for a new game (UNMADE_LINES)
       bot.terminate();
       this.toSettings();
-      this.tellUnmade(kept);
+      this.tellUnmade(kept, "unmade");
       this.site.engineError(e, "practice");
     }
   }
@@ -311,9 +320,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  visitor has left the page, or when the card has first to tell the player what became of that game: the side
    *  pressed again then starts the next game.
    *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
-   *  - It could not be set aside (the engine cannot read it, or the page failed): it stays in progress, and the card
-   *    gives the line of a game that the page could not make (tellUnmade). The next game then replaces it.
-   *  The site stores the game set aside under a new id (send.ts, storedGame). */
+   *  - It could not be set aside (the engine cannot read it, the page failed, or nothing could hold it): it stays in
+   *    progress, and the card says why, and that a new game can lose it (tellUnmade). The next game then replaces it.
+   *  The wait has no limit, as the game must be in Your games before another takes its place. After SAVE_WAIT_MS the card
+   *  says that the page saves it (`saving`). The site stores the game set aside under a new id (send.ts, storedGame). */
   private async setAside(): Promise<boolean> {
     const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside, ended = this.endSent;
     if (!kept?.moves.length || !aside) return true;
@@ -325,30 +335,36 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.settingAside = true;
     this.notKept = null;
     this.tabOnly = null;
+    const sign = setTimeout(() => { this.saving = true; }, SAVE_WAIT_MS);
     try {
       const id = await keptOrTold(() => aside(kept, rules), this.tellNotKept);
       if (this.left) return false;
-      if (!id) return this.tellUnmade(kept); // nothing holds it: the site cannot read it, or this tab cannot copy it
+      // Nothing holds it: the browser refused it and this tab cannot copy it, or the site cannot read it
+      if (!id) return this.tellUnmade(kept, this.notKept ? "unkept" : "unread");
+      this.unmadeGame = null;
       this.tellKept(id);
       this.site.kept.keep(null);
       return !this.notKept && !this.tabOnly;
     } catch (e) {
       if (this.left) return false; // the page ended its engine as it went, which is no failure (design 17)
-      const told = this.tellUnmade(kept);
-      // The rules' refusal (EngineError) is a fault of the game kept, which sends no report
-      if (!told && !(e instanceof EngineError)) this.site.engineError(e, "practice");
+      const unread = e instanceof EngineError; // the rules' refusal: a fault of the game kept, which sends no report
+      const told = this.tellUnmade(kept, unread ? "unread" : "fault");
+      if (!told && !unread) this.site.engineError(e, "practice");
       return told;
     } finally {
+      clearTimeout(sign);
+      this.saving = false;
       this.settingAside = false;
     }
   }
 
-  /** The page cannot make the game `kept`, or set it aside: the card says so (unmade). Answers whether the card had said
-   *  so of this game already, and not of another: a new game can then replace it. */
-  private tellUnmade(kept: K): boolean {
-    const told = this.unmadeGame === kept.started;
-    this.unmadeGame = kept.started;
-    return told;
+  /** The page cannot make the game `kept`, set it aside or save its end: the card says so (unmade). Answers whether the
+   *  card had said already that a new game can lose this game, and not another: a new game can then replace it. The lines
+   *  of a game not made and of an end not saved do not say that. */
+  private tellUnmade(kept: K, why: Unmade): boolean {
+    const last = this.unmadeGame;
+    this.unmadeGame = { game: kept.started, why };
+    return last?.game === kept.started && last.why !== "unmade" && last.why !== "unsaved";
   }
 
   /** Back to the settings card, for the next game. */
@@ -369,7 +385,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     if (what === "resign") return g.resign();
     this.trackEnd(g, "aborted");
     const id = await g.abort();
-    if (this.game !== g) return; // Abort pressed twice, during a slow save: the first took the player to the card
+    if (this.game !== g) return; // Abort confirmed twice, during a slow save: the first took the player to the card
     this.toSettings();
     this.abortedId = id;
   }
@@ -445,14 +461,26 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** A game's end, once: its event, then the site's part. A game whose bot started in no form sent no practice_start,
    *  and sends no practice_end either (Hedge School's design 17). The site's part still keeps its moves (its
-   *  design 25). */
+   *  design 25). An error of the code here goes into the report, and the game ends all the same. */
   private trackEnd(g: G, outcome: PracticeOutcome) {
     if (this.endSent === g) return;
     this.endSent = g;
-    if (g.mode) {
-      const params = this.events.practiceEndParams(g.kept, g.mode, navigator.hardwareConcurrency, outcome, g.played.length);
-      this.site.track("practice_end", params);
+    try {
+      if (g.mode) {
+        const params = this.events.practiceEndParams(g.kept, g.mode, navigator.hardwareConcurrency, outcome, g.played.length);
+        this.site.track("practice_end", params);
+      }
+      this.site.ended?.(g, outcome);
+    } catch (e) {
+      this.reportEnd(g, e);
     }
-    this.site.ended?.(g, outcome);
+  }
+
+  /** The error report of a game's end, one for each game: the stored game and the game in Your games come from the same
+   *  record, so one fault of the site's code can fail both. */
+  private reportEnd(g: G, e: unknown) {
+    if (this.endFailed === g) return;
+    this.endFailed = g;
+    this.site.engineError(e, "practice");
   }
 }

@@ -168,7 +168,7 @@
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="{ENGINE_NAME} runs with a test network that has no training. Its moves mean nothing yet."
-                bot={ENGINE_NAME} ready={page.ready} komiRule={page.komiRule} names={PLAYER_NAMES} onside={side => page.newGame(side)}>
+                bot={ENGINE_NAME} ready={page.ready} saving={page.saving} komiRule={page.komiRule} names={PLAYER_NAMES} onside={side => page.newGame(side)}>
     {#snippet intro()}A game against {ENGINE_NAME}, the engine, in your browser, with no clock: it searches each move to
       the visits you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}

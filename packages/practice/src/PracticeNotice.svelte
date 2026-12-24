@@ -1,19 +1,20 @@
 <script lang="ts">
   // What a Practice page tells the player about a start or a game, in one of two places: on the settings card, or beside
   // the game in progress. The card gives each line that holds: the browser did not keep the last game after a fault
-  // (NotKeptLine), this tab alone holds the last game (TabOnlyLine), the page could not make the last game, the page
-  // refused a start brought, the game aborted, the start of the next game, and a kept game whose network the site no
-  // longer has. After a fault, the line of the game aborted does not show: the fault's line says that the game is not
-  // in Your games. Beside a game, only the refusal shows, as the game in progress goes on.
+  // (NotKeptLine), this tab alone holds the last game (TabOnlyLine), the page could not make the last game, set it aside
+  // or save its end (UNMADE_LINES), the page refused a start brought, the game aborted, the start of the next game, and
+  // a kept game whose network the site no longer has. After a fault, the line of the game aborted does not show: the
+  // fault's line says that the game is not in Your games. Beside a game, only the refusal shows, as the game in
+  // progress goes on.
   import type { NotKept } from "@abstractclass/analysis/games.ts";
   import type { TabOnly } from "@abstractclass/storage/db.ts";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
   import NotKeptLine from "./NotKeptLine.svelte";
-  import { UNMADE_LINE, broughtLine, type Brought, type PracticeRules } from "./practice.ts";
+  import { UNMADE_LINES, broughtLine, type Brought, type PracticeRules, type Unmade } from "./practice.ts";
 
   interface Props {
     page: {
-      unmade: boolean; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean;
+      unmade: Unmade | null; notice: string; abortedId: string | null; brought: Brought | null; dropped: boolean;
       notKept: NotKept | null; // why the browser did not keep the last game, if it did not
       tabOnly: TabOnly | null; // why the browser did not keep the last game, which this tab alone holds
       gameRules?: PracticeRules; // a game with board sizes, for the line of a start brought
@@ -29,7 +30,7 @@
 {:else}
   <NotKeptLine why={page.notKept} />
   {#if page.tabOnly}<TabOnlyLine why={page.tabOnly} last told={!!page.notKept} class="mb-1" />{/if}
-  {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert">{UNMADE_LINE}</p>{/if}
+  {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert">{UNMADE_LINES[page.unmade]}</p>{/if}
   {#if page.notice}<p class="mb-1 text-sm text-error" role="alert">{page.notice}</p>{/if}
   {#if page.abortedId && !page.notKept}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
   {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, page.gameRules)}</p>{/if}

@@ -598,7 +598,8 @@ engine takes it, and no tag at komi 0.
 6. **A game whose start the engine cannot read** is not set aside: it goes neither into Your games nor to the site.
    `saveUnfinished` answers null for a start that the site's code cannot turn into the engine's position. An error of
    the engine goes through, as on Hedge School. The page then does the same on both sites (design 24, item 9). The game
-   stays in progress, and the card says "The page has an error. Start a new game." The next game then replaces it.
+   stays in progress, and the card says "The page cannot read your last game. That game is not in Your games. If you
+   start a new game, you lose that game." The next game then replaces it.
    A game with such a start could not go on anyway: the page refuses the start when it prepares the game. The page sends
    no error report for it, as the fault is in the game kept. When the engine itself fails, the page sends one report,
    and a new load of the page can resume the game.
