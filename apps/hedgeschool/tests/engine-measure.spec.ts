@@ -18,7 +18,7 @@ const PATH = "/lab/measure?seconds=4";
 const RUN_WAIT = 8 * 60_000;
 
 /** A device of `cores` logical cores, a tab whose visibility the test sets (setHidden), and a clipboard to read. */
-async function setUp(page: Page, cores = 2) {
+async function setUp(page: Page, cores?: number) {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await setDevice(page, cores);
 }

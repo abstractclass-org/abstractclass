@@ -8,7 +8,7 @@ export const setDevice = (page: Page, cores = 2) => page.addInitScript(n => {
   Object.defineProperty(navigator, "hardwareConcurrency", { get: () => n });
   const w = window as unknown as { hidden: boolean };
   w.hidden = false;
-  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (w.hidden ? "hidden" : "visible") });
+  Object.defineProperty(document, "visibilityState", { get: () => (w.hidden ? "hidden" : "visible") });
 }, cores);
 
 /** Hides the tab, or shows it again, as the browser tells a page. */

@@ -47,7 +47,7 @@ test.describe("with the engine's files", () => {
     const addresses: string[] = [];
     page.on("framenavigated", frame => { if (frame === page.mainFrame()) addresses.push(frame.url()); });
     // The workers that each page starts, counted in the tab's session storage, which the review's load keeps
-    // (engine-work.ts's count ends with the page, and its Proxy is this one's form)
+    // (engine-work.ts's count ends with the page)
     await page.addInitScript(() => {
       window.Worker = new Proxy(Worker, { construct(target, args, newTarget) {
         const worker = Reflect.construct(target, args, newTarget) as Worker;
