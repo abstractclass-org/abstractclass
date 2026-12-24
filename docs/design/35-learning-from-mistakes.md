@@ -125,7 +125,9 @@ passes (below).
 
 **A try is what the label judges: a whole turn, from its start.** The player plays both edges, and the verdict comes
 after the second one. The enemy does not move between the two edges, and the score is paid at the turn's end. So the
-turn is the decision that was wrong. With "Review by" set to Edge, a try is one edge.
+turn is the decision that was wrong. With "Review by" set to Edge, a try is one edge. At a turn's start, each of the two
+edges of the engine's best turn is then the best one, as its label is once the turn is whole
+([design 10](10-labels.md), item 5).
 
 - After the first edge, the card says so and waits. ← or Escape takes the edge back, and it leaves the tree. There is
   no verdict on a first edge alone, because its value assumes the best second edge.
@@ -342,7 +344,8 @@ engine's best turn.
 
 **These verdicts need no search:**
 
-- the engine's best turn (the same turn, by item 2, or each edge the first choice of its own search): accepted
+- the engine's best turn (the same turn, by item 2, or each edge the first choice of its own search), or by edge one of
+  its edges (item 2): accepted
 - the game's turn (the same turn, by item 2): refused
 - a turn that ends the game: its result judges it
 - a position with the opening book's values: the values judge it

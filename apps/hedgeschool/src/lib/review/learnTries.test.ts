@@ -25,7 +25,7 @@ const CASES: LearnCase[] = [
   { spec: "learn.spec.ts, SHALLOW_TRIES", start, file: learnFile({ tries: SHALLOW_TRIES }), tries: [["GOOD_TRY", GOOD_TRY, null]] },
   { spec: "learn.spec.ts, no result for a try", start, file: learnFile(), tries: [["GOOD_TRY", GOOD_TRY, null]] },
   { spec: "learn.spec.ts, EDGE_TRIES by edge", start: SECOND, unit: "edge", file: learnFile({ wins: TWO, tries: EDGE_TRIES }),
-    tries: [["the first edge of OTHER_ORDER", OTHER_ORDER.slice(0, 1), "refused"]] },
+    tries: [["the first edge of OTHER_ORDER", OTHER_ORDER.slice(0, 1), "best"]] },
 ];
 
 for (const c of CASES) {

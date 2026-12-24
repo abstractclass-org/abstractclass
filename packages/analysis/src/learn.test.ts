@@ -272,6 +272,37 @@ test("by edge, a try is one edge, judged from the position before it", () => {
   assert.equal(judge("p", { at: second, win: 0.65, visits: DEPTH }), "accepted 0.050"); // 0.7 before it, not 0.8
 });
 
+// By edge, Blue's turn 3 starts with a mistake: d lost 0.3. The engine's best turn there is x y
+const byEdge = (moves = ["a", "b", "c", "d", "e"]) => momentsOf(reviewed(moves, [0.8, 0.8, 0.8, 0.8, 0.5, 0.5]), "edge", BLUE)[0];
+const FALLS = { win: 0.6, visits: DEPTH }; // alone, the try loses 0.2
+
+test("by edge, each move of the engine's best turn is the best one at the turn's start, with no search", () => {
+  for (const at of [byEdge(), byEdge(["a", "b", "c", "d", "pass"])]) { // also where the game's turn went on with a pass
+    assert.deepEqual([at.start, at.moves, at.best], [3, ["d"], ["x"]]);
+    for (const move of ["x", "y"]) assert.deepEqual([judge(move, { at }), judge(move, { at, ...FALLS })], ["best", "best"]);
+    assert.equal(judge("p", { at, ...FALLS }), "refused 0.200");
+  }
+  assert.equal(judge("y", { at: { ...byEdge(), moves: ["y"] } }), "game"); // the game's own move stays refused
+});
+
+test("by edge, the best turn's second move is judged alone where it does not start that turn", () => {
+  const at = byEdge(), from = (a: Partial<Analysis<string>>) => ({ ...at, analysis: { ...at.analysis, ...a } });
+  assert.equal(judge("y", { at: from({ candidates: analysis(0.8, ["x"]).candidates }), ...FALLS }), "refused 0.200"); // a best turn of one move
+  assert.equal(judge("y", { at: from({ visits: 255 }), ...FALLS }), null); // a start with too few visits for a label
+  assert.equal(judge("y", { at, after: position(4, true, [1, 3]) }), "refused 0.800"); // it ends the game
+  const [second] = momentsOf(line, "edge", BLUE), [first] = momentsOf(reviewed(["a"], [0.8, 0.5]), "edge", BLUE);
+  assert.deepEqual([second.start, first.start], [4, 0]);
+  assert.equal(judge("y", { at: second, win: 0.5, visits: DEPTH }), "refused 0.200"); // the turn's second move
+  assert.equal(judge("y", { at: first, ...FALLS }), "refused 0.200"); // the first turn has one move
+});
+
+test("by edge, the book judges the best turn's second move between two of its positions, as its label", () => {
+  const at = { ...byEdge(), analysis: { ...byEdge().analysis, book: true as const } };
+  assert.equal(judge("y", { at }), null); // whether the book has the position after it is not known yet
+  assert.equal(judge("y", { at, win: 0.6, book: true }), "refused 0.200");
+  assert.equal(judge("y", { at, win: 0.6 }), "best"); // it leaves the book
+});
+
 test("the rules say when a try is whole: the other side moves, or the game is over", () => {
   assert.equal(turnDone(moment, position(4)), false); // Blue has a second edge to play
   assert.equal(turnDone(moment, position(5)), true);

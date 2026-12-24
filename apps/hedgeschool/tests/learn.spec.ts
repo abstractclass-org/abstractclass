@@ -501,7 +501,7 @@ test("by edge, each mistake is an edge, and the position after the turn's first 
 // By edge, a move that completes the engine's best turn makes both its edges Best (design 10, item 5). While a mistake is
 // not solved, the page leaves out a kept turn there, so an edge's label must not count that turn: Best would tell of it.
 // The label shows where the player plays the edge at another mistake than the card's: it is a move of their own there,
-// and no try. After a refused try the board is back at the mistake's start, and the edge has no row.
+// and no try. As a try of its own mistake, the edge is the engine's best one, and the kept turn then shows and counts.
 test("by edge, the label of an edge does not count a kept turn that the page leaves out", async ({ page }) => {
   const at = MOVES.slice(0, SECOND), line = [...at, ...OTHER_ORDER];
   const move = (moves: string[]) => page.locator(`button.mv[data-path="${moves.join(" ")}"]`);
@@ -528,9 +528,9 @@ test("by edge, the label of an edge does not count a kept turn that the page lea
   await button(page, "Back to the mistake").click();
   await button(page, "Skip").click();
   await playEdges(page, OTHER_ORDER.slice(0, 1));
-  await cardIs(page, "refused");
-  await expect(first).toHaveCount(0);
-  await expect(whole).toHaveCount(0);
+  await cardIs(page, "best");
+  await expect(whole).toBeAttached();
+  await expect(first, "the mistake is solved").toHaveAttribute("title", /^Best\b/);
 });
 
 test("a change of Review by or Review for closes the mode, and the Report follows Review for", async ({ page }) => {
