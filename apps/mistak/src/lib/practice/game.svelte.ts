@@ -16,7 +16,7 @@ import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts
 import { gtpColor, type PracticeOutcome } from "@abstractclass/practice/practice.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { withKomi, type Player } from "@abstractclass/analysis/game.ts";
-import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition, type TakQuery } from "../board/described.ts";
+import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition } from "../board/described.ts";
 import type { InputRules } from "../board/input.ts";
 import { parseRecord } from "../game/record.ts";
 import { keepGame } from "../game/store.ts";
@@ -154,13 +154,12 @@ export class PracticeGame extends BaseGame<KeptPractice, Position, PlayedMove, I
  *  says. */
 export async function saveUnfinished(kept: KeptPractice, rulesWorker: EngineWorker): Promise<string | null> {
   if (!kept.moves.length) return null;
-  let query: TakQuery;
   try {
-    query = queryOf(kept);
+    startOfGame(kept);
   } catch {
     return null; // the fault is in the game kept, which sends no report
   }
-  const described = (await rulesWorker.describeGame<GamePosition>(query)).reply.positions;
+  const described = await describedOf(kept, rulesWorker);
   const flattened = described.slice(1).map(p => !!p.flattened);
   sendPractice(storedGame(kept, practiceRecord({ ...kept, name: "" }, flattened, "*"), "*", "set_aside", browserNumber()));
   const text = practiceRecord(kept, flattened, "*");
