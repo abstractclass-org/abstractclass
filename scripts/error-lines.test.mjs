@@ -2,25 +2,25 @@
 // three sites"). Two rules, over the sources of the sites and the shared packages (apps/*/src and packages/*/src):
 //
 // 1. In each .svelte file, an element with role="alert" has the class text-error, on it or on an element in it. The
-//    files are read with Svelte's own parser, so a tag over several lines and a class in an expression count. What an
-//    element shows through a snippet or a component of its own, the parser does not see: that is an exception.
+//    files are read with Svelte's own parser, so a tag over several lines and a class in an expression count. An alert
+//    that shows its text through a snippet or a component takes the class itself: the rule does not look in there.
+//    Nor does it know which text is the failure's own: in an alert with other lines, the author gives it the class.
 // 2. text-blunder, the ink of the quality label Blunder, stands only in its places (BLUNDER_PLACES).
 //
-// A failure names the file, the line and the rule. One alert is outside rule 1, the one that a script makes:
-// packages/site/src/loadNotice.ts makes its box before the site's code loads, and gives it its own style.
+// A failure names the file, the line and the rule. Rule 1 does not see a role that a spread or a variable gives (no
+// file has one), nor an alert that a script makes. There is one, in packages/site/src/loadNotice.ts: its box shows when
+// the site's code did not load, has its own style, and keeps its text in the page's colour (--text).
 //
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). Rule 1 needs the packages of
 // npm ci. The Documents workflow runs these tests with no npm ci, and skips it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
-const INSTALLED = existsSync(join(ROOT, "node_modules"));
-
-/** The alerts that are right with no text-error: { file, line: a part of its first line, why: the reason }. */
-const ALERT_EXCEPTIONS = [];
+/** The options of a test that needs Svelte's parser. */
+const WITH_SVELTE = { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" };
 
 /** The places of text-blunder: the file, and a part of the line that holds it. */
 const BLUNDER_PLACES = [
@@ -35,18 +35,11 @@ const BLUNDER_RULE = "text-blunder is the ink of the quality label Blunder and s
   + "(BLUNDER_PLACES in scripts/error-lines.test.mjs). An error's text takes text-error";
 
 /** The source files under apps/*\/src and packages/*\/src with one of these endings: [path from the root, text]. */
-function sources(...endings) {
-  return ["apps", "packages"].flatMap(group => readdirSync(join(ROOT, group))
-    .map(name => `${group}/${name}/src`)
-    .filter(folder => existsSync(join(ROOT, folder)))
-    .flatMap(folder => readdirSync(join(ROOT, folder), { recursive: true })
-      .map(path => `${folder}/${path.replaceAll("\\", "/")}`)))
-    .filter(path => endings.some(ending => path.endsWith(ending)))
-    .map(path => [path, readFileSync(join(ROOT, path), "utf8")]);
-}
+const sources = (...endings) => globSync(endings.map(ending => `{apps,packages}/*/src/**/*${ending}`), { cwd: ROOT })
+  .map(path => [path.replaceAll("\\", "/"), readFileSync(join(ROOT, path), "utf8")]);
 
-/** Whether a line of a file is one of the places. */
-const placed = (places, file, line) => places.some(p => p.file === file && line.includes(p.line));
+/** Whether a line of a file is one of the places of text-blunder. */
+const placed = (file, line) => BLUNDER_PLACES.some(p => p.file === file && line.includes(p.line));
 
 /** Each node of a syntax tree, the tree itself first. */
 function* nodes(tree) {
@@ -71,22 +64,19 @@ function uncolouredAlerts(parse, file, text) {
     .filter(alert => ![...nodes(alert)].some(element =>
       named(element, "class").some(c => words(c).includes("text-error"))
       || element.attributes?.some(a => a.type === "ClassDirective" && a.name === "text-error")))
-    .map(alert => text.slice(0, alert.start).split("\n").length)
-    .filter(number => !placed(ALERT_EXCEPTIONS, file, text.split("\n")[number - 1]))
-    .map(number => `${file}:${number}: ${ALERT_RULE}`);
+    .map(alert => `${file}:${text.slice(0, alert.start).split("\n").length}: ${ALERT_RULE}`);
 }
 
 /** Rule 2's failures in one file's text. */
 const strayBlunders = (file, text) => text.split("\n").flatMap((line, i) =>
-  /text-blunder(?![\w-])/.test(line) && !placed(BLUNDER_PLACES, file, line) ? `${file}:${i + 1}: ${BLUNDER_RULE}` : []);
+  /text-blunder(?![\w-])/.test(line) && !placed(file, line) ? `${file}:${i + 1}: ${BLUNDER_RULE}` : []);
 
-test("each role=\"alert\" of the sites and the packages has text-error", { skip: INSTALLED ? false : "no npm ci here" },
-  async () => {
-    const { parse } = await import("svelte/compiler");
-    const files = sources(".svelte");
-    assert.ok(files.some(([, text]) => text.includes('role="alert"')), "the search found the sites' alerts");
-    assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)), []);
-  });
+test("each role=\"alert\" of the sites and the packages has text-error", WITH_SVELTE, async () => {
+  const { parse } = await import("svelte/compiler");
+  const files = sources(".svelte");
+  assert.ok(files.some(([, text]) => text.includes('role="alert"')), "the search found the sites' alerts");
+  assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)), []);
+});
 
 test("text-blunder stands only in its places, and each place still holds it", () => {
   const files = sources(".svelte", ".css", ".ts", ".html");
@@ -97,7 +87,7 @@ test("text-blunder stands only in its places, and each place still holds it", ()
 });
 
 test("rule 1 names the line of an alert with no text-error, and takes each way to give it the class",
-  { skip: INSTALLED ? false : "no npm ci here" }, async () => {
+  WITH_SVELTE, async () => {
     const { parse } = await import("svelte/compiler");
     const lines = text => uncolouredAlerts(parse, "a.svelte", text).map(l => l.match(/^a\.svelte:(\d+): /)[1]);
     for (const bad of [

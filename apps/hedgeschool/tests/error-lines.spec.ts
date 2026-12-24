@@ -8,7 +8,7 @@
 import { expect, test, type Locator } from "./page-log.ts";
 import { inEachTheme } from "./each-theme.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
+import { atMistak, MISTAK, NO_MISTAK } from "./mistak-review.ts";
 
 /** The error's colour (--error, site.css) in each theme. */
 const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
@@ -30,7 +30,7 @@ test("Openings: the book that did not load has the error's colour, and its butto
 test("Mistak's board lab: a refused position and one that no game reaches have the error's colour", async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
   await declineMistakGames(page.context());
-  await page.goto(new URL("/lab/board", MISTAK).href);
+  await page.goto(atMistak("/lab/board"));
   const show = async (tps: string) => {
     await page.getByLabel("TPS").fill(tps);
     await page.getByRole("button", { name: "Show", exact: true }).click();
@@ -42,7 +42,6 @@ test("Mistak's board lab: a refused position and one that no game reaches have t
   await expectErrorColour(refused);
   await show("x5/x5/x5/x5/1C,2,x3 1 2");
   const unreached = page.locator("[data-unreached]");
-  await expect(unreached.getByText("No game can reach this position:")).toBeVisible();
   await expectErrorColour(unreached.getByText("No game can reach this position:"));
   await expectErrorColour(unreached.getByRole("listitem").first());
 });
