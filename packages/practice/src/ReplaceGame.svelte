@@ -4,8 +4,10 @@
   // for the page's rules (`ready`), and so does closing the dialog, which keeps the game in progress. Until then Escape
   // and a click outside leave it open: a dialog that closed and came back would move the keyboard's focus twice, and a
   // screen reader would read the question again. The function binding makes the dialog follow the page's `open` alone:
-  // without it, bits-ui closes the dialog itself. Each site gives its words: what becomes of the game in progress, and
-  // what was brought.
+  // without it, bits-ui closes the dialog itself. A press on the overlay would take the keyboard's focus off the question
+  // that stays open: the overlay takes no focus, and bits-ui brings back only a focus that lands on another element. So
+  // the press keeps the focus where it is, and the click still counts as one outside. Each site gives its words: what
+  // becomes of the game in progress, and what was brought.
   import { Dialog } from "bits-ui";
 
   let { open, ready, title, description, play, onanswer }: {
@@ -20,7 +22,7 @@
 
 <Dialog.Root bind:open={() => open, o => { if (!o && open && ready) onanswer(false); }}>
   <Dialog.Portal>
-    <Dialog.Overlay class="dialog-overlay" />
+    <Dialog.Overlay class="dialog-overlay" onmousedown={e => e.preventDefault()} />
     <Dialog.Content class="dialog-box w-[min(94vw,28rem)]">
       <Dialog.Title class="mb-2 font-semibold">{title}</Dialog.Title>
       <Dialog.Description class="text-sm">{description}</Dialog.Description>

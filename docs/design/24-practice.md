@@ -110,9 +110,10 @@ How strong each setting plays against people is not measured yet.
      offers the standard start, or goes on with the game in progress. Hedge School shows the card's line and the
      question on a start brought before the check ends, so that a right link moves nothing on the page. A refusal
      takes them away. The other sites show them after the check. The question's answers wait for the check, and so
-     does closing it: until then, Escape and a click outside leave the question open. After the check, they go on with
-     the game in progress. An engine that fails in the check refuses nothing: it stops the page (item 14). The flow is
-     the practice's (`mount` and `Bringing` in `packages/practice/src/page.svelte.ts`), and each site gives its check.
+     does closing it: until then, Escape and a click outside leave the question open, with the keyboard's focus in it.
+     After the check, they go on with the game in progress. An engine that fails in the check refuses nothing: it stops
+     the page (item 14). The flow is the practice's (`mount` and `Bringing` in `packages/practice/src/page.svelte.ts`),
+     and each site gives its check.
    - **A refusal while a game is in progress keeps its notice beside that game,** under the side column's heading,
      and the game goes on. The player keeps the reason. The notice goes when a new game starts or the page goes back to
      the settings card (`notice` in `packages/practice/src/page.svelte.ts`). Cyanotype's Practice does the same.
