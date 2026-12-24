@@ -65,7 +65,8 @@ export async function withStoredThreat(ply: number): Promise<string> {
   const { review } = file;
   const own = file.analyses.map(([key]) => readAnalysisKey(key)).find(k => !k.map && k.visits === review.visits
     && k.moves.split(" ").length === ply + 2);
-  // Reads what keyMoves writes (cache.ts): the start with its spaces as underscores, the komi, then the moves
+  // Reads what keyMoves writes (cache.ts) for the test game, which has a start and a komi: the start with its spaces as
+  // underscores, the komi, then the moves
   const parts = own?.moves.match(/^@(\S+) komi=(\S+)((?: \S+)*)$/);
   if (!own || !parts) throw new Error(`${MISTAK_REVIEW} has no result at ${review.visits} visits after ${ply} moves`);
   const moves = parts[3].trim().split(" ").filter(Boolean);

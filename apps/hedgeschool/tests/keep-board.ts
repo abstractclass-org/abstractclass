@@ -1,5 +1,5 @@
-// The Analysis board kept in this browser, an analysis file on the board's page, and an engine that fails in a start's
-// check, for the browser tests of what does or does not open there, on each site.
+// The Analysis board kept in this browser, the board's New menu, an analysis file on the board's page, and an engine
+// that fails in a start's check, for the browser tests of what does or does not open there, on each site.
 import { readFileSync } from "node:fs";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
