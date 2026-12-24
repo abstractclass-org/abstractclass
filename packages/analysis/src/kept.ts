@@ -54,6 +54,15 @@ export const keptBoardNotice = (problem: string, replaced: boolean): string =>
   `The Analysis board cannot open your own analysis: ${errorSentence(problem)}` +
   (replaced ? "" : " A new board is here instead.");
 
+/** The Analysis board's notice as it opens, or "" where nothing failed: first why the board kept here cannot open
+ *  (`gone`, keptBoardNotice's problem), then the refusal of a board brought (`refused`, the site's own words). A
+ *  refusal alone says that the board kept here is on screen. `replaced`: a board brought took the kept board's place. */
+export function openingNotice(gone: string | null, refused: string | null, replaced: boolean): string {
+  const kept = gone ? keptBoardNotice(gone, replaced) : "";
+  if (!refused) return kept;
+  return kept ? `${kept} ${refused}` : `${refused} Your own analysis is here instead.`;
+}
+
 /** The kept variations as version 2's nodes: a version 1 line is the node at its end, in the lines' order. */
 export const branchNodes = (b: KeptBranches | null): KeptNode[] =>
   !b ? [] : b.version === 2 ? b.nodes : b.lines.map((l, i): KeptNode => [pathKey(l), i]);

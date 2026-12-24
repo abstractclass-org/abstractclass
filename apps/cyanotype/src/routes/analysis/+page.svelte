@@ -31,7 +31,7 @@
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
-  import { BOARD_ID, boardOfLine, keptBoardNotice, keptShipped, readKept, type KeptBoard } from "@abstractclass/analysis/kept.ts";
+  import { BOARD_ID, boardOfLine, keptShipped, openingNotice, readKept, type KeptBoard } from "@abstractclass/analysis/kept.ts";
   import { onlyJudged, review, type Unit } from "@abstractclass/analysis/model.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
@@ -204,16 +204,6 @@
     const verb = kind === "link" || kind === "file" ? "load" : "open";
     refused = boardRefusal(verb, kind, problem);
   }
-  /** The opening's notice, once the board is chosen, in Hedge School's words and order: the notice of the board kept
-   *  here that cannot open (keptGone), which names the new board in its place, then the refusal of a board brought
-   *  (refuse). A refusal alone says that the board kept here is on screen. A board brought (`replaced`: a link, an
-   *  analysis file, New or the Import) takes the place of a kept board that cannot open, and the notice then names no
-   *  new board. */
-  function openingNotice(replaced: boolean): string {
-    const gone = keptGone ? keptBoardNotice(keptGone, replaced) : "";
-    if (!refused) return gone;
-    return gone ? `${gone} ${refused}` : `${refused} Your own analysis is here instead.`;
-  }
   // A board brought, when the board kept here has moves of its own: the player chooses which to keep.
   const question = new ReplaceQuestion();
   const replace = { ask: question.ask, reopen: reloadPage }; // for a kept board not read (analysis.svelte.ts, readAgain)
@@ -269,7 +259,7 @@
         if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own
         // "Keep mine" over a kept board that the browser did not read: the page loads again, to read and open it
         if (keptUnread && b && !problem && !brought) reloadPage();
-        notice = openingNotice(!!brought);
+        notice = openingNotice(keptGone, refused, !!brought);
         board = brought?.board ?? kept;
         own = board?.network ?? null;
         keptAt = chosen.at;

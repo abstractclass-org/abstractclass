@@ -50,7 +50,7 @@
   import type { Unreached } from "@abstractclass/engine/protocol.ts";
   import { STORES, dbPut } from "@abstractclass/storage/db.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
-  import { keptBoardNotice, keptShipped, readKept } from "@abstractclass/analysis/kept.ts";
+  import { keptShipped, openingNotice, readKept } from "@abstractclass/analysis/kept.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { isImportSource, trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed, type ImportSource,
            type LoadSource } from "#lib/game/sources.ts";
@@ -176,7 +176,7 @@
     if (!holdsGame(hash)) {
       startAnalytics();
       const kept = await reached;
-      if (kept.gone) notice = keptBoardNotice(kept.gone, false);
+      notice = openingNotice(kept.gone, null, false);
       return { board: kept.board, at: keptAt };
     }
     const p = new URLSearchParams(hash), record = p.get("record"), position = p.get("position"), via = p.get("via");
@@ -196,15 +196,16 @@
       // An engine that failed in a check (EngineFailed) refused nothing: the import or the load counts it as `engine`
       // (design 17), and the notice gives the failure's line, in a link's words for a link (inSiteWords).
       const kept = await reached, problem = inSiteWords(e, undefined, again);
+      let refused: string;
       if (brings) {
-        refuse(boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", problem),
-               kept.gone);
+        refused = boardRefusal(OWN.includes(via ?? "") ? "analyze" : "import", record !== null ? "record" : "position", problem);
         if (imported) trackImportFailed("analysis", imported, loadFailure(e, e instanceof BoardProblem ? e.failure : "link"));
       } else {
         const kind = loaded === "analysis_file" ? "file" : "link";
-        refuse(boardRefusal("load", kind, problem), kept.gone);
+        refused = boardRefusal("load", kind, problem);
         trackLoadFailed(loaded!, loadFailure(e, kind));
       }
+      notice = openingNotice(kept.gone, refused, false);
       // The engine's own words go in the report only, once the board's rules work. An engine that did not start fails
       // the board's start too, and that failure sends the one report (onMount).
       void rules.then(() => reportCheck(e, engineError));
@@ -217,13 +218,8 @@
       if (kept.unread) reloadPage(); // to read and open the kept board
       return { board: kept.board, at: keptAt };
     }
-    if (kept.gone) notice = keptBoardNotice(kept.gone, true);
+    notice = openingNotice(kept.gone, null, true);
     return { board: network ? { ...brought.board, network } : brought.board, atMain: brought.at, imported, loaded };
-  }
-  /** The notice of a line brought that cannot open: the board kept here opens. Where the kept board cannot open either
-   *  (`gone`, keptBoard and reachedKept), its notice comes first and names the new board, as on Cyanotype. */
-  function refuse(why: string, gone: string | null) {
-    notice = gone ? `${keptBoardNotice(gone, false)} ${why}` : `${why} Your own analysis is here instead.`;
   }
   /** A line brought that cannot open: an unreadable record (`record`), or a line refused by the rules or as a variant
    *  (`rejected`). */

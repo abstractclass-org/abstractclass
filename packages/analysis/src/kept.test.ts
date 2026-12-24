@@ -2,8 +2,8 @@
 // a game or a board. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardAfter, boardOfLine, keptBoardNotice, keptKomiProblem, positionKeys, treeAfter, wholeLines,
-         type KeptBranches, type KeptNode } from "./kept.ts";
+import { boardAfter, boardOfLine, keptBoardNotice, keptKomiProblem, openingNotice, positionKeys, treeAfter,
+         wholeLines, type KeptBranches, type KeptNode } from "./kept.ts";
 
 const MOVES = ["ab", "cd", "ef"];
 const BRANCHES: KeptBranches = { version: 2, nodes: [["ab gh", 0], ["ab gh ef", 1, 1]] };
@@ -43,6 +43,19 @@ test("the notice of a kept board that cannot open names the new board, unless a 
   // A problem that ends with its own period keeps one
   assert.equal(keptBoardNotice("it has a komi. The board can analyze only at komi 0.", true),
     "The Analysis board cannot open your own analysis: it has a komi. The board can analyze only at komi 0.");
+});
+
+test("the opening's notice: the kept board that cannot open first, then the refusal of a board brought", () => {
+  const gone = "its komi must be from -5,052 to 5,052 points: 6000";
+  const KEPT = "The Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052 points: 6000.";
+  const refused = "The Analysis board cannot load this link: the link is cut.";
+  assert.equal(openingNotice(null, null, false), "", "the kept board opens");
+  assert.equal(openingNotice(null, null, true), "", "a board brought opens");
+  assert.equal(openingNotice(gone, null, false), `${KEPT} A new board is here instead.`);
+  assert.equal(openingNotice(gone, null, true), KEPT, "a board brought is on screen, no new board");
+  assert.equal(openingNotice(null, refused, false), `${refused} Your own analysis is here instead.`);
+  // Both fail: a new board is on screen, not the player's own analysis
+  assert.equal(openingNotice(gone, refused, false), `${KEPT} A new board is here instead. ${refused}`);
 });
 
 test("lines kept by their ends alone: each node before an end comes from the line's start, in its first line's order", () => {
