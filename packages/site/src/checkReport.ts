@@ -15,15 +15,15 @@ type SendsLoad = (error: unknown, kind: "load") => void;
 
 /** Counts how the game of a review opened, `g` (GameAnalysis), and answers whether the review goes on. Else the page
  *  shows why:
- *  - The engine failed as it read the game: its one `load` report (reportCheck). So does a kept line that it failed to
- *    read, and the review goes on.
- *  - The rules refused the game, or the site refused its record (`refused`: a mark that the rules do not confirm): the
- *    event `engine_error` of the kind `rules` alone, as the fault is in the game.
- *  - The page ended the engine: nothing. */
+ *  - An engine that failed as it read the game sends its one `load` report (reportCheck). An engine that failed at a
+ *    kept line sends it too, and the review goes on.
+ *  - A game that the rules refused, or whose record the site refused (`recordRefused`: a mark that the rules do not
+ *    confirm), sends the event `engine_error` of the kind `rules` and no report, as the fault is in the game.
+ *  - An engine that the page ended sends nothing. */
 export function reviewOpens(g: { rulesReady: boolean; refused: boolean; openFailure: EngineFailed | null },
-                            refused: boolean, engineError: SendsLoad,
+                            recordRefused: boolean, engineError: SendsLoad,
                             track: (name: string, params: { error_kind: "rules" }) => void): boolean {
   reportCheck(g.openFailure, engineError);
-  if (refused || g.refused) track("engine_error", { error_kind: "rules" });
-  return g.rulesReady && !refused;
+  if (recordRefused || g.refused) track("engine_error", { error_kind: "rules" });
+  return g.rulesReady && !recordRefused;
 }

@@ -301,7 +301,8 @@ test("a start that the site's check takes and the bot refuses sends the report: 
 });
 
 test("moves kept that the rules refuse send no report, and a failure of the engine at them sends one", async () => {
-  const refusal = new EngineError({ error: "illegal move", field: "moves" }), trap = new Error("RuntimeError: unreachable");
+  const refused = new EngineError({ id: "g", error: "illegal move", field: "moves" });
+  const trap = new Error("RuntimeError: unreachable");
   const reports = async (why: Error, moves: string[]) => {
     const game = gameOf(kept(1, { moves }), fakeBot([])), reported: unknown[] = [];
     game.rulesFail = why;
@@ -310,9 +311,9 @@ test("moves kept that the rules refuse send no report, and a failure of the engi
     assert.deepEqual([game.status, game.stop, game.played], ["failed", "page", []]);
     return reported;
   };
-  assert.deepEqual(await reports(refusal, ["b1", "r1"]), []); // the fault is in the game kept
+  assert.deepEqual(await reports(refused, ["b1", "r1"]), []); // the fault is in the game kept
   assert.deepEqual(await reports(trap, ["b1", "r1"]), [trap]);
-  assert.deepEqual(await reports(refusal, []), [refusal]); // a new game: nothing kept is at fault
+  assert.deepEqual(await reports(refused, []), [refused]); // a new game: nothing kept is at fault
 });
 
 test("a size's empty board is a standard start: the check of a set-up start does not run on it", async () => {

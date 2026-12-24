@@ -54,9 +54,9 @@ test("a game that another tab ends while the engine loads gives way to the setti
   expect(errors).toEqual([]);
 });
 
-// A kept game whose start the engine cannot read stops before its first position: the bot refuses the start. The
-// status line says why, in the site's words (practice.ts, stoppedLine), as on Cyanotype's Practice (one order for both
-// sites, page.svelte.ts's PracticeLine), and not that the bot starts. The bot's message goes into the report only.
+// A kept game whose start the engine cannot read stops before its first position: the rules' check refuses the start.
+// The status line gives the bot's refusal in the site's words (practice.ts, stoppedLine), as on Cyanotype's Practice
+// (one order for both sites, page.svelte.ts's PracticeLine), and not that the bot starts.
 test("a game that fails before its first position says why it stopped", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
