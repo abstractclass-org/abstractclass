@@ -34,6 +34,10 @@ export const GOOD_TRY = ["3:0,0>2:2,0", "2@-8,-18"], BAD_TRY = ["1:1,1>2:0,4", "
 /** The results of those tries, made up: the turn starts at 36.3%. */
 export const TRIES = [{ from: EDIT_START, turn: GOOD_TRY, blueWin: 0.36 }, { from: EDIT_START, turn: BAD_TRY, blueWin: 0.2 }];
 
+/** The results with candidates at the position after `moves`, the one with the most visits first. */
+const resultsAt = (analyses: [string, Stored][], moves: string) =>
+  analyses.filter(([key, v]) => v.candidates && readAnalysisKey(key).moves === moves).sort(([, a], [, b]) => b.visits - a.visits);
+
 /** A game's stored review as a review file. `wins`: Blue's win chance at the game's positions, by their number of moves.
  *  `first`: the line that becomes the engine's first choice at a position. `tries`: Blue's win chance after a turn
  *  from a position. */
@@ -42,14 +46,14 @@ export function learnFile(name: LearnGame = "stored", { wins = {}, first = {}, t
 } = {}): ReviewFileInput {
   const { file, turns, game } = GAMES[name], played = movesOf(name), main = (n: number) => played.slice(0, n).join(" ");
   const analyses = structuredClone(readStored(file).analyses) as [string, Stored][];
-  const at = (n: number) => analyses.filter(([key, v]) => v.candidates && readAnalysisKey(key).moves === main(n)).map(([, v]) => v);
+  const at = (n: number) => resultsAt(analyses, main(n)).map(([, v]) => v);
   for (const [n, blueWin] of Object.entries(wins)) for (const v of at(Number(n))) v.blueWin = blueWin;
   for (const [n, names] of Object.entries(first)) for (const v of at(Number(n))) {
     const line = names.map(parseMove), rest = v.candidates!.filter(c => moveName(c.edge) !== names[0]);
     v.candidates = [{ ...v.candidates![0], edge: line[0], line }, ...rest];
   }
   for (const { from, turn, blueWin } of tries) {
-    const [key, value] = analyses.filter(([k, v]) => v.candidates && readAnalysisKey(k).moves === main(from + 2)).sort(([, a], [, b]) => b.visits - a.visits)[0];
+    const [key, value] = resultsAt(analyses, main(from + 2))[0];
     const { search, model, visits, shape } = readAnalysisKey(key);
     analyses.push([analysisKey(search, model, [...played.slice(0, from), ...turn], visits, shape), { ...value, blueWin, ownership: undefined }]);
   }
@@ -58,9 +62,7 @@ export function learnFile(name: LearnGame = "stored", { wins = {}, first = {}, t
 }
 /** The first choice of the game's position after `n` moves, but for the moves `not`. */
 export function choiceAt(name: LearnGame, n: number, not: string[] = []): string {
-  const main = movesOf(name).slice(0, n).join(" ");
-  const [, value] = (readStored(GAMES[name].file).analyses as [string, Stored][]).filter(([k, v]) => v.candidates && readAnalysisKey(k).moves === main)
-    .sort(([, a], [, b]) => b.visits - a.visits)[0];
+  const [, value] = resultsAt(readStored(GAMES[name].file).analyses as [string, Stored][], movesOf(name).slice(0, n).join(" "))[0];
   return moveName(value.candidates!.find(c => !not.includes(moveName(c.edge)))!.edge);
 }
 

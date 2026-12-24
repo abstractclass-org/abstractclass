@@ -165,6 +165,27 @@ test("a hint leaves the field's view as it is, also after a drag of the field", 
   expect(await hints()).not.toBe(fitted);
 });
 
+test("the opponent's answer, and a move begun over it, leave the field's view as it is", async ({ page }) => {
+  // The game's turn 18 goes past the cells and the anchor hexes, so the fit is another one without it
+  const turn = ["3:-1,1>2:-2,4", "2@6,-26"];
+  await open(page, learnFile("whole", { tries: [{ from: 2 * 18 - 3, turn, blueWin: 0.99 }] }), { side: "Red" });
+  await skipTo(page, 18);
+  await expect(hand(page, 1)).toHaveClass(/\btakes\b/);
+  const before = await viewOf(page);
+  await playMoves(page, turn, 1);
+  await cardIs(page, "refused");
+  await expect(faint(page)).not.toHaveCount(0);
+  await button(page, "Show the opponent's answer").click();
+  await expect(field(page).locator(".line-badge").first()).toBeVisible();
+  await expect(faint(page)).toHaveCount(0);
+  expect(await viewOf(page), "the answer").toBe(before);
+  const at = await handSpot(page, 1, { blueprint: 1, q: 0, r: 0 });
+  await page.mouse.click(at.x, at.y);
+  await expect(hand(page, 1).locator("circle.dot")).not.toHaveCount(0);
+  await expect(faint(page)).not.toHaveCount(0);
+  expect(await viewOf(page), "a move begun").toBe(before);
+});
+
 test("the ring stands where the hand on the board has its cell, and nowhere in another hand", async ({ page }) => {
   const edit = "1:1,1>2:0,4";
   await open(page, learnFile("stored", { first: { [EDIT_START]: [GAME_TURN[0], edit], [EDIT_START + 1]: [edit] } }));

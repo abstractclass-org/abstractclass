@@ -143,6 +143,8 @@ export const handAfter = (hand: Hand, { from, to }: Extract<Move, { kind: "edit"
 
 /** A set of cells as a key: each cell's hex and the first letter of its kind, in order. */
 const cellsKey = (cells: [string, Kind][]) => cells.map(([key, kind]) => key + kind[0]).sort().join(" ");
+/** A hand as a key: two hands with one key have the same cells in the same places. */
+export const handKey = (hand: readonly Blueprint[]) => hand.map(b => cellsKey(Object.entries(b))).join(" | ");
 
 /** The position that a move gives from `before`, as a key (design 33, item 9): two moves with one key give one
  *  position. A placement leaves the hands as they are and puts its footprint on the board, so the board after it (its
@@ -156,7 +158,7 @@ export function afterKey(move: Move, before: Pick<Position, "player" | "blueprin
     if (cells.length) return `place ${cellsKey(cells.map(c => [hexKey(c.hex), c.kind]))}`;
   } else {
     const after = handAfter(hand, move);
-    if (after) return `hand ${after.map(b => cellsKey(Object.entries(b))).join(" | ")}`;
+    if (after) return `hand ${handKey(after)}`;
   }
   return `move ${moveName(move)}`;
 }
@@ -187,7 +189,7 @@ export function turnKey(moves: Move[], before: Pick<Position, "player" | "bluepr
   const orderCounts = before.stars[1 - before.player] > 0 && placed.flat().some(([, kind]) => kind === "star");
   const board = !orderCounts ? cellsKey(placed.flat())
     : before.eitherOrder?.includes(inOrder) ? placed.map(cellsKey).sort().join(" and ") : inOrder;
-  return `${moves.length} hand ${hand.map(b => cellsKey(Object.entries(b))).join(" | ")} place ${board}`;
+  return `${moves.length} hand ${handKey(hand)} place ${board}`;
 }
 
 /** Placements in their order, as a key: the cells that each one fills. */

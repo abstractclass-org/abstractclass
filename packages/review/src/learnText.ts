@@ -8,8 +8,9 @@ import type { MoveKind } from "./game.ts";
 /** What the texts name: the side's name and the enemy's, the word for what a try is (`unit`: "turn", or by edge the
  *  game's word for a move) and for a move, the game's turn with its number, the try's first move and the engine's best
  *  turn. `kind`: the kind of the best turn's first move, and `ring`: the place that the hint of its start marks. `right`:
- *  the move of the game's turn that is right (learn.ts, BestStart), and the two hints are then about the other one. `answer`: the enemy's moves in the line on the board, or "". `wait`: why the try waits, in the
- *  page's own words, where it does not wait for a worker (the network loads, or the engine failed). */
+ *  the move of the game's turn that is right (learn.ts, BestStart), and the two hints are then about the other one.
+ *  `answer`: the enemy's moves in the line on the board, or "". `wait`: why the try waits, in the page's own words, where
+ *  it does not wait for a worker (the network loads, or the engine failed). */
 export interface LearnWords {
   side: string; enemy: string; unit: string; move: string; played: string; first: string; best: string;
   right?: 0 | 1 | null; kind?: MoveKind | null; ring?: string; answer?: string; wait?: string;

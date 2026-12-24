@@ -15945,17 +15945,22 @@ the section of "How a review works". The site has no area map, so its first hint
 - **The card and the status line at 360 pixels, in two fonts.** The card's text has 253 pixels and three lines there,
   and the status line has 313 pixels. In DejaVu Sans, Linux's font, the two hints in words after a right move took four
   lines ("The best turn goes on with an edit that takes a cell from blueprint 1."), and so did the longest texts of the
-  ring ("the hex -12,-10"). The status line was 23 pixels too long. Of a fourth line for the card and fewer words, the
-  words keep the board in view. After a right move the hint says "an edit from blueprint 1", as the status line does,
-  and the ring's place is its notation alone. Then each text has three lines at most, in Segoe UI and in DejaVu Sans.
+  ring ("the hex -12,-10"). The status line was 23 pixels too long. A fourth line in the card would push the board out
+  of view, so the texts have fewer words. After a right move the hint says "an edit from blueprint 1", as the status
+  line does, and the ring's place is its notation alone. Then each text has three lines at most, in Segoe UI and in
+  DejaVu Sans.
 - **The phone's status line gives the first hint in short.** It said "Find a better turn for Blue.", as it does beside
   Hedge School's map, but nothing on Cyanotype's board shows the hint. The card's sentence lost its last word there,
   the blueprint's number, at 390 pixels. The line now says "First move: an edit from blueprint 3."
 - **Whether the game's second move is the best turn's first one** is now asked of the game's own rule for the same
   turn (`isSameTurn`), not of the two names. On Enclosure the answer is the same as before. On Blueprints, a name can
   mean another move after an edit, and the order of two placements can change the score.
-- **Only the mode's own line lets a move begin.** The board took a move while any line showed: a pinned engine line and
-  the threat too, whose hands are not the position's. The view now says that the line is the mode's (`overLine`).
+- **Only the mode's own line lets a move begin.** The hands of a line are not the position's, so Cyanotype's board takes
+  no move while a pinned engine line or the threat shows. The view says when the line is the mode's own
+  (`underLine`, the game's turn under it), and the board then maps the click back to the position's hand.
+- **The field keeps its view while the opponent's answer shows.** The fit holds the game's faint turn. Without it, the
+  field moved as the answer came and went, at 10 of the 14 mistakes of the whole game's test, by up to 13% of its
+  scale. The board now keeps the turn in the fit under the answer, and does not draw it.
 - **Hedge School's hints did not change.** The hints of this version and of the one before it are the same in 11,552
   comparisons: each turn of the 6 stored reviews, with each candidate as the best turn, with and without a search
   after the first edge, and with made-up turns that share one edge or both with the best turn.

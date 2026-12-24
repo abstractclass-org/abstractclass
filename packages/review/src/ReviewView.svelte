@@ -354,7 +354,7 @@
   const learn = untrack(() => (board || view.noLearn ? null : new LearnMode<G>({
     view, review: () => R, game: () => game, unit: () => unit, names: () => mainNames, path: () => path, depth: () => reviewVisits,
     settings: () => `${unit} ${display.reviewFor} ${engine?.network} ${reviewVisits}`,
-    mapHint, kindHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
+    mapHint, rings: !!view.startOf, showBoard, go: p => setPath(p), playLine: p => playPath(p, null),
     ended: end => onlearnend?.(end),
   })));
   // As the page goes, `learn_end` goes with the last events that PostHog's client sends
@@ -368,8 +368,6 @@
     if (!before || !after) return game.paused || paths.some(p => game.hasNoMap(p) || game.mapFailed(p)) ? "none" : "comes";
     return differenceMap(aligned(before, after), after, m.player, display.mapMin.difference).some(x => x?.kind === "fall") ? "ready" : "empty";
   }
-  /** Whether the kind of the best turn's start can be a hint: the game has words for it at that position. */
-  function kindHint(m: Moment<G>): boolean { return !!learn && !!view.kindOf?.(learn.bestOf(m).move, m.position); }
   // The game's moves and positions: the same arrays from one result to the next, so that what is derived from them is
   // not derived again at each result.
   const moves = $derived(R.data.moves);
@@ -855,8 +853,9 @@
     : { index: pointedPreview.index, position: gamePositions[pointedPreview.index + 1], move: moves[pointedPreview.index] });
   // Either preview: the board shows nothing of the position on screen.
   const previewing = $derived(!!branchPreview || !!movePreview);
-  // The line on the board is the mode's own at the mistake's start: a move that the player begins takes it off.
-  const overLine = $derived(!!learnLine && !!learn?.atStart);
+  // The line on the board is the mode's own at the mistake's start, over the game's turn: a move that the player begins
+  // takes it off.
+  const underLine = $derived(learnLine && learn?.atStart ? learn.ghost : null);
   // A preview starts when the pointer comes onto a move and ends a moment after it leaves the move (PREVIEW_END_MS),
   // so that the pointer can cross the gap to the next move without the board going back between them. Each preview is
   // a display setting (Move list).
@@ -3353,8 +3352,8 @@
           oncandidateclick={numbers.click}
           oncandidatedblclick={numbers.dblclick}
           {input}
-          inputOn={!!input.rules && (!previewing || overLine)}
-          {overLine}
+          inputOn={!!input.rules && (!previewing || !!underLine)}
+          {underLine}
           preview={line || previewing ? null : hover ?? (picked ? view.parseMove(picked.at(-1)!) : null)}
           previewPlayer={mover}
           marks={previewing ? [] : marks}

@@ -196,9 +196,11 @@ export interface BoardProps<G extends ViewTypes> {
   layers: G["display"]["layers"];
   input: G["input"]; // the player's own moves
   inputOn: boolean; // the board takes them: the rules have come, and no preview shows
-  // `line` is one that a move takes off the board: the enemy's answer to a refused try, in learning from mistakes. A board
-  // that takes no move while a line shows takes one then
-  overLine?: boolean;
+  // The game's turn under `line`, where the line is one that a move takes off the board: the other player's answer to a
+  // refused try, in learning from mistakes. The board does not draw this turn. One that fits its view to what it draws
+  // keeps the turn in view, so that the board does not move as the line comes and goes, and one that takes no move while
+  // a line shows takes one then. Null: any other line, or none
+  underLine?: G["move"][] | null;
   areaMap: (AreaMark | null)[] | null; // the area map, by point (the game's `map.index`)
   // The map that the area map's marks come from: a game whose maps carry their place reads it there (Blueprints' view)
   areaOf: number[] | null;

@@ -709,7 +709,9 @@ test("layout of Cyanotype's board editor", async ({ page }) => {
 /** The visitor's Decline, as Hedge School's consent banner keeps it (Cyanotype asks for no consent). A page script
  *  (addInitScript, with the key CONSENT_KEY): it runs in the page, on either site. */
 const answerConsent = (key: string) => {
-  localStorage.setItem(key, JSON.stringify({ games: "denied" }));
+  try {
+    localStorage.setItem(key, JSON.stringify({ games: "denied" }));
+  } catch { /* a frame with no storage: about:blank, or a frame that the case blocks */ }
 };
 
 // The site's menu open (packages/site/src/SiteMenu.svelte, design 22), on each site, at each width where the header
@@ -1157,16 +1159,17 @@ test("layout of a review with the gauge, at the game's end", async ({ page }) =>
 // and the area map; and with the game's turn on the board and the candidates back under it (a turn accepted). Each part
 // of the card holds what it shows, so that the card keeps its one height. The case of each state's height is in
 // learn.spec.ts.
+/** The card of learning from mistakes cuts none of its texts. */
+const cardHolds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
+  es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
 test("layout of learning from mistakes", async ({ page }) => {
   const tries = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
   await openReviewFile(page, learnFile({ tries, first: { [BLUNDER]: "G10-J13" } }), // the first edge of the game's turn is right
                        { engine: { on: false }, consent: { games: "denied" } });
   await page.setViewportSize({ width: 1376, height: 952 });
-  const holds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
-    es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
   const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
   const swept = async (state: string) => {
-    reports.push(await sweep(page, `/review, learning from mistakes, ${state}`, holds));
+    reports.push(await sweep(page, `/review, learning from mistakes, ${state}`, cardHolds));
     await page.setViewportSize({ width: 1376, height: 952 });
   };
   await openLearn(page);
@@ -1195,11 +1198,9 @@ test("layout of learning from mistakes on Cyanotype", async ({ page }) => {
   await declineGames(page.context());
   await loadStoredFile(page, cyanotypeLearn.learnFile("stored", { tries: cyanotypeLearn.TRIES,
     first: { [cyanotypeLearn.EDIT_START]: [cyanotypeLearn.GAME_TURN[0], edit], [cyanotypeLearn.EDIT_START + 1]: [edit] } }));
-  const holds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
-    es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
   const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
   const swept = async (state: string) => {
-    reports.push(await sweep(page, `Cyanotype's /review, learning from mistakes, ${state}`, holds));
+    reports.push(await sweep(page, `Cyanotype's /review, learning from mistakes, ${state}`, cardHolds));
     await page.setViewportSize({ width: 1376, height: 952 });
   };
   await openLearn(page);

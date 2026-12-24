@@ -18,7 +18,7 @@
   import { boardLine } from "./boardLine.ts";
   import { hexAtStart, turnAtStart } from "./learnHints.ts";
 
-  let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, overLine, areaMap, areaOf, oncandidate,
+  let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, underLine, areaMap, areaOf, oncandidate,
         oncandidateclick, onpointat, mapControls, notes, onnotes, ghost, ring }: BoardProps<Blueprints> = $props();
 
   const hands = handsPlace();
@@ -45,7 +45,7 @@
        pointed={pointed && moveName(pointed)} line={boardLines}
        layers={{ candidates: layers.candidates }} {input} {inputOn} hands={hands.current} bind:place={panel.place} bind:size={panel.size}
        {labels} {areaMap} {areaOf} controls={mapControls} {notes} {onnotes}
-       ghost={ghost?.length ? turnAtStart(ghost, position.player, position.blueprints) : []} {ring} startHex={overLine ? startHex : undefined}
+       ghost={turnAtStart(underLine ?? ghost ?? [], position.player, position.blueprints)} {ring} startHex={underLine ? startHex : undefined}
        oncandidate={name => oncandidate(name ? moves.parseMove(name) : null)}
        oncandidateclick={name => oncandidateclick(moves.parseMove(name))}
        onhexat={at => onpointat(at && !at.hand ? at.hex : null)} />

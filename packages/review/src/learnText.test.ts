@@ -31,7 +31,8 @@ const state = (step: LearnStep, outcomes: Outcome[] = ["solved", "solved", "solv
   ({ step, verdict: VERDICTS[step], outcomes, moments: Array(6).fill({ loss: 0.2584 }), at, looked: false, hints: [], asked: undefined, tries: 0,
      hintsShown: 0 }) as unknown as LearnState<Words>;
 /** The words of a state's buttons. `more`: another hint follows. */
-const words = (s: LearnState<Words>, more = true, opponent = "") => LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, opponent ? { ...BUTTON, opponent } : BUTTON, more));
+const words = (s: LearnState<Words>, more = true, opponent = BUTTON.opponent) =>
+  LEARN_BUTTONS[s.step].map(b => learnButtonText(b, s, { ...BUTTON, opponent }, more));
 const STEPS = Object.keys(ROWS) as LearnStep[];
 
 test("each state has the design's words", () => {

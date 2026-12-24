@@ -7,7 +7,7 @@ import { hexKey, shift } from "../board/hex.ts";
 import { handHexOf } from "../board/input.ts";
 import { editHand, sameHandHex, type BoardHex, type BoardMove, type Hand, type HandHex, type Player } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
-import { moveBefore, type Position } from "./blueprints.ts";
+import { handKey, moveBefore, type Position } from "./blueprints.ts";
 
 /** A move's kind and its blueprint: the first hint. */
 export const kindOf = (move: Move): MoveKind => move.kind === "place" ? { noun: `a placement of blueprint ${move.blueprint}` }
@@ -37,8 +37,6 @@ function cellBefore(at: HandHex, e: Edited): HandHex {
   return sameHandHex(before, e.to) ? e.from : before;
 }
 
-const handKey = (hand: Hand) => hand.map(b => Object.keys(b).map(hex => hex + b[hex]).sort().join(" ")).join(" | ");
-
 /** Where the player begins to play `move`: a placement's anchor hex on the board, or the cell that an edit takes from the
  *  hand, with its name. The hand that `on` shows is the one after the turn's moves `before`, or an earlier one of the
  *  turn, whose frames can differ. Null: the hand of `on` is another one, so the cell has no place in it. */
@@ -47,13 +45,10 @@ export function startOf(move: Move, position: Pick<Position, "player" | "bluepri
   if (move.kind === "place") return { place: { hand: null, hex: [move.q, move.r] }, name: `${move.q},${move.r}` };
   const { player } = position, { edits, after } = editsFrom(position.blueprints[player], before);
   const shown = handKey(on.blueprints[player]);
-  let at = handHexOf(move.from), found = handKey(after) === shown;
-  for (const e of edits.toReversed()) {
-    if (found) break;
-    at = cellBefore(at, e);
-    found = handKey(e.hand) === shown;
-  }
-  return { place: found ? { hand: { player, ...at }, hex: at.hex } : null, name: `${at.blueprint}:${hexKey(at.hex)}` };
+  // The hand shown among the turn's hands, the latest one like it: the cell goes back through the edits after it
+  const shownAt = [...edits.map(e => e.hand), after].findLastIndex(hand => handKey(hand) === shown);
+  const at = edits.slice(Math.max(shownAt, 0)).reduceRight((hex, e) => cellBefore(hex, e), handHexOf(move.from));
+  return { place: shownAt < 0 ? null : { hand: { player, ...at }, hex: at.hex }, name: `${at.blueprint}:${hexKey(at.hex)}` };
 }
 
 /** The place in `hand` of a hex of the hand after a player's moves from it: where a click on the hand that a line shows

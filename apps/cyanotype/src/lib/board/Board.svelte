@@ -41,7 +41,7 @@
   import { moveName } from "../game/notation.ts";
   import { clickBoard, clickHand, handHexOf, tapHex } from "./input.ts";
   import { boxOf, center, fromMiddle, GRID_TILE, GRID_TILE_PATH, hexAt, hexesAlong, hexKey, hexPath, noteArrowPath,
-    outlinePath, sameHex } from "./hex.ts";
+    outlinePath, parseHex, sameHex } from "./hex.ts";
   import { cellsOf, footprintOf, PLAYER_NAMES, sameHandHex } from "./position.ts";
   import { untrack, type Snippet } from "svelte";
   import LabelMark from "@abstractclass/review/LabelMark.svelte";
@@ -102,7 +102,7 @@
     ring?: BoardHex | null;
     // While a line shows (the opponent's answer to a refused turn), a click in the mover's hand can begin a move, which
     // takes the line off the board: the place in the position's own hand of a hex of the hand that the line shows.
-    // Without it, the board takes no move while a line shows
+    // Without it, the board takes no move while a line shows. With it, the board keeps `ghost` in view and does not draw it
     startHex?: (player: Player, at: HandHex) => HandHex;
     // The board editor's drag with Shift (design 33, "The board editor"): each hex of the board that the drag passes, in
     // order, as the pointer reaches it (`first` for the drag's first hex), then the drag's end. The right button's drag
@@ -199,9 +199,13 @@
   /** The board's scale, in pixels, under which the last hint's ring stops shrinking: its radius is then 9 pixels. */
   const RING_SCALE = 14.5;
   // The placements of the turn drawn faintly, and the ring's hex on the field: the fit holds them too, so that each is in
-  // view also where no rules give the anchor hexes.
+  // view also where no rules give the anchor hexes. The turn stays in the fit under the line that `startHex` comes with, so
+  // that the field does not move as that line comes and goes.
+  const faint = $derived(startHex ? [] : ghost);
   const ghostPlaces = $derived(ghost.filter(m => m.type === "place"));
-  const ringHex = $derived(ring && !ring.hand ? ring.hex : null);
+  // The ring's hex by its key: each result of a search renews the place, and the fit would run again for the same hex
+  const ringKey = $derived(ring && !ring.hand ? hexKey(ring.hex) : null);
+  const ringHex = $derived(ringKey === null ? null : parseHex(ringKey));
   const fitHexes = $derived([...allCells.map(c => c.hex), ...(lastPlace?.captured ?? []).map(c => c.hex), ...(input?.allAnchors ?? []),
                              ...ghostPlaces.flatMap(m => m.footprint.map(c => c.hex)), ...(ringHex ? [ringHex] : []), ...(image?.fit ?? [])]);
   const fitBox = $derived(zoom ?? boxOf(fitHexes) ?? boxOf([[-2, -2], [2, 2]])!);
@@ -320,8 +324,8 @@
   let told: string | null = null; // the candidate last given to oncandidate
   $effect(() => { const name = hovered?.name ?? null; if (name !== told) oncandidate?.((told = name)); });
   // The player's own moves: on while the input has its rules, the page lets it, and no line shows, but with `startHex`
-  // (the line's hands are in other frames than the dots'). While it is on, a click in the mover's hand goes to it, and a click on the
-  // board too, unless nothing is begun and the hex is a candidate's.
+  // (the line's hands are in other frames than the dots'). While it is on, a click in the mover's hand goes to it, and a
+  // click on the board too, unless nothing is begun and the hex is a candidate's.
   const takes = $derived(inputOn && input?.rules && (!drawn.length || startHex) ? input : null);
   const mover = $derived(takes?.rules?.mover ?? null);
   const begun = $derived(takes?.pending ?? null);
@@ -377,7 +381,7 @@
       : [],
     line: drawn.flatMap((l, i) => l.move.player === p && l.move.type === "edit" ? [{ ...l.move, n: i + 1 }] : []),
     labels: lineHasEdit ? [] : labels.flatMap(l => (l.move.type === "edit" && l.move.player === p ? [{ at: l.move.to, label: l.label, note: l.note }] : [])),
-    ghost: ghost.flatMap(m => (m.type === "edit" && m.player === p ? [m] : [])),
+    ghost: faint.flatMap(m => (m.type === "edit" && m.player === p ? [m] : [])),
     ring: ring?.hand?.player === p ? ring.hand : null,
   })));
   const boxes = $derived(players.map(p => blueprintBoxes(hands[p], marks[p])));
@@ -737,7 +741,7 @@
         <!-- The game's turn where a mistake starts, as Hedge School's board draws its edges: faint and dashed, in the
              player's colour. The outline of each placement's footprint alone, so that it does not look like the
              footprint under the pointer. -->
-        {#each ghostPlaces as m, i (i)}
+        {#each faint.filter(m => m.type === "place") as m, i (i)}
           <path d={outlinePath(m.footprint.map(s => s.hex))} class="game-turn p{m.player}"
                 stroke-width={gameTurnWidth} stroke-dasharray="{gameTurnWidth * 25 / 13} {gameTurnWidth * 20 / 13}" />
         {/each}

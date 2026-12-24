@@ -9,6 +9,7 @@ import { bestStart, DONE, learnAfter, learnStart, lookProgress, momentOpen, mome
          type Hint, type LearnEvent, type LearnState, type LearnStep, type Moment } from "@abstractclass/analysis/learn.ts";
 import { isSameTurn, type Review, type Unit } from "@abstractclass/analysis/model.ts";
 import { pathKey, sharedLength } from "@abstractclass/analysis/tree.ts";
+import type { MoveKind } from "./game.ts";
 import { learnEndParams, type LearnEnd } from "./learnEvents.ts";
 import type { ReviewGame } from "./ReviewView.svelte";
 
@@ -18,7 +19,8 @@ export type MapHint = "ready" | "comes" | "empty" | "none";
 
 /** What the mode reads of the view, and how it moves the board. */
 export interface LearnPage<G extends GameTypes> {
-  view: Pick<Game<G>, "equal" | "turnKey" | "moveName" | "parseMove"> & { lineMovers(position: G["position"], n: number): Player[] };
+  view: Pick<Game<G>, "equal" | "turnKey" | "moveName" | "parseMove">
+    & { lineMovers(position: G["position"], n: number): Player[]; kindOf?(move: G["move"], position: G["position"]): MoveKind | null };
   review(): Review<G>;
   game(): Pick<ReviewGame<G>, "openMoment" | "playTry" | "dropTry" | "trySeconds" | "tryError" | "analysisOf" | "positionAt"> | undefined;
   unit(): Unit;
@@ -29,7 +31,6 @@ export interface LearnPage<G extends GameTypes> {
    *  the mode, and so does another analysis of the game (Review again), whose results the moments did not come from. */
   settings(): string;
   mapHint(moment: Moment<G>): MapHint;
-  kindHint(moment: Moment<G>): boolean; // the best turn's start has a kind to say in words (the view game's `kindOf`)
   rings: boolean; // the board can mark where a move starts (the view game's `startOf`)
   showBoard(): void; // the board comes into view, where the card is under it (a phone): the card drew on it
   go(path: string[]): void; // the board goes to a position of the tree
@@ -210,8 +211,8 @@ export class LearnMode<G extends GameTypes> {
 
   /** The hints that the page has for a moment, in the order that they come. */
   #hintsOf(moment: Moment<G>): Hint[] {
-    const map = this.#page.mapHint(moment);
-    return [...(map === "ready" || map === "comes" ? ["map" as const] : []), ...(this.#page.kindHint(moment) ? ["kind" as const] : []),
+    const map = this.#page.mapHint(moment), kind = this.#page.view.kindOf?.(this.#bestOf(moment).move, moment.position);
+    return [...(map === "ready" || map === "comes" ? ["map" as const] : []), ...(kind ? ["kind" as const] : []),
             ...(this.#page.rings ? ["start" as const] : [])];
   }
   /** The next hint of the moment on the card, or null: the page has no more. */
@@ -225,8 +226,8 @@ export class LearnMode<G extends GameTypes> {
     this.#page.showBoard();
   }
   /** What the hints of the best turn's start are about, or null with no open moment. */
-  readonly best = $derived.by(() => this.moment && this.bestOf(this.moment));
-  bestOf(moment: Moment<G>) { return bestStart(this.#page.view, moment, this.#page.review().data.analysis[moment.start + 1]); }
+  readonly best = $derived.by(() => this.moment && this.#bestOf(this.moment));
+  #bestOf(moment: Moment<G>) { return bestStart(this.#page.view, moment, this.#page.review().data.analysis[moment.start + 1]); }
   /** The board marks that place: at the moment's start, and after the try's first move only where the hint is about the
    *  turn's other one. */
   get marksBest(): boolean {

@@ -267,7 +267,8 @@ test("where the game's first edge is right, the last hint names the second one",
 });
 
 test("with no maps and the engine off, the ring is the first hint and the only one", async ({ page }) => {
-  await open(page, learnFile({ maps: false }));
+  // The line whole at once: drawn one edge at a time, its four edges take 1.5 s at least, and more on a busy machine
+  await open(page, learnFile({ maps: false }), { display: { lineSteps: false } });
   await openLearn(page);
   await button(page, "Hint").click();
   await onlyPoint(page, "D9", bestTurn(BLUNDER));

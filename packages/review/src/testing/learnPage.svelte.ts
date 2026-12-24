@@ -48,8 +48,8 @@ export class LearnTestPage {
     let mode!: LearnMode<Words>;
     this.end = $effect.root(() => {
       mode = new LearnMode<Words>({
-        view, review: () => R, game: () => this.#game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
-        settings: () => this.settings, mapHint: () => this.map, kindHint: () => this.kind, rings, showBoard: () => this.looks++, go: p => this.go(p),
+        view: { ...view, kindOf: () => (this.kind ? { noun: "a word" } : null) }, review: () => R, game: () => this.#game, unit: () => unit, names: () => names, path: () => this.path, depth: () => 512,
+        settings: () => this.settings, mapHint: () => this.map, rings, showBoard: () => this.looks++, go: p => this.go(p),
         playLine: async p => { this.played.push(pathKey(p)); this.go(p); }, ended: end => { this.ended.push(end); },
       });
     });

@@ -554,7 +554,9 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
 
   - **Where only the game's second move is right,** the two moves must give the same turn in either order. If the order
     changes the score, the hints name the best turn's first move, also where the game's turn has it as its second one:
-    the order is then what the player looks for.
+    the order is then what the player looks for. The hints also name that move after two edits where the second one
+    gives a blueprint of the first one another frame, because the first edit's name then means another cell. That is
+    rare: about 1 turn in 20 of the stored games has two edits.
   - **On a phone the status line gives the first hint in short,** because nothing on the board shows it: "First move: an
     edit from blueprint 2." The line has no room for the card's sentence at 390 pixels, and the blueprint's number is
     its last word.
@@ -568,8 +570,8 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   - **The game's turn shows faintly** at the mistake's start: each placement's outline on the field, and each edit's
     arrow and new place in the hand.
   - **A try can begin while the opponent's answer shows,** as on Hedge School. The hand on the board is then the one
-    after the answer's moves, so a click on it takes the cell at its place before them.
-    While any other line shows, such as a pinned engine line, Cyanotype's board takes no move.
+    after the answer's moves, so a click on it takes the cell at its place before them. The field keeps its view as the
+    answer comes and goes. While any other line shows, such as a pinned engine line, Cyanotype's board takes no move.
   - **The ring keeps a radius of at least 9 pixels on the field,** because a big game makes the hexes small. The dashed
     outline of the game's turn keeps a width of at least 1.5 pixels there.
 - **The wait is longer.** On a desktop, 256 visits take 16 to 25 seconds, so an acceptance comes then, and a refusal

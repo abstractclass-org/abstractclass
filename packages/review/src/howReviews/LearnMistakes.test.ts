@@ -24,7 +24,8 @@ registerHooks({
 });
 const { default: LearnMistakes } = await import("./LearnMistakes.svelte");
 
-// Enclosure's facts, and Blueprints' and Tak's as they are once Mistak has the mode, with the kind in words and the ring as their hints.
+// Enclosure's facts and Blueprints', and Tak's as they are once Mistak has the mode. The last two have the kind in words and
+// the ring as their hints.
 const EDGE = { move: "edge", moves: "edges", Move: "Edge", opponent: "enemy" }, MOVE = { move: "move", moves: "moves", Move: "Move", opponent: "opponent" };
 const ENCLOSURE = { words: EDGE, hints: { map: true, kindOf: false, startOf: true } };
 const BLUEPRINTS = { words: MOVE, hints: { map: false, kindOf: true, startOf: true } };
