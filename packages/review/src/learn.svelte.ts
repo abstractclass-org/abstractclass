@@ -19,7 +19,7 @@ export type MapHint = "ready" | "comes" | "empty" | "none";
 
 /** What the mode reads of the view, and how it moves the board. */
 export interface LearnPage<G extends GameTypes> {
-  view: Pick<Game<G>, "equal" | "moveName" | "parseMove">
+  view: Pick<Game<G>, "equal" | "moveName" | "parseMove" | "afterKey">
     & { lineMovers(position: G["position"], n: number): Player[]; kindOf?(move: G["move"], position: G["position"]): MoveKind | null };
   review(): Review<G>;
   game(): Pick<ReviewGame<G>, "openMoment" | "playTry" | "dropTry" | "trySeconds" | "tryError" | "analysisOf" | "positionAt"> | undefined;
@@ -312,7 +312,8 @@ export class LearnMode<G extends GameTypes> {
   }
 
   /** Whether the first `n` moves of `path` give the game's position after `n` moves: they are the game's own, or a turn
-   *  of them is the same turn in another order (model.ts, isSameTurn). */
+   *  of them is the same turn in another order (model.ts, isSameTurn), or has other names for the game's moves in their
+   *  order (the game's `afterKey`), as an engine's line can. */
   #reaches(path: string[], n: number): boolean {
     if (path.length < n) return false;
     const { view, names, review } = this.#page, main = names(), shared = sharedLength(path, main);
@@ -323,8 +324,9 @@ export class LearnMode<G extends GameTypes> {
       const theirs = path.slice(t.start, Math.min(t.end, n)), own = main.slice(t.start, Math.min(t.end, n));
       if (pathKey(theirs) === pathKey(own)) return true;
       if ([...theirs, ...own].includes(pass)) return false;
-      const moves = (turn: string[]) => turn.map(m => view.parseMove(m));
-      return isSameTurn(view, moves(theirs), moves(own));
+      const moves = (turn: string[]): G["move"][] => turn.map(m => view.parseMove(m)), [a, b] = [moves(theirs), moves(own)];
+      const key = (m: G["move"], k: number) => view.afterKey?.(m, R.data.positions[t.start + k]) ?? view.moveName(m);
+      return isSameTurn(view, a, b) || a.every((m, k) => key(m, k) === key(b[k], k));
     });
   }
 }

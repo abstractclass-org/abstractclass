@@ -137,7 +137,7 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
 - **A record can stop in a turn's middle,** where a player resigned after the turn's first edge. The label judges that
   edge as a turn of one edge. The try is a whole turn there too, and the engine's best turn has both its edges.
 - **Two turns are the same turn** when they have the same moves, in either order ([design 29](29-shared-packages.md),
-  item 9). The labels have the same rule.
+  item 2). The labels have the same rule.
 - **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text

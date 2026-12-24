@@ -10,10 +10,12 @@ import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { distinctCandidates, judgeTurn, moveNumber, moveRows, rankOf, review, sameMove, shownCandidates, twinsOf, withTwins, type Analysis,
          type ReviewData } from "./model.ts";
-import { SWEEP_VISITS, analysisKey, cachePut } from "./cache.ts";
+import { LABEL_VISITS, SWEEP_VISITS, analysisKey, cachePut } from "./cache.ts";
 import { toAnalysis } from "./reply.ts";
 import { annotatedRecord } from "./annotate.ts";
 import { pairs, wordFields, words, type Words } from "./testing/game.ts";
+import { turnsOfTwo } from "./testing/pool.ts";
+import { turnFromCount } from "./turns.ts";
 
 memoryDb();
 const { GameAnalysis } = await import("./analysis.svelte.ts");
@@ -239,6 +241,23 @@ test("the analysis of a game gives each position's analysis with the moves that 
   await plain.start();
   const path = ["ab"];
   assert.equal(plain.nodesOf(path), path);
+});
+
+test("a try of the engine's best turn under other names is the best turn, with no search", async () => {
+  const pool = { search: "try", model: { sha256: "m" }, cancel() {}, rules: { describeGame: async (q: PositionQuery, from = 0) =>
+    ({ reply: { positions: (await turnsOfTwo.describeGame(q)).reply.positions.slice(from) } }) } };
+  const game = new GameAnalysis({ ...keyed, turn: turnFromCount }, pool as unknown as EnginePool, ["a", "b", "c"], "twins-try");
+  await game.start();
+  const best = ["xy", "zw"], analysis: Analysis<string> = { blueWin: 0.5, visits: LABEL_VISITS, candidates: [{ edge: "xy", visits: LABEL_VISITS, blueWin: 0.5, line: best }] };
+  const verdicts = async (...turn: string[]) => {
+    game.openMoment({ unit: "turn", player: 1, start: 1, end: 3, moves: ["b", "c"], label: "mistake", loss: 0.1, best, position: game.positions[1], analysis });
+    const told: unknown[] = [], tell: Parameters<typeof game.playTry>[1] = e => { if (e.type === "judged") told.push(e.verdict); };
+    await game.playTry(["a", turn[0]], tell);
+    await game.playTry(["a", ...turn], tell);
+    return told;
+  };
+  assert.deepEqual(await verdicts("yx", "q"), []); // another turn waits for its search, and the pool here has no engine
+  assert.deepEqual(await verdicts("yx", "wz"), [{ kind: "best" }]);
 });
 
 test("a candidate shows within 3 of Go's points times the game's score scale", () => {

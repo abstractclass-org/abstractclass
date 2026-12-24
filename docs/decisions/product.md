@@ -16031,11 +16031,13 @@ special rule for now, though. don't need to complicate things too much".
 - **Known and accepted: an order that scores fewer points can be Best.** Turn 33 has 84 points, and the engine's order
   has 88. "Learning from mistakes" accepts such a try at once too, and it refuses the game's own two moves in the other
   order at once, also where they give more points.
-- **The two orders can also leave another hand.** To place a blueprint and then edit it is not the position of the edit
-  and then the placement. The default takes these as one turn too.
+- **The two orders can also leave another board or another hand.** To place a blueprint and then edit it is not the
+  position of the edit and then the placement. After one edit, the name of another can mean another cell. The default
+  takes these as one turn too.
 - **A move under another name:** two moves can give one position (1@-1,-4 and 3@-1,-4 at the start). In the engine's or
-  the game's own order, such a move counts as the same move. In the other order the names decide, so a try there is
-  searched.
+  the game's own order, such a move counts as the same move: for the labels, for a try, and where an engine's line
+  ends at a mistake that is not solved. In the other order the names decide, as the tree has them, and a try with other
+  names is searched.
 - **The hint "The second move of the game's turn is right"** goes by the names too. On the 41 turns with the label
   Mistake or Blunder in Cyanotype's stored reviews, both sides, the hint is the same as with the rule. Of all their 342
   turns of two moves, 5 would get another hint, and none of them is a mistake.

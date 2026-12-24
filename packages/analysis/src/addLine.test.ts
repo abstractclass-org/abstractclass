@@ -25,7 +25,7 @@ let games = 0;
 /** The game a b c with the variations `kept`, or the Analysis board where `board`. `hold` keeps back the rules' answer
  *  on a line until the function that it gives is called. `tree` and `stored`: the variations on the screen and in the
  *  store. */
-function opened({ game = twos, kept = [], board = false }: { game?: Game<Words>; kept?: KeptNode[]; board?: boolean } = {}) {
+function opened({ kept = [], board = false }: { kept?: KeptNode[]; board?: boolean } = {}) {
   const id = board ? BOARD_ID : `line-${++games}`, { pool } = fakePool(), held = new Map<string, Promise<void>>(), asked: string[] = [];
   Object.assign(pool, { rules: { describeGame: async (q: PositionQuery, from = 0) => {
     const line = q.moves.join(" ");
@@ -33,7 +33,7 @@ function opened({ game = twos, kept = [], board = false }: { game?: Game<Words>;
     await held.get(line);
     return { reply: { positions: (await turnsOfTwo.describeGame(q)).reply.positions.slice(from) } };
   } } });
-  const g = new GameAnalysis(game, pool as unknown as EnginePool, board ? [] : ["a", "b", "c"], id);
+  const g = new GameAnalysis(twos, pool as unknown as EnginePool, board ? [] : ["a", "b", "c"], id);
   const started = (async () => {
     await dbPut(STORES.games, id, {});
     await dbPut(STORES.branches, id, { version: 2, nodes: kept } satisfies KeptBranches);

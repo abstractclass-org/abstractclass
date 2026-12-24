@@ -254,7 +254,7 @@ test("the best turn under another name is the best turn, and the hints know the 
   await cardIs(page, "best");
 });
 
-test("the best turn's moves in the other order are the best turn, also where the hand differs after them", async ({ page }) => {
+test("the best turn's moves in the other order are the best turn, also where the board differs after them", async ({ page }) => {
   // The placement before the edit places blueprint 2 without the edit's cell. The names of the moves alone count
   await open(page, learnFile());
   await playMoves(page, BEST.toReversed());

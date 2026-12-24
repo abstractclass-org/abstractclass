@@ -136,12 +136,12 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
    - **A turn of two moves** is the engine's turn when each of its moves gives the position of the engine's move in
      the same order. A symmetric twin of the first move does not count: after it, the position is the mirror image,
      so the engine's second move is another move there. In the other order, the moves compare by their names (design 29,
-     item 9).
+     item 2).
    - **The other order can give another result,** and the review still takes it as the same turn. A placement scores
      the captured stars times the mover's own stars on the board before the move, so two placements can score another
-     number in the other order. A placement and an edit of its blueprint can leave another board or another hand. So an
-     order that gives fewer points than the engine's can be Best. A rule for these rare cases needs the engine's rules
-     for the other order, and more parts than the cases are worth.
+     number in the other order. A placement and an edit of its blueprint can leave another board, and two edits another
+     hand. So an order that gives fewer points than the engine's can be Best. A rule for these rare cases needs the
+     engine's rules for the other order, and more parts than the cases are worth.
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.

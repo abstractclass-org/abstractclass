@@ -10,8 +10,9 @@
 //
 // A turn is a run of one player's moves, of one move or two. The engine's best turn is its first choice and the next
 // move of that choice's line (model.ts, judgeTurn). The same two moves in either order are the same turn, as Enclosure's
-// rules make it (model.ts, isSameTurn): the review's labels and the mode "learning from mistakes" (learn.ts) read it. A
-// game of longer turns, or one where the order within a turn matters, needs those rules changed first.
+// rules make it (model.ts, isSameTurn): the review's labels and the mode "learning from mistakes" (learn.ts) read it.
+// Blueprints takes these rules too, though the order within its turn can change the score (Cyanotype's design 33,
+// item 9). A game of longer turns needs them changed first.
 import type { EngineView } from "@abstractclass/engine/protocol.ts";
 import type { GameResult } from "./result.ts";
 

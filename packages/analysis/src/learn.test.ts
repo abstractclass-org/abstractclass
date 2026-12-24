@@ -163,14 +163,14 @@ const [moment] = momentsOf(line, "turn", BLUE);
 const DEPTH = 512;
 /** The verdict on the try `moves` at the moment, whose position after it has Blue's win chance `win` at `visits`
  *  visits, after `seconds` of its search. With no `win`, the position has no result. */
-function judge(moves: string, { win, visits = 256, seconds = 0, ended = false, looked = false, middle, book, game = twos,
+function judge(moves: string, { win, visits = 256, seconds = 0, ended = false, looked = false, middle, book,
                                 at = moment, after = position(at.end) }: {
   win?: number; visits?: number; seconds?: number; ended?: boolean; looked?: boolean; middle?: Analysis<string>;
-  book?: true; game?: Game<Words>; at?: typeof moment; after?: ReturnType<typeof position>;
+  book?: true; at?: typeof moment; after?: ReturnType<typeof position>;
 } = {}) {
   const search: TrySearch<string> = { seconds, ended, result: win === undefined ? undefined
     : { ...analysis(win, ["r s"], visits), ...(book ? { book } : {}) } };
-  const v = judgeTry(game, at, { moves: moves.split(" "), after, middle }, DEPTH, search, looked);
+  const v = judgeTry(twos, at, { moves: moves.split(" "), after, middle }, DEPTH, search, looked);
   return v && typeof v === "object" && "loss" in v ? `${v.kind} ${v.loss.toFixed(3)}` : v && typeof v === "object" ? v.kind : v;
 }
 

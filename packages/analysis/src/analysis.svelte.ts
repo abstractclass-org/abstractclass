@@ -893,22 +893,19 @@ export class GameAnalysis<G extends GameTypes> {
     const path = [...line]; // a plain array, to keep in the browser
     const start = this.knownPrefix(path), k = start.length;
     if (k === path.length) return false;
-    // Asked again after each wait for the rules. A deletion on the line stands also where its node is there again by
-    // then: the player's same move again, or a try's position (tryNodes), which leaves with the try
     const key = pathKey(path), since = this.deletions.length;
-    const stands = () => !this.deletedSince(key, since) && (!wanted || (wanted() && this.known(start)));
     const { reply: { positions } } = await answered(
       () => this.pool.rules.describeGame<G["fields"]>(this.query(start, path.slice(k)), k), refusal => { throw refusal; });
-    if (!stands()) return false;
-    const added = positions.map((p, j) => (j ? null : this.positionAt(start)) ?? this.positionOf(p));
-    const moves = path.slice(k).map((m, j) => this.game.played(m, positions[j], positions[j + 1]));
+    // A deletion on the line stands also where its node is there again by now: the player's same move again, or a try's
+    // position (tryNodes), which leaves with the try
+    if (this.deletedSince(key, since) || (wanted && !(wanted() && this.known(start)))) return false;
     const next = { ...(wanted ? this.tryNodes : this.branches) };
-    for (let j = 1; j < added.length; j++) {
+    for (let j = 1; j < positions.length; j++) {
       const key = pathKey(path.slice(0, k + j));
       if (key in next || key in this.branches) continue; // added meanwhile
       const kept = this.heldTree?.nodes.find(n => n[0] === key); // a kept node takes its order and its mark
-      next[key] = { position: added[j], order: kept?.[1] ?? this.nextOrder++, move: moves[j - 1],
-                    ...(kept?.[2] ? { judged: true } : {}) };
+      next[key] = { position: this.positionOf(positions[j]), order: kept?.[1] ?? this.nextOrder++,
+                    move: this.game.played(path[k + j - 1], positions[j - 1], positions[j]), ...(kept?.[2] ? { judged: true } : {}) };
     }
     if (wanted) this.tryNodes = next; else this.branches = next;
     for (const key of prefixKeys(path).slice(k + 1)) void this.askBook(key); // the book's values there
@@ -1665,7 +1662,10 @@ export class GameAnalysis<G extends GameTypes> {
     const { path, tell } = t, looks = this.looksKey(path), had = this.tried[looks];
     const moves = path.slice(moment.start).map((_, k) => this.moveInto(path.slice(0, moment.start + k + 1))!.edge as G["move"]);
     const middle = moves.length > 1 ? this.valuesAt(path.slice(0, -1)) : undefined;
-    const verdict = judgeTry(this.game, moment, { moves, after, middle }, this.labelVisits,
+    // The engine's best turn along the tree's moves, the try's with them: the engine can give a move another name
+    const best = this.nodesOf([...path.slice(0, moment.start), ...moment.best.map(m => this.game.moveName(m))])
+      .slice(moment.start).map(name => this.game.parseMove(name));
+    const verdict = judgeTry(this.game, { ...moment, best }, { moves, after, middle }, this.labelVisits,
                              { result: this.valuesAt(path), seconds: had.seconds, ended }, had.looked);
     if (!verdict) return false;
     if (verdict === "deeper") {
