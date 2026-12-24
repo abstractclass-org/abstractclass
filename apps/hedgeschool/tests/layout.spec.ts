@@ -40,7 +40,7 @@ import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepBefore } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
-import { BAD_TRY, BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
+import { BAD_TRY, FIRST_EDGE_RIGHT, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 import { practiceGameOn, reservePiece } from "./mistak-practice.ts";
@@ -1164,8 +1164,7 @@ test("layout of a review with the gauge, at the game's end", async ({ page }) =>
 const cardHolds: OwnRules = page => card(page).filter({ visible: true }).locator("p, div").evaluateAll(es =>
   es.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => `the card cuts "${e.textContent?.trim()}"`));
 test("layout of learning from mistakes", async ({ page }) => {
-  const tries = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
-  await openReviewFile(page, learnFile({ tries, first: { [BLUNDER]: "G10-J13" } }), // the first edge of the game's turn is right
+  await openReviewFile(page, learnFile({ tries: TRIES, first: FIRST_EDGE_RIGHT }), // the first edge of the game's turn is right
                        { engine: { on: false }, consent: { games: "denied" } });
   await page.setViewportSize({ width: 1376, height: 952 });
   const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
@@ -1194,11 +1193,10 @@ test("layout of learning from mistakes", async ({ page }) => {
 test("layout of learning from mistakes on Cyanotype", async ({ page }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
-  const edit = "1:1,1>2:1,3"; // made up: the game's first move is right, and an edit goes on, which is not BAD_TRY's
   await page.setViewportSize({ width: 1376, height: 952 });
   await declineGames(page.context());
   await loadStoredFile(page, cyanotypeLearn.learnFile("stored", { tries: cyanotypeLearn.TRIES,
-    first: { [cyanotypeLearn.EDIT_START]: [cyanotypeLearn.GAME_TURN[0], edit], [cyanotypeLearn.EDIT_START + 1]: [edit] } }));
+    first: cyanotypeLearn.FIRST_MOVE_RIGHT }));
   const reports: string[] = [], press = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
   const swept = async (state: string) => {
     reports.push(await sweep(page, `Cyanotype's /review, learning from mistakes, ${state}`, cardHolds));

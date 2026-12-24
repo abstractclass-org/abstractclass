@@ -7,7 +7,8 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { BAD_TRY, BEST, EDIT_START, GAME_TURN, GOOD_TRY, OFF_TRY, TRIES, choiceAt, hand, handSpot, learnFile, playMoves } from "./cyanotype-learn-review.ts";
+import { BAD_TRY, BEST, EDIT_START, FIRST_MOVE_RIGHT, GAME_TURN, GOOD_TRY, OFF_TRY, RED_BAD_TRY, RED_TRIES, RING_ON_1, TRIES,
+         TWIN, TWO_ORDERS, choiceAt, hand, handSpot, learnFile, playMoves } from "./cyanotype-learn-review.ts";
 import { field, hexSpot } from "./cyanotype-notes.ts";
 import { button, card, cardIs, openLearn, status, text } from "./learn-review.ts";
 import { tableBox, toMove } from "./move-header.ts";
@@ -118,17 +119,7 @@ test("a placement starts the best turn: the ring on its hex, at a size that show
   expect(outline.dashes[1]).toBeCloseTo(0.2 / 0.13, 1);
 });
 
-// The rules' scores after the two orders of a turn (describe_game): 1847 to 1988 both times at Blue's turn 41. At Red's
-// turn 40, 1635 to 1887 in the engine's order and 1635 to 1890 in the other: a capture scores the stars on the board. The
-// last case has the two orders turned round (made up), so that the engine's order is the one with 1890. The two orders
-// are one turn all the same (item 7).
-const TURN_40 = ["3@-1,6", "2@-27,-1"], START_40 = 2 * 40 - 3;
-for (const { side, turn, best, first, points } of [
-  { side: "Blue", turn: 41, best: ["2@-29,2", "2@-1,6"], points: "as many" },
-  { side: "Red", turn: 40, best: TURN_40, points: "more" },
-  { side: "Red", turn: 40, best: TURN_40.toReversed(), points: "fewer",
-    first: { [START_40]: TURN_40.toReversed(), [START_40 + 1]: TURN_40.slice(0, 1) } },
-]) {
+for (const { side, turn, best, first, points } of TWO_ORDERS) {
   test(`the best turn with its placements in the other order and ${points} points is the best turn, at once`, async ({ page }) => {
     await open(page, learnFile("whole", { first }), { side });
     await skipTo(page, turn);
@@ -164,12 +155,11 @@ test("a hint leaves the field's view as it is, also after a drag of the field", 
 
 test("the opponent's answer, and a move begun over it, leave the field's view as it is", async ({ page }) => {
   // The game's turn 18 goes past the cells and the anchor hexes, so the fit is another one without it
-  const turn = ["3:-1,1>2:-2,4", "2@6,-26"];
-  await open(page, learnFile("whole", { tries: [{ from: 2 * 18 - 3, turn, blueWin: 0.99 }] }), { side: "Red" });
+  await open(page, learnFile("whole", { tries: RED_TRIES }), { side: "Red" });
   await skipTo(page, 18);
   await expect(hand(page, 1)).toHaveClass(/\btakes\b/);
   const before = await viewOf(page);
-  await playMoves(page, turn, 1);
+  await playMoves(page, RED_BAD_TRY, 1);
   await cardIs(page, "refused");
   await expect(faint(page)).not.toHaveCount(0);
   await button(page, "Show the opponent's answer").click();
@@ -184,8 +174,7 @@ test("the opponent's answer, and a move begun over it, leave the field's view as
 });
 
 test("the ring stands where the hand on the board has its cell, and nowhere in another hand", async ({ page }) => {
-  const edit = "1:1,1>2:0,4";
-  await open(page, learnFile("stored", { first: { [EDIT_START]: [GAME_TURN[0], edit], [EDIT_START + 1]: [edit] } }));
+  await open(page, learnFile("stored", { first: RING_ON_1 }));
   await button(page, "Hint").click();
   await button(page, "Next hint").click();
   const cell = () => handSpot(page, 0, { blueprint: 1, q: 1, r: 1 });
@@ -241,13 +230,11 @@ test("where the game's first move is right, the hints name the second one", asyn
 });
 
 test("the best turn under another name is the best turn, and the hints know the game's first move by its twin", async ({ page }) => {
-  // The game's 1:0,2>2:1,-1 gives the hand of 1:0,0>2:1,-1, which the engine's line has here (made up, as is the loss)
-  const second = choiceAt("twin", 12, ["2@-3,2"]);
-  await open(page, learnFile("twin", { wins: { 11: 0.75 }, first: { 11: ["1:0,0>2:1,-1", second], 12: [second] } }));
+  await open(page, learnFile("twin", TWIN.file));
   await skipTo(page, 7);
   await button(page, "Hint").click();
   await expect(text(page)).toContainText("The first move of the game's turn is right. The best turn goes on with ");
-  await playMoves(page, ["1:0,2>2:1,-1", second]);
+  await playMoves(page, TWIN.turn);
   await cardIs(page, "best");
 });
 
@@ -261,10 +248,8 @@ test("the best turn's moves in the other order are the best turn, also where the
 for (const [width, height, colorScheme] of [[360, 640, "light"], [800, 900, "dark"], [1260, 900, "light"], [1376, 952, "dark"]] as const) {
   test(`at ${width} pixels in the ${colorScheme} theme, Cyanotype's card has one height in all its states`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    // The longest hint in words: the first move of the game's turn is right (made up), and an edit goes on. It is not
-    // BAD_TRY's edit: that try would be the best turn in the other order
-    const edit = "1:1,1>2:1,3";
-    await open(page, learnFile("stored", { tries: TRIES, first: { [EDIT_START]: [GAME_TURN[0], edit], [EDIT_START + 1]: [edit] } }), { width, height });
+    // The longest hint in words: the first move of the game's turn is right (made up), and an edit goes on
+    await open(page, learnFile("stored", { tries: TRIES, first: FIRST_MOVE_RIGHT }), { width, height });
     const heights: Record<string, number> = {};
     async function measure(step: string, shown = "") {
       await cardIs(page, step);

@@ -827,6 +827,9 @@ Built, on Hedge School's review and on Cyanotype's:
 - The browser tests: `apps/hedgeschool/tests/learn.spec.ts`, `tests/how-reviews-work.spec.ts`, the counts in
   `tests/analytics.spec.ts`, and "layout of learning from mistakes" in `tests/layout.spec.ts`. Cyanotype's are
   `tests/cyanotype-learn.spec.ts` and "layout of learning from mistakes on Cyanotype" there.
+- `src/lib/review/learnTries.test.ts` of each of the two sites: the verdict of each made-up try of those browser tests,
+  with no browser and no engine. The made-up best turns and tries are in `apps/hedgeschool/tests/learn-data.ts` and
+  `cyanotype-learn-data.ts`.
 
 Not built: the part of Mistak (item 8). Its review page already sends the counts, once its mode opens.
 

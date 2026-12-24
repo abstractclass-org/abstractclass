@@ -5,8 +5,8 @@
 // (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU.
 // Run: npx playwright test tests/learn.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
-import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, button, card, cardIs, learnFile,
-         openLearn, playEdges, status, text } from "./learn-review.ts";
+import { BAD_TRY, BLUNDER, FIRST_EDGE_RIGHT, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, OFF_TRY, SHALLOW_TRIES, TRIES, answerAt,
+         bestTurn, board, button, card, cardIs, learnFile, openLearn, playEdges, status, text } from "./learn-review.ts";
 import { armFault, failOnce, faultMaps, mapHeld } from "./engine-fault.ts";
 import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
@@ -15,7 +15,6 @@ import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
 const OFF = { on: false }, ON = { on: true, gpu: "off", workers: 1 }, SECOND = 39; // the start of Blue's turn 21, a Blunder where `wins` says so
 const TWO = { [SECOND]: 0.5 }; // Blue's win chance there, made up: turn 21 then loses about 0.47
-const TRIES = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
 
 async function open(page: Page, file: ReviewFileInput, { display = {}, engine = OFF as object, width = 1376, height = 952 } = {}) {
   await page.setViewportSize({ width, height });
@@ -99,7 +98,7 @@ test("the card goes through its states, and the page holds no answer until a mis
   await cardIs(page, "find");
 
   // A turn with no stored result waits for the engine, which is off
-  await playEdges(page, ["D9-G6", "G10-H12"]); // BAD_TRY in the other order has no result of its own
+  await playEdges(page, OFF_TRY);
   await cardIs(page, "off");
   await expect(text(page)).toHaveText("The engine is off. To evaluate your turn, set the engine switch to on.");
   expect(await values(page), "a try before its verdict").toEqual(start);
@@ -247,10 +246,9 @@ test("a hint after a refused turn takes the place of its words, and by edge the 
 });
 
 test("where the game's first edge is right, the last hint names the second one", async ({ page }) => {
-  // Made up: the third candidate as the first choice. The best turn is then G10-J13 F6-G9, whose first edge the game played.
-  // After it, the engine's own first choice is D9-F6
+  // After the game's first edge, the engine's own first choice is D9-F6
   const answer = ["D9-F6", "F6-G9"];
-  await open(page, learnFile({ first: { [BLUNDER]: "G10-J13" } }));
+  await open(page, learnFile({ first: FIRST_EDGE_RIGHT }));
   await openLearn(page);
   await button(page, "Hint").click();
   await expect(text(page)).toHaveText(MAP_WORDS); // it does not say yet that an edge is right
@@ -476,7 +474,7 @@ test("a try along a turn that the player had evaluated shows no quality label be
   const line = [...MOVES.slice(0, BLUNDER), ...GOOD_TRY], last = page.locator(`button.mv[data-path="${line.join(" ")}"]`);
   // 300 visits give a label, and no verdict yet: the review's depth is 512. A loss of 0.08 is an Inaccuracy, which the
   // move list shows
-  await open(page, learnFile({ branches: [line], judged: true, tries: [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.38, visits: 300 }] }));
+  await open(page, learnFile({ branches: [line], judged: true, tries: SHALLOW_TRIES }));
   await last.click();
   await page.mouse.move(2, 2);
   await expect(board(page).locator(".mark")).toHaveCount(2); // the turn's label, on both its edges
@@ -560,7 +558,7 @@ for (const [width, height] of [[360, 640], [800, 900], [1260, 900]]) {
     await playEdges(page, GOOD_TRY.slice(0, 1));
     await measure("first");
     await page.keyboard.press("Escape");
-    await playEdges(page, ["D9-G6", "G10-H12"]);
+    await playEdges(page, OFF_TRY);
     await measure("off");
     await page.keyboard.press("Escape");
     await playEdges(page, BAD_TRY);

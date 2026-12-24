@@ -13,7 +13,7 @@ import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { LITE, keepSettings, noReview, testRecord } from "./cyanotype-review.ts";
-import { BAD_TRY, BLUNDER, GOOD_TRY, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
+import { BAD_TRY, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import { openReviewFile } from "./review-file.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
@@ -95,8 +95,7 @@ async function learning(context: BrowserContext, wins: Record<number, number> = 
   const sent = await answerPostHog(context);
   await keepBeacons(context);
   const page = await context.newPage();
-  const tries = [{ from: BLUNDER, turn: GOOD_TRY, blueWin: 0.45 }, { from: BLUNDER, turn: BAD_TRY, blueWin: 0.3 }];
-  await openReviewFile(page, learnFile({ wins, tries }), { engine: { on: false }, consent: { games: "denied" } });
+  await openReviewFile(page, learnFile({ wins, tries: TRIES }), { engine: { on: false }, consent: { games: "denied" } });
   await openLearn(page);
   await cardIs(page, "find");
   const events = async (name: string) => named(await withBeacons(page, sent), name);
