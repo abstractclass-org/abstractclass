@@ -7,23 +7,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withoutComments } from "./package-css.mjs";
 
 const TESTS = join(import.meta.dirname, "..", "apps", "hedgeschool", "tests");
 /** The files that keep a subclass, each with its reason. */
 const KEPT = {
   "cyanotype-import.spec.ts": "it counts each page's new workers, and no other script of its case touches Worker",
-  "error-reports.spec.ts": "its worker fails for good by its own onerror, which a wrap of the requests cannot do",
+  "error-reports.spec.ts": "one worker fails for good, and answerRequests does not tell the workers apart",
   "replay-results.ts": "its worker answers each search from a table, in the place of the engine",
 };
 
 /** Whether the source `text` puts a class in the place of Worker. A comment does not count. */
 const replacesWorker = text =>
-  /\b(?:window|globalThis|self)\s*(?:\.\s*Worker|\[\s*["']Worker["']\s*\])\s*=\s*class\b/
-    .test(text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/g, ""));
+  /\b(?:window|globalThis|self)\s*(?:\.\s*Worker|\[\s*["']Worker["']\s*\])\s*=\s*class\b/.test(withoutComments(text));
 
 test("a class in the place of Worker is found, and a Proxy, a prototype's method and a comment are not", () => {
   for (const text of ["window.Worker = class extends Base {", "globalThis.Worker = class extends Worker {",
-                      "window.Worker =\n  class {", 'window["Worker"] = class {'])
+                      "window.Worker =\n  class {", 'window["Worker"] = class {',
+                      'page.route("**/*.js", hold);\nwindow.Worker = class {\n/* a comment */'])
     assert.ok(replacesWorker(text), text);
   for (const text of ["window.Worker = new Proxy(Worker, {", "Worker.prototype.postMessage = function () {",
                       "// window.Worker = class extends Base {", "/* window.Worker = class { */"])
