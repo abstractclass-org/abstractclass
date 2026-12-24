@@ -301,8 +301,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
       review's styles. The row above the board uses the review's classes (`stripRow`, `playerBox`), with bars as high
       as the text, and the skeleton measures it as the review does. A narrow row takes two or three lines, and the
       board's size follows its height. Tak's cards break at other widths with "0 capstones" than with "1 capstone", and
-      with a komi, so Mistak's skeleton holds the reserve and the komi of the position that opens (Mistak's
-      `reserve.ts`). The board then keeps its place when the cards come.
+      with a komi. So Mistak's skeleton holds the reserve and the komi of the position that opens (its `reserve.ts`),
+      and the board keeps its place when the cards come.
     - **The board's points are drawn with CSS** (`.board-points`), where `Board.svelte` draws them: 19 by 19, one
       unit apart, in a board 20.6 units wide.
     - **Only where the address names a game:** the skeleton shows once the page has read the game, so that the

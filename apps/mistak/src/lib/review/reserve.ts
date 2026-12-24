@@ -1,7 +1,7 @@
 // The reserve on a player's card ("30 stones, 1 capstone"), and what the cards' skeleton holds while the engine loads.
-// The rules count a position's reserve (board/described.ts). Until they come, the skeleton counts it from what the page
-// has, the start and the moves, and takes the komi as Black's card does, so that its text breaks as the cards' will and
-// the board keeps its place: in some widths "0 capstones", or a komi, takes one line more.
+// The rules count a position's reserve (board/described.ts). Until they come, the skeleton counts it from the start and the
+// moves that the page has, and takes the komi as Black's card does. In some widths "0 capstones", or a komi, takes one
+// line more. With the cards' own text, the skeleton breaks where they will, and the board keeps its place.
 import type { CardText } from "@abstractclass/review/game.ts";
 import type { SkeletonParts } from "@abstractclass/review/ReviewView.svelte";
 import type { Reserve } from "../board/described.ts";
@@ -41,5 +41,5 @@ export function skeletonReserves(start: string | null | undefined, moves: readon
 }
 
 /** What the skeleton's cards hold for a game that opens after `moves` from `start` (TPS), at `komi`. */
-export const skeletonOpens = (start: string | null | undefined, moves?: readonly string[], komi = 0): NonNullable<SkeletonParts["opens"]> =>
-  ({ cards: skeletonReserves(start, moves), komi: cardKomi(komi) });
+export const skeletonOpens = (start: string | null | undefined, moves?: readonly string[], komi = 0) =>
+  ({ cards: skeletonReserves(start, moves), komi: cardKomi(komi) }) satisfies SkeletonParts["opens"];

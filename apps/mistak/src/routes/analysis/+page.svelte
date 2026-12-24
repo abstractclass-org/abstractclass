@@ -35,7 +35,7 @@
   import { BOARD_ID, boardOfLine, keptShipped, openingNotice, readKept, type KeptBoard } from "@abstractclass/analysis/kept.ts";
   import { onlyJudged, review } from "@abstractclass/analysis/model.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
-  import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
+  import { lastMove, mainIndex, parentKey, pathKey } from "@abstractclass/analysis/tree.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
   import { modelOf } from "@abstractclass/engine/client.ts";
   import Icon from "@abstractclass/site/Icon.svelte";
@@ -174,14 +174,17 @@
     return null;
   }
   /** The skeleton's cards for a board brought after the `#`, which chooseBoard reads once the engine's files come. A
-   *  link's board has no main line yet (readBoardLink), so its cards are its start's. A board that does not read has
-   *  the new board's cards. */
+   *  link gives its nodes and no main line: the board then follows each position's first node (GameAnalysis.reindex). A
+   *  board that does not read has the new board's cards. */
   function broughtOpens(p: URLSearchParams) {
     const text = p.get("record"), position = p.get("position"), at = p.get("at");
     try {
       const board = text !== null ? boardOfRecord(takeRecord(text))
         : position !== null ? boardOfLine([], givenStart(position)) : readBoardLink(p.get("packed") ?? "", at).board;
-      opens = skeletonOpens(board.start, board.main.slice(0, linkAt(at)), board.komi);
+      const first = (key: string) => board.nodes.filter(([k]) => parentKey(k) === key).sort((a, b) => a[1] - b[1])[0]?.[0];
+      const line: string[] = [];
+      for (let next = first(""); next && line.length < linkAt(at); next = first(next)) line.push(lastMove(next));
+      opens = skeletonOpens(board.start, line, board.komi);
     } catch { /* chooseBoard says why */ }
   }
   /** The board kept here (`kept`, from keptBoard), at its kept place, and a board brought after the `#`, which leaves

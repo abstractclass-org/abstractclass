@@ -44,7 +44,9 @@ import { BAD_TRY, FIRST_EDGE_RIGHT, GOOD_TRY, TRIES, card, cardIs, learnFile, op
 import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
 import { BOARD_AT_KEY as MISTAK_BOARD_AT_KEY, CONSENT_KEY as MISTAK_CONSENT_KEY, DISPLAY_KEY as MISTAK_DISPLAY_KEY,
   ENGINE_KEY as MISTAK_ENGINE_KEY, PRACTICE_DISPLAY_KEY as MISTAK_PRACTICE_DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
-import { keepPractice, practiceGameOn, reservePiece, square } from "./mistak-practice.ts";
+import { boardLink as mistakBoardLink } from "../../mistak/src/lib/game/board.ts";
+import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
+import { START_5, keepPractice, practiceGameOn, reservePiece, square } from "./mistak-practice.ts";
 import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
   from "./mistak-review.ts";
 import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, loadStoredFile, noReview, readStored, reviewStoredFile, storeReview,
@@ -624,15 +626,16 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
   expect(Math.max(...past), "a bar past its card").toBeLessThanOrEqual(0);
 });
 // With the gauge, the reserve breaks after its comma in some widths where "0 capstones" does not fit and "1 capstone" does:
-// at 390 pixels in Segoe UI. The komi on Black's card moves the breaks: at 490. The skeleton holds what the cards of the
-// position that opens hold (Mistak's reserve.ts), so the row has the height of the cards that follow, and the board keeps
-// its place: on the new Analysis board, whose players have their capstones, on a kept board whose players placed them, on
-// the board of a record with a komi, and in a game in progress with a komi after White placed a capstone, where the two
-// cards share the row's room. Run this case with HS_TEST_FONTS too.
+// at 390 pixels in Segoe UI. The komi on Black's card moves the breaks: at 490. The skeleton holds the text of the
+// cards that follow (Mistak's reserve.ts), so the board keeps its place. The new board's players have their capstones, and
+// the kept board's and the link's placed them. In the game in progress White placed one: with the gauge, the two cards
+// share the row's room, so each needs its own text. Run these cases with HS_TEST_FONTS too.
 const KOMI_RECORD = '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. c3 c2 *';
+const PLACED = ["a1", "e5", "c3", "c2", "Cb3", "Cd2"]; // both capstones
 for (const [name, path, moves] of [
   ["the new Analysis board", "/analysis", []],
-  ["a kept Analysis board after both capstones", "/analysis", ["a1", "e5", "c3", "c2", "Cb3", "Cd2"]],
+  ["a kept Analysis board after both capstones", "/analysis", PLACED],
+  ["a link's Analysis board after both capstones", mistakBoardLink("", boardOfLine(PLACED, START_5), PLACED.length), []],
   ["the Analysis board of a record with a komi", `/analysis#${new URLSearchParams({ record: KOMI_RECORD })}`, []],
   ["Practice with a komi, after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"]],
 ] as const) test(`the board keeps its place when Mistak's cards come: ${name}, with the gauge`, async ({ page }) => {
