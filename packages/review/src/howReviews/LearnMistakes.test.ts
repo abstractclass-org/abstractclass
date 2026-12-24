@@ -3,25 +3,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
 import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
 import { FIRST_LOOK_SECONDS, learnStart, SECOND_LOOK_SECONDS, type Hint } from "@abstractclass/analysis/learn.ts";
 import type { GameFacts } from "../game.ts";
-import { learnButtonText } from "../learnText.ts";
+import { learnButtonText, openLearnText } from "../learnText.ts";
 import { wholePct } from "./format.ts";
 
-// Node loads the section as the server's build, so that a test renders it to text (as chartDots.test.ts).
-registerHooks({
-  load(url, context, next) {
-    if (!url.endsWith(".svelte")) return next(url, context);
-    const file = fileURLToPath(url);
-    const { js } = compile(readFileSync(file, "utf8"), { filename: file, generate: "server" });
-    return { format: "module", source: js.code, shortCircuit: true };
-  },
-});
 const { default: LearnMistakes } = await import("./LearnMistakes.svelte");
 
 // Enclosure's facts and Blueprints', and Tak's as they are once Mistak has the mode. The last two have the kind in words and
@@ -42,12 +31,16 @@ test("a game with noLearn gets no section, and the switch alone turns it on", ()
   }
 });
 
-test("the section names the buttons as the card has them", () => {
+test("the section names the buttons as the card and the Report have them", () => {
   const text = textOf(ENCLOSURE), state = learnStart([]);
   const button = (b: "hint" | "solution", hints: Hint[]) => learnButtonText(b, { ...state, step: "find", hints }, { other: "", unit: "turn", opponent: "enemy" }, true);
   for (const name of [button("hint", []), button("hint", ["map"]), button("solution", [])])
     assert.ok(text.includes(`"${name}"`), name);
-  for (const side of ["Blue", "Red"]) assert.ok(text.includes(`"Learn from ${side}'s mistakes"`), side);
+  for (const side of ["Blue", "Red"]) assert.ok(text.includes(`"${openLearnText(side)}"`), side);
+  // Node does not render the whole view, so the test reads that the Report's button takes the same words
+  const view = readFileSync(new URL("../ReviewView.svelte", import.meta.url), "utf8");
+  const words = /openLearn\(p\)\}>([^<]*)<\/button>/.exec(view)?.[1];
+  assert.match(words ?? "", /^\{openLearnText\(sideName\[p\]\)\} \(/);
 });
 
 test("the section's numbers are the code's", () => {

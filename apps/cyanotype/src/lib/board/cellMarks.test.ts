@@ -1,24 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
 import { card, CELLS } from "#lib/brand/card.ts";
 import { MARKS, STAR, STRIPES, stripes } from "./cellMarks.ts";
 import { hexPath } from "./hex.ts";
 import type { Kind } from "./position.ts";
 
-// Node loads a cell's component (Cell.svelte) as the server's build, so that a test renders it to text.
-registerHooks({
-  load(url, context, next) {
-    if (!url.endsWith(".svelte")) return next(url, context);
-    const file = fileURLToPath(url);
-    const { js } = compile(readFileSync(file, "utf8"), { filename: file, generate: "server" });
-    return { format: "module", source: js.code, shortCircuit: true };
-  },
-});
 const { default: Cell } = await import("./Cell.svelte");
 
 // The marks' sizes are design 33's ("The cells' marks"), for a hex of radius 1: a change here changes the design.

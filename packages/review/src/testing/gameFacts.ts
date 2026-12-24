@@ -9,17 +9,13 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { compile, compileModule } from "svelte/compiler";
 import "@abstractclass/analysis/testing/svelteModules.ts";
+import "@abstractclass/site/testing/buildValues.ts";
 import type { GameFacts } from "../game.ts";
 
-Object.assign(globalThis, { __SITE_VERSION__: "test", __ENGINE_FILES__: "test" });
 const loaded: string[] = []; // the modules' URLs, in the order that they load
 registerHooks({
   load(url, context, next) {
     loaded.push(url);
-    if (url.endsWith("/edition.ts")) {
-      const module = next(url, context);
-      return { ...module, source: `import.meta.env = { VITE_EDITION: "early" };${module.source}` };
-    }
     if (!/\.svelte(\.js)?$/.test(url)) return next(url, context);
     const filename = fileURLToPath(url), source = readFileSync(filename, "utf8");
     const { js } = url.endsWith(".js") ? compileModule(source, { filename }) : compile(source, { filename, generate: "client" });

@@ -36,6 +36,10 @@ export const learnButtonText = <G extends GameTypes>(button: LearnButton, s: Lea
   next: learnAfter(s, { type: "next" }).step === "end" ? "Finish" : "Next mistake", other: `${other}'s mistakes`,
 })[button];
 
+/** The words of the Report's button that opens the mode on the mistakes of `side`. The page "How a review works" names
+ *  the button too (howReviews/LearnMistakes.svelte). */
+export const openLearnText = (side: string): string => `Learn from ${side}'s mistakes`;
+
 /** The words of the state `s`: the card's text, and `short`, which the status line of a phone shows: a sentence of the
  *  text, or a hint in words made short, because the line has room for some 60 letters. */
 export function learnText<G extends GameTypes>(s: LearnState<G>, w: LearnWords): { text: string; short: string } {

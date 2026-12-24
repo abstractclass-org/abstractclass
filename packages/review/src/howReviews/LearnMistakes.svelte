@@ -8,6 +8,7 @@
   import { FIRST_LOOK_SECONDS, MOMENT_LABELS, SECOND_LOOK_SECONDS } from "@abstractclass/analysis/learn.ts";
   import { LABEL_TEXT } from "@abstractclass/analysis/model.ts";
   import { PLAYER_NAME, type GameFacts } from "../game.ts";
+  import { openLearnText } from "../learnText.ts";
   import { wholePct } from "./format.ts";
   interface Props { game: GameFacts }
   let { game }: Props = $props();
@@ -18,7 +19,7 @@
 
 {#if !game.noLearn}
   <h2>Learn from mistakes</h2>
-  <p>The report has a button for each player: "Learn from {names[0]}'s mistakes" and "Learn from {names[1]}'s mistakes".
+  <p>The report has a button for each player: "{openLearnText(names[0])}" and "{openLearnText(names[1])}".
     The buttons work when the review is done. The page then shows you the position before each mistake, and you look for a
     better {unit}.</p>
   <ul>

@@ -43,7 +43,7 @@ edit in the same commit), so their changes still apply.
    |---|---|---|---|
    | `@abstractclass/engine` | `packages/engine` | The engine in the browser: the protocol's general part, the client, the worker channel, the CPU and GPU workers, the engine's library, the artifacts and the manifest, the pool, and the error text | `engine/` (but `notation.ts`, `position.ts` and `analysis.ts`), `analysis/pool.ts`, `errors.ts` |
    | `@abstractclass/storage` | `packages/storage` | The browser's store (IndexedDB), local and session storage, persistent storage, a store in memory for the tests, and the tab's memory of what a browser refuses to keep ([design 04](04-product-shape.md), item 1) | `storage/` |
-   | `@abstractclass/analysis` | `packages/analysis` | The game interface, the review's model and its labels, the move tree, the analysis reply as the review reads it, the cache, the analysis of a game, the engine session, the GPU control, the engine settings' general part, the kept tree's shape, and the tests' loader of runes | `review/model.ts`, `review/labels.ts`, `review/tree.ts`, `engine/analysis.ts`, `analysis/` (but `engineSettings.ts`, `settingChanges.ts` and `NewMenu.svelte`), `testing/svelteModules.ts` |
+   | `@abstractclass/analysis` | `packages/analysis` | The game interface, the review's model and its labels, the move tree, the analysis reply as the review reads it, the cache, the analysis of a game, the engine session, the GPU control, the engine settings' general part, the kept tree's shape, and the tests' loaders of runes and of components | `review/model.ts`, `review/labels.ts`, `review/tree.ts`, `engine/analysis.ts`, `analysis/` (but `engineSettings.ts`, `settingChanges.ts` and `NewMenu.svelte`), `testing/svelteModules.ts` |
 
    A fourth package, `@abstractclass/record` (`packages/record`), holds the game record's frame, with each game's
    moves and marks as a parameter. Design 33 moved it out of Hedge School's `src/lib/game/record.ts`. It also moved
@@ -645,7 +645,8 @@ edit in the same commit), so their changes still apply.
   `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
   the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
   scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `testing/sitemap.ts`: the test that each
-  site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `release-check.mjs`: the checks of
+  site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `testing/buildValues.ts`: the
+  build's values for a test in Node that reads a site's `edition.ts`. `release-check.mjs`: the checks of
   a deployed site that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
   and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). It runs in Node. It reads the

@@ -363,7 +363,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 - **A unit test of a module with runes** (`*.svelte.ts`): import `@abstractclass/analysis/testing/svelteModules.ts`
   first, then the module by a dynamic import, as `packages/analysis/src/analysis.test.ts` does. In Node the browser's
   store finds no IndexedDB, and every read of it answers as if the store were empty. The cache's memory (`cache.ts`)
-  still keeps each result put in it, for the rest of the test file.
+  still keeps each result put in it, for the rest of the test file. A test that renders a component (`*.svelte`) to
+  text imports `@abstractclass/analysis/testing/svelteComponents.ts` first, as `packages/review/src/LinesOver.test.ts`
+  does.
 - **Request 18's check, again** (on a new release): `node scripts/measure/describe-game-check.mjs
   ../../../engines/runs/archive/games.jsonl [games]`, after `npm run engine`. All 6,246 games take about 6 minutes. It
   prints counts only.

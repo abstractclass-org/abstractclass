@@ -2,22 +2,10 @@
 // line on its page (Hedge School's tests/unread-line.spec.ts and tests/not-kept.ts), and no two of them at once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
 import type { HeldOfGame } from "@abstractclass/analysis/games.ts";
 
-// Node loads the lines as the server's build, so that a test renders them to text (as chartDots.test.ts).
-registerHooks({
-  load(url, context, next) {
-    if (!url.endsWith(".svelte")) return next(url, context);
-    const file = fileURLToPath(url);
-    const { js } = compile(readFileSync(file, "utf8"), { filename: file, generate: "server" });
-    return { format: "module", source: js.code, shortCircuit: true };
-  },
-});
 const { default: LinesOver } = await import("./LinesOver.svelte");
 
 const GAME: HeldOfGame = { why: "full", fault: false }, CHANGE: HeldOfGame = { ...GAME, change: true };

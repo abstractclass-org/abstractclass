@@ -1,21 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import "@abstractclass/analysis/testing/svelteComponents.ts";
 import { render } from "svelte/server";
 import { LABELS, listed, type Label } from "@abstractclass/analysis/labels.ts";
 
-// Node loads the charts as the server's build, so that a test renders them to text (as Cyanotype's cellMarks.test.ts).
-registerHooks({
-  load(url, context, next) {
-    if (!url.endsWith(".svelte")) return next(url, context);
-    const file = fileURLToPath(url);
-    const { js } = compile(readFileSync(file, "utf8"), { filename: file, generate: "server" });
-    return { format: "module", source: js.code, shortCircuit: true };
-  },
-});
 const { default: AdvantageChart } = await import("./AdvantageChart.svelte");
 const { default: DifficultyChart } = await import("./DifficultyChart.svelte");
 

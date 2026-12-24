@@ -176,7 +176,7 @@
   import LearnCard from "./LearnCard.svelte";
   import { LearnMode, type MapHint } from "./learn.svelte.ts";
   import type { LearnEnd } from "./learnEvents.ts";
-  import { learnText } from "./learnText.ts";
+  import { learnText, openLearnText } from "./learnText.ts";
   import LabelBadge from "./LabelBadge.svelte";
   import { fitSizes } from "./nameSize.ts";
   import { NOT_ANALYZED, noSearchReason, unlabeledText } from "./searchWait.ts";
@@ -2353,7 +2353,7 @@
     <div class="flex flex-col items-start gap-1.5 mt-4" data-learn-buttons>
       {#each learnSides as p (p)}
         <button type="button" class="px-3 py-1 text-sm text-left" disabled={!learnReady} onmousedown={e => e.preventDefault()}
-                onclick={() => openLearn(p)}>Learn from {sideName[p]}'s mistakes ({momentsOf(R, unit, p).length})</button>
+                onclick={() => openLearn(p)}>{openLearnText(sideName[p])} ({momentsOf(R, unit, p).length})</button>
       {/each}
       <p class="min-h-4 text-xs text-muted">{learnReady ? "" : "Ready when the review is done"}</p>
     </div>
