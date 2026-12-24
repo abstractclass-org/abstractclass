@@ -17,7 +17,9 @@ export interface EngineTest {
   (name: string, options: TestOptions, fn: TestFn): Promise<void>;
 }
 
-// What the engine step copies from a file's entry in the lock to the manifest (fetch-engine.mjs), beside its id.
+// What the engine step copies from a file's entry in the lock to the manifest (fetch-engine.mjs), beside its id. Left
+// out: `bytes`, which the SHA-256 covers, and where the bytes come from and lie (`source`, `dir` and `file`: the
+// manifest's `released` and `url`), since the same bytes in another place are the same engine.
 const FIELDS =
   ["kind", "interface", "sha256", "displayName", "graphOf", "search", "sameSearchAs", "maxThreads"] as const;
 
@@ -52,12 +54,12 @@ function differenceOf(manifest: Manifest, lock: Lock): string | null {
  *  static/engine when they can. */
 function engineOf(root: string, kinds: readonly ArtifactKind[]):
     { manifest: Manifest } | { why: string; first: string } {
-  const lockFile = join(root, "engine.lock.json"), folder = join(root, "static", "engine");
-  if (!existsSync(lockFile)) return { why: `There is no engine.lock.json in ${root}`, first: "Get it back from Git" };
+  const site = resolve(root), lockFile = join(site, "engine.lock.json"), folder = join(site, "static", "engine");
+  if (!existsSync(lockFile)) return { why: `There is no engine.lock.json in ${site}`, first: "Get it back from Git" };
   const lock: Lock = JSON.parse(readFileSync(lockFile, "utf8"));
   // --deploy refuses a lock that names a local file.
   const deploy = lock.artifacts.every(a => a.source.release) ? " -- --deploy" : "";
-  const first = `Run \`npm run engine${deploy}\` in ${resolve(root)}`;
+  const first = `Run \`npm run engine${deploy}\` in ${site}`;
   if (!hasEngine(root)) return { why: `There is no engine in ${folder}`, first };
   const manifest = readManifest(root), difference = differenceOf(manifest, lock);
   if (difference) return { why: `${folder} is not the engine of engine.lock.json: ${difference}`, first };

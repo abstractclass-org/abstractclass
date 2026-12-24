@@ -785,11 +785,10 @@ public repository and the history rewrites.
   word. With Cyanotype's lock of engine-91ab0b7d and the files of engine-887be290, an engine test passed.
 - **The rule:** an engine test fails when the manifest of `static/engine` is not the lock's. Its message names the first
   file that differs, then the command that fetches the right files. The rule compares each file's id, SHA-256 and other
-  entries in the lock's order, then the protocol and the sizes. It hashes no engine file, so it does not see a file that
-  someone changed by hand. `SKIP_ENGINE_TESTS=1` skips, as for missing files.
+  entries in the lock's order, then the protocol and the sizes. It does not see a file that someone changed by hand.
+  `SKIP_ENGINE_TESTS=1` skips, as for missing files.
 - **A local engine** counts as the lock's while the lock names it: the lock then has the local file's SHA-256, and the
   tests run on it. When the lock names the release again, they fail until the next fetch, unless the local file has the
   release's bytes. The manifest marks such a file (`released: false`), and the message says that it is a file on this
   machine. For a lock that names a local file, the command is `npm run engine`, because `--deploy` refuses the file.
-- **The time:** one engine test file of Mistak took 0.78 to 1.19 s before and 0.72 to 0.85 s after (5 runs each, in
-  Node on a Windows machine with other work), so the rule adds nothing that these runs can show.
+- **The time:** the rule reads the lock and the manifest, and hashes no engine file.

@@ -10,9 +10,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   (design 29).
 - **A site's unit tests need its engine files.** Run `npm run engine -- --deploy` in the site's folder first, and again
   after a rebase that brings a new `engine.lock.json`. Without the files, or with files that are not the lock's, each
-  engine test fails, and its message gives this command. To test a local engine, name its file in the lock (`local` or
-  `engines`, `packages/engine/src/fetch-engine.mjs`) and run `npm run engine`. To run the other tests alone, set
-  `SKIP_ENGINE_TESTS=1`: the engine tests then skip. A new engine test takes its `test` from
+  engine test fails, and its message gives this command. To test a local engine, name its file (`local` or `engines`,
+  `packages/engine/src/fetch-engine.mjs`) and its SHA-256 in the lock, and run `npm run engine`. To run the other tests
+  alone, set `SKIP_ENGINE_TESTS=1`: the engine tests then skip. A new engine test takes its `test` from
   `@abstractclass/engine/testing/engineTests.ts`. The packages' tests need no engine files.
 - **Before a commit, run `npm run check:all` at the root.** It runs the Tests workflow's checks before its browser
   tests, with the workflow's settings (the list is in `scripts/check-all.mjs`), and its last line gives each step's

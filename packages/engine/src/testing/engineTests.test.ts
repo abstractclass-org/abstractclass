@@ -59,14 +59,15 @@ const run: EngineTest = async (name: string, a: TestOptions | TestFn, b?: TestFn
   given.push(typeof a === "function" ? { name, options: {}, fn: a } : { name, options: a, fn: b! });
 };
 const body = () => assert.fail("the test's own body");
-const DEPLOY = "npm run engine -- --deploy";
-/** An engine test of `folder` fails with `why`, then the command `fetch`, and skips with SKIP_ENGINE_TESTS=1. */
-function refuses(folder: string, why: string, fetch = DEPLOY) {
-  const failed = one(folder, ["model"], false), skipped = one(folder, ["model"], true);
+const runIn = (folder: string, command = "npm run engine -- --deploy") => `Run \`${command}\` in ${folder}`;
+/** An engine test of `folder` for `kinds` fails with `why`, then what to do `first`, and skips with
+ *  SKIP_ENGINE_TESTS=1. */
+function refuses(folder: string, why: string, first = runIn(folder), kinds: ArtifactKind[] = ["model"]) {
+  const failed = one(folder, kinds, false), skipped = one(folder, kinds, true);
   assert.deepEqual([failed.manifest, skipped.manifest], [null, null]);
-  assert.equal(failed.options.skip, undefined);
+  assert.deepEqual([failed.name, failed.options, skipped.name], ["a test", {}, "a test"]);
   assert.throws(failed.fn as () => void, {
-    message: `${why}. Run \`${fetch}\` in ${folder} first. `
+    message: `${why}. ${first} first. `
       + "To skip the engine tests on purpose, set the environment variable SKIP_ENGINE_TESTS to 1.",
   });
   assert.equal(skipped.options.skip, `${why} (SKIP_ENGINE_TESTS=1)`);
@@ -92,11 +93,8 @@ test("with its files, an engine test is node:test's own, with the variable too",
 
 test("without its files, an engine test fails with the command and the variable, or skips", () => {
   refuses(empty, `There is no engine in ${join(empty, "static", "engine")}`);
-  const { manifest, name, options, fn } = one(site, ["model", "practice-module"], false);
-  assert.deepEqual([manifest, name, options], [null, "a test", {}]);
-  assert.throws(fn as () => void, { message: `There is no practice-module in ${join(site, "static", "engine")}. ` +
-    `Run \`${DEPLOY}\` in ${site} first. ` +
-    "To skip the engine tests on purpose, set the environment variable SKIP_ENGINE_TESTS to 1." });
+  refuses(site, `There is no practice-module in ${join(site, "static", "engine")}`, runIn(site),
+          ["model", "practice-module"]);
 });
 
 test("with the engine of an earlier lock, an engine test fails and names the first file that differs", () => {
@@ -112,17 +110,21 @@ test("a file that the lock names and the folder lacks, or the other way, fails a
 });
 
 test("another entry for a file of the same id fails an engine test, and so do another protocol and other sizes", () => {
-  const changes: [number, Partial<LockFile>, string][] = [
-    [0, { sha256: "a0" }, "the sha256 of engine-new"], [0, { search: "old" }, "the search of engine-new"],
-    [0, { interface: "engine-protocol-0.8.1" }, "the interface of engine-new"],
-    [0, { sameSearchAs: ["a0", "a1"] }, "the sameSearchAs of engine-new"],
-    [1, { maxThreads: 4 }, "the maxThreads of engine-new-eval"], [2, { displayName: "Net" }, "the displayName of net"],
-    [2, { graphOf: "net" }, "the graphOf of net"],
+  const cases: [MadeLock, string][] = [
+    [lockWith(0, { sha256: "a0" }), "the sha256 of engine-new"],
+    [lockWith(0, { search: "old" }), "the search of engine-new"],
+    [lockWith(0, { interface: "engine-protocol-0.8.1" }), "the interface of engine-new"],
+    [lockWith(0, { sameSearchAs: ["a0", "a1"] }), "the sameSearchAs of engine-new"],
+    [lockWith(1, { maxThreads: 4 }), "the maxThreads of engine-new-eval"],
+    [lockWith(2, { displayName: "Net" }), "the displayName of net"],
+    [lockWith(2, { graphOf: "net" }), "the graphOf of net"],
+    [{ ...LOCK, protocol: "0.8.0" }, "the protocol"],
+    [{ ...LOCK, sizes: { board: 7, policyChannels: 255 } }, "the sizes"],
   ];
-  const folders = changes.map(([i, change, what]) => [siteWith(LOCK, lockWith(i, change)), what]);
-  folders.push([siteWith(LOCK, { ...LOCK, protocol: "0.8.0" }), "the protocol"],
-               [siteWith(LOCK, { ...LOCK, sizes: { board: 7, policyChannels: 255 } }), "the sizes"]);
-  for (const [folder, what] of folders) refuses(folder, `${notTheLocks(folder)}${what} is not the lock's`);
+  for (const [fetched, what] of cases) {
+    const folder = siteWith(LOCK, fetched);
+    refuses(folder, `${notTheLocks(folder)}${what} is not the lock's`);
+  }
 });
 
 test("a local engine that the lock names runs the engine tests", () => {
@@ -138,14 +140,10 @@ test("a local engine fails an engine test when the lock names the release again,
   const why = "the sha256 of engine-new (a file on this machine) is not the lock's";
   refuses(back, notTheLocks(back) + why);
   // --deploy refuses a lock with a local file, so the command goes without it.
-  refuses(rebuilt, notTheLocks(rebuilt) + why, "npm run engine");
+  refuses(rebuilt, notTheLocks(rebuilt) + why, runIn(rebuilt, "npm run engine"));
 });
 
 test("without a lock, an engine test fails and asks for the lock", () => {
-  const folder = siteWith(null, LOCK), why = `There is no engine.lock.json in ${folder}`;
-  const { manifest, fn } = one(folder, ["model"], false);
-  assert.equal(manifest, null);
-  assert.throws(fn as () => void, { message: `${why}. Get it back from Git first. ` +
-    "To skip the engine tests on purpose, set the environment variable SKIP_ENGINE_TESTS to 1." });
-  assert.equal(one(folder, ["model"], true).options.skip, `${why} (SKIP_ENGINE_TESTS=1)`);
+  const folder = siteWith(null, LOCK);
+  refuses(folder, `There is no engine.lock.json in ${folder}`, "Get it back from Git");
 });
