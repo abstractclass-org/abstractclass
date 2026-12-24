@@ -341,6 +341,18 @@ test("Resign while the rules answer the move that ends the game: one end, the re
   assert.deepEqual([game.status, game.resigned, game.ended, game.kepts.length], ["over", true, 1, writes]);
 });
 
+test("Resign confirmed while an Abort is still being saved does nothing: the game has ended once", async () => {
+  const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
+  const saves: (() => void)[] = [];
+  game.store = () => new Promise(r => { saves.push(() => r("kept-id")); });
+  await game.start();
+  const aborting = game.abort(), resigning = game.resign();
+  for (const save of saves) save();
+  assert.equal(await aborting, "kept-id");
+  await resigning;
+  assert.deepEqual([saves.length, game.resigned, game.status], [1, false, "human"]);
+});
+
 test("a game that ends as it starts is not written back as the game in progress", async () => {
   const game = gameOf(kept(0), fakeBot([])), { ask, release } = holdAnswer(1);
   Object.assign(game, { fromRules: ask }); // the last answer of the start, after which the bot gets nothing

@@ -202,9 +202,10 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
     }
   }
 
-  /** The player resigns, at any time: the bot wins. A search in progress ends with the bot's worker. */
+  /** The player resigns, at any time: the bot wins. A search in progress ends with the bot's worker. Not once the game
+   *  has ended: an Abort leaves the status as it is while the game is saved. */
   async resign() {
-    if (this.status !== "human" && this.status !== "playing" && this.status !== "bot") return;
+    if (this.closed || (this.status !== "human" && this.status !== "playing" && this.status !== "bot")) return;
     this.resigned = true;
     await this.finish();
   }
