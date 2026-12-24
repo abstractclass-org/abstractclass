@@ -264,11 +264,12 @@ export class GameAnalysis<G extends GameTypes> {
   // The browser failed to read the kept tree (readKept), so the screen lacks it: a change reads it again before it
   // writes
   private unread = $state(false);
-  /** The browser had not given the kept tree when the page showed. The page then holds the room of its line for
+  /** The browser did not give the kept tree as the analysis started. The page then holds the room of its line for
    *  changesUnkept, so that nothing moves when that line comes or goes (@abstractclass/review/UnreadLine.svelte). */
   openedUnread = $state(false);
   /** The browser does not keep a change of the player's: at that change it still failed to read the kept tree. So the
-   *  change is on this tab's screen alone, until a later change reads the tree and writes them all (keepBranches). */
+   *  change is on this tab's screen alone, until a later change reads the tree and the browser keeps them all
+   *  (keepBranches). */
   changesUnkept = $state(false);
   private readonly replace: AnalysisOptions["replace"];
   // That read (readAgain), or the question of which board stays (replaceKept): one for the changes that come meanwhile
@@ -277,7 +278,7 @@ export class GameAnalysis<G extends GameTypes> {
   // the ones that a "no" of the player left out (replaceKept), and the lines that the rules refused, which drop at the
   // next change
   private unkept: TreeChange[] = [];
-  private writing: Promise<void> = Promise.resolve(); // the latest write of the tree
+  private writing = Promise.resolve(true); // the latest write of the tree, and whether the browser kept it
   // The path keys of the kept nodes that the engine failed to read, or that the browser gave after the page showed
   // without them (readFailure)
   private unreadLines = $state.raw<string[]>([]);
@@ -316,7 +317,7 @@ export class GameAnalysis<G extends GameTypes> {
     this.fixedMain = !!options.fixedMain;
     this.startPosition = startPosition;
     this.komi = options.komi || 0;
-    this.unread = this.openedUnread = !!options.unread;
+    this.unread = !!options.unread;
     this.replace = options.replace;
     this.analysis = Array(moves.length + 1).fill(undefined);
   }
@@ -830,7 +831,8 @@ export class GameAnalysis<G extends GameTypes> {
   async takeFrom(old: GameAnalysis<G>) {
     while (old.changes.size) await Promise.allSettled(old.changes);
     if (!this.rulesReady) return; // the page shows why, and the store has the variations
-    this.openedUnread = old.openedUnread; // the room of the line stays as the page has it
+    this.openedUnread = old.openedUnread; // the line and its room stay as the page has them
+    this.changesUnkept = old.changesUnkept;
     if (this.unread && !old.unread) { // the browser gave the kept tree to the old board alone: this one takes it from there
       this.unread = false;
       this.heldTree = old.heldTree && { ...old.heldTree };
@@ -867,9 +869,8 @@ export class GameAnalysis<G extends GameTypes> {
     if (!old.unread) return;
     // The old board's own moves. A deletion there took none of the kept ones, which the player did not see
     const own = asKept(old.branches).sort((a, b) => a[1] - b[1]);
-    if (!own.length) return;
-    this.changesUnkept = old.changesUnkept; // the line stays until the write
-    void this.keepBranches({ add: own, judged: own.filter(n => n[2]).map(n => n[0]) }); // no wait: the page shows this one first
+    if (own.length) void this.keepBranches({ add: own, judged: own.filter(n => n[2]).map(n => n[0]) }); // no wait: the page shows this one first
+    else this.changesUnkept = false; // the player deleted each of them again
   }
 
   /** Adds the positions of a line from the start that the tree lacks, from the rules (addLine), and answers whether it
@@ -1079,8 +1080,7 @@ export class GameAnalysis<G extends GameTypes> {
       }
       // Of the changes that waited for one read, the first call writes them all
       if (this.unkept.length) this.writing = this.write(this.changesToKeep(this.unkept.splice(0)));
-      await this.writing;
-      this.changesUnkept = false;
+      if (await this.writing) this.changesUnkept = false;
     });
   }
 
@@ -1097,23 +1097,27 @@ export class GameAnalysis<G extends GameTypes> {
   /** Makes `changes` to the tree in the store. A board that another tab replaced meanwhile by one of another start or
    *  komi has no place for them: the player says which one stays (replaceKept). Where it is the board that this page read
    *  as it opened (isReadBoard), the page put this one in its place: it cannot open (kept.ts, keptBoardNotice), or it
-   *  has no moves (readAgain). It then gives way with no question. */
-  private async write(changes: TreeChange[]) {
+   *  has no moves (readAgain). It then gives way with no question. Answers whether the browser kept the changes: a store
+   *  that refuses them leaves them to the tab's memory (db.ts), which the next write takes along. */
+  private async write(changes: TreeChange[]): Promise<boolean> {
     const id = this.id, standing = standingChanges(changes);
     if (!this.board) {
       const game = [...this.mainNames];
-      await dbUpdate<KeptBranches>(STORES.branches, id, kept => treeAfter(kept, standing(kept), game), STORES.games);
-      return;
+      return (await dbUpdate<KeptBranches>(STORES.branches, id, kept => treeAfter(kept, standing(kept), game),
+                                           STORES.games)) === null;
     }
     const own = this.setting;
     let other = false;
-    await dbUpdate<KeptBoard>(STORES.branches, id, kept => {
+    const refused = await dbUpdate<KeptBoard>(STORES.branches, id, kept => {
       const joins = !kept || boardsJoin(kept, own);
       other = !joins && !isReadBoard(id, kept);
       return other ? undefined : boardAfter(joins ? kept : undefined, standing(kept), own);
     });
     void keepStorage(); // the board's analysis is the player's too
-    if (other && !(await this.once(() => this.replaceKept()))) this.unkept.push(...changes);
+    if (!other) return refused === null;
+    if (await this.once(() => this.replaceKept())) return true;
+    this.unkept.push(...changes);
+    return false;
   }
 
   /** The changes of `changes` that the store gets. Where the screen lacks a part of the kept tree (heldTree), a deletion,

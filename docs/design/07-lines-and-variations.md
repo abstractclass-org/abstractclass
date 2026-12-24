@@ -160,7 +160,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      ones. Load the page again to see them."
      - It shows from the player's first change that the browser does not keep (`GameAnalysis.changesUnkept`), and not
        from the opening. Each change reads the variations again first, and that read can succeed. So at the opening the
-       line would not be true yet, and nothing is lost. It goes when a later change reads them and writes every change.
+       line would not be true yet, and nothing is lost. It goes when a later change reads them and the browser keeps
+       every change. A full store that refuses that write leaves the line there.
      - Its room is there from the opening, wherever the browser did not give the variations (`openedUnread`), with the
        text invisible. So nothing moves when the line comes or goes. The cost is an empty space over the review in that
        rare case.

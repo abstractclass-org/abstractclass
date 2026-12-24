@@ -461,6 +461,18 @@ test("the line of the changes that the browser does not keep: from the first one
   assert.deepEqual(line(await openReview()), [false, false]);
 });
 
+test("a full store that refuses the write after a read that worked: the line stays until the browser keeps a write", async () => {
+  const game = await openUnread(), left = failReads(2);
+  const inStore = () => marks((db.rows(STORES.branches).get("g") as { nodes: KeptNode[] }).nodes); // without the tab's memory
+  await game.addLine(["a", "n"]);
+  db.full(true);
+  await game.addLine(["a", "m"]);
+  db.full(false);
+  assert.deepEqual([left(), line(game), inStore()], [0, [true, true], marks(LINES)]);
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([line(game), inStore()], [[true, false], [...marks(LINES), "a m", "a n", "a o"].sort()]);
+});
+
 test("a first change that reads the kept variations again: the line never shows", async () => {
   const game = await openUnread();
   await game.addLine(["a", "n"]);
