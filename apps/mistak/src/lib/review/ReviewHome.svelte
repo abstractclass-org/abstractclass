@@ -42,7 +42,6 @@
 
 <ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Tak game"
            intro="See where the game turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your browser."
-           fileHint="Load a review file that {SITE_NAME} exported, from this browser or from a different browser. You can also drop the file on this page. The review opens immediately, with the results of the engine in the file."
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), before: sizeText(record),

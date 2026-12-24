@@ -91,10 +91,7 @@
   import GameList, { type GameRow } from "./GameList.svelte";
   import { exportReady } from "./exportReady.ts";
 
-  let { chosen, site, words, heading, intro, box, hint, from,
-        fileHint = `A review file that ${site} exported, from this browser or another. You can also drop it on this page. `
-          + "It opens at once, with the engine's results it holds.",
-        store, describe, imports, files, exports, events, footer }: {
+  let { chosen, site, words, heading, intro, box, hint, from, store, describe, imports, files, exports, events, footer }: {
     // The page has chosen the Review tab (each site's src/routes/review/+page.svelte). Before, its address may name a
     // game, and the tab only shows, as prerendered, where the address names none.
     chosen: boolean;
@@ -106,7 +103,6 @@
     box: Snippet<[TabForm]>; // the game's label and its field, which `game-hint` can describe (aria-describedby)
     hint: Snippet; // what the box takes, beside the button: the element `game-hint`
     from: Snippet; // the ways from the game's own site
-    fileHint?: string;
     store: TabStore<R>;
     describe: (kept: ReadGame<R>) => TabGame;
     imports: TabImport<S>;
@@ -299,7 +295,8 @@
                data-ready={chosen || undefined}
                onchange={e => loadInputFile(e.currentTarget)} />
       </label>
-      <span class="flex-1 min-w-56 text-xs text-muted">{fileHint}</span>
+      <span class="flex-1 min-w-56 text-xs text-muted">A review file that {site} exported, from this browser or another. You
+        can also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
     {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-error" role="alert">{fileProblem.text}</p>
       {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}

@@ -16040,3 +16040,11 @@ special rule for now, though. don't need to complicate things too much".
   Mistake or Blunder in Cyanotype's stored reviews, both sides, the hint is the same as with the rule. Of all their 342
   turns of two moves, 5 would get another hint, and none of them is a mistake.
 - **The home board's scenes** came out byte for byte the same.
+
+### The Review tab's line of help beside "Load a review file" is one text (2026-12-24)
+
+abscls-s6gzh. Mistak's line had its own, longer wording. The question was whether Mistak should take the shorter one of
+Hedge School and Cyanotype. The owner: "yes, use the shorter text on Mistak too" (an accepted suggestion). So the text
+stands in the shared tab (`packages/review/src/ReviewTab.svelte`) with each site's own name, and `fileHint` is no prop
+any more: "A review file that Mistak exported, from this browser or another. You can also drop it on this page. It opens
+at once, with the engine's results it holds."
