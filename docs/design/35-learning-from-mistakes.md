@@ -127,7 +127,8 @@ passes (below).
 after the second one. The enemy does not move between the two edges, and the score is paid at the turn's end. So the
 turn is the decision that was wrong. With "Review by" set to Edge, a try is one edge. At a turn's start, each of the two
 edges of the engine's best turn is then the best one, as its label is once the turn is whole
-([design 10](10-labels.md), item 5). The game's own edge stays refused.
+([design 10](10-labels.md), item 5). Where such an edge is not the best one by itself, the card says that it is in the
+engine's best turn, and not that it is the engine's best edge. The game's own edge stays refused.
 
 - After the first edge, the card says so and waits. ← or Escape takes the edge back, and it leaves the tree. There is
   no verdict on a first edge alone, because its value assumes the best second edge.
@@ -181,8 +182,9 @@ status region, so a screen reader says each new state.
 
 The text is text that a player follows, so it is strict Simplified Technical English. The moves and the numbers in it
 are examples. A line of the card never breaks inside a move's name. With "Review by" set to Edge, the texts say "edge"
-for "turn". On a phone the status line repeats one sentence of the text, the one that says what to do or what the
-verdict is. A hint in words is there in short (item 7).
+for "turn". The row "By edge" of the table has its text for Edge already, and its "turn" stays. On a phone the status
+line repeats one sentence of the text, the one that says what to do or what the verdict is. A hint in words is there in
+short (item 7).
 
 | State | Text | Buttons |
 |---|---|---|
@@ -206,6 +208,7 @@ verdict is. A hint in words is there in short (item 7).
 | Accepted | "Good turn. It loses 1.2% of win chance. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Accepted, with a loss that reads 0.0% | "Good turn. The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | The engine's best turn | "This is the engine's best turn." | Next mistake, Show the game's turn |
+| By edge, the other edge of the engine's best turn | "This edge is in the engine's best turn too." | Next mistake, Show the game's edge |
 | Solution | "The engine's best turn: N9-Q10 M6-N9." | Next mistake, Show the game's turn |
 | Solved, or Solution, with the game's turn on the board | "The game's turn lost 25.8% of win chance. Red's best answer: N12-Q11 Q11-R10." | Next mistake, Show the game's turn |
 | The last mistake, solved or with its solution shown | The text of its state | Finish, Show the game's turn |

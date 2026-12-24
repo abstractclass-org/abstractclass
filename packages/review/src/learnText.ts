@@ -83,7 +83,8 @@ export function learnText<G extends GameTypes>(s: LearnState<G>, w: LearnWords):
     case "game": return parts("", `This is the ${unit} from the game.`, again);
     // No loss that reads 0.0%: the text of the number decides, also for one that rounding writes as -0.0%
     case "accepted": return parts("", `Good ${unit}.${parseFloat(loss) ? ` It loses ${loss} of win chance.` : ""}`, best);
-    case "best": return same(`This is the engine's best ${unit}.`);
+    case "best": return same(s.verdict?.kind === "best" && s.verdict.otherMove ? `This ${unit} is in the engine's best turn too.`
+      : `This is the engine's best ${unit}.`);
     case "solution": return same(best);
     case "elsewhere": return same("You are at another position.");
     case "end": {

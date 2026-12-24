@@ -161,6 +161,7 @@ test("a turn that ends the game is a moment like any other: its loss comes from 
 const line = reviewed(["a", "b", "c", "d", "e"], [0.8, 0.8, 0.8, 0.8, 0.7, 0.5]);
 const [moment] = momentsOf(line, "turn", BLUE);
 const DEPTH = 512;
+const OTHER = "best, the other move"; // a move of the engine's best turn that is not the best one by itself
 /** The verdict on the try `moves` at the moment, whose position after it has Blue's win chance `win` at `visits`
  *  visits, after `seconds` of its search. With no `win`, the position has no result. */
 function judge(moves: string, { win, visits = 256, seconds = 0, ended = false, looked = false, middle, book,
@@ -171,6 +172,7 @@ function judge(moves: string, { win, visits = 256, seconds = 0, ended = false, l
   const search: TrySearch<string> = { seconds, ended, result: win === undefined ? undefined
     : { ...analysis(win, ["r s"], visits), ...(book ? { book } : {}) } };
   const v = judgeTry(twos, at, { moves: moves.split(" "), after, middle }, DEPTH, search, looked);
+  if (v && typeof v === "object" && v.kind === "best" && v.otherMove) return OTHER;
   return v && typeof v === "object" && "loss" in v ? `${v.kind} ${v.loss.toFixed(3)}` : v && typeof v === "object" ? v.kind : v;
 }
 
@@ -279,10 +281,17 @@ const FALLS = { win: 0.6, visits: DEPTH }; // alone, the try loses 0.2
 test("by edge, each move of the engine's best turn is the best one at the turn's start, with no search", () => {
   for (const at of [byEdge(), byEdge(["a", "b", "c", "d", "pass"])]) { // also where the game's turn went on with a pass
     assert.deepEqual([at.start, at.moves, at.best], [3, ["d"], ["x"]]);
-    for (const move of ["x", "y"]) assert.deepEqual([judge(move, { at }), judge(move, { at, ...FALLS })], ["best", "best"]);
+    for (const [move, verdict] of [["x", "best"], ["y", OTHER]])
+      assert.deepEqual([judge(move, { at }), judge(move, { at, ...FALLS })], [verdict, verdict]);
     assert.equal(judge("p", { at, ...FALLS }), "refused 0.200");
   }
   assert.equal(judge("y", { at: { ...byEdge(), moves: ["y"] } }), "game"); // the game's own move stays refused
+});
+
+test("by edge, a move of the best turn that is the first choice itself is the best one, not the turn's other move", () => {
+  const at = { ...byEdge(), analysis: { ...byEdge().analysis, candidates: analysis(0.8, ["y x"]).candidates } };
+  assert.equal(judge("y", { at, ...FALLS }), "best"); // the second move of x y, and the search's first choice now
+  assert.equal(judge("x", { at: { ...at, best: ["y"] }, ...FALLS }), OTHER);
 });
 
 test("by edge, the best turn's second move is judged alone where it does not start that turn", () => {
@@ -300,7 +309,7 @@ test("by edge, the book judges the best turn's second move between two of its po
   const at = { ...byEdge(), analysis: { ...byEdge().analysis, book: true as const } };
   assert.equal(judge("y", { at }), null); // whether the book has the position after it is not known yet
   assert.equal(judge("y", { at, win: 0.6, book: true }), "refused 0.200");
-  assert.equal(judge("y", { at, win: 0.6 }), "best"); // it leaves the book
+  assert.equal(judge("y", { at, win: 0.6 }), OTHER); // it leaves the book
 });
 
 test("the rules say when a try is whole: the other side moves, or the game is over", () => {

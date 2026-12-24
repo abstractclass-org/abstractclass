@@ -139,6 +139,16 @@ test("by edge the words name the edge, and a wait can have the page's own words"
   assert.match(learnText(state("end", ["shown", "shown"]), WORDS).text, /0 solved, 2 solutions shown, 0 skipped\.$/);
 });
 
+test("by edge, the best turn's other move has the design's words, and they do not call it the best edge", () => {
+  const row = "By edge, the other edge of the engine's best turn", other = { ...state("best"), verdict: { kind: "best" as const, otherMove: true as const } };
+  const said = table.get(row)?.text, edge = { ...WORDS, unit: "edge" };
+  assert.equal(said, "This edge is in the engine's best turn too.");
+  assert.deepEqual(learnText(other, edge), { text: said, short: said });
+  assert.equal(learnText(other, { ...WORDS, unit: "move", move: "move" }).text, "This move is in the engine's best turn too.");
+  assert.equal(learnText({ ...other, verdict: { kind: "best" } }, edge).text, "This is the engine's best edge.");
+  assert.deepEqual(LEARN_BUTTONS.best.map(b => learnButtonText(b, other, { ...BUTTON, unit: "edge" }, true)), buttons(row));
+});
+
 test("the status line gives a hint in words in short, because nothing on the board shows it", () => {
   const words = { ...WORDS, move: "move", kind: { noun: "a placement of blueprint 1" } };
   const said = { ...state("find"), hints: ["kind"] } as Parameters<typeof learnText>[0];

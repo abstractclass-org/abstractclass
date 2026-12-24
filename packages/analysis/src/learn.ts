@@ -121,8 +121,10 @@ const NO_SEARCH = { result: undefined, seconds: 0, ended: false };
 
 /** The verdict on a try. The engine's best turn (`best`) is accepted and the game's turn (`game`) refused, each with no
  *  search. By edge at a turn's start, each move of the engine's best turn is `best`, as its label is once the turn is
- *  whole (labelInTurn). Any other is accepted where its label is Good or better, with the win chance that it loses. */
-export type Verdict = { kind: "best" | "game" } | { kind: "accepted" | "refused"; loss: number; label: Label };
+ *  whole (labelInTurn). `otherMove`: such a move that is not the best one by itself, so the card does not call it that.
+ *  Any other try is accepted where its label is Good or better, with the win chance that it loses. */
+export type Verdict = { kind: "best"; otherMove?: true } | { kind: "game" }
+  | { kind: "accepted" | "refused"; loss: number; label: Label };
 
 // Values for a try that has none yet: judgeTurn gives the label Best by the moves alone, whatever these.
 const ANY_VALUES: AfterValues = { blueWin: 0.5, blueScore: undefined };
@@ -142,6 +144,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
   // `ends` is true so that the label is never Great, whose searches a try does not have
   const judged = judgeTurn(game, player, tried.moves, analysis, tried.middle, values ?? ANY_VALUES, true,
                            undefined, undefined, undefined, "lead", LABEL_VISITS);
+  if (judged?.label === "best") return { kind: "best" };
   // By edge, a try that starts a turn can be the second move of the engine's best turn: with the first one after it,
   // the turn is that one. By turn, a try is whole. From a book position this waits for the result, because the book
   // judges an edge between two of its positions
@@ -149,7 +152,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
   const inBest = judged && startsTurn && (!!result || !analysis.book)
     && labelInTurn(game, judged.label, 0, [tried.moves[0], analysis.candidates[0]?.edge ?? null],
                    [analysis, result], LABEL_VISITS) === "best";
-  if (inBest || judged?.label === "best") return { kind: "best" };
+  if (inBest) return { kind: "best", otherMove: true };
   if (!judged || !values) return null;
   const last = tried.after.over || !!values.book || ended || (values.visits ?? 0) >= depth
     || seconds >= SECOND_LOOK_SECONDS;
