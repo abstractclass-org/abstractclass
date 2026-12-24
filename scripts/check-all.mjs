@@ -4,10 +4,11 @@
 // local engine file, as the deploy does. Each site's build is the production build of the browser tests, in the early
 // edition (VITE_EDITION=early), with a made-up PostHog key and the practice games' storage on.
 // Cyanotype and Mistak are also built once without the key, for the check that such a build holds none of PostHog's
-// code. A failed step does not stop the steps after it. A failed engine step skips only the steps that need that site's
-// engine files (`needs`): its unit tests, its builds (the Notices page links the engine's LICENSE.txt and NOTICES.txt,
-// and the build fails on a link to a file that is not there) and the checks that read those builds. The type checks,
-// the packages' tests and the hub's checks read none of them.
+// code. A failed step does not stop the steps after it. It skips only the steps that need its files (`needs`). A site's
+// unit tests and its builds need its engine step (the Notices page links the engine's LICENSE.txt and NOTICES.txt, and
+// the build fails on a link to a file that is not there). A check of a build needs that build: a failed one leaves no
+// build/ or an earlier one. A step that needs a skipped step is skipped too, so a failed engine step also skips the
+// checks of its site's builds. The type checks, the packages' tests and the hub's checks need no other step.
 // The output ends with one line: `check:all: PASS` or `check:all: FAIL`, then each step with PASS, FAIL or SKIP.
 // `--only <step>,<step>` runs only the named steps, in this list's order: the workflow's job test-webkit takes the
 // engines and the builds of the browser tests from here, so that its builds are the ones that the other parts test.
@@ -75,7 +76,7 @@ export const allSteps = [
     env: { VITE_EDITION: "early", VITE_STORE_PRACTICE_GAMES: "on", VITE_POSTHOG_KEY: TEST_POSTHOG_KEY },
   },
   // The build against Cloudflare Pages' limits on files, `_headers` and `_redirects` (docs/hosting.md, section 2).
-  { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build", needs: "engine" },
+  { name: "build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/hedgeschool/build", needs: "build" },
   // Cyanotype, Blueprints' site (design 33): its engine's release files, its type check, its unit tests, its build
   // without the key and the check that it holds none of PostHog's code, its build for the browser tests and its build's
   // file sizes.
@@ -89,7 +90,7 @@ export const allSteps = [
   },
   {
     name: "cyanotype-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/cyanotype/build",
-    needs: "cyanotype-engine",
+    needs: "cyanotype-build-no-key",
   },
   {
     name: "cyanotype-build", cwd: cyanotype, command: "npm run build", needs: "cyanotype-engine",
@@ -97,7 +98,7 @@ export const allSteps = [
   },
   {
     name: "cyanotype-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/cyanotype/build",
-    needs: "cyanotype-engine",
+    needs: "cyanotype-build",
   },
   // Mistak, Tak's site (design 34): its engine's release files, its type check, its unit tests, its build without the
   // key and the check that it holds none of PostHog's code, its build for the browser tests and its build's file sizes.
@@ -111,7 +112,7 @@ export const allSteps = [
   },
   {
     name: "mistak-no-posthog", cwd: root, command: "node scripts/no-posthog.mjs apps/mistak/build",
-    needs: "mistak-engine",
+    needs: "mistak-build-no-key",
   },
   {
     name: "mistak-build", cwd: mistak, command: "npm run build", needs: "mistak-engine",
@@ -119,16 +120,16 @@ export const allSteps = [
   },
   {
     name: "mistak-build-sizes", cwd: root, command: "node scripts/build-sizes.mjs apps/mistak/build",
-    needs: "mistak-engine",
+    needs: "mistak-build",
   },
 ];
 
 /** Runs `steps` in order with `run`, which tells whether a step passed, and gives each step's result. A step whose
- *  `needs` failed here is a SKIP. With --only, a step whose `needs` is not among the steps runs. */
+ *  `needs` failed or was skipped here is a SKIP. With --only, a step whose `needs` is not among the steps runs. */
 export function resultsOf(steps, run) {
   const results = [];
   for (const { name, needs, ...step } of steps) {
-    const lacks = results.some(r => r.name === needs && r.status === "FAIL");
+    const lacks = results.some(r => r.name === needs && r.status !== "PASS");
     results.push({ name, status: lacks ? "SKIP" : run({ name, ...step }) ? "PASS" : "FAIL" });
   }
   return results;
