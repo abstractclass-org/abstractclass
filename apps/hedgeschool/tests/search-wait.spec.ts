@@ -17,7 +17,7 @@ import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { openReviewFile } from "./review-file.ts";
 import { chooseReviewFile, noReview, STORED, storeReview } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, showMistakReview } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, loadMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -130,8 +130,8 @@ const failFirstSearch = (page: Page, moves: string[], held?: string[]) => answer
     }
   };
 }, { target: moves.join(" "), held: held?.join(" ") }); // an object: in an array, JSON makes a missing `held` null
-/** Waits until the page holds the search that failFirstSearch holds. */
-const searchHeld = (page: Page) => page.waitForFunction(() => !!(window as Holds).sendHeldSearch, null, { timeout: 60_000 });
+/** Waits until the page holds the search that failFirstSearch holds. The engine's load is in this wait. */
+const searchHeld = (page: Page) => page.waitForFunction(() => !!(window as Holds).sendHeldSearch, null, { timeout: 120_000 });
 /** Sends the held search to its worker, which then runs it. */
 const releaseSearch = (page: Page) => page.evaluate(() => (window as Holds).sendHeldSearch!());
 
@@ -226,13 +226,14 @@ test.describe("Mistak's review", () => {
   const FAILS = "b2", RUNS = "c3";
 
   /** Opens the stored review with the two moves, by edge, with the engine on (Lite, on the CPU, with one worker) or
-   *  off, and waits until the list shows them, as Cyanotype's does. It waits for no "Review done": the panel says the
-   *  engine's error in that text's place. The game's own moves take their stored results. */
+   *  off, and waits until the list shows them, but not for "Review done" (loadMistakReview says why). The game's own
+   *  moves take their stored results. */
   async function openVariations(page: Page, on: boolean) {
     await keepBefore(page, MISTAK_DISPLAY_KEY, { judge: "edge", branchForm: "text", areaMap: { review: false, board: false } });
-    await showMistakReview(page, withVariations(MISTAK_REVIEW, [FAILS, RUNS]),
+    await loadMistakReview(page, withVariations(MISTAK_REVIEW, [FAILS, RUNS]),
                            { on, review: "lite", visits: 512, workers: 1, gpu: "off" });
-    for (const path of [FAILS, RUNS]) await expect(page.locator(`button.mv[data-path="${path}"]`)).toBeVisible();
+    for (const path of [FAILS, RUNS])
+      await expect(page.locator(`button.mv[data-path="${path}"]`)).toBeVisible({ timeout: 120_000 });
   }
 
   test.beforeEach(async ({ context }) => {

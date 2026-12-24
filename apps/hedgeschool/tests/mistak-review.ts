@@ -2,7 +2,7 @@
 // review of the 5x5 test game (apps/mistak/src/lib/review/fixtures/test-game.ptn, 15 moves), reviewed with the
 // engine's test network on the CPU and exported as a review file (tests/fixtures/mistak-review.json), with a variation
 // of two moves at the game's 14th move, Black's. The tests load it in the Review tab with the engine off, so nothing
-// searches: the review shows the file's results. A case of the searches gives other engine settings (openMistakReview).
+// searches: the review shows the file's results. A case of the searches gives other engine settings (loadMistakReview).
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,7 +126,7 @@ export function longMistakReview(): Exclude<ReviewFileInput, string> {
 let storedChecked = false;
 
 /** Fails when the preview's engine is not the one that made the stored review: its network's file and its search.
- *  openMistakReview checks it. A case that puts the stored results in the store itself checks it first: the page finds
+ *  loadMistakReview checks it. A case that puts the stored results in the store itself checks it first: the page finds
  *  no result of another engine there, and the case would fail without its cause. */
 export async function checkStored(page: Page) {
   if (storedChecked) return;
@@ -140,19 +140,20 @@ export async function checkStored(page: Page) {
 
 /** Opens a review file in Mistak's Review tab (MISTAK_BASE_URL's /review) and waits until the review is done: by
  *  default the stored review, tests/fixtures/mistak-review.json (its test game, 15 moves, with its results). The
- *  settings: the engine off and the GPU off (keepEngineOff), so the page shows the file's results and searches
- *  nothing. `engine` gives other engine settings: with the engine on, a position with a stored result takes it, and
- *  the engine searches the others. It first checks that the preview serves the file's search and network
- *  (checkStored). Each page that opens next in `page` counts what it asks of the engine's workers (expectNoSearch).
+ *  settings: the engine off and the GPU off (ENGINE_OFF), so the page shows the file's results and searches nothing.
  *  Other specs use it too (abscls-vgrk). */
-export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW, engine: object = ENGINE_OFF) {
-  await showMistakReview(page, file, engine);
+export async function openMistakReview(page: Page, file: ReviewFileInput = MISTAK_REVIEW) {
+  await loadMistakReview(page, file, ENGINE_OFF);
   await expect(page.getByText(/^Review done|^Reviewed on /)).toBeVisible({ timeout: 120_000 });
 }
 
-/** openMistakReview without the wait for "Review done", for a case in which the engine fails: the panel says the
- *  engine's error in that text's place. It waits until the page shows the review in place of its skeleton. */
-export async function showMistakReview(page: Page, file: ReviewFileInput, engine: object) {
+/** Loads a review file in Mistak's Review tab with the engine settings `engine`, and waits until the page shows the
+ *  review in place of its skeleton. The move list's rows come after that, in a task of their own (ReviewView.svelte,
+ *  `rowsDrawn`). It does not wait for "Review done": where the engine fails, the panel says the engine's error in that
+ *  text's place. With the engine on, a position with a stored result takes it, and the engine searches the others. It
+ *  first checks that the preview serves the file's search and network (checkStored). Each page that opens next in
+ *  `page` counts what it asks of the engine's workers (expectNoSearch). */
+export async function loadMistakReview(page: Page, file: ReviewFileInput, engine: object) {
   await checkStored(page);
   await keepEngineAt(page, engine);
   await page.goto(atMistak("/review"));
