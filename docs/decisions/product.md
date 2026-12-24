@@ -15812,6 +15812,6 @@ the same places.
   failure names the file and the line. The Documents workflow installs no packages, so there it skips the first rule,
   which needs Svelte's parser.
 - **The dark theme's contrast is too low:** `--error` there (#e24845) has 4.16 to 1 on the page and 3.69 to 1 on a
-  panel, under the 4.5 to 1 of WCAG 2 for text of a normal size, on every error line of the sites, and abscls-d2y2f
-  has it.
+  panel. WCAG 2 asks for 4.5 to 1 for text of a normal size. This holds for every error line of the sites, and
+  abscls-d2y2f has it.
 - **Tests:** `tests/error-lines.spec.ts` makes the five lines show and checks their colour in both themes.

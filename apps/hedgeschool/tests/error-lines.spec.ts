@@ -1,7 +1,10 @@
-// Error lines that no other spec shows, each by its real cause: the book's table when a part of the book does not load, the
-// board lab's two lines on a position (Mistak), and the engine measure's lines when the tab was hidden and when the
-// browser refuses the clipboard (packages/measure). The failure's own text has the error's colour (`text-error`,
-// --error in packages/site/src/site.css) in both themes, and the button and the next step beside it keep the page's.
+// Error lines whose colour no other spec checks. Each case makes its lines show:
+// - the book's table (Openings), when a part of the book does not load,
+// - the board lab's two lines on a position (Mistak),
+// - the engine measure's two lines (packages/measure), when the tab was hidden and when the browser refuses the
+//   clipboard.
+// The failure's own text has the error's colour (`text-error`, --error in packages/site/src/site.css) in both themes.
+// The button and the next step in a paragraph of its own keep the page's.
 // scripts/error-lines.test.mjs checks the class in every source file, and review-error-lines.spec.ts the Review tab's
 // lines. Mistak's case skips when MISTAK_BASE_URL gives no preview. The browser gives no GPU adapter
 // (playwright.config.ts), so the measure's engine runs on the CPU.

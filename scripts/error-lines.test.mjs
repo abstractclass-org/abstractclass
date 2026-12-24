@@ -89,14 +89,15 @@ test("text-blunder stands only in its places, and each place still holds it", ()
 test("rule 1 names the line of an alert with no text-error, and takes each way to give it the class",
   WITH_SVELTE, async () => {
     const { parse } = await import("svelte/compiler");
-    const lines = text => uncolouredAlerts(parse, "a.svelte", text).map(l => l.match(/^a\.svelte:(\d+): /)[1]);
+    const alertLines = text => uncolouredAlerts(parse, "a.svelte", text).map(l => l.match(/^a\.svelte:(\d+): /)[1]);
+    const script = '<script lang="ts">\n  let failed: boolean = true;\n</script>\n\n';
     for (const bad of [
       '<p role="alert">It failed.</p>',
       '<p class="text-sm text-blunder" role="alert">It failed.</p>',
       '<p class="hover:text-error" role="alert">It failed.</p>',
       '<p role={failed ? "alert" : "status"}>It failed.</p>',
       '<p role="alert">It failed.</p><p class="text-error">Another line.</p>',
-    ]) assert.deepEqual(lines(`<script lang="ts">\n  let failed: boolean = true;\n</script>\n\n${bad}`), ["5"], bad);
+    ]) assert.deepEqual(alertLines(script + bad), ["5"], bad);
     for (const good of [
       '<p\n  class="text-sm text-error"\n  role="alert">It failed.</p>',
       '<div role="alert"><p class="text-error">It failed.</p><button>Try again</button></div>',
@@ -104,7 +105,7 @@ test("rule 1 names the line of an alert with no text-error, and takes each way t
       '<p class="{SMALL} text-error" role="alert">It failed.</p>',
       '<p class:text-error={failed} role="alert">It failed.</p>',
       '<p role="status">It works.</p>',
-    ]) assert.deepEqual(lines(good), [], good);
+    ]) assert.deepEqual(alertLines(good), [], good);
   });
 
 test("rule 2 names the line of a text-blunder outside its places", () => {
