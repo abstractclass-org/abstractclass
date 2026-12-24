@@ -102,15 +102,16 @@ How strong each setting plays against people is not measured yet.
    - **Practice refuses a record of other rules** (its `Rules` tag), in its own words (`variantProblem` in
      `src/lib/game/import.ts`): "Practice cannot start from this record: This game uses other rules (X). Practice
      plays games of the online rules only." The bot plays the online rules only. A set-up start is no refusal.
-   - **The rules check a start brought before the page offers its game,** on the page's own rules worker: a record's
-     start, moves and cut marks (`recordProblem` in `src/lib/game/check.ts`), or a set-up start alone
+   - **The rules check a start brought before the page offers its game.** The page's own rules worker makes the check:
+     of a record's start, moves and cut marks (`recordProblem` in `src/lib/game/check.ts`), or of a set-up start alone
      (`answeredStartProblem`). A refusal gives its reason in the words of the Analysis board's check: "Practice cannot
      start from this record: Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there.",
      or "Practice cannot start from this position: no game can reach it.", with the engine's reasons. The page then
-     offers the standard start, or goes on with the game in progress. The card's line and the question on a start
-     brought show before the check ends, so that a right link moves nothing on the page. A refusal takes them away.
-     An engine that fails in the check refuses nothing: it stops the page (item 14). The flow is the practice's
-     (`mount` and `Bringing` in `packages/practice/src/page.svelte.ts`), and each site gives its check.
+     offers the standard start, or goes on with the game in progress. Hedge School shows the card's line and the
+     question on a start brought before the check ends, so that a right link moves nothing on the page. A refusal
+     takes them away. The other sites show them after the check. An engine that fails in the check refuses nothing: it
+     stops the page (item 14). The flow is the practice's (`mount` and `Bringing` in
+     `packages/practice/src/page.svelte.ts`), and each site gives its check.
    - **A refusal while a game is in progress keeps its notice beside that game,** under the side column's heading,
      and the game goes on. The player keeps the reason. The notice goes when a new game starts or the page goes back to
      the settings card (`notice` in `packages/practice/src/page.svelte.ts`). Cyanotype's Practice does the same.

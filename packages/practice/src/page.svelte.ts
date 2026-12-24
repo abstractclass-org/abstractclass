@@ -138,7 +138,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
-  private left = false; // the visitor left the page for another of the site: nothing starts on it, and nothing reports
+  private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
 
