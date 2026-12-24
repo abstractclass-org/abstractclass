@@ -4,8 +4,7 @@
 // engine's files, these tests fail (engineTests.ts).
 import assert from "node:assert/strict";
 import { fileOf } from "@abstractclass/engine/client.ts";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
-import type { AnalysisReply } from "@abstractclass/engine/protocol.ts";
+import { nodeEngine, searchToEnd } from "@abstractclass/engine/node-engine.mjs";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { toAnalysis } from "@abstractclass/analysis/reply.ts";
 import { moverWin } from "@abstractclass/analysis/model.ts";
@@ -24,15 +23,9 @@ const ROAD_NEXT = "x4,2/2,x,2,x2/x5/1,1,1,1,x/x5 2 4";
 // moves after the pass and not e2. At 2048 it finds the road (e2 and Ce2 win at once).
 const VISITS = 2048;
 
-/** The engine's search of `moves` after `position` to `visits`, in slices until it ends, as the review's worker runs
- *  it. */
-function search(call: (r: object) => any, position: string, moves: string[], visits: number): AnalysisReply {
-  let reply = call({ id: "q", position, moves, maxVisits: visits, includePVVisits: true });
-  for (let n = 0; reply.isDuringSearch && n < 4000; n++) reply = call({ id: "q", action: "continue" });
-  assert.ok(!reply.error, `the search of ${moves.join(" ") || "the position"}: ${reply.error}`);
-  assert.ok(!reply.isDuringSearch, "the search ends");
-  return reply;
-}
+/** The engine's search of `moves` after ROAD_NEXT, as the review's worker runs it. */
+const search = (call: (r: object) => any, moves: string[]) =>
+  searchToEnd(call, { position: ROAD_NEXT, moves, maxVisits: VISITS, includePVVisits: true });
 
 engineTest("the threat with a road one move away: the other player's best move completes it, and the pass costs", async () => {
   const { call } = (await engine)!;
@@ -40,12 +33,12 @@ engineTest("the threat with a road one move away: the other player's best move c
   const position = tak.position(before);
   assert.deepEqual([position.player, position.count, noPass(position)], [1, 7, undefined]);
   // The threat: the position with White to move, searched as the review searches it
-  const threat = toAnalysis(tak, search(call, ROAD_NEXT, ["pass"], VISITS));
+  const threat = toAnalysis(tak, search(call, ["pass"]));
   const best = tak.moveName(threat.candidates[0].edge);
   assert.ok(best === "e2" || best === "Ce2", `the threat's first move ${best}, not the road's e2`);
   assert.ok(moverWin(threat.blueWin, 0) > 0.9, `White's win chance after the pass: ${threat.blueWin}`);
   // The threat's size: Black's win chance now less after the pass, from two searches of the same settings
-  const now = toAnalysis(tak, search(call, ROAD_NEXT, [], VISITS));
+  const now = toAnalysis(tak, search(call, []));
   const cost = moverWin(now.blueWin, 1) - moverWin(threat.blueWin, 1);
   assert.ok(cost > 0.2, `the cost of the pass ${cost}: Black ${moverWin(now.blueWin, 1)} now`);
 });

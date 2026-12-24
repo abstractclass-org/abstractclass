@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { fileOf } from "@abstractclass/engine/client.ts";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { nodeEngine, searchToEnd } from "@abstractclass/engine/node-engine.mjs";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import { toAnalysis } from "@abstractclass/analysis/reply.ts";
 import { blueprints, moveBefore } from "./blueprints.ts";
@@ -26,10 +26,9 @@ engineTest("on a position of more views, a candidate lies outside the rule's vie
   const position = call({ id: "d", action: "describe", moves: SPREAD });
   assert.ok(position.views.length >= 2, `a cover of ${position.views.length} views`);
   // The review's search, as the engine's worker runs it: in slices, until it ends
-  let reply = call({ id: "q", moves: SPREAD, maxVisits: 64, includeOwnership: true, includePVVisits: true });
-  for (let n = 0; reply.isDuringSearch && n < 400; n++) reply = call({ id: "q", action: "continue" });
-  assert.ok(!reply.isDuringSearch, "the search ends");
-  assert.ok(reply.rootInfo.views.length >= 2, `the search took ${reply.rootInfo.views?.length} views`);
+  const reply = searchToEnd(call, { moves: SPREAD, maxVisits: 64, includeOwnership: true, includePVVisits: true });
+  const views = reply.rootInfo.views?.length ?? 0;
+  assert.ok(views >= 2, `the search took ${views} views`);
   const analysis = toAnalysis(blueprints, reply);
   const names = [...reply.moveInfos].sort((a, b) => a.order - b.order).map(c => c.move);
   assert.deepEqual(analysis.candidates.map(c => blueprints.moveName(c.edge)), names, "every candidate, as the engine names it");

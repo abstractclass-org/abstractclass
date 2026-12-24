@@ -68,12 +68,11 @@ export async function withStoredThreat(ply: number): Promise<string> {
   const parts = own?.moves.match(/^@(\S+) komi=(\S+)((?: \S+)*)$/);
   if (!own || !parts) throw new Error(`${MISTAK_REVIEW} has no result at ${review.visits} visits after ${ply} moves`);
   const moves = parts[3].trim().split(" ").filter(Boolean);
-  const { nodeEngine } = await import("../../../packages/engine/src/node-engine.mjs");
+  const { nodeEngine, searchToEnd } = await import("../../../packages/engine/src/node-engine.mjs");
   const { call } = await nodeEngine(fileURLToPath(new URL("../../mistak", import.meta.url)), { network: review.network });
-  let reply = call({ id: "a", position: parts[1].replace(/_/g, " "), komi: Number(parts[2]), moves: [...moves, "pass"],
-                     maxVisits: review.visits, includePVVisits: true, includeOwnership: true });
-  for (let n = 0; reply.isDuringSearch && n < 1000; n++) reply = call({ id: "a", action: "continue" });
-  if (reply.error || reply.isDuringSearch) throw new Error(`the threat's search after ${ply} moves: ${reply.error}`);
+  const reply = searchToEnd(call, { position: parts[1].replace(/_/g, " "), komi: Number(parts[2]),
+                                    moves: [...moves, "pass"], maxVisits: review.visits, includePVVisits: true,
+                                    includeOwnership: true });
   // A search to the review's visits, as a stored result is: the visits that the review reads it at
   const names = { equal: (a: string, b: string) => a === b, moveName: (m: string | null) => m ?? "pass",
                   parseMove: (n: string) => n };

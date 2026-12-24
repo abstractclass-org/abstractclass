@@ -1,6 +1,7 @@
 // Checks the Node start of a practice bot (nodePracticeBot, nodeCpuEvaluator) on a static/engine of made-up files: a
-// practice library and a CPU evaluator's library that log each call, and empty WebAssembly modules. The real files are
-// checked where they exist: the sites' engine tests and the engine step (practice-check.ts). Run: npm test.
+// practice library and a CPU evaluator's library that log each call, and empty WebAssembly modules. Also a search in
+// slices (searchToEnd), on a made-up engine. The real files are checked where they exist: the sites' engine tests and
+// the engine step (practice-check.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Worker } from "node:worker_threads";
 import type { Artifact, ArtifactKind, Manifest } from "./client.ts";
-import { nodeCpuEvaluator, nodePracticeBot } from "./node-engine.mjs";
+import { nodeCpuEvaluator, nodePracticeBot, searchToEnd } from "./node-engine.mjs";
 
 const EMPTY_MODULE = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
 const NETWORK = new Uint8Array([1, 2, 3]);
@@ -133,4 +134,24 @@ test("an evaluator that fails at its start leaves no worker open", async () => {
   } finally {
     await worker.terminate(); // an open worker would keep this file's run from its end
   }
+});
+
+test("a search in slices goes on until it ends: the request once, then a continue for each slice", () => {
+  const asked: object[] = [];
+  const call = (request: object) => {
+    asked.push(request);
+    return { isDuringSearch: asked.length < 3, slice: asked.length };
+  };
+  const reply = searchToEnd(call, { position: "s", moves: ["a", "pass"], maxVisits: 64 });
+  assert.deepEqual(reply, { isDuringSearch: false, slice: 3 });
+  assert.deepEqual(asked, [{ id: "q", position: "s", moves: ["a", "pass"], maxVisits: 64 },
+                           { id: "q", action: "continue" }, { id: "q", action: "continue" }]);
+});
+
+test("a search that the engine refuses, or that does not end, throws an error with its moves", () => {
+  const search = { moves: ["a", "b"], maxVisits: 64 };
+  assert.throws(() => searchToEnd(() => ({ error: "no such move" }), search),
+                { message: 'the search after "a b": no such move' });
+  assert.throws(() => searchToEnd(() => ({ isDuringSearch: true }), search),
+                { message: 'the search after "a b": no end in 4000 slices' });
 });

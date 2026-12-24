@@ -41,6 +41,20 @@ export async function nodeEngine(root, { network } = {}) {
   return { manifest, module, call: (/** @type {object} */ request) => JSON.parse(engine.call(request)) };
 }
 
+/** The last reply of a search that `call` (nodeEngine's) runs in slices until it ends, as the engine's worker runs a
+ *  review's (channel.ts, searchInSlices). Throws the engine's error, and an error for a search that does not end.
+ *  @param {(request: object) => any} call
+ *  @param {{ moves: string[], maxVisits: number, [field: string]: unknown }} request the search, with no id
+ *  @returns {import("./protocol.ts").AnalysisReply} */
+export function searchToEnd(call, request) {
+  const id = "q", most = 4000; // more slices than any search of the tests takes
+  let reply = call({ ...request, id });
+  for (let n = 0; reply.isDuringSearch && n < most; n++) reply = call({ id, action: "continue" });
+  if (reply.error || reply.isDuringSearch)
+    throw new Error(`the search after "${request.moves.join(" ")}": ${reply.error ?? `no end in ${most} slices`}`);
+  return reply;
+}
+
 /** A module of static/engine, compiled once for the process (as client.ts's compile does for a page), by its path. A path
  *  keeps its file while a process runs: the engine step writes all its files before it starts a bot. `import` keeps the
  *  libraries by their paths too.
