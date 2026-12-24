@@ -21,15 +21,15 @@ registerHooks({
 const { default: LinesOver } = await import("./LinesOver.svelte");
 
 const GAME: HeldOfGame = { why: "full", fault: false }, CHANGE: HeldOfGame = { ...GAME, change: true };
-const READ = { openedUnread: false, changesUnkept: false }, ROOM = { openedUnread: true, changesUnkept: false };
-const UNKEPT = { openedUnread: true, changesUnkept: true }, BACK = "The network did not load.";
+const READ = { openedUnread: false, changesUnkept: false, storeFull: false }, ROOM = { ...READ, openedUnread: true };
+const UNKEPT = { ...ROOM, changesUnkept: true }, FULL = { ...READ, storeFull: true }, BACK = "The network did not load.";
 const html = (tabOnly: HeldOfGame | null, game: typeof READ | null, back = "") =>
-  render(LinesOver, { props: { tabOnly, game, back } }).body.replace(/<!--.*?-->/gs, "");
+  render(LinesOver, { props: { tabOnly, game, back } }).body.replace(/<!--.*?-->/gs, "").trim();
 /** The lines in the page's order: the game or the change that this tab alone holds, the changes not kept (or their
- *  room), and the network put back. */
+ *  room), the network put back, and the note of a full store. */
 const lines = (...props: Parameters<typeof html>) =>
-  [...html(...props).matchAll(/data-tab-only|class="invisible"|The browser did not read|The network did not load/g)].map(([found]) => ({
-    "data-tab-only": "tab", 'class="invisible"': "hidden", "The browser did not read": "unread", "The network did not load": "back",
+  [...html(...props).matchAll(/data-tab-only|class="invisible"|The browser did not read|The network did not load|The browser did not keep/g)].map(([found]) => ({
+    "data-tab-only": "tab", 'class="invisible"': "hidden", "The browser did not read": "unread", "The network did not load": "back", "The browser did not keep": "full",
   })[found]);
 
 test("a change of the game that a full store refused, and variations that the browser does not keep: both lines, then the network", () => {
@@ -45,6 +45,17 @@ test("the room of the line from the opening: a status that is there already, who
   assert.match(html(null, ROOM), /role="status"[^>]*>\s*<p class="invisible">The browser did not read your variations of this game,/);
   assert.deepEqual([lines(null, ROOM), lines(null, UNKEPT)], [["hidden", "unread"], ["unread"]]);
   assert.doesNotMatch(html(null, UNKEPT), /role="alert"/);
+});
+
+test("changes that a full store refused: the note over the page's foot, and the room of the other line stays empty", () => {
+  assert.deepEqual([lines(null, FULL), lines(null, { ...FULL, openedUnread: true }, BACK)], [["full"], ["hidden", "unread", "back", "full"]]);
+  assert.match(html(null, FULL), /class="fixed[^>]*role="status"/); // it moves nothing, and is no error
+  assert.match(html(null, FULL), /because its storage is full\. To keep them, make space on this device,/);
+});
+
+test("the note with a line of a full store over the review: no help twice, and none for a game that this tab alone holds", () => {
+  assert.deepEqual([lines(CHANGE, FULL), lines(GAME, FULL)], [["tab", "full"], ["tab"]]);
+  assert.equal(html(CHANGE, FULL).split("make space on this device").length, 2);
 });
 
 test("a review with nothing to say has no block over it", () => {

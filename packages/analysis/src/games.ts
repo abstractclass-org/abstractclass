@@ -37,13 +37,15 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
   },
 };
 
+const MAKE_SPACE = "make space on this device, or delete the data of other sites in the browser's settings.";
+
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
  *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical
  *  English. */
 const KEEP_GAMES: Record<StoreFailure, string> = {
   blocked: "To keep your games, open this site in a window that is not private. Make sure that the browser's settings "
     + "let the site keep data.",
-  full: "To keep your games, make space on this device, or delete the data of other sites in the browser's settings.",
+  full: `To keep your games, ${MAKE_SPACE}`,
 };
 
 /** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
@@ -70,6 +72,15 @@ export function tabOnlyLines(why: StoreFailure, last = false) {
   const until = `You can review ${last ? "your last game" : "this game"} until you close this tab or load the page again.`;
   return { why: NOT_KEPT[why].why, until, line: `${NOT_KEPT[why].why} ${until}`, help: KEEP_GAMES[why] };
 }
+
+/** What a page says when a full store refused the player's changes to `what`, a game's variations or the lines on
+ *  Openings (GameAnalysis, storeFull): why the browser did not keep them, and how to keep them. The store gets them with
+ *  the next change alone (db.ts), so the help asks for one. @abstractclass/review/FullStoreNote.svelte shows it. Text that
+ *  a player follows: strict Simplified Technical English. */
+export const fullStoreLines = (what: string) => ({
+  why: `The browser did not keep your latest changes to ${what}, because its storage is full.`,
+  help: `To keep them, ${MAKE_SPACE} Then add one more move in this tab.`,
+});
 
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the store did not open in this visit
  *  (db.ts, refusedAtOpen), when it did not: a game that the tab's memory held before the page loaded again is gone, and

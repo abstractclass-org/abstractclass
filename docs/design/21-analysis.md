@@ -162,7 +162,9 @@ engine does by itself.
      player's is on the screen alone, a line over the board says so, as in a review (design 07, item 7): "The browser
      did not read your lines on Openings, so it does not keep your new ones. It still keeps the earlier ones. Load the
      page again to see them." The lines that the page adds from the book do not bring it, because the book gives them
-     again at each visit.
+     again at each visit. When a link brought a line that the browser did not keep, the last sentence is "Open the link
+     again to see them.", because a new load of the page would lose that line. When a full store refuses the player's
+     change, the note of a full store says "your lines on Openings".
    - **A link or an analysis file made in that visit** holds the whole kept tree too, not only the lines on the screen.
      A new move that the player promoted above other variations comes before the kept ones there, as in the browser's
      store. A new move made the main line on the screen comes after the kept ones. Its place among the new moves can

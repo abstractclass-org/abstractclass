@@ -120,6 +120,11 @@ export async function fillStorage(page: Page) {
                                                         { origin: new URL(page.url()).origin, quotaSize: 1 });
 }
 
+/** Ends a full store (fillStorage): the origin has the browser's own quota again. */
+export async function freeStorage(page: Page) {
+  await (await page.context().newCDPSession(page)).send("Storage.overrideQuotaForOrigin", { origin: new URL(page.url()).origin });
+}
+
 /** A full store (fillStorage) for a page whose site has just written to its store. Chromium takes the free space that it
  *  read at a write as right for 30 seconds, and refuses nothing meanwhile (measured in Chromium 153: writes over a
  *  quota of 1 byte were kept until 30.4 s after it). So this waits until Chromium refuses a write, to a database of its

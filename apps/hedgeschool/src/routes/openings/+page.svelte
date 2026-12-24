@@ -19,6 +19,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { replaceState } from "$app/navigation";
+  import FullStoreNote from "@abstractclass/review/FullStoreNote.svelte";
   import UnreadLine from "@abstractclass/review/UnreadLine.svelte";
   import ReviewView, { reviewSkeleton, type MoveFold } from "@abstractclass/review/ReviewView.svelte";
   import { enclosureView } from "#lib/review/enclosureView.ts";
@@ -368,6 +369,7 @@
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}
   {#if g.openedUnread}<UnreadLine shows={g.changesUnkept && settled} lines {again} class="{MESSAGE} mb-0" />{/if}
+  <FullStoreNote shows={g.storeFull} lines />
   <!-- The engine header's note says why the position's search waits, only while the engine's switch is on: with the
        switch off, the header says what it says on the Analysis board. -->
   <ReviewView bind:this={view} view={openingsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}

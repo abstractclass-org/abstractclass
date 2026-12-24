@@ -291,7 +291,7 @@ test("the browser gave the kept variations to the old board at its change: its m
   assert.deepEqual(await stored(), [...XY, ["a n", 2], ["a m", 3]]);
 });
 
-test("the same, and a full store refused the old board's write: the page's line stays until the browser keeps the changes", async () => {
+test("the same, and a full store refused the old board's write: the page's note stays until the browser keeps the changes", async () => {
   const { old, g } = await again(XY, { unread: ["old"] });
   failRead();
   await old.addLine(["a", "n"]);
@@ -299,10 +299,11 @@ test("the same, and a full store refused the old board's write: the page's line 
   await old.addLine(["a", "k"]); // reads them, and the store refuses both moves
   await g.takeFrom(old);
   db.full(false);
-  assert.deepEqual([shown(g), g.changesUnkept], [["a k", "a n", "a x", "a y"], true]);
+  assert.deepEqual([shown(g), g.changesUnkept], [["a k", "a n", "a x", "a y"], false]);
+  assert.equal(g.storeFull, true);
   await g.addLine(["a", "m"]);
   const inStore = db.rows(STORES.branches).get(ID) as { nodes: KeptNode[] }; // without the tab's memory
-  assert.deepEqual([keysOf(inStore.nodes), g.changesUnkept], [["a k", "a m", "a n", "a x", "a y"], false]);
+  assert.deepEqual([keysOf(inStore.nodes), g.storeFull], [["a k", "a m", "a n", "a x", "a y"], false]);
 });
 
 test("the browser gave neither the kept variations: the new review reads them again to write the old board's change", async () => {

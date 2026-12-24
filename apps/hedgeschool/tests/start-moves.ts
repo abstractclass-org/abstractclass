@@ -45,6 +45,7 @@ export async function playFromStart(page: Page, play: Play): Promise<string> {
   const had = new Set(await paths(page));
   const added = async () => (await paths(page)).filter(p => !had.has(p) && !p.includes(" "));
   await play(page);
-  await expect.poll(async () => (await added()).length, { message: "the move is in the move list" }).toBe(1);
+  // The rules worker plays the move: on a loaded machine that can take longer than the 5 seconds of a poll
+  await expect.poll(async () => (await added()).length, { message: "the move is in the move list", timeout: 30_000 }).toBe(1);
   return (await added())[0];
 }

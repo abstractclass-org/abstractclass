@@ -39,7 +39,7 @@ import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
 import { ordersOf, settled, type SettledOrder } from "./orders.ts";
 import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
-import { STORES, dbPut, dbUpdate } from "@abstractclass/storage/db.ts";
+import { STORES, dbPut, dbRead, dbUpdate, type StoreFailure } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { DEEP_VISITS, LABEL_VISITS, MAP_SLICE, MAP_VISITS, SWEEP_VISITS, analysisKey, keyMoves, cacheGetAt, cacheGetAtLeast, cachePut, mapGet, mapPut,
          warmCache } from "./cache.ts";
@@ -273,6 +273,10 @@ export class GameAnalysis<G extends GameTypes> {
    *  change is on this tab's screen alone, until a later change reads the tree and the browser keeps them all
    *  (keepBranches). */
   changesUnkept = $state(false);
+  /** A full store refused a change of the player's: the change is in the tab's memory alone (db.ts), until the store keeps
+   *  a later change, which takes it along (keepBranches). The page says so (@abstractclass/review/FullStoreNote.svelte).
+   *  Of changesUnkept and this, the latest reason alone holds. */
+  storeFull = $state(false);
   private readonly replace: AnalysisOptions["replace"];
   // That read (readAgain), or the question of which board stays (replaceKept): one for the changes that come meanwhile
   private reading: Promise<boolean> | null = null;
@@ -280,7 +284,8 @@ export class GameAnalysis<G extends GameTypes> {
   // the ones that a "no" of the player left out (replaceKept), and the lines that the rules refused, which drop at the
   // next change
   private unkept: TreeChange[] = [];
-  private writing = Promise.resolve(true); // the latest write of the tree, and whether the browser kept it
+  // The latest write of the tree: null once the browser kept it, else why not ("board": another tab's board stays)
+  private writing: Promise<StoreFailure | "board" | null> = Promise.resolve(null);
   // The path keys of the kept nodes that the engine failed to read, or that the browser gave after the page showed
   // without them (readFailure)
   private unreadLines = $state.raw<string[]>([]);
@@ -837,6 +842,7 @@ export class GameAnalysis<G extends GameTypes> {
     if (!this.rulesReady) return; // the page shows why, and the store has the variations
     this.openedUnread = old.openedUnread; // the line and its room stay as the page has them
     this.changesUnkept = old.changesUnkept;
+    this.storeFull = old.storeFull;
     this.promoted = old.promoted; // empty where the old board is unread: its moves go after the kept ones, below
     if (this.unread && !old.unread) { // the browser gave the kept tree to the old board alone: this one takes it from there
       this.unread = false;
@@ -1075,12 +1081,16 @@ export class GameAnalysis<G extends GameTypes> {
    *  kept for a game deleted meanwhile (in the Review tab, in another tab), which the same transaction reads: its
    *  variations would come back with a later import of the game. Nothing is written while the browser fails to read the
    *  kept tree: the change stays on the screen, and the next one takes it along (unkept). Where the change is the
-   *  player's `own`, the page then says so (changesUnkept). */
+   *  player's `own`, the page then says so (changesUnkept), but for a game deleted meanwhile, of which the browser keeps
+   *  nothing. It also says so where a full store refuses the write (storeFull). */
   private keepBranches(change: TreeChange, own = true): Promise<void> {
     this.unkept.push(change);
     return this.changing(async () => {
       if (this.unread && !(await this.once(() => this.readAgain()))) {
-        if (own) this.changesUnkept = true;
+        if (own) {
+          this.changesUnkept = !(await this.gameGone());
+          this.storeFull = false;
+        }
         return;
       }
       // Of the changes that waited for one read, the first call writes them all
@@ -1092,8 +1102,19 @@ export class GameAnalysis<G extends GameTypes> {
         }
         this.writing = this.write(changes);
       }
-      if (await this.writing) this.changesUnkept = false;
+      const refused = await this.writing;
+      if (refused === "full" ? own || this.changesUnkept : refused === null) {
+        this.storeFull = refused === "full";
+        this.changesUnkept = false;
+      }
     });
+  }
+
+  /** Whether the reviewed game was deleted meanwhile, in another tab. A read that fails does not tell. */
+  private async gameGone(): Promise<boolean> {
+    if (this.board) return false;
+    const { value, unread } = await dbRead(STORES.games, this.id);
+    return !unread && value === undefined;
   }
 
   /** Runs `job`, a read or a question that the changes which come meanwhile wait for too (reading). */
@@ -1109,17 +1130,17 @@ export class GameAnalysis<G extends GameTypes> {
   /** Makes `changes` to the tree in the store. A board that another tab replaced meanwhile by one of another start or
    *  komi has no place for them: the player says which one stays (replaceKept). Where it is the board that this page read
    *  as it opened (isReadBoard), the page put this one in its place: it cannot open (kept.ts, keptBoardNotice), or it
-   *  has no moves (readAgain). It then gives way with no question. Answers whether the browser kept the changes: a store
-   *  that refuses them leaves them to the tab's memory (db.ts), which the next write takes along. While the board that
+   *  has no moves (readAgain). It then gives way with no question. Answers null when the browser kept the changes, else
+   *  why not (writing): a store that refuses them leaves them to the tab's memory (db.ts), which the next write takes
+   *  along. While the board that
    *  replaces the kept one is written, a change waits: that board lacks it, and where the store refuses that board, the
    *  change would find the other tab's board there still. */
-  private async write(changes: TreeChange[]): Promise<boolean> {
+  private async write(changes: TreeChange[]): Promise<StoreFailure | "board" | null> {
     if (this.replacing) await this.replacing;
     const id = this.id, standing = standingChanges(changes);
     if (!this.board) {
       const game = [...this.mainNames];
-      return (await dbUpdate<KeptBranches>(STORES.branches, id, kept => treeAfter(kept, standing(kept), game),
-                                           STORES.games)) === null;
+      return dbUpdate<KeptBranches>(STORES.branches, id, kept => treeAfter(kept, standing(kept), game), STORES.games);
     }
     const own = this.setting;
     let other = false;
@@ -1129,10 +1150,10 @@ export class GameAnalysis<G extends GameTypes> {
       return other ? undefined : boardAfter(joins ? kept : undefined, standing(kept), own);
     });
     void keepStorage(); // the board's analysis is the player's too
-    if (!other) return refused === null;
-    if (await this.once(() => this.replaceKept())) return true;
+    if (!other) return refused;
+    if (await this.once(() => this.replaceKept())) return null;
     this.unkept.push(...changes);
-    return false;
+    return "board";
   }
 
   /** The changes of `changes` that the store gets. Where the screen lacks a part of the kept tree (heldTree), a deletion,

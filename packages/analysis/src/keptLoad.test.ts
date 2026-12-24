@@ -461,16 +461,55 @@ test("the line of the changes that the browser does not keep: from the first one
   assert.deepEqual(line(await openReview()), [false, false]);
 });
 
-test("a full store that refuses the write after a read that worked: the line stays until the browser keeps a write", async () => {
-  const game = await openUnread(), left = failReads(2);
-  const inStore = () => marks((db.rows(STORES.branches).get("g") as { nodes: KeptNode[] }).nodes); // without the tab's memory
+/** The review of the game g, whose kept variations LINES the browser read, and the store's own, without the tab's
+ *  memory. */
+async function openRead() {
+  await dbPut(STORES.games, "g", {});
+  await dbPut(STORES.branches, "g", { version: 2, nodes: LINES });
+  return openReview();
+}
+const inStore = () => marks((db.rows(STORES.branches).get("g") as { nodes: KeptNode[] }).nodes);
+
+test("a full store that refuses a new variation of a kept game: the page's note, until the store keeps a write with them all", async () => {
+  const game = await openRead();
   await game.addLine(["a", "n"]);
+  assert.equal(game.storeFull, false);
+  db.full(true);
+  await game.addLine(["a", "m"]);
+  assert.deepEqual([game.storeFull, line(game), inStore()], [true, [false, false], [...marks(LINES), "a n"].sort()]);
+  await game.deleteFrom(["a", "n"]);
+  assert.equal(game.storeFull, true);
+  db.full(false);
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([game.storeFull, inStore()], [false, [...marks(LINES), "a m", "a o"].sort()]);
+});
+
+test("a write that fails for another reason than space: no word of a full store", async () => {
+  const game = await openRead(), left = db.fail(1, "readwrite", STORES.branches);
+  await game.addLine(["a", "n"]);
+  assert.deepEqual([left(), game.storeFull], [0, false]);
+});
+
+test("a full store that refuses the write after a read that worked: the full store is the reason, until the browser keeps a write", async () => {
+  const game = await openUnread(), left = failReads(2);
+  await game.addLine(["a", "n"]);
+  assert.deepEqual([line(game), game.storeFull], [[true, true], false]);
   db.full(true);
   await game.addLine(["a", "m"]);
   db.full(false);
-  assert.deepEqual([left(), line(game), inStore()], [0, [true, true], marks(LINES)]);
+  assert.deepEqual([left(), line(game), game.storeFull, inStore()], [0, [true, false], true, marks(LINES)]);
   await game.addLine(["a", "o"]);
-  assert.deepEqual([line(game), inStore()], [[true, false], [...marks(LINES), "a m", "a n", "a o"].sort()]);
+  assert.deepEqual([line(game), game.storeFull, inStore()], [[true, false], false, [...marks(LINES), "a m", "a n", "a o"].sort()]);
+});
+
+test("a game deleted in another tab while the reads still fail: no line, since the browser keeps no earlier variations", async () => {
+  const game = await openUnread(), left = failReads(4);
+  await game.addLine(["a", "n"]);
+  assert.deepEqual(line(game), [true, true]);
+  await dbDelete(STORES.games, "g");
+  await dbDelete(STORES.branches, "g");
+  await game.addLine(["a", "m"]);
+  assert.deepEqual([left(), line(game)], [0, [true, false]]);
 });
 
 test("a first change that reads the kept variations again: the line never shows", async () => {
@@ -490,6 +529,20 @@ test("a board with no question to ask (Openings): the page's own lines show no l
   await game.playLine(["h"], false); // the page's change writes the player's too
   assert.deepEqual(line(game), [true, false]);
   assert.deepEqual(keysOf((await stored())!.nodes), [...KEPT, "e", "e f", "g", "h"].sort());
+});
+
+test("a full store on Openings: the page's own lines bring no note, and the player's move does", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const game = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
+  await game.start();
+  db.full(true);
+  await game.playLine(["e", "f"], false);
+  assert.equal(game.storeFull, false);
+  await game.playLine(["g"]);
+  assert.equal(game.storeFull, true);
+  db.full(false);
+  await game.playLine(["h"], false); // the page's change writes the player's too
+  assert.equal(game.storeFull, false);
 });
 
 test("a write that fails at a change does not count as a deleted game: the next change keeps both", async () => {

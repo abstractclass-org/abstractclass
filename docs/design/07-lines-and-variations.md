@@ -161,7 +161,9 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      - It shows from the player's first change that the browser does not keep (`GameAnalysis.changesUnkept`), and not
        from the opening. Each change reads the variations again first, and that read can succeed. So at the opening the
        line would not be true yet, and nothing is lost. It goes when a later change reads them and the browser keeps
-       every change. A full store that refuses that write leaves the line there.
+       every change. When a full store refuses that write, the note of the full store takes the line's place, because
+       that is then the reason.
+     - It does not show for a game that another tab deleted, because the browser then keeps no earlier variations.
      - Its room is there from the opening, wherever the browser did not give the variations (`openedUnread`), with the
        text invisible. So nothing moves when the line comes or goes. The cost is an empty space over the review in that
        rare case.
@@ -171,6 +173,21 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        both show, with the refused change first.
      - The Analysis board has no such line, because it asks "Replace your analysis?" ([design 21](21-analysis.md),
        item 6). The Openings page has the line with words of its own (the same item).
+   - **A full store that refuses a change says so,** on the three sites (`FullStoreNote.svelte` in
+     `@abstractclass/review`): "The browser did not keep your latest changes to the variations of this game, because its
+     storage is full. To keep them, make space on this device, or delete the data of other sites in the browser's
+     settings. Then add one more move in this tab."
+     - The change is in the tab's memory alone (`GameAnalysis.storeFull`). The next change that the store keeps takes it
+       along, and the note goes. The store does not try again without a change, so the note asks for one more move.
+     - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing
+       may move. It does not close itself, because the player loses the change with the tab. The player can close it.
+       It then comes back only for a refusal after a write that the browser kept.
+     - A game that this tab alone holds has no such note, because the line on that game says it. When the browser keeps
+       the game and refused a change of the game too, the line over the review gives the help, and the note leaves it
+       out.
+     - Another failure of the write has no note, because the site cannot say its reason.
+     - The Openings page has the note with words of its own ([design 21](21-analysis.md), item 6). The Analysis board
+       has none.
    - **A deletion stands.** A new move waits for the rules before it joins the tree. When the player deletes the
      variation that the move follows in that time, the site drops the move, and the position on screen stays where the
      deletion put it. So neither the tree nor the browser holds a position without its start. The move stays dropped
