@@ -1,8 +1,8 @@
 // Checks the board editor's changes to a position (position.ts), in TPS. The positions are made by hand. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPosition, writePosition, type Position } from "#lib/game/tps.ts";
-import { editablePosition, emptyPosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "./position.ts";
+import { emptyPosition, readPosition, writePosition, type Position } from "#lib/game/tps.ts";
+import { editablePosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "./position.ts";
 
 const read = (text: string): Position => { const p = readPosition(text); assert.ok(typeof p !== "string", `${text}: ${p}`); return p; };
 // The squares by their PTN names on 5x5: a1 is 0, b1 1, a2 5

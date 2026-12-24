@@ -11,6 +11,9 @@ const KOMI_LIMIT: Record<number, number> = { 5: 3, 6: 5 };
 /** The sizes that the network learns. */
 export const TRAINED_SIZES = Object.keys(KOMI_LIMIT).map(Number);
 
+/** What the site says of a board of another size, in the middle of a sentence. */
+export const LEARNED_SIZES = `the engine learned the sizes ${TRAINED_SIZES.map(n => `${n} × ${n}`).join(" and ")} only`;
+
 /** The komi limit of a size, in flats, or none for a size that the network does not learn. */
 export const sizeKomiLimit = (size: number): number | undefined => KOMI_LIMIT[size];
 

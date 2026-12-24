@@ -6,7 +6,7 @@
 // (Hedge School's design 24), within the komi limit of the board's size (komi.ts).
 import * as shared from "@abstractclass/analysis/boardLink.ts";
 import { boardOfLine, keptKomiProblem as sharedKeptKomiProblem, type KeptBoard } from "@abstractclass/analysis/kept.ts";
-import { komiLimit, TRAINED_SIZES } from "./komi.ts";
+import { komiLimit, LEARNED_SIZES, TRAINED_SIZES } from "./komi.ts";
 import { startOf, type GameRecord } from "./record.ts";
 import { TAK_CODE } from "./share.ts";
 import { readPosition, setUpStart, writePosition } from "./tps.ts";
@@ -39,10 +39,8 @@ export function boardStart(position: string | undefined, what: string): string {
   if (position === undefined) throw new Error(`${what} has no position`);
   const read = readPosition(position);
   if (typeof read === "string") throw new Error(`the position of ${what} is not TPS: ${read}`);
-  if (!TRAINED_SIZES.includes(read.size)) {
-    throw new Error(`the board of ${what} is ${read.size} × ${read.size}: the engine learned the sizes ` +
-                    `${TRAINED_SIZES.map(n => `${n} × ${n}`).join(" and ")} only`);
-  }
+  if (!TRAINED_SIZES.includes(read.size))
+    throw new Error(`the board of ${what} is ${read.size} × ${read.size}: ${LEARNED_SIZES}`);
   return writePosition(read);
 }
 

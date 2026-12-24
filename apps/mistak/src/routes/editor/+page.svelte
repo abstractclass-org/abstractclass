@@ -24,9 +24,9 @@
   import { boardPosition, PLAYER_NAMES } from "#lib/board/position.ts";
   import { outcomeWords } from "#lib/board/described.ts";
   import { squareOf, stackLine } from "#lib/board/squares.ts";
-  import { writePosition, type Position, type StoneKind } from "#lib/game/tps.ts";
+  import { emptyPosition, writePosition, type Position, type StoneKind } from "#lib/game/tps.ts";
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
-  import { editablePosition, emptyPosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "#lib/editor/position.ts";
+  import { editablePosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "#lib/editor/position.ts";
   import { rulesBy, startChecked, type StartChecked } from "#lib/review/recordCheck.ts";
   import { EDITOR_KEY, ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";

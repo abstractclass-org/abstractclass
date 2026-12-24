@@ -6,7 +6,7 @@
 // that the reserve tags are the size's (review/recordCheck.ts), and the import refuses a size, an opening or a komi
 // that the network does not learn (takeRecord).
 import * as shared from "@abstractclass/record/record.ts";
-import { komiLimit, TRAINED_SIZES } from "./komi.ts";
+import { komiLimit, LEARNED_SIZES, TRAINED_SIZES } from "./komi.ts";
 import { readMove } from "./notation.ts";
 import { emptyBoard, readPosition, setUpStart, writePosition } from "./tps.ts";
 export { RecordError } from "@abstractclass/record/record.ts";
@@ -55,9 +55,6 @@ export function reservesProblem(tags: Record<string, string>, size: number,
   return null;
 }
 
-/** The trained sizes in words. */
-const SIZES = TRAINED_SIZES.map(n => `${n} × ${n}`).join(" and ");
-
 /** What is wrong with a record's tags. `trained`: the game must be of a size and an opening that the network learns. A
  *  problem that makes the record unreadable comes first, then the size and the opening. The komi comes last (the shared
  *  reader checks it after these), and the engine checks the reserve (reservesProblem). */
@@ -76,7 +73,7 @@ function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: str
   const opening = openingOf(tags);
   if (opening === null) return { tag: "Opening", problem: `the Opening tag must be one of ${OPENINGS.join(", ")}` };
   if (trained && !TRAINED_SIZES.includes(side)) {
-    const problem = `the engine learned the sizes ${SIZES} only, so the site does not take a game of another size`;
+    const problem = `${LEARNED_SIZES}, so the site does not take a game of another size`;
     return size === null ? { tag: null, problem: `${problem}: ${side}` } : { tag: "Size", problem };
   }
   if (trained && opening !== "swap")

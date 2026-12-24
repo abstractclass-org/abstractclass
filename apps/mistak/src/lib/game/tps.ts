@@ -62,8 +62,12 @@ export function writePosition({ size, squares, player, number }: Position): stri
   return `${rows.join("/")} ${player} ${number}`;
 }
 
-/** The empty board of a size: its game's standard start. */
-export const emptyBoard = (size: number): string => writePosition({ size, squares: Array.from({ length: size * size }, () => []), player: 1, number: 1 });
+/** The empty board of `size`, White to move at move 1: the standard start of its size. */
+export const emptyPosition = (size: number): Position =>
+  ({ size, squares: Array.from({ length: size * size }, () => []), player: 1, number: 1 });
+
+/** The empty board of a size, in TPS. */
+export const emptyBoard = (size: number): string => writePosition(emptyPosition(size));
 
 /** A start in its one spelling when it is a set-up start, or undefined: no start, or an empty board at move 1, which is
  *  the standard start of its size. A text that is no position is a start as it is, so that its reader refuses it. */

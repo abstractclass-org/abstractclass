@@ -1,9 +1,9 @@
 // The board editor's changes to a position (docs/design/34-tak-site.md, "The board"): a piece put on top of a square's
-// stack, the top piece taken off, the player to move, the number of the move, and an empty board of a size. Each change
-// gives a new position, and the editor writes it in TPS (game/tps.ts). A position here is TPS's: it holds only what a
-// TPS holds, so only a stack's top piece can be a wall or a capstone. The editor does not judge the position: the
-// engine's position check says whether a game can reach it, and the engine's reader refuses counts beyond the reserves.
-import { TRAINED_SIZES } from "#lib/game/komi.ts";
+// stack, the top piece taken off, the player to move and the number of the move. Each change gives a new position, and
+// the editor writes it in TPS (game/tps.ts). A position here is TPS's: it holds only what a TPS holds, so only a
+// stack's top piece can be a wall or a capstone. The editor does not judge the position: the engine's position check
+// says whether a game can reach it, and the engine's reader refuses counts beyond the reserves.
+import { LEARNED_SIZES, TRAINED_SIZES } from "#lib/game/komi.ts";
 import { readPosition, type Position, type Stone, type StoneKind } from "#lib/game/tps.ts";
 
 /** A TPS that the editor sets up, or what is wrong with it: text that is no TPS, or a board of a size that the network
@@ -11,12 +11,8 @@ import { readPosition, type Position, type Stone, type StoneKind } from "#lib/ga
 export function editablePosition(text: string): Position | string {
   const p = readPosition(text);
   if (typeof p === "string" || TRAINED_SIZES.includes(p.size)) return p;
-  return `the engine learned the sizes ${TRAINED_SIZES.map(n => `${n} × ${n}`).join(" and ")} only, and this board is ${p.size} × ${p.size}`;
+  return `${LEARNED_SIZES}, and this board is ${p.size} × ${p.size}`;
 }
-
-/** The empty board of `size`, White to move at move 1: the standard start of its size. */
-export const emptyPosition = (size: number): Position =>
-  ({ size, squares: Array.from({ length: size * size }, () => []), player: 1, number: 1 });
 
 /** The stack of `square` with `square`'s stack replaced. */
 const withStack = (p: Position, square: number, stack: Stone[]): Position =>
