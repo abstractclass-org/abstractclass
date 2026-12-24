@@ -40,11 +40,11 @@
     <li><strong>When the page accepts your {unit}:</strong> the {unit} must have the quality label {LABEL_TEXT.good} or
       better. Such a {unit} loses {wholePct(GOOD_WIN)} of win chance or less, or it is the engine's best {unit}. The
       page always refuses the {unit} from the game.</li>
-    <li><strong>Why a refusal takes longer:</strong> the engine searches the position after your {unit}. After
-      {FIRST_LOOK_SECONDS} seconds of search, the page can accept the {unit}, but it cannot refuse the {unit} yet. The page
-      refuses a {unit} only at the review's depth, or after {SECOND_LOOK_SECONDS} seconds of search. A wrong refusal
-      teaches you something false, so the engine searches longer before the page refuses. On a slow device, the answer can
-      take longer.</li>
+    <li><strong>Why a refusal can take longer:</strong> for most {unit}s, the engine searches the position after your
+      {unit}. After {FIRST_LOOK_SECONDS} seconds of search, the page can accept the {unit}, but it cannot refuse the {unit}
+      yet. The page refuses a {unit} only at the review's depth, or after {SECOND_LOOK_SECONDS} seconds of search. A wrong
+      refusal teaches you something false, so the engine searches longer before the page refuses. On a fast computer, both
+      answers take the same time. On a slow device, the answer can take longer.</li>
     <li><strong>The engine can be wrong:</strong> each search can have an error. So the page can refuse a good {unit}, or
       accept a {unit} that is not good. A deeper search can later change the quality label of a {unit}.</li>
   </ul>

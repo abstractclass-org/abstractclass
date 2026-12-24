@@ -55,6 +55,8 @@ test("the section's numbers are the code's", () => {
   assert.ok(text.includes(`After ${FIRST_LOOK_SECONDS} seconds of search`));
   assert.ok(text.includes(`after ${SECOND_LOOK_SECONDS} seconds of search`));
   assert.match(text, /quality label Mistake or Blunder/);
+  // A search at the review's depth before the first look gives both answers at once (learn.ts, judgeTry)
+  assert.match(text, /On a fast computer, both answers take the same time\./);
 });
 
 test("the section has the game's own words, and only the hints that it has", () => {
@@ -62,7 +64,7 @@ test("the section has the game's own words, and only the hints that it has", () 
   assert.doesNotMatch(blueprints, /edge|map|"Next hint"/);
   assert.match(blueprints, /"Hint" puts a ring/);
   assert.match(tak, /"Learn from White's mistakes" and "Learn from Black's mistakes"/);
-  assert.doesNotMatch(tak, /\bturn\b|edge|with a pass|"Review by"/); // each turn is one move, and Tak has no pass
+  assert.doesNotMatch(tak, /\bturns?\b|edge|with a pass|"Review by"/); // each turn is one move, and Tak has no pass
   const noHints = textOf({ ...TAK, hints: { map: false, startOf: false } });
   assert.doesNotMatch(noHints, /hint/i);
   assert.match(noHints, /"Show the solution" plays the engine's best move/); // the card has this button with no hint too

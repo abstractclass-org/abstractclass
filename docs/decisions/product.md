@@ -15840,7 +15840,7 @@ abscls-8tl1.105, the parts of the image of a line that the sites still repeated.
 
 abscls-7e9.7. The page has the section "Learn from mistakes" on Hedge School
 ([design 35](../design/35-learning-from-mistakes.md)): what a mistake is, the hints, when the page accepts a turn, why a
-refusal takes longer, and that the engine can be wrong.
+refusal can take longer, and that the engine can be wrong.
 
 - **The section is shared** (`packages/review/src/howReviews/LearnMistakes.svelte`), and each site's page gives it the
   site's facts of its game (`src/lib/review/gameFacts.ts`). Its numbers come from the code of the verdict.
