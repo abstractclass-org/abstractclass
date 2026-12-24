@@ -133,8 +133,8 @@
   // page at 360, 800 and 1,400 pixels wide: on a phone, columns would leave the field half its width (design 33). In
   // the panel, each hand is a row that the panel's size sets (panel.ts). Under the field, each hand is a row as wide as
   // the area, and a third of that high at most.
-  let measuredWidth = $state(0), measuredHeight = $state(0);
-  const width = $derived(image?.width ?? measuredWidth), height = $derived(image?.height ?? measuredHeight);
+  // The area's size is the image's, from the first draw, or else the one that the page measures.
+  let width = $derived(image?.width ?? 0), height = $derived(image?.height ?? 0);
   const sides = $derived(handsForm === "box" && width > 1.25 * height);
   const handSize = $derived(sides ? clamp(width * 0.13, 72, 170)
     : handsForm === "under" ? Math.min(UNDER_HAND.max, width / UNDER_HAND.parts) : clamp(height * 0.17, 52, 120));
@@ -585,7 +585,7 @@
 
 <svelte:window onpointerdowncapture={() => (menuGuard = false)} oncontextmenu={guardMenu} />
 
-<div class="board {handsForm}" class:sides bind:clientWidth={measuredWidth} bind:clientHeight={measuredHeight}
+<div class="board {handsForm}" class:sides bind:clientWidth={width} bind:clientHeight={height}
      style:width={image && `${image.width}px`} style:height={image && `${image.height}px`}
      style:--hand="{handSize}px" style:--gap="{FIELD_GAP}px" style:--zoom-size="{ZOOM_BUTTONS.size}px"
      style:--zoom-gap="{ZOOM_BUTTONS.gap}px" style:--zoom-inset="{ZOOM_BUTTONS.inset}px"
