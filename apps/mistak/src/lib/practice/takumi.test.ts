@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { komiLine, komiRule, komiTaken, newPractice, nextStart, practiceHref } from "@abstractclass/practice/practice.ts";
+import { practiceEvents } from "@abstractclass/practice/practiceEvents.ts";
 import { parseRecord, takeRecord } from "../game/record.ts";
 import { emptyBoard } from "../game/tps.ts";
 import { ownResult } from "../review/tak.ts";
-import { botCommands, botName, NETWORKS, PRACTICE_EVENT, PRACTICE_RULES, practiceChoices, practiceRecord,
+import { botCommands, botName, NETWORKS, networkName, PRACTICE_EVENT, PRACTICE_RULES, practiceChoices, practiceRecord,
          resignedResult, startOfGame, type KeptPractice } from "./takumi.ts";
 
 const BOT = { network: NETWORKS[0].id, visits: 64, variety: "low" } as const;
@@ -99,4 +100,12 @@ test("a resignation is the bot's win in PTN, with its termination", () => {
 
 test("a game with komi 0 has no Komi tag", () => {
   assert.equal(parseRecord(practiceRecord(kept({ moves: ["a1"] }), [false], "*")).tags.Komi, undefined);
+});
+
+// The Practice page gives the events the site's networkName: the name of a network that the site ships (its id while the
+// lock gives it no name, as the test network), and else the id.
+test("a game's events name its network as the site does", () => {
+  const { practiceParams } = practiceEvents(networkName);
+  assert.equal(practiceParams(kept(), "cpu", 4).network, NETWORKS[0].name);
+  assert.equal(practiceParams(kept({ bot: { ...BOT, network: "gone" } }), "cpu", 4).network, "gone");
 });

@@ -38,7 +38,9 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   boardSize?(kept: K): string; // a game's board size in the events, in a game with several
   offers?(network: string): boolean; // whether the site still has a kept game's network. None: it has each one
   engine(): EngineSettings; // the engine settings, for the bot's form
-  create(kept: K, rules: EngineWorker, bot: PracticeBot): G;
+  // The site's game, which writes the game in progress to `store`: the site's `kept`, which the page gives, so that
+  // both use one store
+  create(kept: K, rules: EngineWorker, bot: PracticeBot, store: { keep(kept: K | null): void }): G;
   track(name: string, params?: EventParams): void;
   trackOnce(key: string, name: string, params?: EventParams): void;
   engineError(error: unknown, kind: "practice"): void; // the event engine_error and the error report
@@ -209,7 +211,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const bot = await startBot(this.site.game, this.manifest, kept.bot.network, this.site.engine(), kept.seed)
       .catch((e: unknown) => PracticeBot.failed(this.site.game, e));
     try {
-      const g = (this.game = this.site.create(kept, this.rules, bot));
+      const g = (this.game = this.site.create(kept, this.rules, bot, this.site.kept));
       g.onFail = e => this.site.engineError(e, "practice");
       g.onNotKept = this.tellNotKept;
       g.onKept = this.tellKept;

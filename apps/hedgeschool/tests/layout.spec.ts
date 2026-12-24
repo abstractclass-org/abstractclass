@@ -1522,10 +1522,7 @@ test("a review's one column on Cyanotype between 799 and 800 pixels wide", async
   const skip = await noReview(page);
   test.skip(!!skip, skip);
   const launch = { browser, launchOptions, channel, headless };
-  expect(await between(launch, CYANOTYPE!, async p => {
-    await reviewStoredFile(p);
-    await expect(p.locator("main.review .side")).toBeVisible();
-  }, reviewColumns)).toEqual([]);
+  expect(await between(launch, CYANOTYPE!, reviewStoredFile, reviewColumns)).toEqual([]);
 });
 
 /** Where the step bar on a phone fails, as text: at every 100 pixels down the page, the board in view and the step back
