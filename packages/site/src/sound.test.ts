@@ -141,19 +141,61 @@ for (const [name, answer] of [["download", dropped], ["decoding", broken]] as co
     assert.deepEqual(unhandled, []);
   });
 
-test("two moves while the clip downloads: one request, and both sounds play when it arrives", async () => {
+/** Holds an address's next answer until the returned function is called. */
+function hold(url: string, answer: Answer = async () => new Response(bytes(url))) {
   let arrive!: () => void;
   const arrived = new Promise<void>(done => { arrive = done; });
-  answers[MOVE] = [async () => { await arrived; return new Response(bytes(MOVE)); }];
+  answers[url] = [() => arrived.then(answer)];
+  return arrive;
+}
+
+test("moves while the clips download: one request, and one sound when they arrive, the last move's", async () => {
+  const arrive = [hold(MOVE), hold(REMOVAL)];
   const { playMove, preload } = await openPage();
   preload("button");
-  const moves = [playMove(VOLUME, "button"), playMove(VOLUME, "button")];
+  const moves = [false, true, false, true].map(removal => playMove(VOLUME, "button", removal));
   await settle();
   assert.deepEqual([requests, played], [[MOVE, REMOVAL], []]);
+  for (const clip of arrive) clip();
+  await Promise.all(moves);
+  assert.deepEqual(played, [REMOVAL]);
+  for (const removal of [false, false, true]) await playMove(VOLUME, "button", removal); // each its own from now on
+  assert.deepEqual(played, [REMOVAL, MOVE, MOVE, REMOVAL]);
+  assert.deepEqual(requests, [MOVE, REMOVAL]);
+});
+
+test("a later move whose clip fails: it is silent, and so is the earlier one that waited", async () => {
+  const arrive = hold(MOVE);
+  answers[REMOVAL] = [dropped];
+  const { playMove } = await openPage();
+  const moves = [playMove(VOLUME, "button"), playMove(VOLUME, "button", true)];
+  await settle(); // the later move's clip has failed
   arrive();
   await Promise.all(moves);
-  assert.deepEqual(played, [MOVE, MOVE]);
-  assert.equal(count(MOVE), 1);
+  await settle();
+  assert.deepEqual([played, unhandled], [[], []]);
+});
+
+test("a later move whose clip is there plays at once, and the earlier one that waits is dropped", async () => {
+  const arrive = hold(MOVE);
+  const { playMove } = await openPage();
+  const first = playMove(VOLUME, "button");
+  await settle();
+  await playMove(VOLUME, "button", true);
+  assert.deepEqual(played, [REMOVAL]);
+  arrive();
+  await first;
+  assert.deepEqual(played, [REMOVAL]);
+});
+
+test("a later move at a volume of 0 drops the sound that waits too", async () => {
+  const arrive = hold(MOVE);
+  const { playMove } = await openPage();
+  const first = playMove(VOLUME, "button");
+  await playMove(0, "button");
+  arrive();
+  await first;
+  assert.deepEqual(played, []);
 });
 
 test("a preload that fails: nothing stays unhandled, and the first move requests the clips again", async () => {

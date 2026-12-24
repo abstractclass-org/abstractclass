@@ -15874,3 +15874,16 @@ position and the same score. So a turn that got the engine's position with more 
 - **The labels:** on the whole test game, turn 26 goes from Excellent to Best, and so does its first move, move 50. No
   other label in the snapshots of Hedge School and Cyanotype moves. Mistak has no snapshot: its game gives no
   `asGoodTurn`, so its rule is as before.
+
+### Move sounds: a later move drops a sound that still waits for its file (2026-12-24)
+
+abscls-59v7j. After a slow load, the sounds of all the moves that waited for the file started at the same moment, and
+two sounds at once sounded odd ([design 08](../design/08-sound.md)). Now `playMove` (`packages/site/src/sound.ts`) numbers
+its calls, and a sound whose call is no longer the newest when its file is ready does not play. At most one sound plays
+late, the newest move's.
+
+- **The rule has no time limit,** so there is no number to choose. A later move whose own file fails, or whose volume is
+  0, drops the waiting sound too: both are then silent.
+- **Lichess has no such rule** (`ui/site/src/sound.ts`): it plays a sound when its load ends, and limits the move sounds
+  to one per 100 ms at the call.
+- **Tests:** `sound.test.ts` holds the load, and checks which sounds start when it ends. No test hears a sound.
