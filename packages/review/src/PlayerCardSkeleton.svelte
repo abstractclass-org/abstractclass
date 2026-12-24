@@ -22,7 +22,7 @@
   <span class={playerName(p)}>
     <Swatch player={p} />
     {#if name}<span class="font-semibold truncate">{name}</span>
-    {:else}<span class="font-semibold {BONE}"><span class="invisible">A player</span></span>{/if}
+    {:else}<span class="font-semibold truncate {BONE}"><span class="invisible">A player</span></span>{/if}
     {#if tag}<span class="text-xs text-muted">{tag}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
