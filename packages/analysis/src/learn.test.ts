@@ -296,6 +296,15 @@ test("a game's own rule: different keys are two turns, though the moves are the 
   assert.equal(judge("e d", { game: keyed({}), win: 0.78, visits: DEPTH }), "accepted 0.020");
 });
 
+test("a game's own rule: a turn as good as the engine's best is accepted at once, and one as good as the game's is searched", () => {
+  const good = (...pairs: string[]): Game<Words> =>
+    ({ ...keyed({}), asGoodTurn: (moves, other) => pairs.includes(`${moves.join(" ")} / ${other.join(" ")}`) });
+  assert.equal(judge("y x", { game: good("y x / x y") }), "best");
+  assert.equal(judge("y x", { game: good("x y / y x") }), null); // the engine's is the better one
+  assert.equal(judge("e d", { game: good("e d / d e") }), null);
+  assert.equal(judge("e d", { game: good("e d / d e"), win: 0.78, visits: DEPTH }), "accepted 0.020");
+});
+
 test("a game's own rule: a key not known is not the same turn, on one side and on both", () => {
   assert.equal(judge("e d", { game: keyed({ "e d": null, "d e": "G" }) }), null);
   assert.equal(judge("e d", { game: keyed({ "e d": "G", "d e": null }) }), null);

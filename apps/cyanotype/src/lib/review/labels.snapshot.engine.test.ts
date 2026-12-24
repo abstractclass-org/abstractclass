@@ -14,9 +14,9 @@
 // - cyanotype-review.json: the game that Cyanotype's browser tests review (testRecord), the review's test game to the
 //   end of turn 20. Its first note is a Mistake at turn 12. It reaches Best, Excellent, Good, Inaccuracy and Mistake.
 // - cyanotype-whole-review.json: the whole test game. It reaches a Blunder by move and by turn (move 60, turn 31), 3
-//   turns that play the engine's best turn in the other order (turns 25, 26 and 33: only turn 25 has its score, and
-//   so is the same turn), and twins (two moves that give one position, design 33, item 9) at the positions after 85
-//   and 93 moves (before turns 44 and 48).
+//   turns that play the engine's best turn in the other order (turn 25 at its score, turn 26 at 4 points more and turn
+//   33 at 4 points fewer, so turns 25 and 26 are Best and turn 33 is not), and twins (two moves that give one position,
+//   design 33, item 9) at the positions after 85 and 93 moves (before turns 44 and 48).
 // - cyanotype-seed12-review.json: the game of seed 12 (fixtures/stampduty-seed12.txt) to the end of turn 23. It
 //   reaches a Great by move (move 39, turn 20, Red's placement 2@-27,-17).
 // - cyanotype-seed12-whole-review.json, cyanotype-seed13-review.json and cyanotype-seed14-review.json: the whole games
@@ -157,7 +157,7 @@ const counts = (R: Review<Blueprints>, unit: Unit) =>
     Record<Label, number>;
 
 /** What a stored review reaches of the rules that Hedge School's label snapshot reports too: the turns that play the
- *  engine's best turn in the other order, by the moves' names (the game's turnKey says which of them are the same turn),
+ *  engine's best turn in the other order, by the moves' names (the game's turnKey and asGoodTurn say which are Best),
  *  and the twins (a candidate's `twinOf`: two moves that give one position, design 33, item 9). A stored review that
  *  stops reaching one shows in the snapshot's diff. */
 function reaches(R: Review<Blueprints>) {

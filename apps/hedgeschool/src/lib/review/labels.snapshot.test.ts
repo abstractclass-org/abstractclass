@@ -105,7 +105,7 @@ function reaches({ plain: R, inBook }: Labelled) {
   const twins = (i: number) => R.data.analysis[i]?.candidates.filter(c => c.twinOf) ?? [];
   const twoEdge = R.turns.filter(t => t.label !== null && t.edges.length === 2);
   return {
-    // The turns that play the engine's best turn in the other order (model.ts, sameTurn)
+    // The turns that play the engine's best turn in the other order (model.ts, reachesTurn)
     swapped: twoEdge.filter(({ edges: [a, b], best }) => best?.length === 2
       && sameEdge(a.edge!, best[1]) && sameEdge(b.edge!, best[0])).length,
     twinPositions: R.data.analysis.flatMap((_, i) => (twins(i).length ? [i] : [])),

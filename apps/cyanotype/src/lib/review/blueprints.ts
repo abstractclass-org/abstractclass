@@ -35,6 +35,10 @@ export interface Position extends SitePosition {
   /** The pairs of placements from here that the engine's rules gave one position and one score in either order, each
    *  order as its key (placedInOrder): settleOrder adds them, and turnKey reads them. None: no pair is known. */
   eitherOrder?: readonly string[];
+  /** The pairs of placements from here that the rules gave the position of their other order at another score, and at
+   *  least its margin for the mover, each as its key in its order (placedInOrder): settleOrder adds them, and asGoodTurn
+   *  reads them. */
+  asGoodOrder?: readonly string[];
 }
 
 /** What a move of the game's tree or of a line did, as describe_game gives it from the position after it: the hexes
@@ -188,23 +192,43 @@ export function turnKey(moves: Move[], before: Pick<Position, "player" | "bluepr
 /** Placements in their order, as a key: the cells that each one fills. */
 const placedInOrder = (placed: [string, Kind][][]) => placed.map(cellsKey).join(" then ");
 
-/** The other order of a turn of two placements, where turnKey does not know whether it is the same turn: the analysis
- *  asks the engine's rules for the position after it (@abstractclass/analysis/orders.ts). Null: the key says it. */
+/** The cells that each move of a turn of placements fills from `before`: none for an edit, or for a placement that the
+ *  hand cannot make. */
+const placedBy = (moves: Move[], before: Pick<Position, "player" | "blueprints">) =>
+  moves.map(m => (m.kind === "place" ? footprintOf(before.blueprints[before.player][m.blueprint - 1], [m.q, m.r]) : [])
+    .map((c): [string, Kind] => [hexKey(c.hex), c.kind]));
+
+/** Whether the two placements `moves` are the turn `other` in the other order, and the rules gave them its position at
+ *  another score, with at least its margin for the mover (`asGoodOrder`, settleOrder). Two turns with one key (turnKey)
+ *  need no such answer. */
+export function asGoodTurn(moves: Move[], other: Move[], before: Position): boolean {
+  const placed = placedBy(moves, before);
+  return !!before.asGoodOrder?.includes(placedInOrder(placed))
+    && placedInOrder(placedBy(other, before)) === placedInOrder(placed.toReversed());
+}
+
+/** The other order of a turn of two placements, where neither turnKey nor asGoodTurn knows how it compares: the analysis
+ *  asks the engine's rules for the position after it (@abstractclass/analysis/orders.ts). Null: nothing to ask. */
 export function otherOrder(moves: Move[], before: Position): Move[] | null {
   const other = moves.toReversed();
   return moves.length === 2 && moves.every(m => m.kind === "place") && turnKey(moves, before) !== turnKey(other, before)
-    ? other : null;
+    && !asGoodTurn(moves, other, before) && !asGoodTurn(other, moves, before) ? other : null;
 }
 
-/** `before`, where turnKey takes the placements `moves` in either order as one turn when the rules' positions after the
- *  two orders have the same board, hands and scores. Else `before` as it is: the orders stay two turns. */
+/** `before`, with what the rules' positions after the two orders of the placements `moves` say. With the same board,
+ *  hands and scores, turnKey takes the orders as one turn. With the same board and hands at two scores, they stay two
+ *  turns, and asGoodTurn takes the one with the better margin for the mover as good as the other (both, at one margin).
+ *  Else `before` as it is. */
 export function settleOrder(before: Position, moves: Move[], after: Position, other: Position): Position {
   const boardOf = (p: Position) => Object.entries(p.cells).map(([key, [player, kind]]) => `${key} ${player} ${kind}`).sort().join();
-  const whole = (p: Position) => [boardOf(p), ...p.blueprints.flat().map(b => cellsKey(Object.entries(b))), ...p.scores].join(" | ");
-  if (whole(after) !== whole(other)) return before;
-  const placed = moves.flatMap(m => (m.kind === "place"
-    ? [footprintOf(before.blueprints[before.player][m.blueprint - 1], [m.q, m.r]).map((c): [string, Kind] => [hexKey(c.hex), c.kind])] : []));
-  return { ...before, eitherOrder: [...(before.eitherOrder ?? []), placedInOrder(placed), placedInOrder(placed.toReversed())] };
+  const place = (p: Position) => [boardOf(p), ...p.blueprints.flat().map(b => cellsKey(Object.entries(b)))].join(" | ");
+  if (place(after) !== place(other)) return before;
+  const placed = placedBy(moves, before), played = placedInOrder(placed), reversed = placedInOrder(placed.toReversed());
+  if (String(after.scores) === String(other.scores))
+    return { ...before, eitherOrder: [...(before.eitherOrder ?? []), played, reversed] };
+  const margin = ({ scores }: Position) => scores[before.player] - scores[1 - before.player];
+  const gain = margin(after) - margin(other); // the mover's, as played
+  return { ...before, asGoodOrder: [...(before.asGoodOrder ?? []), ...(gain >= 0 ? [played] : []), ...(gain <= 0 ? [reversed] : [])] };
 }
 
 /** Blueprints' game. A move's name is its one spelling (notation.ts), so two moves have one name exactly when
@@ -226,6 +250,7 @@ export const blueprints: Game<Blueprints> = {
   scoreScale: 12,
   afterKey,
   turnKey,
+  asGoodTurn,
   otherOrder,
   settleOrder,
   enginePosition,

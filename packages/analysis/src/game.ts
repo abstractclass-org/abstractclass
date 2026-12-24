@@ -10,9 +10,9 @@
 //
 // A turn is a run of one player's moves, of one move or two. The engine's best turn is its first choice and the next
 // move of that choice's line (model.ts, judgeTurn). The same two moves in either order are the same turn, as Enclosure's
-// rules make it. A game where the order within a turn matters gives its own rule, `turnKey`: the review's labels and
-// the mode "learning from mistakes" (learn.ts) read it (model.ts, isSameTurn). A game of longer turns needs those rules
-// changed first.
+// rules make it. A game where the order within a turn matters gives its own rules, `turnKey` and `asGoodTurn`: the
+// review's labels and the mode "learning from mistakes" (learn.ts) read them (model.ts, isSameTurn and isAsGoodTurn). A
+// game of longer turns needs those rules changed first.
 import type { EngineView } from "@abstractclass/engine/protocol.ts";
 import type { GameResult } from "./result.ts";
 
@@ -118,13 +118,18 @@ export interface Game<G extends GameTypes> extends Moves<G["move"]> {
    *  position `before` can then be a turn's middle. None: the same moves in either order are the same turn (Enclosure's
    *  edges). */
   turnKey?(moves: G["move"][], before: G["position"]): string | null;
+  /** Whether the turn `moves` from `before` gives the position of the turn `other`, at another score that is no worse for
+   *  the mover. It is not the same turn, but it is as good. The labels and a try ask it against the engine's best turn
+   *  (model.ts, isAsGoodTurn). False where that is not known. None: no turn is known to be (Enclosure's, where the order
+   *  changes no score). */
+  asGoodTurn?(moves: G["move"][], other: G["move"][], before: G["position"]): boolean;
   /** The moves of a whole turn from `before` in the other order, where turnKey cannot say whether that order is the same
    *  turn and the engine's rules can. Null: nothing to ask. The analysis asks the rules (orders.ts) for each turn of the
    *  game before its labels show, and for a variation's turn and a try before theirs, and gives the answer to
    *  `settleOrder`. A game gives both or neither. */
   otherOrder?(moves: G["move"][], before: G["position"]): G["move"][] | null;
-  /** `before`, with what the rules said of a turn's two orders, for turnKey to read: the turn `moves` leads to `after`,
-   *  and its other order to `other`. */
+  /** `before`, with what the rules said of a turn's two orders, for turnKey and asGoodTurn to read: the turn `moves`
+   *  leads to `after`, and its other order to `other`. */
   settleOrder?(before: G["position"], moves: G["move"][], after: G["position"], other: G["position"]): G["position"];
   /** The engine's position (a query's `position`) for a set-up start in the notation: the board's start, a record's
    *  `Position` tag. The board keeps the notation's text, and the stored results' keys name it (cache.ts, keyMoves).

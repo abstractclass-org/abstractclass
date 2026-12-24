@@ -248,8 +248,12 @@ function samePosition<M>(game: Moves<M>, a: Analysis<M> | undefined, x: M, y: M)
   return game.equal(searched(x), searched(y));
 }
 
-/** A game's moves with its rule for the same turn, where it has one (game.ts, `turnKey`). */
-export type Turns<M, P> = Moves<M> & { turnKey?(moves: M[], before: P): string | null };
+/** A game's moves with its rules for the same turn and for one as good, where it has them (game.ts, `turnKey` and
+ *  `asGoodTurn`). */
+export type Turns<M, P> = Moves<M> & {
+  turnKey?(moves: M[], before: P): string | null;
+  asGoodTurn?(moves: M[], other: M[], before: P): boolean;
+};
 
 /** Whether two turns from the position `before` are the same turn by the game's rule: the same moves in their order, or
  *  one key (`turnKey`, where null is not known and so not the same). In a game with no such rule, the same two moves in
@@ -262,15 +266,22 @@ export function isSameTurn<M, P>(game: Pick<Turns<M, P>, "equal" | "turnKey">, a
   return key !== null && key === game.turnKey(b, before);
 }
 
-/** Whether the turn played is `turn`, the engine's: the same turn by the game's rule (isSameTurn), or in the engine's
+/** Whether the turn `moves` is as good as `best`, the engine's best turn, by the rules alone: the same turn (isSameTurn),
+ *  or its position with at least its points for the mover (the game's `asGoodTurn`). Against the game's own turn, the
+ *  question is isSameTurn: its position with more points is a better turn. */
+export const isAsGoodTurn = <M, P>(game: Pick<Turns<M, P>, "equal" | "turnKey" | "asGoodTurn">, moves: M[], best: M[],
+                                   before: P): boolean =>
+  isSameTurn(game, moves, best, before) || !!game.asGoodTurn?.(moves, best, before);
+
+/** Whether the turn played reaches `turn`, the engine's: as good by the game's rules (isAsGoodTurn), or in the engine's
  *  order, where each edge can be another that gives the same position (samePosition): from `start`, the analysis before
  *  the turn, and from `middle`, after its first edge. A symmetric twin of the first edge does not count: the engine's
  *  second edge after it is another edge. */
-function sameTurn<M, P>(game: Turns<M, P>, played: (M | null)[], turn: M[], before: P, start?: Analysis<M>,
-                        middle?: Analysis<M>): boolean {
+function reachesTurn<M, P>(game: Turns<M, P>, played: (M | null)[], turn: M[], before: P, start?: Analysis<M>,
+                           middle?: Analysis<M>): boolean {
   if (played.length !== turn.length || played.some(e => e == null)) return false;
   const moves = played as M[];
-  return moves.every((m, k) => samePosition(game, k ? middle : start, m, turn[k])) || isSameTurn(game, moves, turn, before);
+  return moves.every((m, k) => samePosition(game, k ? middle : start, m, turn[k])) || isAsGoodTurn(game, moves, turn, before);
 }
 
 // The analyses with their twins by position (withTwins), for each analysis and the moves given with it.
@@ -282,7 +293,7 @@ const twinned = new WeakMap<object, Map<string, unknown>>();
  *  under another name is listed after it as its twin. Such a move has the candidate's values and the rest of its line,
  *  but no prior: the network gave the prior to the candidate. So the shared code takes them as one move, as it takes
  *  the symmetric twins (sameMove, rankOf, distinctCandidates). These twins have `samePosition`, which a turn's edges in
- *  the engine's order need (sameTurn). `a` itself where the game has no `afterKey`, or where no two moves give one
+ *  the engine's order need (reachesTurn). `a` itself where the game has no `afterKey`, or where no two moves give one
  *  position. The same object again for the same analysis and moves. */
 export function withTwins<M, P>(game: { afterKey?(move: M, before: P): string; moveName(move: M | null): string },
                                 a: Analysis<M>, before: P, moves: (M | null)[] = []): Analysis<M> {
@@ -465,13 +476,13 @@ export function review<G extends GameTypes>(game: Game<G>, data: ReviewData<G>, 
     Object.assign(t, hardness(turnComplexity(t.edges.map(e => e.complexity))));
     const p = t.player, first = data.analysis[t.start]?.candidates[0], played = t.edges.map(e => e.edge);
     t.best = bestTurn(first, t.edges.length > 1);
-    // By edge too, the engine's best turn in the other order is Best where it is the same turn (sameTurn), so its first
+    // By edge too, the engine's best turn in the other order is Best where it is as good (reachesTurn), so its first
     // edge, the second of the engine's line, is not judged by the search between them. Not an edge between two
     // positions with the book's values (Analysis `book`): the book's minimax values it, and its table gives it its own
     // label.
     const byBook = (e: MoveReview<G>) => !!data.analysis[e.index]?.book && !!data.analysis[e.index + 1]?.book;
-    if (t.edges.length > 1 && t.best && sameTurn(game, played, t.best, data.positions[t.start], data.analysis[t.start],
-                                                    data.analysis[t.start + 1]))
+    if (t.edges.length > 1 && t.best && reachesTurn(game, played, t.best, data.positions[t.start], data.analysis[t.start],
+                                                       data.analysis[t.start + 1]))
       for (const e of t.edges) if (e.label && e.label !== "great" && !byBook(e)) e.label = "best";
     if (!known(t.start, t.end)) continue;
     const j = judgeTurn(game, p, played, data.positions[t.start], data.analysis[t.start], played.length > 1 ? data.analysis[t.start + 1] : undefined,
@@ -515,11 +526,11 @@ export function judgeTurn<M, P>(game: Turns<M, P>, mover: Player, played: (M | n
   if (!deepEnough(start, minVisits) || !after || Number.isNaN(start.blueWin) || Number.isNaN(after.blueWin)) return null;
   const p = mover, first = start.candidates[0], top = middle?.candidates[0];
   const best = bestTurn(first, played.length > 1);
-  // Best: the turn reaches the engine's best turn: each edge the first choice of its own search, or the same turn as the
-  // first choice and the next edge of its line (sameTurn).
+  // Best: the turn reaches the engine's best turn: each edge the first choice of its own search, or a turn as good as the
+  // first choice and the next edge of its line (reachesTurn).
   const firstChoices = !!first && played[0] != null && sameMove(game, start, first.edge, played[0])
     && (played.length === 1 || (deepEnough(middle, minVisits) && !!top && played[1] != null && sameMove(game, middle, top.edge, played[1])));
-  const playedBest = firstChoices || (!!best && sameTurn(game, played, best, before, start, middle));
+  const playedBest = firstChoices || (!!best && reachesTurn(game, played, best, before, start, middle));
   // `after.blueWin` is the win chance that labels read (valuesAfter).
   const winBefore = moverWin(start.blueWin, p), winAfter = moverWin(after.blueWin, p);
   const s = scoreOf(start, kind), scoreBefore = s !== undefined ? moverScore(s, p) : undefined;

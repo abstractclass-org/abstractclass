@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { sameNodes } from "@abstractclass/analysis/tree.ts";
-import { afterKey, blueprints, handAfter, otherOrder, settleOrder, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
+import { afterKey, asGoodTurn, blueprints, handAfter, otherOrder, settleOrder, shortNote, turnKey, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 
@@ -146,11 +146,33 @@ test("the engine's rules are asked for two placements whose key keeps their orde
   assert.equal(turnKey(turn, settled), turnKey(swapped, settled));
   assert.equal(otherOrder(turn, settled), null); // known now, in either order
   assert.equal(otherOrder(swapped, settled), null);
-  // Another pair stays not known, and another score or another board leaves the two orders two turns
+  // Another pair stays not known, and another board leaves the two orders two turns
   const pair = ["1@8,-1", "2@30,20"].map(move);
   assert.notEqual(turnKey(pair, settled), turnKey(pair.toReversed(), settled));
-  assert.equal(settleOrder(stars, turn, end(cells, 7), end(cells, 8)), stars);
   assert.equal(settleOrder(stars, turn, end(cells, 7), end({ "8,-1": [0, "star"] }, 7)), stars);
+});
+
+test("of two orders that give one position at two scores, the one with the mover's better margin is as good as the other", () => {
+  const turn = ["1@8,-1", "2@20,20"].map(move), swapped = turn.toReversed();
+  // The mover, the scores after the turn and after its other order, and which of the two is as good as the other
+  const cases: [0 | 1, [number, number], [number, number], boolean, boolean][] = [
+    [0, [67, 5], [63, 5], true, false], [0, [63, 5], [67, 5], false, true],
+    [1, [5, 67], [5, 63], true, false], [1, [5, 63], [5, 67], false, true],
+    // Both scores change: more points for the mover, and still more for the opponent. Then one margin at two scores
+    [0, [67, 15], [63, 5], false, true], [1, [15, 67], [5, 63], false, true], [0, [67, 9], [63, 5], true, true],
+  ];
+  for (const [player, after, other, played, reversed] of cases) {
+    const before = { ...AT_83, player, stars: [3, 4] } as Position, said = `${player}: ${after} / ${other}`;
+    const end = (scores: [number, number]) => ({ ...before, player: 1 - player, cells: {}, scores }) as Position;
+    assert.deepEqual([asGoodTurn(turn, swapped, before), asGoodTurn(swapped, turn, before)], [false, false], said); // not asked yet
+    const known = settleOrder(before, turn, end(after), end(other));
+    assert.deepEqual([asGoodTurn(turn, swapped, known), asGoodTurn(swapped, turn, known)], [played, reversed], said);
+    assert.notEqual(turnKey(turn, known), turnKey(swapped, known), said); // still two turns
+    assert.deepEqual([otherOrder(turn, known), otherOrder(swapped, known)], [null, null], said); // nothing more to ask
+    // Only the turn's own other order: not another turn, and not a turn with an edit
+    assert.equal(asGoodTurn(turn, ["2@20,20", "1@9,-1"].map(move), known), false);
+    assert.equal(asGoodTurn([move("3:1,0>3:2,0"), turn[0]], swapped, known), false);
+  }
 });
 
 test("one move from a turn's middle has the key of each move that gives its position", () => {

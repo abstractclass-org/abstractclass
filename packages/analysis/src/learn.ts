@@ -7,7 +7,7 @@
 import { LABEL_VISITS } from "./cache.ts";
 import type { Game, GameTypes, Player, PositionInfo } from "./game.ts";
 import { BAD_LABELS, type Label } from "./labels.ts";
-import { isSameTurn, judgeTurn, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
+import { isAsGoodTurn, isSameTurn, judgeTurn, trustedLine, valuesAfter, type AfterValues, type Analysis, type Review,
          type Unit } from "./model.ts";
 
 /** The quality labels that make a turn a moment. The sites' pages "How a review works" give them. */
@@ -135,7 +135,7 @@ export function judgeTry<G extends GameTypes>(game: Game<G>, moment: Moment<G>, 
                                               looked = false): Verdict | "deeper" | null {
   const { player, moves, best, position, analysis } = moment;
   if (isSameTurn(game, tried.moves, moves, position)) return { kind: "game" };
-  if (isSameTurn(game, tried.moves, best, position)) return { kind: "best" };
+  if (isAsGoodTurn(game, tried.moves, best, position)) return { kind: "best" };
   const values = valuesAfter(tried.after, result, "lead", LABEL_VISITS);
   // `ends` is true so that the label is never Great, whose searches a try does not have
   const judged = judgeTurn(game, player, tried.moves, position, analysis, tried.middle, values ?? ANY_VALUES, true,

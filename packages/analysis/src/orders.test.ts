@@ -33,6 +33,19 @@ const swaps: Game<Words> = {
     ? { ...before, either: [...(before.either ?? []), moves.join(" "), moves.toReversed().join(" ")] } : before),
 };
 
+/** The same turns, where an order that gives the mover the better margin is as good as the other (asGoodTurn). */
+type Scored = Known & { good?: string[] };
+const scored: Game<Words> = {
+  ...swaps,
+  settleOrder: (before: Scored, moves, after, other): Scored => {
+    const margin = (p: PositionInfo) => p.scores[before.player] - p.scores[1 - before.player];
+    const good = [...(margin(after) >= margin(other) ? [moves.join(" ")] : []),
+                  ...(margin(other) >= margin(after) ? [moves.toReversed().join(" ")] : [])];
+    return { ...swaps.settleOrder!(before, moves, after, other), good: [...(before.good ?? []), ...good] } as Scored;
+  },
+  asGoodTurn: (moves, other, before: Scored) => moves.join(" ") === other.toReversed().join(" ") && !!before.good?.includes(moves.join(" ")),
+};
+
 /** Blue's a, Red's b c, Blue's d e. Red's turn loses 0.03 of win chance by the searches, and the engine's best turn
  *  there is `best`. */
 const GAME = ["a", "b", "c", "d", "e"], WINS = [0.5, 0.5, 0.5, 0.53, 0.53, 0.53];
@@ -72,6 +85,18 @@ test("the engine's turn in the other order is Best only where the rules give it 
   // Each whole turn asks once, after the game itself. Blue's first turn has one move and asks nothing
   assert.deepEqual(same.asked, ["a b c d e", "a c b", "a b c e d"]);
   assert.notEqual((await (await loaded({ lines: { "a c b": 5 } })).labels()).turn, "best");
+});
+
+test("the engine's position with more points than its order is Best, by turn and by edge, and with fewer it is not", async () => {
+  // Blue's points after the engine's order. Red played the other one, at 0 to 0
+  for (const [points, best] of [[5, true], [0, true], [-5, false]] as const) {
+    const { asked, labels } = await loaded({ game: scored, lines: { "a c b": points } }), { R, turn } = await labels();
+    assert.equal(turn === "best", best, `${points}: ${turn}`);
+    assert.equal(R.turnOf[1].edges.every(e => e.label === "best"), best, `${points}: ${R.turnOf[1].edges.map(e => e.label)}`);
+    assert.deepEqual(asked, ["a b c d e", "a c b", "a b c e d"]); // the questions of the same turn, and no other
+  }
+  const refused = await loaded({ game: scored, lines: { "a c b": new EngineError({ id: "g", error: "illegal move" }) } });
+  assert.notEqual((await refused.labels()).turn, "best");
 });
 
 test("an order that the rules refuse, or fail at, stays not known, and the game loads", async () => {
@@ -155,6 +180,21 @@ test("a try in the other order of the engine's turn, or of the game's, has its v
     await g.playTry(["a", m], tell);
     await g.playTry(["a", m, n], tell);
     assert.deepEqual(verdicts, [{ kind }], line);
+  }
+});
+
+test("a try with more points than the engine's order is Best with no search, and one with more than the game's is searched", async () => {
+  // Red's tries: the other order of the engine's turn x y, then of the game's turn b c. Blue's points after each order
+  for (const [line, lines, kinds] of [["y x", { "a x y": 5 }, ["best"]], ["y x", { "a y x": 5 }, []],
+                                      ["c b", { "a b c": 5 }, []], ["c b", {}, ["game"]]] as [string, Lines, string[]][]) {
+    const { g, labels } = await loaded({ game: scored, best: "x y", lines }), { R } = await labels();
+    const [moment] = momentsOf({ ...R, turns: R.turns.map(t => ({ ...t, label: "mistake" as const })) }, "turn", 1);
+    g.openMoment({ ...moment });
+    const verdicts: string[] = [], [m, n] = line.split(" ");
+    const tell = (e: { type: string; verdict?: unknown }) => { if (e.type === "judged") verdicts.push((e.verdict as { kind: string }).kind); };
+    await g.playTry(["a", m], tell);
+    await g.playTry(["a", m, n], tell);
+    assert.deepEqual(verdicts, kinds, `${line} ${JSON.stringify(lines)}`);
   }
 });
 

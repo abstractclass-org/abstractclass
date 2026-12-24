@@ -15856,3 +15856,21 @@ refusal can take longer, and that the engine can be wrong.
 - **The section says "mistake", not "moment",** because the card and its buttons do.
 - **Tests:** `LearnMistakes.test.ts` has both states of the switch, and `tests/how-reviews-work.spec.ts` the page of
   each site. The layout sweep now has Hedge School's page too.
+
+### Blueprints: the engine's position with more points is Best (2026-12-24)
+
+abscls-h64c5, after abscls-8tl1.26. That change took a turn in the other order as the engine's turn only at the same
+position and the same score. So a turn that got the engine's position with more points lost Best too.
+
+- **The case:** turn 26 of the whole test game, Red. As played, 2@9,-5 then 2@10,2 gives 67 points. The engine's order
+  gives 63, with the same board and the same hands.
+- **The rule:** two orders with one board and the same hands differ only in the score. The order with at least the
+  engine's margin for the mover is Best. The order with less is another turn, and its search judges it: turn 33, with 84
+  points against 88, stays Good.
+- **A second question, not a wider "same turn".** "The same turn" has no direction, and "as good as" has one. The labels
+  and a try against the engine's best turn ask the second question (`isAsGoodTurn`). A try against the game's own turn
+  keeps the first: the game's position with more points is a better turn, and the mode searches it.
+- **No new question to the rules:** `settleOrder` had both scores, and dropped them where they differ.
+- **The labels:** on the whole test game, turn 26 goes from Excellent to Best, and so does its first move, move 50. No
+  other label in the snapshots of Hedge School and Cyanotype moves. Mistak has no snapshot: its game gives no
+  `asGoodTurn`, so its rule is as before.

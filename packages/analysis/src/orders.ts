@@ -1,7 +1,8 @@
-// The other order of a turn's two moves, where only the engine's rules can say whether it is the same turn (design 29,
-// item 9). A game that needs them names the other order (game.ts, otherOrder), the rules describe the position after it,
-// and the game keeps the answer in the position before the turn (settleOrder), where its turnKey reads it. So the
-// review and the verdict on a try stay plain functions of the positions. A game with neither asks nothing.
+// The other order of a turn's two moves, where only the engine's rules can say whether it is the same turn, or which of
+// the two orders is as good as the other (design 29, item 9). A game that needs them names the other order (game.ts,
+// otherOrder), the rules describe the position after it, and the game keeps the answer in the position before the turn
+// (settleOrder), where its turnKey and its asGoodTurn read it. So the review and the verdict on a try stay plain
+// functions of the positions. A game with neither otherOrder nor settleOrder asks nothing.
 import { Stopped, WorkerFailed } from "@abstractclass/engine/channel.ts";
 import type { Game, GameTypes, Player } from "./game.ts";
 

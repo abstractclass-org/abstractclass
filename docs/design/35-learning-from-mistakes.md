@@ -138,7 +138,8 @@ turn is the decision that was wrong. With "Review by" set to Edge, a try is one 
 - **Two turns are the same turn** when they give the same position and the same score. In Enclosure, the same two edges
   in the other order are the same turn. Blueprints needs a rule of its own (item 7). There the page asks the engine's
   rules for the other order of a try before its verdict. Where they do not say that the position and the score are the
-  same, only the same moves in the same order are the same turn. Any other try is searched.
+  same, only the same moves in the same order are the same turn. A try that gives the position of the engine's best turn
+  with more points for the player is accepted as the best turn, with no search. Any other try is searched.
 - **A turn whose first edge was good** starts at the turn's start too (question 3).
 
 ### 3. The steps, and their text
@@ -517,12 +518,15 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
   captures, times the mover's own stars on the board before the move. So two placements can score another number in the
   other order, or be illegal in it. The better turn can be the game's own two moves in the other order, and the mode
   must not refuse that turn at once.
-  - Two turns are the same turn when they give the same position and the same score. Any other order is searched.
+  - Two turns are the same turn when they give the same position and the same score.
+  - A try that gives the position of the engine's best turn with more points is as good or better, so the mode accepts
+    it at once. A try that gives the position of the game's turn with more points is not the game's turn: it is
+    searched. Any other order is searched too.
   - Two different moves can also give one position (design 33, "Decision", item 9), and they are then the same move.
     The shared code has this rule now: `nodesOf` for the tree, and the twins for the engine's turn.
   - The review's labels and this mode have one rule for the other order: Cyanotype's `turnKey`
     ([design 33](33-cyanotype.md), "Decision", item 9). It asks the engine's rules where the order can change the
-    score. A turn with another score is searched.
+    score. The labels take the engine's position with more points as Best too (`asGoodTurn`).
 - **The hints.** Cyanotype has no area map ([design 33](33-cyanotype.md), "No area map yet"), so both hints come from
   the engine's best turn:
   1. The kind of its first move, and its blueprint, in words: "The best turn starts with an edit that takes a cell from
