@@ -1,7 +1,8 @@
 // The length of a kept game in the Review tab, on the three sites: "1 edge" or "1 move" for a game of one move, else
 // the plural, in the game's row and in "Continue your last review" (packages/review's ReviewTab.svelte, with each
 // site's words in its src/lib/review/gameFacts.ts). The games go straight into the site's store, so no engine runs.
-// Cyanotype's case skips when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none.
+// Also the tab's box for a game: its description for a screen reader is the hint beside its button.
+// Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none.
 import { expect, test } from "./page-log.ts";
 import { KEPT_ID, keptRows, openKeptGames } from "./kept-game.ts";
 import { CYANOTYPE, testRecord } from "./cyanotype-review.ts";
@@ -21,6 +22,15 @@ const SITES: { name: string; url: () => string; last: string; missing?: boolean;
 ];
 
 for (const { name, url, last, missing = false, lengths } of SITES) {
+  test(`${name}: the box for a game has the hint beside its button as its description`, async ({ page }) => {
+    test.skip(missing, `${name.toUpperCase()}_BASE_URL gives no ${name} preview`);
+    await page.goto(url());
+    const hint = page.locator("#game-hint");
+    await expect(hint).toContainText(/\w/);
+    const text = (await hint.textContent())!.replace(/\s+/g, " ").trim();
+    await expect(page.getByRole("textbox", { name: /game record$/ })).toHaveAccessibleDescription(text);
+  });
+
   for (const [length, record] of Object.entries(lengths)) {
     test(`${name}: a game of ${length} says so in its row and in "Continue your last review"`, async ({ page }) => {
       test.skip(missing, `${name.toUpperCase()}_BASE_URL gives no ${name} preview`);
