@@ -44,7 +44,7 @@ test("Custom at a preset's visits keeps its row, and a game from a review file s
   await loadReviewFile(page, FIXTURE);
   await page.waitForURL(/#game=/);
   const id = new URL(page.url()).hash.match(/game=([^&]+)/)![1];
-  // The file's load names the game in the address (src/lib/review/ReviewHome.svelte), then the Review tab reloads to
+  // The file's load names the game in the address (@abstractclass/review, ReviewTab.svelte), then the Review tab reloads to
   // review it (src/routes/review/+page.svelte, otherGame). Only the reloaded page has the review's controls, and
   // settings() waits for them: a goto here can meet the reload.
 

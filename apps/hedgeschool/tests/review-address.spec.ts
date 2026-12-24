@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
   await keepBefore(page, ENGINE_KEY, { on: false });
 });
 
-/** The Review tab, once the page has chosen it (ReviewHome.svelte, `data-ready`): its code listens to the address. */
+/** The Review tab, once the page has chosen it (ReviewTab.svelte, `data-ready`): its code listens to the address. */
 async function reviewTab(page: Page) {
   await page.goto("/review");
   await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached();

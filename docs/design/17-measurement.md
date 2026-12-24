@@ -455,7 +455,7 @@ Cyanotype's.
   `packages/site/src/internalTraffic.ts`, tested in `src/lib/internalTraffic.test.ts`. The site reads the address's
   parameter as it starts, in `src/hooks.client.ts`.
 - The events: `packages/import/src/importEvents.ts` (the imports and loads), with Hedge School's sources in
-  `src/lib/game/sources.ts`, `src/lib/review/ReviewHome.svelte` (the Review tab's imports and loads, deletes,
+  `src/lib/game/sources.ts`, `packages/review/src/ReviewTab.svelte` (the Review tab's imports and loads, deletes,
   `games_stored`), `src/lib/review/Arrival.svelte` (the tools' imports, the share links' and partners' loads),
   `src/routes/analysis/+page.svelte` (the board's imports and loads, `analysis_open`),
   `src/routes/openings/+page.svelte` (`openings_open`, `openings_positions`, Openings' features),

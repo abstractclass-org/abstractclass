@@ -622,11 +622,13 @@ edit in the same commit), so their changes still apply.
   over each site's review, in one order: a game that this tab alone holds (`TabOnlyLine.svelte`), changes that the
   browser does not keep (`UnreadLine.svelte`, which Openings shows too), and the network put back. It also gives the
   note over the page's foot of changes that a full store refused (`FullStoreNote.svelte`, on Openings too).
-  `src/GameList.svelte`:
-  the Review tab's list of the player's games, with each game's Export and Delete and the line on what the browser
-  keeps, with each site's rows (Hedge School's and Cyanotype's `src/lib/review/ReviewHome.svelte`), and the
-  question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's Export is the menu's light
-  form: a plain button until its first click. `src/pageMarks.ts`: the script in the
+  `src/ReviewTab.svelte`: the Review tab without a game (design 22), for each site: the import's form and its failures,
+  a review file loaded or dropped, "Continue your last review", the player's games, the footer that waits for them,
+  and the events. Each site's `src/lib/review/ReviewHome.svelte` gives it the rest: its words and its box, how a text
+  becomes a kept game, its store, its files, its exports and its analytics.
+  `src/GameList.svelte`: the tab's list of the player's games, with each game's Export and Delete and the line on what
+  the browser keeps, and the question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's
+  Export is the menu's light form: a plain button until its first click. `src/pageMarks.ts`: the script in the
   review page's head that marks the page before the first paint (design 22, "Its first paint"), with each site's key of
   the last review and Hedge School's older addresses (each site's `src/lib/review/pageMarks.ts`), and the variants
   `review-game` and `review-last` that read its marks (`src/review.css`). `src/ImportDialog.svelte`: the Analysis

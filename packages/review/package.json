@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@abstractclass/analysis": "*",
 		"@abstractclass/engine": "*",
+		"@abstractclass/import": "*",
 		"@abstractclass/site": "*",
 		"@abstractclass/storage": "*"
 	},

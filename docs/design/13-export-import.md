@@ -235,7 +235,7 @@ searching it again, and to share it as text that others can read.
   on `packages/analysis/src/annotate.ts`, and `annotatedFromStore`, on `packages/analysis/src/storedReview.ts`),
   `packages/analysis/src/analysis.svelte.ts` (`fromStore`: a review from the stored results only).
 - `src/routes/review/+page.svelte` (`exportAs`), `packages/review/src/ReviewView.svelte` (the menu's place),
-  `src/lib/review/ReviewHome.svelte` (the menu beside each game, Load a review file, the drop).
+  `packages/review/src/ReviewTab.svelte` (the menu beside each game, Load a review file, the drop).
 - The share link: `packages/analysis/src/share.ts` (the format, with each site's moves as a parameter),
   `src/lib/game/share.ts` (Enclosure's moves), `shareLink` and `importShare` in `src/lib/game/reviewFile.ts` (the
   sites' shared keep of a shared review is `keepShare` in `packages/analysis/src/games.ts`),

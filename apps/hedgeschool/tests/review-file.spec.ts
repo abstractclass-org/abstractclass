@@ -1,4 +1,4 @@
-// The Review tab's "Load a review file" (ReviewHome.svelte), with the layout test's game
+// The Review tab's "Load a review file" (ReviewTab.svelte), with the layout test's game
 // (tests/fixtures/hedgefund-review.json) and the engine's search off, so that nothing searches:
 // - a review file chosen before the page's code runs: the prerendered Review tab shows "Load a review file" before
 //   Svelte attaches its handler. When the tab opens, it reads the input's file. The test holds every script of the page

@@ -416,9 +416,9 @@
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
 {:else if failure}
-  <p class="{MESSAGE} text-error">{failure}</p>
+  <p class="{MESSAGE} text-error" role="alert">{failure}</p>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error">{unreadLine(game, "game")}</p>
+  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "game")}</p>
 {:else if R}
   <LinesOver {tabOnly} {game} back={lines.back} class="{MESSAGE} mb-0" />
   <ReviewView view={enclosureView} {R} progress={bar.progress} {deeperPositions} {again} snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }} {siteLink}

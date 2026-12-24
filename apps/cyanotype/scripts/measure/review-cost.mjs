@@ -423,7 +423,7 @@ const cases = {
     const p = await open({ on: false }, {}, Array.from({ length: count }, (_, i) => stored(`cost${i}`, tags(i))), []);
     await slow(p.cdp, rate);
     let wall = 0;
-    // It shows once the list does (ReviewHome.svelte).
+    // It shows once the list does (ReviewTab.svelte).
     const listed = () => p.page.locator("footer").waitFor({ timeout: 120_000 });
     const nav = name => p.page.getByRole("navigation").getByRole("link", { name, exact: true }).first();
     if (args.includes("--reopen")) {

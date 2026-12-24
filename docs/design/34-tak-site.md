@@ -1226,9 +1226,10 @@ This document is the plan. The engine's plan is in the engine repository's `game
   - `src/lib/board/lines.ts` and `ReviewBoard.svelte` draw the engine's line on Tak's board. The drawing is the
     site's own: PTN Ninja and PlayTak were read for their method only. An arrow's path, the notes' and the line's,
     comes from `packages/review/src/arrow.ts`.
-  - `src/routes/review` and the Review tab (`ReviewHome.svelte`) review a game, with the review file
-    (`reviewFile.ts`), a shared review (`share.ts`) and the stored games (`store.ts`). A record with the result `*`
-    is reviewed to its last move. The rules' check sends the komi in flats, as the engine takes it.
+  - `src/routes/review` and the Review tab (`ReviewHome.svelte`, on `packages/review/src/ReviewTab.svelte`) review a
+    game, with the review file (`reviewFile.ts`), a shared review (`share.ts`) and the stored games (`store.ts`). A
+    record with the result `*` is reviewed to its last move. The rules' check sends the komi in flats, as the engine
+    takes it.
   - `src/routes/analysis` is the Analysis board, from a record, a shared link or an analysis file
     (`src/lib/game/board.ts` and `analysisFile.ts`). Each board keeps its start in TPS, so its size names its moves
     and its results' keys. A link or a file with no start, or of a size that the network does not learn, is refused.

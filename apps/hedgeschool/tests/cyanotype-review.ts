@@ -99,7 +99,7 @@ export async function reviewTestGame(page: Page, display: object = {},
 }
 
 /** Reviews the test game in `page` from a review file (`file`, the stored review by default), which the Review tab's
- *  "Load a review file" loads (ReviewHome.svelte), with the engine off and the display settings `display`, and waits
+ *  "Load a review file" loads (ReviewTab.svelte), with the engine off and the display settings `display`, and waits
  *  for the review's end. The page keeps the game with its mark, its network and its depth (game/reviewFile.ts), and
  *  puts the file's results in the browser's store. Then it names the game in its address, and reviews it from the
  *  store. */

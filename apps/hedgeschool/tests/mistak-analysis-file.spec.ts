@@ -1,6 +1,6 @@
 // Mistak's analysis files and their network (its design 34, "The review"; Hedge School's design 21, item 11), as
 // analysis-file-network.spec.ts checks them on Hedge School and Cyanotype, on Mistak's preview (MISTAK_BASE_URL). The
-// Review tab sends an analysis file to the Analysis board (ReviewHome.svelte), and asks first, as the board does, when
+// Review tab sends an analysis file to the Analysis board (ReviewTab.svelte), and asks first, as the board does, when
 // the file's network is not the site's (ChooseNetwork). Mistak ships one network, as Cyanotype does: so no file holds two
 // of its networks, and the cases are a file of its network and a file of a network that it does not have. The files hold
 // the stored review's test game (mistak-review.ts) and its results:

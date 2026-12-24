@@ -2008,8 +2008,9 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   (`enginePosition`). `apps/hedgeschool/tests/cyanotype-editor.spec.ts`: the browser tests of the editor, the Import,
   and a set-up start through a link and a file, and `layout.spec.ts` the editor's layout.
 - The player's games ("The player's games"): `src/routes/review/+page.svelte` (the review's address, the lock and a
-  game's own settings), `src/lib/review/ReviewHome.svelte` (the Review tab), `src/lib/game/store.ts` (the game's id and
-  the store's calls), `src/lib/game/import.ts` (a record's way into the list, and a shared review's) and
+  game's own settings), `src/lib/review/ReviewHome.svelte` (Cyanotype's words, box and calls for the Review tab that
+  every site shares, `packages/review/src/ReviewTab.svelte`), `src/lib/game/store.ts` (the game's id and the store's
+  calls), `src/lib/game/import.ts` (a record's way into the list, and a shared review's) and
   `src/lib/review/recordCheck.ts` (`checkRecordMarks`), with their tests (`store.test.ts`, `import.test.ts`).
   The removal of earlier results (item 12): `src/lib/game/earlierResults.ts` (Cyanotype's engine and its reader of
   games, on `packages/analysis/src/earlierResults.ts`), which `src/routes/+layout.svelte` starts

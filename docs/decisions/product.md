@@ -15974,3 +15974,20 @@ the section of "How a review works". The site has no area map, so its first hint
   capture scores the stars on the board. The page takes both at once. With the two orders of turn 40 turned round (made
   up), the player's order has fewer points, and the page searches it. No mistake of the two stored games has only its
   second move right: unit tests cover that hint.
+
+### The Review tab without a game is one shared part (2026-12-24)
+
+abscls-8tl1.100. Each site had its own copy of the tab, about 250 lines, and the copies differed in few places.
+
+- **What:** `packages/review/src/ReviewTab.svelte` holds the tab: the import's form and its failures, a review file
+  loaded or dropped, the last review, the list, the footer that waits for it, and the events. Each site's
+  `ReviewHome.svelte` gives its words, its box, how a text becomes a kept game, its store, its files, its exports and
+  its analytics. The tab holds no switch for one site.
+- **The box is the site's own snippet.** Mistak's box takes a link too, and it has a hint and a red border that the
+  others lack. The snippet reads and changes the tab's text and problem.
+- **What stays in the pages:** the line "Reading the game with the engine's rules…" with the tab under it, and the
+  message for a game that the browser does not keep. They are one to three lines, with each site's width and words.
+- **The two messages of Hedge School's review page that say why a game does not open** now have `role="alert"`, as on
+  the other sites, so that a screen reader says them.
+- **`@abstractclass/review` now depends on `@abstractclass/import`,** for the review of a game that the tab's memory
+  holds (`openHeld`) and the types of the import's events. The import's package does not depend on the review's.

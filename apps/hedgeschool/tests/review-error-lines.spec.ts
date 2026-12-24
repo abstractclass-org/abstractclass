@@ -35,7 +35,7 @@ for (const site of SITES) {
     const what = border ? "the form's error line and the field's border have" : "the form's error line has";
     test(`the Review tab: ${what} the error's colour, in both themes`, async ({ page }) => {
       await page.goto(at("/review"));
-      // The page has chosen the tab (ReviewHome.svelte, `data-ready`): Svelte has then attached the form's handler
+      // The page has chosen the tab (ReviewTab.svelte, `data-ready`): Svelte has then attached the form's handler
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
       const field = page.locator("form textarea");
       await field.fill("not a game");

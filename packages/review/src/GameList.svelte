@@ -13,8 +13,8 @@
 <script lang="ts">
   // The player's games in the Review tab (Hedge School's designs 11 and 22), kept in this browser
   // (@abstractclass/analysis/games.ts): each game with its link, its Export and its Delete, and a line on what the
-  // browser answered to the request to keep them (@abstractclass/storage/persist.ts). Each site's Review tab gives its
-  // games' rows. A Delete asks first (ConfirmDialog). A confirmed delete calls `ondelete`, which deletes the game and
+  // browser answered to the request to keep them (@abstractclass/storage/persist.ts). The Review tab gives the
+  // rows (ReviewTab.svelte). A Delete asks first (ConfirmDialog). A confirmed delete calls `ondelete`, which deletes the game and
   // takes its row out at once: the dialog takes a double click's second click, so no other row moves under it.
   // `ondecide` takes each answer, for a site's analytics: a "no" is a delete that the question stopped, and an
   // "undecided", the second click of a double click, is no decision.

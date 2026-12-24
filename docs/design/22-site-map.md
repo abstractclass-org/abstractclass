@@ -246,15 +246,15 @@ ask where it goes (design 21): with that choice, "import" again names what the p
 ## Where it is
 
 - `src/routes/review/+page.svelte` and `src/lib/review/Arrival.svelte` (the review's ways in),
-  `src/lib/review/ReviewHome.svelte` (the Review tab), `packages/review/src/pageMarks.ts` (the script in the review
-  page's head, which Cyanotype shares, with Hedge School's key and older addresses in `src/lib/review/pageMarks.ts`,
-  and the variants `review-game` and `review-last` in `packages/review/src/review.css`),
-  `src/routes/analysis/+page.svelte` (the board's), `src/routes/import/+page.svelte` (the games from outside),
-  `src/routes/tools/+page.svelte`, `src/routes/+layout.svelte` (the header, the analytics' start),
-  `packages/import/src/importHash.ts` (the parameters, `reviewArrives`), `packages/site/src/addressHash.ts`
-  (`holdsGame`), `src/lib/game/board.ts` and
-  `src/lib/game/share.ts` (`packed`),
-  `src/routes/developers/+page.svelte`.
+  `packages/review/src/ReviewTab.svelte` (the Review tab without a game, which every site shares) and
+  `src/lib/review/ReviewHome.svelte` (Hedge School's words, box and calls for it), `packages/review/src/pageMarks.ts`
+  (the script in the review page's head, which every site shares, with Hedge School's key and older addresses in
+  `src/lib/review/pageMarks.ts`, and the variants `review-game` and `review-last` in
+  `packages/review/src/review.css`), `src/routes/analysis/+page.svelte` (the board's),
+  `src/routes/import/+page.svelte` (the games from outside), `src/routes/tools/+page.svelte`,
+  `src/routes/+layout.svelte` (the header, the analytics' start), `packages/import/src/importHash.ts` (the parameters,
+  `reviewArrives`), `packages/site/src/addressHash.ts` (`holdsGame`), `src/lib/game/board.ts` and
+  `src/lib/game/share.ts` (`packed`), `src/routes/developers/+page.svelte`.
 - `packages/site/src/loadNotice.ts` (the notice when a page's code does not load), each site's `src/hooks.server.ts`
   and the marks in its `src/app.html`, `tests/load-notice.spec.ts`.
 - `packages/site/src/ErrorPage.svelte` and `pageError.ts` (the error page), each site's `src/routes/+error.svelte`

@@ -15,7 +15,7 @@ import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
 
-/** The Review tab has started: each site's says so (ReviewHome.svelte, data-ready). */
+/** The Review tab has started: each site's says so (ReviewTab.svelte, data-ready). */
 const tabReady = (page: Page) => expect(page.locator("[data-ready]")).toHaveCount(1, { timeout: 60_000 });
 
 /** Each site's preview, and whether its home page has a replay: Hedge School's and Cyanotype's do (the default, in the

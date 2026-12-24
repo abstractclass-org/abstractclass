@@ -380,11 +380,11 @@ playtak's pages").
 - The switch, the name and the version: `src/lib/edition.ts`, `vite.config.ts` (the commit). Both sites read the
   switch in `packages/site/src/edition.ts`, and show the name and its "Early Access" link with
   `packages/site/src/SiteName.svelte`.
-  The last game reviewed: `src/lib/game/store.ts`, read by `src/lib/review/ReviewHome.svelte`. The hidden pages:
-  `src/routes/{puzzles,learn,lab/engine}/+page.ts`. Search engines: design 23.
+  The last game reviewed: `src/lib/game/store.ts`, read by `packages/review/src/ReviewTab.svelte`. The hidden
+  pages: `src/routes/{puzzles,learn,lab/engine}/+page.ts`. Search engines: design 23.
 - The import of Constellation's export: `src/lib/game/constellation.ts`, with its tests.
 - Deleting a game: `deleteGame` in `src/lib/game/store.ts` (the shared store's, `packages/analysis/src/games.ts`),
-  the rows in `packages/review/src/GameList.svelte`, which `src/lib/review/ReviewHome.svelte` gives its games, the
+  the rows in `packages/review/src/GameList.svelte`, which `ReviewTab.svelte` beside it gives the games, the
   question in `packages/site/src/ConfirmDialog.svelte`.
 - One tab for each game's review: `packages/analysis/src/reviewLock.ts`, used in `src/routes/review/+page.svelte`.
   The check for a deleted game: `keepBranches` in `packages/analysis/src/analysis.svelte.ts`.

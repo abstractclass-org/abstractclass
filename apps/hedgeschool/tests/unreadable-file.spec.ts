@@ -42,7 +42,7 @@ for (const site of SITES) {
     test("the Review tab: a file that the browser cannot read shows the notice, and the tab leaves its loading state",
          async ({ page }) => {
       await page.goto(at("/review"));
-      // The page has chosen the tab (ReviewHome.svelte, `data-ready`): its code then reads a chosen file
+      // The page has chosen the tab (ReviewTab.svelte, `data-ready`): its code then reads a chosen file
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
       await chooseUnreadable(page);
       await expect(page.getByRole("alert")).toHaveText(`${site.name} could not load this file: ${WHY}`, { timeout: 60_000 });

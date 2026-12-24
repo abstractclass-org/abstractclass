@@ -169,7 +169,7 @@ export async function keepEngineAt(page: Page, settings: object) {
   await keepBefore(page, ENGINE_KEY, settings);
 }
 
-/** Opens the Review tab and waits until the page has chosen it (ReviewHome.svelte, `data-ready`): its code then
+/** Opens the Review tab and waits until the page has chosen it (ReviewTab.svelte, `data-ready`): its code then
  *  reads a chosen file and listens to the address. */
 export async function reviewTab(page: Page) {
   await page.goto(atMistak("/review"));
