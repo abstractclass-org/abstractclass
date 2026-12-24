@@ -161,6 +161,16 @@ test("a link that the rules take: its line shows at once, and nothing on the car
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+// The rules check a record from its own `Position` tag, so the game starts there too, and not from the `position`
+// beside it. Before, the card offered the record's moves from that position, which nothing had checked.
+test("a record whose own tag is the standard start, beside a set-up position: the game has the record's start", async ({ page }) => {
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await page.goto(practiceLink({ position: UNREACHED, record: '[Position "-"]\n\n1. D10-G10 *' }));
+  await expect(page.getByRole("button", { name: "Play as Blue" })).toBeEnabled({ timeout: 120_000 });
+  await expect(page.getByText(/^The game starts/)).toHaveText("The game starts after the record's 1 edge.");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 // The page checks a start brought, not a game kept in this browser: the game checks its own start with the rules
 // before the bot gets it (game/check.ts, answeredStartProblem). The status line gives the bot's refusal in the site's
 // words. The bot gets no command, so it plays no move.

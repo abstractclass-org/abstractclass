@@ -87,7 +87,8 @@
     try {
       const record = parseRecord(withStart(text, position)), problem = variantProblem(record, "practice");
       if (problem) throw new Error(problem);
-      return { what: "record", brought: { start: setUpStart(record.tags.Position) ?? position, moves: record.moves },
+      // The record's own tag, also when it is the standard start beside another `position`: the start that the rules check
+      return { what: "record", brought: { start: setUpStart(record.tags.Position) ?? null, moves: record.moves },
         problem: rules => recordProblem(rules, record) };
     } catch (e) {
       page.refuse("record", errorText(e));
