@@ -14,9 +14,9 @@ import { STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { OPENINGS_ID } from "../src/lib/game/store.ts";
 import { keepBefore } from "./keep-before.ts";
-import { keepBoard, storedBoard } from "./keep-board.ts";
+import { storedBoard } from "./keep-board.ts";
 import { expectFaultReview, faultWrites } from "./not-kept.ts";
-import { openReviewFile, openWithVariation } from "./review-file.ts";
+import { REVIEW_SITES, gameShown, keepOpenings, openReviewFile, openWithVariation } from "./review-file.ts";
 import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
 const text = (read: string, again = "Load the page again") => `The browser did not read ${read}, so it does not keep your `
@@ -76,15 +76,12 @@ async function expectLine(page: Page, id: string, kept: string[], plays: [Play, 
   await expect(line).toHaveCount(0);
 }
 
-/** Each site's review, with a kept variation (review-file.ts). */
-const REVIEWS = [["Hedge School", "hedgeschool"], ["Cyanotype", "cyanotype"], ["Mistak", "mistak"]] as const;
-
-for (const [site, key] of REVIEWS) {
+for (const [site, key] of REVIEW_SITES) {
   test(`${site}: a review whose kept variations the browser does not read says so at the first move that it does not keep`, async ({ page, context }) => {
     test.setTimeout(240_000);
     const skip = await openWithVariation[key](page, context);
     test.skip(!!skip, skip);
-    const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
+    const id = gameShown(page);
     const kept = (await storedBoard(page, id))!.nodes.map(n => n[0]);
     expect(kept.length).toBeGreaterThan(0);
     await expect(page.locator("[data-unread-line]")).toHaveCount(0); // the browser gave them
@@ -96,12 +93,9 @@ for (const [site, key] of REVIEWS) {
 
 test("Hedge School's openings page: the player's first move that is not kept brings the line, and the book's lines do not", async ({ page }) => {
   test.setTimeout(240_000);
-  await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-  await page.goto("/about");
-  test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
   const kept: KeptBoard = { version: 2, main: [], nodes: [["D10-F13", 0], ["D10-F13 N11-Q10", 0]] };
-  await keepBoard(page, kept, undefined, OPENINGS_ID);
+  const skip = await keepOpenings(page, kept);
+  test.skip(!!skip, skip);
   await failReads(page);
   await page.goto("/openings");
   // The page has put the book's main line on the board, which it could not keep
@@ -111,11 +105,8 @@ test("Hedge School's openings page: the player's first move that is not kept bri
 
 test("Hedge School's openings page: a line that a link brings and the browser does not keep asks for the link again", async ({ page }) => {
   test.setTimeout(240_000);
-  await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-  await page.goto("/about");
-  test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
-  await keepBoard(page, { version: 2, main: [], nodes: [["D10-F13", 0]] }, undefined, OPENINGS_ID);
+  const skip = await keepOpenings(page, { version: 2, main: [], nodes: [["D10-F13", 0]] });
+  test.skip(!!skip, skip);
   await failReads(page);
   await page.goto("/openings#record=D10-F8");
   const said = page.locator("[data-unread-line] p");

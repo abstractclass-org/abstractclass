@@ -163,7 +163,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        line would not be true yet, and nothing is lost. It goes when a later change reads them and the browser keeps
        every change. When a full store refuses that write, the note of the full store takes the line's place, because
        that is then the reason.
-     - It does not show for a game that another tab deleted, because the browser then keeps no earlier variations.
+     - A game that another tab deleted has no such line from the player's next change on, because the browser then keeps
+       no earlier variations.
      - Its room is there from the opening, wherever the browser did not give the variations (`openedUnread`), with the
        text invisible. So nothing moves when the line comes or goes. The cost is an empty space over the review in that
        rare case.
@@ -181,7 +182,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        along, and the note goes. The store does not try again without a change, so the note asks for one more move.
      - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing
        may move. It does not close itself, because the player loses the change with the tab. The player can close it.
-       It then comes back only for a refusal after a write that the browser kept.
+       It then comes back only for a refusal after a write that the browser kept, or when the game opens again in the
+       tab, whose memory still holds the change.
      - A game that this tab alone holds has no such note, because the line on that game says it. When the browser keeps
        the game and refused a change of the game too, the line over the review gives the help, and the note leaves it
        out.

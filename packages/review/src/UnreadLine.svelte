@@ -8,12 +8,14 @@
 	// the review works. `again`: what the player opens again to see the earlier ones. It is the link where a link brought
 	// a line to Openings that the browser did not keep, since a new load of the page would lose that line. Text that a
 	// player follows: strict Simplified Technical English.
+	import type { Again } from '@abstractclass/site/engineLines.ts';
+
 	let {
 		shows,
 		lines = false,
 		again = 'page',
 		class: cls = ''
-	}: { shows: boolean; lines?: boolean; again?: 'page' | 'link'; class?: string } = $props();
+	}: { shows: boolean; lines?: boolean; again?: Again; class?: string } = $props();
 	const read = $derived(lines ? 'your lines on Openings' : 'your variations of this game');
 </script>
 

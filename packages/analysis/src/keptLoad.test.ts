@@ -14,7 +14,7 @@ import type { EnginePool } from "@abstractclass/engine/pool.ts";
 import { WorkerChannel } from "@abstractclass/engine/channel.ts";
 import { EngineError, Stopped } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { BOARD_ID, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
+import { BOARD_ID, addBranches, keptNode, type KeptBoard, type KeptBranches, type KeptNode } from "./kept.ts";
 import { wordFields, wordRules, words, type Words } from "./testing/game.ts";
 import type { AnalysisOptions } from "./analysis.svelte.ts";
 import { STORES, dbDelete, dbGet, dbPut, tabOnly } from "@abstractclass/storage/db.ts";
@@ -484,6 +484,27 @@ test("a full store that refuses a new variation of a kept game: the page's note,
   assert.deepEqual([game.storeFull, inStore()], [false, [...marks(LINES), "a m", "a o"].sort()]);
 });
 
+test("a refused change of a game that opens again in the tab: the note is there from the opening, until a write takes it along", async () => {
+  const game = await openRead();
+  db.full(true);
+  await game.addLine(["a", "n"]);
+  const again = await openReview(); // the tab's memory gives the move
+  assert.deepEqual([again.storeFull, "a n" in again.branches], [true, true]);
+  db.full(false);
+  await again.addLine(["a", "m"]);
+  assert.deepEqual([again.storeFull, inStore()], [false, [...marks(LINES), "a m", "a n"].sort()]);
+  assert.equal((await openReview()).storeFull, false);
+});
+
+test("a refused change that an import of the game takes along: no note when the game opens again", async () => {
+  const game = await openRead();
+  db.full(true);
+  await game.addLine(["a", "n"]);
+  db.full(false);
+  await addBranches("g", { version: 2, nodes: [["a m", 0]] });
+  assert.deepEqual([(await openReview()).storeFull, inStore()], [false, [...marks(LINES), "a m", "a n"].sort()]);
+});
+
 test("a write that fails for another reason than space: no word of a full store", async () => {
   const game = await openRead(), left = db.fail(1, "readwrite", STORES.branches);
   await game.addLine(["a", "n"]);
@@ -543,6 +564,22 @@ test("a full store on Openings: the page's own lines bring no note, and the play
   db.full(false);
   await game.playLine(["h"], false); // the page's change writes the player's too
   assert.equal(game.storeFull, false);
+});
+
+test("a full store on Openings, and the page again in the tab: a note for the player's move, and none for the page's own lines", async () => {
+  await dbPut(STORES.branches, BOARD_ID, BOARD);
+  const open = async () => {
+    const game = new GameAnalysis(words, rulesPool(), [], BOARD_ID);
+    await game.start();
+    return game;
+  };
+  const game = await open();
+  db.full(true);
+  await game.playLine(["e", "f"], false);
+  assert.equal((await open()).storeFull, false);
+  await game.playLine(["g"]);
+  db.full(false);
+  assert.equal((await open()).storeFull, true);
 });
 
 test("a write that fails at a change does not count as a deleted game: the next change keeps both", async () => {

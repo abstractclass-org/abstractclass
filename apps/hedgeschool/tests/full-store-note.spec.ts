@@ -2,7 +2,8 @@
 // 7), on the review of a kept game on the three sites and on Hedge School's Openings: the browser gave the kept lines, the
 // store is full, and the player plays a new move. Before, the page said nothing, and the move was lost with the tab. The
 // note is over the page, so nothing moves as it comes or goes. It goes once the store keeps a change, which takes the
-// refused one along. The texts are written here again, so that a change of the words fails the tests.
+// refused one along, and it is there again when the game opens again in the tab before that. The texts are written here
+// again, so that a change of the words fails the tests.
 // @abstractclass/analysis's keptLoad.test.ts and takeFrom.test.ts check the state, and @abstractclass/review's
 // LinesOver.test.ts the other lines beside the note.
 // The full store is Chromium's (not-kept.ts, fillStorageAfterWrites). The engine is off: the rules worker plays the moves.
@@ -10,12 +11,10 @@
 // MISTAK_BASE_URL gives its preview. Run, with BASE_URL:
 // npm run test:layout -- --project=chromium tests/full-store-note.spec.ts
 import { expect, test, type Page } from "./page-log.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { OPENINGS_ID } from "../src/lib/game/store.ts";
-import { keepBefore } from "./keep-before.ts";
-import { keepBoard, storedBoard } from "./keep-board.ts";
+import { storedBoard } from "./keep-board.ts";
 import { fillStorageAfterWrites, freeStorage } from "./not-kept.ts";
-import { openWithVariation } from "./review-file.ts";
+import { REVIEW_SITES, gameShown, keepOpenings, openWithVariation } from "./review-file.ts";
 import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
 const text = (what: string) => `The browser did not keep your latest changes to ${what}, because its storage is full. To `
@@ -46,8 +45,6 @@ async function expectNote(page: Page, id: string, plays: [Play, Play], words: st
   await expect(page.getByRole("alert")).toHaveCount(0); // no error: the page works
   await expect(page.locator("[data-unread-line], [data-tab-only]")).toHaveCount(0);
   expect((await stored()).sort()).toEqual([...kept].sort());
-  await page.waitForTimeout(11_000); // longer than a toast that closes itself (Toast.svelte)
-  await expect(note).toBeVisible();
   const shown = await places(page);
   await note.evaluate(el => { el.style.display = "none"; });
   expect(await places(page), "the note moves nothing").toEqual(shown);
@@ -60,36 +57,41 @@ async function expectNote(page: Page, id: string, plays: [Play, Play], words: st
   await expect.poll(stored).toEqual(expect.arrayContaining([...kept, first, second]));
 }
 
-for (const [site, key] of [["Hedge School", "hedgeschool"], ["Cyanotype", "cyanotype"], ["Mistak", "mistak"]] as const) {
+for (const [site, key] of REVIEW_SITES) {
   test(`${site}: a full store that refuses a new variation of a kept game says so, until the browser keeps it`, async ({ page, context }) => {
     test.setTimeout(300_000);
     const skip = await openWithVariation[key](page, context);
     test.skip(!!skip, skip);
-    const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
-    await expectNote(page, id, PLAYS[key], text("the variations of this game"));
+    await expectNote(page, gameShown(page), PLAYS[key], text("the variations of this game"));
   });
 }
 
 test("Hedge School's openings page: a full store that refuses a new line says so, until the browser keeps it", async ({ page }) => {
   test.setTimeout(300_000);
-  await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-  await page.goto("/about");
-  test.skip(!(await page.locator('header a[href="/openings"]').count()), "a build without Openings");
-  await keepBoard(page, { version: 2, main: [], nodes: [["D10-F13", 0]] }, undefined, OPENINGS_ID);
+  const skip = await keepOpenings(page, { version: 2, main: [], nodes: [["D10-F13", 0]] });
+  test.skip(!!skip, skip);
   await page.goto("/openings");
   await expect.poll(async () => (await paths(page)).length, { timeout: 60_000 }).toBeGreaterThan(1);
   await expectNote(page, OPENINGS_ID, PLAYS.openings, text("your lines on Openings"));
 });
 
-test("Hedge School: the player closes the note, and it stays away while the store is still full", async ({ page, context }) => {
+test("Hedge School: the note stays until the player closes it, and is there again when the game opens again in the tab", async ({ page, context }) => {
   test.setTimeout(300_000);
   await openWithVariation.hedgeschool(page, context);
   await fillStorageAfterWrites(page);
   const note = noteOf(page);
-  await playFromStart(page, PLAYS.hedgeschool[0]);
+  const first = await playFromStart(page, PLAYS.hedgeschool[0]);
+  await expect(note).toBeVisible();
+  await page.waitForTimeout(11_000); // longer than a toast that closes itself (Toast.svelte)
   await note.getByRole("button", { name: "Close" }).click();
   await expect(note).toHaveCount(0);
-  await playFromStart(page, PLAYS.hedgeschool[1]);
-  await expect(note).toHaveCount(0);
+  const second = await playFromStart(page, PLAYS.hedgeschool[1]);
+  await expect(note).toHaveCount(0); // still the same full store
+
+  // The tab's memory holds both moves, so the way to another page and back loads no page (tab-remount.spec.ts)
+  await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.goBack();
+  await expect.poll(() => paths(page), { timeout: 60_000 }).toEqual(expect.arrayContaining([first, second]));
+  await expect(note.locator("p")).toHaveText(text("the variations of this game"));
 });

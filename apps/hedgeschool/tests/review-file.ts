@@ -1,11 +1,14 @@
 // The Review tab's "Load a review file", for the browser tests that open a game from its file, and a review file as an
 // earlier engine's review, which opens as a review snapshot. And a finished review with a kept variation on each site
-// (openWithVariation), for the cases of kept variations: unread-line.spec.ts, full-store-note.spec.ts and
-// kept-lines-failure.spec.ts.
+// (openWithVariation), and a kept line on Openings (keepOpenings), for the cases of kept variations: unread-line.spec.ts,
+// full-store-note.spec.ts and kept-lines-failure.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { MAP_PREFIX, analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { keepBefore } from "./keep-before.ts";
+import { keepBoard } from "./keep-board.ts";
+import { OPENINGS_ID } from "../src/lib/game/store.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
@@ -68,13 +71,30 @@ export const openWithVariation = {
     await reviewStoredFile(page, withVariation(STORED, move));
     return "";
   },
-  async mistak(page: Page, context: BrowserContext, _?: string) {
+  async mistak(page: Page, context: BrowserContext) {
     if (!MISTAK) return NO_MISTAK;
     await declineMistakGames(context);
     await openMistakReview(page);
     return "";
   },
 };
+
+/** The three sites, each with its key in openWithVariation and in PLAYS (start-moves.ts). */
+export const REVIEW_SITES = [["Hedge School", "hedgeschool"], ["Cyanotype", "cyanotype"], ["Mistak", "mistak"]] as const;
+
+/** The game that the review on screen shows, by its id in the store. */
+export const gameShown = (page: Page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
+
+/** Keeps `kept` as the player's board on Hedge School's Openings, with the engine off and the consent answered, and leaves
+ *  the page on About. Answers why the case cannot run, or "". */
+export async function keepOpenings(page: Page, kept: KeptBoard) {
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
+  await page.goto("/about");
+  if (!(await page.locator('header a[href="/openings"]').count())) return "a build without Openings";
+  await keepBoard(page, kept, undefined, OPENINGS_ID);
+  return "";
+}
 
 /** The search of an earlier engine: not the site's. A review snapshot of an earlier engine leaves it out. */
 const EARLIER_SEARCH = "earlier-search";
