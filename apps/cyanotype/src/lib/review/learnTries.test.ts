@@ -1,6 +1,7 @@
 // The made-up tries of learning from mistakes that the browser tests play on Cyanotype
-// (apps/hedgeschool/tests/cyanotype-learn-data.ts): each has the verdict that its spec expects, at the best turn that the
-// spec makes up. Hedge School's are in apps/hedgeschool/src/lib/review/learnTries.test.ts, whose header says why.
+// (apps/hedgeschool/tests/cyanotype-learn-data.ts): each has the verdict that its spec expects, at the best turn of the
+// review file that the spec opens: a made-up one or the engine's own. Hedge School's are in
+// apps/hedgeschool/src/lib/review/learnTries.test.ts, whose header says why.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,7 +34,8 @@ const CASES: LearnCase[] = [
   { spec: "cyanotype-learn.spec.ts (one height) and layout.spec.ts, FIRST_MOVE_RIGHT", start,
     file: learnFile("stored", { tries: TRIES, first: FIRST_MOVE_RIGHT }),
     tries: [["OFF_TRY", OFF_TRY, null], ["BAD_TRY", BAD_TRY, "refused"], ["GAME_TURN", GAME_TURN, "game"], ["GOOD_TRY", GOOD_TRY, "accepted"]] },
-  // This spec plays first moves only, which have no verdict: the case holds that the made-up best turn makes a mistake here
+  // This spec plays first moves only, which have no verdict: the case holds that the game's turn is still a mistake
+  // where the best turn is the made-up one
   { spec: "cyanotype-learn.spec.ts, RING_ON_1", start, file: learnFile("stored", { first: RING_ON_1 }), tries: [] },
   ...TWO_ORDERS.map(({ side, turn, best, first, points }): LearnCase => (
     { spec: `cyanotype-learn.spec.ts, TWO_ORDERS, ${side}'s turn ${turn} with ${points} points`, start: 2 * turn - 3,

@@ -1,7 +1,8 @@
 // The made-up tries of learning from mistakes that the browser tests play on Hedge School (tests/learn-data.ts): each has
-// the verdict that its spec expects, at the best turn that the spec makes up. So a change of the rule (judgeTry), or of the
-// data, fails here in seconds and not in a browser test (tests/learn-verdicts.ts says how). Cyanotype's are in
-// apps/cyanotype/src/lib/review/learnTries.test.ts. A spec that makes up a best turn or a try takes a case here.
+// the verdict that its spec expects, at the best turn of the review file that the spec opens: a made-up one or the
+// engine's own. So a change of the rule (judgeTry), or of the data, fails here in seconds and not in a browser test
+// (tests/learn-verdicts.ts says how). Cyanotype's are in apps/cyanotype/src/lib/review/learnTries.test.ts. A spec that
+// makes up a best turn or a try takes a case here.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
