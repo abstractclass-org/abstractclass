@@ -9,7 +9,7 @@ import { loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { BAD_TRY, BEST, EDIT_START, GAME_TURN, GOOD_TRY, OFF_TRY, TRIES, choiceAt, hand, handSpot, learnFile, playMoves } from "./cyanotype-learn-review.ts";
 import { field, hexSpot } from "./cyanotype-notes.ts";
-import { card, cardIs, openLearn } from "./learn-review.ts";
+import { button, card, cardIs, openLearn, status, text } from "./learn-review.ts";
 import { tableBox, toMove } from "./move-header.ts";
 import { lookLikeAVisitor } from "./posthog.ts";
 import { eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
@@ -30,10 +30,7 @@ async function open(page: Page, file: ReviewFileInput, { width = 1376, height = 
   await openLearn(page, side);
   await cardIs(page, "find");
 }
-const text = (page: Page) => card(page).getByRole("status");
-const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
 const buttons = async (page: Page) => (await card(page).getByRole("button").allInnerTexts()).filter(name => name !== "Close");
-const status = (page: Page) => page.locator(".step-dock p").first();
 /** The ring, and the game's turn as the board draws it faintly, on the field and in the hands. */
 const ring = (page: Page) => page.locator(".board circle.ring");
 const faint = (page: Page) => page.locator(".board .game-turn");

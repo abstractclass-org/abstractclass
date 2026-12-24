@@ -60,6 +60,11 @@ export function learnFile({ wins = {}, tries = [], branches = [], judged = false
 
 export const board = (page: Page) => page.locator("svg[aria-label='Enclosure board']");
 export const card = (page: Page) => page.locator("[data-learn]");
+/** The card's text, and one of its buttons by its whole name. */
+export const text = (page: Page) => card(page).getByRole("status");
+export const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
+/** The line that says where the review's board is, beside its step buttons. */
+export const status = (page: Page) => page.locator(".step-dock p").first();
 /** The state of the card (learn.ts, LearnStep), once it is `step`. */
 export const cardIs = (page: Page, step: string, timeout = 10_000) => expect(card(page)).toHaveAttribute("data-learn", step, { timeout });
 /** Opens the mode from the Report on a side's mistakes. */

@@ -5,8 +5,8 @@
 // (learn-review.ts), and the engine is off, so that nothing searches. The last cases run the real engine on the CPU.
 // Run: npx playwright test tests/learn.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
-import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, card, cardIs, learnFile, openLearn,
-         playEdges } from "./learn-review.ts";
+import { BAD_TRY, BLUNDER, FIXTURE, GAME_TURN, GOOD_TRY, MOVES, answerAt, bestTurn, board, button, card, cardIs, learnFile,
+         openLearn, playEdges, status, text } from "./learn-review.ts";
 import { armFault, failOnce, faultMaps, mapHeld } from "./engine-fault.ts";
 import { DISPLAY_KEY } from "../src/lib/keys.ts";
 import { toMove } from "./move-header.ts";
@@ -39,9 +39,6 @@ const values = (page: Page) => page.locator("main.review").evaluate(main => {
   const text = (main as HTMLElement).innerText;
   return [...(text.match(/[<>]?\d+\.\d%/g) ?? []).slice(0, 2), /Expected final margin[^\n]*/.exec(text)?.[0]];
 });
-const text = (page: Page) => card(page).getByRole("status");
-const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
-const status = (page: Page) => page.locator(".step-dock p").first();
 /** The area map's signs of a fall: the map of After vs before, as the board draws it. */
 const falls = (page: Page) => board(page).locator("rect[fill*='-fall']");
 const ring = (page: Page) => board(page).locator("circle.ring");
