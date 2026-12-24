@@ -80,20 +80,20 @@ function decoded(a: AudioContext, url: string): Promise<AudioBuffer> {
   return l.sound;
 }
 
-let calls = 0; // playMove's
+let latestCall = 0; // of playMove
 
 /** A move's sound at a volume from 0 to 1: the set's sound for a move, or for a move that removes the other player's
- *  edges or cells (`removal`). A later call drops a sound that still waits for its clip, so that the sounds of several
- *  moves do not start at once when a slow load ends. */
+ *  edges or cells (`removal`). A later call drops a sound that has not started, so that the sounds of several moves do
+ *  not start at once when a slow load ends. */
 export async function playMove(volume: number, set: MoveSound, removal = false) {
-  const call = ++calls;
+  const call = ++latestCall;
   const a = audio();
   if (!a || volume <= 0) return;
   for (const kind of KINDS) void decoded(a, MOVE_SOUNDS[set][kind].url); // the other sound too, ready for its move
   const clip = MOVE_SOUNDS[set][removal ? "removal" : "move"];
   try {
     const sound = await decoded(a, clip.url);
-    if (call !== calls) return;
+    if (call !== latestCall) return;
     const src = a.createBufferSource();
     src.buffer = sound;
     src.playbackRate.value = clip.rate;

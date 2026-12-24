@@ -71,9 +71,9 @@ How the sound was chosen (decisions/product.md, "Move sounds, and progress bars 
    edge, a candidate played by Space or a double-click, a line played from the list) and a move clicked in the move
    list. Other jumps are silent: back, the start and the end, the chart, the
    fork keys, the line beside. A click on the place already on screen is silent too: the sound plays only when the
-   board changes. So holding → plays one sound a step, and the animated engine line plays none. A sound that still
-   waits for its file is dropped once a later sound is due, so that after a slow load at most one sound plays late. A
-   later sound at volume 0 counts, and so does the clip that a change in the display settings plays.
+   board changes. So holding → plays one sound a step, and the animated engine line plays none. A later sound
+   drops a sound that has not started. So after a slow load, at most one sound plays late. A later sound at volume 0
+   counts, and so does the clip that a change in the display settings plays.
 6. **On by default,** as on Lichess, at the owner's volume (0.4), with a "Move sounds" switch and a volume slider in
    the display settings' Sound group. A change of volume plays a clip at the new level. Nothing plays before the
    visitor's first click or key.
@@ -147,4 +147,5 @@ How the sound was chosen (decisions/product.md, "Move sounds, and progress bars 
 
 - [decisions/product.md](../decisions/product.md), "Move sounds, and progress bars that show the work runs", "Move
   sounds: the crayon replaced by a pencil and a keyboard", "Move sounds: the pencil shortened, the phone keyboard
-  removed", "Move sounds: the button", "Move sounds: a sound for a cut", "Cyanotype's move sounds".
+  removed", "Move sounds: the button", "Move sounds: a sound for a cut", "Cyanotype's move sounds", "Move sounds: a
+  later move drops a sound that still waits for its file".

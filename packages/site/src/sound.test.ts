@@ -147,13 +147,13 @@ for (const [name, answer] of [["download", dropped], ["decoding", broken]] as co
   });
 
 test("moves while the clips download: one request, and one sound when they arrive, the last move's", async () => {
-  const arrive = [hold(MOVE), hold(REMOVAL)];
+  const arrivals = [hold(MOVE), hold(REMOVAL)];
   const { playMove, preload } = await openPage();
   preload("button");
   const moves = [false, true, false, true].map(removal => playMove(VOLUME, "button", removal));
   await settle();
   assert.deepEqual([requests, played], [[MOVE, REMOVAL], []]);
-  for (const clip of arrive) clip();
+  for (const arrive of arrivals) arrive();
   await Promise.all(moves);
   assert.deepEqual(played, [REMOVAL]);
   await playMove(VOLUME, "button"); // the next move has its sound

@@ -15885,8 +15885,9 @@ late, the newest call's.
 - **The rule has no time limit,** so there is no number to choose. A later move whose own file fails, or whose volume is
   0, drops the waiting sound too: both are then silent.
 - **The count is one for the page.** The clip that a change of the set or the volume plays in the display settings is a
-  call too: it drops a move's waiting sound, and a later move drops the clip while it waits. The newest call has the set
-  and the volume chosen last.
+  call too: it drops a move's waiting sound, and a later move drops the clip while it waits.
+- **Two calls in one turn of the event loop give one sound,** also when both files are there: the first call has not
+  started its sound yet. No page makes two calls in one turn.
 - **The "Move sounds" switch drops nothing.** While it is off the pages do not call `playMove`, so a sound that waits
   when it goes off still plays, as before this change.
 - **Lichess has no such rule** (`ui/site/src/sound.ts`): it plays a sound when its load ends, and limits the move sounds
