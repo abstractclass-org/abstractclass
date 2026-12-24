@@ -1244,14 +1244,14 @@ This document is the plan. The engine's plan is in the engine repository's `game
     an estimate: on 6x6 each player has 30 stones and a capstone, so a game has at most 62 placements and 60
     flattenings, and each one allows at most 50 plies after it (4,300 on 5x5 in the same way). The result cache
     (`packages/analysis/src/cache.ts`) keeps each move of a line once: a position is its parent's number and one move
-    (`positionNumbers.ts`). It makes a key's text only to read the store. Before, it kept a position's moves in each
-    of its 24 keys, and the review of a game of 3,212 plies did not open. In headless Chromium with the engine off, a
-    legal 6x6 game of 5,598 plies, the longest game made, lists all its moves in about 30 seconds. The heap has a peak
-    of about 0.7 GB, and 176 MB after a collection. The rest of the peak still grows with the square of the length: the
-    analysis's own keys and paths (`docs/decisions/architecture.md`). With the engine on (the CPU module and the
-    test network), the review of a game of 4,029 plies ran to its end in 51 minutes with 8 search workers. Then the
-    Export menu, the review file, the link, a reload and the Analysis board at the last position worked. The review
-    file had 160 MB.
+    (`positionNumbers.ts`). It makes a key's text only to read the store or to name a result found. Before, it kept a
+    position's moves in each of its 24 keys, and the review of a game of 3,212 plies did not open. In headless
+    Chromium with the engine off, a legal 6x6 game of 5,598 plies, the longest game made, lists all its moves in about
+    25 seconds. The heap has a peak of about 0.7 GB, and 176 MB after a collection. The rest of the peak still grows
+    with the square of the length: the analysis's own keys and paths (`docs/decisions/architecture.md`). With the
+    engine on (the CPU module and the test network), the review of a game of 4,029 plies ran to its end in 51 minutes
+    with 8 search workers. Then the Export menu, the review file, the link, a reload and the Analysis board at the
+    last position worked. The review file had 160 MB.
   - The archive check: "The archive check of playtak's games", above.
   - The browser tests (abscls-shfz.18.40) use the stored review of the test game
     (`apps/hedgeschool/tests/fixtures/mistak-review.json`, with `tests/mistak-review.ts`), with the engine off.

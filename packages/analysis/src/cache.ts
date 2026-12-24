@@ -10,7 +10,8 @@ import { PositionNumbers } from "./positionNumbers.ts";
 /** The results of one kind: a key's part before the moves (a shape, a search, a network and its visits, or their added
  *  maps), and every result put or read under it in this visit, by the positions' numbers. Undefined is a position read
  *  and not found, which is read again only after a put. A position's reads try 24 kinds (depthKinds), and a game can have
- *  6,000 moves, so nothing here holds a key: its text is made only to read the store (toRead). */
+ *  6,000 moves, so nothing here holds a key: its text is made only to read the store (toRead) or to answer a key found
+ *  (warmCache). */
 interface Kind { prefix: string; results: Map<number, unknown> }
 const kinds = new Map<string, Kind>();
 const positions = new PositionNumbers();
@@ -204,9 +205,9 @@ function toRead(asked: Kind[], moves: string[]): Read {
 /** Reads the positions' unread kinds into memory, in one transaction, and notes the ones not stored. A result put while
  *  the store was read stays. */
 async function readStored(reads: Read[]) {
-  const asked = reads.flatMap(({ position, unread, text }) => unread.map(kind => ({ key: kind.prefix + text, kind, position })));
-  (await dbGetMany(STORES.analysis, asked.map(a => a.key))).forEach((value, i) => {
-    const { kind, position } = asked[i];
+  const wanted = reads.flatMap(({ position, unread, text }) => unread.map(kind => ({ key: kind.prefix + text, kind, position })));
+  (await dbGetMany(STORES.analysis, wanted.map(w => w.key))).forEach((value, i) => {
+    const { kind, position } = wanted[i];
     kind.results.set(position, value ?? kind.results.get(position));
   });
 }
@@ -300,10 +301,10 @@ export async function warmCache(search: string, model: string, line: string[][],
     }
     await readStored(reads);
     for (const { moves, position, text } of reads) {
-      const kinds = held(asked, position);
-      if (!kinds.length) continue;
+      const stored = held(asked, position);
+      if (!stored.length) continue;
       const own = text ?? moves.join(" ");
-      found.push(...kinds.map(k => k.prefix + own));
+      found.push(...stored.map(k => k.prefix + own));
     }
   }
   return found;
