@@ -43,9 +43,10 @@ searching it again, and to share it as text that others can read.
      they open. All of them take one check, on the three sites (`readFailure`,
      `packages/analysis/src/analysis.svelte.ts`). The menu shows the site's line for an engine that failed
      ("The engine has an error. Load the page again.") or that did not start ("The engine did not start. Load the page
-     again."), with each site's name for its engine. The error report goes as for any failed export. The browser keeps
-     the game and all its variations. The review file and the link take the variations from the browser's store,
-     so they have all of them. Some cases leave no gap, and the record comes:
+     again."), with each site's name for its engine. For a link's board that the browser did not keep, the line ends
+     with "Open the link again.", as the panel's line does (design 07, item 11). The error report goes as for any
+     failed export. The browser keeps the game and all its variations. The review file and the link take the variations
+     from the browser's store, so they have all of them. Some cases leave no gap, and the record comes:
      - A variation that the rules refuse is not a failure. The record comes without it.
      - A search that fails takes no line away. The panel shows the engine's line, and the record has every variation.
      - A line that the player plays again on the screen is there again.

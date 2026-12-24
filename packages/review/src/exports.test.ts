@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { inSiteWords } from "@abstractclass/site/engineLines.ts";
+import { inSiteWords, type Again } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure, shareNote,
          wholeBranches, type BoardExport } from "./exports.ts";
@@ -78,11 +78,14 @@ test("an export that failed: the engine's line for its failure, the player's own
 test("an open page's record: the variations on the screen, or a line where the engine or the browser failed to give one", async () => {
   const branches = { "a x": 1 }, readFailure = new EngineFailed("error", new Error("RuntimeError: unreachable"));
   assert.equal(wholeBranches({ branches, readFailure: null }), branches);
-  const lineOf = (engine?: string) => deliverBoardExport("record_copy", { ...BOARD, annotated: () => String(wholeBranches({ branches, readFailure }, engine)) })
+  const lineOf = (engine?: string, again?: Again) => deliverBoardExport("record_copy", { ...BOARD,
+    annotated: () => String(wholeBranches({ branches, readFailure }, engine, again)) })
     .then(() => assert.fail("a record came"), exportFailure);
   copied.length = 0;
   assert.deepEqual(await lineOf(), { line: "The engine has an error. Load the page again.", report: true });
   assert.deepEqual(await lineOf("StampDuty"), { line: "StampDuty has an error. Load the page again.", report: true });
+  // A link's board that the browser did not keep
+  assert.deepEqual(await lineOf("StampDuty", "link"), { line: "StampDuty has an error. Open the link again.", report: true });
   const unread = { branches, readFailure: new Error("the browser did not give the kept variations") }; // no engine's failure
   assert.throws(() => wholeBranches(unread, "StampDuty"), e => {
     assert.deepEqual(exportFailure(e), { line: EXPORT_FAILED, report: true });

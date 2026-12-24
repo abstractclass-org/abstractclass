@@ -68,4 +68,7 @@ test("a network selected that did not load: the line above the analysis, or the 
     back: "Takumi did not load the network that you selected. It continues with the network that it used before." });
   assert.deepEqual(sessionLines({ error: "no network", wentBack: false }),
                    { failure: "The engine did not start. Load the page again.", back: "" });
+  // A link's board that the browser did not keep
+  assert.deepEqual(sessionLines({ error: "no network", wentBack: false }, "Takumi", "link"),
+                   { failure: "Takumi did not start. Open the link again.", back: "" });
 });

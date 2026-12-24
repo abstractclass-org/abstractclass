@@ -115,7 +115,7 @@
   // leaves the address until this browser keeps that board, the rules refuse it, or the player keeps their own.
   let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
-  const lines = $derived(sessionLines(session, ENGINE_NAME));
+  const lines = $derived(sessionLines(session, ENGINE_NAME, again));
   const failure = $derived(error || lines.failure);
 
   const data = $derived(game?.data(PLAYERS) ?? null);
@@ -394,7 +394,7 @@
       annotated: () => {
         const engine = networkName(session.network);
         return annotatedRecord({ R: r, unit: "turn", tags: boardTags(g.startPosition, g.komi), result: "*",
-                                 branches: wholeBranches(g, ENGINE_NAME),
+                                 branches: wholeBranches(g, ENGINE_NAME, again),
                                  note: boardRecordNote(SITE_NAME, engine, session.network), engine });
       },
     });

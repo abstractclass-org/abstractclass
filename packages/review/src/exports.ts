@@ -5,7 +5,7 @@
 import { DISCORD_LIMIT } from "@abstractclass/analysis/share.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { download } from "@abstractclass/site/download.ts";
-import { inSiteWords } from "@abstractclass/site/engineLines.ts";
+import { inSiteWords, type Again } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 
 /** What an export makes, by name (Hedge School's design 17): a share link, a review file or an analysis file, the
@@ -31,9 +31,10 @@ export function exportFailure(e: unknown): { line: string; report: boolean } {
  *  the screen. Where the engine failed to read a kept one, or the game, or the browser did not give the kept ones
  *  (GameAnalysis's readFailure), it throws that failure for the Export menu's line (exportFailure), an engine's in the
  *  site's words: a record without the variation would say nothing of it. `engine`: the site's name for its engine
- *  (engineLine). */
-export function wholeBranches<B>(game: { readonly readFailure: Error | null; readonly branches: B }, engine?: string): B {
-  if (game.readFailure) throw inSiteWords(game.readFailure, engine);
+ *  (engineLine). `again`: what the player opens again, the link for a link's board that the browser did not keep. */
+export function wholeBranches<B>(game: { readonly readFailure: Error | null; readonly branches: B }, engine?: string,
+                                 again: Again = "page"): B {
+  if (game.readFailure) throw inSiteWords(game.readFailure, engine, again);
   return game.branches;
 }
 

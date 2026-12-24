@@ -111,7 +111,7 @@
   // link too.
   let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
-  const lines = $derived(sessionLines(session));
+  const lines = $derived(sessionLines(session, undefined, again));
   const failure = $derived(error || lines.failure);
 
   const data = $derived(game?.data(PLAYERS) ?? null);

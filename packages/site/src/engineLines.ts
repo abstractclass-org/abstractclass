@@ -47,12 +47,13 @@ export function networkBackLine(engine: string = THE_ENGINE): string {
 
 /** A page's lines for its engine session's error (@abstractclass/analysis's EngineSession): `failure` in the place of
  *  the analysis when no network is left to continue with, else `back` above the analysis when it went back to the
- *  network that it used before. Each is empty when it does not apply. */
-export function sessionLines(session: { error: string; wentBack: boolean },
-                             engine?: string): { failure: string; back: string } {
+ *  network that it used before. Each is empty when it does not apply. `again`: what the player opens again
+ *  (engineLine). */
+export function sessionLines(session: { error: string; wentBack: boolean }, engine?: string,
+                             again: Again = "page"): { failure: string; back: string } {
   if (!session.error) return { failure: "", back: "" };
   return session.wentBack ? { failure: "", back: networkBackLine(engine) }
-    : { failure: engineLine("unstarted", engine), back: "" };
+    : { failure: engineLine("unstarted", engine, again), back: "" };
 }
 
 /** The line in the place of the review for a game that the engine did not read (GameAnalysis's error): the rules'

@@ -211,8 +211,9 @@ cut edges that are on the board, so a line drawn over the board can show edges t
     when the other failed), or until the store gives the position's result. Another move's failed search does not
     change the move's text, and another network clears every failure. While the analysis has a failure, the panel
     says "The engine has an error. Load the page again." For a link's board, or a line brought to Openings, that the
-    browser did not keep, it says "Open the link again." The error itself goes into the error report only. The rule
-    is the same by edge and by turn (design 06, item 8), in the review and on the Analysis board.
+    browser did not keep, it says "Open the link again." The line of an engine that did not start ends in the same two
+    ways. The error itself goes into the error report only. The rule is the same by edge and by turn (design 06,
+    item 8), in the review and on the Analysis board.
     The board's main-line moves that the player evaluated get the same tooltips, and no "…": the game's moves have
     none. A player that "Review for" leaves out shows no labels, so
     their moves show no wait either. When the label comes, the move shows it as for the game (Great, Inaccuracy,
