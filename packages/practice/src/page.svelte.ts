@@ -54,6 +54,11 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
   forward?(move: G["played"][number]): void; // a step forward, through `move`
 }
 
+/** The longest wait for the last game's save before the next game starts, in milliseconds (lastSaved). The page shows
+ *  nothing of the wait: a second is Nielsen's limit for a person's flow of thought, under which a wait needs no sign
+ *  (design 24, item 10). */
+const SAVE_WAIT_MS = 1000;
+
 /** Seconds, as the side column gives the bot's time: one decimal under 10. */
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
 
@@ -143,7 +148,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private manifest: Manifest | null = null;
   private rules: EngineWorker | null = null;
   private endSent: G | null = null;
-  // A game goes into Your games now (lastSaved, setAside): no other game starts until it is there
+  // The page waits for a game to go into Your games (lastSaved, setAside): a side pressed meanwhile starts no game
   private settingAside = false;
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private site: PracticeSite<K, G>;
@@ -282,14 +287,19 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     void this.play(kept, from);
   }
 
-  /** Waits until the last game's end is saved (`saving`): its New game button shows before that. Answers whether the
-   *  next game can start. It cannot once the visitor has left the page, or when the browser did not keep the last game
-   *  and the card says so only now: a next game would take that line away unread. The side pressed again then starts
-   *  it. */
+  /** Waits until the last game's end is saved (`saving`): its New game button shows before that. It waits for
+   *  SAVE_WAIT_MS at most, as another tab can hold the browser's store for longer. The next game then starts during the
+   *  save, and the page no longer tells a fault of it (play): the last game's review does, when this tab holds the game.
+   *  Answers whether the next game can start. It cannot once the visitor has left the page, or when the browser did not
+   *  keep the last game and the card says so only now: a next game would take that line away unread. The side pressed
+   *  again then starts it. */
   private async lastSaved(saving: Promise<void>): Promise<boolean> {
     const told = this.notKept ?? this.tabOnly;
     this.settingAside = true;
-    await saving.catch(() => {}); // an error of the site's code goes from the game's end itself
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<void>(r => { timer = setTimeout(r, SAVE_WAIT_MS); });
+    await Promise.race([saving.catch(() => {}), limit]); // an error of the site's code stops the last game's end alone
+    clearTimeout(timer);
     this.settingAside = false;
     return !this.left && (this.notKept ?? this.tabOnly) === told;
   }

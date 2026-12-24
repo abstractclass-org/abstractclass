@@ -6,6 +6,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
+import { settle } from "@abstractclass/analysis/testing/pool.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import type { KeptPractice, PracticeChoices } from "./practice.ts";
@@ -168,7 +169,7 @@ class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, 
 }
 
 /** The page's work so far: its promises, and the effects that they start. */
-const settled = async () => { await new Promise(r => setTimeout(r)); flushSync(); };
+const settled = async () => { await settle(); flushSync(); };
 
 /** A page with a game under way, of the moves `a` and `b`, which the page itself started. Its bot starts in no form, as
  *  the test has none, and its games need none. `games`: each game that the page made, in order. */
@@ -224,6 +225,24 @@ test("the last game's save fails after a side is pressed: the card says so, and 
   assert.deepEqual([page.phase, page.notKept, moves(), games.length], ["game", null, ["x"], 2]);
   void end("resign"); // its own save is on its way: its end says nothing of the last game's
   assert.deepEqual([games[1].status, page.notKept, page.tabOnly], ["over", null, null]);
+});
+
+test("a save of the last game that takes over a second: the next game starts, and that save's end leaves it alone", async t => {
+  const { page, moves, games, end } = await pageWithGame(t);
+  const ending = end("resign");
+  page.toSettings();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const next = page.newGame("blue");
+  t.mock.timers.tick(999);
+  await settled();
+  assert.deepEqual([page.phase, games.length], ["settings", 1]);
+  t.mock.timers.tick(1);
+  await next;
+  await settled();
+  assert.deepEqual([page.phase, moves(), games.length], ["game", ["x"], 2]);
+  games[0].saves[0](new NotKept("blocked", "held")); // its review says so (gameTabOnly)
+  await ending;
+  assert.deepEqual([page.phase, moves(), page.notKept, page.tabOnly], ["game", ["x"], null, null]);
 });
 
 test("a fault of the last game's save that the card says before a side is pressed holds no new game back", async t => {

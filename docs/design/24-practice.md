@@ -190,6 +190,13 @@ How strong each setting plays against people is not measured yet.
     and then the line that says until when the player can review the game. After Abort, the card does not say that
     the game is in Your games, as it does after Abort without a fault: the fault's line says that it is not. The
     review of such a game shows the fault as an error, then until when the tab holds it.
+    A side pressed on the card while the browser still saves the last game waits for that save. When the browser does
+    not keep the game, the card says so first, and the side pressed again starts the next game, as after a game set
+    aside (item 9). The wait is a second at most, because another tab can hold the browser's store for longer. The page
+    shows nothing of it, as a wait of under a second needs no sign
+    ([Nielsen, "Response Times: The 3 Important Limits"](https://www.nngroup.com/articles/response-times-3-important-limits/)).
+    After the second, the next game starts. When the save fails later, only the last game's review says that this tab
+    alone holds the game.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the
