@@ -144,16 +144,19 @@ async function expectFailed(page: Page, source: string, failure: string) {
   expect(named(await withBeacons(page, sent), "load_failed").map(e => e.load_source)).toEqual([source]);
 }
 
+/** The `load` error reports that the pages sent so far. */
+const loadReports = async (page: Page) => (await withBeacons(page, sent))
+  .filter(e => e.event === "$exception" && e.properties.error_kind === "load");
 /** The engine's own words, which no page shows, go in the error report. */
-const expectReport = (page: Page) => expect.poll(async () => (await withBeacons(page, sent))
-  .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
+const expectReport = (page: Page) => expect.poll(async () => (await loadReports(page))
   .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value)), { timeout: 30_000 })
   .toContain("RuntimeError: unreachable");
-/** One such report went, and no other. */
-async function expectOneReport(page: Page) {
+/** One such report went, and no other. The page counts its open (the event `opened`) after every report of the start,
+ *  so a second report has gone too once that event has. */
+async function expectOneReport(page: Page, opened: "analysis_open" | "openings_open" = "analysis_open") {
   await expectReport(page);
-  expect((await withBeacons(page, sent)).filter(e => e.event === "$exception" && e.properties.error_kind === "load"))
-    .toHaveLength(1);
+  await expect.poll(async () => named(await withBeacons(page, sent), opened).length, { timeout: 60_000 }).toBe(1);
+  expect(await loadReports(page)).toHaveLength(1);
 }
 
 /** Fails each request of the page to describe a position or a game, as an engine does that works no more. */
@@ -259,7 +262,9 @@ for (const site of SITES) {
       expect(await trapped(page)).toBe(true);
       await expect(boardMoves(page)).toHaveCount(0);
       await expectNoHash(page);
+      // The tab's memory holds the board that the store refused, so the link asks before it replaces that one
       await page.goto(at(site.board, baseURL));
+      await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
       await expect(boardMoves(page)).toHaveCount(site.line.split(" ").length, { timeout: 120_000 });
     });
 
@@ -528,7 +533,7 @@ test.describe("Hedge School's Openings", () => {
       await failDescribes(page);
       await page.goto(path);
       await expectLine(page, failed(HEDGE_SCHOOL, advice));
-      await expectOneReport(page);
+      await expectOneReport(page, "openings_open");
     });
   }
 

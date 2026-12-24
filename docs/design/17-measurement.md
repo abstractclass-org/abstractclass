@@ -162,8 +162,8 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
 
      One failure sends one report. Hedge School's board checks a link's record or position in a rules worker of its own.
      An engine that does not start fails that check and the board's start, and only the start sends the report. An
-     engine that starts, and then fails both that check and the board's start, sends the check's report only. So it
-     does on the other sites, and in Openings the start's report stands for the line brought too.
+     engine that starts, and then fails both that check and the board's start, sends the check's report only. The
+     other sites do the same. In Openings the start's report stands for the line brought too.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
      store). The workers then do all the searches.

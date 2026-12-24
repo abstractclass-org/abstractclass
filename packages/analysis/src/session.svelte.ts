@@ -205,13 +205,19 @@ export class EngineSession<G extends GameTypes> {
       // Else another network took over, takes over, or waits for the analysis.
       if (this.pool === first && this.network === network && this.#network === network) {
         this.#endBefore();
+        if (this.#ended) return null; // the end of its pool is no failure (Stopped)
         throw e;
       }
       // The first network failed, or the next pool ended it: the analysis still shows, unless what it needs failed.
       // Without `shown`, the rules did not work: the pool gives a network's failure only once they do (pool.ts, start).
-      const failure = await (shown ?? Promise.reject(e)).then(() => null, (why: unknown) => ({ why }));
-      this.#endBefore(); // where the analysis did not show
-      if (failure && !g && !this.#ended && this.pool === first) throw failure.why;
+      try {
+        if (!shown) throw e;
+        await shown;
+      } catch (why) {
+        if (!this.#ended && this.pool === first) throw why;
+      } finally {
+        this.#endBefore(); // where the analysis did not show
+      }
     }
     if (this.#tookOver === tookOver) this.#tookOver = null;
     if (!g) return null;

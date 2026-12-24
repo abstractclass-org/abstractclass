@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { reportCheck } from "@abstractclass/site/checkReport.ts";
 import { takeRecord } from "../game/record.ts";
 import { engineTest, nodeRules } from "./nodeRules.ts";
 import { answeredStartProblem, endOf, engineProblem, recordChecked, startChecked, startProblem } from "./recordCheck.ts";
@@ -83,17 +82,14 @@ engineTest("a start alone: the engine's refusal, its check with the squares, or 
                "the board has 2 rows: Tak's boards are 3 x 3 to 6 x 6");
 });
 
-engineTest("a position that does not read is refused in the engine's words, with no report", async () => {
-  const rules = await nodeRules(), reports: unknown[] = [];
+// Only a failure thrown sends an error report (@abstractclass/site's checkReport.ts): a refusal is an answer
+engineTest("a position that does not read is refused in the engine's words, and is no failure", async () => {
+  const rules = await nodeRules();
   for (const [position, words] of [
     ["x5/x5/x5/x5/x4,3 1 1", '"3" is not a stack: its pieces are 1 (White) and 2 (Black), from the bottom up'],
     ["x5/x5/x5/x5/x5 5-3 1", 'the player to move is 1 (White) or 2 (Black), not "5-3"'],
-  ]) {
-    const problem = await answeredStartProblem(rules, position, "it")
-      .catch(e => { reportCheck(e, x => reports.push(x)); throw e; });
-    assert.equal(problem, words);
-  }
-  assert.deepEqual(reports, []);
+  ])
+    assert.equal(await answeredStartProblem(rules, position, "it"), words);
 });
 
 test("the end that the page shows: the rules' result counts, and the record's other result is named", () => {

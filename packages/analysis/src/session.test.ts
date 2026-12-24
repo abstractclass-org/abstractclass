@@ -6,7 +6,7 @@ import { afterEach, beforeEach, mock, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import type { EnginePool, TaskEnd, Work } from "@abstractclass/engine/pool.ts";
-import type { Manifest } from "@abstractclass/engine/client.ts";
+import { Stopped, type Manifest } from "@abstractclass/engine/client.ts";
 import type { PositionQuery } from "@abstractclass/engine/protocol.ts";
 import { reply, wordRules, words, type Words } from "./testing/game.ts";
 import { readAnalysisKey } from "./cache.ts";
@@ -785,6 +785,18 @@ test("Review again: the first network fails with another chosen, then the start 
     fail();
     if (ended) assert.equal(await review.answered, null);
     else await assert.rejects(review.answered, /no start work/);
+    p.end();
+  }
+});
+
+test("a page that closes before its network loads: the start answers null, and not the end of its pool", async () => {
+  for (const shows of [false, true]) { // before and after the page shows the analysis
+    const { page: p, pools } = page();
+    const { answered } = startReview(p, shows ? undefined : new Promise<void>(() => {}));
+    await turns();
+    p.session.end();
+    pools[0].fail(new Stopped()); // as a worker that the pool ended rejects its load
+    assert.equal(await answered, null);
     p.end();
   }
 });

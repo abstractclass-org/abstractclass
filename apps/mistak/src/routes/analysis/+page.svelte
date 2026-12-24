@@ -239,7 +239,7 @@
       own = holdsGame(location.hash) ? addressed : kept?.network ?? null;
       const opening = chooseBoard(kept, addressed);
       let board: KeptBoard = NEW_BOARD, brought: Brought | undefined, keptAt: string[] = [];
-      let checkFailed = false; // the engine failed in the check of what was brought, which sends its own report
+      let why: unknown = null; // why what was brought cannot open: an EngineFailed has sent its own report
       // The analysis starts from the board's start, so the engine's rules check a board brought first, once they work:
       // a record's moves from its start, or a link's or a file's set-up start. Only a board that they accept replaces
       // the board kept here.
@@ -262,7 +262,7 @@
         // a position alone go by the engine's answer too (recordCheck.ts), as on Hedge School. Each failure's notice
         // gives Takumi's line for it (inSiteWords), and each failure counts as `engine`.
         const setUp = setUpStart(b?.board.start), alone = b?.kind === "record" || b?.kind === "position";
-        let problem: string | null = null, why: unknown = null;
+        let problem: string | null = null;
         try {
           problem = !b ? null : b.record ? (await recordChecked(rules, b.record)).problem
             : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
@@ -271,7 +271,6 @@
           problem = errorText(inSiteWords(e, ENGINE_NAME, again));
           reportCheck(e, engineError); // the engine's own words go in the report only
           why = e;
-          checkFailed = e instanceof EngineFailed;
         }
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
@@ -287,7 +286,7 @@
                                 { komi: board.komi, unread: keptUnread && !brought, replace });
       }, async (g, pool) => {
         await g.start();
-        if (!checkFailed) reportCheck(g.startFailure, engineError); // one report for one failure
+        if (!(why instanceof EngineFailed)) reportCheck(g.startFailure, engineError); // one report for one failure
         await g.loadBoard(board);
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});

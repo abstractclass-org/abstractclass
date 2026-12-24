@@ -322,7 +322,7 @@
           } catch (e) {
             notice = cannotOpen(inSiteWords(e, undefined, again));
             failed = e instanceof EngineFailed;
-            if (failed && !g.startFailure) engineError(e, "load"); // else the start's failure has sent the report
+            if (!g.startFailure) reportCheck(e, engineError); // else the start's failure has sent the report
             if (!failed) again = "page"; // the link would be refused again
           }
         }

@@ -3,10 +3,10 @@
 // game can reach (the engine's position check, protocol 0.8.0), the engine plays each move of the record
 // (describe_game) from its start, in the engine's form, and each capture mark must be what its move did
 // (checkCaptures). The review checks its game so too, from its analysis's moves. The board editor and a start alone
-// (a link, a file, the Import) take the start's check (startChecked). Only the notation's reader (engineStart) and the
-// engine's answer refuse a record or a position (@abstractclass/engine's startCheck.ts, answered): a failure of the
-// engine throws an EngineFailed, in StampDuty's line for the failure (inSiteWords), which the page shows. It is no
-// refusal of the game.
+// (a link, a file, the Import) take the start's check (startChecked). The notation's reader refuses a start that it cannot
+// read (startInEngineForm). Else only the engine's answer refuses a record or a position (@abstractclass/engine's
+// startCheck.ts, answered): a failure of the engine throws an EngineFailed, in StampDuty's line for the failure
+// (inSiteWords), which the page shows. It is no refusal of the game.
 import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
@@ -33,11 +33,13 @@ export type CheckOf = (start: string) => Promise<PositionCheck<HexReason>>;
 export interface Rules { describeGame: DescribeGame; checkOf: CheckOf }
 /** A set-up start in the engine's form. A start that does not read, or that the engine's form cannot hold
  *  (enginePosition), is a refusal of the position, in the reader's words, as an engine that takes the start as it is
- *  written gives it. It is no failure of the engine. */
-function engineStart(start: string): string {
+ *  written gives it. It is no failure of the engine. The reader refuses with a plain Error: another kind (a TypeError)
+ *  is a fault of the site's code, which stays a failure, with its report. */
+function startInEngineForm(start: string): string {
   try {
     return enginePosition(start);
   } catch (e) {
+    if ((e as Error).constructor !== Error) throw e;
     throw new EngineError({ id: "", error: errorText(e), field: "position" });
   }
 }
@@ -47,9 +49,9 @@ function engineStart(start: string): string {
  *  not a position that passes. */
 export const rulesBy = (rules: Pick<EngineWorker, "describeGame" | "describe">): Rules => ({
   describeGame: async (moves, start) =>
-    (await rules.describeGame<GamePosition>(positionQuery(start ? engineStart(start) : null, moves))).reply.positions,
+    (await rules.describeGame<GamePosition>(positionQuery(start ? startInEngineForm(start) : null, moves))).reply.positions,
   checkOf: async start =>
-    shared.checkGiven((await rules.describe<DescribeReply>({ position: engineStart(start), moves: [] })).reply.check),
+    shared.checkGiven((await rules.describe<DescribeReply>({ position: startInEngineForm(start), moves: [] })).reply.check),
 });
 
 /** An engine's refusal as a page shows it: the engine's words without the name of the query's field, and the players'

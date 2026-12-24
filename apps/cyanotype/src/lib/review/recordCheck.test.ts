@@ -49,3 +49,10 @@ test("an engine that fails on a position that reads is no refusal, and its repor
   assert.equal(reports.length, 1);
   assert.ok(reports[0] instanceof EngineFailed && reports[0].cause === trap);
 });
+
+test("a fault of the site's code as it reads a position is no refusal, and its report goes", async () => {
+  const { problem, reports } = await told(answeredStartProblem(unasked, null as unknown as string, "it"));
+  assert.match(problem!, /^failed: /);
+  assert.equal(reports.length, 1);
+  assert.ok(reports[0] instanceof EngineFailed && reports[0].cause instanceof TypeError);
+});
