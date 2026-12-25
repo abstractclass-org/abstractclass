@@ -36,9 +36,9 @@ export async function cachePut(key: string, value: unknown): Promise<void> {
   if (!(await dbPut(STORES.analysis, key, value))) hold();
 }
 /** Puts the results of a loaded file in the store, and answers how many the browser kept (dbPutMany). The memory then
- *  forgets every result and every position noted as not stored: the page can stay open over a load (the Review tab
- *  opens an analysis file's board with no new load of the page), and its next reads must find the file's results, as a
- *  new load of the page finds them. They find the results that the browser refused too, in the tab's memory (db.ts). */
+ *  forgets every result and every position noted as not stored. The page can stay open over a load: the Review tab
+ *  opens an analysis file's board with no new load of the page. The next reads then find the file's results, as after a
+ *  new load of the page. They find the results that the browser refused too, in the tab's memory (db.ts). */
 export async function cachePutFile(entries: [string, unknown][]): Promise<number> {
   const kept = await dbPutMany(STORES.analysis, entries);
   kinds.clear();

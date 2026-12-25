@@ -3,9 +3,9 @@
 // left the address, so the pasted one changes the part after the `#` alone, and the browser loads no page. The step
 // then loads the page again (openArrived in packages/site/src/tabPage.svelte.ts), once, and the address opens as on a
 // fresh load (abscls-dxw6):
-// - a kept game (`#game=`): its review;
-// - another shared review (`#packed=`): its own arrival step;
-// - the same shared review again: its arrival step.
+// - A kept game (`#game=`) opens its review.
+// - Another shared review (`#packed=`) opens its own arrival step.
+// - The same shared review again opens its arrival step.
 // review-address.spec.ts and mistak-review-address.spec.ts paste over the Review tab and over a review. The engine is
 // off. Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its.
 // Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
@@ -50,10 +50,11 @@ const paste = (page: Page, hash: string) => page.evaluate(h => { location.hash =
 /** The arrival step of a link of `moves` moves shows, and the link has left the address: the step then listens to it.
  *  Each site has its own word for a move. */
 async function stepShows(page: Page, moves: number) {
-  const text = new RegExp(`A shared review.*, ${moves} \\p{L}+\\.`, "su");
-  await expect(page.locator("main")).toContainText(text, { timeout: 120_000 });
-  // It waits for the page's load too, which can end long after the step shows
+  // The address first: a page that loads again for a pasted link shows its old step until then, which can have the same
+  // text. This waits for the page's load too, which can end long after the step shows.
   await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash, { timeout: 120_000 });
+  const text = new RegExp(`A shared review.*, ${moves} \\p{L}+\\.`, "su");
+  await expect(page.locator("main")).toContainText(text, { timeout: 20_000 });
 }
 /** The review is open in full. Before that, the page can still load for the review's address, or load again. */
 const reviewShows = (page: Page) =>

@@ -853,7 +853,9 @@ address bar opens it:
   address, so the same link is a change of the address too.
 - **Back after a second link:** nothing loads, and the second step stays. Both entries of the history hold the bare
   `/review`. Back after a kept game's address loads the page once, and gives the Review tab.
-- **A partner's step** that waits for the review (on Hedge School alone): the game pasted over it opens with one load.
+- **An older tool's step** (`#tool=`, on Hedge School alone): a kept game pasted over it opens with one load.
+- **A partner's step** that waits for the review: the game pasted over it opens with one load. This ran on Hedge School
+  alone, as the other two sites have no partner.
   The partner's page gets the `ready` message and nothing more, as when the player closes the tab. The protocol has no
   message to the partner after `ready` when a review opens (`packages/import/src/partners.ts`), so the partner loses no
   answer.
