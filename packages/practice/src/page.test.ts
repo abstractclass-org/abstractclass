@@ -16,8 +16,9 @@ const { PracticeGame } = await import("./game.svelte.ts");
 const { flushSync } = await import("svelte");
 // A component's context, which the page's onDestroy needs: Svelte exports it to compiled components only
 // @ts-expect-error Svelte gives this module no types
-const { push, pop, effect_root } = await import("svelte/internal/client") as {
+const { push, pop, effect_root, user_effect } = await import("svelte/internal/client") as {
   push(props: object, runes: boolean): void; pop(): void; effect_root(fn: () => void): () => void;
+  user_effect(fn: () => void | (() => void)): void;
 };
 
 const CHOICES: PracticeChoices = { bot: { network: "test", visits: 1, variety: "low" }, komi: 0, side: "blue", name: "" };
@@ -192,12 +193,17 @@ test("a game set aside after its line, which this tab then holds: the line goes,
   assert.deepEqual([page.unmade, page.notKept?.held, seen.kept], [null, "held", null]);
 });
 
-/** The card's lines on the last game, in a window: what each scroll into view asked for. */
-function linesOf(page: { linesAt(e: HTMLElement): () => void }, t: TestContext, reduced = false) {
+/** The card's lines on the last game, in a window, as PracticeNotice shows them: what each scroll into view asked for.
+ *  `gone` takes the card away. */
+function linesOf(page: InstanceType<typeof PracticePage<KeptPractice, never>>, t: TestContext, reduced = false) {
   const scrolls: unknown[] = [], g = globalThis as { matchMedia?: unknown }, before = g.matchMedia;
   g.matchMedia = () => ({ matches: reduced });
   t.after(() => { g.matchMedia = before; });
-  const gone = page.linesAt({ style: {}, scrollIntoView: (o: unknown) => { scrolls.push(o); } } as unknown as HTMLElement);
+  const box = { style: {}, scrollIntoView: (o: unknown) => { scrolls.push(o); } } as unknown as HTMLElement;
+  const gone = effect_root(() => user_effect(() => {
+    if (page.phase === "settings" && (page.notKept || page.tabOnly || page.unmade)) return page.linesAt(box);
+  }));
+  t.after(gone);
   return { scrolls, gone };
 }
 const SCROLL = { block: "nearest", behavior: "smooth" };
@@ -216,22 +222,24 @@ test("a side pressed that starts no game: the card brings the line that says why
   }
 });
 
-test("the answer to play from a start brought, with no set aside: the card brings the line into view", async t => {
-  const { page } = cardOver(t, game(["a"]), async () => null), { scrolls } = linesOf(page, t, true);
-  page.replacing = true;
-  await page.answer(true);
-  assert.deepEqual(scrolls, [{ block: "nearest", behavior: "instant" }]); // the player asks for reduced motion
+test("the answer to play from a start brought: a set aside that fails brings its line into view, and no other", async t => {
+  for (const [aside, scrolled] of [[async () => null, [{ block: "nearest", behavior: "instant" }]], [async () => "id", []]] as const) {
+    const { page } = cardOver(t, game(["a"]), aside), { scrolls } = linesOf(page, t, true); // the player asks for reduced motion
+    page.replacing = true;
+    await page.answer(true);
+    assert.deepEqual(scrolls, scrolled);
+  }
 });
 
 test("a game that the page cannot make: the line comes into view after a side pressed, and not as the page opens", async t => {
   const { page, seen } = cardOver(t, game([])), { scrolls } = linesOf(page, t);
-  Object.assign((page as unknown as { site: object }).site, { engine: () => ({}) }); // its `create` throws
-  Object.assign(page, { manifest: { artifacts: [] } });
+  cannotMake(page);
   await page.play(seen.kept!, "resumed");
+  await settled();
   assert.deepEqual([page.unmade, scrolls], ["unmade", []]);
   await page.newGame("blue");
   while (page.phase === "game") await settle();
-  await settle();
+  await settled();
   assert.deepEqual([page.unmade, scrolls], ["unmade", [SCROLL]]);
 });
 
@@ -239,10 +247,13 @@ test("a side pressed that starts a game, or a page that the visitor has left: no
   const { page } = cardOver(t, game(["a"])), { scrolls } = linesOf(page, t);
   await page.newGame("blue");
   assert.deepEqual(scrolls, []);
-  const bad = cardOver(t, game(["a"]), async () => null), lines = linesOf(bad.page, t);
-  lines.gone(); // the card is gone
+  let leave = () => {};
+  const bad = cardOver(t, game(["a"]), async () => { leave(); return null; }), lines = linesOf(bad.page, t);
   await bad.page.newGame("blue");
-  assert.deepEqual(lines.scrolls, []);
+  bad.seen.kept = game(["b"], { started: "2026-12-24T01:00:00.000Z" }); // another tab's game, which gets the line first
+  leave = lines.gone; // the card goes during the set aside, with its lines
+  await bad.page.newGame("blue");
+  assert.deepEqual([bad.page.unmade, lines.scrolls], ["unread", [SCROLL]]);
 });
 
 test("a game set aside for over a second: the card says that the page saves it, until the wait ends", async t => {
@@ -339,14 +350,14 @@ test("a side pressed while the last game, resigned, is still being saved starts 
 });
 
 test("the last game's save fails after a side is pressed: the card says so, and the next press starts", async t => {
-  const { page, moves, games, end } = await pageWithGame(t), why = new NotKept("blocked", "held");
+  const { page, moves, games, end } = await pageWithGame(t), why = new NotKept("blocked", "held"), { scrolls } = linesOf(page, t);
   const ending = end("resign");
   page.toSettings();
   const next = page.newGame("blue");
   await settled();
   games[0].saves[0](why);
   await Promise.all([ending, next]);
-  assert.deepEqual([page.phase, page.notKept, games.length], ["settings", why, 1]);
+  assert.deepEqual([page.phase, page.notKept, games.length, scrolls], ["settings", why, 1, [SCROLL]]);
   await page.newGame("blue"); // the card has said it
   await settled();
   assert.deepEqual([page.phase, page.notKept, moves(), games.length], ["game", null, ["x"], 2]);
@@ -376,9 +387,11 @@ test("a fault of the last game's save that the card says before a side is presse
   const { page, games, end } = await pageWithGame(t), why = new NotKept("full");
   const ending = end("resign");
   page.toSettings();
+  const { scrolls } = linesOf(page, t);
   games[0].saves[0](why);
   await ending;
-  assert.equal(page.notKept, why);
+  await settled();
+  assert.deepEqual([page.notKept, scrolls], [why, []]); // no side was pressed
   await page.newGame("blue");
   await settled();
   assert.deepEqual([page.phase, page.notKept, games.length], ["game", null, 2]);

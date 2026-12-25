@@ -375,6 +375,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.lines = element;
     return () => { if (this.lines === element) this.lines = null; };
   };
+
   /** Brings the card's lines on the last game into view, once they show: a side pressed, or the answer to play from a
    *  start brought, started no game. The side buttons are at the card's foot and the lines at its top, out of view on a
    *  phone, and a player who misses them presses again, which can replace the last game. With no line, or once the
@@ -383,6 +384,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     await tick();
     if (this.lines) intoViewSmoothly(this.lines);
   }
+
   /** Back to the settings card, for the next game. */
   toSettings() {
     this.game?.end();
