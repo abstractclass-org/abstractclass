@@ -607,8 +607,9 @@ edit in the same commit), so their changes still apply.
   Openings and on the Analysis boards).
   `src/ReviewTab.svelte`: the Review tab without a game (design 22), for each site: the import's form and its failures,
   a review file loaded or dropped, "Continue your last review", the player's games, the footer that waits for them,
-  and the events. Each site's `src/lib/review/ReviewHome.svelte` gives it the rest: its words and its box, how a text
-  becomes a kept game, its store, its files, its exports and its analytics.
+  and the events. Each site's `src/lib/review/ReviewHome.svelte` gives it the rest: its words, with the box's label and
+  example, how a text becomes a kept game, its store, its files, its exports and its analytics. A problem marks the box
+  with a red border, and the border and the problem's line go when the player types.
   `src/GameList.svelte`: the tab's list of the player's games, with each game's Export and Delete and the line on what
   the browser keeps, and the question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's
   Export is the menu's light form: a plain button until its first click. `src/pageMarks.ts`: the script in the

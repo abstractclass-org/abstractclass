@@ -21,10 +21,12 @@
 
   let { chosen }: { chosen: boolean } = $props(); // the page has chosen the Review tab (ReviewTab.svelte)
   const engine = loadEngine();
+  const EXAMPLE = '[Blue "you"] [Red "them"]\n1. D10-G10 2. N11-Q10 L10-N11 3. D10-G9 G9-H10 …';
 </script>
 
 <ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Enclosure game"
            intro="See where the game turned, which edges cost you, and what was better. The engine runs in your browser."
+           box={{ label: "A game record", placeholder: EXAMPLE }}
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
@@ -46,12 +48,6 @@
            }}
            events={{ track, setVisitor, engineError, siteError, trackExport, trackImport, trackImportFailed, trackLoad,
                      trackLoadFailed }}>
-  {#snippet box(form)}
-    <label for="record" class="block mb-1 text-sm font-semibold">A game record</label>
-    <textarea id="record" rows="4" bind:value={form.text} spellcheck="false" aria-describedby="game-hint"
-              class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line rounded resize-y focus:outline-2 focus:outline-accent"
-              placeholder={'[Blue "you"] [Red "them"]\n1. D10-G10 2. N11-Q10 L10-N11 3. D10-G9 G9-H10 …'}></textarea>
-  {/snippet}
   {#snippet hint()}In the engine's <a href="/notation">notation</a>: turns as <code>1.</code> and <code>2.</code>, edges as
     <code>D10-G10</code>, a cut as <code>D10-G10x</code>, a timeout as <code>pass</code>. A plain list of edges works too.{/snippet}
   {#snippet from()}From <a href="https://strategyjam.org/enclosure/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>

@@ -1,9 +1,9 @@
 // The Review tab's two error lines on the three sites: the form's line (a game record that the site cannot read) and
 // the file's line (a file that is not a review file). Each line takes the error's colour (`text-error`, --error in
-// packages/site/src/site.css), in both themes, and so does the border of Mistak's game record field when the site
-// cannot read its record. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
-// MISTAK_BASE_URL gives none. Run: npx playwright test tests/review-error-lines.spec.ts --project=chromium, with
-// BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+// packages/site/src/site.css), in both themes, and so does the border of the game record field (aria-invalid). The
+// form's line and its border go when the player types. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview,
+// and Mistak's when MISTAK_BASE_URL gives none. Run: npx playwright test tests/review-error-lines.spec.ts
+// --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
@@ -13,11 +13,7 @@ for (const site of SITES) {
   test.describe(site.name, () => {
     test.skip(!!site.skip, site.skip);
 
-    // Mistak's game record field also marks a record that the site cannot read, with a border (aria-invalid). Hedge
-    // School's and Cyanotype's fields have no such border.
-    const border = site.name === "Mistak";
-    const what = border ? "the form's error line and the field's border have" : "the form's error line has";
-    test(`the Review tab: ${what} the error's colour, in both themes`, async ({ page }) => {
+    test("the Review tab: the form's error line and the field's border are red until the player types", async ({ page }) => {
       await page.goto(site.at("/review"));
       // The page has chosen the tab (ReviewTab.svelte, `data-ready`): Svelte has then attached the form's handler
       await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
@@ -27,10 +23,14 @@ for (const site of SITES) {
       const line = page.locator("form [role=alert]");
       await expect(line).toBeVisible({ timeout: 60_000 });
       await expectErrorColour(line);
-      if (border) {
-        await expect(field).toHaveAttribute("aria-invalid", "true");
-        await expectErrorColour(field, "border-top-color");
-      }
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expectErrorColour(field, "border-top-color");
+      await field.press("End");
+      await expect(line).toBeVisible(); // a key that changes no text leaves the line
+      await field.press("x");
+      await expect(line).toHaveCount(0);
+      await expect(field).toHaveAttribute("aria-invalid", "false");
+      await expect(field).toHaveValue("not a gamex");
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {

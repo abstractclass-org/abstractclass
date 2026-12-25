@@ -22,10 +22,12 @@
 
   let { chosen }: { chosen: boolean } = $props(); // the page has chosen the Review tab (ReviewTab.svelte)
   const engine = loadEngine();
+  const EXAMPLE = '[Blue "you"] [Red "them"]\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5 4. 2@6,-5x 2@3,-7x+10 …';
 </script>
 
 <ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Blueprints game"
            intro="See where the game turned, which moves cost you, and what was better. The engine runs in your browser."
+           box={{ label: "A game record", placeholder: EXAMPLE }}
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), setUp: !!setUpStart(record.tags.Position), settings: settingsFor(game, engine),
@@ -47,12 +49,6 @@
            }}
            events={{ track, setVisitor, engineError, siteError, trackExport, trackImport, trackImportFailed, trackLoad,
                      trackLoadFailed }}>
-  {#snippet box(form)}
-    <label for="record" class="block mb-1 text-sm font-semibold">A game record</label>
-    <textarea id="record" rows="4" bind:value={form.text} spellcheck="false" aria-describedby="game-hint"
-              class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line rounded resize-y focus:outline-2 focus:outline-accent"
-              placeholder={'[Blue "you"] [Red "them"]\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5 4. 2@6,-5x 2@3,-7x+10 …'}></textarea>
-  {/snippet}
   {#snippet hint()}In the <a href="/notation">notation</a>: turns as <code>1.</code> and <code>2.</code>,
     a placement as <code>2@1,-5</code>, an edit as <code>1:0,2>2:2,2</code>, a capture as <code>2@6,-5x</code> or
     <code>2@3,-7x+10</code>, a timeout as <code>pass</code>. A plain list of moves works too.{/snippet}

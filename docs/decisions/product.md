@@ -16234,3 +16234,14 @@ a normal size. It is now #f47169. The light theme keeps #c62b2f. The contrasts a
   before. `--error` has the value of Blunder's ink in the light theme only.
 - **Tests:** `src/errorShade.test.ts` checks the 4.5 to 1 on the three backgrounds, in both themes, on the three sites.
   `tests/error-colour.ts` holds the colour's values once for the two specs that check error lines.
+
+### A problem marks the Review tab's box on each site (2026-12-25)
+
+abscls-d2y2f, for abscls-ay55n's second point. Only Mistak's box had a red border (`aria-invalid`) when the site could
+not read its record, and only there did the problem's line go when the player typed.
+
+- **What:** Hedge School's and Cyanotype's boxes now do the same. `ReviewTab.svelte` holds the box. Each site gives its
+  label and its example (`box`), in place of a snippet with its own copy of the field.
+- **Mistak keeps `autocomplete="off"`,** which decides what a reload puts back in the box. The other two do not have it.
+- **The mark is for each problem of the form,** as it was on Mistak. A game that the browser could not keep, or an
+  engine that did not load, also marks the box, although the record can be right.

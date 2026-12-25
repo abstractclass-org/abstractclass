@@ -2,8 +2,7 @@
   // Mistak's Review tab without a game (docs/design/34-tak-site.md, item 10): its words, its box, its games, its files,
   // its exports and its events, for the tab that every site shares (@abstractclass/review's ReviewTab.svelte). The box
   // takes a link to a playtak game, a PTN Ninja link or PTN (ways.ts tells them apart). A game that the site does not
-  // take shows why under the box, and the text stays, so that the player can correct it. The box's border is then red
-  // and the reason is in the text's own colour.
+  // take shows why under the box, and the text stays, so that the player can correct it.
   import { goto } from "$app/navigation";
   import ReviewTab from "@abstractclass/review/ReviewTab.svelte";
   import { parseRecord, playerNames, startOf, type GameRecord } from "#lib/game/record.ts";
@@ -42,6 +41,7 @@
 
 <ReviewTab {chosen} site={SITE_NAME} words={WORDS} heading="Review your Tak game"
            intro="See where the game turned, which moves cost you, and what was better. {ENGINE_NAME}, our engine, runs in your browser."
+           box={{ label: "A link to a game, or a game record", placeholder: EXAMPLE, autocomplete: "off" }}
            store={{ listGames, lastReview, deleteGame }}
            describe={({ game, record }) => ({
              players: playerNames(record.tags), before: sizeText(record),
@@ -65,13 +65,6 @@
            }}
            events={{ track, setVisitor, engineError, siteError, trackExport, trackImport, trackImportFailed, trackLoad,
                      trackLoadFailed }}>
-  {#snippet box(form)}
-    <label for="game" class="block mb-1 text-sm font-semibold">A link to a game, or a game record</label>
-    <textarea id="game" rows="4" bind:value={form.text} oninput={() => (form.problem = "")} spellcheck="false" autocomplete="off"
-              aria-describedby="game-hint" aria-invalid={form.problem !== ""}
-              class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
-              placeholder={EXAMPLE}></textarea>
-  {/snippet}
   {#snippet hint()}Paste a link to a finished game on playtak.com, a
     PTN Ninja link, or the game's record in <a href="/notation">PTN</a>.{/snippet}
   {#snippet from()}For a game on playtak.com that is not finished, use the

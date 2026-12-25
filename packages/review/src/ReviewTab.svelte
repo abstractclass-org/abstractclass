@@ -7,8 +7,8 @@
   import type { ExportItem, ExportKind, ExportResult } from "./exports.ts";
   import type { GameWords } from "./game.ts";
 
-  /** The text in the tab's box and the problem under it, which a site's box shows and changes. */
-  interface TabForm { text: string; problem: string }
+  /** The words of the tab's box: its label and an example. `autocomplete` "off": a reload empties the box. */
+  interface TabBox { label: string; placeholder: string; autocomplete?: "off" }
 
   /** What the tab reads of a game's record. */
   interface TabRecord { tags: Record<string, string>; moves: string[]; result: string | null }
@@ -100,7 +100,7 @@
     // The heading and its line invite: plain web writing. The form's texts are followed: strict Simplified Technical
     // English.
     heading: string; intro: string;
-    box: Snippet<[TabForm]>; // the game's label and its field, which `game-hint` can describe (aria-describedby)
+    box: TabBox;
     hint: Snippet; // what the box takes, beside the button: the element `game-hint`
     from: Snippet; // the ways from the game's own site
     store: TabStore<R>;
@@ -112,7 +112,7 @@
     footer: Snippet;
   } = $props();
 
-  const form = $state<TabForm>({ text: "", problem: "" });
+  const form = $state({ text: "", problem: "" }); // the text in the box and the problem under it
   let importHelp = $state<string | null>(null); // the line that helps after a game that the browser did not keep
   let importing = $state(false);
   let games = $state.raw<ReadGame<R>[]>([]); // raw: replaced, never changed in place
@@ -276,7 +276,12 @@
     <h1 class="mb-1 text-2xl font-bold text-balance">{heading}</h1>
     <p class="mb-4 max-w-160 text-muted">{intro}</p>
     <form onsubmit={importGame}>
-      {@render box(form)}
+      <!-- A problem marks the box with a red border, until the player types. -->
+      <label for="record" class="block mb-1 text-sm font-semibold">{box.label}</label>
+      <textarea id="record" rows="4" bind:value={form.text} oninput={() => (form.problem = "")} spellcheck="false"
+                autocomplete={box.autocomplete} aria-describedby="game-hint" aria-invalid={form.problem !== ""}
+                class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
+                placeholder={box.placeholder}></textarea>
       {#if form.problem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-error [overflow-wrap:anywhere]" role="alert">{form.problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
         {#if importHelp}<p class="mt-1 text-sm">{importHelp}</p>{/if}</div>{/if}
