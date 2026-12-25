@@ -199,8 +199,9 @@ export async function reloadReview(page) {
  * It wraps `Worker`. In `window.__searches` it notes each search that the page sends to a worker (a request with
  * maxVisits): the worker, the position's moves (`moves`, joined by spaces), the visits, the visits of its slices
  * (`slice`, for a search in slices), when it was sent and when its final reply came (a partial reply is a slice's
- * result), with the worker's own time for it (`ms`), at the end of each slice (`slices`), and the visits that it
- * searched (`searched`). In `window.__workers` it notes when each worker was made, and when it ended (terminate).
+ * result), with the worker's own time for it (`ms`), at the end of each slice (`slices`), the visits that it searched
+ * (`searched`), and Blue's win chance with its visits after each slice and at the end (`values`). In
+ * `window.__workers` it notes when each worker was made, and when it ended (terminate).
  */
 export function watchSweep(settings) {
   localStorage.setItem("learn-enclosure:engine:2", settings);
@@ -221,15 +222,17 @@ export function watchSweep(settings) {
       this.addEventListener("message", e => {
         const s = this.#open.get(e.data?.id);
         if (!s) return;
+        const root = e.data.reply?.rootInfo;
+        if (root) s.values.push([root.visits, root.winrate]);
         if (e.data.type === "partial") { s.slices.push(e.data.ms); return; }
-        Object.assign(s, { ended: performance.now(), ms: e.data.ms, searched: e.data.reply?.rootInfo?.visits });
+        Object.assign(s, { ended: performance.now(), ms: e.data.ms, searched: root?.visits });
         this.#open.delete(e.data.id);
       });
     }
     postMessage(m, ...rest) {
       if ((m?.type === "call" || m?.type === "search") && m.request?.maxVisits !== undefined) {
         const s = { worker: this.#index, moves: m.request.moves?.join(" ") ?? "", visits: m.request.maxVisits,
-                    slice: m.request.slice?.visits, sent: performance.now(), slices: [] };
+                    slice: m.request.slice?.visits, sent: performance.now(), slices: [], values: [] };
         searches.push(s);
         this.#open.set(m.id, s);
       }

@@ -16110,3 +16110,82 @@ before it. A format that gives only what changes from frame to frame was measure
   and 19.9 KB.
 - **Why it is dropped:** the site sends the file with Brotli, so a visitor would save 0.7 KB. The page would need code
   that builds each frame from the changes, and the file would be harder to read and to compare.
+
+### The wait for a verdict in learning from mistakes, measured (2026-12-25)
+
+abscls-7e9.8. Design 35 had computed the waits. The question was whether the page should search likely turns while the
+player thinks, so that a verdict comes at once. `apps/hedgeschool/scripts/measure/learn-wait.mjs` plays tries in the
+real page and gives the numbers below (`plan`, `run`, `reference`, `summary`).
+
+**The answer.**
+
+- **Hedge School: no searches ahead for now.** The wait is the try's own search: 7 to 8 seconds on a desktop or a fast
+  laptop, and on a slow device 11 for a yes and 20 for a no. The other waits are mostly under a
+  second, and 2.4 at most.
+- **Cyanotype: not yet, but here they could help.** The try's own search is the whole wait too, and it is long: 16 to
+  32 seconds on a desktop by design 35's speeds, and 24 to 48 as measured on a busy one. One guess takes as much of
+  the player's thinking time, so they pay only if the first guess or two are often the player's try.
+- **What would change this:** how often a player's try is among the engine's first few guesses, and how long a player
+  thinks before it. One guessed turn takes as long to search as the wait that it saves. Neither was measured.
+
+**How it was measured.** Headless Chromium on the CPU, with no GPU worker, on a machine that other jobs kept full.
+
+- **The games** are the ones of the repository's tests. They hold too few real mistakes, so the script lowers the
+  stored win chance after a played turn, and the page then offers that turn as a mistake. The start's value stays the
+  engine's.
+- **The tries** are whole turns that the script chose near the limit of 0.05. So the shares below are of these tries,
+  and not of players' turns.
+- **The network** is HedgeFund 0.1 Lite, which the games' files name. It has the size of the default, 0.2 Lite.
+- **The builds:** ed50b8d5, and 6e22732f for the second row of the confirmations and for Cyanotype.
+
+**The waits on Hedge School,** one worker, no other search, 78 tries that needed a search:
+
+| Verdict | Tries | Visits at the verdict, median (quartiles) | As measured, median, slowest | At 76 visits a second | At 26 |
+|---|---|---|---|---|---|
+| accepted | 22 | 320 (264 to 472) | 11.1 s, 24.4 s | 6.7 s | 11.1 s |
+| refused | 56 | 512 (512 to 512) | 17.9 s, 35.8 s | 6.7 s | 19.7 s |
+
+- The measured seconds are not one pool: the slices ran at 21 to 37 visits a second. The last two columns replay the
+  same searches at one speed. The rule gives the page's verdict in 118 of 118 tries of all scenes.
+- **"Waiting for the engine"** with no other search: over 0.1 seconds in 28 of 78 tries, and 2.4 at most.
+- **Behind a Great's confirmation,** one worker, the same 15 tries on both builds: 14.3 seconds at the median and 20.8
+  at most before abscls-7e9.11, and 0.5 and 1.5 after it. With the default number of workers a free one takes the try:
+  that is read in the code, and not measured.
+- **After a minute with no search** the workers have ended. A new one takes 0.4 to 0.9 seconds (4 tries).
+- **The default number of workers** gave the same verdicts as one worker (6 tries), at the speed of one worker.
+
+**The waits on Cyanotype,** one worker, no other search, 8 tries of 4 games at 5 to 10 visits a second:
+
+- 6 accepted tries took 24.0 to 47.8 seconds, and 2 refused ones 33.9 and 42.8. Below 8.5 visits a second, the 256
+  visits that a label needs take longer than the 30 seconds of the second look.
+- "Waiting for the engine" showed in 1 of 8 tries, for 2.2 seconds.
+- At design 35's 16 visits a second, the same searches give a yes after 16 seconds. At 10 they give a yes after 26 and
+  a no after 32, and at 8.5 both after 30.
+- A fifth game was not measured: its page was not ready for the file within 15 seconds, and the script stops there.
+
+**Right turns that the page refuses,** on Hedge School. "Right" is a loss of at most 0.05 by a search of 4,096 visits
+with the same network, so an error of the network itself stays hidden. 12 refused tries that lost more than 0.15 by
+the page's own search have no reference.
+
+- The page refused 6 of 18 right turns (95% interval 16 to 56%), and accepted 11 of 51 wrong ones (12 to 35%).
+- The refused right turns lost 0.050 to 0.105 by the page's search, and 0.012 to 0.045 by the reference.
+- The page's loss differs from the reference's by 0.065 (root mean square), more than the limit itself. Chance is not
+  the cause: the same try gave the same values in 13 of 13 pairs. The page's 512 visits are too few to agree with
+  4,096.
+- **A margin on the limit** does not separate the two kinds, by the same stored searches:
+
+| Limit | Right turns refused, of 18 | Wrong turns accepted, of 51 |
+|---|---|---|
+| 0.05, today's | 6 | 11 |
+| 0.055 | 5 | 12 |
+| 0.06 | 5 | 14 |
+| 0.065 | 5 | 15 |
+| 0.07 | 5 | 17 |
+| 0.08 | 2 | 20 |
+
+- **The machine's speed changes a verdict near the limit.** The first look, after 10 seconds, falls on fewer visits on
+  a slower machine. 2 of 15 tries got a yes there and a no at 512 visits.
+
+**Not explained:** the page never offered one of the mistakes that the script had made, so its 5 tries are not played.
+The altered file is no evidence of a fault in the page. One click in the first run did not register, and the same try
+then passed.
