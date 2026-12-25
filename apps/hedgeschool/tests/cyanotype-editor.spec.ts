@@ -321,8 +321,8 @@ test("a link with a set-up start opens from it", async ({ page }) => {
 test("a set-up start with one star and one point: the player's card says \"1 point\" and \"1 star\"", async ({ page }) => {
   // The standard start, where Blue has 1 of its 6 stars and a score of 1, in turn 7
   const [blue, red, blueHand, redHand] = STANDARD_START.split(" ");
-  const cells = blue.split(";"), one = cells.find(c => c.endsWith("s"));
-  const start = [cells.filter(c => !c.endsWith("s") || c === one).join(";"), red, blueHand, redHand, "b2", "1/0", 11].join(" ");
+  const cells = blue.split(";"), star = cells.find(c => c.endsWith("s"));
+  const start = [cells.filter(c => !c.endsWith("s") || c === star).join(";"), red, blueHand, redHand, "b2", "1/0", 11].join(" ");
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [], nodes: [], start }, 0));
   const cards = page.locator("[data-player-card]").filter({ visible: true });
   await expect(cards.first()).toContainText(/\D1\s*point\s*·\s*1\s*star\s*$/, { timeout: 120_000 });

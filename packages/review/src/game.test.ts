@@ -89,7 +89,7 @@ test("the players' names: the game's where it gives them (Tak's White and Black)
 });
 
 test("the word after a card's number: the singular where the card writes 1, and a word without one stays", () => {
-  const card = (n: number, ...words: [string?, string?]) => `${fmtScore(n)} ${cardWord(n, ...words)}`;
+  const card = (n: number, word?: string, one?: string) => `${fmtScore(n)} ${cardWord(n, word, one)}`;
   // Hedge School and Cyanotype, which name no word: Enclosure's scores have halves
   assert.deepEqual([0, 0.5, 1, 1.4, 1.5, 2, 1001].map(n => card(n)),
                    ["0 points", "1 point", "1 point", "1 point", "2 points", "2 points", "1,001 points"]);
