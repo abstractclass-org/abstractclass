@@ -16,18 +16,15 @@ import { firstTurns } from "./records.ts";
 import { openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NETWORK_WORDS } from "./network-hold.ts";
+import { network } from "./networks.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE_PATH = "tests/fixtures/hedgefund-review.json";
 const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<string, unknown> & { record: string };
 const RECORD = firstTurns(FIXTURE.record, 3);
 
-/** Hedge School's networks, from its engine lock. */
-const LOCK = JSON.parse(readFileSync(new URL("../engine.lock.json", import.meta.url), "utf8")) as
-  { artifacts: { id: string; kind: string; displayName?: string }[] };
-const network = (name: string) => LOCK.artifacts.find(a => a.kind === "model" && a.displayName === name)!.id;
 /** The network of the settings, which loads, and the network that the case chooses, which does not load. */
-const FIRST = network("HedgeFund 0.2"), CHOSEN = network("HedgeFund 0.2 Lite");
+const FIRST = network("HedgeFund 0.2").id, CHOSEN = network("HedgeFund 0.2 Lite").id;
 /** The two networks' choices in the Network setting: each its name, then its download, with no-break spaces. */
 const FIRST_RADIO = /^HedgeFund\s0\.2\s\(/, CHOSEN_RADIO = /^HedgeFund\s0\.2\sLite\s\(/;
 /** The engine's settings: on at the lite review, on the CPU, with two workers. */

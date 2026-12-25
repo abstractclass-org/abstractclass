@@ -1,5 +1,5 @@
-// Hedge School's networks, from its engine lock, and stored results given to another network, for the specs that open
-// the Analysis board on results of a network that they choose.
+// Hedge School's networks, from its engine lock, for the specs that choose one in the engine's settings, and stored
+// results given to another network, for the specs that open a board on them.
 import { readFileSync } from "node:fs";
 import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 
