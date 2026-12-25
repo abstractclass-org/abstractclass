@@ -114,9 +114,10 @@ for (const { site, base, engine, key, engineKey, first, more } of SITES) {
     });
 
     // The scroll is the practice package's (PracticePage, showLines), so one site has the case. The side buttons are at
-    // the card's foot, and the line is at its top.
+    // the card's foot, and the line is at its top. A phone's window is as tall as its browser's bars leave it (390 x 664
+    // is Playwright's iPhone 13): the 844 pixels of the whole screen show the line and the side buttons together.
     if (site === "Hedge School") test("a side that starts no game, on a phone: its line comes into view", async () => {
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width: 390, height: 664 });
       await keepUnmade(["D10-G10"]);
       await answerRequests(page, message => m => { // once armed, the rules engine fails as it reads a game
         if ((window as { failing?: boolean }).failing && m.request?.action?.startsWith("describe"))
