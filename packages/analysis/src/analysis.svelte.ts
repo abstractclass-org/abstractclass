@@ -539,15 +539,16 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** The path `target`, with each move that gives the same position as a move of the tree from there on that move
    *  (tree.ts, sameNodes): one position is one node (Cyanotype's design 33, item 9). `target` itself for a game without
-   *  `afterKey`. */
-  nodesOf(target: string[]): string[] {
+   *  `afterKey`. The first `from` moves are on the tree's moves already: a line from a position of the tree starts after
+   *  them, so that a long game's moves are not read again. */
+  nodesOf(target: string[], from = 0): string[] {
     const afterKey = this.game.afterKey;
     if (!afterKey) return target;
     const pass = this.game.moveName(null);
     return sameNodes(target, path => (this.treeMoves.get(pathKey(path)) ?? []).map(m => this.game.moveName(m)), (path, name) => {
       const before = this.positionAt(path);
       return !before ? null : name === pass ? name : afterKey(this.game.parseMove(name), before);
-    });
+    }, from);
   }
 
   /** The analysis of the position after the engine's second choice at `path`, which confirms a Great (confirmGreats). */

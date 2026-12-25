@@ -64,7 +64,7 @@
     earlierAt(path: string[], mover: Player): Analysis<G["move"]> | undefined; // before the other player's last turn, which a Great must gain on
     valuesAt(path: string[]): Analysis<G["move"]> | undefined; // the values that judge a position: the book's where it holds it, else the engine's
     analysisOf(path: string[]): Analysis<G["move"]> | undefined; // a position's analysis, with the moves that give one position as twins
-    nodesOf(path: string[]): string[]; // the path along the tree's nodes, where its moves give their positions
+    nodesOf(path: string[], from?: number): string[]; // the path along the tree's nodes, where its moves give their positions
     awaitsGreat(key: string): boolean; // the move into this path key waits for the searches of its Great
     judgeFailed(key: string): boolean; // a search that the move into this path key waits for failed, and none runs since
     turnKeys(path: string[]): string[]; // the variation moves that evaluating this move's quality judges
@@ -217,12 +217,13 @@
   import { searchFill, visitsText } from "./searchLine.ts";
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";
   import { imageLine, lineFrames } from "./lineImage.ts";
+  import { twinsTitle } from "./twinsTitle.ts";
   import Toast from "@abstractclass/site/Toast.svelte";
   import { momentsOf } from "@abstractclass/analysis/learn.ts";
   import {
     moveNumber, moveRows, opensTurn, HARD_NOTE, complexity, deepEnough, isHard, turnComplexity, likelyMoves, HARD, METER_GROUPS, turnCost, judgeTurn, judgeBranchMove, labelInTurn, valuesAfter, endValues, finalOf, moverWin, chancePct, costText, pct, shownCandidates, distinctCandidates, rankOf, twinsOf, enoughVisits, threatTurn, trustedLine, type Candidate, LABELS, LABEL_TEXT, LABEL_GLYPH, type Label, type MoveJudgment, type Review, type Unit, type TurnJudgment, type TurnReview,
   } from "@abstractclass/analysis/model.ts";
-  import { branchChildren, branchLine, branchRows, mainIndex, nextFork, pathKey, prefixKeys, prevFork, sharedLength, siblingLine, treeLines, withLine,
+  import { branchChildren, branchLine, branchRows, mainIndex, nextFork, pathKey, prefixKeys, prevFork, sharedLength, siblingLine, treeLines, treeMarks, withLine,
            type BranchRow } from "@abstractclass/analysis/tree.ts";
 
   interface Props {
@@ -609,18 +610,14 @@
     if (k > 0) pick(k);
   };
   const hoverRank = $derived(hover ? rankOf(view, analysis, hover) : 0);
+  /** The path of an engine's line from a position of the tree, along the tree's moves that give its positions (nodesOf):
+   *  the tree can have a move of the line under another name. */
+  const linePath = (start: string[], line: G["move"][]): string[] => {
+    const p = [...start, ...line.map(m => view.moveName(m))];
+    return game?.nodesOf(p, start.length) ?? p;
+  };
   // How far the listed line follows the tree from here: its edges played in the game, or in a variation.
-  const listKnown = $derived.by((): ("game" | "branch")[] => {
-    const out: ("game" | "branch")[] = [];
-    let p = path;
-    for (const e of listLine ?? []) {
-      p = [...p, view.moveName(e)];
-      if (mainIndex(p, mainNames) !== null) out.push("game");
-      else if (pathKey(p) in branches) out.push("branch");
-      else break;
-    }
-    return out;
-  });
+  const listKnown = $derived(treeMarks(linePath(path, listLine ?? []), path.length, mainNames, key => key in branches));
   const play = (k: number) => { if (listLine) playPath([...path, ...listLine.slice(0, k + 1).map(m => view.moveName(m))], "listed line played"); };
   /** Plays a line from the start: along the tree where it is there, as a new variation where it is not, then goes there.
    *  It goes nowhere where the player deleted the line's start meanwhile (`onplay`). A review snapshot plays along the
@@ -913,13 +910,11 @@
   type EngineStep = { k: number; mover: Player; turn: MoveNumber };
   interface EngineBranch { search: string[]; start: string[]; line: G["move"][]; paths: string[][]; steps: Map<string, EngineStep> }
   function engineBranch(search: string[]): EngineBranch | null {
-    const best = bestLine(search);
-    let m = 0;
-    while (m < best.length && mainNames[search.length + m] === view.moveName(best[m])) m++;
-    const start = mainNames.slice(0, search.length + m), line = best.slice(m), from = positionOf(start);
+    const best = bestLine(search), nodes = linePath(search, best), start = nodes.slice(0, sharedLength(nodes, mainNames));
+    const line = best.slice(start.length - search.length), from = positionOf(start);
     if (!line.length || !from) return null;
     const movers = view.lineMovers(from, line.length), turns = turnsFrom(start, movers);
-    const paths = line.map((_, k) => [...start, ...line.slice(0, k + 1).map(m => view.moveName(m))]);
+    const paths = line.map((_, k) => nodes.slice(0, start.length + k + 1));
     return { search, start, line, paths, steps: new Map(paths.map((p, k) => [pathKey(p), { k, mover: movers[k], turn: turns[k] }])) };
   }
   /** A turn or an edge as its note names it: without the engine's best where that is the answer of a mistake that is not
@@ -2495,7 +2490,7 @@
           <!-- A name never passes its cell. A name that fits its cell (`fitName`) leaves room for the twins' mark. -->
           <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none overflow-hidden whitespace-nowrap {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : 'max-w-full'} [--on-text:var(--panel)]
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
-                class="flex-none leading-none font-normal text-muted" title="{view.twinWords ?? "Mirror"}: {twins.map(t => view.moveName(t.edge)).join(', ')}">⇅</span>{/if}</div></td>
+                class="flex-none leading-none font-normal text-muted" title={twinsTitle(view, twins)}>⇅</span>{/if}</div></td>
           <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
           {#if leadColumn}<td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>{/if}
           <td>{c.visits}</td>

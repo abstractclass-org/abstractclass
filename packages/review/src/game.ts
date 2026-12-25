@@ -527,8 +527,8 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
    *  wider than the cell, down to this share of its size, where it is cut. For names whose widths differ much
    *  (Blueprints' edits and placements, and their glyphs). None: `nameText` gives the size. */
   fitName?: number;
-  /** The words before a candidate's twins in the title of the table's mark ⇅: what the twins are to it (model.ts,
-   *  Candidate `twinOf`). None: "Mirror", Enclosure's symmetric twins. */
+  /** The words before a candidate's symmetric twins in the title of the table's mark ⇅ (twinsTitle.ts). None: "Mirror",
+   *  as Enclosure's. The moves that give the same position (`samePosition`) have their own words in each game. */
   twinWords?: string;
   /** The game's engine gives no lead: its network does not train one, so the reply's `scoreLead` holds no estimate
    *  (Tak's: Mistak's design 34, "The lead"). A property of the game, which the page knows before the engine starts,

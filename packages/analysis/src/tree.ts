@@ -41,16 +41,30 @@ export function branchLine(path: string[], main: string[]): { start: string[]; k
 /** The path `target`, with each move that gives the same position as a move of the tree from there on that move: one
  *  position is one node (the game's `afterKey`: Cyanotype's design 33, item 9). `children(path)` gives the moves of the
  *  tree from a path, and `keyAt(path, name)` the key of the position that the move `name` gives from it, or null where
- *  the position at `path` is not known: past the tree's end, where the moves make new nodes. */
+ *  the position at `path` is not known: past the tree's end, where the moves make new nodes. The first `from` moves are
+ *  on the tree's moves already. */
 export function sameNodes(target: string[], children: (path: string[]) => string[],
-                          keyAt: (path: string[], name: string) => string | null): string[] {
+                          keyAt: (path: string[], name: string) => string | null, from = 0): string[] {
   const out = [...target];
-  for (let k = 0; k < out.length; k++) {
+  for (let k = from; k < out.length; k++) {
     const before = out.slice(0, k), kids = children(before);
     if (kids.includes(out[k])) continue;
     const key = keyAt(before, out[k]), same = key === null ? undefined : kids.find(name => keyAt(before, name) === key);
     if (!same) break;
     out[k] = same;
+  }
+  return out;
+}
+
+/** How far the path `target` follows the tree after its first `from` moves: each move there, as a move of the game's line
+ *  or of a variation (`isBranch`, by its path key), up to the first move that the tree does not have. */
+export function treeMarks(target: string[], from: number, main: string[], isBranch: (key: string) => boolean): ("game" | "branch")[] {
+  const out: ("game" | "branch")[] = [];
+  for (let k = from + 1; k <= target.length; k++) {
+    const p = target.slice(0, k);
+    if (mainIndex(p, main) !== null) out.push("game");
+    else if (isBranch(pathKey(p))) out.push("branch");
+    else break;
   }
   return out;
 }

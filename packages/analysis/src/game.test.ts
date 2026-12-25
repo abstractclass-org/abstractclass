@@ -15,6 +15,7 @@ import { toAnalysis } from "./reply.ts";
 import { annotatedRecord } from "./annotate.ts";
 import { pairs, wordFields, words, type Words } from "./testing/game.ts";
 import { turnsOfTwo } from "./testing/pool.ts";
+import { treeMarks } from "./tree.ts";
 import { turnFromCount } from "./turns.ts";
 
 memoryDb();
@@ -271,11 +272,15 @@ test("the analysis of a game gives each position's analysis with the moves that 
   assert.deepEqual(other.nodesOf(["ab", "x"]), ["ba", "x"]);
   assert.deepEqual(other.nodesOf(["d", "c"]), ["d", "c"]);
   assert.deepEqual(other.nodesOf(["ac"]), ["ac"]);
+  // An engine's line from the start is on the variation, under the variation's name; the moves before `from` stay
+  assert.deepEqual(treeMarks(other.nodesOf(["ab", "x"], 0), 0, ["d", "c"], key => key in other.branches), ["branch"]);
+  assert.deepEqual(other.nodesOf(["ab", "x"], 1), ["ab", "x"]);
   // A game without the key: the path as it is
   const plain = new GameAnalysis(words, pool, ["ba", "c"], "twins-plain");
   await plain.start();
   const path = ["ab"];
   assert.equal(plain.nodesOf(path), path);
+  assert.equal(plain.nodesOf(path, 0), path);
 });
 
 test("a try of the engine's best turn under other names is the best turn, with no search", async () => {

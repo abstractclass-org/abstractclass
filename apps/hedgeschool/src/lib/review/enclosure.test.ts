@@ -359,3 +359,7 @@ test("the point that a player clicks first is a node of the player's, the edge's
   // An edge from the end of the turn's edge before it
   assert.deepEqual(startPoint([8, 10, 6, 8], p, [[3, 9, 6, 8]]), [6, 8]);
 });
+
+test("Enclosure gives no key of the position after a move: each edge gives a position of its own", () => {
+  assert.equal("afterKey" in enclosure, false); // so the review compares its edges by name (GameAnalysis, nodesOf)
+});

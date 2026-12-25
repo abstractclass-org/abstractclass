@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { judgeTry, type Moment } from "@abstractclass/analysis/learn.ts";
-import { sameNodes } from "@abstractclass/analysis/tree.ts";
+import { sameNodes, sharedLength, treeMarks } from "@abstractclass/analysis/tree.ts";
 import { afterKey, blueprints, handAfter, shortNote, type Blueprints, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
@@ -105,6 +105,18 @@ test("the tree takes a move that gives the same hand as a move of the tree along
   const keyAt = (path: string[], name: string) => (path.length ? null : afterKey(move(name), AT_83));
   assert.deepEqual(sameNodes([PLAIN, "1@8,-1"], children, keyAt), [STAR, "1@8,-1"]);
   assert.deepEqual(sameNodes([OTHER], children, keyAt), [OTHER]);
+});
+
+test("the engine's line leaves the game after a move that the game played under another name", () => {
+  // The game moved the plain cell and placed blueprint 2. The engine's line moves the star, the same hand
+  const game = [PLAIN, "2@-13,1"], line = [STAR, "1@8,-1"];
+  const children = (path: string[]) => (path.every((m, i) => m === game[i]) ? game.slice(path.length, path.length + 1) : []);
+  const keyAt = (path: string[], name: string) => (path.length ? name : afterKey(move(name), AT_83));
+  const nodes = sameNodes(line, children, keyAt);
+  assert.deepEqual(nodes, [PLAIN, "1@8,-1"]);
+  assert.equal(sharedLength(nodes, game), 1);
+  assert.deepEqual(treeMarks(nodes, 0, game, () => false), ["game"]);
+  assert.deepEqual(treeMarks(sameNodes([OTHER, "1@8,-1"], children, keyAt), 0, game, () => false), []);
 });
 
 test("a try of the game's turn under another name is the game's turn in its order, and is searched in the other", () => {

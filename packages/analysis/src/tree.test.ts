@@ -2,7 +2,7 @@
 // a game. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { branchChildren, branchLine, branchRows, lastMove, mainIndex, nextFork, pathKey, prevFork, sameNodes, sharedLength, siblingLine, treeLines, withLine } from "./tree.ts";
+import { branchChildren, branchLine, branchRows, lastMove, mainIndex, nextFork, pathKey, prevFork, sameNodes, sharedLength, siblingLine, treeLines, treeMarks, withLine } from "./tree.ts";
 
 const main = ["a", "b", "c", "d"];
 
@@ -106,4 +106,18 @@ test("a move that gives the same position as a move of the tree goes along that 
   assert.deepEqual(sameNodes(["ba", "z", "dc"], children, keyAt), ["ab", "z", "dc"]); // z is new: past it, nothing known
   assert.deepEqual(sameNodes(["ab", "c"], children, keyAt), ["ab", "c"]);
   assert.deepEqual(sameNodes(["ac"], children, keyAt), ["ac"]); // another position: a new node
+  // A line from a position of the tree: the moves before it stay as they are, and are not read
+  const read: string[] = [];
+  assert.deepEqual(sameNodes(["ab", "yx"], path => { read.push(pathKey(path)); return children(path); }, keyAt, 1), ["ab", "xy"]);
+  assert.deepEqual(read, ["ab"]);
+});
+
+test("a line's marks follow the tree: the game's moves, then a variation's, up to the first move that is new", () => {
+  const main = ["ab", "c", "d"], branches = new Set(["ab xy", "ab xy z"]), marks = (target: string[], from: number) =>
+    treeMarks(target, from, main, key => branches.has(key));
+  assert.deepEqual(marks(["ab", "c", "e", "d"], 0), ["game", "game"]);
+  assert.deepEqual(marks(["ab", "xy", "z", "w"], 0), ["game", "branch", "branch"]);
+  assert.deepEqual(marks(["ab", "xy", "z", "w"], 1), ["branch", "branch"]);
+  assert.deepEqual(marks(["yx"], 0), []); // another name: the caller brings the line to the tree's moves (sameNodes)
+  assert.deepEqual(marks(["ab"], 1), []);
 });

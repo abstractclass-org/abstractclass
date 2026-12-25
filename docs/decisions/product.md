@@ -16294,3 +16294,17 @@ not read its record, and only there did the problem's line go when the player ty
 - **The layout shift** is 0 at 1,366 × 657. At 390 × 760 and 390 × 1,100 it is 0 once the visitor has answered the
   consent card, in 6 reloads each. While the card waits for an answer, it is 0.41 and 0.28 in most reloads, before and
   after this change: the room that the page keeps for the card at its end moves as the page fills.
+
+### The engine's line follows the tree by position (2026-12-26)
+
+- **What:** the engine's line under a note, and the marks of the line under the table, take a move that gives the
+  position of a move of the tree as that move (design 33, item 9). Both read `nodesOf`, as the tree does, so no game has
+  a rule of its own. Enclosure and Tak give no `afterKey`, so their lines stay as they were.
+- **How often:** the eight stored reviews of Blueprints have no such line against the game's moves, in about 11,200
+  lines compared. The browser case uses a made-up best turn.
+- **Cost:** `nodesOf` starts at the line's position, not at the game's start. For a line of 20 moves it takes 0.05 ms
+  in a game of 120 moves, Blueprints' longest, and 27 ms in one of 6,000 (1,451 ms from the game's start).
+- **The mark ⇅** names each twin by its kind. The stored results of Blueprints hold no symmetric twin (15,562
+  candidates), so its titles stay as they are.
+- **Not changed:** a Great's confirmation searches the position after the second choice by its name. A variation with
+  another name for that position would save that one search.
