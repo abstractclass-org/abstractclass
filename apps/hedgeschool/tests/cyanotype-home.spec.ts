@@ -3,9 +3,9 @@
 // page asks the engine for nothing while the board plays: no worker, no message to a worker and no request for the
 // engine's files. And each scene's labels are the Review tab's labels by move for the same game, reviewed there from the
 // same stored review with the engine off. The label's badge of each scene's labelled move is no smaller than on Hedge
-// School's home board. The zoom onto the move is a cut with reduced motion, and moves nothing else on the page. These
-// cases step the page's clock: in real time they wait only for the scenes to load. Without the engine's files the
-// tests skip, with a message. Run:
+// School's home board. The zoom onto the move is a cut with reduced motion, and moves nothing else on the page. The
+// cases of the badge and the zoom step the page's clock: in real time they wait only for the page to load, with its
+// fonts and its scenes. Without the engine's files the tests skip, with a message. Run:
 // npm run test:layout -- tests/cyanotype-home.spec.ts, with CYANOTYPE_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";

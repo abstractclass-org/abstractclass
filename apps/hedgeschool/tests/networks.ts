@@ -10,7 +10,8 @@ export const LOCK = JSON.parse(readFileSync(new URL("../engine.lock.json", impor
 export const network = (name: string) => LOCK.artifacts.find(a => a.kind === "model" && a.displayName === name)!;
 
 /** The results `analyses` as another network's, whose file's SHA-256 is `model`: the keys name it in their place. */
-export const asModel = (analyses: [string, unknown][], model: string) => analyses.map(([key, value]): [string, unknown] => {
-  const k = readAnalysisKey(key);
-  return [key.replace(`|${k.model}|`, `|${model}|`), value];
-});
+export const asModel = (analyses: [string, unknown][], model: string) =>
+  analyses.map(([key, value]): [string, unknown] => {
+    const k = readAnalysisKey(key);
+    return [key.replace(`|${k.model}|`, `|${model}|`), value];
+  });
