@@ -16222,11 +16222,11 @@ a normal size. It is now #f47169. The light theme keeps #c62b2f. The contrasts a
 | Dark, before | #e24845 | 4.16 | 3.69 | 3.22 |
 | Dark, now | #f47169 | 5.88 | 5.21 | 4.55 |
 
-- **One token for the three backgrounds.** 67 lines take the colour: 42 on the page, 22 on a panel, 1 on either
+- **One token for the three backgrounds.** 68 lines take the colour: 42 on the page, 23 on a panel, 1 on either
   (`TabOnlyLine.svelte`), and 2 on panel-2 (the toast and the dialog that imports a position or moves). A second token
   for the 2 lines would give the sites two reds for one meaning.
-- **The shade** keeps the hue of the old one (OKLCH 25.6 degrees) at 0.85 of its chroma, and it is lighter by 0.083. The
-  old red mixed with white (#e97774) passes too, but it has less chroma (0.142, not 0.162) and is paler.
+- **The shade** keeps the hue of the old one (OKLCH 25.6 degrees) at 0.85 of its chroma, and it is lighter by 0.084. The
+  old red mixed with white (#e97774) passes too, but it has less chroma (0.142, not 0.163) and is paler.
 - **The danger fill keeps its red** (`--danger`, #e24845 in the dark theme). It was a token of its own already. White on
   it is 4.00 to 1, and white on the new `--error` would be 2.83 to 1. In the light theme white on `--danger` (#d43a3a)
   is 4.70 to 1. So the dark theme's danger button is also under 4.5 to 1. This change leaves it as it was.
