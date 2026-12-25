@@ -5,7 +5,8 @@
 // the paste's), with its help line, scrolls clear of it (intoViewClearOfCard, pageScroll.ts). The failed keeps of the
 // import page and the shared review's arrival, and Cyanotype's refusal of a partner's game, show their line near the
 // page's top, clear of the card. On the review in one column, the step bar keeps its own room and the card's room is
-// the rest. With the banner answered, the room goes and the form's failure lines do not move the page. From 640 pixels the
+// the rest. The room is no layout shift when a page's content comes after the card and pushes it down. With the banner
+// answered, the room goes and the form's failure lines do not move the page. From 640 pixels the
 // card is narrower than the window and the page keeps no room. The line of a game that the browser did not delete shows in
 // the game's row, so that it is in view in a long list too, and from 640 pixels the list keeps the card's room for it
 // (GameList.svelte). A touch screen, as a phone: the document scrolls (site.css).
@@ -17,11 +18,12 @@
 // MISTAK_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { reviewLink } from "../../../packages/analysis/src/share.ts";
+import { NAME } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { ENCLOSURE_CODE } from "../src/lib/game/share.ts";
 import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/record.ts";
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
-import { CYANOTYPE, testRecord, toolLink } from "./cyanotype-review.ts";
+import { CYANOTYPE, reviewStoredFile, testRecord, toolLink } from "./cyanotype-review.ts";
 import { uncopyableWrites } from "./not-kept.ts";
 import { deleteGame, failDeletes, openKeptGames } from "./kept-game.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
@@ -44,13 +46,17 @@ const mistakShared = () => {
   return encodeShare({ module: "00000000", model: "00000000", visits: 512, tags, moves, branches: [] });
 };
 
+const openHedgeSchoolReview = (page: Page) => openReviewFile(page, FIXTURE, { engine: { on: false } });
+
 /** A site as these tests use it: its name, an address on it, the review file that its Review tab loads, the label of
  *  its paste, and its pages with a failure line after a failed keep, each by its address and the button that keeps
  *  the game. The addresses come in the case: Cyanotype's need its preview (toolLink). The partner's arrival
  *  (PartnerArrival) fails its keep only after a partner's link, which no preview has: its refusal of a sender that is
- *  not a partner stands in, at the same place on the page, with no button. Mistak has no partner site. */
+ *  not a partner stands in, at the same place on the page, with no button. Mistak has no partner site. `storeReview`
+ *  opens a game's review with the engine off, which the browser then keeps. */
 const SITES = [
   { name: "Hedge School", at: (path: string) => path, game: () => RECORD, file: FIXTURE, paste: "A game record",
+    storeReview: openHedgeSchoolReview,
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", record: RECORD })}`,
                            button: "Review the game" },
@@ -58,7 +64,7 @@ const SITES = [
                                        button: "Review it" },
     } },
   { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href, game: testRecord, file: FIXTURE,
-    paste: "A game record",
+    paste: "A game record", storeReview: (page: Page) => reviewStoredFile(page),
     arrivals: {
       "the import page": { path: () => toolLink({ at: 5 }), button: "Review the game" },
       "the shared review's arrival": { path: () => blueprintsLink("", sent(readBlueprints(testRecord(2))), [], RUN),
@@ -67,6 +73,7 @@ const SITES = [
                                  button: null },
     } },
   { name: "Mistak", at: atMistak, game: () => THREE_MOVES, file: MISTAK_REVIEW, paste: "A link to a game, or a game record",
+    storeReview: (page: Page) => openMistakReview(page),
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
                                                                          site: "playtak.com", record: THREE_MOVES })}`,
@@ -130,6 +137,44 @@ async function tapLoadFile(page: Page, at: (path: string) => string) {
   const chooser = page.waitForEvent("filechooser", { timeout: 10_000 });
   await pressAboveCard(page, page.locator("label:has(input[type=file])"));
   return chooser;
+}
+
+/** Every layout shift of the page since it opened, added up: at least the browser's Cumulative Layout Shift, which counts
+ *  the largest burst alone. WebKit does not measure it: there this gives 0. */
+const layoutShift = (page: Page) => page.evaluate(async () => {
+  await new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+  const observer = new PerformanceObserver(() => {});
+  observer.observe({ type: "layout-shift", buffered: true });
+  const shifts = observer.takeRecords() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[];
+  observer.disconnect();
+  return shifts.filter(shift => !shift.hadRecentInput).reduce((sum, shift) => sum + shift.value, 0);
+});
+
+/** Another tab, on the site's page at `url`, holds the browser's store of the site: what a page reads of it waits until
+ *  the call that this answers. */
+async function holdStore(page: Page, url: string) {
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await other.evaluate(name => new Promise<void>((held, fail) => {
+    const opened = indexedDB.open(name);
+    opened.onerror = () => fail(opened.error);
+    opened.onsuccess = () => {
+      const stores = [...opened.result.objectStoreNames], store = opened.result.transaction(stores, "readwrite").objectStore(stores[0]);
+      const keep = () => { store.count().onsuccess = () => { held(); keep(); }; }; // a request on its way keeps the hold
+      keep();
+    };
+  }), NAME);
+  return () => other.close();
+}
+
+/** The page waits for what `release` lets go, with the card on it and the card's room in the window. Then its `content`
+ *  comes. */
+async function opensUnderCard(page: Page, content: Locator, release: () => unknown) {
+  await expect(card(page)).toBeVisible({ timeout: 60_000 });
+  await expect.poll(async () => parseFloat(await room(page, "height"))).toBeGreaterThan(0);
+  await expect(content).toHaveCount(0);
+  await release();
+  await expect(content).toBeVisible({ timeout: 120_000 });
 }
 
 /** The step bar's height (--step-dock), when one is fixed at the window's foot: else 0. */
@@ -249,6 +294,31 @@ for (const site of SITES) {
       });
     });
 
+    test.describe("390 px wide", () => {
+      test.use({ viewport: phone(390) });
+
+      // The card comes while the page shows one line, and the room for it stands under that line, in the window. The
+      // content then comes and pushes the room down. Each case holds what the page waits for until the room is there, so
+      // that the two come in this order on a slow machine too.
+      test("a stored review that opens under the card is no layout shift", async ({ page }) => {
+        await site.storeReview(page);
+        const release = await holdStore(page, site.at("/about"));
+        await page.reload();
+        await opensUnderCard(page, page.locator("main.review:not([aria-busy])"), release);
+        expect(await layoutShift(page)).toBeLessThan(0.1);
+      });
+
+      test("a shared review's arrival that opens under the card is no layout shift", async ({ page }) => {
+        const { path, button } = site.arrivals["the shared review's arrival"];
+        let release = () => {};
+        const released = new Promise<void>(resolve => { release = resolve; });
+        await page.route("**/engine/manifest.json", async route => { await released; await route.continue(); });
+        await page.goto(site.at(path()));
+        await opensUnderCard(page, page.getByRole("button", { name: button, exact: true }), release);
+        expect(await layoutShift(page)).toBeLessThan(0.1);
+      });
+    });
+
     for (const width of [360, 390] as const) {
       test.describe(`${width} px wide, a failed keep`, () => {
         test.use({ viewport: phone(width) });
@@ -300,7 +370,7 @@ for (const site of SITES) {
 
 /** The sites whose review these cases open, each with the way it opens a game's review with the engine off. */
 const REVIEWS = [
-  { name: "Hedge School", open: (page: Page) => openReviewFile(page, FIXTURE, { engine: { on: false } }) },
+  { name: "Hedge School", open: openHedgeSchoolReview },
   { name: "Mistak", open: openMistakReview },
 ] as const;
 

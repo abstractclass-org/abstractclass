@@ -144,9 +144,14 @@
      document on a touch screen. The page's own margin below its last line stays as the gap. Without the card the room
      is 0. The review's step bar, fixed to the window's bottom on a phone, already keeps its own room at the area's end
      (--step-dock, review.css in packages/review), and the card covers the bar: this room is only the rest. From 640
-     pixels the card is narrower than the window, at its left, and the page keeps no room for it. */
+     pixels the card is narrower than the window, at its left, and the page keeps no room for it.
+     Its visibility is hidden because the room is empty, and the browser's measure would count it as a layout shift when
+     the page's content comes and moves it. */
   @media screen and (width < 40rem) {
-    #page::after { content: ""; display: block; height: max(0px, var(--corner-card, 0px) - var(--step-dock, 0px)); }
+    #page::after {
+      content: ""; display: block; visibility: hidden;
+      height: max(0px, var(--corner-card, 0px) - var(--step-dock, 0px));
+    }
   }
   body {
     background: var(--bg);
