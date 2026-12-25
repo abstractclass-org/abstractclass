@@ -200,7 +200,10 @@
         <label for="edge-count">Edges played</label>
         <span class="flex flex-wrap items-center gap-2">
           <input id="edge-count" type="number" min="0" max={LAST_COUNT} value={pos.count} class={[FIELD, "w-20"]}
-                 onchange={e => setCount(e.currentTarget.valueAsNumber)} />
+                 onchange={e => {
+                   setCount(e.currentTarget.valueAsNumber);
+                   e.currentTarget.value = String(pos.count); // a number that the editor refuses goes back
+                 }} />
           <span class="text-muted">{mover.left ? `${mover.left} ${mover.left === 1 ? "edge" : "edges"} left in the turn` : "The game is over"}</span>
         </span>
         <span>To play</span>
@@ -213,10 +216,16 @@
         </span>
         <label for="blue-score">Blue's score</label>
         <input id="blue-score" type="number" min="0" step="any" value={pos.scores[0]} class={[FIELD, "w-28"]}
-               onchange={e => setScore(0, e.currentTarget.valueAsNumber)} />
+               onchange={e => {
+                 setScore(0, e.currentTarget.valueAsNumber);
+                 e.currentTarget.value = String(pos.scores[0]);
+               }} />
         <label for="red-score">Red's score</label>
         <input id="red-score" type="number" min="0" step="any" value={pos.scores[1]} class={[FIELD, "w-28"]}
-               onchange={e => setScore(1, e.currentTarget.valueAsNumber)} />
+               onchange={e => {
+                 setScore(1, e.currentTarget.valueAsNumber);
+                 e.currentTarget.value = String(pos.scores[1]);
+               }} />
       </div>
       <p class="-mt-2 text-xs text-muted">The edge count includes the edges a timeout forfeited, and it sets who plays. A
         score adds the area its player encloses at each turn's end.</p>
