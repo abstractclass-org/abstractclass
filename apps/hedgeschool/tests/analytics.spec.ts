@@ -77,6 +77,34 @@ test("Hedge School: the consent banner asks only about the practice games' rando
   expect(await page.evaluate(k => localStorage.getItem(k), CONSENT_KEY)).toBe(JSON.stringify({ games: "granted" }));
 });
 
+// The import page with no game in its address goes on to the tools, and counts nothing (design 22). The tools page's
+// document waits, as on a slow network: the import page then stays long enough to load PostHog's client, which would
+// send its page view. The beacons keep what a page sends as it goes (tests/posthog.ts).
+for (const { site, address, consent } of [
+  { site: "Hedge School", address: (baseURL?: string) => baseURL, consent: CONSENT_KEY },
+  { site: "Cyanotype", address: () => CYANOTYPE, consent: CYANOTYPE_CONSENT_KEY },
+  { site: "Mistak", address: () => MISTAK, consent: MISTAK_CONSENT_KEY },
+]) {
+  test(`${site}, a build with PostHog's key: the import page with no game goes to the tools, and counts nothing`, async ({ context, baseURL }) => {
+    const base = address(baseURL);
+    test.skip(base === undefined, `no address of a ${site} preview`);
+    const sent = await answerPostHog(context);
+    await keepBeacons(context);
+    const page = await context.newPage();
+    await page.addInitScript(([key, choice]) => localStorage.setItem(key, choice), [consent, JSON.stringify({ games: "granted" })]);
+    await page.route("**/tools", async route => {
+      await new Promise(resolve => setTimeout(resolve, 3_000));
+      await route.continue();
+    });
+    await page.goto(new URL("/import", base).href, { waitUntil: "commit" }); // the page goes on before its load ends
+    await page.waitForURL("**/tools");
+    // The tools page's view: the analytics run, and every event of the import page has come
+    const seen = async () => (await withBeacons(page, sent)).map(e => `${e.event} ${String(e.properties.$pathname)}`);
+    await expect.poll(seen, { timeout: 15_000 }).toContain("$pageview /tools");
+    expect(await seen()).toEqual(["$pageview /tools"]);
+  });
+}
+
 // Learning from mistakes (design 35, item 6): `learn_end`, once for each time that the mode was open with a try, and the
 // feature `learning started`. The game is the layout test's (learn-review.ts), where Blue has one or two mistakes to
 // find. The engine is off and the tries' results are in the file, so each verdict comes with no search. The beacons keep
