@@ -276,13 +276,14 @@
     <h1 class="mb-1 text-2xl font-bold text-balance">{heading}</h1>
     <p class="mb-4 max-w-160 text-muted">{intro}</p>
     <form onsubmit={importGame}>
-      <!-- A problem marks the box with a red border, until the player types. -->
+      <!-- A problem marks the box with a red border and comes first in its description, until the player types. -->
       <label for="record" class="block mb-1 text-sm font-semibold">{box.label}</label>
       <textarea id="record" rows="4" bind:value={form.text} oninput={() => (form.problem = "")} spellcheck="false"
-                autocomplete={box.autocomplete} aria-describedby="game-hint" aria-invalid={form.problem !== ""}
+                autocomplete={box.autocomplete} aria-invalid={form.problem !== ""}
+                aria-describedby={form.problem ? "record-problem game-hint" : "game-hint"}
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={box.placeholder}></textarea>
-      {#if form.problem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-error [overflow-wrap:anywhere]" role="alert">{form.problem}</p>
+      {#if form.problem}<div {@attach intoViewClearOfCard}><p id="record-problem" class="mt-1.5 text-error [overflow-wrap:anywhere]" role="alert">{form.problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
         {#if importHelp}<p class="mt-1 text-sm">{importHelp}</p>{/if}</div>{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">

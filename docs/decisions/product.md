@@ -16242,6 +16242,8 @@ not read its record, and only there did the problem's line go when the player ty
 
 - **What:** Hedge School's and Cyanotype's boxes now do the same. `ReviewTab.svelte` holds the box. Each site gives its
   label and its example (`box`), in place of a snippet with its own copy of the field.
+- **For a screen reader** the box is then invalid (`aria-invalid`), and its description gives the problem's line before
+  the hint. The boxes in Practice's settings name their problem in the same way. Mistak's box did not do so before.
 - **Mistak keeps `autocomplete="off"`,** which decides what a reload puts back in the box. The other two do not have it.
 - **The mark is for each problem of the form,** as it was on Mistak. A game that the browser could not keep, or an
   engine that did not load, also marks the box, although the record can be right.
