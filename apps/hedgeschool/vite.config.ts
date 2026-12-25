@@ -3,10 +3,10 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defaultClientConditions, defineConfig, type Connect, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
+import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
 
 // The site's version: the commit it is built from (Cloudflare's build names it, else Git), for the footer.
@@ -32,17 +32,8 @@ if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TES
 // they leave Openings out: the live site and the deploy's previews. VITE_TEST_BOOK=0 leaves it out of a local build too.
 if (!process.env.CF_PAGES_BRANCH) process.env.VITE_TEST_BOOK ??= '1';
 
-// The userscript's versions (src/lib/game/tools.ts). For Tampermonkey: the build's time (UTC), which grows with each
-// build, so that Tampermonkey takes each new build as an update. For the import page: a hash of the files that make its
-// code (its frame in packages/import, and Hedge School's page code), so that it tells a player of an out-of-date
-// userscript only when that code changed.
-const now = new Date(), pad = (n: number) => String(n).padStart(2, '0');
-const userscriptVersion = `${now.getUTCFullYear()}.${now.getUTCMonth() + 1}.${now.getUTCDate()}.${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}`;
-const userscriptCode = createHash('sha256')
-	.update(['../../packages/import/src/userscript.ts', '../../packages/import/src/pageCode.ts',
-		...['tools.ts', 'meafPage.ts', 'meaf.ts', 'strategyjamPage.ts', 'strategyjam.ts'].map(f => `src/lib/game/${f}`)]
-		.map(f => readFileSync(f, 'utf8')).join('\0'))
-	.digest('hex').slice(0, 12);
+// The userscript's versions, for Tampermonkey and for the import page.
+const userscript = userscriptVersion(), code = userscriptCode('src/lib/game', ['tools.ts', 'meafPage.ts', 'meaf.ts', 'strategyjamPage.ts', 'strategyjam.ts']);
 
 // The engine files that the stored results name (src/lib/game/earlierResults.ts): the CPU module and the networks, by
 // SHA-256. The site's first start after a release that changes one removes the results that no stored game needs.
@@ -67,7 +58,7 @@ function testBook(): Plugin {
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
-		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion), __USERSCRIPT_CODE__: JSON.stringify(userscriptCode),
+		__USERSCRIPT_VERSION__: JSON.stringify(userscript), __USERSCRIPT_CODE__: JSON.stringify(code),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// ONNX Runtime Web (the GPU worker, @abstractclass/engine/gpuWorker.ts) in its form that takes its WebAssembly from

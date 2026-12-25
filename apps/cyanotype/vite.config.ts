@@ -3,9 +3,9 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
+import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
 
 // Cyanotype, Blueprints' site (docs/design/33-cyanotype.md), on Hedge School's build (apps/hedgeschool).
@@ -28,16 +28,8 @@ const origin = process.env.SITE_ORIGIN
 // VITE_PARTNER_TEST=1 sets it. Vite reads the VITE_ variables after it loads this file.
 if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TEST ??= '1';
 
-// The userscript's versions (src/lib/game/tools.ts), as Hedge School's. For Tampermonkey: the build's time (UTC), which
-// grows with each build. For the import page: a hash of the files that make its code (its frame in packages/import,
-// and Cyanotype's page code), so that it tells a player of an out-of-date userscript only when that code changed.
-const now = new Date(), pad = (n: number) => String(n).padStart(2, '0');
-const userscriptVersion = `${now.getUTCFullYear()}.${now.getUTCMonth() + 1}.${now.getUTCDate()}.${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}`;
-const userscriptCode = createHash('sha256')
-	.update(['../../packages/import/src/userscript.ts', '../../packages/import/src/pageCode.ts',
-		...['tools.ts', 'strategyjamPage.ts', 'strategyjam.ts'].map(f => `src/lib/game/${f}`)]
-		.map(f => readFileSync(f, 'utf8')).join('\0'))
-	.digest('hex').slice(0, 12);
+// The userscript's versions, for Tampermonkey and for the import page.
+const userscript = userscriptVersion(), code = userscriptCode('src/lib/game', ['tools.ts', 'strategyjamPage.ts', 'strategyjam.ts']);
 
 // The engine files that the stored results name (src/lib/game/earlierResults.ts), as Hedge School's: the CPU module and
 // the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored
@@ -47,7 +39,7 @@ const files = engineFiles(JSON.parse(readFileSync('engine.lock.json', 'utf8')));
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
-		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion), __USERSCRIPT_CODE__: JSON.stringify(userscriptCode),
+		__USERSCRIPT_VERSION__: JSON.stringify(userscript), __USERSCRIPT_CODE__: JSON.stringify(code),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// The engine package's two settings, as in Hedge School's vite.config.ts (design 29, "Consequences", and design 33,
