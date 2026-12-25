@@ -64,7 +64,7 @@
     earlierAt(path: string[], mover: Player): Analysis<G["move"]> | undefined; // before the other player's last turn, which a Great must gain on
     valuesAt(path: string[]): Analysis<G["move"]> | undefined; // the values that judge a position: the book's where it holds it, else the engine's
     analysisOf(path: string[]): Analysis<G["move"]> | undefined; // a position's analysis, with the moves that give one position as twins
-    nodesOf(path: string[], from?: number): string[]; // the path along the tree's nodes, where its moves give their positions
+    nodesOf(path: string[]): string[]; // the path along the tree's nodes, where its moves give their positions
     awaitsGreat(key: string): boolean; // the move into this path key waits for the searches of its Great
     judgeFailed(key: string): boolean; // a search that the move into this path key waits for failed, and none runs since
     turnKeys(path: string[]): string[]; // the variation moves that evaluating this move's quality judges
@@ -614,7 +614,7 @@
    *  the tree can have a move of the line under another name. */
   const linePath = (start: string[], line: G["move"][]): string[] => {
     const p = [...start, ...line.map(m => view.moveName(m))];
-    return game?.nodesOf(p, start.length) ?? p;
+    return game?.nodesOf(p) ?? p;
   };
   // How far the listed line follows the tree from here: its edges played in the game, or in a variation.
   const listKnown = $derived(treeMarks(linePath(path, listLine ?? []), path.length, mainNames, key => key in branches));

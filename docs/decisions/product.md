@@ -16302,8 +16302,8 @@ not read its record, and only there did the problem's line go when the player ty
   a rule of its own. Enclosure and Tak give no `afterKey`, so their lines stay as they were.
 - **How often:** the eight stored reviews of Blueprints have no such line against the game's moves, in about 11,200
   lines compared. The browser case uses a made-up best turn.
-- **Cost:** `nodesOf` starts at the line's position, not at the game's start. For a line of 20 moves it takes 0.05 ms
-  in a game of 120 moves, Blueprints' longest, and 27 ms in one of 6,000 (1,451 ms from the game's start).
+- **Cost:** `nodesOf` starts where the path leaves the game, not at the game's start. For a line of 20 moves it takes at
+  most 0.05 ms in a game of 120 moves, Blueprints' longest, and 27 ms in one of 6,000 (1,451 ms from the game's start).
 - **The mark ⇅** names each twin by its kind. The stored results of Blueprints hold no symmetric twin (15,562
   candidates), so its titles stay as they are.
 - **Not changed:** a Great's confirmation searches the position after the second choice by its name. A variation with

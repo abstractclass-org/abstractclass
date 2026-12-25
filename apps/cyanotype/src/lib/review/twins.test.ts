@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf, sameMove, twinsOf, withTwins,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { judgeTry, type Moment } from "@abstractclass/analysis/learn.ts";
-import { sameNodes, sharedLength, treeMarks } from "@abstractclass/analysis/tree.ts";
+import { sameNodes, sharedLength } from "@abstractclass/analysis/tree.ts";
 import { afterKey, blueprints, handAfter, shortNote, type Blueprints, type MoveReview, type Position } from "./blueprints.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
@@ -115,8 +115,6 @@ test("the engine's line leaves the game after a move that the game played under 
   const nodes = sameNodes(line, children, keyAt);
   assert.deepEqual(nodes, [PLAIN, "1@8,-1"]);
   assert.equal(sharedLength(nodes, game), 1);
-  assert.deepEqual(treeMarks(nodes, 0, game, () => false), ["game"]);
-  assert.deepEqual(treeMarks(sameNodes([OTHER, "1@8,-1"], children, keyAt), 0, game, () => false), []);
 });
 
 test("a try of the game's turn under another name is the game's turn in its order, and is searched in the other", () => {

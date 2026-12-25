@@ -59,11 +59,10 @@ export function sameNodes(target: string[], children: (path: string[]) => string
 /** How far the path `target` follows the tree after its first `from` moves: each move there, as a move of the game's line
  *  or of a variation (`isBranch`, by its path key), up to the first move that the tree does not have. */
 export function treeMarks(target: string[], from: number, main: string[], isBranch: (key: string) => boolean): ("game" | "branch")[] {
-  const out: ("game" | "branch")[] = [];
+  const out: ("game" | "branch")[] = [], shared = sharedLength(target, main);
   for (let k = from + 1; k <= target.length; k++) {
-    const p = target.slice(0, k);
-    if (mainIndex(p, main) !== null) out.push("game");
-    else if (isBranch(pathKey(p))) out.push("branch");
+    if (k <= shared) out.push("game");
+    else if (isBranch(pathKey(target.slice(0, k)))) out.push("branch");
     else break;
   }
   return out;

@@ -37,7 +37,7 @@ import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, 
          turnFrom, withTwins, type Analysis, type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
-import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes } from "./tree.ts";
+import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes, sharedLength } from "./tree.ts";
 import { STORES, dbKeep, dbRead, dbUpdate, refusedAtOpen, tabChange, tabOnly, type StoreFailure } from "@abstractclass/storage/db.ts";
 import type { WhyNotKept } from "./games.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -539,16 +539,15 @@ export class GameAnalysis<G extends GameTypes> {
 
   /** The path `target`, with each move that gives the same position as a move of the tree from there on that move
    *  (tree.ts, sameNodes): one position is one node (Cyanotype's design 33, item 9). `target` itself for a game without
-   *  `afterKey`. The first `from` moves are on the tree's moves already: a line from a position of the tree starts after
-   *  them, so that a long game's moves are not read again. */
-  nodesOf(target: string[], from = 0): string[] {
+   *  `afterKey`. The moves that the path shares with the game are on the tree already, so a long game's are not read. */
+  nodesOf(target: string[]): string[] {
     const afterKey = this.game.afterKey;
     if (!afterKey) return target;
     const pass = this.game.moveName(null);
     return sameNodes(target, path => (this.treeMoves.get(pathKey(path)) ?? []).map(m => this.game.moveName(m)), (path, name) => {
       const before = this.positionAt(path);
       return !before ? null : name === pass ? name : afterKey(this.game.parseMove(name), before);
-    }, from);
+    }, sharedLength(target, this.mainNames));
   }
 
   /** The analysis of the position after the engine's second choice at `path`, which confirms a Great (confirmGreats). */
