@@ -163,7 +163,6 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private lines: HTMLElement | null = null; // the settings card's lines on the last game, while they show (linesAt)
   private holds = new Set<() => void>(); // what frees the lock of each game that this page plays (hold)
-  private saved: Promise<void> | null = null; // the side copies on their way into Your games (saveLeft)
   private tried = new Set<string>(); // the side copies that this visit has tried to put there, each as it was then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
@@ -433,14 +432,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  it. A copy that does not get into Your games stays for the next load: the browser refused it, the page failed, or
    *  the rules or the site cannot read it. No new game replaces a side copy, so the card's line on such a game
    *  (UNMADE_LINES, `unread`), which says that a new game loses it, would not be true. */
-  private saveLeft(): Promise<void> {
-    return (this.saved ??= this.saveEachLeft().finally(() => { this.saved = null; }));
-  }
-  private async saveEachLeft() {
-    const rules = this.rules, aside = this.site.setAside, { sides } = this.site.kept;
+  private async saveLeft() {
+    const rules = this.rules, aside = this.site.setAside;
     if (!rules || !aside) return;
-    for (const run of sides.all().map(runOf)) await whenLeft(run, async () => {
-      const kept = sides.all().find(k => runOf(k) === run), as = JSON.stringify(kept); // as it is under the lock
+    await Promise.all(this.site.kept.sides.all().map(runOf).map(run => whenLeft(run, async () => {
+      const kept = this.side(run), as = JSON.stringify(kept); // as it is under the lock
       if (this.left || !kept || this.tried.has(as)) return;
       this.tried.add(as);
       try {
@@ -449,14 +445,17 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       } catch (e) {
         if (!this.left && !(e instanceof EngineError || e instanceof NotKept)) this.site.engineError(e, "practice");
       }
-    }).catch(() => {}); // the browser refused the lock: the copy stays
+    }).catch(() => {}))); // a tab still plays the game, or the browser refused the lock: the copy stays
   }
+
+  /** The side copy of the game `run`, as it is now. */
+  private side(run: string) { return this.site.kept.sides.all().find(k => runOf(k) === run); }
 
   /** The side copy of `kept` goes, once Your games has it as the game `id`: not when this tab alone holds that game, nor
    *  when its tab has played it on since. */
   private dropSide(kept: K, id: string) {
-    const { sides } = this.site.kept, now = sides.all().find(k => runOf(k) === runOf(kept));
-    if (now && isCopyOf(now, kept) && !gameTabOnly(id)) sides.drop(runOf(kept));
+    const run = runOf(kept), now = this.side(run);
+    if (now && isCopyOf(now, kept) && !gameTabOnly(id)) this.site.kept.sides.drop(run);
   }
 
   /** The page cannot make the game `kept`, set it aside or save its end: the card says so (unmade). Answers whether the

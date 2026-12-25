@@ -185,9 +185,12 @@ How strong each setting plays against people is not measured yet.
      play the same moves, there is no side copy. When they go different ways, each tab's game has its own.
    - **A side copy that no tab plays goes into Your games,** unfinished, as a game set aside. The page looks when its
      rules have loaded, and before each new game. A tab holds a Web Lock for its game until the game's end is saved, and
-     the browser frees the lock when the tab closes (`packages/practice/src/gameLock.ts`). In a browser with no Web
-     Locks, the page cannot tell a live tab's game from one that a tab left. Your games then gets such a game too, once
-     at each length. The page says nothing of a side copy, and no new game waits for it.
+     the browser frees the lock when the tab closes or loads again (`packages/practice/src/gameLock.ts`). The browser
+     can free it a second or so after the close, so the page waits for a lock for up to 10 seconds. A tab that loads
+     again opens the game in progress, as a new tab does. When that is another tab's game, the tab's own game goes from
+     its side copy into Your games. In a browser with no Web Locks, the page cannot tell a live tab's game from one that
+     a tab left. Your games then gets such a game too, once at each length. The page says nothing of a side copy, and no
+     new game waits for it.
    - **A side copy that cannot go into Your games stays** for the next load: the browser refuses it, the page fails, or
      the rules cannot read it. The card's line on a game that the page cannot read does not show for it. That line says
      that a new game loses the game, and no new game replaces a side copy.

@@ -13,7 +13,7 @@
 // npm run test:layout -- tests/practice-start.spec.ts --project=chromium, with BASE_URL.
 import { keepBefore } from "./keep-before.ts";
 import { holdGames, storedRecords } from "./kept-game.ts";
-import { expect, test } from "./page-log.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
 /** A kept game (hedgefund.ts, KeptPractice) with no moves, the player Blue, and `more`. */
@@ -60,6 +60,17 @@ test("a game that another tab ends while the engine loads gives way to the setti
   expect(errors).toEqual([]);
 });
 
+/** Writes the browser's game in progress from the tab `tab`. */
+const keepIn = (tab: Page, more: Parameters<typeof keptPractice>[0]) =>
+  tab.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)), [GAME, keptPractice(more)] as const);
+/** The moves of the game in progress, and of each side copy. */
+const held = (tab: Page) => tab.evaluate(key => {
+  const moves = (k: string): string[] => JSON.parse(localStorage.getItem(k) ?? "null")?.moves;
+  return { place: moves(key), sides: Object.keys(localStorage).filter(k => k.startsWith(`${key}:side:`)).map(moves) };
+}, GAME);
+/** Waits for the player's turn in `tab`, whose engines can have to load first. */
+const turn = (tab: Page) => expect(tab.getByRole("status").filter({ hasText: /Your turn:/ })).toBeVisible({ timeout: 120_000 });
+
 // The other tab holds the store of Your games, so that this tab's set aside waits. Meanwhile it starts another game,
 // which the side pressed must not replace.
 test("another tab's new game while a side pressed sets the game in progress aside: both go into Your games", async ({ page, context }) => {
@@ -70,17 +81,14 @@ test("another tab's new game while a side pressed sets the game in progress asid
   await expect(blue).toBeEnabled({ timeout: 120_000 });
   const other = await context.newPage();
   await other.goto("/privacy");
-  const keepThere = (moves: string[]) => other.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)),
-                                                        [GAME, keptPractice({ human: 1, moves })] as const);
-  await keepThere(["D10-G10"]);
+  await keepIn(other, { human: 1, moves: ["D10-G10"] });
   const release = await holdGames(other);
   await blue.click();
   await expect(page.getByText("Saving your last game…")).toBeVisible({ timeout: 30_000 });
-  await keepThere(["A10-D9"]);
+  await keepIn(other, { human: 1, moves: ["A10-D9"] });
   await release();
   // This tab's new game is the game in progress, with no moves
-  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.moves, GAME), { timeout: 30_000 })
-    .toEqual([]);
+  await expect.poll(async () => (await held(page)).place, { timeout: 30_000 }).toEqual([]);
   const records = await storedRecords(page);
   expect(records).toHaveLength(2);
   for (const move of ["D10-G10", "A10-D9"]) expect(records.filter(r => r.includes(move))).toHaveLength(1);
@@ -91,38 +99,52 @@ test("another tab's new game while a side pressed sets the game in progress asid
 test("two tabs play a game each: a load opens the game played last, and the closed tab's game goes into Your games", async ({ page, context }) => {
   await context.route("**/api/practice-games", r => r.fulfill({ status: 201, contentType: "application/json", body: "{}" }));
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  const turn = (tab: typeof page) =>
-    expect(tab.getByRole("status").filter({ hasText: /Your turn:/ })).toBeVisible({ timeout: 60_000 });
   const second = await context.newPage();
   await second.goto("/practice");
   const red = second.getByRole("button", { name: "Play as Red" });
   await expect(red).toBeEnabled({ timeout: 120_000 }); // its card, before the first tab has a game
-  await second.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)),
-                        [GAME, keptPractice({ human: 1, moves: ["D10-G10", "N11-Q10", "O11-Q10"] })] as const);
+  await keepIn(second, { human: 1, moves: ["D10-G10", "N11-Q10", "O11-Q10"] });
   await page.goto("/practice");
   await turn(page);
   await red.click(); // the first tab's game goes into Your games, as it is now
   await turn(second);
-  /** The moves of the game in progress, and of each side copy. */
-  const held = () => page.evaluate(key => {
-    const moves = (k: string): string[] => JSON.parse(localStorage.getItem(k) ?? "null")?.moves;
-    return { place: moves(key), sides: Object.keys(localStorage).filter(k => k.startsWith(`${key}:side:`)).map(moves) };
-  }, GAME);
-  const theirs = (await held()).place;
+  const theirs = (await held(page)).place;
   expect(theirs.length).toBeGreaterThan(0); // the bot has moved
   await page.getByRole("button", { name: "Take back" }).click();
-  await expect.poll(held).toEqual({ place: ["D10-G10"], sides: [theirs] });
+  await expect.poll(() => held(page)).toEqual({ place: ["D10-G10"], sides: [theirs] });
 
   await page.reload();
   await turn(page); // the game played last, though the other started after it
-  expect(await held()).toEqual({ place: ["D10-G10"], sides: [theirs] }); // the other tab still plays its game
+  expect(await held(page)).toEqual({ place: ["D10-G10"], sides: [theirs] }); // the other tab still plays its game
   expect(await storedRecords(page)).toHaveLength(1);
   await second.close();
   await page.reload();
-  await expect.poll(held, { timeout: 120_000 }).toEqual({ place: ["D10-G10"], sides: [] });
+  await expect.poll(() => held(page), { timeout: 120_000 }).toEqual({ place: ["D10-G10"], sides: [] });
   const records = await storedRecords(page);
   expect(records).toHaveLength(2);
   expect(records.filter(r => theirs.every(move => r.includes(move)))).toHaveLength(1);
+});
+
+// The other tab's writes are the test's own: its game, played last, has the place, and this tab's game a side copy.
+test("a load of the tab whose game is a side copy: the other tab's game opens, and its own goes into Your games", async ({ page, context }) => {
+  await context.route("**/api/practice-games", r => r.fulfill({ status: 201, contentType: "application/json", body: "{}" }));
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  const other = await context.newPage();
+  await other.goto("/privacy");
+  await keepIn(other, { human: 1, moves: ["D10-G10"] });
+  await page.goto("/practice");
+  await turn(page);
+  await other.evaluate(key => {
+    const own = localStorage.getItem(key)!;
+    localStorage.setItem(`${key}:side:${JSON.parse(own).run}`, own);
+  }, GAME);
+  await keepIn(other, { human: 1, moves: ["A10-D9"] });
+  await page.reload();
+  await turn(page);
+  await expect.poll(() => held(page), { timeout: 30_000 }).toEqual({ place: ["A10-D9"], sides: [] });
+  const records = await storedRecords(page);
+  expect(records).toHaveLength(1);
+  expect(records[0]).toContain("D10-G10");
 });
 
 // A kept game whose start the engine cannot read stops before its first position: the rules' check refuses the start.

@@ -543,8 +543,8 @@ test("a size's empty board is a standard start: the check of a set-up start does
   assert.equal(await started(".... 1"), "failed"); // a game with no sizes checks each start that it keeps
 });
 
-/** Two tabs of one browser: each plays its own game, of the moves given, over one store. */
-async function twoTabs(first: string[], second: string[]) {
+/** Two tabs of one browser: each plays its own game, of the moves given, over one store. `same`: one game, open in both. */
+async function twoTabs(first: string[], second: string[], same = false) {
   globalThis.localStorage = memoryStorage() as unknown as Storage;
   const store = keptStore("test:game"), words = ["b1", "b2", "b3"];
   const tab = async (run: string, moves: string[], started: string) => {
@@ -552,7 +552,7 @@ async function twoTabs(first: string[], second: string[]) {
     await game.start();
     return game;
   };
-  const a = await tab("a", first, "2026-12-25T00:00:00.000Z"), b = await tab("b", second, "2026-12-25T01:00:00.000Z");
+  const a = await tab("a", first, "2026-12-25T00:00:00.000Z"), b = await tab("b", second, `2026-12-25T0${same ? 0 : 1}:00:00.000Z`);
   return { store, a, b, held: () => ({ place: store.load()?.run, sides: store.sides.all().map(k => [k.run, k.moves]) }) };
 }
 
@@ -569,6 +569,29 @@ test("two tabs with a game each: the game played last is in progress, and the ot
 test("a game that starts while another tab plays leaves the browser that tab's game", async () => {
   const { held } = await twoTabs(["r1", "b1"], ["r1", "b1"]);
   assert.deepEqual(held(), { place: "a", sides: [] });
+});
+
+test("one game in two tabs that went different ways: the end of one leaves the other's, in its place or beside it", async () => {
+  for (const [first, left] of [["a", { place: "b", sides: [] }], ["b", { place: undefined, sides: [["a", ["r1", "b1"]]] }]] as const) {
+    const { a, b, held } = await twoTabs([], [], true);
+    await a.play("r1");
+    await b.play("r2");
+    assert.deepEqual(held(), { place: "b", sides: [["a", ["r1", "b1"]]] });
+    await (first === "a" ? a : b).resign();
+    assert.deepEqual(held(), left, `${first} ends`);
+  }
+});
+
+test("a game that ends before the rules answer its move, while another tab's game has the place: no side copy stays", async () => {
+  const { a, b, held } = await twoTabs([], []);
+  await b.play("r1");
+  a.ruled = () => new Promise(() => {}); // the rules do not answer
+  void a.play("r1");
+  await settle();
+  await b.takeback();
+  assert.deepEqual(held(), { place: "b", sides: [["a", ["r1"]]] }); // with the move, which the game does not have
+  await a.resign();
+  assert.deepEqual(held(), { place: "b", sides: [] });
 });
 
 for (const end of ["resign", "abort"] as const)

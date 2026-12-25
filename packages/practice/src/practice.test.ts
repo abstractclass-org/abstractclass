@@ -98,6 +98,8 @@ test("one game open in two tabs: no side copy on the shared line, and one for ea
   assert.deepEqual(held(), ["c: w", "a: x z", "b: x y"]);
   takePlace(store, tabGame("b", ["x", "y", "y2"], same));
   assert.deepEqual(held(), ["b: x y y2", "a: x z", "c: w"]);
+  takePlace(store, tabGame("d", ["x", "z", "z2"], same)); // a third tab of the game played the first's way on
+  assert.deepEqual(held(), ["d: x z z2", "b: x y y2", "c: w"]);
 });
 
 test("a full browser that refuses the side copy, or the game after it: the other tab's game keeps the place", () => {
@@ -109,6 +111,27 @@ test("a full browser that refuses the side copy, or the game after it: the other
     browser.full = () => false; // room again: the next write takes the place
     takePlace(store, tabGame("b", ["y", "y2"]));
     assert.deepEqual(held(), ["b: y y2", "a: x"]);
+  }
+});
+
+test("a write of the same game, by its tab or another on the same line, needs no room for a side copy", () => {
+  const same = { started: "one start" }, { store, held } = placeOf(tabGame("a", ["x"], same));
+  browser.full = key => key.includes(":side:");
+  takePlace(store, tabGame("a", ["x", "y"], same));
+  assert.deepEqual(held(), ["a: x y"]);
+  takePlace(store, tabGame("b", ["x", "y", "z"], same));
+  assert.deepEqual(held(), ["b: x y z"]);
+});
+
+// Such a tab writes with no look and no run, from before a deploy
+test("an earlier build's tab that plays on: its game has one side copy, at its latest moves, and this tab's stays its own", () => {
+  for (const [id, key] of [["its id", "its id"], [undefined, "its start"]] as const) {
+    const older = (...moves: string[]) => tabGame("", moves, { run: undefined, started: "its start", id });
+    const { store } = placeOf(older("x")), sides = () => store.sides.all().map(k => [runOf(k), k.moves]);
+    takePlace(store, tabGame("a", ["y"]));
+    store.keep(older("x", "x2")); // it takes the place back
+    takePlace(store, tabGame("a", ["y", "y2"]));
+    assert.deepEqual([store.load()?.run, sides()], ["a", [[key, ["x", "x2"]]]]);
   }
 });
 
