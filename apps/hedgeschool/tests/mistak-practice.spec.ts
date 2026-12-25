@@ -312,9 +312,9 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   await page.goto("about:blank"); // else the link changes only the address's hash, and the page does not read it
   await page.goto(brought);
   await question.getByRole("button", { name: "Play from the position" }).click({ timeout: 120_000 });
+  await expect.poll(keptMoves).toBeNull(); // once the game is set aside: the line below shows before that too
   await expect(page.getByText("The game starts after the record's 3 moves.")).toBeVisible();
-  await expect.poll(keptMoves).toBeNull(); // once the game is set aside
-  // It is in Your games, unfinished: `*` ends its moves, and Mistak writes no Result tag for it (writeTags)
+  // The game set aside is in Your games, unfinished: `*` ends its moves, and it has no Result tag (writeTags)
   const setAside = expect.stringMatching(/\[Event "Mistak practice"\][^]*\n1\. b1 d5\n2\. b3 d2 \*\n$/);
   expect(await storedRecords(page)).toEqual([setAside]);
   // The site gets it too

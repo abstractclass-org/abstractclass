@@ -58,7 +58,7 @@ export async function deleteGame(page: Page) {
 export const heldGame = async (page: Page) => [!!await keptGame(page, KEPT_ID), !!await storedBoard(page, KEPT_ID)];
 
 /** The records of the games in the store of the page's site (Your games): none, too, when the page has not made its
- *  store yet. Read it once the page has kept its game: a read while the page opens its store can block it (db.ts). */
+ *  store yet. Call it when the page is not opening its store: a read then can block that open (db.ts, openDb). */
 export const storedRecords = (page: Page) => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
   const open = indexedDB.open(name);
   open.onerror = () => reject(open.error);
