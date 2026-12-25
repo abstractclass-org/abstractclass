@@ -147,9 +147,10 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.
-   - **The engine's line** follows the tree in the same way. Under a note, it leaves the game after the last move that
-     gives the game's position, whatever its name. Under the table, a move that the tree has under another name is
-     marked as played in the game or in a variation. The line itself keeps the engine's names.
+   - **The engine's line** follows the tree in the same way. Under a note, it leaves the game at its first move that
+     gives another position than the game's move there. From there, a move that a variation has shows as the
+     variation's, by its name, and the others keep the engine's names. The line under the table keeps the engine's
+     names. A move there that the tree has under another name is marked as played in the game or in a variation.
    - **The move list's note** names the engine's choice only for a move that gives another position.
    - **Names stay where the engine reads them.** The engine's queries, the stored results and a line's steps keep each
      move by its name. When a line changes to a move with another name, its steps come from the engine again. The

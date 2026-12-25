@@ -12,7 +12,7 @@ import { expectNoSearch, noReview, reviewStoredFile } from "./cyanotype-review.t
 import { button, card, cardIs, openLearn, text } from "./learn-review.ts";
 import { candidateRows } from "./move-header.ts";
 
-const DISPLAY = { judge: "turn", notes: true, branchForm: "text", notation: "text" };
+const SETTINGS = { judge: "turn", notes: true, branchForm: "text", notation: "text" };
 /** The moves of the engine's lines in the move list, and those of the line under the table. */
 const engineMoves = (page: Page) => page.locator('.movelist button[title*="the engine\'s line"]');
 const lineMoves = (page: Page) => page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
@@ -22,7 +22,7 @@ test("the engine's line takes the game's move under another name as the game's",
   test.skip(!!skipped, skipped);
   const [first, second] = TWIN.turn, engines = TWIN.file.first[TWIN.start][0];
   await declineGames(context);
-  await reviewStoredFile(page, learnFile("twin", TWIN.file), DISPLAY);
+  await reviewStoredFile(page, learnFile("twin", TWIN.file), SETTINGS);
   // In the move list, under the turn's note: only the move after the shared position is the engine's own (the other
   // turns' notes have lines too)
   const listed = engineMoves(page).filter({ hasText: second });
@@ -52,7 +52,7 @@ test("a line that comes to an unsolved mistake by a move under another name ends
   // Made up, from the turn before the mistake: the game's turn, whose edit has another name, then the mistake's answer
   const from = TWIN.start - 2, other = "1:0,0>1:1,2", line = [other, game[from + 1], engines, second];
   await declineGames(context);
-  await reviewStoredFile(page, learnFile("twin", { ...TWIN.file, first: { ...TWIN.file.first, [from]: line } }), DISPLAY);
+  await reviewStoredFile(page, learnFile("twin", { ...TWIN.file, first: { ...TWIN.file.first, [from]: line } }), SETTINGS);
   await openLearn(page);
   for (let k = 0; k < 9 && !(await text(page).textContent())?.includes("played 7. "); k++) await button(page, "Skip").click();
   await cardIs(page, "find");
