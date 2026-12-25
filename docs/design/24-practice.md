@@ -179,11 +179,11 @@ How strong each setting plays against people is not measured yet.
      unfinished. It can be a game that another tab started after this page showed its card. That tab can play it on, and
      its end then goes into Your games as another game. When the browser does not keep the game set aside in Your games,
      the card says so (item 10), and the side pressed again starts the new game. Each site's Practice does the same.
-   - **Another tab's game that comes while the page sets a game aside** goes into Your games too: the page looks again
-     after each wait, and sets aside the other tab's new game, or the same game when that tab played it on. A game with
-     no moves gives way. One press sets three games aside at most, so that a tab that goes on writing cannot hold this
-     one. After them, the other tab's game stays in progress, and no new game starts until the player presses a side
-     again.
+   - **Another tab's game that comes while the page sets a game aside** goes into Your games too. The page looks again
+     after each wait. It sets aside the other tab's new game, or the same game when that tab played it on. Your games
+     then has the game that was played on twice, once at each length. A game with no moves gives way. One press sets
+     three games aside at most, so that a tab that goes on writing cannot hold this one. After them, the other tab's
+     game stays in progress, and no new game starts until the player presses a side again.
    - **A game that the page cannot set aside** stays in progress. The card says so first, and that the player can lose
      the game. The side pressed again tries once more, and then the new game replaces it. The lines are
      `UNMADE_LINES` in the practice package, one for each case:
@@ -230,12 +230,12 @@ How strong each setting plays against people is not measured yet.
     When the site's own code fails in the save of an end, the game's end has New game alone. The browser still has the
     game as the game in progress, and the next game sets it aside first (item 9). The game's end and the card say so:
     "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to put
-    your last game into Your games." When that code fails only after the next game has started, that game has the last
-    game's place in the browser. The page then puts the last game into Your games from its memory, as unfinished and
-    without its result, and shows nothing of it. If that fails too, the game is lost, with the error report alone. An
-    end sends one error report at most: the stored game (design 25) and the game in Your games come from the same
-    record, so one fault can fail both. An error in the sending of the stored game does not stop an Abort. Abort
-    confirmed again during a slow save waits for that save.
+    your last game into Your games." When that code fails late, the browser can have another game in the last game's
+    place: the next game, or another tab's. When the browser no longer has the last game, the page puts it into Your
+    games from its memory, as unfinished and without its result, and shows nothing of it. If that fails too, the
+    game is lost, with the error report alone. An end sends one error report at most: the stored game (design 25)
+    and the game in Your games come from the same record, so one fault can fail both. An error in the sending of the
+    stored game does not stop an Abort. Abort confirmed again during a slow save waits for that save.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the

@@ -60,8 +60,8 @@ test("a game that another tab ends while the engine loads gives way to the setti
   expect(errors).toEqual([]);
 });
 
-// The other tab holds the store of Your games, so that this tab's set aside waits. Meanwhile it starts another game.
-// Before, the side pressed replaced that game with no word.
+// The other tab holds the store of Your games, so that this tab's set aside waits. Meanwhile it starts another game,
+// which the side pressed must not replace.
 test("another tab's new game while a side pressed sets the game in progress aside: both go into Your games", async ({ page, context }) => {
   await context.route("**/api/practice-games", r => r.fulfill({ status: 201, contentType: "application/json", body: "{}" }));
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
