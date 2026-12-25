@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { CYANOTYPE_BUILD, partnerTag } from "../apps/hedgeschool/tests/partner-build.ts";
 
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
@@ -30,8 +31,8 @@ function partsOf(job) {
     arms: arms.map(([, name, option, pattern]) => ({ name, option, pattern: pattern.replace("$LONG_SPECS", lists[0]) })),
   };
 }
-const takersOf = (arms, file) => arms
-  .filter(({ option, pattern }) => new RegExp(pattern).test(`chromium ${file} a title`) === (option === "--grep"))
+const takersOf = (arms, file, title = "a title") => arms
+  .filter(({ option, pattern }) => new RegExp(pattern).test(`chromium ${file} ${title}`) === (option === "--grep"))
   .map(({ name }) => name);
 
 test("one list LONG_SPECS serves both systems, and each of its names is a spec file, named once", () => {
@@ -54,6 +55,17 @@ for (const job of ["test", "test-windows"]) {
     assert.deepEqual(takersOf(arms, "review-layout.spec.ts"), ["other"]);
   });
 }
+
+// Playwright adds a case's tags after its title. Only "test (long)" makes the builds of the cases with this tag.
+test("the cases that need a partners' test build run in test (long), and in no part on Windows", () => {
+  const files = specs.filter(name => readFileSync(join(root, "apps/hedgeschool/tests", name), "utf8")
+    .includes('from "./partner-build.ts"'));
+  assert.ok(files.length > 0, "a spec file takes partner-build.ts");
+  const title = `a title ${partnerTag(CYANOTYPE_BUILD)}`;
+  const parts = job => files.map(file => [file, takersOf(partsOf(job).arms, file, title)]);
+  assert.deepEqual(parts("test"), files.map(file => [file, ["long"]]));
+  assert.deepEqual(parts("test-windows"), files.map(file => [file, []]));
+});
 
 /** A job's steps, in order: each one's lines without the comments. */
 const stepsOf = job => jobs[job].replace(/^ *#.*\n/gm, "").split(/^ {6}- /m).slice(1);

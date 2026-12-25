@@ -803,9 +803,10 @@ public repository and the history rewrites.
   with the reason and the commands. In CI it fails.
 - **CI:** `test (long)` on Linux makes the two builds in a copy of the checkout and runs the cases in its one Playwright
   run. SvelteKit builds and previews a site in one fixed folder, so a build in the checkout would replace the suite's.
-  Windows leaves the cases out by their tag, `@partner-build`.
-- **One Playwright run, not two:** the merge script takes the number of cases asked from the log's first run only, and
-  would refuse a log with a second run as cut.
+  Windows leaves the cases out by their tag, `@partner-build`. `scripts/test-parts.test.mjs` checks both: a pattern on
+  Linux that left the tag out would drop the cases from every job, and each run would stay green.
+- **One Playwright run, not two:** the coordinators' merge script (`core/scripts/merge-site` in the repository hearth)
+  takes the number of cases asked from the log's first run only, and would refuse a log with a second run as cut.
 - **The check:** `scripts/env-cases.test.mjs` compares Playwright's list of cases with none of the tests' variables set
   and with all of them. A spec that defines a case under a variable makes the two lists differ. It cannot see a case
   that depends on the system, on a file, or on another value of a variable than the one it sets.

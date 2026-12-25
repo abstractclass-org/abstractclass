@@ -33,7 +33,8 @@ permissions:
 # Mistak's live review. They take about half of the time of all files but the sweep. Also partner-keep-failure, for its
 # cases with the tag @partner-build: only "test (long)" makes the builds that they need. Each other file, a new or
 # renamed one too, goes into the part "other". When the times of "long" and "other" drift apart, move a file into or out
-# of the list, but no file with that tag. scripts/test-parts.test.mjs checks that the parts take each file once.
+# of the list, but no file with that tag. scripts/test-parts.test.mjs checks that the parts take each file once, and
+# the cases with the tag in "test (long)" alone.
 env:
   LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race|partner-keep-failure
   # The steps of check:all that make what the browser tests read: each site's engine files and its build. The job test
