@@ -814,3 +814,21 @@ public repository and the history rewrites.
   machine with other work. Two cases of Cyanotype, which wait for a whole review, took 1.5 to 1.9 minutes each of that,
   on a game of three moves. They now review a game of one move, and took 54 and 56 s there. A build that drops the
   link's partner still fails both.
+
+### The result cache forgets what it holds when a file is loaded (2026-12-25)
+
+- **The fault:** the result cache (`packages/analysis/src/cache.ts`) notes a position that the store does not have, and
+  asks the store for it again only after a put of its own. The two loads of a file (`keepAnalyses` in `files.ts` and
+  `keepReview` in `reviewFile.ts`) wrote to the store past the cache. So the board said "Not analyzed yet." at a
+  position whose result the file had just brought, until the page loaded again (abscls-o9esk).
+- **Where a player met it:** an analysis file loaded in the Review tab, chosen or dropped. The tab opens the board with
+  no new load of the page. The other ways load the page again, so they read the store anew: the board's own Load, and a
+  review file in the Review tab. Those two keep the tab only while its memory holds records that the browser refused.
+- **The other direction had the same fault:** the board showed the result that the cache held (256 visits) where the
+  file brought a deeper one (1,024 visits). It showed the deeper one after a new load of the page.
+- **The fix:** both loads write through `cachePutFile`, which then empties the cache's memory. The next reads ask the
+  store, as after a new load of the page. A file can hold results at thousands of positions, so finding each one's
+  notes would cost more than one new read of the line on screen.
+- **Checked** on Hedge School in headless Chromium with the engine off, before and after:
+  `tests/board-stored-result.spec.ts`, "a file loaded in the Review tab". Cyanotype and Mistak share the Review tab
+  and the cache, and were not run.

@@ -23,11 +23,16 @@
 // the engine's settings name. The engine runs on the CPU. Cyanotype's cases run when CYANOTYPE_BASE_URL gives its
 // preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its preview.
 //
+// An analysis file loaded in the Review tab opens the board with no new load of the page. The board must then show the
+// file's results at the positions that the tab has looked at before (cache.ts, cachePutFile). The case runs on Hedge
+// School alone, as the sites share the tab and the cache.
+//
 // Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/board-stored-result.spec.ts --project=chromium
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { keyMoves, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { STORES } from "../../../packages/storage/src/db.ts";
 import { boardLink } from "../src/lib/game/board.ts";
@@ -41,6 +46,7 @@ import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noRevie
 import { keepBefore } from "./keep-before.ts";
 import { MISTAK, NO_MISTAK, atMistak, checkStored, engineAtReview, keepEngineAt, readMistakReview }
   from "./mistak-review.ts";
+import { fileInput } from "./review-file.ts";
 
 /** A stored result as the store holds it: its visits and its candidates, the best first. */
 type Stored = { visits: number; candidates: { visits: number }[] };
@@ -159,3 +165,38 @@ for (const on of [false, true]) {
     await showsStored(page, storedAt(MISTAK_STORED.analyses, moves, review.visits));
   });
 }
+
+test("a file loaded in the Review tab shows its results at the positions that the tab has looked at", async ({ page }) => {
+  const last = HS_LINE.join(" "), before = HS_LINE.slice(0, -1).join(" ");
+  /** The stored result after `moves`, as one of `visits` visits: its key, and its value. */
+  const at = (moves: string, visits: number): [string, unknown] => {
+    const [key, value] = HS_RESULTS.find(([k]) => readAnalysisKey(k).moves === moves)!, parts = key.split("|");
+    return [[...parts.slice(0, 3), visits, ...parts.slice(4)].join("|"), { ...(value as Stored), visits }];
+  };
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, ENGINE_KEY, { ...LITE, on: false, network: LITE_02.id });
+  await page.goto("/about");
+  await putResults(page, [at(before, 256)]);
+
+  // The board reads its line from the store: no result at its last position, and 256 visits at the one before
+  const line = page.getByRole("progressbar", { name: "This position's search" }).locator("..");
+  await page.goto(boardLink("", boardOfLine(HS_LINE), HS_LINE.length));
+  await expect(page.getByText("Not analyzed yet.")).toBeVisible({ timeout: 120_000 });
+  await page.keyboard.press("ArrowLeft");
+  await expect(line).toContainText("256 visits");
+  await page.evaluate(() => { (window as unknown as { sameTab: boolean }).sameTab = true; });
+
+  await page.getByRole("link", { name: "Review", exact: true }).first().click();
+  const file = { format: "hedge-school-analysis", version: ANALYSIS_FILE_VERSION, exported: "", site: "x",
+                 board: boardOfLine(HS_LINE), analyses: [at(last, 512), at(before, 1024)] };
+  await fileInput(page).and(page.locator("[data-ready]")).setInputFiles(
+    { name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 }); // the tab's board is kept
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  await page.keyboard.press("End"); // the file's board opens at its start
+  await expect(line).toContainText("512 visits");
+  await page.keyboard.press("ArrowLeft");
+  await expect(line).toContainText("1,024 visits");
+  // The page did not load again meanwhile: a new load reads the store anew, and checks nothing here
+  expect(await page.evaluate(() => (window as unknown as { sameTab?: boolean }).sameTab)).toBe(true);
+});

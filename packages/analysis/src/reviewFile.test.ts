@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbDelete, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
-import { analysisKey, lineKeyMoves } from "./cache.ts";
+import { analysisKey, cacheGetAtLeast, lineKeyMoves } from "./cache.ts";
 import { NotKept, gameStore, loadFailure, refusedGame, setGameSettings, unreadLink, type StoredGame } from "./games.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
@@ -147,4 +147,11 @@ test("a load's failure by its error, whatever the step's own value is", () => {
     assert.equal(loadFailure(new Error("another step"), other), other);
     assert.equal(loadFailure("a string", other), other);
   }
+});
+
+test("the tab finds a loaded review file's results at a position that it noted as not stored", async () => {
+  assert.equal(await cacheGetAtLeast("looked", LITE.model, [], 512), undefined);
+  await files.importReview({ ...file(OURS, LITE, 512, "looked"),
+                             analyses: [[analysisKey("looked", LITE.model, [], 512), { visits: 512 }]] }, MODELS, [OURS]);
+  assert.deepEqual(await cacheGetAtLeast("looked", LITE.model, [], 512), { visits: 512 });
 });

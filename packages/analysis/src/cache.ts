@@ -3,15 +3,15 @@
 // key names the engine's search (request 17: the first build that searched as this one does, so that a release that
 // keeps the search keeps the results), the network's SHA-256, the position (its moves) and the visits. Results stay in
 // memory too, so the cache works when storage does not.
-import { STORES, dbDeleteWhere, dbGetMany, dbKeys, dbPut } from "@abstractclass/storage/db.ts";
+import { STORES, dbDeleteWhere, dbGetMany, dbKeys, dbPut, dbPutMany } from "@abstractclass/storage/db.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 import { PositionNumbers } from "./positionNumbers.ts";
 
 /** The results of one kind: a key's part before the moves (a shape, a search, a network and its visits, or their added
  *  maps), and every result put or read under it in this visit, by the positions' numbers. Undefined is a position read
- *  and not found, which is read again only after a put. A position's reads try 24 kinds (depthKinds), and a game can have
- *  6,000 moves, so nothing here holds a key: its text is made only to read the store (toRead) or to answer a key found
- *  (warmCache). */
+ *  and not found, which is read again only after a put or a file's load (cachePutFile). A position's reads try 24 kinds
+ *  (depthKinds), and a game can have 6,000 moves, so nothing here holds a key: its text is made only to read the store
+ *  (toRead) or to answer a key found (warmCache). */
 interface Kind { prefix: string; results: Map<number, unknown> }
 const kinds = new Map<string, Kind>();
 const positions = new PositionNumbers();
@@ -30,6 +30,15 @@ export async function cachePut(key: string, value: unknown): Promise<void> {
     kindOf(prefix).results.set(positions.of(moves ? moves.split(" ") : []), value);
   }
   await dbPut(STORES.analysis, key, value);
+}
+/** Puts the results of a loaded file in the store, and answers how many the browser kept (dbPutMany). The memory then
+ *  forgets every result and every position noted as not stored: the page can stay open over a load (the Review tab
+ *  opens an analysis file's board with no new load of the page), and its next reads must find the file's results, as a
+ *  new load of the page finds them. */
+export async function cachePutFile(entries: [string, unknown][]): Promise<number> {
+  const kept = await dbPutMany(STORES.analysis, entries);
+  kinds.clear();
+  return kept;
 }
 
 // The stored shape's version, which the site writes. A new shape only for a change of meaning, so that an older

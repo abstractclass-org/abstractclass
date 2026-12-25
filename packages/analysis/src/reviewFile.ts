@@ -6,11 +6,11 @@
 // annotated record (annotate.ts). Each site gives its part (ReviewFileSite): its name and its files' format, its
 // record's reader, its game's start, its store of games and its import's checks. Hedge School's, Cyanotype's and
 // Mistak's src/lib/game/reviewFile.ts take it.
-import { atShape, makeEarlierRemovalDue, ofModels } from "./cache.ts";
+import { atShape, cachePutFile, makeEarlierRemovalDue, ofModels } from "./cache.ts";
 import { belongs, readSiteFile, shippedModels } from "./files.ts";
 import { keepThen, markReviewed, refusedGame, type ReadGame, type ReviewMark } from "./games.ts";
 import { addBranches, positionKeys, type KeptBranches } from "./kept.ts";
-import { STORES, dbEntriesWhere, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
+import { STORES, dbEntriesWhere, dbGet } from "@abstractclass/storage/db.ts";
 import { searchModules, type Manifest } from "@abstractclass/engine/client.ts";
 
 export const REVIEW_FILE_VERSION = 1;
@@ -125,7 +125,7 @@ export function reviewFiles<R extends FileRecord>(site: ReviewFileSite<R>) {
                            over: before => ours(r.module) || !ours(before?.module) });
     }
     const wanted = ofModels(file.analyses, models);
-    const kept = await dbPutMany(STORES.analysis, wanted), other = file.analyses.length - wanted.length;
+    const kept = await cachePutFile(wanted), other = file.analyses.length - wanted.length;
     makeEarlierRemovalDue(); // results of an earlier engine that the game's mark may not need: a mark of this site's stays
     return { id, kept, other };
   }

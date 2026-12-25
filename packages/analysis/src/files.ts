@@ -7,12 +7,12 @@
 // It is the review file's kind for the board: the same results, chosen the same way, and read the same way. It names
 // the network that the board searched with (`engine`), and the board that opens it searches with that network
 // (boardNetwork), which it keeps as its own (kept.ts, KeptBoard's `network`), as a review file's game keeps its own.
-import { atShape, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
+import { atShape, cachePutFile, isAnalysisKey, ofModels, parentKeyMoves, readAnalysisKey, readable } from "./cache.ts";
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
 import { heldThen, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
-import { STORES, dbEntriesWhere, dbPutMany } from "@abstractclass/storage/db.ts";
+import { STORES, dbEntriesWhere } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
 
@@ -321,6 +321,6 @@ export function addressNetwork(p: URLSearchParams, ships: (network: string) => b
  *  reads no other (Hedge School's design 20, item 8). */
 export async function keepAnalyses(file: AnalysisFile, manifest: Manifest | null): Promise<void> {
   const search = manifest && moduleOf(manifest)?.search;
-  await dbPutMany(STORES.analysis, ofModels(file.analyses, shippedModels(manifest))
+  await cachePutFile(ofModels(file.analyses, shippedModels(manifest))
     .filter(([key]) => !search || readAnalysisKey(key).search === search));
 }

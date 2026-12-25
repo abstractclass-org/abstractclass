@@ -3,9 +3,9 @@
 // file names it, and the board that opens the file takes it, or asks the player. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analysisKey } from "./cache.ts";
+import { analysisKey, cacheGetAtLeast, cachePut } from "./cache.ts";
 import { ANALYSIS_FILE_VERSION, addressNetwork, belongs, boardNetwork, boardRefusal, exportAnalysis, fileEngine, fileKind,
-         fileNetwork, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
+         fileNetwork, keepAnalyses, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
@@ -254,4 +254,20 @@ test("the Analysis board's notice says what it cannot take, and why, as one sent
                "The Analysis board cannot open this record: move 3 is not legal.");
   assert.equal(boardRefusal("load", "link", new Error("the link is broken.")),
                "The Analysis board cannot load this link: the link is broken.");
+});
+
+test("the tab shows a loaded file's results at once: over a position noted as not stored, and over a result that it holds", async () => {
+  const read = (moves: string[]) => cacheGetAtLeast("load", "a1", moves, 256);
+  const at = (moves: string[], visits: number) => analysisKey("load", "a1", moves, visits);
+  await cachePut(at(["b"], 256), { visits: 256 });
+  await cachePut(at(["c"], 512), { visits: 512, from: "the tab" });
+  // The board looks at the three positions, then the player loads the file in the same tab
+  assert.deepEqual([await read(["a"]), await read(["b"]), await read(["c"])],
+    [undefined, { visits: 256 }, { visits: 512, from: "the tab" }]);
+  const loaded = JSON.parse(file({ version: 2, main: ["a"], nodes: [["a", 0]] })) as AnalysisFile;
+  await keepAnalyses({ ...loaded, analyses: [[at(["a"], 512), { visits: 512 }], [at(["b"], 1024), { visits: 1024 }],
+                                             [at(["c"], 512), { visits: 512, from: "the file" }]] }, null);
+  assert.deepEqual(await read(["a"]), { visits: 512 });
+  assert.deepEqual(await read(["b"]), { visits: 1024 }); // the deeper one, as after a new load of the page
+  assert.deepEqual(await read(["c"]), { visits: 512, from: "the file" });
 });
