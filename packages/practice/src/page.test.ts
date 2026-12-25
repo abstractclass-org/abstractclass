@@ -9,6 +9,7 @@ import "@abstractclass/analysis/testing/svelteModules.ts";
 import { settle } from "@abstractclass/analysis/testing/pool.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
+import { STORES, dbDelete, dbPut } from "@abstractclass/storage/db.ts";
 import type { KeptPractice, PracticeChoices } from "./practice.ts";
 
 const { PracticePage } = await import("./page.svelte.ts");
@@ -642,6 +643,30 @@ test("an error in the save of an end while the page sets another tab's game asid
   await settled();
   assert.deepEqual([seen.aside, seen.errors.length], [[["c"], ["a", "b"]], 1]);
   assert.deepEqual([page.phase, moves(), page.unmade, games.length], ["game", ["x"], null, 2]);
+});
+
+test("the last game, which this tab alone holds, while the page sets another tab's game aside: its line stays, and comes first",
+     async t => {
+  await dbPut(STORES.games, "id", {}); // no store in Node: this tab's memory holds the last game (SlowGame's id)
+  t.after(() => dbDelete(STORES.games, "id"));
+  const { page, seen, moves, games, end } = await pageWithGame(t), ending = end("resign");
+  page.toSettings();
+  seen.kept = game(["c"], LATER); // another tab's game, in the last game's place
+  let save = () => {};
+  patchSite(page, { setAside: () => new Promise(r => { save = () => r("other"); }) });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const next = page.newGame("blue");
+  t.mock.timers.tick(1000); // the wait for the last game's save
+  await settled();
+  games[0].saves[0]();
+  await ending;
+  assert.equal(page.tabOnly?.why, "blocked");
+  save();
+  await next;
+  assert.deepEqual([page.phase, page.tabOnly?.why, moves()], ["settings", "blocked", undefined]);
+  await page.newGame("blue"); // the card has said it
+  await settled();
+  assert.deepEqual([page.phase, page.tabOnly, moves()], ["game", null, ["x"]]);
 });
 
 test("that set aside fails too: no second report, and the next game's page says nothing of it", async t => {

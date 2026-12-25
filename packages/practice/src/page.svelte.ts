@@ -468,8 +468,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** The browser did not keep the last game in Your games: the page says why (notKept). */
   private tellNotKept = (why: NotKept) => { this.notKept = why; };
-  /** The last game's id in Your games, or null: the page says when this tab alone holds it (tabOnly). */
-  private tellKept = (id: string | null) => { if (id) this.tabOnly = gameTabOnly(id); };
+  /** The last game's id in Your games, or null: the page says when this tab alone holds it (tabOnly). A game set aside
+   *  that the browser keeps leaves what the page says of the last game, whose save can end during that wait. */
+  private tellKept = (id: string | null) => { if (id) this.tabOnly = gameTabOnly(id) ?? this.tabOnly; };
 
   /** A takeback, from the latest position: the board shows it after. */
   takeback() {
