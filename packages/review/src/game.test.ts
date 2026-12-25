@@ -4,8 +4,8 @@
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advantageLines, endingWords, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin, winParts,
-         winPartsNote, winPartsText, type NotePart, type ViewTypes } from "./game.ts";
+import { advantageLines, cardWord, endingWords, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin,
+         winParts, winPartsNote, winPartsText, type NotePart, type ViewTypes } from "./game.ts";
 
 /** A move as a note names it: an object, as each game's played move is. */
 const move = (name: string) => ({ player: 0, edge: name }) as unknown as NotePart<ViewTypes>;
@@ -86,6 +86,11 @@ test("the players' names: the game's where it gives them (Tak's White and Black)
   assert.equal(endingWords(data("", true), true, "move", halves, names), "White won by 5.0");
   assert.equal(endingWords(data("b+R"), false, "move", halves), "Blue won: Red resigned after move 2");
   assert.equal(endingWords(data("", true), true, "move", halves), "Blue won by 5.0");
+});
+
+test("the word after a card's number: Tak's singular at exactly 1, and a game without one keeps its word", () => {
+  assert.deepEqual([0, 1, 2, 21].map(n => cardWord(n, "flats", "flat")), ["flats", "flat", "flats", "flats"]);
+  assert.deepEqual([0, 1, 2].map(n => cardWord(n)), ["points", "points", "points"]); // Hedge School and Cyanotype
 });
 
 test("the chart's lines: Hedge School's and Cyanotype's as on dev; Tak's names its score and has no second line", () => {

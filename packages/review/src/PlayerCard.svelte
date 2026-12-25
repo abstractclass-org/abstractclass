@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import { fmtScore, type CardKomi, type CardText } from "./game.ts";
+  import { cardWord, fmtScore, type CardKomi, type CardText } from "./game.ts";
 
   /** A number of the player's beside the points (the game's second number: Enclosure's area), with its word after
    *  it and its title. `accent`: it is not the position's, but a line's (the engine's line), in the accent colour.
@@ -51,11 +51,12 @@
     tag?: string | null; // a word after the name: the side ("Blue") where the names are not the sides
     points: number; // the points so far
     word?: string; // the points' word: the game's name of its score ("flats"), "points" by default
+    one?: string; // the word at 1 point ("flat"), where it is not `word`
     second?: CardNumber | null; // the game's second number (Enclosure's area), or none
     toMove?: boolean; // the player to move: marked as the board marks the last move
     komi?: CardKomi | null; // the game's komi, where the points leave it out (game.ts, ScoreName.komi), or none
   }
-  let { player: p, name, tag = null, points, word = "points", second = null, toMove = false, komi = null }: Props =
+  let { player: p, name, tag = null, points, word, one, second = null, toMove = false, komi = null }: Props =
     $props();
 </script>
 
@@ -66,7 +67,7 @@
     {#if tag}<span class="text-xs text-muted whitespace-nowrap">{tag}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {word}{#if komi}{" "}<span
+    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {cardWord(points, word, one)}{#if komi}{" "}<span
       class="text-ink" title={komi.title} data-komi>{komi.text}</span>{/if}</span>
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>

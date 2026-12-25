@@ -274,15 +274,19 @@ export type CardText = readonly (number | string)[];
  *  is also the unit of the lead and the margin in the view's texts ("lead White +2.5 flats", the table's "Lead
  *  (flats)"), and its line on the Advantage chart (the name in the legend, in the chart's tip, the setting and the
  *  setting's help). `card`: each player's number in a card, where it is not the score with the komi: Tak's flats on
- *  top, as the board has them. */
+ *  top, as the board has them. `one`: the word in a card at exactly 1 ("1 flat"), where it is not `word`. */
 export interface ScoreName<G extends GameTypes> {
   word: string;
+  one?: string;
   chart: { legend: string; name: string; setting: string; help: string };
   card?(position: G["position"]): readonly [number, number];
   /** The game's komi on the second player's card, where the card's number leaves it out (Tak's flats on top), or null
    *  at a komi that needs no word (0). Without it, no card names the komi. */
   komi?(komi: number): CardKomi | null;
 }
+
+/** The word after a card's number: the score's (ScoreName), with its singular at 1 where the game gives one. */
+export const cardWord = (n: number, word = "points", one = word) => (n === 1 ? one : word);
 
 /** The komi on a card, after the card's number ("2 flats +1½"): its short text ("+1½") and its title, which says what
  *  it is. */

@@ -106,6 +106,7 @@ export const takView: ViewGame<Tak> = {
   },
   score: {
     word: "flats",
+    one: "flat",
     chart: {
       legend: "Flat count difference",
       name: "Flat count",

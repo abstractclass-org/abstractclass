@@ -189,6 +189,10 @@ test("the flat shows as chosen on each of the player's turns: at the first ply, 
   await square(page, "a1").click();
   await playersTurn(page);
   await expect(moves(page)).toHaveCount(2);
+  // Each player has one flat now, and each card says "1 flat"
+  const cards = page.locator("[data-player-card]:visible");
+  await expect(cards).toHaveCount(2);
+  for (const card of await cards.all()) await expect(card).toHaveText(/\b1 flat\b/);
   // A wall placed: on the player's next turn the flat is chosen again
   await expect(flat).toHaveAttribute("aria-pressed", "true");
   await flat.click();

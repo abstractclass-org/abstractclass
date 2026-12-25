@@ -275,7 +275,7 @@
 {#snippet card(g: PracticeGame, p: Player)}
   {@const pos = g.positions[shown]}
   {@const left = RESERVE.of(pos)}
-  <PlayerCard player={p} name={nameOf(g.kept, p)} points={pos.flats[p]} word={takView.score!.word}
+  <PlayerCard player={p} name={nameOf(g.kept, p)} points={pos.flats[p]} word={takView.score!.word} one={takView.score!.one}
               second={left && { value: left[p], word: RESERVE.word, title: RESERVE.title, text: RESERVE.card?.of(pos)?.[p] }}
               komi={p === 1 ? cardKomi(g.kept.komi ?? 0) : null}
               toMove={g.status !== "over" && shown === page.last && g.mover === p} />
