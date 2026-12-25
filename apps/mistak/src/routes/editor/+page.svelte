@@ -12,14 +12,12 @@
   // on screen). The position leaves the address at once. The position being made is kept in this browser, so that a
   // reload keeps it. The page counts its open and Analyze, as the two other sites' editors do (Hedge School's design 17).
   // The analytics start once the position has left the address.
-  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
-  import { onDestroy, onMount, tick } from "svelte";
   import Board from "#lib/board/Board.svelte";
-  import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
-  import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
-  import PositionCheckStatus from "@abstractclass/review/PositionCheckStatus.svelte";
+  import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
+  import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
+  import { BoardEditor } from "@abstractclass/review/editor.svelte.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { boardPosition, PLAYER_NAMES } from "#lib/board/position.ts";
   import { outcomeWords } from "#lib/board/described.ts";
@@ -29,7 +27,7 @@
   import { editablePosition, putPiece, putProblem, removeAll, takePiece, withNumber, withPlayer } from "#lib/editor/position.ts";
   import { rulesBy, startChecked, type StartChecked } from "#lib/review/recordCheck.ts";
   import { EDITOR_KEY, ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
-  import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { analytics } from "#lib/analytics.svelte.ts";
 
   type Tool = StoneKind | "take";
   let made = $state.raw<Position>(emptyPosition(5)); // the position as the player made it
@@ -37,67 +35,27 @@
   let tool = $state<Tool>("flat");
   let pointed = $state<number | null>(null); // the square under the pointer or with the keyboard
   let hint = $state(""); // why the last click did nothing
-  // The engine's answer on the latest position: its refusal, or whether a game can reach it. Null until it answers.
-  let read = $state.raw<StartChecked | null>(null);
-  let field = $state(""); // the TPS field, as the player types it
-  let fieldError = $state("");
-  let engine = $state.raw<EngineWorker | null>(null);
-  let failed = $state(false); // the engine did not start
 
   const tps = $derived(writePosition(made));
   const shown = $derived(boardPosition(made));
+  const editor = new BoardEditor<StartChecked>({
+    key: EDITOR_KEY,
+    notation: () => tps,
+    read(text) {
+      const p = editablePosition(text.trim());
+      if (typeof p === "string") return `This is not a position that the editor can set up: ${p}.`;
+      load(p);
+      return null;
+    },
+    ask: (engine, position) => startChecked(rulesBy(engine), position),
+    analytics,
+  });
+  const read = $derived(editor.reading ? null : editor.answer);
   const reply = $derived(read?.reply ?? null);
   const analyzable = $derived(!!reply?.check?.possible && !reply.outcome);
   // The squares that the reasons name, each once: two reasons can name one square
   const named = $derived([...new Set(reply?.check?.reasons.flatMap(r => r.squares ?? []))].map(n => squareOf(made.size, n)));
   const other = (p: 1 | 2): 1 | 2 => (p === 1 ? 2 : 1);
-
-  onMount(() => {
-    // A position typed before this code ran: the field's binding took the text when the page started, but no handler
-    // heard Enter. The page reads it after the position from the address or the browser, so the typed text counts.
-    const typed = field;
-    const brought = new URLSearchParams(location.hash.slice(1)).get("position");
-    history.replaceState(null, "", location.pathname);
-    startAnalytics();
-    for (const text of [brought, readLocal(EDITOR_KEY)]) {
-      const p = text ? editablePosition(text) : null;
-      if (p && typeof p !== "string") { load(p); break; }
-    }
-    track("editor_open");
-    if (typed) void tick().then(() => { field = typed; readField(); });
-    void (async () => {
-      try {
-        const manifest = await loadManifest();
-        if (!manifest || !moduleOf(manifest)) throw new Error("no engine on this site: run `npm run engine` first");
-        const e = new EngineWorker();
-        await e.init(manifest);
-        engine = e;
-      } catch (e) {
-        failed = true; // the site's line: the error goes in the report only
-        engineError(e, "load");
-      }
-    })();
-  });
-  onDestroy(() => engine?.terminate());
-
-  // At each change: the field shows the position, the browser keeps it, and the engine reads it, as the Analysis board
-  // reads a start (startChecked). Only the latest answer counts. When the engine arrives, the page asks it about the
-  // position, but does not write the field again: a text there that did not read keeps its reason.
-  $effect(() => {
-    field = tps;
-    fieldError = "";
-    writeLocal(EDITOR_KEY, tps);
-  });
-  let asked = 0;
-  $effect(() => {
-    const n = tps;
-    read = null;
-    if (engine) void askEngine(engine, n);
-  });
-  async function askEngine(e: EngineWorker, n: string) {
-    const mine = ++asked, answer = await startChecked(rulesBy(e), n);
-    if (mine === asked) read = answer;
-  }
 
   /** A whole position, as it is: the tools stay. */
   function load(p: Position) { made = p; hint = ""; }
@@ -121,22 +79,6 @@
     else if ((ev.key === "Delete" || ev.key === "Backspace") && pointed !== null) { ev.preventDefault(); remove(pointed); }
   }
 
-  function readField() {
-    const p = editablePosition(field.trim());
-    if (typeof p === "string") fieldError = `This is not a position that the editor can set up: ${p}.`;
-    else { load(p); fieldError = ""; }
-  }
-  let copied = $state(false);
-  async function copy() {
-    await navigator.clipboard.writeText(tps);
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
-  function analyze() {
-    track("editor_analyze");
-    assignPage(`/analysis#${new URLSearchParams({ position: tps, via: "editor" })}`);
-  }
-
   const TOOLS: [Tool, string][] = [["flat", "Flat"], ["wall", "Wall"], ["capstone", "Capstone"], ["take", "Take off"]];
   // The tools' help, in strict Simplified Technical English: the player follows it.
   const toolHelp = $derived(tool === "take"
@@ -152,7 +94,6 @@
     ["F", "Select the flat"], ["S", "Select the wall"], ["C", "Select the capstone"],
     ["Delete", "Remove the top piece of the square under the pointer"],
   ];
-  const FIELD = "px-2 py-1 bg-page text-ink border border-line rounded focus:outline-2 focus:outline-accent";
   const CHOICE = "px-3 py-1 text-sm";
   const pointedLine = $derived(pointed === null ? "" : stackLine(made.size, pointed, made.squares[pointed] ?? []));
 </script>
@@ -169,7 +110,7 @@
           description="Set up any Tak position: choose the size, build each stack piece by piece, and the engine reads it. Then analyze it on the board." />
 
 <main class="box-content grid grid-cols-[minmax(0,1fr)] items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
-  {#if failed}
+  {#if editor.failed}
     <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
   {:else}
     <section class="grid gap-2 min-w-0 max-w-[40rem] w-full justify-self-center" aria-label="The position being set up">
@@ -203,20 +144,7 @@
         </div>
         <p class="text-xs text-muted">{toolHelp}</p>
         {#if hint}<p class="text-xs text-error" role="status">{hint}</p>{/if}
-        <details class="text-xs">
-          <summary class="cursor-pointer text-muted">Keys and clicks</summary>
-          <table class="help-table text-xs mt-1">
-            <tbody>
-              {#each KEYS as [k, what] (k)}
-                <tr><td class="pr-3 w-[45%]"><kbd class="kbd">{k}</kbd></td><td>{what}</td></tr>
-              {/each}
-              {#each CLICKS as [how, what] (how)}
-                <tr><td class="pr-3 w-[45%] text-muted">{how}</td><td>{what}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="mt-1 text-muted">On a touch screen, use Take off to remove a piece.</p>
-        </details>
+        <EditorKeys keys={KEYS} clicks={CLICKS} touch="On a touch screen, use Take off to remove a piece." />
       </div>
 
       <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
@@ -236,30 +164,15 @@
       <p class="-mt-2 text-xs text-muted">At move 1, each player places a flat of the other player. Only the top piece of
         a stack can be a wall or a capstone. The engine counts each player's pieces against the reserves of the size.</p>
 
-      <div class="grid gap-1">
-        <label for="position-text" class="text-sm">Position, in <a href="/notation" target="_blank" rel="noopener noreferrer">TPS</a></label>
-        <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
-             characters it would set the panel's least width, wider than the panel at 320 pixels. -->
-        <span class="flex gap-1.5">
-          <input id="position-text" bind:value={field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
-                 onchange={readField} />
-          <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
-        </span>
-        <p class="text-xs text-muted">Paste a position here to set it up.</p>
-        {#if fieldError}<p class="text-xs text-error" role="alert">{fieldError}</p>{/if}
-      </div>
-
-      <PositionCheckStatus reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
-                           check={reply?.check ?? null} places="squares">
-        {#if reply?.outcome}<p class="text-sm">The game is over at this position: {outcomeWords(reply.outcome)}.</p>{/if}
-      </PositionCheckStatus>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn-primary" disabled={!analyzable} onclick={analyze}
-                title={analyzable ? "Open the Analysis board from this position" : reply?.outcome ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
-        <button type="button" class="text-sm" onclick={() => load(emptyPosition(made.size))}>Standard start</button>
-        <button type="button" class="text-sm" onclick={() => load(removeAll(made))}>Remove all pieces</button>
-      </div>
+      <EditorPosition {editor} reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
+                      check={reply?.check ?? null} places="squares" {analyzable} over={!!reply?.outcome}
+                      buttons={[["Standard start", () => load(emptyPosition(made.size))],
+                                ["Remove all pieces", () => load(removeAll(made))]]}>
+        Position, in <a href="/notation" target="_blank" rel="noopener noreferrer">TPS</a>
+        {#snippet reached()}
+          {#if reply?.outcome}<p class="text-sm">The game is over at this position: {outcomeWords(reply.outcome)}.</p>{/if}
+        {/snippet}
+      </EditorPosition>
     </section>
   {/if}
 </main>
