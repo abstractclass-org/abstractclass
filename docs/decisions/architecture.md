@@ -832,3 +832,21 @@ public repository and the history rewrites.
 - **Checked** on Hedge School in headless Chromium with the engine off, before and after:
   `tests/board-stored-result.spec.ts`, "a file loaded in the Review tab". Cyanotype and Mistak share the Review tab
   and the cache, and were not run.
+
+### An address pasted over an arrival step: what each case does (2026-12-25)
+
+The arrival steps load the page again for an address that opens a game (`openArrived`, abscls-6w2qz). Measured on the
+three sites in headless Chromium 153.0.8010.12, over the working step of a shared review, with the address opened as the
+address bar opens it:
+
+- **A kept game's address, or another shared review's:** the page loads once, and the address opens as on a fresh load.
+- **The same link again:** the page loads once, and the step shows again. The step had taken the link out of the
+  address, so the same link is a change of the address too.
+- **Back after a second link:** nothing loads, and the second step stays. Both entries of the history hold the bare
+  `/review`. Back after a kept game's address loads the page once, and gives the Review tab.
+- **A partner's step** that waits for the review (on Hedge School alone): the game pasted over it opens with one load.
+  The partner's page gets the `ready` message and nothing more, as when the player closes the tab. The protocol has no
+  message to the partner after `ready` when a review opens (`packages/import/src/partners.ts`), so the partner loses no
+  answer.
+- **The check:** `tests/arrival-address.spec.ts` pastes a second shared review, the same one again and a kept game, on
+  the three sites.
