@@ -1,6 +1,6 @@
 // Checks what becomes of the game in progress, and of the last game's save, when the settings card starts a new one, or
 // when the player plays from a start brought (page.svelte.ts, PracticePage): the browser keeps one game in progress, so
-// a game with moves goes into Your games first. The page has a fake site, whose bot never starts, and whose games start
+// a game with moves goes into Your games first. So do the side copies of games that closed tabs left. The page has a fake site, whose bot never starts, and whose games start
 // only in the tests that make them (pageWithGame). The pages in the browser: tests/check-failure.spec.ts and
 // practice-start.spec.ts of Hedge School. Run: npm test.
 import { test, type TestContext } from "node:test";
@@ -10,7 +10,9 @@ import { settle } from "@abstractclass/analysis/testing/pool.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import { STORES, dbDelete, dbPut } from "@abstractclass/storage/db.ts";
+import { holdRun, whenLeft } from "./gameLock.ts";
 import type { KeptPractice, PracticeChoices } from "./practice.ts";
+import { memorySides } from "./testing/stores.ts";
 
 const { PracticePage } = await import("./page.svelte.ts");
 const { PracticeGame } = await import("./game.svelte.ts");
@@ -29,13 +31,13 @@ const game = (moves: string[], more: Partial<KeptPractice> = {}): KeptPractice =
 
 /** A page at its settings card, its rules loaded, in a browser that keeps `kept`. `aside` is the site's setAside. */
 function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promise<string | null> = async () => "id") {
-  const seen = { kept, aside: [] as string[][], errors: [] as unknown[] };
+  const seen = { kept, aside: [] as string[][], errors: [] as unknown[], sides: memorySides<KeptPractice>() };
   let page!: InstanceType<typeof PracticePage<KeptPractice, never>>;
   t.after(effect_root(() => {
     push({}, true);
     page = new PracticePage<KeptPractice, never>({
       game: "words", choices: { load: () => structuredClone(CHOICES), save: () => {} },
-      kept: { load: () => seen.kept, keep: k => { seen.kept = k; } },
+      kept: { load: () => seen.kept, keep: k => { seen.kept = k; return true; }, sides: seen.sides },
       networkName: id => id, engine: () => { throw new Error("no engine here"); }, create: () => { throw new Error("no game here"); },
       track: () => {}, trackOnce: () => {}, engineError: e => { seen.errors.push(e); },
       setAside: k => { seen.aside.push(k.moves); return aside(); },
@@ -704,4 +706,88 @@ test("the last game's late set aside holds no press back: the game after the nex
   await page.newGame("blue");
   await settled();
   assert.deepEqual([page.phase, page.saving, games.length], ["game", false, 3]);
+});
+
+/** A card with no game in progress, in a browser with the side copy of a game `a b` of the run `left`. A side pressed
+ *  starts a game, and `press` answers the moves of each game that has gone into Your games by then. */
+function besideALeft(t: TestContext, aside: () => Promise<string | null> = async () => "id") {
+  const over = cardOver(t, null, aside), left = game(["a", "b"], { ...LATER, run: "left" });
+  over.seen.sides.put(left);
+  const press = async () => {
+    await over.page.newGame("blue");
+    await new Promise(r => setTimeout(r, 20)); // the browser's locks answer in their own time
+    return over.seen.aside;
+  };
+  return { ...over, press, sides: () => over.seen.sides.all().map(k => k.moves) };
+}
+/** A browser with no Web Locks. */
+function noLocks(t: TestContext) {
+  const { navigator } = globalThis;
+  Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true, writable: true });
+  t.after(() => { Object.defineProperty(globalThis, "navigator", { value: navigator, configurable: true, writable: true }); });
+}
+
+test("a side copy that a closed tab left goes into Your games before a new game, and is then gone", async t => {
+  const { press, sides, page } = besideALeft(t);
+  assert.deepEqual([await press(), sides()], [[["a", "b"]], []]);
+  assert.deepEqual([page.notKept, page.tabOnly, page.unmade], [null, null, null]); // the card says nothing of it
+});
+
+test("a side copy of a game that a tab still plays stays, until that tab closes", async t => {
+  const { press, sides } = besideALeft(t), close = holdRun("left");
+  assert.deepEqual([await press(), sides()], [[], [["a", "b"]]]);
+  close();
+  await settled();
+  assert.deepEqual([await press(), sides()], [[["a", "b"]], []]);
+});
+
+test("a side copy that does not get into Your games stays, tried once a visit, and only a fault is reported", async t => {
+  const ways: [string, () => Promise<string | null>, number][] = [
+    ["the browser refuses it", async () => { throw new NotKept("full"); }, 0],
+    ["the rules cannot read it", async () => { throw new EngineError({ id: "a", error: "illegal move" }); }, 0],
+    ["the site cannot read it", async () => null, 0],
+    ["the page fails", async () => { throw new Error("a fault"); }, 1],
+  ];
+  for (const [what, aside, reports] of ways) {
+    const { press, sides, seen } = besideALeft(t, aside);
+    await press();
+    assert.deepEqual([await press(), sides(), seen.errors.length], [[["a", "b"]], [["a", "b"]], reports], what);
+  }
+});
+
+test("a browser with no Web Locks: a live tab's side copy goes into Your games once at each length", async t => {
+  noLocks(t);
+  const { press, sides, seen } = besideALeft(t);
+  await press();
+  assert.deepEqual([await press(), sides()], [[["a", "b"]], []]); // once, though pressed twice
+  seen.sides.put(game(["a", "b", "c"], { ...LATER, run: "left" })); // its tab played on, and lost the place again
+  assert.deepEqual([await press(), sides()], [[["a", "b"], ["a", "b", "c"]], []]);
+});
+
+test("a side copy that its tab plays on while the page saves it stays, with the moves since", async t => {
+  noLocks(t);
+  let saved = () => {};
+  const { press, sides, seen } = besideALeft(t, () => new Promise(r => { saved = () => r("id"); }));
+  await press();
+  seen.sides.put(game(["a", "b", "c"], { ...LATER, run: "left" }));
+  saved();
+  await settled();
+  assert.deepEqual(sides(), [["a", "b", "c"]]);
+});
+
+test("the page holds its game's lock until the game's end is saved", async t => {
+  const { seen, games, end } = await pageWithGame(t), { run } = seen.kept!;
+  const isLeft = async () => {
+    let left = false;
+    await whenLeft(run!, async () => { left = true; });
+    return left;
+  };
+  assert.equal(await isLeft(), false);
+  const ending = end("resign");
+  await settled();
+  assert.equal(await isLeft(), false); // the save is on its way: another tab must not save the game too
+  games[0].saves[0]();
+  await ending;
+  await settled();
+  assert.equal(await isLeft(), true);
 });

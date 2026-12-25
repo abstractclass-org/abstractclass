@@ -8,7 +8,7 @@ import { inSteps } from "@abstractclass/analysis/settings.ts";
 import { gtpText } from "@abstractclass/engine/gtp.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
 import { resultOfScores } from "@abstractclass/review/game.ts";
-import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
+import { localKeys, readLocal, readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
 import type { PracticeStop } from "./game.svelte.ts";
 
 /** The visits for each bot move: any whole number from 1 to 8,192 (design 24). The slider's stops are the doublings. */
@@ -197,10 +197,28 @@ export interface KeptPractice<Form extends string = string> {
   form?: Form | null;
   undone?: Takeback[];
   ms?: (number | null)[];
+  run?: string; // the random id of the game as one tab plays it: two tabs with the same game have two (runOf)
 }
 
-/** The browser's store of the game in progress, as a game and its page use it (keptStore). */
-export interface KeptStore<K extends KeptPractice = KeptPractice> { load(): K | null; keep(kept: K | null): void }
+/** The browser's store of the game in progress, as a game and its page use it (keptStore). `keep` answers whether the
+ *  browser has it so: a full store, or one that is blocked, refuses a write. */
+export interface KeptStore<K extends KeptPractice = KeptPractice> {
+  load(): K | null;
+  keep(kept: K | null): boolean;
+  sides: SideCopies<K>;
+}
+
+/** The side copies: games under way in other tabs, or left by a tab that closed, while the browser's place for the game
+ *  in progress has the game played last (takePlace). Each is under its own key, by its run (runOf), so that two tabs that
+ *  write at one moment do not write over each other's. */
+export interface SideCopies<K extends KeptPractice = KeptPractice> {
+  all(): K[];
+  put(kept: K): boolean; // whether the browser took it
+  drop(run: string): void;
+}
+
+/** Which tab's game a copy is. A game that an earlier build kept has no `run`. */
+export const runOf = (kept: KeptPractice): string => kept.run ?? kept.id ?? kept.started;
 
 /** Whether `copy`, the game in progress that the browser holds, is `game` at its moves now or at earlier ones. The
  *  browser can refuse a write (a full store): its copy then stays at the moves before it, and after a takeback it has
@@ -213,6 +231,34 @@ export function isCopyOf(copy: KeptPractice, game: KeptPractice): boolean {
   for (const { at, undone } of takebacks.slice(had).reverse())
     moves = [...moves.slice(0, at - undone.length), ...[...undone].reverse()];
   return copy.moves.every((move, i) => move === moves[i]);
+}
+
+/** The browser holds `by` in the place of its copy of `game`. Another game there, or another tab's, stays. */
+export function replaceCopy<K extends KeptPractice>(store: KeptStore<K>, game: K, by: K | null) {
+  const now = store.load();
+  if (now && isCopyOf(now, game)) store.keep(by);
+}
+
+/** The game with moves that has the place of the game in progress, when it is not a copy of `game`, else null. A game
+ *  with no moves has nothing to lose. */
+export function otherInPlace<K extends KeptPractice>(store: KeptStore<K>, game: K): K | null {
+  const now = store.load();
+  return now?.moves.length && !isCopyOf(now, game) ? now : null;
+}
+
+/** Keeps `game` as the game in progress: the game played last has the place (design 24, item 9). Another game there goes
+ *  to a side copy first. When the browser refuses that copy, the other game keeps the place, and `game` is not kept until
+ *  its next write, as after any refused write. */
+export function takePlace<K extends KeptPractice>(store: KeptStore<K>, game: K) {
+  const other = otherInPlace(store, game);
+  if (other && !store.sides.put(other)) return;
+  if (store.keep(game)) dropSides(store, game);
+  else if (other) store.sides.drop(runOf(other)); // it still has the place
+}
+
+/** The side copies of `game` go. One game open in two tabs that go different ways has two: the other tab's stays. */
+export function dropSides<K extends KeptPractice>({ sides }: KeptStore<K>, game: K) {
+  for (const side of sides.all()) if (runOf(side) === runOf(game) || isCopyOf(side, game)) sides.drop(runOf(side));
 }
 
 /** A game's start brought to Practice (design 24, item 4): a set-up start in the game's notation (null: the standard
@@ -278,13 +324,23 @@ export function newPractice<Form extends string = string>(choices: PracticeChoic
 /** The game in progress, kept under a site's key. `rules` checks its komi, at its start, and the store gives them to
  *  the page (PracticePage.gameRules). */
 export function keptStore<Form extends string = string>(key: string, rules?: PracticeRules) {
-  function load(): KeptPractice<Form> | null {
-    const k = readLocalJson<KeptPractice<Form>>(key);
+  const sideKey = (run: string) => `${key}:side:${run}`;
+  function read(from: string): KeptPractice<Form> | null {
+    const k = readLocalJson<KeptPractice<Form>>(from);
     return k && k.version === 1 && Array.isArray(k.moves) && (k.human === 0 || k.human === 1) && visitsTaken(k.bot?.visits) &&
       (k.komi === undefined || komiTaken(k.komi, komiRule(rules, k.start ?? null))) ? k : null;
   }
-  const keep = (k: KeptPractice<Form> | null) => writeLocal(key, k && JSON.stringify(k));
-  return { load, keep, rules };
+  function write(to: string, k: KeptPractice<Form> | null): boolean {
+    const text = k && JSON.stringify(k);
+    writeLocal(to, text);
+    return readLocal(to) === text;
+  }
+  const sides: SideCopies<KeptPractice<Form>> = {
+    all: () => localKeys(sideKey("")).flatMap(from => read(from) ?? []),
+    put: k => write(sideKey(runOf(k)), k),
+    drop: run => writeLocal(sideKey(run), null),
+  };
+  return { load: () => read(key), keep: (k: KeptPractice<Form> | null) => write(key, k), sides, rules };
 }
 
 /** The bot's side in GTP's colours: `b` is Blue, the first player, and `w` is Red. */

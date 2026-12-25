@@ -174,6 +174,25 @@ How strong each setting plays against people is not measured yet.
    found the game as it opened. A game that another tab starts while the engine loads does not replace the card that
    the player sees. A game that another tab ends while the engine loads gives way to the card, and a record brought
    then asks nothing.
+   - **Two tabs can play a game each.** The game played last is the game in progress, and the next visit resumes it.
+     It is not the game started last: a player can try another game for some moves in a second tab, close that tab,
+     and play on in the first. Each write of a game (a move, the end of the bot's turn, a takeback) looks first at the
+     game in progress (`takePlace` in `packages/practice/src/practice.ts`). When that is another game with moves, the
+     write first puts it into a **side copy**, in the browser's local storage beside the game in progress. The write
+     then takes the place, and removes the side copies of its own game. A game with no moves gives way with no side
+     copy. A game's end clears the place only when its own game is there, and removes its own side copies.
+   - **One game open in two tabs** has a random id for each tab (`run`), which names the side copy. While the two tabs
+     play the same moves, there is no side copy. When they go different ways, each tab's game has its own.
+   - **A side copy that no tab plays goes into Your games,** unfinished, as a game set aside. The page looks when its
+     rules have loaded, and before each new game. A tab holds a Web Lock for its game until the game's end is saved, and
+     the browser frees the lock when the tab closes (`packages/practice/src/gameLock.ts`). In a browser with no Web
+     Locks, the page cannot tell a live tab's game from one that a tab left. Your games then gets such a game too, once
+     at each length. The page says nothing of a side copy, and no new game waits for it.
+   - **A side copy that cannot go into Your games stays** for the next load: the browser refuses it, the page fails, or
+     the rules cannot read it. The card's line on a game that the page cannot read does not show for it. That line says
+     that a new game loses the game, and no new game replaces a side copy.
+   - **A full browser can refuse the side copy.** The other tab's game then keeps the place, and the game that made the
+     write goes on in its tab. The browser has that game again from its next write that succeeds.
    - **A new game does not silently replace a game with moves.** Each new game starts in one place (`newGame` in
      `packages/practice/src/page.svelte.ts`), which first sets the game in progress aside: it goes into Your games,
      unfinished. It can be a game that another tab started after this page showed its card. That tab can play it on, and

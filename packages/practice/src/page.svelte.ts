@@ -18,11 +18,13 @@ import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
+import { NotKept, gameTabOnly } from "@abstractclass/analysis/games.ts";
 import type { TabOnly } from "@abstractclass/storage/db.ts";
+import { holdRun, whenLeft } from "./gameLock.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
-import { WARNS_OF_LOSS, isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice,
-         type KeptStore, type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules, type Unmade } from "./practice.ts";
+import { WARNS_OF_LOSS, isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, replaceCopy, runOf,
+         type Brought, type KeptPractice, type KeptStore, type PracticeChoices, type PracticeFrom, type PracticeOutcome,
+         type PracticeRules, type Unmade } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
 /** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
@@ -160,6 +162,9 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   saving = $state(false); // a game set aside has taken over a second (SAVE_WAIT_MS): the card says so, its sides off
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private lines: HTMLElement | null = null; // the settings card's lines on the last game, while they show (linesAt)
+  private holds = new Set<() => void>(); // what frees the lock of each game that this page plays (hold)
+  private saved: Promise<void> | null = null; // the side copies on their way into Your games (saveLeft)
+  private tried = new Set<string>(); // the side copies that this visit has tried to put there, each as it was then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
 
@@ -185,7 +190,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
       });
     });
-    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); });
+    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); for (const free of this.holds) free(); });
   }
 
   /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules, which check
@@ -216,6 +221,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         else this.brought = bringing.brought;
       }
       this.ready = true;
+      void this.saveLeft();
       if (!found || this.game) return;
       const kept = this.site.kept.load(); // the game found, unless another tab ended it
       // The player chooses between the game in progress and the start brought. A start brought that the rules refused
@@ -236,9 +242,13 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   linked = () => { if (this.failed) openLinked(); };
 
   /** Starts the bot for a game, and the game: a new one, one from a start brought, or one kept from an earlier visit
-   *  (`from`, for design 17's `practice_start`). */
+   *  (`from`, for design 17's `practice_start`). It takes the place of the game in progress at once, as this tab's game
+   *  (KeptPractice's `run`). */
   async play(kept: K, from: PracticeFrom) {
+    kept.run = crypto.randomUUID();
+    this.site.kept.keep(kept);
     if (!this.manifest || !this.rules) return;
+    const free = this.hold(kept.run);
     this.phase = "game";
     this.starting = kept;
     this.abortedId = null;
@@ -262,6 +272,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         if (this.starting === kept && now?.moves.length && isCopyOf(now, g.kept)) this.tellUnmade(kept, "unsaved");
         else this.asideLate(g.kept);
       };
+      g.onDone = free;
       // A save that ends once another game has started tells nothing: its fault is not that game's
       g.onNotKept = why => { if (this.starting === kept) this.tellNotKept(why); };
       g.onKept = id => { if (this.starting === kept) this.tellKept(id); };
@@ -271,6 +282,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       if (g.status !== "failed" && kept.komi) this.used("practice komi"); // design 17's feature: a game with a komi
     } catch (e) { // the page could not make the game: the settings card, for a new game (UNMADE_LINES)
       bot.terminate();
+      free();
       this.toSettings();
       this.tellUnmade(kept, "unmade");
       this.site.engineError(e, "practice");
@@ -291,6 +303,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  is set aside first (setAside). A side that starts no game brings the line that says why into view (showLines). */
   async newGame(side: "blue" | "red" | "random") {
     if (this.settingAside) return;
+    void this.saveLeft(); // a side copy stays through the new game, so no press waits for it
     this.choices.side = side;
     const saving = this.endSent?.ending;
     if (saving && !(await this.lastSaved(saving))) return this.showLines();
@@ -303,7 +316,6 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const kept = newPractice(chosen, this.brought, Math.random, this.gameRules) as K;
     const from = practiceFrom(this.brought, this.gameRules);
     this.brought = null;
-    this.site.kept.keep(kept);
     void this.play(kept, from);
   }
 
@@ -384,8 +396,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       if (!id) return this.tellUnmade(kept, this.notKept ? "unkept" : "unread");
       this.unmadeGame = null;
       this.tellKept(id);
-      const now = this.site.kept.load();
-      if (now && isCopyOf(now, kept)) this.site.kept.keep(null);
+      replaceCopy(this.site.kept, kept, null);
       return !this.notKept && !this.tabOnly;
     } catch (e) {
       if (this.left) return false; // the page ended its engine as it went, which is no failure (design 17)
@@ -401,7 +412,48 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  without its result. The page tells nothing of it, and no press waits for it. It can meet the same fault again: the
    *  game is then lost, and the fault has its report already (reportEnd). */
   private asideLate(kept: K) {
-    if (kept.moves.length && this.rules) this.site.setAside?.(kept, this.rules).catch(() => {});
+    if (!kept.moves.length || !this.rules) return;
+    this.site.setAside?.(kept, this.rules).then(id => { if (id) this.dropSide(kept, id); }, () => {});
+  }
+
+  /** Holds the lock of a game that this page plays, until its end is saved or the visitor leaves the page. Answers the
+   *  call that frees it. */
+  private hold(run: string): () => void {
+    const unlock = holdRun(run), free = () => { unlock(); this.holds.delete(free); };
+    this.holds.add(free);
+    return free;
+  }
+
+  /** Puts each side copy that a closed tab left into Your games, unfinished, as a game set aside: when the rules have
+   *  loaded, and before each new game. A copy of a game that a tab still plays stays (whenLeft). In a browser with no Web
+   *  Locks it goes too, once at each length, as the copy goes with it. The page says nothing of it, and nothing waits for
+   *  it. A copy that does not get into Your games stays for the next load: the browser refused it, the page failed, or
+   *  the rules or the site cannot read it. No new game replaces a side copy, so the card's line on such a game
+   *  (UNMADE_LINES, `unread`), which says that a new game loses it, would not be true. */
+  private saveLeft(): Promise<void> {
+    return (this.saved ??= this.saveEachLeft().finally(() => { this.saved = null; }));
+  }
+  private async saveEachLeft() {
+    const rules = this.rules, aside = this.site.setAside, { sides } = this.site.kept;
+    if (!rules || !aside) return;
+    for (const run of sides.all().map(runOf)) await whenLeft(run, async () => {
+      const kept = sides.all().find(k => runOf(k) === run), as = JSON.stringify(kept); // as it is under the lock
+      if (this.left || !kept || this.tried.has(as)) return;
+      this.tried.add(as);
+      try {
+        const id = await aside(kept, rules);
+        if (id) this.dropSide(kept, id);
+      } catch (e) {
+        if (!this.left && !(e instanceof EngineError || e instanceof NotKept)) this.site.engineError(e, "practice");
+      }
+    }).catch(() => {}); // the browser refused the lock: the copy stays
+  }
+
+  /** The side copy of `kept` goes, once Your games has it as the game `id`: not when this tab alone holds that game, nor
+   *  when its tab has played it on since. */
+  private dropSide(kept: K, id: string) {
+    const { sides } = this.site.kept, now = sides.all().find(k => runOf(k) === runOf(kept));
+    if (now && isCopyOf(now, kept) && !gameTabOnly(id)) sides.drop(runOf(kept));
   }
 
   /** The page cannot make the game `kept`, set it aside or save its end: the card says so (unmade). Answers whether the

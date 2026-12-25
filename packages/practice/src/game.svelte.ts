@@ -14,8 +14,8 @@ import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts"
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
-import { gtpColor, isCopyOf, isSetUpStart, takebackCount, type KeptPractice, type KeptStore,
-         type PracticeRules } from "./practice.ts";
+import { dropSides, gtpColor, isSetUpStart, otherInPlace, replaceCopy, takePlace, takebackCount, type KeptPractice,
+         type KeptStore, type PracticeRules } from "./practice.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */
@@ -52,6 +52,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   onFail: (error: unknown) => void = () => {};
   onNotKept: (why: NotKept) => void = () => {}; // the page hears why the browser did not keep the game (PracticePage)
   onKept: (id: string | null) => void = () => {}; // the page hears the id of the game kept, or null (PracticePage)
+  onDone: () => void = () => {}; // the page hears that the game has ended and its save has too, kept or not (PracticePage)
   savedId = $state<string | null>(null); // the game's id in Your games, once the browser has kept it there
   rules = $state.raw<R | null>(null); // the rules of the player's move, from the player's turn
   resigned = $state(false); // the player resigned: the bot won
@@ -152,7 +153,8 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       if (isSetUpStart(rules, start)) problem = await this.answer(this.startProblem(start));
       if (problem) throw refusal(problem); // as the bot refuses it
       await this.answer(this.prepare());
-      this.keptStore.keep(this.kept);
+      // A start is no move: a game that another tab played while this one's bot started keeps the place
+      if (!otherInPlace(this.keptStore, this.kept)) takePlace(this.keptStore, this.kept);
       await this.next();
     } catch (e) {
       const unread = !this.played.length && this.kept.moves.length > 0; // prepare() did not set the moves kept
@@ -200,7 +202,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       this.kept.takebacks = (this.kept.takebacks ?? 0) + 1;
       this.positions = this.positions.slice(0, -n);
       this.played = this.played.slice(0, -n);
-      this.keptStore.keep(this.kept);
+      takePlace(this.keptStore, this.kept);
       await this.next();
     } catch (e) {
       this.fail(e);
@@ -234,17 +236,16 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       this.unsaved = true;
       this.onFail(e);
       return null;
+    } finally {
+      this.onDone();
     }
   }
 
-  /** The game that ended is no longer the game in progress. Its save can take long: a game that took its place
-   *  meanwhile, a new one or another tab's, stays. */
-  private clearKept() { this.replaceCopy(this.kept, null); }
-
-  /** The browser holds `by` in the place of its copy of `game`. Another game there, or another tab's, stays. */
-  private replaceCopy(game: K, by: K | null) {
-    const now = this.keptStore.load();
-    if (now && isCopyOf(now, game)) this.keptStore.keep(by);
+  /** The game that ended is no longer the game in progress, and has no side copy. Its save can take long: a game that
+   *  took its place meanwhile, a new one or another tab's, stays. */
+  private clearKept() {
+    replaceCopy(this.keptStore, this.kept, null);
+    dropSides(this.keptStore, this.kept);
   }
 
   /** Ends the bot's worker. */
@@ -276,7 +277,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
       // The bot's turns and their time, for the average that the game's end counts (design 17)
       this.kept.botTurns = (this.kept.botTurns ?? 0) + 1;
       this.kept.botMs = (this.kept.botMs ?? 0) + this.lastTurnMs;
-      this.keptStore.keep(this.kept);
+      takePlace(this.keptStore, this.kept);
     }
     if (this.over) return this.finish();
     this.rules = await this.answer(this.humanRules());
@@ -299,7 +300,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   private async addMove(move: string, ms: number | null) {
     const { kept } = this, moves = [...kept.moves, move], times = [...(kept.ms ?? []), ms];
     this.asked = { ...kept, moves, ms: times };
-    this.keptStore.keep(this.asked);
+    takePlace(this.keptStore, this.asked);
     const show = await this.answer(this.add(moves));
     this.asked = null;
     kept.moves = moves;
@@ -310,7 +311,7 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   /** The game's end, before the site's part: the browser's copy loses the move that the rules did not answer (addMove),
    *  so that it is the game that ended (isCopyOf). */
   private dropAsked() {
-    if (this.asked) this.replaceCopy(this.asked, this.kept);
+    if (this.asked) replaceCopy(this.keptStore, this.asked, this.kept);
     this.asked = null;
   }
 

@@ -7,16 +7,13 @@ import {
   botLabel, broughtLine, choicesStore, gtpAnswer, HEAD_START, keptStore, komiHelp, komiLine, komiSide, komiTaken, newPractice,
   nextStart, gaugeWidth, practiceFrom, practiceHref, practiceOutcome, resignResult, scoreResult, scoreStore, scoreTitle,
   networkLabel, settingsCommands, stoppedLine, takebackCount,
-  turnsOf, UNMADE_LINES, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
+  runOf, takePlace, turnsOf, UNMADE_LINES, upright, visitsStop, visitsTaken, type KeptPractice, type KomiRule, type PracticeRules,
 } from "./practice.ts";
 import { numberedRows } from "@abstractclass/analysis/model.ts";
+import { memoryStorage } from "./testing/stores.ts";
 
-// The browser's local storage, in memory: Node has none.
-const stored = new Map<string, string>();
-globalThis.localStorage = {
-  getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v),
-  removeItem: (k: string) => void stored.delete(k),
-} as Storage;
+const browser = memoryStorage();
+globalThis.localStorage = browser as unknown as Storage;
 
 test("a network's label keeps its size's number with its unit, where the name wraps", () => {
   assert.equal(networkLabel("HedgeFund 0.2 Lite", "6.5"), "HedgeFund 0.2 Lite (6.5\u00a0MB)");
@@ -59,6 +56,66 @@ test("the game in progress is kept under the site's key, and a game of another f
   assert.equal(store.load(), null);
   store.keep(null);
   assert.equal(store.load(), null);
+});
+
+/** A store with one game in progress, and what the browser holds: the place's game, and each side copy. */
+function placeOf(first: KeptPractice) {
+  browser.full = () => false;
+  const store = keptStore("test:place");
+  for (const side of store.sides.all()) store.sides.drop(runOf(side));
+  store.keep(first);
+  const copy = (k: KeptPractice | null) => k && `${k.run}: ${k.moves.join(" ")}`;
+  return { store, held: () => [copy(store.load()), ...store.sides.all().map(copy).sort()] };
+}
+const tabGame = (run: string, moves: string[], more: Partial<KeptPractice> = {}): KeptPractice => ({
+  version: 1, bot: { network: "new", visits: 16, variety: "low" }, human: 1, name: "", seed: 7, moves, builds: [],
+  started: `the start of ${run}`, run, ...more,
+});
+
+test("a game takes the place of another tab's game, which gets a side copy, and loses its own", () => {
+  const { store, held } = placeOf(tabGame("a", ["x"]));
+  takePlace(store, tabGame("b", ["y"]));
+  assert.deepEqual(held(), ["b: y", "a: x"]);
+  takePlace(store, tabGame("c", ["z"]));
+  assert.deepEqual(held(), ["c: z", "a: x", "b: y"]);
+  takePlace(store, tabGame("a", ["x", "x2"]));
+  assert.deepEqual(held(), ["a: x x2", "b: y", "c: z"]);
+});
+
+test("a game with no moves gives its place up with no side copy", () => {
+  const { store, held } = placeOf(tabGame("a", []));
+  takePlace(store, tabGame("b", ["y"]));
+  assert.deepEqual(held(), ["b: y"]);
+});
+
+test("one game open in two tabs: no side copy on the shared line, and one for each tab once they part", () => {
+  const same = { started: "one start", id: "one id" }, { store, held } = placeOf(tabGame("a", ["x"], same));
+  takePlace(store, tabGame("b", ["x", "y"], same)); // the second tab plays the game on
+  assert.deepEqual(held(), ["b: x y"]);
+  takePlace(store, tabGame("a", ["x", "z"], same)); // the first goes another way
+  assert.deepEqual(held(), ["a: x z", "b: x y"]);
+  takePlace(store, tabGame("c", ["w"])); // a third game: both ways have a copy
+  assert.deepEqual(held(), ["c: w", "a: x z", "b: x y"]);
+  takePlace(store, tabGame("b", ["x", "y", "y2"], same));
+  assert.deepEqual(held(), ["b: x y y2", "a: x z", "c: w"]);
+});
+
+test("a full browser that refuses the side copy, or the game after it: the other tab's game keeps the place", () => {
+  for (const refuses of [(key: string) => key.includes(":side:"), (key: string) => !key.includes(":side:"), () => true]) {
+    const { store, held } = placeOf(tabGame("a", ["x"]));
+    browser.full = refuses;
+    takePlace(store, tabGame("b", ["y"]));
+    assert.deepEqual(held(), ["a: x"], String(refuses));
+    browser.full = () => false; // room again: the next write takes the place
+    takePlace(store, tabGame("b", ["y", "y2"]));
+    assert.deepEqual(held(), ["b: y y2", "a: x"]);
+  }
+});
+
+test("a takeback of the game's own moves makes no side copy", () => {
+  const { store, held } = placeOf(tabGame("a", ["x", "y", "z"]));
+  takePlace(store, tabGame("a", ["x"], { undone: [{ at: 3, undone: ["z", "y"] }] }));
+  assert.deepEqual(held(), ["a: x"]);
 });
 
 test("a takeback undoes the bot's turn after the player's last turn, then that turn", () => {
@@ -256,11 +313,11 @@ test("the points bar's settings: kept under the site's key, the bar on and horiz
   const store = scoreStore("test:score", true);
   assert.deepEqual(store.load(), { bar: true, area: false, form: "bar" });
   store.save({ bar: false, area: true, form: "gauge" });
-  assert.equal(stored.get("test:score"), '{"bar":false,"area":true,"form":"gauge"}');
+  assert.equal(browser.getItem("test:score"), '{"bar":false,"area":true,"form":"gauge"}');
   assert.deepEqual(store.load(), { bar: false, area: true, form: "gauge" });
   // A game with no area keeps the same values, with the area off
   assert.deepEqual(scoreStore("test:score", false).load(), { bar: false, area: false, form: "gauge" });
-  stored.set("test:score", '{"form":"sideways"}');
+  browser.setItem("test:score", '{"form":"sideways"}');
   assert.deepEqual(store.load(), { bar: true, area: false, form: "bar" });
 });
 

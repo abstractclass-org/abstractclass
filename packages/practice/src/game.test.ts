@@ -10,7 +10,8 @@ import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { PracticeBot, refusal } from "./bot.ts";
-import type { KeptPractice, PracticeRules } from "./practice.ts";
+import { keptStore, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
+import { memorySides, memoryStorage } from "./testing/stores.ts";
 
 const { PracticeGame, keptOrTold } = await import("./game.svelte.ts");
 
@@ -32,10 +33,13 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
   ruled: () => Promise<void> = async () => {}; // the rules' answer to a move played, or of the player's move: its wait
-  constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot) {
+  constructor(k: KeptPractice, rules: EngineWorker, bot: PracticeBot, store?: KeptStore) {
     const kepts: (KeptPractice | null)[] = [], browser = { full: false };
-    super(k, rules, bot, { load: () => kepts.at(-1) ?? null,
-                           keep: now => { if (!now || !browser.full) kepts.push(now && structuredClone(now)); } });
+    super(k, rules, bot, store ?? {
+      load: () => kepts.at(-1) ?? null,
+      keep: now => { if (!now || !browser.full) kepts.push(now && structuredClone(now)); return !now || !browser.full; },
+      sides: memorySides(),
+    });
     this.kepts = kepts;
     this.browser = browser;
   }
@@ -538,3 +542,43 @@ test("a size's empty board is a standard start: the check of a set-up start does
   assert.equal(await started("a... 2", { sizes }), "failed");
   assert.equal(await started(".... 1"), "failed"); // a game with no sizes checks each start that it keeps
 });
+
+/** Two tabs of one browser: each plays its own game, of the moves given, over one store. */
+async function twoTabs(first: string[], second: string[]) {
+  globalThis.localStorage = memoryStorage() as unknown as Storage;
+  const store = keptStore("test:game"), words = ["b1", "b2", "b3"];
+  const tab = async (run: string, moves: string[], started: string) => {
+    const game = new WordGame(kept(0, { run, moves, started }), null!, fakeBot([...words]) as unknown as PracticeBot, store);
+    await game.start();
+    return game;
+  };
+  const a = await tab("a", first, "2026-12-25T00:00:00.000Z"), b = await tab("b", second, "2026-12-25T01:00:00.000Z");
+  return { store, a, b, held: () => ({ place: store.load()?.run, sides: store.sides.all().map(k => [k.run, k.moves]) }) };
+}
+
+test("two tabs with a game each: the game played last is in progress, and the other has a side copy", async () => {
+  const { a, b, held } = await twoTabs([], []);
+  await b.play("r1");
+  assert.deepEqual(held(), { place: "b", sides: [] }); // the first tab's game had no move
+  await a.play("r1");
+  assert.deepEqual(held(), { place: "a", sides: [["b", ["r1", "b1"]]] });
+  await b.takeback(); // a takeback is a write too
+  assert.deepEqual(held(), { place: "b", sides: [["a", ["r1", "b1"]]] });
+});
+
+test("a game that starts while another tab plays leaves the browser that tab's game", async () => {
+  const { held } = await twoTabs(["r1", "b1"], ["r1", "b1"]);
+  assert.deepEqual(held(), { place: "a", sides: [] });
+});
+
+for (const end of ["resign", "abort"] as const)
+  test(`a game's end (${end}) leaves another tab's game in progress, and takes its own side copy away`, async () => {
+    const { a, b, held } = await twoTabs([], []);
+    await a.play("r1");
+    await b.play("r1");
+    assert.deepEqual(held(), { place: "b", sides: [["a", ["r1", "b1"]]] });
+    await a[end]();
+    assert.deepEqual(held(), { place: "b", sides: [] });
+    await b[end]();
+    assert.deepEqual(held(), { place: undefined, sides: [] });
+  });

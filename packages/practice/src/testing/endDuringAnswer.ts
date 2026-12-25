@@ -8,6 +8,7 @@ import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import type { PracticeBot } from "../bot.ts";
 import type { PracticeGame } from "../game.svelte.ts";
 import type { KeptPractice, KeptStore, PracticeOutcome } from "../practice.ts";
+import { memorySides } from "./stores.ts";
 import type { StoredPractice } from "../stored.ts";
 
 type Rules = Pick<EngineWorker, "describe" | "describeGame">;
@@ -62,7 +63,9 @@ async function checkEnd<K extends KeptPractice>(site: EndCase<K>, end: "resign" 
       command.endsWith("-bot-info") ? '{"build":"test"}' : command.startsWith("genmove") ? reply : "",
   };
   let browser: K | null = structuredClone(site.kept); // the game in progress, as the browser holds it
-  const store: KeptStore<K> = { load: () => browser, keep: k => { browser = k && structuredClone(k); } };
+  const store: KeptStore<K> = {
+    load: () => browser, keep: k => { browser = k && structuredClone(k); return true; }, sides: memorySides(),
+  };
   const game = site.create(site.kept, rules as EngineWorker, bot as unknown as PracticeBot, store);
   await game.start();
   assert.equal(game.status, "human", game.error);

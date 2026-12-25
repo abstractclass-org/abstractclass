@@ -25,6 +25,16 @@ function write(kind: Kind, key: string, value: string | null) {
 /** The text kept under `key`, or null. */
 export const readLocal = (key: string) => read("localStorage", key);
 
+/** The keys kept that start with `prefix`. */
+export function localKeys(prefix: string): string[] {
+  try {
+    const { localStorage } = globalThis;
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(key => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
 /** The value kept under `key` as JSON, or null, also when the text is not JSON. */
 export function readLocalJson<T>(key: string): T | null {
   try {

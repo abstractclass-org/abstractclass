@@ -9,6 +9,7 @@ import type { Player } from "@abstractclass/analysis/game.ts";
 import { PracticeBot, botFault, refusal } from "./bot.ts";
 import type { BotRequest } from "./botMessages.ts";
 import type { KeptPractice } from "./practice.ts";
+import { memorySides } from "./testing/stores.ts";
 
 const { PracticeGame } = await import("./game.svelte.ts");
 
@@ -89,7 +90,7 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
   }
 }
 
-const noStore = { load: () => null, keep() {} }; // a game that no browser keeps
+const noStore = { load: () => null, keep: () => false, sides: memorySides<KeptPractice>() }; // a game that no browser keeps
 const kept = (human: Player): KeptPractice => ({
   version: 1, bot: { network: "test", visits: 1, variety: "low" }, human, name: "", seed: 1, moves: [], builds: [],
   started: "2026-11-17T00:00:00.000Z",
