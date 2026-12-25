@@ -268,8 +268,10 @@
   {/if}
 
   <!-- The quality label of an edit of the turn just played, at the upper right of the cell's new place, as the board
-       puts a placement's (Board.svelte). -->
-  {#each marks.labels as l (cellKey(l.at.blueprint, l.at.hex))}
+       puts a placement's (Board.svelte). Two edits of a turn can have one address, `J:0,0`, each in the frames right
+       after it (position.ts, BoardMove). So the key is the label's place in the list: Svelte stops the page at two
+       entries with one key. -->
+  {#each marks.labels as l, i (i)}
     {@const [x, y] = at(l.at)}
     {@const r = Math.max(7, 0.62 * unit)}
     {@const bx = x + 0.8 * unit}
