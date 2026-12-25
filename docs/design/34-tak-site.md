@@ -578,7 +578,7 @@ flats within the limit of the record's size, the same table as the card's (`src/
   place on a phone and its buttons are the package's.
 - **The Privacy page,** in such a build, says that the games against Takumi go to the site's store when they end. It
   has the shared notice of the stored games (`StoredGamesNotice`) and the shared choices (`GamesChoices`), with "Delete
-  my practice games". In every build, the page names the practice game in progress among what the browser keeps.
+  my practice games". In every build, the page names the practice games in progress among what the browser keeps.
 - **Before the databases:** without the variable, Practice works whole and the games stay in the browser. With the
   variable and no binding, the Function answers 503, and the games wait in the browser's queue, 50 at most, until a
   later visit. No player sees an error in either case. `release-check.mjs` writes the 503 as WAIT while the deployed

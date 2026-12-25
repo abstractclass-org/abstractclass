@@ -36,7 +36,7 @@
 
   <h2>What your browser keeps</h2>
   <p>Your browser keeps the games that you review, with their reviews and analyses, and your practice games against
-    the bot. It also keeps the practice game in progress, your settings and your choices, such as the theme. They stay
+    the bot. It also keeps your practice games in progress, your settings and your choices, such as the theme. They stay
     in this browser on this computer. To delete them, clear this site's data in your browser's settings.</p>
 
   {#if STORES_PRACTICE_GAMES}<StoredGamesNotice bot={ENGINE_NAME} />{/if}

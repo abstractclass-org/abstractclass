@@ -37,7 +37,7 @@
 
   <h2>What your browser keeps</h2>
   <p>Your browser keeps the games that you review, with their reviews and analyses. It also keeps your work on the
-    Analysis board and in the board editor, the practice game in progress, your settings and your choices. They stay
+    Analysis board and in the board editor, your practice games in progress, your settings and your choices. They stay
     in this browser on this computer. To delete them, clear this site's data in your browser's settings.</p>
 
   {#if STORES_PRACTICE_GAMES}<StoredGamesNotice bot={ENGINE_NAME} />{/if}
