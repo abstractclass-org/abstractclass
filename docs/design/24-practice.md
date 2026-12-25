@@ -244,17 +244,19 @@ How strong each setting plays against people is not measured yet.
     aside (item 9). The wait is a second at most, because another tab can hold the browser's store for longer. The page
     shows nothing of it, as a wait of under a second needs no sign
     ([Nielsen, "Response Times: The 3 Important Limits"](https://www.nngroup.com/articles/response-times-3-important-limits/)).
-    After the second, the next game starts. When the save fails later, only the last game's review says that this tab
-    alone holds the game.
+    After the second, the next game starts, in the last game's place. A side copy (item 9) then has the last game until
+    its save ends, so that a tab that closes meanwhile loses nothing. When the save fails later, only the last game's
+    review says that this tab alone holds the game.
     When the site's own code fails in the save of an end, the game's end has New game alone. The browser still has the
     game as the game in progress, and the next game sets it aside first (item 9). The game's end and the card say so:
     "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to put
     your last game into Your games." When that code fails late, the browser can have another game in the last game's
     place: the next game, or another tab's. When the browser no longer has the last game, the page puts it into Your
-    games from its memory, as unfinished and without its result, and shows nothing of it. If that fails too, the
-    game is lost, with the error report alone. An end sends one error report at most: the stored game (design 25)
-    and the game in Your games come from the same record, so one fault can fail both. An error in the sending of the
-    stored game does not stop an Abort. Abort confirmed again during a slow save waits for that save.
+    games from its memory, as unfinished and without its result, and shows nothing of it. If that fails too, the game's
+    side copy stays for the next load (item 9). A game with no side copy, which a full browser refused, is lost, with
+    the error report alone. An end sends one error report at most: the stored game (design 25) and the game in Your
+    games come from the same record, so one fault can fail both. An error in the sending of the stored game does not
+    stop an Abort. Abort confirmed again during a slow save waits for that save.
 11. **The record names both sides.** The player's side has the name that the player sets on the card, kept in this
     browser, and "You" without one. The bot's side is "HedgeFund 0.2 Lite, 64 visits, Low variety", for example. The
     record also gives the event (Practice), and the bot in full: the network's id, the visits, the variety, and the

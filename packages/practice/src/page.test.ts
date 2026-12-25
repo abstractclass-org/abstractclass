@@ -430,7 +430,7 @@ test("a side pressed while the last game, resigned, is still being saved starts 
   await settled();
   assert.deepEqual([page.phase, moves(), games.length], ["game", ["x"], 2]);
   assert.equal(seen.kept?.human, 0);
-  assert.deepEqual(seen.aside, []); // the last game's own save keeps it
+  assert.deepEqual([seen.aside, seen.sides.all()], [[], []]); // the last game's own save keeps it
 });
 
 test("the last game's save fails after a side is pressed: the card says so, and the next press starts", async t => {
@@ -592,14 +592,22 @@ test("an error in the save of an end: no line says that the next game saves it a
   assert.equal(page.unmade, null);
 });
 
-/** A page whose next game has started while the last one, resigned, is still being saved. */
-async function nextGameDuringSave(t: TestContext) {
-  const on = await pageWithGame(t), ending = on.end("resign");
-  on.page.toSettings();
+/** A side pressed, and the whole wait for the last game's save (SAVE_WAIT_MS). `next`: the press. */
+async function pressPastWait(t: TestContext, page: Card) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const next = on.page.newGame("blue");
+  const next = page.newGame("blue");
   t.mock.timers.tick(1000);
-  await next;
+  await settled();
+  return { next };
+}
+
+/** A page whose next game has started while the last one, resigned, is still being saved. `moves`: the last game's. */
+async function nextGameDuringSave(t: TestContext, moves?: string[]) {
+  const on = await pageWithGame(t);
+  if (moves) on.games[0].kept.moves = moves;
+  const ending = on.end("resign");
+  on.page.toSettings();
+  await (await pressPastWait(t, on.page)).next;
   await settled();
   t.mock.timers.reset();
   return { ...on, ending };
@@ -633,10 +641,7 @@ test("an error in the save of an end while the page sets another tab's game asid
     seen.aside.push(k.moves);
     return k.started === LATER.started ? new Promise(r => { save = () => r("other"); }) : Promise.resolve("last");
   } });
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const next = page.newGame("blue");
-  t.mock.timers.tick(1000); // the wait for the last game's save
-  await settled();
+  const { next } = await pressPastWait(t, page);
   assert.deepEqual(seen.aside, [["c"]]);
   games[0].saves[0](new TypeError("a fault"));
   await ending;
@@ -656,10 +661,7 @@ test("the last game, which this tab alone holds, while the page sets another tab
   seen.kept = game(["c"], LATER); // another tab's game, in the last game's place
   let save = () => {};
   patchSite(page, { setAside: () => new Promise(r => { save = () => r("other"); }) });
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const next = page.newGame("blue");
-  t.mock.timers.tick(1000); // the wait for the last game's save
-  await settled();
+  const { next } = await pressPastWait(t, page);
   games[0].saves[0]();
   await ending;
   assert.equal(page.tabOnly?.why, "blocked");
@@ -671,6 +673,15 @@ test("the last game, which this tab alone holds, while the page sets another tab
   assert.deepEqual([page.phase, page.tabOnly, moves()], ["game", null, ["x"]]);
 });
 
+test("the next game starts during the last game's save: a side copy has that game until its save ends", async t => {
+  const { page, seen, moves, games, ending } = await nextGameDuringSave(t), sides = () => seen.sides.all().map(k => k.moves);
+  assert.deepEqual([page.phase, moves(), sides()], ["game", ["x"], [["a", "b"]]]); // a tab that closes now loses nothing
+  games[0].saves[0]();
+  await ending;
+  assert.deepEqual([moves(), sides(), seen.aside], [["x"], [], []]);
+  assert.deepEqual((await nextGameDuringSave(t, [])).seen.sides.all(), []); // a game with no moves has nothing to lose
+});
+
 test("that set aside fails too: no second report, and the next game's page says nothing of it", async t => {
   for (const again of [new TypeError("a fault"), new NotKept("blocked", "held"), null]) {
     const { page, seen, moves, games, ending } = await nextGameDuringSave(t);
@@ -680,6 +691,7 @@ test("that set aside fails too: no second report, and the next game's page says 
     await ending;
     await settled();
     assert.deepEqual([asked, seen.errors.length, page.notKept, page.tabOnly, page.unmade, moves()], [1, 1, null, null, null, ["x"]]);
+    assert.deepEqual(seen.sides.all().map(k => k.moves), [["a", "b"]]); // it stays for the next load
   }
 });
 

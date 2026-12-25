@@ -321,17 +321,19 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** Waits until the last game's end is saved (`saving`): its New game button shows before that. It waits for
    *  SAVE_WAIT_MS at most, as another tab can hold the browser's store for longer. The next game then starts during the
-   *  save, and the page no longer tells a fault of it (play): the last game's review does, when this tab holds the game.
-   *  After a fault of the site's own code, asideLate keeps that game. Answers whether the next game can start. It cannot
-   *  once the visitor has left the page, or when the browser did not keep the last game and the card says so only now: a
-   *  next game would take that line away unread. The side pressed again then starts it. */
+   *  save, and takes the last game's place: a side copy has that game until its save ends, so that the tab can close. The
+   *  page no longer tells a fault of the save (play): the last game's review does, when this tab holds the game. After a
+   *  fault of the site's own code, asideLate keeps that game. Answers whether the next game can start. It cannot once the
+   *  visitor has left the page, or when the browser did not keep the last game and the card says so only now: a next game
+   *  would take that line away unread. The side pressed again then starts it. */
   private async lastSaved(saving: Promise<unknown>): Promise<boolean> {
-    const told = this.notKept ?? this.tabOnly;
+    const told = this.notKept ?? this.tabOnly, last = this.endSent?.kept;
     this.settingAside = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<void>(r => { timer = setTimeout(r, SAVE_WAIT_MS); });
-    await Promise.race([saving, limit]);
+    const limit = new Promise<boolean>(r => { timer = setTimeout(() => r(true), SAVE_WAIT_MS); });
+    const late = await Promise.race([saving.then(() => false), limit]);
     clearTimeout(timer);
+    if (late && last?.moves.length) this.site.kept.sides.put(last);
     this.settingAside = false;
     return !this.left && (this.notKept ?? this.tabOnly) === told;
   }
@@ -410,8 +412,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
 
   /** Sets the last game aside from the page's memory: the site's code failed in the save of its end when the browser no
    *  longer had it, as the next game or another tab's had its place (play). It goes into Your games as unfinished,
-   *  without its result. The page tells nothing of it, and no press waits for it. It can meet the same fault again: the
-   *  game is then lost, and the fault has its report already (reportEnd). */
+   *  without its result. The page tells nothing of it, and no press waits for it. It can meet the same fault again, which
+   *  has its report already (reportEnd): the game's side copy then stays for the next load. */
   private asideLate(kept: K) {
     if (!kept.moves.length || !this.rules) return;
     this.site.setAside?.(kept, this.rules).then(id => { if (id) this.dropSide(kept, id); }, () => {});
