@@ -16209,3 +16209,28 @@ reference. They are in neither count, though the reference could call one of the
 **Not explained:** the page never offered one of the mistakes that the script had made, so its 5 tries are not played.
 The altered file is no evidence of a fault in the page. One click in the first run did not register, and the same try
 then passed.
+
+### The dark theme's error colour is lighter, for 4.5 to 1 on each background (2026-12-25)
+
+abscls-d2y2f. In the dark theme an error's text (`--error`, #e24845) was under the 4.5 to 1 that WCAG 2 asks for text of
+a normal size. It is now #f47169. The light theme keeps #c62b2f. The contrasts are computed from the tokens with WCAG
+2's formula:
+
+| Theme | `--error` | On the page | On a panel | On panel-2 |
+| --- | --- | --- | --- | --- |
+| Light | #c62b2f | 5.09 | 5.54 | 4.78 |
+| Dark, before | #e24845 | 4.16 | 3.69 | 3.22 |
+| Dark, now | #f47169 | 5.88 | 5.21 | 4.55 |
+
+- **One token for the three backgrounds.** 67 lines take the colour: 42 on the page, 22 on a panel, 1 on either
+  (`TabOnlyLine.svelte`), and 2 on panel-2 (the toast and the dialog that imports a position or moves). A second token
+  for the 2 lines would give the sites two reds for one meaning.
+- **The shade** keeps the hue of the old one (OKLCH 25.6 degrees) at 0.85 of its chroma, and it is lighter by 0.083. The
+  old red mixed with white (#e97774) passes too, but it has less chroma (0.142, not 0.162) and is paler.
+- **The danger fill keeps its red** (`--danger`, #e24845 in the dark theme). It was a token of its own already. White on
+  it is 4.00 to 1, and white on the new `--error` would be 2.83 to 1. In the light theme white on `--danger` (#d43a3a)
+  is 4.70 to 1. So the dark theme's danger button is also under 4.5 to 1. This change leaves it as it was.
+- **No quality label changes its colour.** `--blunder` and `--blunder-fill` take `--danger` in the dark theme, as
+  before. `--error` has the value of Blunder's ink in the light theme only.
+- **Tests:** `src/errorShade.test.ts` checks the 4.5 to 1 on the three backgrounds, in both themes, on the three sites.
+  `tests/error-colour.ts` holds the colour's values once for the two specs that check error lines.

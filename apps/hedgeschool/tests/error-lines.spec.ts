@@ -8,18 +8,11 @@
 // scripts/error-lines.test.mjs checks the class in every source file, and review-error-lines.spec.ts the Review tab's
 // lines. Mistak's case skips when MISTAK_BASE_URL gives no preview. The browser gives no GPU adapter
 // (playwright.config.ts), so the measure's engine runs on the CPU.
-import { expect, test, type Locator } from "./page-log.ts";
-import { inEachTheme } from "./each-theme.ts";
+import { expect, test } from "./page-log.ts";
+import { expectErrorColour, expectNoErrorColour } from "./error-colour.ts";
 import { setDevice, setHidden } from "./measure-device.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { atMistak, MISTAK, NO_MISTAK } from "./mistak-review.ts";
-
-/** The error's colour (--error, site.css) in each theme. */
-const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
-
-/** Waits until a text has the error's colour in both themes, or, with `error` false, has it in neither. */
-const expectErrorColour = (text: Locator, error = true) => inEachTheme(text.page(), theme =>
-  error ? expect(text, theme).toHaveCSS("color", ERROR[theme]) : expect(text, theme).not.toHaveCSS("color", ERROR[theme]));
 
 test("Openings: the book that did not load has the error's colour, and its button keeps the page's", async ({ page }) => {
   // The table needs the book's index. The part that holds the position is what fails.
@@ -28,7 +21,7 @@ test("Openings: the book that did not load has the error's colour, and its butto
   const alert = page.getByRole("alert").filter({ hasText: "The book did not load." });
   await expect(alert).toBeVisible({ timeout: 60_000 });
   await expectErrorColour(alert.getByText("The book did not load."));
-  await expectErrorColour(alert.getByRole("button", { name: "Try again" }), false);
+  await expectNoErrorColour(alert.getByRole("button", { name: "Try again" }));
 });
 
 test("Mistak's board lab: a refused position and one that no game reaches have the error's colour", async ({ page }) => {
@@ -59,8 +52,8 @@ test("the engine measure: the hidden tab's line and the refused copy have the er
   await setHidden(page, true); // the page then stops the measure for good
   const hidden = page.getByRole("alert").filter({ hasText: "The tab was hidden" });
   await expectErrorColour(hidden.getByText("The tab was hidden"));
-  await expectErrorColour(hidden.getByText("Keep this tab in front"), false);
-  await expectErrorColour(hidden.getByRole("button", { name: "Run it again" }), false);
+  await expectNoErrorColour(hidden.getByText("Keep this tab in front"));
+  await expectNoErrorColour(hidden.getByRole("button", { name: "Run it again" }));
   await page.getByRole("button", { name: "Copy results" }).click();
   await expectErrorColour(page.getByRole("alert").filter({ hasText: "did not let the page copy the results." }));
 });

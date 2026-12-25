@@ -4,18 +4,10 @@
 // cannot read its record. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
 // MISTAK_BASE_URL gives none. Run: npx playwright test tests/review-error-lines.spec.ts --project=chromium, with
 // BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
-import { expect, test, type Locator } from "./page-log.ts";
-import { inEachTheme } from "./each-theme.ts";
+import { expect, test } from "./page-log.ts";
+import { expectErrorColour } from "./error-colour.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
-
-/** The error's colour (--error, site.css) in each theme. */
-const ERROR = { light: "rgb(198, 43, 47)", dark: "rgb(226, 72, 69)" } as const;
-
-/** Waits until a line (or, with `property`, another of its colours) has the error's colour, in the light theme and
- *  then the dark. */
-const expectErrorColour = (line: Locator, property = "color") =>
-  inEachTheme(line.page(), theme => expect(line, theme).toHaveCSS(property, ERROR[theme]));
 
 for (const site of SITES) {
   test.describe(site.name, () => {

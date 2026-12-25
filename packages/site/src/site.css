@@ -42,8 +42,9 @@
      differs from both sides' fills, unless a site sets it. Hedge School's and Cyanotype's engines give no draw. */
   --draw: #c9cbd0;
   --on-draw: #24252a;
-  /* An error's text (a toast's failure): the ink of the review's Blunder label, 5.5:1 on white. It is a token of its
-     own, not review.css's --blunder, which is the quality label's: this package reads none of the view's tokens. */
+  /* An error's text (a toast's failure), 4.5:1 or more on the page, on a panel and on panel-2 in each theme
+     (errorShade.test.ts). In this theme it is the ink of the review's Blunder label. It is a token of its own, not
+     review.css's --blunder, which is the quality label's: this package reads none of the view's tokens. */
   --error: #c62b2f;
   /* The fill of a button that ends something for good (btn-danger): the fill of the review's Blunder label, which
      review.css's --blunder-fill takes from it. */
@@ -77,8 +78,10 @@
   --red: #e8635c;
   --draw: #45484e;
   --on-draw: #ffffff;
-  /* A little brighter on the dark page, as the review's Blunder label: its ink is its fill there. */
-  --error: #e24845;
+  /* An error's text: the hue of --danger, lighter, for 4.5:1 on panel-2 (a toast, a dialog). It is no fill: white on
+     it is 2.8:1. */
+  --error: #f47169;
+  /* A little brighter on the dark page. The review's Blunder label takes it for its fill and its ink there. */
   --danger: #e24845;
   color-scheme: dark;
 }

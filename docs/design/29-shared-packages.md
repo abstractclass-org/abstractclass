@@ -253,9 +253,11 @@ edit in the same commit), so their changes still apply.
    (`one-column-on-screen`). The site package reads none of the view's colour tokens. Of the view, it reads only the
    step bar's height (`--step-dock`), which the bar sets on the page while it shows, with 0 when it is absent. Its
    controls take two tokens of their own. `--error` is the colour of an error's text (a toast's failure). `--danger` is
-   the fill of `btn-danger`. `--error` has the value of Blunder's ink, but it is not the view's `--blunder`: that token
-   is the quality label's, and a site that shows no review has no `review.css`. The view's `--blunder-fill` takes its
-   value from `--danger`, so the label's fill and the danger button's stay one colour. A site gives the board's colour
+   the fill of `btn-danger`. `--error` is 4.5:1 or more on the page, on a panel and on `panel-2`, in both themes. In the
+   light theme it has the value of Blunder's ink, and in the dark theme it is lighter than that ink. It is not the
+   view's `--blunder`: that token is the quality label's, and a site that shows no review has no `review.css`. The
+   view's `--blunder-fill` takes its value from `--danger`, so the label's fill and the danger button's stay one colour.
+   A site gives the board's colour
    (Tailwind's `board`, from `--board-bg`) and the second number's line (`area`, from `--area`). The split happened on
    Blueprints' board, the first board of a second game (Cyanotype, design 33, in place of a rehearsal game on
    Connect-4's board). The view's game interface (`packages/review/src/game.ts`, `ViewGame`) extends the game interface
