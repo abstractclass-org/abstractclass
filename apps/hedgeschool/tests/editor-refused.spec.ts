@@ -72,6 +72,18 @@ for (const [way, leave, says, drawn, regions] of [
   await expect(page.locator("main svg.board path.region")).toHaveCount(regions); // only the engine draws a region
 });
 
+// The Marks tool shows the other end of each edge at the first point: once for an edge that is listed twice
+test("an edge listed twice takes a mark on the refused position's board", async ({ page }) => {
+  await page.goto(link(TWICE));
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+  const point = (name: string) => page.locator("main svg.board").getByRole("button", { name, exact: true });
+  await page.getByRole("radio", { name: "Marks" }).click();
+  await point("D10").click();
+  await expect(page.locator("main svg.board circle.end")).toHaveCount(2); // A10 and E12
+  await point("E12").click();
+  await expect(field(page)).toHaveValue("A10-D10,D10-E12*,D10-E12 Q10-T10 r1 0/0 2");
+});
+
 /** A page that holds describe's request until `letGo`. */
 type Holds = { letGo?: () => void };
 test("a slow engine shows the loading text, and the reason only when it refuses", async ({ page }) => {

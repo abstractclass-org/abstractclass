@@ -16328,4 +16328,7 @@ browser kept the position, so a reload did not help.
 - **Only a refusal (an `EngineError`) does this.** An engine that fails after its start, before its first board, still
   leaves the loading text.
 - **Cyanotype's and Mistak's editors** do not have the fault: each draws the board from the position itself.
+- **The Marks tool stopped the page** on an edge listed twice, at a click on the edge's first point: the edge's other
+  end came twice, and the board's dots are keyed by their points. The review of this change found it, by a link. A
+  paste into the open editor reaches the same code. Each end now comes once.
 - **The test:** `apps/hedgeschool/tests/editor-refused.spec.ts`.

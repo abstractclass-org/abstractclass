@@ -26,6 +26,7 @@
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import PositionCheckStatus from "@abstractclass/review/PositionCheckStatus.svelte";
+  import { samePoint } from "@abstractclass/review/notes.ts";
 
   const KEPT = "hedge-school:editor"; // the position being made (a convenience: the editor opens at the start without it)
   const KEPT_RULE = "hedge-school:editor-count"; // how its edge count is set (CountRule), which its notation cannot say
@@ -114,9 +115,12 @@
   const ends = $derived.by((): [number, number][] | null => {
     if (!pending) return null;
     const [px, py] = pending;
-    if (tool === "mark")
-      return pos.edges.flatMap(({ edge: [a, b, c, d] }): [number, number][] =>
+    if (tool === "mark") {
+      const others = pos.edges.flatMap(({ edge: [a, b, c, d] }): [number, number][] =>
         a === px && b === py ? [[c, d]] : c === px && d === py ? [[a, b]] : []);
+      // Each end once, for an edge that a refused position lists twice: the board's dots are keyed by their points
+      return others.filter((end, i) => others.findIndex(other => samePoint(end, other)) === i);
+    }
     const out: [number, number][] = [];
     for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) {
       const x = px + dx, y = py + dy;
