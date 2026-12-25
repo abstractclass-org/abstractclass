@@ -139,14 +139,33 @@
     box?: { form: "fill"; oneColumn: string };
   }
 
-  /** The skeleton's row above the board sets --strip, as the review's row does (stripHeight): the board's size takes
-   *  the row's height from the window's. */
-  function measureStrip(main: HTMLElement) {
-    const row = main.querySelector<HTMLElement>("[data-strip]");
-    if (!row) return;
-    const watch = new ResizeObserver(() => main.style.setProperty("--strip", `calc(${row.offsetHeight}px + 0.5rem)`));
-    watch.observe(row);
-    return () => watch.disconnect();
+  /** Gives the row above the board (`strip`) more room where its text needs more than the styles give it (--strip): a
+   *  text that breaks (Tak's reserve), or a font with higher lines. The board then gets smaller and its row narrower,
+   *  so a text can break once more: the room grows until the row fits. It starts from the styles' room each time, not
+   *  from the room at hand, so a window's size has one layout, after a load and after any resize or move. The room is
+   *  on <main>'s style, where no style directive of the page changes: a change there writes the whole attribute. The
+   *  first call comes as the row mounts, before its first frame. The script limits the strip to its room, not the
+   *  styles: before the script runs, a prerendered row of any height keeps the board under it. */
+  function fitStrip(strip: HTMLElement) {
+    const { style } = strip.closest("main")!, row = strip.firstElementChild as HTMLElement;
+    strip.style.maxHeight = "calc(var(--strip) - 0.5rem)";
+    const fit = () => {
+      if (style.getPropertyValue("--strip")) style.removeProperty("--strip");
+      // Each turn needs a higher row than the last: at a browser's zoom the two heights can round apart for good
+      for (let room = 0; row.offsetHeight > Math.max(room, strip.offsetHeight);) {
+        room = row.offsetHeight;
+        style.setProperty("--strip", `calc(${room}px + 0.5rem)`);
+      }
+    };
+    fit();
+    // The row changes size with its text and with the board's width. The board's column changes size with the window's
+    // height too where the board keeps its least width (--board-w). A text that gets shorter can keep the row's size, in
+    // the room that a longer one took.
+    const sized = new ResizeObserver(fit), told = new MutationObserver(() => { if (style.getPropertyValue("--strip")) fit(); });
+    sized.observe(row);
+    sized.observe(strip.parentElement!);
+    told.observe(row, { subtree: true, childList: true, characterData: true });
+    return () => { sized.disconnect(); told.disconnect(); };
   }
 </script>
 
@@ -327,16 +346,13 @@
   // its engine box: the header's values and its search bar stay in view while they change. The display settings take the
   // header's place, so one panel shows at a time.
   let engineOpen = $state(false);
-  // The row above the board is one line high, or two in a narrow row: the board and the side columns take its height.
-  // A bound value, not the skeleton's attachment (measureStrip): the style directives on the view's <main> write its
-  // whole style attribute, which would drop a property that the attachment set.
-  let stripHeight = $state(0);
   // The side columns end where the window ends, less the page's margin, but never above the board's bottom edge, so that
   // the step controls stay in view and the page fits the window. They are measured again whenever the board's column or
-  // the page changes size, not only the window: the row above the board, measured after the first paint, or a bar of
+  // the page changes size, not only the window: the row above the board, where its text takes more lines, or a bar of
   // the browser's own, move it too.
   let boardCol = $state<HTMLElement>(), boardWrap = $state<HTMLElement>();
   let sideHeight = $state<number | null>(null);
+  const sideRoom = $derived(sideHeight ? `${sideHeight}px` : undefined);
   function measureSide() {
     if (!boardCol) return;
     const col = boardCol.getBoundingClientRect();
@@ -3258,8 +3274,7 @@
      engine's rules set the board up (design 21). -->
 {#snippet reviewSkeleton(parts: SkeletonParts, three: boolean, gauge: boolean, players: { blue: string; red: string }, board: boolean)}
   <main class={["review select-none", three && "wide", board && "board-form", gauge && "gauge-mode", parts.box && "fill"]} aria-busy="true"
-        {@attach measureStrip}
-        style:--side-h="max(var(--column), calc(100vh - var(--site-header) - 2rem))" style:--fill-h={parts.box?.oneColumn}>
+        style:--fill-h={parts.box?.oneColumn}>
     {#if three}
       <aside class="summary-col {PANEL} flex flex-col overflow-hidden">
         {@render skeletonHead()}
@@ -3269,7 +3284,7 @@
       </aside>
     {/if}
     <section class="board-col">
-      <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip>
+      <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip {@attach fitStrip}>
         <PlayerRow {gauge} label="Players and scores">
           {#snippet blue()}<PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />{/snippet}
           {#snippet red()}<PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />{/snippet}
@@ -3316,10 +3331,10 @@
 
 <!-- The page's text is a tool's, not a document's: it takes no selection, so the pointer stays an arrow over it. An
      engine error can be selected, to be copied. -->
-<main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill"]} style:--side-h={sideHeight ? `${sideHeight}px` : undefined}
-      style:--strip={stripHeight ? `calc(${stripHeight}px + 0.5rem)` : null} style:--fill-h={view.box?.oneColumn}>
+<main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill"]}
+      style:--fill-h={view.box?.oneColumn}>
   {#if threeCols}
-    <aside class="summary-col {PANEL} flex flex-col overflow-y-auto">
+    <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideRoom}>
       {@render panelHead()}
       {@render highlights()}
     </aside>
@@ -3328,7 +3343,7 @@
   <section class="board-col" bind:this={boardCol}>
     <!-- The players face each other left and right, as they start: Blue at A10-D10, Red at Q10-T10. The win-chance bar
          is between them. With the gauge, the row keeps the players, and starts after the gauge, at the board's edge. -->
-    <div class={["mb-2 ml-(--gauge-w)", stripBox(display.win === "gauge")]} bind:offsetHeight={stripHeight}>
+    <div class={["mb-2 ml-(--gauge-w)", stripBox(display.win === "gauge")]} {@attach fitStrip}>
     <PlayerRow gauge={display.win === "gauge"} label={display.win === "bar" ? "Players, scores and win chance" : "Players and scores"}>
       {#snippet blue()}{@render player(0)}{/snippet}
       {#snippet red()}{@render player(1)}{/snippet}
@@ -3383,7 +3398,7 @@
     {#if !board}<div class="chart-area flex flex-col ml-(--gauge-w)">{@render charts()}</div>{/if}
   </section>
 
-  <section class="side {PANEL} flex flex-col">
+  <section class="side {PANEL} flex flex-col" style:--side-h={sideRoom}>
     {#if !threeCols}
       {@render panelHead()}
     {/if}
@@ -3598,19 +3613,21 @@
   .review {
     --gap: 1.25rem;
     --row-gap: 0.8rem;
-    /* The row above the board, with its margin (0.5rem), until the page measures it: two lines (--strip-2: 2.8125rem, a
-       name over its numbers, and the margin), or three in a narrow row (PlayerCard: the area under the points), where
-       the board is at most --wrap-at wide (PlayerCard's container queries). The board's width that decides it is the
-       one with two lines (--board-2, from --tall-2): with three, the board is smaller still, so the row stays narrow.
+    /* The room of the row above the board, with its margin (0.5rem): two lines (--strip-2: 2.8125rem, a name over its
+       numbers, and the margin), or three in a narrow row (PlayerCard: the area under the points), where the board is at
+       most --wrap-at wide (PlayerCard's container queries). The board's width that decides it is the one with two lines
+       (--board-2, from --tall-2), which the window's size alone gives: with three, the board is smaller still, so the
+       row stays narrow. The height of the row at hand must not decide it: at some sizes of the window both two lines
+       over a wide board and three over a narrow one fit, and the layout then keeps the one that it had before a resize.
        The chart takes more than its least only where the width limits the board, so that width is the smaller of the
        width left and the height less the chart's least. An override of --tall or --board needs its own of --tall-2 or
-       --board-2. A measured row of other lines' heights (another font) changes the board's size after its first frame
-       (a layout shift). The clamp is a step: the third line's height (1.375rem) where the board is --wrap-at wide or
-       less (0.005 pixels, less than a layout unit, keeps the width of --wrap-at itself on that side), else none. The
-       difference times 10,000 reaches one end of the clamp or the other, except within 0.0022 pixels of the step.
-       --wrap-at is in the font's digits (ch), as PlayerCard's widths are. Each element that takes these sizes (the
-       page and its columns) resolves the ch in its own font. These elements have the same font and font size as the
-       row's box, where PlayerCard's widths resolve their ch. */
+       --board-2. A row that needs more room (fitStrip) sets --strip on the page's <main>. The clamp is a step: the
+       third line's height (1.375rem) where the board is --wrap-at wide or less (0.005 pixels, less than a layout unit,
+       keeps the width of --wrap-at itself on that side), else none. The difference times 10,000 reaches one end of the
+       clamp or the other, except within 0.0022 pixels of the step. --wrap-at is in the font's digits (ch), as
+       PlayerCard's widths are. Each element that takes these sizes (the page and its columns) resolves the ch in its
+       own font. These elements have the same font and font size as the row's box, where PlayerCard's widths resolve
+       their ch. */
     --wrap-at: calc(8.5rem + 37.6ch);
     --strip-2: 3.3125rem;
     --tall-2: calc(100vh - var(--site-header) - var(--strip-2) - 2rem);
@@ -3661,7 +3678,10 @@
      query (ONE_COLUMN, oneColumn.ts), so that a width between 799 and 800 pixels, which a browser's zoom gives, takes
      one of the two layouts. */
   @media not all and (max-width: 799px) {
-    .review .side, .review .summary-col { height: var(--side-h, var(--column)); max-height: none; }
+    .review .side, .review .summary-col {
+      height: var(--side-h, max(var(--column), calc(100vh - var(--site-header) - 2rem)));
+      max-height: none;
+    }
   }
   /* One column below 800 pixels (Lichess's $small, ONE_COLUMN): the board as wide as the window, then the analysis. */
   @media (max-width: 799px) {

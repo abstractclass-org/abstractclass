@@ -1568,14 +1568,14 @@ const practiceColumns = (hands: boolean) => (page: Page) => page.evaluate(({ que
  *  pixels has no page of 799 pixels.) */
 const reviewColumns = (page: Page) => page.evaluate(query => {
   const out: string[] = [], one = matchMedia(query).matches, matches = one ? "matches" : "does not match";
-  const review = document.querySelector<HTMLElement>("main.review"), side = review?.querySelector(".side");
+  const review = document.querySelector<HTMLElement>("main.review"), side = review?.querySelector<HTMLElement>(".side");
   if (!review || !side) return ["the page has no review"];
   const columns = getComputedStyle(review).gridTemplateColumns.split(" ").length;
   if ((columns === 1) !== one) out.push(`the review has ${columns} columns, and the one column's query ${matches}`);
-  // The skeleton has the review's columns, but no height that the script measured: its --side-h is a max(), which
-  // parseFloat reads as NaN. A height that is not measured fails the check too.
+  // The skeleton has the review's columns, but no height that the script measured (--side-h). A height that is not
+  // measured fails the check too.
   if (review.ariaBusy === "true") return ["the page shows the review's skeleton, not the review"];
-  const measured = parseFloat(review.style.getPropertyValue("--side-h")), height = side.getBoundingClientRect().height;
+  const measured = parseFloat(side.style.getPropertyValue("--side-h")), height = side.getBoundingClientRect().height;
   if (!one && !(Math.abs(height - measured) <= 1))
     out.push(`the side column is ${height.toFixed(1)} pixels high, not the ${measured.toFixed(1)} that the script ` +
              `measures, and the one column's query ${matches}`);

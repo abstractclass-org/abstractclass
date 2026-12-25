@@ -153,11 +153,14 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      breaks after its comma where the tag is narrower than the text, in each form of the row, and each number stays with
      its word. In a row too narrow for the widest line, "0 capstones", as in a window of 320 pixels, Mistak's text takes
      the smaller size of the side's name for the whole game, in lines as high (Mistak's `app.css`).
-     The row's height is measured, and the board and the side columns take it. Until it is measured, the page takes the
-     height of the lines that the row will have (`--strip`): three where the board, with a row of two lines, is as
-     wide as the narrow form's width or less, else two. So the board has its size in the first frame of the skeleton and
-     of the review. A row whose lines have other heights (another font) changes the board's size once it is measured,
-     after the first frame (a layout shift).
+     The page's styles give the row its room, from the window's size alone (`--strip`): three lines where the board,
+     with a row of two lines, is as wide as the narrow form's width or less, else two. The board takes the rest of the
+     height. So the board has its size in the first frame of the skeleton and of the review. The page does not size the
+     board by the height of the row at hand: at some heights of the window (a range of 22 pixels, one line) both two
+     lines over a wide board and three lines over a narrower one fit, and one window size then had two layouts, one
+     after a load and one after a resize. A row that needs more than its room (a text that breaks, or a font with higher
+     lines) gets more, before the first frame, and again when its text or its width changes (`fitStrip`). It starts from
+     the room of the styles each time, so there too one window size has one layout.
    - **A vertical gauge beside the board** ("Side vertical gauge", as Lichess and chess.com draw it): Blue's share from
      the bottom, each side's percentage inside the gauge at its own end (Red's at the top, Blue's at the bottom), as the
      bar shows them at its ends. The percentages are small and written up the gauge, so the gauge is 1rem wide. A
@@ -299,10 +302,10 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     The review then takes the skeleton's place, part for part.
     - **One layout for both:** the skeleton is a snippet of `ReviewView.svelte` (`reviewSkeleton`), so it takes the
       review's styles. The row above the board is the review's own (`PlayerRow`), with bars as high as the text, and
-      the skeleton measures it as the review does. A narrow row takes two or three lines, and the
-      board's size follows its height. Tak's cards break at other widths with "0 capstones" than with "1 capstone", and
-      with a komi. To keep the board in its place when the cards come, Mistak's skeleton holds the reserve and the komi
-      of the position that opens (its `reserve.ts`).
+      it gets its room as the review's does (item 5, `fitStrip`). A narrow row takes two or three lines, and
+      the board's size follows its room. Tak's cards break at other widths with "0 capstones" than with "1 capstone",
+      and with a komi. To keep the board in its place when the cards come, Mistak's skeleton holds the reserve and the
+      komi of the position that opens (its `reserve.ts`).
     - **The board's points are drawn with CSS** (`.board-points`), where `Board.svelte` draws them: 19 by 19, one
       unit apart, in a board 20.6 units wide.
     - **Only where the address names a game:** the skeleton shows once the page has read the game, so that the
