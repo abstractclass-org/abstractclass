@@ -1,8 +1,9 @@
 // The panel of a board editor (design 21, item 10) after a click or a number that the page does not take.
 // Hedge School: the line that says why a mark did nothing goes with the position that it was about.
-// Its boxes for numbers: a number that the page does not take goes back to the one that the position has.
-// Run, with BASE_URL: npx playwright test tests/editor-panel.spec.ts --project=chromium
+// Hedge School and Cyanotype: a number that a box does not take goes back to the one that the position has.
+// Run, with BASE_URL and CYANOTYPE_BASE_URL: npx playwright test tests/editor-panel.spec.ts --project=chromium
 import { expect, test, type Page } from "./page-log.ts";
+import { CYANOTYPE } from "./cyanotype-review.ts";
 import { LAST_COUNT } from "../../../packages/analysis/src/turns.ts";
 
 /** Opens an editor, and waits until the engine has answered on its first position: the page's code runs. */
@@ -40,6 +41,9 @@ test.describe("Hedge School: the line for a third mark goes with a new position"
 /** Each site's boxes: the count's label, and the two scores' labels. */
 const SITES = [
   { name: "Hedge School", url: "/editor", skip: "", count: "Edges played", scores: ["Blue's score", "Red's score"] },
+  { name: "Cyanotype", url: CYANOTYPE ? new URL("/editor", CYANOTYPE).href : "",
+    skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview", count: "Moves played",
+    scores: ["Blue's points", "Red's points"] },
 ];
 for (const { name, url, skip, count, scores } of SITES) test.describe(`${name}: a refused number goes back`, () => {
   test.beforeEach(async ({ page }) => {
