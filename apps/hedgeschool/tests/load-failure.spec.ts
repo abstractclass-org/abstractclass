@@ -313,8 +313,8 @@ for (const site of SITES) {
       await expect(page.locator("html[data-same-load]")).toBeAttached();
     });
 
-    // The engine's manifest does not load, on each way in. The partner's case takes sendKept, kept and review, which
-    // this file defines below: the case runs after the whole file is read.
+    // The engine's manifest does not load, on each way in. The partner's case takes sendKept and review, which this
+    // file defines below: the case runs after the whole file is read.
     for (const [how, status] of NO_MANIFEST) {
       test.describe(`the engine's manifest ${how}`, () => {
         test.beforeEach(({ context }) => context.route(MANIFEST, route =>
@@ -390,7 +390,7 @@ for (const site of SITES) {
         });
 
         test("a partner's file counts as `engine`", { tag }, async ({ page, context, baseURL }) => {
-          const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
+          const arrival = await sendKept(page, context, baseURL, review(site.file));
           await expect(alert(arrival)).toHaveText(
             `${site.name} could not load the review: ${unstarted(site, "Open the link")}`, { timeout: 60_000 });
           await expectFailed(arrival, "partner_review", "engine");
@@ -406,33 +406,33 @@ for (const site of SITES) {
 
     /** Opens the review from the partner's page, as window.open does, and answers the review's page. The partner's page
      *  sends `answer` when the review asks for its file. Skips the case where the site has no partners' test build. */
-    async function sendKept(page: Page, context: BrowserContext, address: string, answer: object): Promise<Page> {
+    async function sendKept(page: Page, context: BrowserContext, baseURL: string | undefined,
+                            answer: object): Promise<Page> {
       const skip = noPartnerBuild(site.build);
       test.skip(!!skip, skip);
+      const address = new URL("/review#" + new URLSearchParams({ from: site.partner }), site.build?.base ?? baseURL).href;
       await servePartner(context, site.partner);
       return openFromPartner(page, site.partner, { address, messages: site.messages, answer });
     }
-    const kept = (baseURL: string | undefined) =>
-      new URL("/review#" + new URLSearchParams({ from: site.partner }), site.build?.base ?? baseURL).href;
     const review = (file: string) => keptReview(site.messages, file);
 
     test("a kept review that the partner's page cannot send counts as `link`", { tag },
          async ({ page, context, baseURL }) => {
-      const arrival = await sendKept(page, context, kept(baseURL),
+      const arrival = await sendKept(page, context, baseURL,
                                      { type: `${site.messages}:failed`, message: "sign in first" });
       await expect(alert(arrival)).toContainText("sign in first", { timeout: 60_000 });
       await expectFailed(arrival, "partner_review", "link");
     });
 
     test("a partner's file that the site cannot read counts as `file`", { tag }, async ({ page, context, baseURL }) => {
-      const arrival = await sendKept(page, context, kept(baseURL), review("{}"));
+      const arrival = await sendKept(page, context, baseURL, review("{}"));
       await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });
       await expectFailed(arrival, "partner_review", "file");
     });
 
     test("a partner's file whose game the rules refuse counts as `rejected`", { tag },
          async ({ page, context, baseURL }) => {
-      const arrival = await sendKept(page, context, kept(baseURL), review(withRecord(site.illegal)));
+      const arrival = await sendKept(page, context, baseURL, review(withRecord(site.illegal)));
       await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 120_000 });
       await expectFailed(arrival, "partner_review", "rejected");
     });
@@ -440,7 +440,7 @@ for (const site of SITES) {
     test("a partner's file that the engine fails to check counts as `engine`", { tag },
          async ({ page, context, baseURL }) => {
       await failFirstGame(context); // the partner's page opens the review in a new tab
-      const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
+      const arrival = await sendKept(page, context, baseURL, review(site.file));
       await expect(alert(arrival)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(arrival)).toBe(true);
       await expectFailed(arrival, "partner_review", "engine");
