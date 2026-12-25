@@ -14,24 +14,14 @@
   import favicon from "#lib/assets/favicon.svg";
   import Logo from "#lib/brand/Logo.svelte";
   import { ENGINE_FILES, ENGINE_NAME, PLACES_KEY, SITE_NAME, SITE_ORIGIN, THEME_KEY } from "#lib/site.ts";
+  import JamHeader from "@abstractclass/site/JamHeader.svelte";
   import SiteFrame from "@abstractclass/site/SiteFrame.svelte";
   import SiteHead from "@abstractclass/site/SiteHead.svelte";
-  import SiteMenu from "@abstractclass/site/SiteMenu.svelte";
-  import SiteName from "@abstractclass/site/SiteName.svelte";
-  import SupportButton from "@abstractclass/site/SupportButton.svelte";
   import SupportDialog from "@abstractclass/site/SupportDialog.svelte";
   import { Support } from "@abstractclass/site/support.svelte.ts";
-  import ThemeMenu from "@abstractclass/site/ThemeMenu.svelte";
 
   let { children } = $props();
 
-  // The game's pages on the header's left and the pages about the site on its right, from 900 pixels, as Hedge School's
-  // (design 22). Below 900 they are in the site's menu, Tools only from 640 pixels (`wide`), since the tools are for a
-  // computer's browser: the footer leads to it below 640. The others are in the footer.
-  const NAV = [{ href: "/practice", label: "Practice" }, { href: "/review", label: "Review" }, { href: "/analysis", label: "Analysis" }];
-  const ABOUT = [{ href: "/tools", label: "Tools", wide: true }, { href: "/notation", label: "Notation" },
-                 { href: "/about", label: "About" }];
-  const linkClass = (href: string) => ["no-underline hover:text-ink", page.url.pathname.startsWith(href) ? "text-ink" : "text-muted"];
   // Ko-fi's tip panel, in the site's own dialog (SupportDialog), as Hedge School's (design 33, "Support Us"). Opening
   // it counts: the tips are Ko-fi's.
   const support = new Support(analytics);
@@ -61,23 +51,7 @@
 
 <SiteFrame origin={SITE_ORIGIN} themeKey={THEME_KEY} placesKey={PLACES_KEY}>
   {#snippet header()}
-    <!-- The logo before the name, at 28 pixels, as Hedge School's collie, and in the early access "Early Access" beside
-         the name, in the accent colour, which leads to the About page's section on it (SiteName). The links and
-         "Support Us" fit in one row from 900 pixels, in Linux's font too, which is wider than Windows' (design 33): the
-         row needs 890 pixels in DejaVu Sans with the gaps that the links have from 940 pixels, and 858 with the
-         narrower gaps below 940. Below 900, the links go into the site's menu at the left (SiteMenu), as Hedge School's
-         below 1,024 pixels, and the header keeps the logo, the name, "Early Access", "Support Us" and the theme menu.
-         Below 640 pixels, "Support Us" goes into the menu too, as on Hedge School. -->
-    <span class="header-links:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
-    <SiteName class="max-header-links:mr-auto"><Logo size={28} />{SITE_NAME}</SiteName>
-    <nav class="flex gap-2.5 header-gaps:gap-4.5 max-header-links:hidden">
-      {#each NAV as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
-    </nav>
-    <nav class="flex gap-2.5 header-gaps:gap-4.5 ml-auto text-sm max-header-links:hidden">
-      {#each ABOUT as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
-    </nav>
-    <SupportButton onclick={support.show} />
-    <ThemeMenu />
+    <JamHeader name={SITE_NAME} support={support.show}>{#snippet logo()}<Logo size={28} />{/snippet}</JamHeader>
   {/snippet}
   {@render children()}
 </SiteFrame>
