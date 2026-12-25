@@ -162,8 +162,10 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   saving = $state(false); // a game set aside has taken over a second (SAVE_WAIT_MS): the card says so, its sides off
   private left = false; // the visitor left the page for another of the site: no engine and no game starts on it then
   private lines: HTMLElement | null = null; // the settings card's lines on the last game, while they show (linesAt)
-  private holds = new Set<() => void>(); // what frees the lock of each game that this page plays (hold)
-  private tried = new Set<string>(); // the side copies that this visit has tried to put there, each as it was then
+  // Frees the lock of the game under way (gameLock.ts), as the visitor leaves the page. A game that has ended frees its
+  // own, once its save has ended too (play, onDone)
+  private free: (() => void) | null = null;
+  private tried = new Set<string>(); // the side copies that this visit has tried to save (saveLeft), each as it was then
   private site: PracticeSite<K, G>;
   private events: ReturnType<typeof practiceEvents<K>>;
 
@@ -189,7 +191,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
       });
     });
-    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); for (const free of this.holds) free(); });
+    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); this.free?.(); });
   }
 
   /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules, which check
@@ -247,7 +249,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     kept.run = crypto.randomUUID();
     this.site.kept.keep(kept);
     if (!this.manifest || !this.rules) return;
-    const free = this.hold(kept.run);
+    const free = (this.free = holdRun(kept.run));
     this.phase = "game";
     this.starting = kept;
     this.abortedId = null;
@@ -418,14 +420,6 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     this.site.setAside?.(kept, this.rules).then(id => { if (id) this.dropSide(kept, id); }, () => {});
   }
 
-  /** Holds the lock of a game that this page plays, until its end is saved or the visitor leaves the page. Answers the
-   *  call that frees it. */
-  private hold(run: string): () => void {
-    const unlock = holdRun(run), free = () => { unlock(); this.holds.delete(free); };
-    this.holds.add(free);
-    return free;
-  }
-
   /** Puts each side copy that a closed tab left into Your games, unfinished, as a game set aside: when the rules have
    *  loaded, and before each new game. A copy of a game that a tab still plays stays (whenLeft). In a browser with no Web
    *  Locks it goes too, once at each length, as the copy goes with it. The page says nothing of it, and nothing waits for
@@ -581,6 +575,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private trackEnd(g: G, outcome: PracticeOutcome) {
     if (this.endSent === g) return;
     this.endSent = g;
+    this.free = null;
     try {
       if (g.mode) {
         const params = this.events.practiceEndParams(g.kept, g.mode, navigator.hardwareConcurrency, outcome, g.played.length);

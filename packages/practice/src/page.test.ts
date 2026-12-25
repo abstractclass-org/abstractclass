@@ -734,8 +734,8 @@ function besideALeft(t: TestContext, aside: () => Promise<string | null> = async
   };
   return { ...over, press, sides: () => over.seen.sides.all().map(k => k.moves) };
 }
-/** A browser with no Web Locks, or with these. */
-function noLocks(t: TestContext, locks?: Pick<LockManager, "request">) {
+/** A browser with these Web Locks, or with none. */
+function withLocks(t: TestContext, locks?: Pick<LockManager, "request">) {
   const { navigator } = globalThis;
   Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true, writable: true });
   t.after(() => { Object.defineProperty(globalThis, "navigator", { value: navigator, configurable: true, writable: true }); });
@@ -792,7 +792,7 @@ test("a side copy is set aside with its tab's run, and a game in progress with a
 });
 
 test("a browser with no Web Locks: a live tab's side copy goes into Your games once at each length", async t => {
-  noLocks(t);
+  withLocks(t);
   const { press, sides, seen } = besideALeft(t);
   await press();
   assert.deepEqual([await press(), sides()], [[["a", "b"]], []]); // once, though pressed twice
@@ -801,7 +801,7 @@ test("a browser with no Web Locks: a live tab's side copy goes into Your games o
 });
 
 test("a side copy that its tab plays on while the page saves it stays, with the moves since", async t => {
-  noLocks(t);
+  withLocks(t);
   let saved = () => {};
   const { press, sides, seen } = besideALeft(t, () => new Promise(r => { saved = () => r("id"); }));
   await press();
@@ -812,7 +812,7 @@ test("a side copy that its tab plays on while the page saves it stays, with the 
 });
 
 test("a browser that refuses the locks: a game plays, a side copy stays, and nothing is reported", async t => {
-  noLocks(t, { request: async () => { throw new DOMException("no locks here", "SecurityError"); } });
+  withLocks(t, { request: async () => { throw new DOMException("no locks here", "SecurityError"); } });
   const { press, sides, seen } = besideALeft(t);
   assert.deepEqual([await press(), sides(), seen.errors], [[], [["a", "b"]], []]);
   const { page, games } = await pageWithGame(t);
@@ -851,6 +851,17 @@ test("the page holds its game's lock until the game's end is saved, or its save 
     games[0].saves[0](fault);
     await ending;
     assert.equal(await isLeft(run), true, `${what}, ${fault}`);
+  }
+});
+
+test("a visitor who leaves Practice during the save of an end: the save frees the lock, and not the leaving", async t => {
+  for (const what of ["resign", "abort"] as const) {
+    const { seen, games, end, leave } = await pageWithGame(t), run = seen.kept!.run!, ending = end(what);
+    leave();
+    assert.equal(await isLeft(run), false, what); // another tab must not save the game as unfinished meanwhile
+    games[0].saves[0]();
+    await ending;
+    assert.equal(await isLeft(run), true, what);
   }
 });
 

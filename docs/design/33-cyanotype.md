@@ -551,8 +551,8 @@ as the bot's refusal does. The final score is the rules' score of the
 game's last position (`scores`, and the margin of `outcome`). At a komi, each player's points include their starting
 points, as on Hedge School, and the result is the margin of those points: the rules' `outcome` leaves the komi out.
 This browser keeps the game in progress (`cyanotype:practice-game:1`), a side copy of each other tab's game
-(`cyanotype:practice-game:1:side:` and its id; design 24, item 9), the choices (`cyanotype:practice-choices:1`), the
-panel's place and size (`cyanotype:practice-panel:1`) and the points bar's settings (`cyanotype:practice-display:1`,
+(`cyanotype:practice-game:1:side:` and its id, as in item 9 of design 24), the choices (`cyanotype:practice-choices:1`),
+the panel's place and size (`cyanotype:practice-panel:1`) and the points bar's settings (`cyanotype:practice-display:1`,
 with the values of Hedge School's).
 
 **The komi** (design 24): the card's fourth setting, from the shared card, with Hedge School's range and step.

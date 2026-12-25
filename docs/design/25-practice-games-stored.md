@@ -123,16 +123,17 @@ Lichess and chess.com keep every game played on them:
 - **The sending** (`src/lib/practice/send.ts`): when a game ends, by the rules, by Resign, by Abort, or set aside. A
   game in progress is set aside when another game replaces it (design 24, item 9): a start that the Analysis board's
   Play brings (the page asks first), or a new game from the card while another tab has a game. A set-aside game has an
-  outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. It goes under a new id each time.
-  The other tab can play the same game to its end, and the site then keeps that end too, under the game's own id. A side
-  copy (design 24, item 9) goes under the random id of its tab's game (`run`). A browser that refuses Your games keeps
-  the side copy and sends it at each visit, and the site then keeps it once. In a browser with no Web Locks, one side
-  copy can go at several lengths: the site keeps the first. A game with no move played against the bot sends nothing. A
-  send that fails waits in the browser (50 games at most) and goes on the next visit to any page. A game that the server
-  refuses leaves the queue. A waiting game goes with the number only if the visitor still accepts the link when it goes,
-  and the number is still the browser's. Only a build with `VITE_STORE_PRACTICE_GAMES=on` sends: production and the
-  previews, so that a build on a developer's machine sends nothing. The deploy gives Hedge School's build the repository
-  variable `HEDGESCHOOL_STORE_PRACTICE_GAMES` as `VITE_STORE_PRACTICE_GAMES` (docs/hosting.md, section 7).
+  outcome of its own, `set_aside`, so that the calibration can tell it from an Abort. A game in progress goes under a
+  new id each time. The other tab can play the same game to its end, and the site then keeps that end too, under the
+  game's own id. A side copy (design 24, item 9) goes under the random id of its tab's game (`run`), and so does a last
+  game that the page sets aside from its memory (design 24, item 10). A browser that refuses Your games keeps the side
+  copy and sends it at each visit, and the site then keeps it once. In a browser with no Web Locks, one side copy can go
+  at several lengths: the site keeps the first. A game with no move played against the bot sends nothing. A send that
+  fails waits in the browser (50 games at most) and goes on the next visit to any page. A game that the server refuses
+  leaves the queue. A waiting game goes with the number only if the visitor still accepts the link when it goes, and the
+  number is still the browser's. Only a build with `VITE_STORE_PRACTICE_GAMES=on` sends: production and the previews, so
+  that a build on a developer's machine sends nothing. The deploy gives Hedge School's build the repository variable
+  `HEDGESCHOOL_STORE_PRACTICE_GAMES` as `VITE_STORE_PRACTICE_GAMES` (docs/hosting.md, section 7).
 - **The kept game** (`KeptPractice`) gains its id, where the bot ran, each takeback (the edges played before it, and
   the edges it undid) and each move's time: the player's from the moment the move was theirs, the bot's for its
   search of that edge. A move from before a visit's resumption has no time (null).

@@ -211,8 +211,8 @@ export interface KeptStore<K extends KeptPractice = KeptPractice> {
 }
 
 /** The side copies: games under way in other tabs, or left by a tab that closed, while the browser's place for the game
- *  in progress has the game played last (takePlace). Each is under its own key, by its run (runOf), so that two tabs that
- *  write at one moment do not write over each other's. */
+ *  in progress has the game played last (takePlace), and a last game whose save is slow (PracticePage's lastSaved). Each
+ *  is under its own key, by its run (runOf), so that two tabs that write at one moment do not write over each other's. */
 export interface SideCopies<K extends KeptPractice = KeptPractice> {
   all(): K[];
   put(kept: K): boolean; // whether the browser took it
@@ -258,7 +258,8 @@ export function takePlace<K extends KeptPractice>(store: KeptStore<K>, game: K) 
   else if (other) store.sides.drop(runOf(other)); // it still has the place
 }
 
-/** The side copies of `game` go. One game open in two tabs that go different ways has two: the other tab's stays. */
+/** The side copies of `game` go: its tab's, and another tab's at moves that `game` has, or had before a takeback. One
+ *  game open in two tabs that go different ways has two: the other tab's stays. */
 export function dropSides<K extends KeptPractice>({ sides }: KeptStore<K>, game: K) {
   for (const side of sides.all()) if (runOf(side) === runOf(game) || isCopyOf(side, game)) sides.drop(runOf(side));
 }

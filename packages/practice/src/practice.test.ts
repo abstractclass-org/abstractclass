@@ -100,6 +100,9 @@ test("one game open in two tabs: no side copy on the shared line, and one for ea
   assert.deepEqual(held(), ["b: x y y2", "a: x z", "c: w"]);
   takePlace(store, tabGame("d", ["x", "z", "z2"], same)); // a third tab of the game played the first's way on
   assert.deepEqual(held(), ["d: x z z2", "b: x y y2", "c: w"]);
+  takePlace(store, tabGame("c", ["w", "w2"]));
+  takePlace(store, tabGame("e", ["x"], { ...same, undone: [{ at: 3, undone: ["z2", "z"] }] })); // moves of both, taken back
+  assert.deepEqual(held(), ["e: x", "b: x y y2", "c: w w2"]);
 });
 
 test("a full browser that refuses the side copy, or the game after it: the other tab's game keeps the place", () => {
