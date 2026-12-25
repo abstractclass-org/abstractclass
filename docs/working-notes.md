@@ -100,6 +100,22 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `apps/cyanotype` and on a port other than Hedge School's. Then set `CYANOTYPE_BASE_URL` to the address of that
   preview, in the same way as `BASE_URL` (the note above on its address). The tests do not serve a build themselves,
   because a stale build would pass with no message.
+- **The proof that a browser case can fail:** a case that passes on the right code has shown nothing until it fails on
+  wrong code. `scripts/flips.mjs` shows that for the runs of a table. Each run changes a text of the site, builds the
+  site in a worktree of the runner's own, and names the line of the spec where the case must fail. A run whose `must`
+  is `"passes"` is a control. Keep the table out of the repository. This one takes away the storage of a game:
+
+  ```json
+  [{ "name": "not-kept", "sites": "mistak", "spec": "mistak-practice.spec.ts",
+     "case": "a start brought while a game is in progress", "must": "storedRecords(page)).toEqual([setAside])",
+     "edits": [{ "file": "apps/mistak/src/lib/practice/game.svelte.ts", "after": "export async function saveUnfinished",
+                 "text": "return keepGame(text, parseRecord(text));",
+                 "to": "return parseRecord(text) && \"no-such-game\";" }] }]
+  ```
+
+  Commit the case first, then run `node scripts/flips.mjs TABLE --port N` in one job of `scripts/machine run` (2
+  threads). Its last line is the result, and `--only NAME` does one run again. The script's header gives the other keys
+  and options.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,
   in Linux's font too" in `docs/decisions/product.md`). To measure a page in DejaVu Sans on this machine:
