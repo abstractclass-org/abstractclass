@@ -2009,6 +2009,7 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   Import's moves), `src/lib/game/board.ts` (a record's board, from its start) and `src/lib/review/recordCheck.ts` (a
   record's or a start's check by the engine's rules), with their tests. `position.engine.test.ts` gives every position
   of the lab's games and of the review's test game to the engine through the notation. The shared parts:
+  `packages/review/src/editor.svelte.ts` (the editor's shell, design 29, item 11),
   `packages/review/src/ImportDialog.svelte` (the Import), `packages/record/src/record.ts` (`withStartTag`,
   `pastedError`), `packages/analysis/src/turns.ts` (`moverOf`, `countWithMover`) and `packages/analysis/src/game.ts`
   (`enginePosition`). `apps/hedgeschool/tests/cyanotype-editor.spec.ts`: the browser tests of the editor, the Import,

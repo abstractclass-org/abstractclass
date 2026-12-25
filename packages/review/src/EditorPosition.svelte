@@ -1,0 +1,41 @@
+<script module lang="ts">
+  /** The look of the editor's fields: the position's, and each site's numbers. */
+  export const FIELD = "px-2 py-1 bg-page text-ink border border-line rounded focus:outline-2 focus:outline-accent";
+</script>
+
+<script lang="ts">
+  // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
+  // Copy, what the engine says of the position (PositionCheckStatus), and Analyze with the site's other buttons.
+  // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
+  // position that a game reaches.
+  import type { ComponentProps, Snippet } from "svelte";
+  import type { BoardEditor } from "./editor.svelte.ts";
+  import PositionCheckStatus from "./PositionCheckStatus.svelte";
+  let { editor, children, analyzable, over, buttons, reached, ...status }:
+    { editor: Pick<BoardEditor<unknown>, "field" | "fieldError" | "copied" | "readField" | "copy" | "analyze">;
+      children: Snippet; analyzable: boolean; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
+    & Omit<ComponentProps<typeof PositionCheckStatus>, "children"> = $props();
+</script>
+
+<div class="grid gap-1">
+  <label for="position-text" class="text-sm">{@render children()}</label>
+  <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
+       characters it would set the panel's least width, wider than the panel at 320 pixels. -->
+  <span class="flex gap-1.5">
+    <input id="position-text" bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
+           onchange={editor.readField} />
+    <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
+  </span>
+  <p class="text-xs text-muted">Paste a position here to set it up.</p>
+  {#if editor.fieldError}<p class="text-xs text-error" role="alert">{editor.fieldError}</p>{/if}
+</div>
+
+<PositionCheckStatus {...status} children={reached} />
+
+<div class="flex flex-wrap items-center gap-2">
+  <button type="button" class="btn-primary" disabled={!analyzable} onclick={editor.analyze}
+          title={analyzable ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
+  {#each buttons as [name, onclick] (name)}
+    <button type="button" class="text-sm" {onclick}>{name}</button>
+  {/each}
+</div>

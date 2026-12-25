@@ -1,0 +1,107 @@
+// The board editor's page (Hedge School's design 21, item 10), what every site's /editor shares: the opening (the
+// position from the address, the browser or the player's early typing), the engine's start and its end, the engine's
+// latest answer on the position, the position's field, Copy, Analyze and the events (design 17). Each site gives its
+// notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools and numbers.
+// EditorPosition.svelte shows the field, the engine's answer and Analyze, and EditorKeys.svelte the keys and clicks.
+// Make it as the page's component starts: it starts effects.
+import { onDestroy, onMount, tick } from "svelte";
+import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+import type { Analytics } from "@abstractclass/site/analytics.svelte.ts";
+import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
+import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
+
+/** What a site gives its board editor. `A` is the engine's answer on a position. */
+export interface EditorSite<A> {
+  key: string; // the position's key in this browser
+  notation(): string | null; // the position being made, or null while a drag changes it: the change counts at its end
+  /** Sets up the position of a text, or says why it does not read. `from`: the page's address, the browser, or the
+   *  player, in the field. */
+  read(text: string, from: "address" | "kept" | "typed"): string | null;
+  ask(engine: EngineWorker, notation: string): Promise<A>; // a refusal is an answer too (startChecked)
+  analytics: Pick<Analytics, "startAnalytics" | "track" | "engineError">;
+}
+
+export class BoardEditor<A> {
+  field = $state(""); // the position's field, as the player types it
+  fieldError = $state(""); // why its text did not read
+  copied = $state(false);
+  failed = $state(false); // the engine did not start
+  /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
+  reading = $state(true);
+  answer = $state.raw<A | null>(null);
+  private engine = $state.raw<EngineWorker | null>(null); // once it has started
+  private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
+  private left = false;
+  private asked = 0;
+
+  constructor(private readonly site: EditorSite<A>) {
+    onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
+    onDestroy(() => { this.left = true; this.worker?.terminate(); });
+    // At each change, the field shows the position and the browser keeps it. An effect of its own: when the engine
+    // arrives, a text in the field that did not read keeps its reason.
+    $effect(() => {
+      const n = site.notation();
+      if (n === null) return;
+      this.field = n;
+      this.fieldError = "";
+      writeLocal(site.key, n);
+    });
+    // At each change, and when the engine arrives, the engine reads the position. Only the latest answer counts.
+    $effect(() => {
+      const n = site.notation(), mine = ++this.asked;
+      this.reading = true;
+      if (n !== null && this.engine) void site.ask(this.engine, n).then(answer => {
+        if (mine !== this.asked) return;
+        this.answer = answer;
+        this.reading = false;
+      });
+    });
+  }
+
+  /** The position from the address, which leaves it before the analytics start (design 22), else the one that the
+   *  browser kept. Then a text typed in a prerendered field before this code ran: the binding took it, but no handler
+   *  heard Enter. The page reads it as Enter does, after the first update, which writes the position in the field. */
+  private open() {
+    const { key, read, analytics } = this.site, typed = this.field;
+    const brought = new URLSearchParams(location.hash.slice(1)).get("position");
+    history.replaceState(null, "", location.pathname);
+    analytics.startAnalytics();
+    if (!brought || read(brought, "address") !== null) {
+      const kept = readLocal(key);
+      if (kept) read(kept, "kept");
+    }
+    analytics.track("editor_open");
+    if (typed) void tick().then(() => { this.field = typed; this.readField(); });
+    void this.start();
+  }
+
+  private async start() {
+    try {
+      const manifest = await loadManifest();
+      if (this.left) return;
+      if (!manifest || !moduleOf(manifest)) throw new Error("no engine on this site: run `npm run engine` first");
+      this.worker = new EngineWorker();
+      await this.worker.init(manifest);
+      this.engine = this.worker;
+    } catch (e) {
+      if (this.left) return; // the page ended its engine as it went, which is no failure (design 17)
+      this.failed = true; // the page shows the site's line: the error goes in the report only
+      this.site.analytics.engineError(e, "load");
+    }
+  }
+
+  /** Enter in the field, or its change: sets up its position, or shows why it does not read. */
+  readField = () => { this.fieldError = this.site.read(this.field, "typed") ?? ""; };
+
+  copy = async () => {
+    await navigator.clipboard.writeText(this.site.notation() ?? this.field);
+    this.copied = true;
+    setTimeout(() => (this.copied = false), 2000);
+  };
+
+  /** Opens the Analysis board from the position. */
+  analyze = () => {
+    this.site.analytics.track("editor_analyze");
+    assignPage(`/analysis#${new URLSearchParams({ position: this.site.notation() ?? this.field, via: "editor" })}`);
+  };
+}

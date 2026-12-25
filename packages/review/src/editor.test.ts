@@ -1,0 +1,129 @@
+// Checks the board editor's shell (editor.svelte.ts, BoardEditor), which the three sites' editors share: which position
+// it opens with, that the position leaves the address before the analytics start, that only the engine's latest answer
+// counts, that the engine's arrival leaves a refused text's reason in the field, that an engine that does not start
+// makes one report, and that a page left during the start ends its worker and reports nothing. The pages in the browser:
+// Hedge School's tests/cyanotype-editor.spec.ts, mistak-editor.spec.ts and editor-typed-early.spec.ts. Run: npm test.
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import "@abstractclass/analysis/testing/svelteModules.ts";
+
+const { EditorTestPage, settle } = await import("./testing/editorPage.svelte.ts");
+/** A page, left at the test's end. */
+function open(t: TestContext, given: ConstructorParameters<typeof EditorTestPage>[0] = {}) {
+  const page = new EditorTestPage(given);
+  t.after(page.leave);
+  return page;
+}
+
+test("the position from the address counts before the browser's, and leaves the address before the analytics start", t => {
+  const page = open(t, { hash: "#position=brought", kept: "kept" });
+  assert.deepEqual(page.log, ["address /editor", 'analytics, address ""', "read brought (address)", "editor_open"]);
+  assert.equal(page.editor.field, "brought");
+  assert.equal(page.stored["test:editor"], "brought");
+});
+
+test("a position from the address that does not read leaves the browser's", t => {
+  const page = open(t, { hash: "#position=no+word", kept: "kept" });
+  assert.equal(page.editor.field, "kept");
+  assert.equal(page.editor.fieldError, "", "the player typed nothing that did not read");
+});
+
+test("a text typed before the page's code ran counts last, and shows why it does not read", async t => {
+  const page = open(t, { hash: "#position=brought", typed: "typed" });
+  await settle();
+  assert.deepEqual([page.word, page.editor.field], ["typed", "typed"]);
+  const wrong = open(t, { hash: "#position=brought", typed: "no word" });
+  await settle();
+  assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError], ["brought", "no word", "not a word: no word"]);
+});
+
+test("only the engine's latest answer counts, and the last one stays while the engine reads", async t => {
+  const page = open(t), { editor } = page;
+  assert.deepEqual([editor.reading, editor.answer], [true, null]);
+  await page.started();
+  await page.answer(0, "on start");
+  assert.deepEqual([editor.reading, editor.answer], [false, "on start"]);
+  await page.set("one");
+  await page.set("two");
+  assert.deepEqual(page.asked, ["start", "one", "two"]);
+  await page.answer(1, "on one");
+  assert.deepEqual([editor.reading, editor.answer], [true, "on start"], "an answer on an earlier position");
+  await page.answer(2, "on two");
+  assert.deepEqual([editor.reading, editor.answer], [false, "on two"]);
+});
+
+test("a drag counts at its end", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  page.drag = true;
+  await page.set("one");
+  await page.set("two");
+  assert.deepEqual([page.asked.length, editor.field, page.stored["test:editor"], editor.reading], [1, "start", "start", true]);
+  page.drag = false;
+  await settle();
+  assert.deepEqual([page.asked, editor.field, page.stored["test:editor"]], [["start", "two"], "two", "two"]);
+});
+
+test("the engine's arrival leaves the field's text and its reason, and the next change clears them", async t => {
+  const page = open(t), { editor } = page;
+  await settle();
+  editor.field = "no word";
+  editor.readField();
+  await page.started();
+  assert.deepEqual([page.asked, editor.field, editor.fieldError], [["start"], "no word", "not a word: no word"]);
+  await page.set("one");
+  assert.deepEqual([editor.field, editor.fieldError], ["one", ""]);
+});
+
+test("Copy and Analyze take the position, not the field's text", async t => {
+  const page = open(t), { editor } = page;
+  editor.field = "no word";
+  page.log.length = 0;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await editor.copy();
+  assert.equal(editor.copied, true);
+  t.mock.timers.tick(2000);
+  assert.equal(editor.copied, false);
+  editor.analyze();
+  assert.deepEqual(page.log, ["copy start", "editor_analyze", "open https://site.test/analysis#position=start&via=editor"]);
+});
+
+test("an engine that does not start shows it, and makes one report", async t => {
+  const none = open(t, { manifest: Promise.resolve(false) });
+  await settle();
+  assert.equal(none.editor.failed, true);
+  assert.deepEqual(none.log.filter(l => l.startsWith("report")), ["report load: no engine on this site: run `npm run engine` first"]);
+  const page = open(t);
+  await page.started("its script did not load");
+  assert.equal(page.editor.failed, true);
+  assert.deepEqual(page.log.filter(l => l.startsWith("report")), ["report load: the engine worker failed: its script did not load"]);
+  assert.deepEqual(page.asked, []);
+});
+
+test("a page left during the engine's start ends its worker, and that end makes no report", async t => {
+  const page = open(t);
+  await settle();
+  assert.equal(page.worker!.ended, false);
+  page.leave();
+  await settle();
+  assert.equal(page.worker!.ended, true);
+  assert.deepEqual([page.editor.failed, page.log.filter(l => l.startsWith("report"))], [false, []]);
+});
+
+test("a page left before its engine's files are known starts no worker", async t => {
+  let known!: (there: boolean) => void;
+  const page = open(t, { manifest: new Promise(r => { known = r; }) });
+  page.leave();
+  known(true);
+  await settle();
+  assert.equal(page.worker, null);
+  assert.deepEqual(page.log.filter(l => l.startsWith("report")), []);
+});
+
+test("a page left after the start ends its worker", async t => {
+  const page = open(t);
+  await page.started();
+  page.leave();
+  assert.equal(page.worker!.ended, true);
+});

@@ -1346,7 +1346,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     file, with the komi in the size's trained range. The shared paste writes a `Position` tag, which Mistak's reader
     refuses, so Mistak has its own. A position given apart, in the Import or the address, is read as the editor reads
     its field (`givenStart`): a text that is no TPS gets the line that says what a TPS looks like.
-  - The shared `PositionCheckStatus` names Tak's places "squares".
+  - The shared `PositionCheckStatus` names Tak's places "squares". The page stands on the shared shell of the three
+    editors (`packages/review/src/editor.svelte.ts`, design 29, item 11).
   - **The checks:** `src/lib/editor/position.test.ts` and `src/lib/game/paste.test.ts`. `mistak-editor.spec.ts`
     opens each standard start and searches it on the CPU, builds stacks of each kind on both sizes with the reasons
     of a position that no game reaches and their marked squares, imports a TPS, moves and a record with its komi,

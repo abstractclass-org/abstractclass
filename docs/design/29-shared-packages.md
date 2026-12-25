@@ -427,7 +427,13 @@ edit in the same commit), so their changes still apply.
     game's word for a move (`GameWords`, the view's `words`) and its names for the network and the depth. The intro is
     text that a player follows, in strict Simplified Technical English, so it has Cyanotype's words: "a game that you
     import", "when the engine finds it" and "a network that this site no longer has". A game of one move gets the
-    singular ("1 edge"). Hedge School's partner code (design 18) moved into the
+    singular ("1 edge"). The review package also holds the board editor's shell (`BoardEditor` in `editor.svelte.ts`,
+    with `EditorPosition.svelte` and `EditorKeys.svelte`), which was a copy in each site before. A site gives it five
+    things: the browser's key, the notation of the position being made, its reader of a text, its question to the
+    engine and its analytics. The board, the tools, the numbers and the help stay in the site's page. The shell keeps
+    the engine's last answer while the engine reads the next position, and says that it reads (`reading`). Hedge
+    School's page shows the last answer until the next one comes. The other two say that the engine reads the
+    position. Hedge School's partner code (design 18) moved into the
     packages before Cyanotype uses it (abscls-8tl1.74, design 33, "Partner sites"). The import package's
     `partners.ts` holds the partners' checks, the window messages and the receiving of a kept review. The analysis
     package's `games.ts` holds the stored game's partner. `exports.ts`'s `reviewExports` holds the Export menu's
@@ -624,7 +630,11 @@ edit in the same commit), so their changes still apply.
   each row, is a plain button with the closed trigger's look, name and attributes, and its own click puts the menu in
   its place, open. `src/NewMenu.svelte`: the
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
-  with several (`starts`, Mistak's 5x5 and 6x6). `src/PositionCheckStatus.svelte`: what the
+  with several (`starts`, Mistak's 5x5 and 6x6). `src/editor.svelte.ts`: the board editor's shell (`BoardEditor`): which
+  position it opens with, the engine's start and end, the engine's latest answer, the position's field, Copy, Analyze
+  and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, the
+  engine's answer and Analyze.
+  `src/EditorKeys.svelte`: its keys and clicks. `src/PositionCheckStatus.svelte`: what the
   board editor says of its position, the engine's refusal, or whether a game can reach it with the engine's reasons,
   and each site's word for the places that the board marks (design 21, item 10). `src/howReviews/`: the sections that
   the two sites' pages "How a review works" share (the searches, the quality labels with their bands, Best and Great,
