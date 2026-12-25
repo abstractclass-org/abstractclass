@@ -835,9 +835,12 @@ a push to `main` that the owner did not say to make. The owner's word to release
     tests (`scripts/check-all.mjs`). Run it before a push to get the same result. The two other parts run only its
     engine and build steps (the variable `BUILD_STEPS`). So a failed check, such as a type check or a unit test, turns
     `test (long)` red before its browser tests, and the other parts still give their results. A failed engine or build
-    step turns each job red.
+    step turns each job red. `test (long)` also makes the partners' test builds of Cyanotype and Mistak, in a copy of
+    the checkout, and runs the two sites' cases of a partner's page on them (`tests/partner-build.ts`). No other job
+    takes these cases.
   - **`test-windows (layout)`, `test-windows (long)` and `test-windows (other)`, on Windows:** the same three parts, by
-    the same list. They run in Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is
+    the same list, without the cases that need a partners' test build.
+    They run in Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is
     Segoe UI there) and Windows' drawing of text. Linux does not show these. They change where text wraps or overflows.
     Each runs only the engine and build steps of `check:all`. On this runner, a page's request for a chunk of the site's
     code sometimes fails with `net::ERR_NO_BUFFER_SPACE` (Windows' socket buffers), and a case fails. When each failed

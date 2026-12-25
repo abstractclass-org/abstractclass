@@ -30,11 +30,12 @@ permissions:
   contents: read
 
 # The spec files of the part "long", on Linux and on Windows: the ten that take the most time after the sweep, and
-# Mistak's live review. They take about half of the time of all files but the sweep. Each other file, a new or renamed
-# one too, goes into the part "other". When the times of "long" and "other" drift apart, move a file into or out of the
-# list. scripts/test-parts.test.mjs checks that the parts take each file once.
+# Mistak's live review. They take about half of the time of all files but the sweep. Also partner-keep-failure, for its
+# cases with the tag @partner-build: only "test (long)" makes the builds that they need. Each other file, a new or
+# renamed one too, goes into the part "other". When the times of "long" and "other" drift apart, move a file into or out
+# of the list, but no file with that tag. scripts/test-parts.test.mjs checks that the parts take each file once.
 env:
-  LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race
+  LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race|partner-keep-failure
   # The steps of check:all that make what the browser tests read: each site's engine files and its build. The job test
   # says which jobs run these alone. scripts/test-parts.test.mjs checks that, and that the list has each site's two.
   BUILD_STEPS: engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
@@ -150,6 +151,21 @@ jobs:
         run: npm run check:all -- --only ${{ env.BUILD_STEPS }}
         working-directory: .
 
+      # The partners' test builds of Cyanotype and Mistak, for the cases with the tag @partner-build
+      # (apps/hedgeschool/tests/partner-build.ts): the suite's builds are as a release's, and take no partner's page of
+      # these two sites. SvelteKit builds and previews a site in one folder, so these builds are made in a copy of the
+      # checkout, with the packages and the engines' files that this job has, and no build of the suite changes. They are
+      # check:all's builds, with VITE_PARTNER_TEST alone added.
+      - name: The partners' test builds, in a copy of the checkout
+        if: matrix.part == 'long'
+        env:
+          VITE_PARTNER_TEST: 1
+        working-directory: .
+        run: |
+          cp -a . ../partner-test
+          cd ../partner-test
+          node scripts/check-all.mjs --only cyanotype-build,mistak-build
+
       # One key for the three parts, which install the same browser: the first part that passes saves the cache, and
       # the save of each other part stops with a line in its log. The job test-webkit has a key of its own:
       # actions/cache does not save again a key that it found, so a job that shared a key with a job of other browsers
@@ -164,7 +180,8 @@ jobs:
       # Cyanotype's preview (port 4174) beside the site's, for the tests that open a Cyanotype page, which run only when
       # CYANOTYPE_BASE_URL gives the preview's address. Its build is the one that check:all made in this run (the step
       # cyanotype-build), with the engine's files of the step cyanotype-engine, so a stale build cannot pass. Mistak's
-      # preview (port 4175) in the same way, from the step mistak-build, for the tests that open a Mistak page.
+      # preview (port 4175) in the same way, from the step mistak-build, for the tests that open a Mistak page. The part
+      # "long" also has the previews of the two partners' test builds (ports 4176 and 4177), from their copy.
       - name: The browser tests, in Chromium
         id: browser
         env:
@@ -177,6 +194,14 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4174/ > /dev/null && break; sleep 1; done
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
+          if [ "${{ matrix.part }}" = long ]; then
+            copy=../../../partner-test/apps
+            (cd $copy/cyanotype && exec npm run preview -- --host 127.0.0.1 --port 4176 --strictPort) &
+            (cd $copy/mistak && exec npm run preview -- --host 127.0.0.1 --port 4177 --strictPort) &
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:4176/ > /dev/null && break; sleep 1; done
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:4177/ > /dev/null && break; sleep 1; done
+            export CYANOTYPE_PARTNER_BASE_URL=http://127.0.0.1:4176 MISTAK_PARTNER_BASE_URL=http://127.0.0.1:4177
+          fi
           case "${{ matrix.part }}" in
             layout) part=(--grep " layout[.]spec[.]ts ") ;;
             long) part=(--grep " ($LONG_SPECS)[.]spec[.]ts ") ;;
@@ -278,7 +303,9 @@ jobs:
   # and the scroll bars. In Playwright's own Chromium, as on Linux, not in the runner's Edge, whose version changes with
   # the runner's image.
   #
-  # The three parts of the job test, by the same list LONG_SPECS.
+  # The three parts of the job test, by the same list LONG_SPECS. "long" leaves out the cases with the tag
+  # @partner-build, by the (?!...) at the start of its pattern: they run on Linux alone, where "test (long)" makes their
+  # builds.
   #
   # The limit of 75: "layout", the longest part, took up to 41.0 minutes in 12 green runs of 2026-12-23. When the sweep
   # had fewer cases, it took 44.4 once on a slow runner, with a rerun of 1.3. The largest rerun (MAX_RERUN in
@@ -378,7 +405,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4175/ > /dev/null && break; sleep 1; done
           case "${{ matrix.part }}" in
             layout) part=(--grep " layout[.]spec[.]ts ") ;;
-            long) part=(--grep " ($LONG_SPECS)[.]spec[.]ts ") ;;
+            long) part=(--grep "^(?!.*@partner-build).* ($LONG_SPECS)[.]spec[.]ts ") ;;
             other) part=(--grep-invert " (layout|$LONG_SPECS)[.]spec[.]ts ") ;;
           esac
           tests=(npx playwright test --project=chromium "${part[@]}")
