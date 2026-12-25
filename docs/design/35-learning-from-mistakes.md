@@ -402,21 +402,21 @@ mode:
 | HedgeFund Lite, a fast laptop | 66 | not needed | 7.8 s (512 visits) |
 | HedgeFund Lite, a slow device (the engine measure's assumption) | 26 | 11 s (288 visits) | 20 s (512 visits) |
 | HedgeFund (the larger network), a fast laptop | 22 | 12 s (256 visits) | 23 s (512 visits) |
-| StampDuty, a desktop | 10 to 16 | 16 to 25 s (256 visits) | 30 s (300 to 480 visits) |
+| StampDuty, a desktop | 10 to 16 | 16 to 26 s (256 visits) | 30 to 32 s (320 to 480 visits) |
 | StampDuty, a slow device (the engine measure's assumption) | 8.5 | 30 s (256 visits) | 30 s (256 visits) |
 
 - So the second look changes nothing on a machine that reaches 512 visits in 10 seconds. On the slower machines a
-  refusal takes 9 to 12 seconds more than an acceptance, and 5 to 14 for StampDuty on a desktop. For StampDuty on a
+  refusal takes 9 to 12 seconds more than an acceptance, and 6 to 14 for StampDuty on a desktop. For StampDuty on a
   slow device the two looks fall together.
-- **Measured on Hedge School** (abscls-7e9.8), with HedgeFund Lite in headless Chromium, on a busy machine at 14 to 101
-  visits a second: the rule, on the search's own values at the times when they came, gives the page's verdict in 118 of
-  118 tries. A look comes at the end of a slice of 32 visits, so the first one on a slow device is at 288 visits and not
-  at 260.
+- **Measured on Hedge School** (abscls-7e9.8), with HedgeFund Lite in headless Chromium. The machine was busy, and the
+  searches ran at 14 to 101 visits a second. The rule was applied to each search's own values, at the times when they
+  came. It gives the page's verdict in 118 of 118 tries. A look comes at the end of a slice of 32 visits, so the first
+  one on a slow device is at 288 visits and not at 260.
 - **The machine's speed can change a verdict near the limit.** The same try searched again gave the same values, in 13
-  of 13 pairs. But the first look falls on fewer visits on a slower machine, so 2 of 15 tries got a yes there and a no
-  at 512 visits.
+  of 13 pairs. But the first look falls on fewer visits on a slower machine. Of 15 tries played twice, 2 got a yes
+  there and a no at 512 visits. The tries were chosen near the limit, so this is no share of players' turns.
 - **A worker that had ended adds under a second.** The search workers end after a minute with no search, so a player who
-  thinks for longer waits for a new one: 0.4 to 0.9 seconds in 4 tries, with the network already loaded.
+  thinks for longer waits for a new one: 0.3 to 0.9 seconds in 4 tries, with the network already loaded.
 - The speeds are of one CPU worker, because the mode searches one position at a time. For StampDuty, 16 visits a second
   is one worker alone, and 10 is each of four workers at work. All its searches were of the position after 60 moves.
 - The GPU setting changes nothing here. A search takes a free CPU worker first, and one search alone runs no faster on
@@ -438,9 +438,9 @@ turn's label.
   ran before the moment opened. A confirmation runs in slices of 32 visits, and it stops at its slice's end. By the
   speeds of the table above, a slow device takes up to 1.2 seconds for a slice with HedgeFund Lite, and 3.8 with
   StampDuty. Without the stop, the try waits for the whole confirmation: 20 and 60 seconds at Lite's 512 visits, and
-  longer where the review or the position after the played turn is deeper. Measured with HedgeFund Lite and one worker,
-  in the same 15 tries: "Waiting for the engine" took 0.5 seconds at the median and 1.5 at most with the stop, and 14
-  and 21 without it.
+  longer where the review or the position after the played turn is deeper. The wait is measured with HedgeFund Lite and
+  one worker, on 15 tries played with the stop and without it. "Waiting for the engine" took 0.5 seconds at the median
+  and 1.5 at most with the stop, and 14 and 21 without it.
   - **It gives way only while a moment is open.** A confirmation that stops starts again from no visits, as a try's
     search does. In a normal review, the position on screen would stop it at each step of the player through the game,
     and it could never end. So nothing stops it there, and the position on screen waits for it.
@@ -594,10 +594,10 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
     answer comes and goes. While any other line shows, such as a pinned engine line, Cyanotype's board takes no move.
   - **The ring keeps a radius of at least 9 pixels on the field,** because a big game makes the hexes small. The dashed
     outline of the game's turn keeps a width of at least 1.5 pixels there.
-- **The wait is longer.** On a desktop, 256 visits take 16 to 25 seconds, so an acceptance comes then, and a refusal
-  after 30. On a slow device both take about 30. The verdict needs 256 visits, however long they take: on a busy machine
-  at 5 to 10 visits a second, 8 measured tries took 24 to 48 seconds. The progress bar matters more, and so does the
-  later step that searches likely turns ahead.
+- **The wait is longer.** On a desktop, 256 visits take 16 to 26 seconds, so an acceptance comes then, and a refusal
+  after 30 to 32. On a slow device both take about 30. The verdict needs 256 visits, however long they take: on a busy
+  machine at 5 to 10 visits a second, 8 measured tries took 24 to 48 seconds. The progress bar matters more, and so
+  does the later step that searches likely turns ahead.
 - **The error is larger.** By the table in item 4, 5 of 45 of the engine's own best turns lost more than 0.05, which is
   one in nine. That was at 512 visits on both sides. Here a refusal comes at 256 to 480 visits, so expect more. The
   engine's best turn itself always passes. The logs have a test of the bands on Enclosure's games of known strength, and
@@ -664,8 +664,9 @@ its stored review counts for nothing in this document.
 **Later steps,** each on its own:
 
 - Searches of likely turns while the player thinks, so that a verdict comes at once. This matters most for Cyanotype.
-  On Hedge School they are not worth building for now: a desktop's verdict takes 7 seconds. What decides it is how often
-  a try is among the engine's first guesses, which nobody has measured (abscls-7e9.8).
+  On Hedge School with a Lite network on a desktop or a fast laptop, they are not worth building: they save 7 to 8
+  seconds at most. On a slow device, with the larger network and on Cyanotype, it depends on how often a try is among
+  the engine's first guesses, and on how long a player thinks. Nobody has measured either (abscls-7e9.8).
 - A missed road as a moment on Mistak (item 8).
 - The start at one mistake, from its move menu.
 - The solved moments kept, and old mistakes shown again after some days.
