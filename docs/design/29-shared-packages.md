@@ -388,7 +388,14 @@ edit in the same commit), so their changes still apply.
     (`SiteHead.svelte`). It also holds Chromium's switches off the GPU for the browser tests and scripts
     (`chromium.ts`), the theme tokens (`themeTokens.ts`, which each site's link preview picture reads) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
-    import). The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
+    import). It holds the footer's links (`SiteFooter.svelte`), the header of Cyanotype and Mistak
+    (`JamHeader.svelte`), a line of text on their link preview pictures (`text` in `brand.ts`), and the commit and the
+    address that each site's `vite.config.ts` gives its build (`buildSite.ts`). The import's package holds the
+    userscript's two versions for the same file (`userscriptVersions.ts`).
+    The build hashes the text of a site's `tools.ts` and page readers, and of the import package's `userscript.ts` and
+    `pageCode.ts`, into the userscript's code version (`__USERSCRIPT_CODE__`). So an edit of one of these files, a
+    comment too, tells each player with an installed userscript that it is out of date.
+    The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
     check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`) and the
     words for a start that no game reaches (`unreached`). Its `answeredStartProblem` is the check by the engine's answer
     only, which each site's Analysis board takes for a link's, a file's and the kept board's start: an engine that
@@ -646,7 +653,9 @@ edit in the same commit), so their changes still apply.
   `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
   the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
   scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `testing/sitemap.ts`: the test that each
-  site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `testing/buildValues.ts`: the
+  site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `buildSite.ts`: the build's
+  commit and the site's address, for each site's `vite.config.ts`. `JamHeader.svelte`: the header of the jam games'
+  sites, with a site's name and logo (Hedge School's has other links and widths). `testing/buildValues.ts`: the
   build's values for a test in Node that reads a site's `edition.ts`. `release-check.mjs`: the checks of
   a deployed site that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
@@ -661,7 +670,8 @@ edit in the same commit), so their changes still apply.
   differs, the lines that come from the checkout say `(from this checkout)`.
 - `packages/import/` (`@abstractclass/import`, item 10): `bookmarklet.ts`, `userscript.ts` and `pageCode.ts` (the
   tools' frame), `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
-  `importEvents.ts` (the import's events), with tests on a
+  `importEvents.ts` (the import's events), `userscriptVersions.ts` (the userscript's two versions, for each site's
+  `vite.config.ts`, which gives its folder and its files of page code), with tests on a
   test site whose games are words. `ToolChoice.svelte`: the import page's choice for a tool's game, between the review
   and the Analysis board, with each site's words (design 33, "How a game comes in from strategyjam.org"), and
   `import.css`, which lets Tailwind find its classes. `openReview.ts`: the review's opening of a game that a way in has

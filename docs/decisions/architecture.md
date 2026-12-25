@@ -861,3 +861,26 @@ address bar opens it:
   answer.
 - **The check:** `tests/arrival-address.spec.ts` pastes a second shared review, the same one again and a kept game, on
   the three sites.
+
+### Six copies on the three sites move into packages (2026-12-26)
+
+Each site's own copy of the same lines moved into a package ([design 29](../design/29-shared-packages.md), item 11), in
+one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 53 lines fewer.
+
+- **To the site package:** the footer's links (`SiteFooter.svelte`), the header of Cyanotype and Mistak
+  (`JamHeader.svelte`), the build's commit and address (`buildSite.ts`), and the card's text (`text` in `brand.ts`). The
+  PostHog comment in `analytics.svelte.ts` names both jam sites' checks.
+- **To the import package:** the userscript's two versions (`userscriptVersions.ts`).
+- **The rule for a move:** it saves more lines than it adds, or a copy has drifted into a fault. So these stay in each
+  site: the three routes of the tools' files, the notice of an out-of-date tool, the tools page, and the test's list of
+  hosts that it may not reach.
+- **What waits:** the four functions at the end of each site's `tools.ts`, and the userscript's author. An edit there
+  changes `__USERSCRIPT_CODE__`, and each player with an installed userscript is told that it is out of date. They go
+  with the next change of the page code.
+- **Measured:** the three sites built before and after with the same settings, and compared file by file. Each HTML
+  file and each CSS file is the same but for the hashes in file names and SvelteKit's build version. Each
+  `bookmarklet.js` is the same to the byte. The `.user.js` and `.meta.js` files differ in `@version` alone, the build's
+  time. In the scripts, the code differs in the footer's chunk and in the jam sites' layout. The other changed chunks
+  differ in the order of their imports and in minified names.
+- **The browser tests:** 74 cases passed in headless Chromium 153.0.8010.12, on the tools, Support Us, and the layout of
+  each site's pages, menu and "Early Access" link.

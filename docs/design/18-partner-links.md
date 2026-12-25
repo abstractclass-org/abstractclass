@@ -162,7 +162,8 @@ must make costs both of them a release.
 - `src/routes/import/+page.svelte` and `src/lib/review/Arrival.svelte` (the link's import, and a kept review's),
   `src/lib/game/reviewFile.ts` (`deliverExport`, kind `partner_save`), `packages/review/src/exports.ts` ("Save to …"
   in `reviewExports`), `packages/review/src/ReviewView.svelte` (the link back), `src/routes/review/+page.svelte`.
-- The public description: `src/routes/developers/+page.svelte`, linked from `src/lib/SiteFooter.svelte`. Its sections
+- The public description: `src/routes/developers/+page.svelte`, linked from the footer
+  (`packages/site/src/SiteFooter.svelte`). Its sections
   are in `packages/import/src/developers/`, which Cyanotype's page shares (design 33, "Partner sites", item 9). The
   sections also name the players' Discord, which both sites share. The page gives Hedge School's parts: its refusals,
   its buttons' class name and its list of changes. The buttons' style is shared: `buttonCss` in

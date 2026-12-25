@@ -1791,9 +1791,10 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
 
 - `apps/cyanotype/`: the app. `src/lib/site.ts`: the site's name, the engine's, the live address
   (`https://cyanotype.abstractclass.org`, the canonical address of each page) and the storage keys
-  (`cyanotype:…`). `src/routes/+layout.svelte`: the icons, the link previews' tags, and the header, with the logo, the
-  name and its "Early Access" link (`SiteName.svelte` and `edition.ts` of `packages/site`, "Decision", item 11), the
-  game's pages, the pages about the site, "Support Us" ("Support Us") and the theme menu, and below 900 pixels the
+  (`cyanotype:…`). `src/routes/+layout.svelte`: the icons, the link previews' tags, and the header
+  (`JamHeader.svelte` of `packages/site`, which Mistak shares), with the logo, the name and its "Early Access" link
+  (`SiteName.svelte` and `edition.ts` of `packages/site`, "Decision", item 11), the game's pages, the pages about
+  the site, "Support Us" ("Support Us") and the theme menu, and below 900 pixels the
   site's menu (`SiteMenu.svelte` of `packages/site`), which holds the links in their place, as Hedge School's below
   1,024 pixels. "Early Access" stays on one line, and shows "EA" when the row does not fit with it, in DejaVu Sans below
   343 pixels (design 11, "The header"). With the header's gaps of 24 pixels from 640 and the links' gaps of
@@ -1801,8 +1802,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   the links are 10 pixels in place of 18: the row then needs 858 pixels in DejaVu Sans, in a box of 868 at 900. From
   940 the box is 908. Below 640 pixels "Support Us" goes into the site's menu too. Below 400 pixels the header's sides
   and gaps narrow, as on Hedge School (`SiteFrame.svelte` of `packages/site`).
-  `src/lib/SiteFooter.svelte`: the footer's links (How reviews work, Tools on a phone, For developers, Privacy and
-  Notices) and its credit, on `SiteFooter.svelte` of `packages/site`.
+  `src/lib/SiteFooter.svelte`: the footer's credit, on `SiteFooter.svelte` of `packages/site`, which holds the links
+  of every site (How reviews work, Tools on a phone, For developers, Privacy and Notices).
   `src/routes/developers/+page.svelte`: the page for developers, on the shared sections ("Partner sites", item 9).
   `src/app.css`: the accent (Hedge School's lavender) and the board's colour tokens, after the shared style and the
   view's (`@abstractclass/review/review.css`).
@@ -1884,8 +1885,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   notices page (`NoticesPage.svelte`, and `LibraryNotices.svelte` for the libraries, ONNX Runtime Web and the font
   Fira Code that the pages ship), and `themeTokens.ts` (the colour tokens of a site's style sheets in each theme, read
   in Node by each site's link preview picture, by the hub's board and by the tests that check colours). Each site's
-  root layout gives `SiteFrame` what its header holds, its live address and its keys. Each site keeps its own logo,
-  accent and header links.
+  root layout gives `SiteFrame` what its header holds, its live address and its keys. Each site keeps its own logo and
+  accent. Cyanotype and Mistak share the header's content (`JamHeader.svelte`), and Hedge School has its own.
   `SupportDialog.svelte`, `SupportButton.svelte`, `support.svelte.ts`, `KofiPrivacy.svelte` and `kofi.ts`: Support Us
   ("Support Us").
   `SiteMenu.svelte`: the site's menu on a narrow screen (design 22), with each site's links, and "Support Us" on a
@@ -1893,7 +1894,7 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   replay of scenes (design 22), with each site's frames and board. `edition.ts` and `SiteName.svelte`: the early
   access's build switch, and the site's name in the header with its "Early Access" link ("Decision", item 11), with
   each site's logo and name. `SiteFooter.svelte`: the footer of every site. Each site's `src/lib/SiteFooter.svelte`
-  gives it the site's links and the game's credit, as text and a link to the game's home where it has one (item 4).
+  gives it the site's name and the game's credit, as text and a link to the game's home where it has one (item 4).
 - `apps/cyanotype/engine.lock.json`: the engine's files and the networks' sizes ("The engine's files"), which
   `npm run engine` fetches into `static/engine/` (not in Git). It has every kind of Hedge School's lock, so it has no
   exceptions file beside it for the check `engine-kinds` (`scripts/engine-kinds.mjs`, "The gaps from Hedge School").
