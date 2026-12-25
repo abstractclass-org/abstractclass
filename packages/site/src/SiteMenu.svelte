@@ -4,7 +4,7 @@
   // entry is a link, so that the router opens it and a middle click opens a new tab. The page shown is marked, as in
   // the header. A link marked `wide` shows from a tablet's width only (Tools). On a phone, "Support Us" too, which the
   // header has no room for below 640 pixels (SupportButton.svelte): `support` opens Ko-fi's tip panel
-  // (SupportDialog.svelte). Each site gives its own links, from its own routes.
+  // (SupportDialog.svelte). Hedge School's layout gives its own links, and JamHeader.svelte the jam games' sites'.
   import { DropdownMenu } from "bits-ui";
   import { page } from "$app/state";
   import Icon from "./Icon.svelte";
