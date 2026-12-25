@@ -12,13 +12,13 @@
   import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { onDestroy, onMount } from "svelte";
   import Board, { type PointClick } from "#lib/board/Board.svelte";
-  import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+  import { EngineError, EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
   import type { PositionCheck } from "@abstractclass/engine/protocol.ts";
   import { parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
   import { boardPosition, type DescribeReply, type EdgeReason } from "#lib/engine/position.ts";
   import { otherPlayer, PLAYER_NAME, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
-  import { chooseMover, drawEdge, followBoard, placeable, readPosition, ruleOf, toggleMark, writePosition, type CountRule,
-           type EditorPosition } from "#lib/editor/position.ts";
+  import { chooseMover, drawEdge, followBoard, madeBoard, placeable, readPosition, ruleOf, toggleMark, writePosition,
+           type CountRule, type EditorPosition } from "#lib/editor/position.ts";
   import { LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
@@ -42,6 +42,7 @@
   let drawn = $state.raw<Position | null>(null); // the engine's drawing of the position
   let check = $state.raw<PositionCheck<EdgeReason> | null>(null);
   let formError = $state(""); // the engine refused the position's form
+  let refused = $state(false); // the engine itself has refused a position: a worker that fails refuses none
   let field = $state(""); // the position field, as the player types it
   let fieldError = $state("");
   let engine = $state.raw<EngineWorker | null>(null);
@@ -99,11 +100,14 @@
       if (mine !== asked) return;
       check = null;
       formError = errorText(err);
+      refused ||= err instanceof EngineError;
     }
   }
 
-  // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark.
-  const shown = $derived(drawn); // the board marks the placed edges as it marks the invincible ones
+  // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
+  // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
+  // way out.
+  const shown = $derived(drawn ?? (refused ? madeBoard(pos) : null));
   const reasonEdges = $derived((check?.reasons ?? []).flatMap(r => r.edges.map(parseEdge)));
   /** The points that finish an edge from the first point: any point near enough for a player's edge, the other ends
    *  of the edges there for a mark. */

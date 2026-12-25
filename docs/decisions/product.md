@@ -16309,3 +16309,23 @@ not read its record, and only there did the problem's line go when the player ty
   candidates), so its titles stay as they are.
 - **Not changed:** a Great's confirmation searches the position after the second choice by its name. A variation with
   another name for that position would save that one search.
+
+### The board editor opens with a position that the engine refuses (2026-12-26)
+
+abscls-hg6jt. Hedge School's editor stayed on "Setting up the board with the engine's rules…" for good when it opened
+with a position that the engine refuses. The page showed the panel only with a board that the engine had drawn, and the
+browser kept the position, so a reload did not help.
+
+- **Seen in Chromium 153 before the change:** an edge listed twice, an edge of no length and an edge over 3 long each
+  gave the fault, by a link and by the position that the browser kept. A paste into the open editor showed the reason,
+  as the engine had drawn a board before it. The next reload then gave the fault.
+- **Not at fault:** a point off the board (row 25). `readPosition` refuses it, so the editor opens at the kept position
+  or at the standard start.
+- **The change:** until the engine has drawn a board, a position that it refuses shows as it is made, with the engine's
+  reason and the way out (design 21, item 10). Learn's `lineBoard` gave such a board from a line. Its body is now
+  `madeBoard`, which takes the position itself: a score of 10^21 or more is written in a form that the page does not
+  read back, so a board from the line would throw.
+- **Only a refusal (an `EngineError`) does this.** An engine that fails after its start, before its first board, still
+  leaves the loading text.
+- **Cyanotype's and Mistak's editors** do not have the fault: each draws the board from the position itself.
+- **The test:** `apps/hedgeschool/tests/editor-refused.spec.ts`.

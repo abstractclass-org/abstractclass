@@ -3,7 +3,7 @@
 // writes the five fields. The engine checks that the position could occur in a game (protocol 0.5), so nothing here
 // knows the rules: only the notation's form and its turn structure.
 import { byPoints, canonical, edgeName, parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
-import type { Edge, Player } from "#lib/review/enclosure.ts";
+import { otherPlayer, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
 import { countWithMover, LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
 // The turn structure is the one that Blueprints shares (@abstractclass/analysis/turns.ts).
 
@@ -48,6 +48,18 @@ export function readPosition(text: string): EditorPosition {
   const n = Number(count);
   if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(`not an edge count from 0 to ${LAST_COUNT}: ${count}`);
   return { edges: [...edges(blue, 0), ...edges(red, 1)], count: n, scores: [Number(s[1]), Number(s[2])] };
+}
+
+/** The board of a position as it is made, without the engine: the edges and their marks, with no regions. The edge count
+ *  fixes the mover. It takes a position that the engine refuses too. */
+export function madeBoard({ edges, count, scores }: EditorPosition): Position {
+  const { player, left } = moverOf(count);
+  const of = (p: Player) => edges.filter(e => e.player === p);
+  const marked = (p: Player) => of(p).filter(e => e.marked).map(e => e.edge);
+  return {
+    edges: [of(0).map(e => e.edge), of(1).map(e => e.edge)], protected: marked(otherPlayer(player)),
+    placed: marked(player), scores, player, movesLeft: left, regions: [[], []], over: false,
+  };
 }
 
 /** The position after an edge drawn with a player's tool: a new edge, or the same edge again to remove it, or the other

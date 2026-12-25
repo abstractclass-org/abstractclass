@@ -267,6 +267,13 @@ engine does by itself.
     - **The engine draws and checks it** at each change (request 16, protocol 0.5's `describe`): the board with its
       regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons, its
       named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.
+    - **A position that the engine refuses** shows the engine's reason, and Analyze is off. The board keeps the last
+      position that the engine drew. When the editor opens with such a position (a link, or the one that the browser
+      kept), the engine has drawn none yet. The board then shows the edges and their marks as the position gives them,
+      with no regions (`madeBoard` in `src/lib/editor/position.ts`, which Learn's boards use too). So the panel is
+      there, and Standard start, a pasted position and Remove all edges bring the engine's board back with no reload.
+      Only the engine's own refusal does this: while the engine loads or reads, the page says that it sets up the
+      board.
     - **Analyze** opens the Analysis board from the position (`/analysis#position=…`), after the board asks before it
       replaces its analysis.
     - **Standard start** and **Remove all edges** reset it.

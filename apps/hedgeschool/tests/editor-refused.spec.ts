@@ -1,0 +1,89 @@
+// Hedge School's board editor opened with a position that the engine refuses (design 21, item 10). The page reads the
+// form of an edge alone, so an edge listed twice, of no length or over 3 long reaches the engine, which refuses it. The
+// editor then shows the position as it is made, with the engine's reason and the way out. Run, with BASE_URL:
+//   npm run test:layout -- tests/editor-refused.spec.ts --project=chromium
+import { expect, test, type Page } from "./page-log.ts";
+import { answerRequests } from "./engine-fault.ts";
+import { STANDARD_START } from "../src/lib/engine/notation.ts";
+
+const KEPT = "hedge-school:editor"; // the page's key of the position being made
+const TWICE = "A10-D10,D10-E12,D10-E12 Q10-T10 r1 0/0 2";
+const NO_LENGTH = "A10-D10,D10-D10 Q10-T10 r2 0/0 1";
+const TOO_LONG = "A10-D10,D10-H10 Q10-T10 r2 0/0 1";
+const TWICE_REASON = "edge D10-E12 is listed twice";
+const ENDS = "its ends must differ and be at most 3 apart";
+// After 5 edges: Blue's close a triangle
+const CLOSED = "A10-D10,A10-D13*,D10-D13,D13-E15* P12-Q10,Q10-T10,S12-T10 r2 4.5/0 5";
+
+const link = (position: string) => `/editor#${new URLSearchParams({ position })}`;
+const field = (page: Page) => page.getByLabel("Position, in the notation");
+const loading = (page: Page) => page.getByText("Setting up the board with the engine's rules…");
+const status = (page: Page) => page.locator("main").getByRole("status");
+const edges = (page: Page) => page.locator("main svg.board line.edge");
+
+/** The editor shows `position` as it is made, with `drawn` edges on the board, and the engine's reason. */
+async function showsRefused(page: Page, position: string, reason: string, drawn: number) {
+  await expect(status(page)).toContainText(`The engine cannot read this position: ${reason}`, { timeout: 120_000 });
+  await expect(field(page)).toHaveValue(position);
+  await expect(edges(page)).toHaveCount(drawn);
+  await expect(loading(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeDisabled();
+}
+
+for (const [kind, position, reason, drawn] of [
+  ["an edge listed twice", TWICE, TWICE_REASON, 4],
+  ["an edge of no length", NO_LENGTH, `not an edge: D10-D10 (${ENDS})`, 3],
+  ["an edge over 3 long", TOO_LONG, `not an edge: D10-H10 (${ENDS})`, 3],
+] as const) test(`a link with ${kind} shows the position and the engine's reason`, async ({ page }) => {
+  await page.goto(link(position));
+  await showsRefused(page, position, reason, drawn);
+});
+
+test("a refused position kept from the last visit shows with the engine's reason", async ({ page }) => {
+  await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [KEPT, TWICE]);
+  await page.goto("/editor");
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+});
+
+test("a refused position that was pasted shows with the engine's reason after a reload", async ({ page }) => {
+  await page.goto("/editor");
+  await field(page).fill(TWICE, { timeout: 120_000 });
+  await field(page).press("Enter");
+  await expect(status(page)).toContainText(TWICE_REASON);
+  await page.reload();
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+});
+
+// The way out, with no reload: each brings the board that the engine draws
+const REACHED = "A game can reach this position.", UNREACHED = "No game reaches this position:";
+for (const [way, leave, says, drawn, regions] of [
+  ["Standard start", (page: Page) => page.getByRole("button", { name: "Standard start" }).click(), REACHED, 2, 0],
+  ["a paste of a good position", async (page: Page) => {
+    await field(page).fill(CLOSED);
+    await field(page).press("Enter");
+  }, REACHED, 7, 1],
+  ["Remove all edges", (page: Page) => page.getByRole("button", { name: "Remove all edges" }).click(), UNREACHED, 0, 0],
+] as const) test(`${way} brings the engine's board back from a refused position`, async ({ page }) => {
+  await page.goto(link(TWICE));
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+  await leave(page);
+  await expect(status(page)).toContainText(says);
+  await expect(edges(page)).toHaveCount(drawn);
+  await expect(page.locator("main svg.board path.region")).toHaveCount(regions); // only the engine draws a region
+});
+
+/** A page that holds describe's request until `letGo`. */
+type Holds = { letGo?: () => void };
+test("a slow engine shows the loading text, and the reason only when it refuses", async ({ page }) => {
+  await answerRequests(page, () => (m, send) => {
+    if (m.request?.action !== "describe") return;
+    (window as Holds).letGo = send;
+    return "held";
+  }, null);
+  await page.goto(link(TWICE));
+  await page.waitForFunction(() => !!(window as Holds).letGo, null, { timeout: 120_000 });
+  await expect(loading(page)).toBeVisible();
+  await expect(field(page)).toHaveCount(0);
+  await page.evaluate(() => (window as Holds).letGo!());
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+});

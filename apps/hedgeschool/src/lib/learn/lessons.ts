@@ -6,11 +6,10 @@
 // mover's nodes, plays the visitor's edge and gives the board after it (describe_game). The boards are teaching
 // boards that no game reaches: only the edges that a step needs. So the page ignores describe's check. A step's task
 // test reads the engine's boards before and after the edge, not the edge's points.
-import { readPosition } from "#lib/editor/position.ts";
-import { moverOf } from "@abstractclass/analysis/turns.ts";
+import { madeBoard, readPosition } from "#lib/editor/position.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
 import type { GamePosition } from "#lib/engine/position.ts";
-import { otherPlayer, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
+import type { Edge, Position } from "#lib/review/enclosure.ts";
 
 /** A legal edge as the engine played it: the step's board before it and the board after it (describe_game). */
 export interface Played { before: GamePosition; after: GamePosition }
@@ -30,17 +29,9 @@ export interface Step {
 export interface Lesson { id: string; title: string; steps: Step[] }
 export interface Stage { title: string; about: string; lessons: Lesson[]; ready: boolean }
 
-/** A step's board as its line gives it, for the page before the engine draws it, or without the engine: the edges and
- *  their marks, with no regions. The edge count fixes the mover (editor/position.ts, readPosition). */
-export function lineBoard(line: string): Position {
-  const { edges, count, scores } = readPosition(line), { player, left } = moverOf(count);
-  const of = (p: Player) => edges.filter(e => e.player === p);
-  const marked = (p: Player) => of(p).filter(e => e.marked).map(e => e.edge);
-  return {
-    edges: [of(0).map(e => e.edge), of(1).map(e => e.edge)], protected: marked(otherPlayer(player)),
-    placed: marked(player), scores, player, movesLeft: left, regions: [[], []], over: false,
-  };
-}
+/** A step's board as its line gives it, for the page before the engine draws it, or without the engine
+ *  (editor/position.ts, madeBoard). */
+export const lineBoard = (line: string): Position => madeBoard(readPosition(line));
 
 // The boards: Blue to move at the start of a turn of two edges (`b2`, with 3 edges played, as at a game's third turn).
 // So the board after a step's edge is still in Blue's turn: the scores have not changed, and Red's invincible edge is
