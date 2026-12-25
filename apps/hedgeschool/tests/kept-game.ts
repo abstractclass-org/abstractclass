@@ -1,8 +1,8 @@
 // Games that the browser holds, in the list of the Review tab, and a delete of one that the browser's storage fails or
 // takes, on the three sites. The games go straight into the site's store, so no engine runs. storedRecords reads that
-// store for the Practice cases too.
+// store for the Practice cases too, and holdGames keeps every other page waiting for it.
 import { expect, type Page } from "./page-log.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { NAME, STORES, VERSION } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
 import { storedBoard } from "./keep-board.ts";
 import { fileInput } from "./review-file.ts";
@@ -68,3 +68,25 @@ export const storedRecords = (page: Page) => page.evaluate(([name, store]) => ne
     all.onsuccess = () => { open.result.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
   };
 }), [NAME, STORES.games] as const);
+
+/** Holds the stored games in a transaction of `page`, which writes nothing: every other page's transaction on them
+ *  waits, in the order that they came. It makes the store when no page has made it. Answers the call that ends it. */
+export async function holdGames(page: Page) {
+  await page.evaluate(([name, version, stores, games]) => new Promise<void>((held, reject) => {
+    const open = indexedDB.open(name, version), hold = window as unknown as { release: boolean };
+    open.onupgradeneeded = () => {
+      for (const store of stores) if (!open.result.objectStoreNames.contains(store)) open.result.createObjectStore(store);
+    };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      hold.release = false; // an earlier hold's
+      const store = open.result.transaction(games, "readwrite").objectStore(games);
+      const again = () => { // a transaction lasts while a request waits for its answer
+        held();
+        if (hold.release) open.result.close(); else store.get("none").onsuccess = again;
+      };
+      store.get("none").onsuccess = again;
+    };
+  }), [NAME, VERSION, Object.values(STORES), STORES.games] as const);
+  return () => page.evaluate(() => { (window as unknown as { release: boolean }).release = true; });
+}

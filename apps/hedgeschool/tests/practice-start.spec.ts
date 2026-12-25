@@ -10,9 +10,8 @@
 // sets the game in progress aside goes into Your games too (the practice package's page.test.ts has the other cases).
 // Run:
 // npm run test:layout -- tests/practice-start.spec.ts --project=chromium, with BASE_URL.
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keepBefore } from "./keep-before.ts";
-import { storedRecords } from "./kept-game.ts";
+import { holdGames, storedRecords } from "./kept-game.ts";
 import { expect, test } from "./page-log.ts";
 import { CONSENT_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
@@ -73,25 +72,11 @@ test("another tab's new game while a side pressed sets the game in progress asid
   const keepThere = (moves: string[]) => other.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)),
                                                         [GAME, keptPractice({ human: 1, moves })] as const);
   await keepThere(["D10-G10"]);
-  // The other tab's write transaction stays open until `release`. The store is made here when this tab has not made it.
-  await other.evaluate(([name, stores, games]) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name, 3);
-    open.onupgradeneeded = () => { for (const store of stores) open.result.createObjectStore(store); };
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const store = open.result.transaction(games, "readwrite").objectStore(games);
-      const hold = () => {
-        resolve();
-        if ("release" in window) open.result.close();
-        else store.count().onsuccess = hold;
-      };
-      store.count().onsuccess = hold;
-    };
-  }), [NAME, Object.values(STORES), STORES.games] as const);
+  const release = await holdGames(other);
   await blue.click();
   await expect(page.getByText("Saving your last game…")).toBeVisible({ timeout: 30_000 });
   await keepThere(["A10-D9"]);
-  await other.evaluate(() => { (window as { release?: true }).release = true; });
+  await release();
   // This tab's new game is the game in progress, with no moves
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.moves, GAME), { timeout: 30_000 })
     .toEqual([]);

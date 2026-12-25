@@ -48,6 +48,9 @@ export default defineConfig({
 	// WebAssembly from the page, as on Cyanotype (its vite.config.ts says why): its usual form makes the build copy that
 	// file (25.5 MiB) into the site, over Cloudflare Pages' 25 MiB for a file.
 	resolve: { conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions] },
+	// The development server also serves the shared packages, whose workers the browser loads by their own address. The
+	// list is that server's alone: a build and its preview do not read it.
+	server: { fs: { allow: ['../../packages'] } },
 	plugins: [
 		// A malformed analytics token stops the build.
 		analyticsTokenCheck(),

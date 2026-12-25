@@ -58,6 +58,9 @@ export default defineConfig({
 	resolve: { conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions] },
 	// The workers as modules: the GPU worker imports the engine's GPU library by URL.
 	worker: { format: 'es' },
+	// The development server also serves the shared packages, whose workers the browser loads by their own address. The
+	// list is that server's alone: a build and its preview do not read it.
+	server: { fs: { allow: ['../../packages'] } },
 	plugins: [
 		// A malformed analytics token stops the build.
 		analyticsTokenCheck(),

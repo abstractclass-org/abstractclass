@@ -10,8 +10,9 @@
 // Run: npx playwright test tests/kept-result.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { STORES } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
+import { holdGames } from "./kept-game.ts";
 import { NOT_KEPT, fillStorageAfterWrites, noteOf } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { PLAYS, playFromStart } from "./start-moves.ts";
@@ -44,23 +45,6 @@ async function countGameTransactions(context: BrowserContext) {
     };
   }, STORES.games);
   return (page: Page) => page.evaluate(() => (window as unknown as { gameTransactions: number }).gameTransactions);
-}
-
-/** Holds the stored games in a transaction of `page`, which writes nothing: every other page's transaction on them
- *  waits, in the order that they came. Answers the call that ends it. */
-async function holdGames(page: Page) {
-  await page.evaluate(([name, store]) => new Promise<void>(held => {
-    const open = indexedDB.open(name), hold = window as unknown as { release: boolean };
-    open.onsuccess = () => {
-      const games = open.result.transaction(store, "readwrite").objectStore(store);
-      const again = () => { // a transaction lasts while a request waits for its answer
-        held();
-        if (hold.release) open.result.close(); else games.get("none").onsuccess = again;
-      };
-      games.get("none").onsuccess = again;
-    };
-  }), [NAME, STORES.games] as const);
-  return () => page.evaluate(() => { (window as unknown as { release: boolean }).release = true; });
 }
 
 /** Waits until every edge's tooltip in the move list has its lead, which only a result gives. */
