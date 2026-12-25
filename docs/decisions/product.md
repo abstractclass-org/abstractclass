@@ -16248,6 +16248,27 @@ not read its record, and only there did the problem's line go when the player ty
 - **The mark is for each problem of the form,** as it was on Mistak. A game that the browser could not keep, or an
   engine that did not load, also marks the box, although the record can be right.
 
+### One window size gives one layout of the review (2026-12-26)
+
+- **The problem:** the measured height of the row above the board set the board's size, and the board's width sets how
+  many lines the row needs. In a range of window heights both two lines and three fit, so a load gave one layout and a
+  resize from a lower window gave the other.
+- **The bands before,** in windows 1,300 pixels wide and in steps of 8 pixels: Hedge School's review from 678 to 698
+  pixels high with the win bar in Segoe UI, and from 734 to 750 in DejaVu Sans. The gauge, Cyanotype and Mistak had
+  bands of the same kind in most forms. In one column there was none, as the window sets the board's width there.
+- **The decision:** the styles give the row its room from the window's size alone (design 06, item 5). `fitStrip` gives
+  more only where the row's text needs it, and starts from the styles' room.
+- **After,** in Playwright's Chromium 153, headless: 2,376 window sizes on the three sites (the review and the Analysis
+  board, the bar and the gauge, both fonts), each from below and from above. None had two layouts, where 99 had two
+  before. In a band, the layout is the one that a load gave before. Outside the bands no size changed. This count is
+  from before the last change of when `fitStrip` measures. After it, `review-one-layout.spec.ts` found one layout at
+  each of its 41 heights, in the review's 12 forms (three sites, the bar and the gauge, both fonts).
+- **A drag of the window's edge** (312 sizes, one a frame): in no frame did the board stand in another place than its
+  last one for that size. At device scales of 1.1, 1.25 and 1.5 there was one layout too.
+- **Not taken:** to hold the page's height while the row is measured, against WebKit's scroll to the shorter page's end.
+  Chromium's scroll anchoring then moved the page by 22 pixels at each measure. In one column the row is not measured
+  while it fills its room, and the page keeps its place in both.
+
 ### The review's first frame computes fewer styles (2026-12-26)
 
 - **The problem** ("The review's first frame", 2026-10-17): the first frame computed the style of the review's elements
@@ -16258,6 +16279,10 @@ not read its record, and only there did the problem's line go when the player ty
 - **`--side-h` and `--strip` on `<main>`:** a pass over 892 elements (7 to 8 ms). The styles now give the row above the
   board its room, so nothing writes `--strip` where the row fits. `--side-h` is on the two side columns that use it. The
   pass covers 340 elements (2.5 to 4.6 ms).
+- **A row that needs more room than the styles give** (`fitStrip`, as on every review of Mistak's at 390 pixels) still
+  writes `--strip`. A measure of it at each result cost 4 style passes and 24 to 48 ms, with the processor slowed 4
+  times. The row is now measured again only when its text can break at another place, and a result costs no pass, as
+  before the change.
 - **`--step-dock` on `<html>`,** the step bar's height: a pass over 942 elements (7 to 13 ms). Only styles of one column
   read it, so the bar now writes it in one column alone. The pass is gone.
 - **`StepBar`'s read of a width as it mounts stays.** A build without it had as many passes, and as much time in

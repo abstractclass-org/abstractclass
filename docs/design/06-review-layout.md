@@ -160,8 +160,11 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      board by the height of the row at hand: at some heights of the window (a range of 22 pixels, one line) both two
      lines over a wide board and three lines over a narrower one fit, and one window size then had two layouts, one
      after a load and one after a resize. A row that needs more than its room (a text that breaks, or a font with higher
-     lines) gets more, before the first frame, and again when its text or its width changes (`fitStrip`). It starts from
-     the room of the styles each time, so there too one window size has one layout.
+     lines) gets more, before the first frame, and again when its width changes or its text can break at another place
+     (`fitStrip`). A result that changes only digits does not measure the row again: a search gives up to 10 results a
+     second, and each measure computes the styles of the whole review. The measure starts from the room of the styles,
+     so there too one window size has one layout. In one column the row's width does not depend on its room, so a row
+     that still fills its room is not measured again.
    - **A vertical gauge beside the board** ("Side vertical gauge", as Lichess and chess.com draw it): Blue's share from
      the bottom, each side's percentage inside the gauge at its own end (Red's at the top, Blue's at the bottom), as the
      bar shows them at its ends. The percentages are small and written up the gauge, so the gauge is 1rem wide. A

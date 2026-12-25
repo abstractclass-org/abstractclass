@@ -1670,13 +1670,12 @@ test("the step bar gives the page its height in one column alone", async ({ page
   await page.setViewportSize({ width: 1366, height: 657 });
   await openReviewFile(page, "tests/fixtures/hedgefund-review.json",
                        { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
-  const height = () => page.evaluate(async () => {
-    for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
+  const height = () => settle(page).then(() => page.evaluate(() => {
     const bar = document.querySelector(".step-dock")!.getBoundingClientRect().height;
     const given = document.documentElement.style.getPropertyValue("--step-dock");
     const room = parseFloat(getComputedStyle(document.getElementById("page")!).paddingBottom);
     return { given: given && Math.round(parseFloat(given) - bar), room: Math.round(room - bar) === 0 };
-  });
+  }));
   const beside = { given: "", room: false }, fixed = { given: 0, room: true };
   expect(await height(), "three columns").toEqual(beside);
   await page.setViewportSize({ width: 390, height: 760 });

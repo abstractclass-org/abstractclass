@@ -142,28 +142,40 @@
   /** Gives the row above the board (`strip`) more room where its text needs more than the styles give it (--strip): a
    *  text that breaks (Tak's reserve), or a font with higher lines. The board then gets smaller and its row narrower,
    *  so a text can break once more: the room grows until the row fits. It starts from the styles' room each time, not
-   *  from the room at hand, so a window's size has one layout, after a load and after any resize or move. The room is
-   *  on <main>'s style, where no style directive of the page changes: a change there writes the whole attribute. The
-   *  first call comes as the row mounts, before its first frame. The script limits the strip to its room, not the
-   *  styles: before the script runs, a prerendered row of any height keeps the board under it. */
+   *  from the room at hand, so a window's size has one layout, after a load and after any resize or move. The first
+   *  call comes as the row mounts, before its first frame. The script limits the strip to its room, not the styles:
+   *  before the script runs, a prerendered row of any height keeps the board under it. */
   function fitStrip(strip: HTMLElement) {
-    const { style } = strip.closest("main")!, row = strip.firstElementChild as HTMLElement;
+    const { style } = strip.closest("main")!, row = strip.firstElementChild as HTMLElement, one = matchMedia(ONE_COLUMN);
     strip.style.maxHeight = "calc(var(--strip) - 0.5rem)";
+    /** The row's text with each digit as 0. The digits are as wide as each other (tabular-nums), so a text of the same
+     *  shape breaks at the same places. */
+    const shape = () => row.textContent!.replace(/\d/g, "0");
+    let fitted = "", room = 0; // the text's shape at the last fit, and the room that the fit gave, 0 for the styles' room
     const fit = () => {
-      if (style.getPropertyValue("--strip")) style.removeProperty("--strip");
+      fitted = shape();
+      // In one column the row is as wide with any room, so a row as high as its room keeps it. A measure from the styles'
+      // room makes the page shorter for a moment, and WebKit then scrolls a page that stands at its end.
+      if (room && one.matches && row.offsetHeight === room) return;
+      room = 0;
+      style.removeProperty("--strip");
       // Each turn needs a higher row than the last: at a browser's zoom the two heights can round apart for good
-      for (let room = 0; row.offsetHeight > Math.max(room, strip.offsetHeight);) {
+      while (row.offsetHeight > Math.max(room, strip.offsetHeight)) {
         room = row.offsetHeight;
         style.setProperty("--strip", `calc(${room}px + 0.5rem)`);
       }
     };
     fit();
-    // The row changes size with its text and with the board's width. The board's column changes size with the window's
-    // height too where the board keeps its least width (--board-w). A text that gets shorter can keep the row's size, in
-    // the room that a longer one took.
-    const sized = new ResizeObserver(fit), told = new MutationObserver(() => { if (style.getPropertyValue("--strip")) fit(); });
+    // The row changes size with the board's width. The board's column changes size with the window's height too where the
+    // board keeps its least width (--board-w).
+    const sized = new ResizeObserver(fit);
     sized.observe(row);
     sized.observe(strip.parentElement!);
+    // A text that gets shorter can keep the row's size, in the room that a longer one took. One that gets longer is
+    // fitted here before the observer's call: a change of the board's size in that call is an error on the page
+    // ("ResizeObserver loop completed with undelivered notifications"). A search's results change the digits many times
+    // a second, and each fit computes the styles of the whole review again: a text of the same shape needs none.
+    const told = new MutationObserver(() => { if (shape() !== fitted) fit(); });
     told.observe(row, { subtree: true, childList: true, characterData: true });
     return () => { sized.disconnect(); told.disconnect(); };
   }
@@ -351,13 +363,12 @@
   // the page changes size, not only the window: the row above the board, where its text takes more lines, or a bar of
   // the browser's own, move it too.
   let boardCol = $state<HTMLElement>(), boardWrap = $state<HTMLElement>();
-  let sideHeight = $state<number | null>(null);
-  const sideRoom = $derived(sideHeight ? `${sideHeight}px` : undefined);
+  let sideHeight = $state<string>(); // in pixels, once it is measured
   function measureSide() {
     if (!boardCol) return;
     const col = boardCol.getBoundingClientRect();
     const margin = parseFloat(getComputedStyle(document.documentElement).fontSize); // the page's 1rem
-    sideHeight = Math.max(col.bottom, window.innerHeight - pageScrollTop() - margin) - col.top;
+    sideHeight = `${Math.max(col.bottom, window.innerHeight - pageScrollTop() - margin) - col.top}px`;
   }
   $effect(() => {
     if (!boardCol) return;
@@ -3334,7 +3345,7 @@
 <main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill"]}
       style:--fill-h={view.box?.oneColumn}>
   {#if threeCols}
-    <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideRoom}>
+    <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideHeight}>
       {@render panelHead()}
       {@render highlights()}
     </aside>
@@ -3398,7 +3409,7 @@
     {#if !board}<div class="chart-area flex flex-col ml-(--gauge-w)">{@render charts()}</div>{/if}
   </section>
 
-  <section class="side {PANEL} flex flex-col" style:--side-h={sideRoom}>
+  <section class="side {PANEL} flex flex-col" style:--side-h={sideHeight}>
     {#if !threeCols}
       {@render panelHead()}
     {/if}
@@ -3617,8 +3628,7 @@
        numbers, and the margin), or three in a narrow row (PlayerCard: the area under the points), where the board is at
        most --wrap-at wide (PlayerCard's container queries). The board's width that decides it is the one with two lines
        (--board-2, from --tall-2), which the window's size alone gives: with three, the board is smaller still, so the
-       row stays narrow. The height of the row at hand must not decide it: at some sizes of the window both two lines
-       over a wide board and three over a narrow one fit, and the layout then keeps the one that it had before a resize.
+       row stays narrow. The height of the row at hand must not decide it (fitStrip).
        The chart takes more than its least only where the width limits the board, so that width is the smaller of the
        width left and the height less the chart's least. An override of --tall or --board needs its own of --tall-2 or
        --board-2. A row that needs more room (fitStrip) sets --strip on the page's <main>. The clamp is a step: the
