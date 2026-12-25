@@ -1664,6 +1664,27 @@ function stepBarProblems(page: Page) {
   });
 }
 
+// The step bar gives the page its height (--step-dock) where it is fixed to the window's foot, in one column. In a wider
+// window no style reads the height, and a write on <html> computes the style of every element again (StepBar.svelte).
+test("the step bar gives the page its height in one column alone", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await openReviewFile(page, "tests/fixtures/hedgefund-review.json",
+                       { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
+  const height = () => page.evaluate(async () => {
+    for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
+    const bar = document.querySelector(".step-dock")!.getBoundingClientRect().height;
+    const given = document.documentElement.style.getPropertyValue("--step-dock");
+    const room = parseFloat(getComputedStyle(document.getElementById("page")!).paddingBottom);
+    return { given: given && Math.round(parseFloat(given) - bar), room: Math.round(room - bar) === 0 };
+  });
+  const beside = { given: "", room: false }, fixed = { given: 0, room: true };
+  expect(await height(), "three columns").toEqual(beside);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect.poll(height, "one column").toEqual(fixed);
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await expect.poll(height, "three columns again").toEqual(beside);
+});
+
 // The step bar on a phone (design 06, item 4): on a touch screen of 360 × 640, the bar is fixed to the window's foot,
 // on the review, the Analysis board, Openings (where the build has it) and Practice. The visitor has answered the
 // consent notice, which covers the bar until they choose: a build that stores practice games, as CI's, asks for it.

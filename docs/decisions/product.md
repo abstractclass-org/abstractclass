@@ -16247,3 +16247,25 @@ not read its record, and only there did the problem's line go when the player ty
 - **Mistak keeps `autocomplete="off"`,** which decides what a reload puts back in the box. The other two do not have it.
 - **The mark is for each problem of the form,** as it was on Mistak. A game that the browser could not keep, or an
   engine that did not load, also marks the box, although the record can be right.
+
+### The review's first frame computes fewer styles (2026-12-26)
+
+- **The problem** ("The review's first frame", 2026-10-17): the first frame computed the style of the review's elements
+  more than once. Each cause was a custom property that a script wrote high in the page, where every element under it
+  inherits the change.
+- **How it was measured:** Chrome's trace of a stored review's reload, in Playwright's Chromium 153, headless, at
+  1,366 × 657 pixels, with 1,750 elements in the page. 3 reloads of the build before, and 5 of the build after.
+- **`--side-h` and `--strip` on `<main>`:** a pass over 892 elements (7 to 8 ms). The styles now give the row above the
+  board its room, so nothing writes `--strip` where the row fits. `--side-h` is on the two side columns that use it. The
+  pass covers 340 elements (2.5 to 4.6 ms).
+- **`--step-dock` on `<html>`,** the step bar's height: a pass over 942 elements (7 to 13 ms). Only styles of one column
+  read it, so the bar now writes it in one column alone. The pass is gone.
+- **`StepBar`'s read of a width as it mounts stays.** A build without it had as many passes, and as much time in
+  layouts (5 reloads each): the review's own measures force the same layout in the same task. The read keeps the
+  buttons in their place (a layout shift of 0.0026 without it, 2026-10-18).
+- **What is left:** `measureNames` measures the move list's names in two weights, in about 717 elements. It does so as
+  the review mounts (about 30 ms for each weight), and in four more passes later, of which two come after the first
+  paint (about 10 ms each).
+- **The layout shift** is 0 at 1,366 × 657. At 390 × 760 and 390 × 1,100 it is 0 once the visitor has answered the
+  consent card, in 6 reloads each. While the card waits for an answer, it is 0.41 and 0.28 in most reloads, before and
+  after this change: the room that the page keeps for the card at its end moves as the page fills.

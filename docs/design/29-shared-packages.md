@@ -251,10 +251,10 @@ edit in the same commit), so their changes still apply.
    general controls that the view uses (the main button, the danger button `btn-danger`, the icon button, the dialogs
    and the keys' lists) are in `@abstractclass/site`'s `site.css`, with the one-column variant on a screen
    (`one-column-on-screen`). The site package reads none of the view's colour tokens. Of the view, it reads only the
-   step bar's height (`--step-dock`), which the bar sets on the page while it shows, with 0 when it is absent. Its
-   controls take two tokens of their own. `--error` is the colour of an error's text (a toast's failure). `--danger` is
-   the fill of `btn-danger`. `--error` is 4.5:1 or more on the page, on a panel and on `panel-2`, in both themes. In the
-   light theme it has the value of Blunder's ink, and in the dark theme it is lighter than that ink. It is not the
+   step bar's height (`--step-dock`), which the bar sets on the page while it is fixed to the window's foot, with 0 when
+   it is not. Its controls take two tokens of their own. `--error` is the colour of an error's text (a toast's failure).
+   `--danger` is the fill of `btn-danger`. `--error` is 4.5:1 or more on the page, on a panel and on `panel-2`, in both
+   themes. In the light theme it has the value of Blunder's ink, and in the dark theme it is lighter. It is not the
    view's `--blunder`: that token is the quality label's, and a site that shows no review has no `review.css`. The
    view's `--blunder-fill` takes its value from `--danger`, so the label's fill and the danger button's stay one colour.
    A site gives the board's colour

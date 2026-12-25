@@ -123,7 +123,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      wrap rule stays.
    - **The page keeps room for the bar** at its end, as high as the bar, so that the bar covers no last row and no
      control. The page's scrolling keeps clear of the bar too (`scroll-padding-bottom`): a focused element or a picked
-     move comes into view above it. The bar gives its height to the page (`--step-dock`) whenever it changes.
+     move comes into view above it. The bar gives its height to the page (`--step-dock`) whenever it changes, in one
+     column alone: in a wider window no style reads it, and the write costs a second pass over every element's style.
    - **What the bar opens comes into view:** the display settings and Practice's question before Abort or Resign
      open under the board, which can be out of view. They scroll to the nearest edge of the window.
    - **The bar's bottom padding takes the phone's safe area** (`env(safe-area-inset-bottom)`). The value is 0 while
