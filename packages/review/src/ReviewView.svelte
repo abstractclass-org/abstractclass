@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Component } from "svelte";
   import Swatch from "@abstractclass/site/Swatch.svelte";
-  import PlayerCard, { stripBox, stripRow } from "./PlayerCard.svelte";
+  import PlayerCard, { stripBox } from "./PlayerCard.svelte";
   import PlayerRow from "./PlayerRow.svelte";
   import PlayerCardSkeleton, { BONE } from "./PlayerCardSkeleton.svelte";
   import ShareBar from "./ShareBar.svelte";
@@ -3270,11 +3270,11 @@
     {/if}
     <section class="board-col">
       <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip>
-        <div class={stripRow(gauge)}>
-          <PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />
-          {#if gauge}<div></div>{:else}<div class="h-[1.15rem] {BONE}"></div>{/if}
-          <PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />
-        </div>
+        <PlayerRow {gauge} label="Players and scores">
+          {#snippet blue()}<PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />{/snippet}
+          {#snippet red()}<PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />{/snippet}
+          {#snippet bar()}<div class="h-[1.15rem] {BONE}"></div>{/snippet}
+        </PlayerRow>
       </div>
       <div class="flex">
         {#if gauge}<div class="flex-none self-stretch w-4 mr-1.5 {BONE}"></div>{/if}

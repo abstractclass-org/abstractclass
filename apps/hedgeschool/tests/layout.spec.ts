@@ -613,11 +613,11 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
   await page.goto(new URL(`/analysis#${new URLSearchParams({ position: "1C,x4/x5/x5/x5/x4,2C 1 5" })}`, MISTAK).href);
   const row = page.locator('main[aria-busy="true"] [data-strip]').filter({ visible: true });
   await expect(row).toBeVisible({ timeout: 60_000 });
-  await expect(row.locator("[data-card-text]")).toHaveText([/0\scapstones$/, /0\scapstones$/]);
+  await expect(row.locator("[data-card-text]").filter({ visible: true })).toHaveText([/0\scapstones$/, /0\scapstones$/]);
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await settle(page);
   /** How far the bars of each card run past it, in pixels. The dot between two numbers has no box here (NUMBER_DOT). */
-  const past = await row.locator("> div > div:has(span)").evaluateAll(cards => cards.map(card => {
+  const past = await row.locator('[class~="max-w-64"]').filter({ visible: true }).evaluateAll(cards => cards.map(card => {
     const own = card.getBoundingClientRect();
     const bars = [...card.querySelectorAll("span")].map(e => e.getBoundingClientRect()).filter(bar => bar.width > 0);
     return Math.max(...bars.map(bar => Math.max(own.left - bar.left, bar.right - own.right)));
@@ -629,21 +629,27 @@ test("the reserve's grey bar stays in its card while Mistak's Analysis board loa
 // at 390 pixels in Segoe UI. The komi on Black's card moves the breaks: at 490. The skeleton holds the text of the
 // cards that follow (Mistak's reserve.ts), so the board keeps its place. The new board's players have their capstones, and
 // the kept board's and the link's placed them. In the game in progress White placed one: with the gauge, the two cards
-// share the row's room, so each needs its own text. Run these cases with HS_TEST_FONTS too.
+// share the row's room, so each needs its own text. With the bar, each column is as wide as the wider card (PlayerRow).
+// The skeleton's columns must be too: one capstone placed, or a komi, makes one card wider than the other. The
+// widths where that matters come in bands as narrow as 6 pixels, so these go in steps of 5. Run the cases with
+// HS_TEST_FONTS too.
 const KOMI_RECORD = '[Size "6"]\n[Komi "2"]\n\n1. a1 f6\n2. c3 c2 *';
 const PLACED = ["a1", "e5", "c3", "c2", "Cb3", "Cd2"]; // both capstones
-for (const [name, path, moves] of [
-  ["the new Analysis board", "/analysis", []],
-  ["a kept Analysis board after both capstones", "/analysis", PLACED],
-  ["a link's Analysis board after both capstones", mistakBoardLink("", boardOfLine(PLACED, START_5), PLACED.length), []],
-  ["the Analysis board of a record with a komi", `/analysis#${new URLSearchParams({ record: KOMI_RECORD })}`, []],
-  ["Practice with a komi, after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"]],
-] as const) test(`the board keeps its place when Mistak's cards come: ${name}, with the gauge`, async ({ page }) => {
+const KOMI_BOARD = `/analysis#${new URLSearchParams({ record: KOMI_RECORD })}`;
+for (const [name, path, moves, win] of [
+  ["the new Analysis board", "/analysis", [], "gauge"],
+  ["a kept Analysis board after both capstones", "/analysis", PLACED, "gauge"],
+  ["a link's Analysis board after both capstones", mistakBoardLink("", boardOfLine(PLACED, START_5), PLACED.length), [], "gauge"],
+  ["the Analysis board of a record with a komi", KOMI_BOARD, [], "gauge"],
+  ["Practice with a komi, after a capstone", "/practice", ["a1", "e5", "c3", "c2", "Cb3", "d2"], "gauge"],
+  ["a kept Analysis board after one capstone", "/analysis", PLACED.slice(0, 5), "bar"],
+  ["the Analysis board of a record with a komi", KOMI_BOARD, [], "bar"],
+] as const) test(`the board keeps its place when Mistak's cards come: ${name}, with the ${win}`, async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   if (path === "/practice") await keepPractice(page, { moves: [...moves], komi: 2 });
   else await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
-  await keepBefore(page, MISTAK_DISPLAY_KEY, { win: "gauge" });
-  await keepBefore(page, MISTAK_PRACTICE_DISPLAY_KEY, { bar: true, area: false, form: "gauge" });
+  await keepBefore(page, MISTAK_DISPLAY_KEY, { win });
+  await keepBefore(page, MISTAK_PRACTICE_DISPLAY_KEY, { bar: true, area: false, form: win });
   await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" }); // no banner over the board
   if (path === "/analysis" && moves.length) { // the board that the page itself keeps, at its last move
     await page.goto(new URL(path, MISTAK).href);
@@ -658,12 +664,13 @@ for (const [name, path, moves] of [
   const released = new Promise<void>(resolve => (release = resolve));
   await page.route("**/engine/manifest.json", async route => { await released; await route.continue(); });
   await page.goto(new URL(path, MISTAK).href);
-  const row = page.locator('main [class~="@container/gauge"]').filter({ visible: true });
+  const row = page.locator(`main [class~="@container/${win}"]`).filter({ visible: true });
   const cards = page.locator("[data-player-card]").filter({ visible: true });
   /** Where the board starts, under the row, at each width: "390 px: 137.8". */
   const places = async () => {
     const all: string[] = [];
-    for (let width = 320; width <= 580; width += 10) {
+    const [from, to, step] = win === "bar" ? [440, 660, 5] : [320, 580, 10];
+    for (let width = from; width <= to; width += step) {
       await page.setViewportSize({ width, height: 800 });
       await settle(page);
       const top = await row.evaluate(e => e.nextElementSibling!.getBoundingClientRect().top + window.scrollY);
