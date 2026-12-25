@@ -189,7 +189,8 @@ How strong each setting plays against people is not measured yet.
        game is not in Your games. If you start a new game, you lose that game."
      - The browser does not keep the game in Your games, and this tab cannot hold it. The fault's line (item 10) says
        why, and then: "To open that game again, load the page again. If you start a new game, you can lose that game."
-   - **A wait of over a second** while the page sets a game aside shows on the card: the side buttons go off, and the
+   - **A wait of over a second** while the page sets a game aside shows on the card: the side buttons go off (by
+     `aria-disabled`, so that the side pressed keeps the keyboard's focus), and the
      line above them says "Saving your last game…". The wait has no limit, as the game must be in Your games before
      another takes its place. A shorter wait shows nothing (item 10 gives the reason for the second). The same holds
      after the answer to play from a start brought.

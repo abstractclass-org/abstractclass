@@ -349,6 +349,9 @@ export const UNMADE_LINES: Record<Unmade, string> = {
   unsaved: "The page has an error. Your last game is not in Your games. When you start a new game, the page tries again to "
     + "put your last game into Your games.",
 };
+/** Whether each line says that a new game can lose the last game: only after such a line does the side pressed again
+ *  replace a game that the page cannot set aside (PracticePage, tellUnmade). */
+export const WARNS_OF_LOSS: Record<Unmade, boolean> = { unmade: false, fault: true, unread: true, unkept: true, unsaved: false };
 
 /** A GTP response's text: `= TEXT` gives TEXT. Throws on `? ERROR`, with the bot's message (the engine package's
  *  gtpText reads the response). */

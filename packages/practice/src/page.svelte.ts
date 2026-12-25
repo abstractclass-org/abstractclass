@@ -21,8 +21,8 @@ import type { BotMode } from "./botMessages.ts";
 import { gameTabOnly, type NotKept } from "@abstractclass/analysis/games.ts";
 import type { TabOnly } from "@abstractclass/storage/db.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
-import { isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice, type KeptStore,
-         type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules, type Unmade } from "./practice.ts";
+import { WARNS_OF_LOSS, isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, type Brought, type KeptPractice,
+         type KeptStore, type PracticeChoices, type PracticeFrom, type PracticeOutcome, type PracticeRules, type Unmade } from "./practice.ts";
 import { practiceEvents } from "./practiceEvents.ts";
 
 /** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
@@ -362,12 +362,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   }
 
   /** The page cannot make the game `kept`, set it aside or save its end: the card says so (unmade). Answers whether the
-   *  card had said already that a new game can lose this game, and not another: a new game can then replace it. The lines
-   *  of a game not made and of an end not saved do not say that. */
+   *  card had said already that a new game can lose this game, and not another (WARNS_OF_LOSS): a new game can then
+   *  replace it. */
   private tellUnmade(kept: K, why: Unmade): boolean {
     const last = this.unmadeGame;
     this.unmadeGame = { game: kept.started, why };
-    return last?.game === kept.started && last.why !== "unmade" && last.why !== "unsaved";
+    return last?.game === kept.started && WARNS_OF_LOSS[last.why];
   }
 
   /** An attachment for the settings card's lines on the last game (PracticeNotice): the element that showLines scrolls to. */

@@ -117,16 +117,19 @@
     </div>
     <!-- The side starts the game, as on Lichess: Random in the middle, larger. The row may take 1rem of the card's
          padding on each side. A row wider than that (Mistak's White and Black, in a wide font at 320 pixels) puts its
-         last side on a second line, inside the card's border. -->
+         last side on a second line, inside the card's border. While the page saves the last game, the sides are off by
+         aria-disabled: a button that `disabled` turns off drops the keyboard's focus, which the side pressed has. The
+         page starts no game at a key pressed then (PracticePage, newGame). -->
     <div class="mt-3 pt-4 border-t border-line">
       <p class="mb-3 text-sm font-medium text-center" role="status">
         {!ready ? "Loading the rules…" : saving ? "Saving your last game…" : "Choose your side to start"}
       </p>
       <div class="-mx-4 flex flex-wrap justify-center items-end gap-4">
         {#each [["blue", 0, names[0]], ["random", "either", "Random"], ["red", 1, names[1]]] as const as [side, dot, label] (side)}
-          <button type="button" disabled={!ready || saving || visitsWrong || komiWrong} onclick={() => onside(side)}
+          <button type="button" disabled={!ready || visitsWrong || komiWrong} aria-disabled={saving || undefined}
+                  onclick={() => onside(side)}
                   class={["grid justify-items-center gap-1.5 rounded-lg", side === "random" ? "px-5 py-4" : "px-4 py-3",
-                          choices.side === side && "border-accent"]}
+                          choices.side === side && "border-accent", saving && "opacity-50 pointer-events-none"]}
                   aria-label="Play as {label}">
             <span class={side === "random" ? "text-[2.75rem] leading-none" : "text-[2rem] leading-none"}><Swatch player={dot} /></span>
             <span class="text-sm">{label}</span>

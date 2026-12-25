@@ -45,6 +45,14 @@ function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promis
   return { page, seen, moves: () => seen.kept?.moves };
 }
 
+/** Changes the page's site. */
+const patchSite = (page: object, more: object) => Object.assign((page as { site: object }).site, more);
+/** Takes the page as far as its site's `create`, which throws (cardOver): it cannot make a game. */
+function cannotMake(page: object) {
+  patchSite(page, { engine: () => ({}) });
+  Object.assign(page, { manifest: { artifacts: [] } });
+}
+
 test("a new game sets a game in progress with moves aside first, into Your games", async t => {
   const { page, seen, moves } = cardOver(t, game(["a", "b"]));
   page.brought = { start: null, moves: ["x"] };
@@ -117,6 +125,18 @@ test("the card's line about one game lets no other game go: that one gets the li
   assert.deepEqual(moves(), []);
 });
 
+test("the reason changes between two presses: the first line said that the game can go, so the second press starts", async t => {
+  const ways = { fault: new Error("a fault"), unkept: new NotKept("full"), unread: null };
+  for (const first of ["fault", "unkept", "unread"] as const) for (const second of ["fault", "unkept", "unread"] as const) {
+    const answers = [ways[first], ways[second]];
+    const { page, moves } = cardOver(t, game(["a"]), async () => { const e = answers.shift(); if (e) throw e; return null; });
+    await page.newGame("blue");
+    assert.deepEqual([page.unmade, moves()], [first, ["a"]]);
+    await page.newGame("blue");
+    assert.deepEqual([page.unmade, moves()], [null, []], `${first}, then ${second}`);
+  }
+});
+
 test("the last game, whose end this tab saves, is not set aside, unless another tab has played it on", async t => {
   for (const [now, aside] of [
     [["a", "b"], []],
@@ -154,8 +174,7 @@ test("an engine that fails as the answer sets the game aside: one report, and th
 
 test("a game that the page cannot make, and then cannot set aside: the card says so before a new game replaces it", async t => {
   const { page, seen, moves } = cardOver(t, game(["a"]), async () => null);
-  Object.assign((page as unknown as { site: object }).site, { engine: () => ({}) }); // its `create` throws
-  Object.assign(page, { manifest: { artifacts: [] } });
+  cannotMake(page);
   await page.play(seen.kept!, "resumed");
   assert.deepEqual([page.phase, page.unmade], ["settings", "unmade"]); // this line does not say that the game can go
   await page.newGame("blue");
@@ -271,6 +290,14 @@ class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, 
 /** The page's work so far: its promises, and the effects that they start. */
 const settled = async () => { await settle(); flushSync(); };
 
+/** The player's move `c`, by which the rules end the game. */
+async function playLast(g: SlowGame) {
+  Object.assign(g, { over: true, bot: { command: async () => "", terminate() {} } });
+  const ending = g.play("c");
+  await settled();
+  return { ending };
+}
+
 /** A page with a game under way, of the moves `a` and `b`, which the page itself started. Its bot starts in no form, as
  *  the test has none, and its games need none. `games`: each game that the page made, in order. */
 async function pageWithGame(t: TestContext) {
@@ -282,7 +309,7 @@ async function pageWithGame(t: TestContext) {
       return games.at(-1);
     },
   };
-  Object.assign((page as unknown as { site: object }).site, site);
+  patchSite(page, site);
   Object.assign(page, { manifest: { artifacts: [] } });
   await page.play(seen.kept!, "resumed");
   page.brought = { start: null, moves: ["x"] }; // the next game's moves, which tell it from the last
@@ -383,7 +410,7 @@ test("Abort confirmed again during a slow save: one save, and one report when it
 test("the site's code fails as it sends the stored game: the first Abort works, with one report", async t => {
   for (const saveFails of [false, true]) { // the save can fail on the same fault, which is no second report
     const { page, seen, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
-    Object.assign((page as unknown as { site: object }).site, { ended: () => { throw fault; } });
+    patchSite(page, { ended: () => { throw fault; } });
     const ending = end("abort");
     games[0].saves[0](saveFails ? new TypeError("a fault") : undefined);
     await ending;
@@ -393,7 +420,7 @@ test("the site's code fails as it sends the stored game: the first Abort works, 
 
 test("the site's code fails as it sends a resigned game: one report, and the game's end shows", async t => {
   const { page, seen, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
-  Object.assign((page as unknown as { site: object }).site, { ended: () => { throw fault; } });
+  patchSite(page, { ended: () => { throw fault; } });
   const ending = end("resign");
   games[0].saves[0]();
   await ending;
@@ -404,34 +431,55 @@ test("the rules end the game while the question on Abort or Resign is open: the 
   for (const what of ["abort", "resign"] as const) {
     const { page, games } = await pageWithGame(t);
     page.confirming = what;
-    Object.assign(games[0], { over: true, bot: { command: async () => "", terminate() {} } });
-    void games[0].play("c"); // the move that ends the game
-    await settled();
+    await playLast(games[0]);
     assert.deepEqual([games[0].status, page.confirming], ["over", null]);
     await page.confirm(); // a press that came late
     assert.deepEqual([page.phase, page.game === games[0], page.abortedId, games[0].saves.length], ["game", true, null, 1]);
   }
 });
 
+const ENDS = ["abort", "resign", "rules"] as const;
+/** A page at its card, after a game that ended by `what` and whose save failed in the site's own code. `last`: its moves. */
+async function endUnsaved(t: TestContext, what: typeof ENDS[number]) {
+  const on = await pageWithGame(t), fault = new TypeError("a fault"), g = on.games[0];
+  const ending = what === "rules" ? (await playLast(g)).ending : on.end(what);
+  g.saves[0](fault);
+  await ending;
+  if (what !== "abort") on.page.toSettings(); // its New game button. Abort goes to the card itself
+  return { ...on, fault, last: what === "rules" ? ["a", "b", "c"] : ["a", "b"] };
+}
+
 test("an error of the site's own code in the save of an end: one report, and the next game sets the game aside first",
      async t => {
-  for (const what of ["abort", "resign"] as const) {
-    const { page, seen, moves, games, end } = await pageWithGame(t), fault = new TypeError("a fault");
-    const ending = end(what);
-    games[0].saves[0](fault);
-    await ending;
-    if (what === "resign") page.toSettings(); // its New game button. Abort goes to the card itself
-    assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], ["a", "b"]], what);
+  for (const what of ENDS) {
+    const { page, seen, moves, fault, last } = await endUnsaved(t, what);
+    assert.deepEqual([page.phase, page.abortedId, seen.errors, moves()], ["settings", null, [fault], last], what);
     assert.equal(page.unmade, "unsaved", what); // at the game's end and on the card
     await page.newGame("blue");
     await settled();
-    assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [["a", "b"]], 1], what);
+    assert.deepEqual([page.phase, moves(), seen.aside, seen.errors.length], ["game", ["x"], [last], 1], what);
     assert.equal(page.unmade, null, what);
   }
 });
 
+test("an end that the page could not save, and then cannot set aside: the card says so before a new game replaces it", async t => {
+  for (const what of ENDS) for (const [why, aside] of [
+    ["fault", async () => { throw new Error("a fault"); }], ["unread", async () => null],
+    ["unkept", async () => { throw new NotKept("full"); }],
+  ] as const) {
+    const { page, moves, last } = await endUnsaved(t, what);
+    patchSite(page, { setAside: aside });
+    await page.newGame("blue"); // the line of the end does not say that the game can go
+    assert.deepEqual([page.phase, page.unmade, moves()], ["settings", why, last], what);
+    await page.newGame("blue");
+    await settled();
+    assert.deepEqual([page.phase, page.unmade, moves()], ["game", null, ["x"]], what);
+  }
+});
+
 test("an error in the save of an end: no line says that the next game saves it again when that is not so", async t => {
-  for (const now of [null, game(["c"], { started: "2026-12-24T01:00:00.000Z" })]) { // the browser has no copy, or another game
+  // The browser has no copy, another game, or a copy with no moves, which no game sets aside
+  for (const now of [null, game(["c"], { started: "2026-12-24T01:00:00.000Z" }), game([])]) {
     const { page, seen, games, end } = await pageWithGame(t);
     const ending = end("resign");
     seen.kept = now;
@@ -439,6 +487,11 @@ test("an error in the save of an end: no line says that the next game saves it a
     await ending;
     assert.equal(page.unmade, null);
   }
+  const { page, games, end } = await pageWithGame(t), ending = end("resign");
+  games[0].savedId = "id"; // the game is in Your games: the site's code failed after its save
+  games[0].saves[0](new TypeError("a fault"));
+  await ending;
+  assert.equal(page.unmade, null);
 });
 
 test("an error in the save of an end that comes once the next game has started is not that game's", async t => {
@@ -450,6 +503,7 @@ test("an error in the save of an end that comes once the next game has started i
   t.mock.timers.tick(1000);
   await next;
   await settled();
+  seen.kept = game(["a", "b"], { id: "last" }); // another tab, which has the last game open too, wrote it back
   games[0].saves[0](new TypeError("a fault"));
   await ending;
   assert.deepEqual([page.phase, page.unmade, seen.errors.length], ["game", null, 1]);

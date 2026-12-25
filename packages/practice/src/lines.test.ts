@@ -35,14 +35,17 @@ test("the end of a game whose save failed in the site's code: New game alone, an
   assert.doesNotMatch(html(null), /role="alert"/);
 });
 
-test("while the page saves the last game, the side buttons are off, and the line over them says so", () => {
+test("while the page saves the last game, the side buttons are off and can keep the focus, and the line over them says so", () => {
   const choices: PracticeChoices = { bot: { network: "test", visits: 1, variety: "low" }, komi: 0, side: "blue", name: "" };
   const card = (saving: boolean, ready = true) => text(render(PracticeCard, { props: {
     choices, networks: [["test", "Test"]], networkHelp: "", ready, saving, intro: createRawSnippet(() => ({ render: () => "<i></i>" })),
     onside: () => {},
   } }).body);
-  const off = (html: string) => (html.match(/<button[^>]*aria-label="Play as [^>]*>/g) ?? []).map(b => / disabled/.test(b));
-  assert.deepEqual([off(card(false)), off(card(true))], [[false, false, false], [true, true, true]]);
+  // `disabled` drops the focus of the side pressed, and aria-disabled keeps it
+  const off = (html: string) => (html.match(/<button[^>]*aria-label="Play as [^>]*>/g) ?? [])
+    .map(b => / aria-disabled="true"/.test(b) ? "aria" : / disabled/.test(b) ? "disabled" : "on");
+  const three = (how: string) => [how, how, how];
+  assert.deepEqual([off(card(false)), off(card(true)), off(card(false, false))], [three("on"), three("aria"), three("disabled")]);
   assert.match(card(false), /Choose your side to start/);
   assert.match(card(true), /Saving your last game…/);
   assert.doesNotMatch(card(true), /Choose your side/);
