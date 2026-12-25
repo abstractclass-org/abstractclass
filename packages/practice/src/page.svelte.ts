@@ -60,6 +60,10 @@ export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {
  *  which a wait needs no sign (design 24, items 9 and 10). */
 const SAVE_WAIT_MS = 1000;
 
+/** The most games that one press sets aside, one after the other (setAside): the game in progress, and what another tab
+ *  put in its place meanwhile. A tab that writes during each wait cannot hold this one for longer. */
+const ASIDE_MOST = 3;
+
 /** Seconds, as the side column gives the bot's time: one decimal under 10. */
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
 
@@ -252,9 +256,11 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       g.onFail = e => {
         if (!g.unsaved) return this.site.engineError(e, "practice");
         this.reportEnd(g, e);
+        if (g.savedId) return; // the game is in Your games: the fault came after its save
+        if (this.starting !== kept) return this.asideLate(g.kept);
         // The next game sets this one aside first, when the browser still has it with moves (setAside)
         const now = this.site.kept.load();
-        if (this.starting === kept && !g.savedId && now?.moves.length && isCopyOf(now, g.kept)) this.tellUnmade(kept, "unsaved");
+        if (now?.moves.length && isCopyOf(now, g.kept)) this.tellUnmade(kept, "unsaved");
       };
       // A save that ends once another game has started tells nothing: its fault is not that game's
       g.onNotKept = why => { if (this.starting === kept) this.tellNotKept(why); };
@@ -304,6 +310,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   /** Waits until the last game's end is saved (`saving`): its New game button shows before that. It waits for
    *  SAVE_WAIT_MS at most, as another tab can hold the browser's store for longer. The next game then starts during the
    *  save, and the page no longer tells a fault of it (play): the last game's review does, when this tab holds the game.
+   *  When the site's own code fails in that save, the page sets the last game aside from its memory (asideLate).
    *  Answers whether the next game can start. It cannot once the visitor has left the page, or when the browser did not
    *  keep the last game and the card says so only now: a next game would take that line away unread. The side pressed
    *  again then starts it. */
@@ -319,34 +326,66 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   }
 
   /** Sets the game that the browser keeps in progress aside, so that another can take its place: one with moves goes
-   *  into Your games, unfinished. It can be another tab's. Answers whether the next game can start. It cannot once the
-   *  visitor has left the page, or when the card has first to tell the player what became of that game: the side
-   *  pressed again then starts the next game.
-   *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
-   *  - It could not be set aside (the engine cannot read it, the page failed, or nothing could hold it): it stays in
-   *    progress, and the card says why, and that a new game can lose it (tellUnmade). The next game then replaces it.
-   *  The wait has no limit, as the game must be in Your games before another takes its place. After SAVE_WAIT_MS the card
-   *  says that the page saves it (`saving`). The site stores the game set aside under a new id (send.ts, storedGame). */
+   *  into Your games, unfinished. It can be another tab's. Another tab can also start a game during the wait, or play
+   *  the same one on: the page looks again after each wait, and sets that game aside too, up to ASIDE_MOST games. After
+   *  them, a game with moves that is there still stays in progress, and no next game starts: the side pressed again
+   *  tries again. Between the last look and the next game's write there is no wait of this tab. Answers whether the
+   *  next game can start. It cannot once the visitor has left the page, or when the card has first to tell the player
+   *  what became of a game (asideOne): the side pressed again then starts the next game. The wait has no limit, as the
+   *  game must be in Your games before another takes its place. After SAVE_WAIT_MS the card says that the page saves it
+   *  (`saving`). */
   private async setAside(): Promise<boolean> {
-    const kept = this.site.kept.load(), rules = this.rules, aside = this.site.setAside, ended = this.endSent;
-    if (!kept?.moves.length || !aside) return true;
-    // The last game, whose end is still on its way into Your games (PracticeGame's finish). Another tab that had the
-    // same game can have played it on since, or taken a move back: it is then set aside as any other. So is a game whose
-    // save failed in the site's own code (PracticeGame's `unsaved`): nothing else holds it.
-    if (ended && !ended.unsaved && isCopyOf(kept, ended.kept)) return true;
+    const rules = this.rules, aside = this.site.setAside;
+    let kept = this.toSetAside();
+    if (!kept || !aside) return true;
     if (!rules) return false;
     this.settingAside = true;
     this.notKept = null;
     this.tabOnly = null;
     const sign = setTimeout(() => { this.saving = true; }, SAVE_WAIT_MS);
     try {
-      const id = await keptOrTold(() => aside(kept, rules), this.tellNotKept);
+      for (let n = 0; n < ASIDE_MOST; n++) {
+        if (!(await this.asideOne(kept, () => aside(kept!, rules)))) return false;
+        const now = this.toSetAside();
+        // Nothing with moves, or the same game still, which the page could not set aside and the card said can go
+        if (!now || isCopyOf(now, kept)) return true;
+        kept = now;
+      }
+      return false;
+    } finally {
+      clearTimeout(sign);
+      this.saving = false;
+      this.settingAside = false;
+    }
+  }
+
+  /** The game in progress that has to go into Your games before another takes its place: one with moves. Not the last
+   *  game, whose end is still on its way there (PracticeGame's finish). Another tab that had the same game can have
+   *  played it on since, or taken a move back: it is then set aside as any other. So is a game whose save failed in the
+   *  site's own code (PracticeGame's `unsaved`): nothing else holds it. */
+  private toSetAside(): K | null {
+    const kept = this.site.kept.load(), ended = this.endSent;
+    if (!kept?.moves.length || (ended && !ended.unsaved && isCopyOf(kept, ended.kept))) return null;
+    return kept;
+  }
+
+  /** Sets one game aside by `aside`, for setAside. It is then the game in progress no more, unless another game took
+   *  its place, or another tab played it on. Answers whether another game can take its place. It cannot when the card
+   *  has first to tell the player what became of the game:
+   *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
+   *  - It could not be set aside (the engine cannot read it, the page failed, or nothing could hold it): it stays in
+   *    progress, and the card says why, and that a new game can lose it (tellUnmade). The next game then replaces it.
+   *  The site stores the game set aside under a new id (send.ts, storedGame). */
+  private async asideOne(kept: K, aside: () => Promise<string | null>): Promise<boolean> {
+    try {
+      const id = await keptOrTold(aside, this.tellNotKept);
       if (this.left) return false;
       // Nothing holds it: the browser refused it and this tab cannot copy it, or the site cannot read it
       if (!id) return this.tellUnmade(kept, this.notKept ? "unkept" : "unread");
       this.unmadeGame = null;
       this.tellKept(id);
-      this.site.kept.keep(null);
+      const now = this.site.kept.load();
+      if (now && isCopyOf(now, kept)) this.site.kept.keep(null);
       return !this.notKept && !this.tabOnly;
     } catch (e) {
       if (this.left) return false; // the page ended its engine as it went, which is no failure (design 17)
@@ -354,11 +393,15 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
       const told = this.tellUnmade(kept, unread ? "unread" : "fault");
       if (!told && !unread) this.site.engineError(e, "practice");
       return told;
-    } finally {
-      clearTimeout(sign);
-      this.saving = false;
-      this.settingAside = false;
     }
+  }
+
+  /** Sets the last game aside from the page's memory: the site's code failed in the save of its end once the next game
+   *  had taken its place in the browser (play). It goes into Your games as unfinished, without its result. The page
+   *  tells nothing of it, as the next game is under way, and no press waits for it. It can meet the same fault again:
+   *  the game is then lost, and the fault has its report already (reportEnd). */
+  private asideLate(kept: K) {
+    if (kept.moves.length && this.rules) this.site.setAside?.(kept, this.rules).catch(() => {});
   }
 
   /** The page cannot make the game `kept`, set it aside or save its end: the card says so (unmade). Answers whether the

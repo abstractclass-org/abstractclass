@@ -126,6 +126,74 @@ test("the card's line about one game lets no other game go: that one gets the li
   assert.deepEqual(moves(), []);
 });
 
+/** The two ways in which another game takes the place of the game in progress. */
+const WAYS = {
+  "a side pressed": (page: Card) => page.newGame("blue"),
+  "play from it": (page: Card) => { page.replacing = true; return page.answer(true); },
+};
+type Card = ReturnType<typeof cardOver>["page"];
+const LATER = { started: "2026-12-24T01:00:00.000Z" };
+
+/** A page at its card, while another tab writes: the browser has the next of `writes` as each set aside ends. */
+function besideATab(t: TestContext, writes: (KeptPractice | null)[], aside: () => Promise<string | null> = async () => "id") {
+  const on = cardOver(t, game(["a"]), () => {
+    if (writes.length) on.seen.kept = writes.shift()!;
+    return aside();
+  });
+  on.page.brought = { start: null, moves: ["x"] }; // the next game's moves, which tell it from the others
+  return on;
+}
+
+test("another tab's game that comes during the set aside goes into Your games too, before another takes its place", async t => {
+  for (const [what, now] of [
+    ["a new game", game(["b"], LATER)], ["the same game, played on", game(["a", "b"])],
+    ["the same game, with a move taken back and another played", game(["b"], { undone: [{ at: 1, undone: ["a"] }] })],
+  ] as const) for (const [way, start] of Object.entries(WAYS)) {
+    const { page, seen, moves } = besideATab(t, [now]);
+    await start(page);
+    assert.deepEqual(seen.aside, [["a"], now.moves], `${what}, ${way}`);
+    assert.deepEqual(moves(), way === "a side pressed" ? ["x"] : undefined, `${what}, ${way}`);
+  }
+});
+
+test("another tab's game with no move, or its end of the game, during the set aside: nothing more to set aside", async t => {
+  for (const now of [game([], LATER), null]) for (const [way, start] of Object.entries(WAYS)) {
+    const { page, seen, moves } = besideATab(t, [now]);
+    await start(page);
+    assert.deepEqual(seen.aside, [["a"]], way);
+    assert.deepEqual(way === "a side pressed" ? moves() : seen.kept, way === "a side pressed" ? ["x"] : now, way);
+  }
+});
+
+test("another tab that writes during each set aside: the page stops after three, its game stays, and a new press starts", async t => {
+  for (const [way, start] of Object.entries(WAYS)) {
+    const { page, seen, moves } = besideATab(t, [game(["a", "b"]), game(["a", "b", "c"]), game(["d"], LATER)]);
+    await start(page);
+    assert.deepEqual([seen.aside, moves(), page.saving], [[["a"], ["a", "b"], ["a", "b", "c"]], ["d"], false], way);
+    await page.newGame("blue");
+    assert.deepEqual([seen.aside.at(-1), moves()], [["d"], ["x"]], way);
+  }
+});
+
+test("a game that this tab alone holds, and another tab's game meanwhile: the card says so first, and that game stays", async t => {
+  const answers = [new NotKept("blocked", "held")];
+  const { page, seen, moves } = besideATab(t, [game(["b"], LATER)], async () => { const e = answers.shift(); if (e) throw e; return "id"; });
+  await page.newGame("blue");
+  assert.deepEqual([page.notKept?.held, moves()], ["held", ["b"]]);
+  await page.newGame("blue");
+  assert.deepEqual([seen.aside, moves()], [[["a"], ["b"]], ["x"]]);
+});
+
+test("a game that can go after its line, and another tab's game meanwhile: that one gets the line first", async t => {
+  const { page, moves } = besideATab(t, [game(["a"]), game(["b"], LATER)], async () => null);
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, moves()], ["unread", ["a"]]);
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, moves()], ["unread", ["b"]]);
+  await page.newGame("blue");
+  assert.deepEqual([page.unmade, moves()], [null, ["x"]]);
+});
+
 test("the reason changes between two presses: the first line said that the game can go, so the second press starts", async t => {
   const ways = { fault: new Error("a fault"), unkept: new NotKept("full"), unread: null };
   for (const first of ["fault", "unkept", "unread"] as const) for (const second of ["fault", "unkept", "unread"] as const) {
@@ -520,4 +588,62 @@ test("an error in the save of an end that comes once the next game has started i
   games[0].saves[0](new TypeError("a fault"));
   await ending;
   assert.deepEqual([page.phase, page.unmade, seen.errors.length], ["game", null, 1]);
+});
+
+/** A page whose next game has started while the last one, resigned, is still being saved. */
+async function nextGameDuringSave(t: TestContext) {
+  const on = await pageWithGame(t), ending = on.end("resign");
+  on.page.toSettings();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const next = on.page.newGame("blue");
+  t.mock.timers.tick(1000);
+  await next;
+  await settled();
+  t.mock.timers.reset();
+  return { ...on, ending };
+}
+
+test("an error in the save of an end once the next game has started: the last game goes into Your games from the page's memory",
+     async t => {
+  const { page, seen, moves, games, ending } = await nextGameDuringSave(t);
+  games[0].saves[0](new TypeError("a fault"));
+  await ending;
+  await settled();
+  assert.deepEqual([seen.aside, seen.errors.length], [[["a", "b"]], 1]);
+  assert.deepEqual([page.phase, page.game === games[1], moves(), page.unmade], ["game", true, ["x"], null]);
+});
+
+test("that set aside fails too: no second report, and the next game's page says nothing of it", async t => {
+  for (const again of [new TypeError("a fault"), new NotKept("blocked", "held"), null]) {
+    const { page, seen, moves, games, ending } = await nextGameDuringSave(t);
+    let asked = 0;
+    patchSite(page, { setAside: async () => { asked++; if (again) throw again; return null; } });
+    games[0].saves[0](new TypeError("a fault"));
+    await ending;
+    await settled();
+    assert.deepEqual([asked, seen.errors.length, page.notKept, page.tabOnly, page.unmade, moves()], [1, 1, null, null, null, ["x"]]);
+  }
+});
+
+test("an error after the last game's save went through, once the next game has started: the game is not kept again", async t => {
+  const { seen, games, ending } = await nextGameDuringSave(t);
+  games[0].savedId = "id";
+  games[0].saves[0](new TypeError("a fault"));
+  await ending;
+  await settled();
+  assert.deepEqual([seen.aside, seen.errors.length], [[], 1]);
+});
+
+test("the last game's late set aside holds no press back: the game after the next one starts meanwhile", async t => {
+  const { page, games, ending, end } = await nextGameDuringSave(t);
+  patchSite(page, { setAside: () => new Promise(() => {}) }); // it does not end
+  games[0].saves[0](new TypeError("a fault"));
+  await ending;
+  const second = end("resign");
+  games[1].saves[0]();
+  await second;
+  page.toSettings();
+  await page.newGame("blue");
+  await settled();
+  assert.deepEqual([page.phase, page.saving, games.length], ["game", false, 3]);
 });

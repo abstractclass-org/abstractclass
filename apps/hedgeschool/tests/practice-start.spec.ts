@@ -6,9 +6,13 @@
 // game is in progress keeps its notice beside the game, which goes on. A kept game's set-up start that no game reaches
 // stops the game before the bot gets anything, as Cyanotype's does. The rules check a record or a position that a link
 // brings before the page offers its game, and the page says why it refuses one. An engine that fails in that check is
-// in check-failure.spec.ts. Run:
+// in check-failure.spec.ts. Two tabs with the browser's own stores: a game that the other tab starts while this one
+// sets the game in progress aside goes into Your games too (the practice package's page.test.ts has the other cases).
+// Run:
 // npm run test:layout -- tests/practice-start.spec.ts --project=chromium, with BASE_URL.
+import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keepBefore } from "./keep-before.ts";
+import { storedRecords } from "./kept-game.ts";
 import { expect, test } from "./page-log.ts";
 import { CONSENT_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
@@ -54,6 +58,46 @@ test("a game that another tab ends while the engine loads gives way to the setti
   await expect(page.getByRole("button", { name: "Play as Blue" })).toBeEnabled({ timeout: 120_000 });
   await expect(page.getByRole("button", { name: "Abort" })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+// The other tab holds the store of Your games, so that this tab's set aside waits. Meanwhile it starts another game.
+// Before, the side pressed replaced that game with no word.
+test("another tab's new game while a side pressed sets the game in progress aside: both go into Your games", async ({ page, context }) => {
+  await context.route("**/api/practice-games", r => r.fulfill({ status: 201, contentType: "application/json", body: "{}" }));
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await page.goto("/practice");
+  const blue = page.getByRole("button", { name: "Play as Blue" });
+  await expect(blue).toBeEnabled({ timeout: 120_000 });
+  const other = await context.newPage();
+  await other.goto("/privacy");
+  const keepThere = (moves: string[]) => other.evaluate(([key, game]) => localStorage.setItem(key, JSON.stringify(game)),
+                                                        [GAME, keptPractice({ human: 1, moves })] as const);
+  await keepThere(["D10-G10"]);
+  // The other tab's write transaction stays open until `release`. The store is made here when this tab has not made it.
+  await other.evaluate(([name, stores, games]) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open(name, 3);
+    open.onupgradeneeded = () => { for (const store of stores) open.result.createObjectStore(store); };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const store = open.result.transaction(games, "readwrite").objectStore(games);
+      const hold = () => {
+        resolve();
+        if ("release" in window) open.result.close();
+        else store.count().onsuccess = hold;
+      };
+      store.count().onsuccess = hold;
+    };
+  }), [NAME, Object.values(STORES), STORES.games] as const);
+  await blue.click();
+  await expect(page.getByText("Saving your last game…")).toBeVisible({ timeout: 30_000 });
+  await keepThere(["A10-D9"]);
+  await other.evaluate(() => { (window as { release?: true }).release = true; });
+  // This tab's new game is the game in progress, with no moves
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.moves, GAME), { timeout: 30_000 })
+    .toEqual([]);
+  const records = await storedRecords(page);
+  expect(records).toHaveLength(2);
+  for (const move of ["D10-G10", "A10-D9"]) expect(records.filter(r => r.includes(move))).toHaveLength(1);
 });
 
 // A kept game whose start the engine cannot read stops before its first position: the rules' check refuses the start.
