@@ -1,8 +1,10 @@
 // Blueprints' outcome in words (blueprints.ts, endingText and fmtMargin): the view's words and its rule for a draw
-// (@abstractclass/review/game.ts, endingWords), with Blueprints' format of a margin. Run: npm test.
+// (@abstractclass/review/game.ts, endingWords), with Blueprints' format of a margin. Then the move of a turn that each
+// quality label is on (markedMoves). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { endingText, fmtMargin, type ReviewData } from "./blueprints.ts";
+import { moves } from "../game/notation.ts";
+import { endingText, fmtMargin, markedMoves, type ReviewData } from "./blueprints.ts";
 
 test("a game's outcome: by the scores when the rules ended it, else as its record says", () => {
   const game = (over: boolean, blue: number, red: number, result: string | null) => ({
@@ -22,4 +24,15 @@ test("a game's outcome: by the scores when the rules ended it, else as its recor
   assert.equal(endingText(game(false, 3, 9, "r+F")), "Red won: Blue left the game after move 2");
   assert.equal(endingText(game(false, 3, 9, "*")), "Unfinished after move 2");
   assert.deepEqual([24, 24.5, 1024].map(fmtMargin), ["24", "24.5", "1,024"]);
+});
+
+test("each quality label is on its own move of the turn, also where the turn's two edits have one name", () => {
+  const turnOf = (...names: string[]) => names.map((name, k) => ({ edge: name === "pass" ? null : moves.parseMove(name), k }));
+  const marks = (...names: string[]) => names.map(name => ({ move: moves.parseMove(name) }));
+  const on = (m: ReturnType<typeof marks>, t: ReturnType<typeof turnOf>) => markedMoves(m, t).map(x => x?.k);
+  const twice = "1:0,0>2:-1,0";
+  assert.deepEqual(on(marks(twice, twice), turnOf(twice, twice)), [0, 1]);
+  assert.deepEqual(on(marks("1:0,1>2:-1,0", "2@1,1"), turnOf("1:0,1>2:-1,0", "2@1,1")), [0, 1]);
+  assert.deepEqual(on(marks("2@1,1"), turnOf("1:0,1>2:-1,0", "2@1,1")), [1], "the first move has no label yet");
+  assert.deepEqual(on(marks("2@1,1"), turnOf("pass")), [undefined], "a move that the turn does not have");
 });

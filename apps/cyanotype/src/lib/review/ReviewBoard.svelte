@@ -11,10 +11,10 @@
   // preview shows another position.
   import type { BoardProps } from "@abstractclass/review/game.ts";
   import Board, { type BoardCandidate, type BoardLabel } from "../board/Board.svelte";
-  import type { HandHex, Player } from "../board/position.ts";
+  import { turnInHands, type HandHex, type Player } from "../board/position.ts";
   import { handsPlace, keptPanel } from "../board/keptPanel.svelte.ts";
   import { moveName, moves } from "../game/notation.ts";
-  import { moveBefore, type Blueprints } from "./blueprints.ts";
+  import { markedMoves, moveBefore, type Blueprints } from "./blueprints.ts";
   import { boardLine } from "./boardLine.ts";
   import { hexAtStart, turnAtStart } from "./learnHints.ts";
 
@@ -27,12 +27,14 @@
   const boardCandidates = $derived(candidates.map((c): BoardCandidate =>
     ({ name: moveName(c.move), move: moveBefore(c.move, position.player, position.blueprints), rank: c.rank, note: c.note })));
   const boardLines = $derived(line ? boardLine(line, position.blueprints) : null);
+  // The moves of the turn so far before the last one, each edit where its cell is in the position's hands
+  const before = $derived(turnInHands(earlier.map(m => m.drawn), last?.drawn ?? null, position.blueprints));
   // The quality labels of the turn just played, on its moves as they were played (the last move and the earlier one of
   // its turn), else where they stand in the position's hands.
-  const turn = $derived([...earlier, ...(last ? [last] : [])]);
-  const labels = $derived(!layers.marks ? [] : marks.map((m): BoardLabel => ({
-    move: turn.find(p => p.edge && moves.equal(p.edge, m.move))?.drawn
-      ?? moveBefore(m.move, last?.player ?? position.player, position.blueprints),
+  const turn = $derived([...earlier.map((m, k) => ({ edge: m.edge, drawn: before[k] })), ...(last ? [last] : [])]);
+  const marked = $derived(markedMoves(marks, turn));
+  const labels = $derived(!layers.marks ? [] : marks.map((m, i): BoardLabel => ({
+    move: marked[i]?.drawn ?? moveBefore(m.move, last?.player ?? position.player, position.blueprints),
     label: m.label, note: m.note,
   })));
   /** The place in the position's own hand of a hex of the hand after the line's moves drawn: the player can begin a move
@@ -41,7 +43,7 @@
     hexAtStart(at, position.blueprints[player], (line ?? []).flatMap(l => (l.step && l.player === player ? [l.move] : [])));
 </script>
 
-<Board {position} last={last?.drawn ?? null} earlier={earlier.map(m => m.drawn)} candidates={boardCandidates}
+<Board {position} last={last?.drawn ?? null} earlier={before} candidates={boardCandidates}
        pointed={pointed && moveName(pointed)} line={boardLines}
        layers={{ candidates: layers.candidates }} {input} {inputOn} hands={hands.current} bind:place={panel.place} bind:size={panel.size}
        {labels} {areaMap} {areaOf} controls={mapControls} {notes} {onnotes}

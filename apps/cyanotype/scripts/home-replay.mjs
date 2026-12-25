@@ -23,6 +23,7 @@ import { SCENE_CANDIDATES, sceneHold, sceneOf, storedGameReview, storedResults, 
   from "@abstractclass/analysis/homeScene.ts";
 import { LABEL_TEXT, shownCandidates, withTwins } from "@abstractclass/analysis/model.ts";
 import { sitePosition } from "../src/lib/board/described.ts";
+import { turnInHands } from "../src/lib/board/position.ts";
 import { moveName } from "../src/lib/game/notation.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { sceneViews } from "../src/lib/home/sceneView.ts";
@@ -66,16 +67,20 @@ for (let a = 0; a < args.length; a += 2) {
   const frames = [];
   for (let i = first.start; i <= last; i++) {
     const mover = positions[i].player, so = turnSoFar(R, i);
+    // The moves of the turn so far, the last one first, each edit where its cell is in the position's hands
+    const led = so.length ? played[so[0]].drawn : null;
+    const turn = [led, ...turnInHands(so.slice(1).map(j => played[j].drawn), led, fields[i].blueprints)];
     frames.push({
       p: sitePosition(fields[i]), // the position as the board draws it
       // The last move, and an earlier one of its turn, as the review marks them (ReviewBoard)
-      l: so.length ? played[so[0]].drawn : null,
-      e: so.slice(1).map(j => played[j].drawn),
+      l: led,
+      e: turn.slice(1),
       // The engine's candidates for the next move, as the review shows them (shownCandidates), the first ranks
       c: i < last ? shownCandidates(blueprints, analysis[i], mover).filter(({ rank }) => rank <= SCENE_CANDIDATES)
         .map(({ c, rank }) => ({ name: moveName(c.edge), move: moveBefore(c.edge, mover, positions[i].blueprints), rank, note: "" })) : [],
       // The labels by move of the turn so far, each on its move as it was played (ReviewBoard)
-      m: so.filter(j => R.edges[j].label).map(j => ({ move: played[j].drawn, label: R.edges[j].label, note: LABEL_TEXT[R.edges[j].label] })),
+      m: so.map((j, k) => ({ move: turn[k], label: R.edges[j].label })).filter(({ label }) => label)
+        .map(({ move, label }) => ({ move, label, note: LABEL_TEXT[label] })),
       ...sceneHold(scene, i),
     });
   }

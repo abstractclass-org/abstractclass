@@ -232,6 +232,15 @@ export function asPlayed(move: Move, player: Player, before?: { blueprints: read
 }
 const NO_HAND: Hand = [{}, {}, {}];
 
+/** The move of a turn that each of `marks` is on, both in the turn's order, or undefined where the turn has none. A
+ *  turn's two edits can have one name, each in the frames before it (`1:0,0>2:-1,0` twice): the second mark of a name is
+ *  on its second move. */
+export const markedMoves = <T extends { edge: Move | null }>(marks: readonly { move: Move }[], turn: readonly T[]): (T | undefined)[] =>
+  marks.map(({ move }, i) => {
+    const same = (m: Move | null) => m !== null && moves.equal(m, move);
+    return turn.filter(t => same(t.edge))[marks.slice(0, i).filter(o => same(o.move)).length];
+  });
+
 /** A candidate or a line's move that the rules have not played yet, as the board draws it: a placement's footprint on
  *  its anchor hex, with no captures known, or an edit in the frames of `hands`, the hands before it. */
 export function moveBefore(move: Move, player: Player, hands: readonly [Hand, Hand]): BoardMove {

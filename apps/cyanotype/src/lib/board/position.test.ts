@@ -1,9 +1,11 @@
 // Checks a hand's edit (position.ts, editHand): the hand after it, each blueprint back in its own frame, and the anchor
-// cells by which the blueprints moved, which the review's frames "after" take (described.ts, editAfter). Run: npm test.
+// cells by which the blueprints moved, which the review's frames "after" take (described.ts, editAfter). Checks where the
+// earlier edits of a turn are in the hand after it (turnInHands). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anchorOf, hexKey, parseHex, type Hex } from "./hex.ts";
-import { editHand, type Blueprint, type BlueprintNumber, type Hand, type HandHex, type Kind } from "./position.ts";
+import { editHand, turnInHands, type Blueprint, type BlueprintNumber, type BoardMove, type Hand, type HandHex, type Kind }
+  from "./position.ts";
 
 /** The same cells, moved by `d`. */
 const moved = (b: Blueprint, [dq, dr]: Hex): Blueprint => Object.fromEntries(Object.entries(b)
@@ -72,4 +74,46 @@ test("on random hands, each blueprint after the edit is in its frame, and its an
       assert.deepEqual(moved(b, anchors[i]), edited[i], `blueprint ${i + 1} of hand ${n}`);
     });
   }
+});
+
+test("on random turns, an earlier edit's cell and its old place are where they are in the hand after the turn", () => {
+  const random = seeded(33), int = (n: number) => Math.floor(random() * n);
+  const KINDS: Kind[] = ["plain", "star", "wall"];
+  const minus = (h: Hex, d: Hex): Hex => [h[0] - d[0], h[1] - d[1]], plus = (h: Hex, d: Hex): Hex => [h[0] + d[0], h[1] + d[1]];
+  let again = 0;
+  for (let n = 0; n < 2000; n++) {
+    // The hands in fixed coordinates: no blueprint goes back to its frame, and each keeps its anchor cell's hex apart
+    let hand: Hand = [0, 1, 2].map(() => {
+      const hexes: Hex[] = Array.from({ length: int(5) }, () => [int(5) - 2, int(5) - 2]);
+      const [aq, ar] = anchorOf(hexes) ?? [0, 0];
+      return Object.fromEntries(hexes.map(h => [hexKey(minus(h, [aq, ar])), KINDS[int(3)]]));
+    }) as unknown as Hand;
+    const origin: Hex[] = [[0, 0], [0, 0], [0, 0]];
+    const moves: { drawn: BoardMove & { type: "edit" }; from: HandHex; cell: { at: HandHex } }[] = [];
+    const cells: { at: HandHex }[] = [];
+    const fixed = (h: HandHex): HandHex => ({ ...h, hex: plus(h.hex, origin[h.blueprint - 1]) });
+    const shown = (h: HandHex): HandHex => ({ ...h, hex: minus(h.hex, origin[h.blueprint - 1]) });
+    for (let k = 0; k < 3; k++) {
+      const all = hand.flatMap((b, i) => Object.keys(b).map((key): HandHex => ({ blueprint: (i + 1) as BlueprintNumber, hex: parseHex(key) })));
+      if (!all.length) break;
+      const lastTo = moves.length && int(3) === 0 ? shown(moves[moves.length - 1].cell.at) : null; // the same cell again
+      const from = lastTo ?? all[int(all.length)], number = (1 + int(3)) as BlueprintNumber;
+      const empty = !Object.keys(hand[number - 1]).length;
+      const to: HandHex = { blueprint: number, hex: empty ? [0, 0] : [int(7) - 3, int(7) - 3] };
+      if (hand[number - 1][hexKey(to.hex)]) continue; // a cell is there
+      const kind = hand[from.blueprint - 1][hexKey(from.hex)], { hand: next, anchors } = editHand(hand, from, to);
+      assert.ok(next);
+      const fromFixed = fixed(from), toFixed = fixed(to);
+      let cell = cells.find(c => c.at.blueprint === from.blueprint && hexKey(c.at.hex) === hexKey(fromFixed.hex));
+      if (cell) { cell.at = toFixed; again++; } else cells.push((cell = { at: toFixed }));
+      anchors.forEach((a, i) => { origin[i] = plus(origin[i], a); });
+      hand = next as unknown as Hand;
+      moves.push({ drawn: { type: "edit", player: 0, kind, from: shown(fromFixed), to: shown(toFixed) }, from: fromFixed, cell });
+    }
+    if (moves.length < 2) continue;
+    const before = moves.slice(0, -1);
+    const got = turnInHands(before.map(m => m.drawn), moves[moves.length - 1].drawn, [hand, [{}, {}, {}]]);
+    assert.deepEqual(got, before.map(m => ({ ...m.drawn, from: shown(m.from), to: shown(m.cell.at) })), `turn ${n}`);
+  }
+  assert(again > 100, `${again} edits move a cell again`);
 });

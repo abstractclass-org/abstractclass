@@ -11,6 +11,7 @@ import type { Blueprints } from "../review/blueprints.ts";
 import { boardLine } from "../review/boardLine.ts";
 import type Board from "./Board.svelte";
 import type { Hex } from "./hex.ts";
+import { turnInHands } from "./position.ts";
 
 /** The board's size as it is drawn for an image, square. It sets the scale of the parts that the board sizes in
  *  pixels (the hands, their text, the gaps): the canvas then scales the drawing to the image's width. */
@@ -44,7 +45,7 @@ export const imageBoard = (b: ImageBoard<Blueprints>, all: readonly ImageBoard<B
   ComponentProps<typeof Board> => ({
   position: b.position,
   last: b.last?.drawn ?? null,
-  earlier: b.earlier.map(m => m.drawn),
+  earlier: turnInHands(b.earlier.map(m => m.drawn), b.last?.drawn ?? null, b.position.blueprints),
   line: lineOf(b),
   notes: b.notes,
   still: true,

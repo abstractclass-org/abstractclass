@@ -268,14 +268,16 @@
   {/if}
 
   <!-- The quality label of an edit of the turn just played, at the upper right of the cell's new place, as the board
-       puts a placement's (Board.svelte). Two edits of a turn can have one address, `J:0,0`, each in the frames right
-       after it (position.ts, BoardMove). So the key is the label's place in the list: Svelte stops the page at two
-       entries with one key. -->
+       puts a placement's (Board.svelte). Where a turn's second edit moves the cell that its first one moved, both labels
+       are the cell's: the last one in the usual place and the earlier one above it, inside the hand, so that neither
+       covers more of the cell. So the key is the label's place in the list: Svelte stops the page at two entries with
+       one key. -->
   {#each marks.labels as l, i (i)}
     {@const [x, y] = at(l.at)}
     {@const r = Math.max(7, 0.62 * unit)}
+    {@const later = marks.labels.slice(i + 1).filter(o => sameHandHex(o.at, l.at)).length}
     {@const bx = x + 0.8 * unit}
-    {@const by = y - 0.75 * unit}
+    {@const by = Math.max(r + 1, y - 0.75 * unit - later * (2 * r + 1))}
     <g role="img" aria-label={l.note}><title>{l.note}</title>
       <circle cx={bx} cy={by} r={r} style:fill="var(--{l.label}-fill)" class="label-badge" />
       <LabelMark label={l.label} transform="translate({bx - r} {by - r}) scale({(2 * r) / 24})" />

@@ -57,7 +57,9 @@
   interface Props {
     position: SitePosition;
     last?: BoardMove | null; // the move that led to the position
-    earlier?: BoardMove[]; // the moves of the same turn before it: marked as it is, so that the turn's moves show together
+    // The moves of the same turn before it, their edits in the frames of the position's hands (position.ts, turnInHands):
+    // marked as it is, so that the turn's moves show together
+    earlier?: BoardMove[];
     candidates?: BoardCandidate[];
     // The candidate pointed at from outside the board (a row of the review's table), or else the pinned one, whose line
     // the page keeps drawn after a click: the board lights it, as it lights the candidate under its own pointer (the

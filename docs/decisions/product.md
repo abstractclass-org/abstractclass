@@ -16444,3 +16444,24 @@ follows pushes the room down.
 - **The choice:** `overflow-wrap: anywhere` on the three pages. Each stands in a grid, whose column keeps the width of
   the longest word with `break-word`. The question's box has its own width, so its name has `break-word`.
 - **What stays:** the players' cards and "Continue your last review" cut a long name with "…".
+
+### Cyanotype: the marks of a turn's first edit follow its cell (2026-12-26)
+
+abscls-1m2lx and abscls-dxe04. An edit's address is in the frames right after that edit. The turn's second edit can move
+a blueprint's frame, and the hand still drew the first edit at its old address.
+
+- **The crash:** the review stopped with "An error stopped this page." where the two edits of a turn had one address.
+  The hand's list of labels had the address as its key, and Svelte stops at two equal keys. The key is now the label's
+  place in the list. This correction is live since 2026-12-26.
+- **The wrong cell:** the first edit's label, ring, dashed old place and arrow stood at a wrong hex, on the review's
+  board and in a saved image. `turnInHands` (`apps/cyanotype/src/lib/board/position.ts`) now gives the first edit in the
+  frames of the hand shown. It undoes the later edits with the step that the hints of learning from mistakes use.
+- **How often:** the six recorded games of the review's tests, all StampDuty against itself, have 312 turns. 17 turns
+  have two edits, and 8 of them had a wrong mark: the new place in 6, the old place in 4. One turn had both edits at one
+  address. In 7 turns the second edit put a cell before a blueprint's first cell, and in 4 it took the first cell. No
+  turn moved the same cell twice. Games of people were not counted.
+- **The dashed old place** is a hex with no cell. It keeps its place beside the cells round it.
+- **Two labels on one cell:** when the second edit moves the same cell again, both labels are that cell's. The last one
+  is in the usual place, and the first edit's is above it. Side by side, they covered the upper half of the cell. At ten
+  window sizes from 320 to 1920 pixels wide, the upper label had room at nine. On a phone held sideways (844 x 390) it
+  was 3 pixels short, so the hand keeps the label inside its edge.

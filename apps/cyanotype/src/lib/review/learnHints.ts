@@ -3,9 +3,10 @@
 // its hexes in the frames of the hand before it, and each blueprint then goes back to its own frame (position.ts,
 // editHand). So a cell that a turn's second move names can stand at another hex of the hand that the board shows.
 import type { MoveKind } from "@abstractclass/review/game.ts";
-import { hexKey, shift } from "../board/hex.ts";
+import { hexKey } from "../board/hex.ts";
 import { handHexOf } from "../board/input.ts";
-import { editHand, sameHandHex, type BoardHex, type BoardMove, type Hand, type HandHex, type Player } from "../board/position.ts";
+import { cellBefore, editHand, hexBefore, type BoardHex, type BoardMove, type EditStep, type Hand, type HandHex, type Player }
+  from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 import { handKey, moveBefore, type Position } from "./blueprints.ts";
 
@@ -14,7 +15,7 @@ export const kindOf = (move: Move): MoveKind => move.kind === "place" ? { noun: 
   : { noun: `an edit that takes a cell from blueprint ${move.from.blueprint}`, short: `an edit from blueprint ${move.from.blueprint}` };
 
 /** An edit of a hand, with the hand before it. */
-interface Edited { hand: Hand; from: HandHex; to: HandHex; anchors: ReturnType<typeof editHand>["anchors"] }
+interface Edited extends EditStep { hand: Hand }
 /** The edits among a player's moves from `hand`, each with the hand before it, and the hand after them. A move that the
  *  hand cannot make changes nothing. */
 function editsFrom(hand: Hand, moves: readonly Move[]): { edits: Edited[]; after: Hand } {
@@ -28,15 +29,6 @@ function editsFrom(hand: Hand, moves: readonly Move[]): { edits: Edited[]; after
   }
   return { edits, after: hand };
 }
-/** A hex of the frames after an edit, in the frames before it. */
-const beforeEdit = (at: HandHex, e: Edited): HandHex => ({ ...at, hex: shift([at.hex], e.anchors[at.blueprint - 1])[0] });
-/** The cell at a hex of the frames after an edit, where it stood before the edit: the cell that the edit moved is at its
- *  old place. */
-function cellBefore(at: HandHex, e: Edited): HandHex {
-  const before = beforeEdit(at, e);
-  return sameHandHex(before, e.to) ? e.from : before;
-}
-
 /** Where the player begins to play `move`: a placement's anchor hex on the board, or the cell that an edit takes from the
  *  hand, with its name. The hand that `on` shows is the one after the turn's moves `before`, or an earlier one of the
  *  turn, whose frames can differ. Null: the hand of `on` is another one, so the cell has no place in it. */
@@ -64,6 +56,6 @@ export function turnAtStart(moves: readonly Move[], player: Player, hands: reado
     const drawn = moveBefore(move, player, player === 0 ? [after, hands[1]] : [hands[0], after]);
     if (drawn.type !== "edit") return drawn;
     return { ...drawn, from: edits.reduceRight((at, e) => cellBefore(at, e), drawn.from),
-             to: edits.reduceRight((at, e) => beforeEdit(at, e), drawn.to) };
+             to: edits.reduceRight((at, e) => hexBefore(at, e), drawn.to) };
   });
 }
