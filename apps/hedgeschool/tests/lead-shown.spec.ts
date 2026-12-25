@@ -10,7 +10,8 @@
 //
 // The states: Hedge School's review from its review file (tests/fixtures/hedgefund-review.json), then from the store
 // (the page loaded again, with no file and no engine), and its Analysis board with the engine on, on the CPU, at a
-// position with no stored result, so that the header shows the engine's reply. Cyanotype's review from its stored
+// position with no stored result, so that the header shows the engine's reply. One case is not about the lead: the
+// player's card on that board, with the engine off, at a score that it writes as 1. Cyanotype's review from its stored
 // results with the engine off. Mistak's stored review (tests/fixtures/mistak-review.json) with the engine off, its
 // threat as a review snapshot that stores it (mistak-threat.spec.ts), and its Analysis board with the stored results
 // (board-stored-result.spec.ts). Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview with the engine's
@@ -89,6 +90,16 @@ test("Hedge School's Analysis board shows the lead of the engine's reply, with t
   const line = parseRecord(JSON.parse(readFileSync(FIXTURE, "utf8")).record).moves.slice(0, 4);
   await page.goto(new URL(boardLink("", boardOfLine(line), line.length), baseURL).href);
   await showsLead(page, false);
+});
+
+test("Hedge School's player card says \"1 point\" for the half point that it writes as 1", async ({ page, baseURL }) => {
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
+  const line = ["D10-E11", "Q10-Q11", "Q11-Q12", "E11-D11", "D11-D10"]; // Blue encloses a triangle of 0.5 points
+  await page.goto(new URL(boardLink("", boardOfLine(line), line.length), baseURL).href);
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
+  await expect(cards.first()).toContainText(/\D1\s*point\b/, { timeout: 120_000 });
+  await expect(cards.last()).toContainText(/\D0\s*points\b/);
 });
 
 test("Cyanotype's review shows the lead with the engine off: the header, the Lead column and the Report", async ({ page }) => {

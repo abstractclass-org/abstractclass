@@ -3,9 +3,10 @@
   import { cardWord, fmtScore, type CardKomi, type CardText } from "./game.ts";
 
   /** A number of the player's beside the points (the game's second number: Enclosure's area), with its word after
-   *  it and its title. `accent`: it is not the position's, but a line's (the engine's line), in the accent colour.
-   *  `text`: the card's text in place of the number and its word, where they do not say it (Tak's reserve). */
-  export interface CardNumber { value: number; word: string; title: string; accent?: boolean; text?: CardText }
+   *  it (`one`: the word where the card writes 1, "star") and its title. `accent`: it is not the position's, but a
+   *  line's (the engine's line), in the accent colour. `text`: the card's text in place of the number and its word,
+   *  where they do not say it (Tak's reserve). */
+  export interface CardNumber { value: number; word: string; one?: string; title: string; accent?: boolean; text?: CardText }
 
   // The row above the board (design 06), in the review, in its skeleton and in Practice: the classes that set its
   // height, the same in each, so that a skeleton's board has the page's size. Each card has two lines, its name over its
@@ -51,7 +52,7 @@
     tag?: string | null; // a word after the name: the side ("Blue") where the names are not the sides
     points: number; // the points so far
     word?: string; // the points' word: the game's name of its score ("flats"), "points" by default
-    one?: string; // the word at 1 point ("flat"), where it is not `word`
+    one?: string; // the word where the card writes 1 ("flat"): "point" for "points", else `word`, by default
     second?: CardNumber | null; // the game's second number (Enclosure's area), or none
     toMove?: boolean; // the player to move: marked as the board marks the last move
     komi?: CardKomi | null; // the game's komi, where the points leave it out (game.ts, ScoreName.komi), or none
@@ -76,7 +77,7 @@
           class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}>{fmtScore(part)}</strong>{:else}{part}{/if}{/each}</span>
       {:else}
         <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
-                      title={second.title}>{fmtScore(second.value)}</strong> {second.word}</span>
+                      title={second.title}>{fmtScore(second.value)}</strong> {cardWord(second.value, second.word, second.one)}</span>
       {/if}
     {/if}
   </span>

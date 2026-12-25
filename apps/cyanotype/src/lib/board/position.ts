@@ -93,4 +93,4 @@ export function starsOf(cells: SitePosition["cells"]): [number, number] {
 }
 /** The stars in the players' cards, beside the points (design 33, item 2): a capture of each of the opponent's stars
  *  scores the player's stars on the board. */
-export const STARS = { word: "stars", title: "The stars on the board. Each opponent's star that this player captures scores this many points." } as const;
+export const STARS = { word: "stars", one: "star", title: "The stars on the board. Each opponent's star that this player captures scores this many points." } as const;

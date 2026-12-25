@@ -241,6 +241,7 @@ export interface SecondNumber<G extends GameTypes> {
   /** Each player's number in a position, or after a line's move once the rules have played it (`step`). */
   of(position: G["position"], step?: G["step"]): readonly [number, number] | undefined;
   word: string; // after the number in a card: "area"
+  one?: string; // the word where the card writes 1 ("star"), where it is not `word` (cardWord)
   title: string; // the card's number's title
   after: string; // its title while a line shows, before "the threat" or "the engine's line": "The area after"
   name: string; // in the chart's note: "Area"
@@ -274,7 +275,7 @@ export type CardText = readonly (number | string)[];
  *  is also the unit of the lead and the margin in the view's texts ("lead White +2.5 flats", the table's "Lead
  *  (flats)"), and its line on the Advantage chart (the name in the legend, in the chart's tip, the setting and the
  *  setting's help). `card`: each player's number in a card, where it is not the score with the komi: Tak's flats on
- *  top, as the board has them. `one`: the word in a card at exactly 1 ("1 flat"), where it is not `word`. */
+ *  top, as the board has them. `one`: the word where the card writes 1 ("1 flat"), where it is not `word`. */
 export interface ScoreName<G extends GameTypes> {
   word: string;
   one?: string;
@@ -285,8 +286,11 @@ export interface ScoreName<G extends GameTypes> {
   komi?(komi: number): CardKomi | null;
 }
 
-/** The word after a card's number: the score's (ScoreName), with its singular at 1 where the game gives one. */
-export const cardWord = (n: number, word = "points", one = word) => (n === 1 ? one : word);
+/** The word after a card's number, the points' or the second number's: its singular (`one`) where the card writes the
+ *  number as "1" (fmtScore: Enclosure's 0.5 too), else `word`. A game's word with no singular (Enclosure's "area")
+ *  stays as it is. */
+export const cardWord = (n: number, word = "points", one = word === "points" ? "point" : word) =>
+  (fmtScore(n) === "1" ? one : word);
 
 /** The komi on a card, after the card's number ("2 flats +1½"): its short text ("+1½") and its title, which says what
  *  it is. */

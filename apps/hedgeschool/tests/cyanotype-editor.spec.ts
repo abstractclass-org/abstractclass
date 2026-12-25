@@ -15,7 +15,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
-import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
+import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
 import { EDITOR_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -316,6 +316,17 @@ test("a link with a set-up start opens from it", async ({ page }) => {
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [MOVE], nodes: [[MOVE, -1]], start: MIDDLE }, 1));
   await expectBoard(page, { start: MIDDLE, main: [MOVE] });
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a set-up start with one star and one point: the player's card says \"1 point\" and \"1 star\"", async ({ page }) => {
+  // The standard start, where Blue has 1 of its 6 stars and a score of 1, in turn 7
+  const [blue, red, blueHand, redHand] = STANDARD_START.split(" ");
+  const cells = blue.split(";"), one = cells.find(c => c.endsWith("s"));
+  const start = [cells.filter(c => !c.endsWith("s") || c === one).join(";"), red, blueHand, redHand, "b2", "1/0", 11].join(" ");
+  await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [], nodes: [], start }, 0));
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
+  await expect(cards.first()).toContainText(/\D1\s*point\s*·\s*1\s*star\s*$/, { timeout: 120_000 });
+  await expect(cards.last()).toContainText(/\D0\s*points\s*·\s*6\s*stars\s*$/);
 });
 
 test("a link whose start the engine's rules refuse leaves the board kept here, with a notice", async ({ page }) => {

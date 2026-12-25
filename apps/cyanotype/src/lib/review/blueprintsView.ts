@@ -105,6 +105,7 @@ export const blueprintsView: ViewGame<Blueprints> = {
   second: {
     of: (p, step) => (step ? step.stars : p.stars),
     word: STARS.word,
+    one: STARS.one,
     title: STARS.title,
     after: "The stars after",
     name: "Stars",

@@ -4,7 +4,7 @@
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advantageLines, cardWord, endingWords, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin,
+import { advantageLines, cardWord, endingWords, fmtScore, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin,
          winParts, winPartsNote, winPartsText, type NotePart, type ViewTypes } from "./game.ts";
 
 /** A move as a note names it: an object, as each game's played move is. */
@@ -88,9 +88,14 @@ test("the players' names: the game's where it gives them (Tak's White and Black)
   assert.equal(endingWords(data("", true), true, "move", halves), "Blue won by 5.0");
 });
 
-test("the word after a card's number: Tak's singular at exactly 1, and a game without one keeps its word", () => {
-  assert.deepEqual([0, 1, 2, 21].map(n => cardWord(n, "flats", "flat")), ["flats", "flat", "flats", "flats"]);
-  assert.deepEqual([0, 1, 2].map(n => cardWord(n)), ["points", "points", "points"]); // Hedge School and Cyanotype
+test("the word after a card's number: the singular where the card writes 1, and a word without one stays", () => {
+  const card = (n: number, ...words: [string?, string?]) => `${fmtScore(n)} ${cardWord(n, ...words)}`;
+  // Hedge School and Cyanotype, which name no word: Enclosure's scores have halves
+  assert.deepEqual([0, 0.5, 1, 1.4, 1.5, 2, 1001].map(n => card(n)),
+                   ["0 points", "1 point", "1 point", "1 point", "2 points", "2 points", "1,001 points"]);
+  assert.deepEqual([0, 1, 2].map(n => card(n, "stars", "star")), ["0 stars", "1 star", "2 stars"]); // Cyanotype's second
+  assert.deepEqual([0, 1, 2, 21].map(n => card(n, "flats", "flat")), ["0 flats", "1 flat", "2 flats", "21 flats"]);
+  assert.deepEqual([0, 0.5, 1, 2].map(n => card(n, "area")), ["0 area", "1 area", "1 area", "2 area"]);
 });
 
 test("the chart's lines: Hedge School's and Cyanotype's as on dev; Tak's names its score and has no second line", () => {
