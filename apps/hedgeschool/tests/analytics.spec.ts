@@ -9,10 +9,8 @@ import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CONSENT_KEY as MISTAK_CONSENT_KEY } from "../../mistak/src/lib/site.ts";
-import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
-import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
-import { LITE, keepSettings, noReview, testRecord } from "./cyanotype-review.ts";
+import { LITE, keepSettings, noReview, sharedReview, testRecord } from "./cyanotype-review.ts";
 import { BAD_TRY, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import { openReviewFile } from "./review-file.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
@@ -226,8 +224,7 @@ test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, an
   const skip = await noReview(page);
   test.skip(!!skip, skip);
   const at = (path: string) => new URL(path, CYANOTYPE).href;
-  const record = testRecord(), { tags, moves } = parseRecord(record);
-  const packed = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags, moves, branches: [] });
+  const record = testRecord();
   // The page views of the pages as they load, in their order. PostHog names the `navigation_type` of a change of the
   // address within a page: the import page names the review's address so, just before it loads the review.
   const pageViews = () => sent.filter(e => e.event === "$pageview" && !e.properties.navigation_type);
@@ -246,7 +243,7 @@ test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, an
   await nextView("/import");
   await nextView("/review");
   // A shared review, over that one: its page asks before it keeps the game, then loads its review by the game's id.
-  await page.goto(at(`/review#packed=${packed}`));
+  await page.goto(at(sharedReview()));
   await nextView("/review");
   await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
   await page.waitForURL(/\/review#game=/, { timeout: 120_000 });

@@ -123,6 +123,23 @@ test("results of shape 5 open the review with no search, and the board's ownersh
   assert.deepEqual([again.mapAt(["a"]), again.mapAt(["a", "x"])], [[50, -25], [-100, 100]]);
 });
 
+test("the store's result at a line's end is read where the game goes on there, and not where it is over", async () => {
+  for (const over of [false, true]) {
+    const { pool } = fakePool();
+    Object.assign(pool, { rules: { describeGame: async (q: PositionQuery) =>
+      ({ reply: { positions: Array.from({ length: q.moves.length + 1 }, (_, k) => wordFields(k, over && k === MOVES.length)) } }) } });
+    const model = pool.model!.sha256;
+    for (let i = 0; i <= MOVES.length; i++)
+      await cachePut(analysisKey(pool.search!, model, MOVES.slice(0, i), LABEL_VISITS), toAnalysis(words, reply(LABEL_VISITS)));
+    const game = new GameAnalysis(words, pool, MOVES, `end ${over}`);
+    await game.start();
+    await game.fromStore(pool.search!, model);
+    // Each position before a move has its result, and the end only where its position's `over` is false
+    assert.deepEqual(Array.from({ length: MOVES.length + 1 }, (_, i) => game.analysis[i]?.visits),
+      [...MOVES.map(() => LABEL_VISITS), over ? undefined : LABEL_VISITS], `over: ${over}`);
+  }
+});
+
 test("the map stage: once the review's stages are done, the maps of the game's positions, from the one on screen", async () => {
   const { pool, searches } = fakePool(1);
   const deep = 16384, model = pool.model!.sha256;

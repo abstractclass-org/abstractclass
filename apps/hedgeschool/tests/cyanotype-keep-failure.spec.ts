@@ -20,21 +20,16 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
-import { CYANOTYPE, LITE, noReview, openReviewTab, pasteRecord, testRecord, toolLink } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, openReviewTab, pasteRecord, sharedReview, testRecord, toolLink }
+  from "./cyanotype-review.ts";
 import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectMissingGame, expectReported,
          expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, missingText, uncopyableWrites }
   from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
-import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
-import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 
-const record = parseRecord(testRecord());
 /** The review page's next step for a game that this browser lacks. */
 const NEXT = "You can paste a game record in the Review tab.";
-// The link holds no engine results. A network and an engine that the site lacks: the review uses the browser's.
-const packed = encodeShare({ module: "00000000", model: "00000000", visits: 512, tags: record.tags, moves: record.moves,
-                             branches: [] });
 
 test.beforeEach(async ({ page, context }) => {
   const skip = await noReview(page);
@@ -54,7 +49,7 @@ async function openImport(page: Page) {
 
 /** A shared review's page, once it offers the review. */
 async function openShared(page: Page) {
-  await page.goto(new URL(`/review#packed=${packed}`, CYANOTYPE).href);
+  await page.goto(new URL(sharedReview(), CYANOTYPE).href);
   await expect(page.getByRole("heading", { name: "A shared review" })).toBeVisible({ timeout: 60_000 });
 }
 

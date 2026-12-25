@@ -27,6 +27,7 @@ import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/gam
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
 import { countEngineWork, expectNoSearch } from "./engine-work.ts";
+import { LOCK, asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
 // Hedge School's keys in local storage: the engine's settings, the display settings, and the consent notice's answer
 import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } from "../src/lib/keys.ts";
@@ -34,10 +35,7 @@ import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } 
 /** The layout test's reviewed game, with its review's network and results (HedgeFund 0.1 Lite's). */
 const FIXTURE = JSON.parse(readFileSync(new URL("fixtures/hedgefund-review.json", import.meta.url), "utf8")) as
   { record: string; review: { network: string; networkName: string; model: string }; analyses: [string, unknown][] };
-/** Hedge School's networks, from its engine lock. */
-const LOCK = JSON.parse(readFileSync(new URL("../engine.lock.json", import.meta.url), "utf8")) as
-  { artifacts: { id: string; kind: string; sha256: string; displayName?: string }[] };
-const network = (name: string) => LOCK.artifacts.find(a => a.kind === "model" && a.displayName === name)!;
+/** Hedge School's networks that the settings offer. */
 const FULL = network("HedgeFund 0.2"), LITE_02 = network("HedgeFund 0.2 Lite");
 /** HedgeFund 0.2 Lite's choice in the Network setting: its name, then its download, with no-break spaces. */
 const LITE_02_RADIO = /^HedgeFund\s0\.2\sLite\s\(/;
@@ -54,11 +52,6 @@ function analysisFile(format: string, board: KeptBoard, analyses: [string, unkno
   const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x", ...(engine ? { engine } : {}), board, analyses };
   return { name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
 }
-/** The results `analyses` as another network's, whose file's SHA-256 is `model`: the keys name it in their place. */
-const asModel = (analyses: [string, unknown][], model: string) => analyses.map(([key, value]): [string, unknown] => {
-  const k = readAnalysisKey(key);
-  return [key.replace(`|${k.model}|`, `|${model}|`), value];
-});
 
 /** Hedge School's file of the reviewed game's line with its results, which names their network, as the board writes
  *  it (files.ts, fileEngine). */

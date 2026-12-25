@@ -14,6 +14,7 @@ import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/c
 import { analysisKey, readAnalysisKey, readable } from "../../../packages/analysis/src/cache.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
+import { encodeShare } from "../../cyanotype/src/lib/game/share.ts";
 import { DISPLAY_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord } from "./cyanotype-fixture.ts";
 import { countEngineWork, engineWork, expectNoSearch } from "./engine-work.ts";
@@ -63,6 +64,13 @@ export const SPREAD_BOARD = "/analysis#record=" + encodeURIComponent("1. 1@-13,-
   "4. 1:0,1>2:2,-1 2@-1,-4 5. 1@-22,-1 1@-25,-1 6. 2@-5,-4 2@-7,0 7. 1@-28,-1 1@-31,-1 8. 2@-3,0 2@-8,-5 9. 1@-34,-1 " +
   "1@-37,-1 10. 2@-12,-5 2@-12,2 11. 1@-40,-1 1@-43,-1 12. 2@-15,1 2@-19,2 13. 1@-46,-1 1@-49,-1 14. 1@-13,-2 2@-23,2 " +
   "15. 1@-52,-1 1@-55,-1 16. 2@-27,2 2@-30,1 17. 1@-58,-1 1@-61,-1 18. 1:-2,2>2:0,2 2@-35,2 19. 1@-64,-1 *") + "&at=36";
+
+/** The address of a shared review of the test game (`#packed=`), as Share gives it. It holds no engine results, and it
+ *  names a network and an engine that the site lacks, so the review uses the browser's. */
+export function sharedReview(): string {
+  const { tags, moves } = parseRecord(testRecord());
+  return `/review#packed=${encodeShare({ module: "00000000", model: "00000000", visits: 512, tags, moves, branches: [] })}`;
+}
 
 /** Why the tests cannot run here, or "" when they can: no preview, or a preview with no engine files. In CI, a preview
  *  with no engine files is an error, not a reason to skip: the Tests workflow builds Cyanotype with them. */

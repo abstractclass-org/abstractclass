@@ -16,12 +16,12 @@
 //
 // Cyanotype's results are its stored review's (STORED, which holds SPREAD_BOARD's position). Hedge School's are
 // tests/fixtures/hedgefund-review.json's, of HedgeFund 0.1 Lite. The engine's settings no longer offer that network,
-// so the test keys the results to HedgeFund 0.2 Lite, the settings' default. analysis-file-network.spec.ts keys
-// results to another network so too (asModel). The values do not change. Mistak's are its stored review's
-// (tests/fixtures/mistak-review.json). Its board opens at the end of the review's test game, a position where the game
-// goes on. The store holds that position's result at two depths: the case takes the one at the review's visits, which
-// the engine's settings name. The engine runs on the CPU. Cyanotype's cases run when CYANOTYPE_BASE_URL gives its
-// preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its preview.
+// so the test keys the results to HedgeFund 0.2 Lite, the settings' default (networks.ts, asModel). The values do not
+// change. Mistak's are its stored review's (tests/fixtures/mistak-review.json). Its board opens at the end of the
+// review's test game, a position where the game goes on. The store holds that position's result at two depths: the case
+// takes the one at the review's visits, which the engine's settings name. The engine runs on the CPU. Cyanotype's cases
+// run when CYANOTYPE_BASE_URL gives its preview with the engine's files, and Mistak's when MISTAK_BASE_URL gives its
+// preview.
 //
 // An analysis file loaded in the Review tab opens the board with no new load of the page. The board must then show the
 // file's results at the positions that the tab has looked at before (cache.ts, cachePutFile). The case runs on Hedge
@@ -46,6 +46,7 @@ import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noRevie
 import { keepBefore } from "./keep-before.ts";
 import { MISTAK, NO_MISTAK, atMistak, checkStored, engineAtReview, keepEngineAt, readMistakReview }
   from "./mistak-review.ts";
+import { asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
 
 /** A stored result as the store holds it: its visits and its candidates, the best first. */
@@ -57,14 +58,11 @@ type Seen = { lateReads: number; saidNotAnalyzed: boolean };
 const SLOW_READS = { late: 2000, store: STORES.analysis };
 
 const FIXTURE = JSON.parse(readFileSync(new URL("fixtures/hedgefund-review.json", import.meta.url), "utf8")) as
-  { record: string; review: { model: string }; analyses: [string, unknown][] };
-const LOCK = JSON.parse(readFileSync(new URL("../engine.lock.json", import.meta.url), "utf8")) as
-  { artifacts: { id: string; kind: string; displayName?: string; sha256: string }[] };
+  { record: string; analyses: [string, unknown][] };
 /** HedgeFund 0.2 Lite, the network that the engine's settings offer first. */
-const LITE_02 = LOCK.artifacts.find(a => a.kind === "model" && a.displayName === "HedgeFund 0.2 Lite")!;
+const LITE_02 = network("HedgeFund 0.2 Lite");
 /** Hedge School's stored results, keyed to HedgeFund 0.2 Lite. */
-const HS_RESULTS = FIXTURE.analyses.map(([key, value]): [string, unknown] =>
-  [key.replace(`|${FIXTURE.review.model}|`, `|${LITE_02.sha256}|`), value]);
+const HS_RESULTS = asModel(FIXTURE.analyses, LITE_02.sha256);
 /** Hedge School's board: the stored game's first 30 moves, a line whose game goes on. */
 const HS_LINE = parseRecord(FIXTURE.record).moves.slice(0, 30);
 /** Cyanotype's board (SPREAD_BOARD): its address, and its line. */
