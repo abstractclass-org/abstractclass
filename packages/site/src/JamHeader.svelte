@@ -3,7 +3,8 @@
   // name, the links, "Support Us" and the theme menu. The game's pages are on the left and the pages about the site on
   // the right, from 900 pixels, as Hedge School's (design 22). Below 900 they are in the site's menu, Tools only from
   // 640 pixels (`wide`), since the tools are for a computer's browser: the footer leads to it below 640. The others are
-  // in the footer. Hedge School's header has other links and widths, and is its own.
+  // in the footer. Its two widths are the breakpoints of jamHeader.css, which each site's app.css imports: without
+  // them, the classes below do nothing. Hedge School's header has other links and widths, and is its own.
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import SiteMenu from "./SiteMenu.svelte";

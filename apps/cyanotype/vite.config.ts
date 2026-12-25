@@ -19,9 +19,6 @@ const commit = buildCommit(), origin = buildOrigin('https://cyanotype.abstractcl
 // VITE_PARTNER_TEST=1 sets it. Vite reads the VITE_ variables after it loads this file.
 if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TEST ??= '1';
 
-// The userscript's versions, for Tampermonkey and for the import page.
-const userscript = userscriptVersion(), code = userscriptCode('src/lib/game', ['tools.ts', 'strategyjamPage.ts', 'strategyjam.ts']);
-
 // The engine files that the stored results name (src/lib/game/earlierResults.ts), as Hedge School's: the CPU module and
 // the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored
 // game needs.
@@ -30,7 +27,8 @@ const files = engineFiles(JSON.parse(readFileSync('engine.lock.json', 'utf8')));
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
-		__USERSCRIPT_VERSION__: JSON.stringify(userscript), __USERSCRIPT_CODE__: JSON.stringify(code),
+		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion()),
+		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode('src/lib/game', ['tools.ts', 'strategyjamPage.ts', 'strategyjam.ts'])),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// The engine package's two settings, as in Hedge School's vite.config.ts (design 29, "Consequences", and design 33,

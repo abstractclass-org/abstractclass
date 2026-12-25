@@ -13,9 +13,6 @@ import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
 // The commit, for the footer, and the site's address, for its tools (src/lib/import/tools.ts).
 const commit = buildCommit(), origin = buildOrigin('https://mistak.abstractclass.org');
 
-// The userscript's versions, for Tampermonkey and for the import page.
-const userscript = userscriptVersion(), code = userscriptCode('src/lib/import', ['tools.ts', 'playtakPage.ts']);
-
 // The engine files that the stored results name (src/lib/review/earlierResults.ts), as Cyanotype's: the CPU module and
 // the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored
 // game needs.
@@ -24,7 +21,8 @@ const files = engineFiles(JSON.parse(readFileSync('engine.lock.json', 'utf8')));
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
-		__USERSCRIPT_VERSION__: JSON.stringify(userscript), __USERSCRIPT_CODE__: JSON.stringify(code),
+		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion()),
+		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode('src/lib/import', ['tools.ts', 'playtakPage.ts'])),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// ONNX Runtime Web (the GPU worker, which the shared engine session can start) in its form that takes its

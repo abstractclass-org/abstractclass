@@ -353,7 +353,7 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 | Feature | Design | Carries over | Why, and the work |
 |---|---|---|---|
 | The product's shape: the store in this browser, the explanations, the devices, the look | 04 | As it is | The shared packages, with Tak's texts. |
-| The header, the footer, the menu, the theme | 29 | As it is | `packages/site`, with the site's name and links. The header's breakpoints need the layout test with Tak's links. |
+| The header, the footer, the menu, the theme | 29 | As it is | `packages/site`, with the site's name and logo, and the links of Cyanotype's header (`JamHeader.svelte`). The header's breakpoints need the layout test with Tak's links. |
 | The early access and its build switch | 11 | As it is | `edition.ts` and `SiteName.svelte`, with the site's own repository variable. |
 | Search engines and link previews | 23 | With a change | A preview image of Tak's board. |
 | The logo and the colour | 12 | With a change | A logo of the site's own: a stack of flat stones under a capstone, each stone moved sideways and the lowest one drifting off into a mist, in cream on a dark pine tile (`#24443d`, `#efe8d8`). The flat stones of a drawing have one size. No art of Tak's, which belongs to its rights holder ("The rights"). The About page does not show or explain the logo, as Cyanotype's does not (design 33, "The logo", item 3). |

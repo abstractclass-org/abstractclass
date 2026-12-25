@@ -865,7 +865,7 @@ address bar opens it:
 ### Six copies on the three sites move into packages (2026-12-26)
 
 Each site's own copy of the same lines moved into a package ([design 29](../design/29-shared-packages.md), item 11), in
-one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 53 lines fewer.
+one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer.
 
 - **To the site package:** the footer's links (`SiteFooter.svelte`), the header of Cyanotype and Mistak
   (`JamHeader.svelte`), the build's commit and address (`buildSite.ts`), and the card's text (`text` in `brand.ts`). The

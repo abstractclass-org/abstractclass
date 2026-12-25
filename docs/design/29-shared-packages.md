@@ -50,7 +50,7 @@ edit in the same commit), so their changes still apply.
    the turns of one move, then two (`turnFromCount`), out of `review/enclosure.ts` into the analysis package
    (`turns.ts`). A fifth, `@abstractclass/site` (`packages/site`), holds the sites' frame: the colour tokens and base
    styles, the header's bar and the page's area, the theme, the page's metadata, the pages' text style, the notices
-   page (the site's and the engine's terms, the libraries and the icon) and the footer (each site gives its links and
+   page (the site's and the engine's terms, the libraries and the icon) and the footer (each site gives its name and
    its credit). Design 33 moved it out of Hedge School (its
    item 4). It also holds the checks of a deployed site that both sites share, a script for Node that no page
    imports. A sixth, `@abstractclass/review` (`packages/review`), holds the review's
@@ -388,10 +388,8 @@ edit in the same commit), so their changes still apply.
     (`SiteHead.svelte`). It also holds Chromium's switches off the GPU for the browser tests and scripts
     (`chromium.ts`), the theme tokens (`themeTokens.ts`, which each site's link preview picture reads) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
-    import). It holds the footer's links (`SiteFooter.svelte`), the header of Cyanotype and Mistak
-    (`JamHeader.svelte`), a line of text on their link preview pictures (`text` in `brand.ts`), and the commit and the
-    address that each site's `vite.config.ts` gives its build (`buildSite.ts`). The import's package holds the
-    userscript's two versions for the same file (`userscriptVersions.ts`).
+    import). It holds the footer's links (`SiteFooter.svelte`) and the text of Cyanotype's and Mistak's link preview
+    pictures (`text` in `brand.ts`).
     The build hashes the text of a site's `tools.ts` and page readers, and of the import package's `userscript.ts` and
     `pageCode.ts`, into the userscript's code version (`__USERSCRIPT_CODE__`). So an edit of one of these files, a
     comment too, tells each player with an installed userscript that it is out of date.

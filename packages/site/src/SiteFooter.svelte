@@ -10,7 +10,6 @@
   // copyright, as each site's own footer had it. So the space is not in the {#if} block. A snippet starts a second
   // text node, and Chromium then places the line's glyphs a fraction of a pixel apart.
 
-  // The pages about the site that the header does not hold, on every site.
   const LINKS = [{ href: "/how-reviews-work", label: "How reviews work" }, { href: "/tools", label: "Tools", phoneOnly: true },
                  { href: "/developers", label: "For developers" }, { href: "/privacy", label: "Privacy" },
                  { href: "/notices", label: "Notices" }];

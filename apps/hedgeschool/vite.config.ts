@@ -23,9 +23,6 @@ if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TES
 // they leave Openings out: the live site and the deploy's previews. VITE_TEST_BOOK=0 leaves it out of a local build too.
 if (!process.env.CF_PAGES_BRANCH) process.env.VITE_TEST_BOOK ??= '1';
 
-// The userscript's versions, for Tampermonkey and for the import page.
-const userscript = userscriptVersion(), code = userscriptCode('src/lib/game', ['tools.ts', 'meafPage.ts', 'meaf.ts', 'strategyjamPage.ts', 'strategyjam.ts']);
-
 // The engine files that the stored results name (src/lib/game/earlierResults.ts): the CPU module and the networks, by
 // SHA-256. The site's first start after a release that changes one removes the results that no stored game needs.
 const files = engineFiles(JSON.parse(readFileSync('engine.lock.json', 'utf8')));
@@ -49,7 +46,8 @@ function testBook(): Plugin {
 export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
-		__USERSCRIPT_VERSION__: JSON.stringify(userscript), __USERSCRIPT_CODE__: JSON.stringify(code),
+		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion()),
+		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode('src/lib/game', ['tools.ts', 'meafPage.ts', 'meaf.ts', 'strategyjamPage.ts', 'strategyjam.ts'])),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// ONNX Runtime Web (the GPU worker, @abstractclass/engine/gpuWorker.ts) in its form that takes its WebAssembly from
