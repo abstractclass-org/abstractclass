@@ -4,8 +4,8 @@
 // engine's files. And each scene's labels are the Review tab's labels by move for the same game, reviewed there from the
 // same stored review with the engine off. The label's badge of each scene's labelled move is no smaller than on Hedge
 // School's home board. The zoom onto the move is a cut with reduced motion, and moves nothing else on the page. These
-// cases step the page's clock, so they wait for no real time. Without the engine's files the tests skip, with a
-// message. Run:
+// cases step the page's clock: in real time they wait only for the scenes to load. Without the engine's files the
+// tests skip, with a message. Run:
 // npm run test:layout -- tests/cyanotype-home.spec.ts, with CYANOTYPE_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -73,7 +73,9 @@ const showsFor = ({ hold }: Frame) => (hold === "before" ? 2600 : hold === "mome
 const LOOK = 1000, LOOK_STEP = 50;
 /** How long before a labelled move the cases look at the frame before it, in ms. */
 const LEAD = 200;
-/** The label's badge in px: Hedge School's home board's, at a desktop's width and a phone's. */
+/** The least diameter of the label's badge in px, at a desktop's width and a phone's: that of Hedge School's home
+ *  board, where its mark is easy to read. Without the zoom onto the move, the badges on the field have 3.9 to 6.4 px.
+ *  Their size comes from the board's width alone, which no text sets: it is the same in Linux's font as in Windows'. */
 const SIZES = [{ width: 1280, height: 900, badge: 13.3 }, { width: 390, height: 844, badge: 11 }];
 
 /** The badges on the home board, on the field and in the hands: each one's label, and its diameter in px. */
@@ -123,9 +125,9 @@ async function eachMoment(page: Page,
   }
 }
 
-for (const { badge, ...size } of SIZES) {
-  test(`each labelled move's badge is as big as Hedge School's at ${size.width} pixels`, async ({ page }) => {
-    await page.setViewportSize(size);
+for (const { badge, ...viewport } of SIZES) {
+  test(`each labelled move's badge is as big as Hedge School's at ${viewport.width} pixels`, async ({ page }) => {
+    await page.setViewportSize(viewport);
     await openStepped(page);
     await eachMoment(page, { end: async name => {
       for (const { label, size } of await badgesOf(page))
@@ -133,8 +135,8 @@ for (const { badge, ...size } of SIZES) {
     } });
   });
 
-  test(`the board's zoom moves nothing else on the page at ${size.width} pixels`, async ({ page }) => {
-    await page.setViewportSize(size);
+  test(`the board's zoom moves nothing else on the page at ${viewport.width} pixels`, async ({ page }) => {
+    await page.setViewportSize(viewport);
     await openStepped(page);
     // The place and the size of each element outside the board, the page's heading and its footer among them
     const places = () => page.getByRole("img", { name: "Blueprints board" }).evaluate(field => {
@@ -161,11 +163,11 @@ for (const { badge, ...size } of SIZES) {
 }
 
 test("with reduced motion the board cuts to the first labelled move", async ({ page }) => {
-  const [{ badge, ...size }] = SIZES, { frames } = REPLAY.scenes[0], moment = frames.find(f => f.hold === "moment")!;
+  const [{ badge, ...viewport }] = SIZES, { frames } = REPLAY.scenes[0], moment = frames.find(f => f.hold === "moment")!;
   expect(labelsIn(frames[0].m), "the first frame differs from the labelled move's by its labels")
     .not.toEqual(labelsIn(moment.m));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize(size);
+  await page.setViewportSize(viewport);
   await openStepped(page);
   await expect.poll(async () => labelsIn(await badgesOf(page)), { message: "the labelled move shows", timeout: 60_000 })
     .toEqual(labelsIn(moment.m));

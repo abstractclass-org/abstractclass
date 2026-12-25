@@ -29,6 +29,9 @@ const store = memoryDb(queueMicrotask); // its transactions complete in microtas
 const { BATCH_MS, GameAnalysis } = await import("./analysis.svelte.ts");
 
 const MOVES = ["a", "b", "c"]; // a game of the test game (testing/game.ts)
+/** The rules for MOVES' line. With `over`, the game is over after its last move. */
+const rulesOfLine = (over: boolean) => ({ describeGame: async (q: PositionQuery) =>
+  ({ reply: { positions: Array.from({ length: q.moves.length + 1 }, (_, k) => wordFields(k, over && k === MOVES.length)) } }) });
 
 /** A game whose sweep has started on `engines` engines: a search of each position, which waits for the test. */
 async function sweeping(engines?: number) {
@@ -126,8 +129,7 @@ test("results of shape 5 open the review with no search, and the board's ownersh
 test("the store's result at a line's end is read where the game goes on there, and not where it is over", async () => {
   for (const over of [false, true]) {
     const { pool } = fakePool();
-    Object.assign(pool, { rules: { describeGame: async (q: PositionQuery) =>
-      ({ reply: { positions: Array.from({ length: q.moves.length + 1 }, (_, k) => wordFields(k, over && k === MOVES.length)) } }) } });
+    Object.assign(pool, { rules: rulesOfLine(over) });
     const model = pool.model!.sha256;
     for (let i = 0; i <= MOVES.length; i++)
       await cachePut(analysisKey(pool.search!, model, MOVES.slice(0, i), LABEL_VISITS), toAnalysis(words, reply(LABEL_VISITS)));
@@ -454,10 +456,8 @@ test("every state of a map ends: the engine off and on again while the map stage
 });
 
 test("every state of a map ends: the game's last position, where it ends, has no map", async () => {
-  const rules = { describeGame: async (q: { moves: string[] }) =>
-    ({ reply: { positions: Array.from({ length: q.moves.length + 1 }, (_, k) => wordFields(k, k === MOVES.length)) } }) };
   const { pool, searches } = fakePool(2);
-  Object.assign(pool, { rules });
+  Object.assign(pool, { rules: rulesOfLine(true) });
   const game = new GameAnalysis(words, pool, MOVES, "g17");
   await game.start();
   void game.sweep();

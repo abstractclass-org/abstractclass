@@ -79,31 +79,36 @@ async function saveImage(page: Page, move: number, item: string) {
   return file;
 }
 
-/** Checks that the page and its images mark each move so far of the turn that the move `at` belongs to, `marks` of its
- *  two moves: the page at the move (`pageMarks`), then the boards of its images, whose marks `count` counts. */
-async function expectTurnMarked(page: Page, at: number, marks: number, pageMarks: Locator,
-                                count: (board: string) => number) {
-  const turn = `move ${marks} of 2`;
+/** A mark that each move of a turn has: its name, its elements on the page, and its count in an image's board. */
+type Mark = { name: string; onPage: Locator; countIn: (board: string) => number };
+
+/** Checks that the page and its images mark each move so far of the turn that the move `at` belongs to, `made` of its
+ *  two moves: the page at the move, then the boards of its images, with each of `marks` once for each move. */
+async function expectTurnMarked(page: Page, at: number, made: number, marks: Mark[]) {
+  const turn = `move ${made} of 2`;
   // The page at the move, then the static image of it: the position after the move, with no line
   await goTo(page, at);
-  await expect(pageMarks, `the page after ${turn}`).toHaveCount(marks);
+  for (const { name, onPage } of marks) await expect(onPage, `the page after ${turn}: ${name}`).toHaveCount(made);
   await saveImage(page, at, "Save static");
-  expect.soft((await imageBoards(page)).map(count), `the static image after ${turn}`).toEqual([marks]);
+  const still = await imageBoards(page);
+  for (const { name, countIn } of marks)
+    expect.soft(still.map(countIn), `the static image after ${turn}: ${name}`).toEqual([made]);
   // The animated image of the line of two moves from there: the whole line, the start, then each move of the line.
   // The turn's moves before the line are marked while no move of the line is drawn.
   await saveImage(page, at + 2, "Save animated");
-  expect.soft((await imageBoards(page)).map(count), `the animated image of the line after ${turn}`)
-    .toEqual([0, marks, 0, 0]);
+  const frames = await imageBoards(page);
+  for (const { name, countIn } of marks)
+    expect.soft(frames.map(countIn), `the animated image of the line after ${turn}: ${name}`).toEqual([0, made, 0, 0]);
 }
 
 test("an image marks the moves of the turn where its line starts, as the page does", async ({ page }) => {
   await reviewTestGame(page);
-  const pageMarks = page.locator(".board-wrap .last-move-outline");
+  const outlines = { name: "outlines", onPage: page.locator(".board-wrap .last-move-outline"), countIn: outlinesIn };
   await keepImageBoards(page);
   // The first turn has one move, each other turn two. Turn 4 places two cards: the move list's sixth move (index 5) is
   // its first, and its seventh (index 6) its second. Each placement of the turn so far has its outline on the field:
-  // after move `marks` of 2, `marks` outlines.
-  for (const [at, marks] of [[6, 2], [5, 1]]) await expectTurnMarked(page, at, marks, pageMarks, outlinesIn);
+  // after move `made` of 2, `made` outlines.
+  for (const [at, made] of [[6, 2], [5, 1]]) await expectTurnMarked(page, at, made, [outlines]);
   // For a look, in each theme: the board on the page after the second move of turn 4, and its static image
   const look = process.env.LINE_IMAGE_DIR;
   if (look) for (const theme of ["light", "dark"] as const) {
@@ -112,7 +117,7 @@ test("an image marks the moves of the turn where its line starts, as the page do
     await goTo(page, 6);
     // The board shows the move list's preview of the move under the pointer until a moment after the pointer leaves
     // (ReviewView's PREVIEW_END_MS): the shot waits for the position after the move, with both of the turn's outlines.
-    await expect(pageMarks, `the page after move 2 of 2, ${theme}`).toHaveCount(2);
+    await expect(outlines.onPage, `the page after move 2 of 2, ${theme}`).toHaveCount(2);
     await page.locator(".board-wrap").screenshot({ path: join(look, `cyanotype-turn-marks-${theme}-page.png`) });
     await (await saveImage(page, 6, "Save static")).saveAs(join(look, `cyanotype-turn-marks-${theme}-image.png`));
   }
@@ -122,16 +127,17 @@ test("an image marks the turn's edits in the hands, the earlier one too, as the 
   await reviewTestGame(page);
   await keepImageBoards(page);
   // Turn 2 edits a hand twice: the move list's second move (index 1) and its third (index 2). Each edit of the turn so
-  // far has a ring at its cell's new place, and a dashed ring at its old place (Hand.svelte).
+  // far has a ring at its cell's new place, and a dashed ring at its old place (Hand.svelte). The page gives each
+  // ring's style.
   await goTo(page, 2);
+  const rings: Mark[] = [];
   for (const place of ["new-place", "old-place"]) {
-    const pageMarks = page.locator(`.board-wrap .hand .${place}`);
-    const style = await pageMarks.first().evaluate((el, properties) =>
+    const onPage = page.locator(`.board-wrap .hand .${place}`);
+    const style = await onPage.first().evaluate((el, properties) =>
       properties.map(p => getComputedStyle(el).getPropertyValue(p)), MARK_STYLE);
-    for (const [at, marks] of [[2, 2], [1, 1]])
-      await expectTurnMarked(page, at, marks, pageMarks, board => styledIn(board, style));
-    await goTo(page, 2); // both edits again, for the next mark's style
+    rings.push({ name: `${place} rings`, onPage, countIn: board => styledIn(board, style) });
   }
+  for (const [at, made] of [[2, 2], [1, 1]]) await expectTurnMarked(page, at, made, rings);
 });
 
 test("the Analysis board's images follow the theme that the page shows", async ({ page }) => {
