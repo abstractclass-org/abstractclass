@@ -13,23 +13,21 @@
   // leaves the address at once. The position being made is kept in this browser, so that a reload keeps it. The page
   // counts its open and Analyze, as Hedge School's editor does (its design 17). The analytics start once the position
   // has left the address.
-  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
-  import { onDestroy, onMount, tick } from "svelte";
   import Board, { type BoardHex } from "#lib/board/Board.svelte";
-  import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
-  import PositionCheckStatus from "@abstractclass/review/PositionCheckStatus.svelte";
+  import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
+  import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
+  import { BoardEditor } from "@abstractclass/review/editor.svelte.ts";
   import { hexKey, parseHex, type Hex } from "#lib/board/hex.ts";
   import { PLAYER_NAMES, type HandHex, type Kind, type SitePosition } from "#lib/board/position.ts";
   import { readPosition, STANDARD_START, writePosition } from "#lib/game/position.ts";
   import { hasCell, moveHandCell, paintCell, placeCell, removeAllCells, withCount, withMover, withScore } from "#lib/editor/position.ts";
   import { rulesBy, startChecked, type StartChecked } from "#lib/review/recordCheck.ts";
   import { EDITOR_KEY, ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
-  import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { analytics } from "#lib/analytics.svelte.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
 
   let made = $state.raw<SitePosition>(readPosition(STANDARD_START)); // the position as the player made it
@@ -38,71 +36,25 @@
   let kind = $state<Kind>("plain"); // the tool's kind
   let chosen = $state.raw<({ player: Player } & HandHex) | null>(null); // a hand's cell, chosen to move
   let hint = $state(""); // why the last click did nothing
-  // The engine's answer on the latest position: its refusal, or whether a game can reach it. Null until it answers.
-  let read = $state.raw<StartChecked | null>(null);
-  let field = $state(""); // the position field, as the player types it
-  let fieldError = $state("");
-  let engine = $state.raw<EngineWorker | null>(null);
-  let failed = $state(false); // the engine did not start
 
   const notation = $derived(writePosition(made));
   const mover = $derived(moverOf(made.ply));
+  // A drag with Shift counts at its end. The field starts empty, and the prerendered page shows it empty, so a text
+  // typed there before this code ran is the player's.
+  const editor = new BoardEditor<StartChecked>({
+    key: EDITOR_KEY,
+    notation: () => (stroke ? null : notation),
+    read(text) {
+      try { load(readPosition(text)); return null; } catch (e) { return errorText(e); }
+    },
+    ask: (engine, position) => startChecked(rulesBy(engine), position),
+    analytics,
+  });
+  const read = $derived(editor.reading ? null : editor.answer);
   const analyzable = $derived(!!read?.check?.possible && mover.left > 0);
   // The hexes that the reasons name, each once: two reasons can name one hex
   const targets = $derived([...new Set(read?.check?.reasons.flatMap(r => r.hexes))].map(parseHex));
   const other = (p: Player): Player => (p ? 0 : 1);
-
-  onMount(() => {
-    // A position typed before this code ran: the field's binding took the text when the page started, but no handler
-    // heard Enter. The field starts empty, and the prerendered page shows it empty, so a text in it is the player's.
-    // The page reads it as Enter does, after its first update, which writes the board's position in the field. It
-    // reads it after the position from the address or the browser, so the typed text comes last and counts.
-    const typed = field;
-    const brought = new URLSearchParams(location.hash.slice(1)).get("position");
-    history.replaceState(null, "", location.pathname);
-    startAnalytics();
-    for (const text of [brought, readLocal(EDITOR_KEY)]) {
-      if (!text) continue;
-      try { load(readPosition(text)); break; } catch { /* the next, or the start */ }
-    }
-    track("editor_open");
-    if (typed) void tick().then(() => { field = typed; readField(); });
-    void (async () => {
-      try {
-        const manifest = await loadManifest();
-        if (!manifest || !moduleOf(manifest)) throw new Error("no engine on this site: run `npm run engine` first");
-        const e = new EngineWorker();
-        await e.init(manifest);
-        engine = e;
-      } catch (e) {
-        failed = true; // the site's line: the error goes in the report only
-        engineError(e, "load");
-      }
-    })();
-  });
-  onDestroy(() => engine?.terminate());
-
-  // At each change: the field shows the position, the browser keeps it, and the engine reads it, as the Analysis board
-  // reads a start (startChecked). Only the latest answer counts. A drag with Shift counts at its end. When the engine
-  // arrives, the page asks it about the position, but does not write the field again: a text there that did not read
-  // keeps its reason.
-  $effect(() => {
-    if (stroke) return;
-    field = notation;
-    fieldError = "";
-    writeLocal(EDITOR_KEY, notation);
-  });
-  let asked = 0;
-  $effect(() => {
-    if (stroke) return;
-    const n = notation;
-    read = null;
-    if (engine) void askEngine(engine, n);
-  });
-  async function askEngine(e: EngineWorker, n: string) {
-    const mine = ++asked, answer = await startChecked(rulesBy(e), n);
-    if (mine === asked) read = answer;
-  }
 
   /** A whole position: the board fits its view again, and no cell is chosen. */
   function load(p: SitePosition) { made = p; chosen = null; hint = ""; loads++; }
@@ -133,7 +85,6 @@
       const p = right ? other(player) : player;
       stroke = { player: p, remove: hasCell(made, hex, p, kind), seen: new Set() };
       hint = "";
-      read = null;
     }
     if (stroke.seen.has(key)) return;
     stroke.seen.add(key);
@@ -146,25 +97,6 @@
     if (ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.("input, textarea, select")) return;
     if (ev.key === "Escape" && chosen) { chosen = null; hint = ""; }
     else if (ev.key.toLowerCase() === "x") player = other(player);
-  }
-
-  function readField() {
-    try {
-      load(readPosition(field));
-      fieldError = "";
-    } catch (e) {
-      fieldError = errorText(e);
-    }
-  }
-  let copied = $state(false);
-  async function copy() {
-    await navigator.clipboard.writeText(notation);
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
-  function analyze() {
-    track("editor_analyze");
-    assignPage(`/analysis#${new URLSearchParams({ position: notation, via: "editor" })}`);
   }
 
   const KINDS: [Kind, string][] = [["plain", "Normal"], ["star", "Star"], ["wall", "Wall"]];
@@ -185,7 +117,6 @@
     ["Turn the wheel on the board", "Zoom the view"],
   ];
   const KEYS: [string, string][] = [["X", "Change the player from Blue to Red, or from Red to Blue"], ["Escape", CANCEL]];
-  const FIELD = "px-2 py-1 bg-page text-ink border border-line rounded focus:outline-2 focus:outline-accent";
   const CHOICE = "px-3 py-1 text-sm";
 </script>
 
@@ -195,7 +126,7 @@
           description="Set up any Blueprints position: put each player's cells on the board, shape their blueprints, and the engine reads it. Then analyze it on the board." />
 
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
-  {#if failed}
+  {#if editor.failed}
     <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
   {:else}
     <!-- The board with both hands in its box: in a row above and below the field, or in a column on each side of a wide
@@ -227,20 +158,7 @@
         <p class="text-xs text-muted">{toolHelp}</p>
         <p class="text-xs text-muted">To move a cell in a hand, click the cell. Then click an empty hex in the same hand.</p>
         {#if hint}<p class="text-xs text-error" role="status">{hint}</p>{/if}
-        <details class="text-xs">
-          <summary class="cursor-pointer text-muted">Keys and clicks</summary>
-          <table class="help-table text-xs mt-1">
-            <tbody>
-              {#each KEYS as [k, what] (k)}
-                <tr><td class="pr-3 w-[45%]"><kbd class="kbd">{k}</kbd></td><td>{what}</td></tr>
-              {/each}
-              {#each CLICKS as [how, what] (how)}
-                <tr><td class="pr-3 w-[45%] text-muted">{how}</td><td>{what}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="mt-1 text-muted">On a touch screen, use the player buttons to change the player.</p>
-        </details>
+        <EditorKeys keys={KEYS} clicks={CLICKS} touch="On a touch screen, use the player buttons to change the player." />
       </div>
 
       <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
@@ -272,30 +190,15 @@
       <p class="-mt-2 text-xs text-muted">Each player's three blueprints hold 21 cells. A cell moves from one blueprint to
         another, as an edit moves it, so each hand keeps its stars and walls.</p>
 
-      <div class="grid gap-1">
-        <label for="position-text" class="text-sm">Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a></label>
-        <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
-             characters it would set the panel's least width, wider than the panel at 320 pixels. -->
-        <span class="flex gap-1.5">
-          <input id="position-text" bind:value={field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
-                 onchange={readField} />
-          <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
-        </span>
-        <p class="text-xs text-muted">Paste a position here to set it up.</p>
-        {#if fieldError}<p class="text-xs text-error" role="alert">{fieldError}</p>{/if}
-      </div>
-
-      <PositionCheckStatus reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
-                           check={read?.check ?? null} places="hexes">
-        {#if !mover.left}<p class="text-sm">The game is over at this position: all {LAST_COUNT} moves are played.</p>{/if}
-      </PositionCheckStatus>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn-primary" disabled={!analyzable} onclick={analyze}
-                title={analyzable ? "Open the Analysis board from this position" : mover.left ? "Analyze a position that a game can reach" : "The game is over at this position"}>Analyze</button>
-        <button type="button" class="text-sm" onclick={() => load(readPosition(STANDARD_START))}>Standard start</button>
-        <button type="button" class="text-sm" onclick={() => load(removeAllCells(made))}>Remove all cells</button>
-      </div>
+      <EditorPosition {editor} reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
+                      check={read?.check ?? null} places="hexes" {analyzable} over={!mover.left}
+                      buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
+                                ["Remove all cells", () => load(removeAllCells(made))]]}>
+        Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>
+        {#snippet reached()}
+          {#if !mover.left}<p class="text-sm">The game is over at this position: all {LAST_COUNT} moves are played.</p>{/if}
+        {/snippet}
+      </EditorPosition>
     </section>
   {/if}
 </main>
