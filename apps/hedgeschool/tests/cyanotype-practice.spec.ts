@@ -461,8 +461,8 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   await page.goto("about:blank");
   await page.goto(bring);
   await question.getByRole("button", { name: "Play from the position" }).click({ timeout: 120_000 });
+  await expect.poll(() => keptGame(page)).toBeNull(); // once the game is set aside: the line below shows before that too
   await expect(page.getByText("The game starts after the record's 9 moves.")).toBeVisible();
-  await expect.poll(() => keptGame(page)).toBeNull(); // once the game is set aside
   // The game set aside is in Your games, unfinished (Hedge School's saveUnfinished)
   const setAside = await storedRecords(page);
   expect(setAside).toHaveLength(1);
