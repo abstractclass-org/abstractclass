@@ -96,7 +96,7 @@
   });
 
   /** A position read from the notation, with the count's rule kept with it, or else the rule that fits it. */
-  function load(p: Made, r: CountRule = ruleOf(p)) { made = p; rule = r; pending = null; }
+  function load(p: Made, r: CountRule = ruleOf(p)) { made = p; rule = r; pending = null; hint = ""; }
 
   /** The player whose edge a click draws: the tool's, or the other player's with the right button. */
   const drawer = (rightButton: boolean): Player => (tool === "mark" ? 0 : rightButton ? otherPlayer(tool) : tool);
@@ -227,7 +227,7 @@
 
       <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" {analyzable} over={!mover.left}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
-                                ["Remove all edges", () => { made = { ...made, edges: [] }; pending = null; }]]}>
+                                ["Remove all edges", () => { made = { ...made, edges: [] }; pending = null; hint = ""; }]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>
       </EditorPosition>
     </section>
