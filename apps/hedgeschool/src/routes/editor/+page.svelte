@@ -9,23 +9,23 @@
   // `#position=`, from the board's Import (the position on screen) or another page. The position leaves the address at
   // once, then the analytics start (design 22). The position being made is kept in this browser, so that a reload keeps
   // it.
-  import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
-  import { onDestroy, onMount } from "svelte";
   import Board, { type PointClick } from "#lib/board/Board.svelte";
-  import { EngineError, EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+  import { EngineError } from "@abstractclass/engine/client.ts";
   import type { PositionCheck } from "@abstractclass/engine/protocol.ts";
   import { parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
   import { boardPosition, type DescribeReply, type EdgeReason } from "#lib/engine/position.ts";
   import { otherPlayer, PLAYER_NAME, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
   import { chooseMover, drawEdge, followBoard, madeBoard, placeable, readPosition, ruleOf, toggleMark, writePosition,
-           type CountRule, type EditorPosition } from "#lib/editor/position.ts";
+           type CountRule, type EditorPosition as Made } from "#lib/editor/position.ts";
   import { LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
-  import { engineError, startAnalytics, track } from "#lib/analytics.svelte.ts";
+  import { analytics } from "#lib/analytics.svelte.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
-  import PositionCheckStatus from "@abstractclass/review/PositionCheckStatus.svelte";
+  import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
+  import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
+  import { BoardEditor } from "@abstractclass/review/editor.svelte.ts";
   import { samePoint } from "@abstractclass/review/notes.ts";
 
   const KEPT = "hedge-school:editor"; // the position being made (a convenience: the editor opens at the start without it)
@@ -33,82 +33,48 @@
   const RULES: CountRule[] = [null, 0, 1, "typed"];
   type Tool = 0 | 1 | "mark"; // a player's edges, or the marks of the turn
 
-  let made = $state<EditorPosition>(readPosition(STANDARD_START)); // the position as the player made it
+  let made = $state<Made>(readPosition(STANDARD_START)); // the position as the player made it
   let tool = $state<Tool>(0);
   let rule = $state<CountRule>(null); // how the edge count is set
   const pos = $derived(followBoard(made, rule)); // the position, with the edge count that the rule gives
   let pending = $state<[number, number] | null>(null); // an edge's first point, or the end of the chain's last edge
   let right = $state(false); // the last click was the right button's: the dashed edge shows the other player
   let hint = $state(""); // why the last click did nothing
-  let drawn = $state.raw<Position | null>(null); // the engine's drawing of the position
-  let check = $state.raw<PositionCheck<EdgeReason> | null>(null);
-  let formError = $state(""); // the engine refused the position's form
-  let refused = $state(false); // the engine itself has refused a position: a worker that fails refuses none
-  let field = $state(""); // the position field, as the player types it
-  let fieldError = $state("");
-  let engine = $state.raw<EngineWorker | null>(null);
-  let failed = $state(false); // the engine did not start
 
   const notation = $derived(writePosition(pos));
   const mover = $derived(moverOf(pos.count));
-  const analyzable = $derived(!!check?.possible && !formError && mover.left > 0);
 
-  onMount(() => {
-    const brought = new URLSearchParams(location.hash.slice(1)).get("position");
-    history.replaceState(null, "", location.pathname);
-    startAnalytics();
-    const keptRule = RULES.find(r => String(r) === readLocal(KEPT_RULE)); // undefined: none kept
-    for (const [text, r] of [[brought, undefined], [readLocal(KEPT), keptRule]] as const) {
-      if (!text) continue;
-      try { load(readPosition(text), r); break; } catch { /* the next, or the start */ }
-    }
-    track("editor_open");
-    void (async () => {
+  /** The engine's answer on a position: its drawing and its check, or its refusal, with the last drawing before it.
+   *  `byEngine`: the engine itself has refused a position: a worker that fails refuses none. */
+  interface Answer { drawn: Position | null; check: PositionCheck<EdgeReason> | null; refused: string; byEngine: boolean }
+  const editor: BoardEditor<Answer> = new BoardEditor({
+    key: KEPT,
+    notation: () => notation,
+    read(text, from) {
+      // The rule kept is the kept position's. Undefined, none kept: the rule that fits the position
+      const kept = from === "kept" ? RULES.find(r => String(r) === readLocal(KEPT_RULE)) : undefined;
+      try { load(readPosition(text), kept); return null; } catch (e) { return errorText(e); }
+    },
+    async ask(engine, position) {
       try {
-        const manifest = await loadManifest();
-        if (!manifest || !moduleOf(manifest)) throw new Error("no engine on this site: run `npm run engine` first");
-        const e = new EngineWorker();
-        await e.init(manifest);
-        engine = e;
+        const { reply } = await engine.describe<DescribeReply>({ position, moves: [] });
+        return { drawn: boardPosition(reply), check: reply.check ?? { possible: true, reasons: [] }, refused: "", byEngine: false };
       } catch (e) {
-        failed = true; // the site's line: the error goes in the report only
-        engineError(e, "load");
+        const last = editor.answer;
+        return { drawn: last?.drawn ?? null, check: null, refused: errorText(e),
+                 byEngine: last?.byEngine || e instanceof EngineError };
       }
-    })();
-  });
-  onDestroy(() => engine?.terminate());
-
-  // At each change: the field shows the position, the browser keeps it, and the engine draws and checks it. Only the
-  // latest answer counts.
-  let asked = 0;
-  $effect(() => {
-    const n = notation;
-    field = n;
-    fieldError = "";
-    writeLocal(KEPT, n);
-    if (engine) void describe(engine, n);
+    },
+    analytics,
   });
   $effect(() => writeLocal(KEPT_RULE, String(rule)));
-  async function describe(e: EngineWorker, n: string) {
-    const mine = ++asked;
-    try {
-      const { reply } = await e.describe<DescribeReply>({ position: n, moves: [] });
-      if (mine !== asked) return;
-      drawn = boardPosition(reply);
-      check = reply.check ?? { possible: true, reasons: [] };
-      formError = "";
-    } catch (err) {
-      if (mine !== asked) return;
-      check = null;
-      formError = errorText(err);
-      refused ||= err instanceof EngineError;
-    }
-  }
+  const check = $derived(editor.answer?.check ?? null);
+  const analyzable = $derived(!!check?.possible && mover.left > 0);
 
   // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
   // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
   // way out.
-  const shown = $derived(drawn ?? (refused ? madeBoard(pos) : null));
+  const shown = $derived(editor.answer?.drawn ?? (editor.answer?.byEngine ? madeBoard(pos) : null));
   const reasonEdges = $derived((check?.reasons ?? []).flatMap(r => r.edges.map(parseEdge)));
   /** The points that finish an edge from the first point: any point near enough for a player's edge, the other ends
    *  of the edges there for a mark. */
@@ -130,7 +96,7 @@
   });
 
   /** A position read from the notation, with the count's rule kept with it, or else the rule that fits it. */
-  function load(p: EditorPosition, r: CountRule = ruleOf(p)) { made = p; rule = r; pending = null; }
+  function load(p: Made, r: CountRule = ruleOf(p)) { made = p; rule = r; pending = null; }
 
   /** The player whose edge a click draws: the tool's, or the other player's with the right button. */
   const drawer = (rightButton: boolean): Player => (tool === "mark" ? 0 : rightButton ? otherPlayer(tool) : tool);
@@ -178,24 +144,6 @@
     scores[player] = Math.max(0, value || 0);
     made = { ...made, scores };
   }
-  function readField() {
-    try {
-      load(readPosition(field));
-      fieldError = "";
-    } catch (e) {
-      fieldError = errorText(e);
-    }
-  }
-  let copied = $state(false);
-  async function copy() {
-    await navigator.clipboard.writeText(notation);
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
-  function analyze() {
-    track("editor_analyze");
-    assignPage(`/analysis#${new URLSearchParams({ position: notation, via: "editor" })}`);
-  }
 
   const TOOLS: [Tool, string][] = [[0, "Blue edges"], [1, "Red edges"], ["mark", "Marks"]];
   const toolHelp = (t: Tool) => t === "mark"
@@ -214,7 +162,6 @@
   ];
   const KEYS: [string, string][] = [["X", "Change the tool from Blue edges to Red edges, or from Red edges to Blue edges"],
                                     ["Escape", CANCEL]];
-  const FIELD = "px-2 py-1 bg-page text-ink border border-line rounded focus:outline-2 focus:outline-accent";
 </script>
 
 <svelte:window onkeydown={key} />
@@ -223,7 +170,7 @@
           description="Set up any Enclosure position: place each player's edges, and the engine checks that a game can reach it. Then analyze it on the board." />
 
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,600px)_minmax(280px,1fr)]">
-  {#if failed}
+  {#if editor.failed}
     <p class="text-error col-span-full" role="alert">{engineLine("unstarted")}</p>
   {:else if !shown}
     <p class="text-muted col-span-full">Setting up the board with the engine's rules…</p>
@@ -246,20 +193,7 @@
         </div>
         <p class="text-xs text-muted">{toolHelp(tool)}</p>
         {#if hint}<p class="text-xs text-error" role="status">{hint}</p>{/if}
-        <details class="text-xs">
-          <summary class="cursor-pointer text-muted">Keys and clicks</summary>
-          <table class="help-table text-xs mt-1">
-            <tbody>
-              {#each KEYS as [k, what] (k)}
-                <tr><td class="pr-3 w-[45%]"><kbd class="kbd">{k}</kbd></td><td>{what}</td></tr>
-              {/each}
-              {#each CLICKS as [how, what] (how)}
-                <tr><td class="pr-3 w-[45%] text-muted">{how}</td><td>{what}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="mt-1 text-muted">On a touch screen, use the tool buttons to change the player.</p>
-        </details>
+        <EditorKeys keys={KEYS} clicks={CLICKS} touch="On a touch screen, use the tool buttons to change the player." />
       </div>
 
       <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
@@ -291,27 +225,11 @@
         a count, the count stays the same when you draw edges. The scores change only when you type them. The engine uses
         this edge count and these scores. If they are not correct, the numbers from the engine are not correct.</p>
 
-      <div class="grid gap-1">
-        <label for="position-text" class="text-sm">Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a></label>
-        <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
-             characters it would set the panel's least width, wider than the panel at 320 pixels. -->
-        <span class="flex gap-1.5">
-          <input id="position-text" bind:value={field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
-                 onchange={readField} />
-          <button type="button" class="text-sm" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
-        </span>
-        <p class="text-xs text-muted">Paste a position here to set it up.</p>
-        {#if fieldError}<p class="text-xs text-error" role="alert">{fieldError}</p>{/if}
-      </div>
-
-      <PositionCheckStatus refused={formError} {check} places="edges" />
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="btn-primary" disabled={!analyzable} onclick={analyze}
-                title={analyzable ? "Open the Analysis board from this position" : mover.left ? "Analyze a position that a game can reach" : "The game is over at this position"}>Analyze</button>
-        <button type="button" class="text-sm" onclick={() => load(readPosition(STANDARD_START))}>Standard start</button>
-        <button type="button" class="text-sm" onclick={() => { made = { ...made, edges: [] }; pending = null; }}>Remove all edges</button>
-      </div>
+      <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" {analyzable} over={!mover.left}
+                      buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
+                                ["Remove all edges", () => { made = { ...made, edges: [] }; pending = null; }]]}>
+        Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>
+      </EditorPosition>
     </section>
   {/if}
 </main>
