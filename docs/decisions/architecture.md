@@ -827,11 +827,20 @@ public repository and the history rewrites.
 - **The other direction had the same fault:** the board showed the result that the cache held (256 visits) where the
   file brought a deeper one (1,024 visits). It showed the deeper one after a new load of the page.
 - **The fix:** both loads write through `cachePutFile`, which then empties the cache's memory. The next reads ask the
-  store, as after a new load of the page. A file can hold results at thousands of positions, so finding each one's
-  notes would cost more than one new read of the line on screen.
+  store, as after a new load of the page. A read that began before the load fills the emptied memory's old maps, so it
+  cannot hide the file's results.
+- **The cost:** the board that opens reads its line from the store, as at each load of the page. For a line of 300 moves
+  (7,200 keys, none of them stored) such a read took 117 to 191 ms in headless Chromium. To forget the file's own keys
+  alone took 2 ms for a file of 300 positions, and 0.4 s for one of 6,000 (Node 26). The whole memory goes all the same:
+  the rule is simpler, and it loses nothing.
+- **A browser that keeps nothing, and a full store:** no result is lost. The tab's memory (`packages/storage/src/db.ts`)
+  holds each result that the browser refused, a file's too, and the next read finds it there. A store that fills up in
+  the middle of a file keeps none of its results, and the tab's memory holds them all. One result could get lost: a
+  search that ended while the file loaded, in a full store. A read before the refusal's end noted it as missing. So
+  `cachePut` puts a refused result in the cache's memory again.
 - **Checked** on Hedge School in headless Chromium with the engine off, before and after:
   `tests/board-stored-result.spec.ts`, "a file loaded in the Review tab". Cyanotype and Mistak share the Review tab
-  and the cache, and were not run.
+  and the cache. One run by hand on each showed the file's result in the same tab, so they have no case of their own.
 
 ### An address pasted over an arrival step: what each case does (2026-12-25)
 

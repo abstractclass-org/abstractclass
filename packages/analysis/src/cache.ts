@@ -25,16 +25,20 @@ const PREFIX = /^(?:map\|)?(?:[^|]*\|){4}/;
 
 export async function cachePut(key: string, value: unknown): Promise<void> {
   const prefix = PREFIX.exec(key)?.[0];
-  if (prefix !== undefined) { // a key of another form is stored alone: no read here asks for one
+  const hold = () => {
+    if (prefix === undefined) return; // a key of another form is stored alone: no read here asks for one
     const moves = key.slice(prefix.length);
     kindOf(prefix).results.set(positions.of(moves ? moves.split(" ") : []), value);
-  }
-  await dbPut(STORES.analysis, key, value);
+  };
+  hold();
+  // Again after a refusal: a file's load can have emptied the memory meanwhile (cachePutFile), and a read before the
+  // refusal's end then noted the result as not stored
+  if (!(await dbPut(STORES.analysis, key, value))) hold();
 }
 /** Puts the results of a loaded file in the store, and answers how many the browser kept (dbPutMany). The memory then
  *  forgets every result and every position noted as not stored: the page can stay open over a load (the Review tab
  *  opens an analysis file's board with no new load of the page), and its next reads must find the file's results, as a
- *  new load of the page finds them. */
+ *  new load of the page finds them. They find the results that the browser refused too, in the tab's memory (db.ts). */
 export async function cachePutFile(entries: [string, unknown][]): Promise<number> {
   const kept = await dbPutMany(STORES.analysis, entries);
   kinds.clear();

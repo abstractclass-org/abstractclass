@@ -4,12 +4,13 @@
 // shape that they read is found, and the removal of older shapes takes the others, once. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, cachePut, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
+import { MAP_VISITS, SHAPE, analysisKey, cacheGetAtLeast, cachePut, cachePutFile, isAnalysisKey, isOlderShape, keyMoves, lineKeyMoves, mapGet, mapKey,
          mapPut, parentKeyMoves, removalDue, searchHolding, snapshotPositions, snapshotSearch, warmCache } from "./cache.ts";
 import type { BoardSize } from "./game.ts";
 import { positionKeys } from "./kept.ts";
 import { STORES } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
+import { inTab } from "./testing/tabs.ts";
 
 const line = [["a1"], ["a1", "b2"], ["a1", "b2", "c3"]];
 const keys = (search: string, model: string, visits: number, positions = line) => positions.map(m => analysisKey(search, model, m, visits));
@@ -251,6 +252,49 @@ test("a result put while the store is read stays, though the store answers with 
   assert.deepEqual(await waiting, { put: 1 });
   await written;
   assert.deepEqual(await cacheGetAtLeast("t8", "n1", moves, 512), { put: 1 });
+});
+
+test("a line that is read while a file loads hides none of the file's results", async () => {
+  const positions = lineKeyMoves(["a1", "b2", "c3", "d4"]), at = (i: number) => analysisKey("t9", "n1", positions[i], 1024);
+  store([analysisKey("t9", "n1", positions[1], 512)]);
+  const reading = warmCache("t9", "n1", positions, 512, 1); // a read of the store for each position
+  await cacheGetAtLeast("t9", "n1", positions[0], 512); // the first positions are read, and the rest is not
+  await cachePutFile([[at(1), { visits: 1024 }], [at(4), { visits: 1024 }]]);
+  await reading;
+  assert.deepEqual(await cacheGetAtLeast("t9", "n1", positions[1], 512), { visits: 1024 }); // over the shallow one
+  assert.deepEqual(await cacheGetAtLeast("t9", "n1", positions[4], 512), { visits: 1024 });
+});
+
+test("a full store loses no result of the tab at a file's load, nor one whose search ends during it", async () => {
+  const at = (move: string) => analysisKey("t10", "n1", [move], 512), read = (move: string) => cacheGetAtLeast("t10", "n1", [move], 512);
+  await cachePut(at("a1"), { order: 1 }); // which the store keeps
+  db.full();
+  try {
+    await cachePut(at("b2"), { order: 2 }); // which the tab's memory alone holds (db.ts)
+    const loading = cachePutFile([[at("c3"), { file: true }], [at("d4"), { file: true }]]);
+    await Promise.resolve();
+    const written = cachePut(at("e5"), { order: 3 });
+    assert.equal(await loading, 2); // all in the tab's memory: the file's write keeps all or none
+    await read("e5"); // before the tab's memory holds it
+    await written;
+    assert.deepEqual(await Promise.all(["a1", "b2", "c3", "d4", "e5"].map(read)),
+      [{ order: 1 }, { order: 2 }, { file: true }, { file: true }, { order: 3 }]);
+  } finally { db.full(false); }
+});
+
+test("a browser that keeps nothing loses no result of the tab at a file's load", async () => {
+  const cache = await inTab("blocked", () => import("./cache.ts")); // its own copy of the store's code (db.ts), not open yet
+  const at = (move: string) => analysisKey("t11", "n1", [move], 512);
+  const { indexedDB } = globalThis;
+  globalThis.indexedDB = { open() { throw new DOMException("blocked", "SecurityError"); } } as unknown as IDBFactory;
+  try {
+    await cache.cachePut(at("a1"), { order: 1 }); // opens the store: the browser refuses
+  } finally { globalThis.indexedDB = indexedDB; }
+  assert.equal(await cache.cacheGetAtLeast("t11", "n1", ["b2"], 512), undefined);
+  assert.equal(await cache.cachePutFile([[at("b2"), { file: true }]]), 1);
+  assert.deepEqual(await cache.cacheGetAtLeast("t11", "n1", ["a1"], 512), { order: 1 });
+  assert.deepEqual(await cache.cacheGetAtLeast("t11", "n1", ["b2"], 512), { file: true });
+  assert.equal(db.rows(STORES.analysis).has(at("b2")), false); // the tab's memory alone held it
 });
 
 test("a review snapshot never takes the added maps as a search", () => {

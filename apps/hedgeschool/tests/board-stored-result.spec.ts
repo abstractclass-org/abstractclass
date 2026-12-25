@@ -31,7 +31,7 @@
 //   npm run test:layout -- tests/board-stored-result.spec.ts --project=chromium
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { keyMoves, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { analysisKey, keyMoves, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { STORES } from "../../../packages/storage/src/db.ts";
@@ -170,8 +170,9 @@ test("a file loaded in the Review tab shows its results at the positions that th
   const last = HS_LINE.join(" "), before = HS_LINE.slice(0, -1).join(" ");
   /** The stored result after `moves`, as one of `visits` visits: its key, and its value. */
   const at = (moves: string, visits: number): [string, unknown] => {
-    const [key, value] = HS_RESULTS.find(([k]) => readAnalysisKey(k).moves === moves)!, parts = key.split("|");
-    return [[...parts.slice(0, 3), visits, ...parts.slice(4)].join("|"), { ...(value as Stored), visits }];
+    const [key, value] = HS_RESULTS.find(([k]) => readAnalysisKey(k).moves === moves)!;
+    const { search, model } = readAnalysisKey(key);
+    return [analysisKey(search, model, [moves], visits), { ...(value as Stored), visits }];
   };
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   await keepBefore(page, ENGINE_KEY, { ...LITE, on: false, network: LITE_02.id });

@@ -52,8 +52,12 @@ const paste = (page: Page, hash: string) => page.evaluate(h => { location.hash =
 async function stepShows(page: Page, moves: number) {
   const text = new RegExp(`A shared review.*, ${moves} \\p{L}+\\.`, "su");
   await expect(page.locator("main")).toContainText(text, { timeout: 120_000 });
-  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+  // It waits for the page's load too, which can end long after the step shows
+  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash, { timeout: 120_000 });
 }
+/** The review is open in full. Before that, the page can still load for the review's address, or load again. */
+const reviewShows = (page: Page) =>
+  expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
 
 for (const site of SITES) {
   test(`${site.name}: an address pasted over a shared review's arrival step opens as on a fresh load`,
@@ -73,11 +77,13 @@ for (const site of SITES) {
       await page.getByRole("button", { name: "Review it" }).click();
       await expect(page).toHaveURL(/\/review#game=[\w-]+$/, { timeout: 120_000 });
       const game = new URL(page.url()).hash.slice(1);
+      await reviewShows(page);
       await paste(page, first); // over its review
       await stepShows(page, 6);
 
+      // Each load counts as it starts: a page that loads again before its load ends counts too
       let loads = 0;
-      page.on("load", () => { loads++; });
+      page.on("request", request => { if (request.isNavigationRequest()) loads++; });
       /** Pastes `hash` over the step, and waits for the page's load that it brings: the `count`th. */
       const pasteOver = async (hash: string, count: number) => {
         await paste(page, hash);
@@ -88,9 +94,8 @@ for (const site of SITES) {
       await pasteOver(second, 2); // the same link again
       await stepShows(page, 4);
       await pasteOver(game, 3);
-      await expect(page.locator("main.review")).toBeVisible({ timeout: 120_000 });
+      await reviewShows(page); // a page that loads again for its own address does so before this
       await expect(page).toHaveURL(url => url.hash === `#${game}`);
-      await page.waitForTimeout(1000); // a page that loads again and again would load meanwhile
       expect(loads, "the page's loads").toBe(3);
     });
 }
