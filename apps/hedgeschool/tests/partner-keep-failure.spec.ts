@@ -59,7 +59,7 @@ const HEDGE_SCHOOL: Site = {
 
 const CYANOTYPE_SITE: Site = {
   name: "Cyanotype", build: CYANOTYPE_BUILD, messages: "cyanotype",
-  partner: LOCAL_PARTNER, saveTo: "the local test site", file: STORED, record: testRecord(2),
+  partner: LOCAL_PARTNER, saveTo: "the local test site", file: STORED, record: testRecord(1),
   before: async (context, engine) => {
     await declineGames(context);
     await keepAll(context, { [CYANOTYPE_ENGINE]: { on: engine, ...LITE } });

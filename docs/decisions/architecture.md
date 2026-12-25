@@ -810,6 +810,7 @@ public repository and the history rewrites.
 - **The check:** `scripts/env-cases.test.mjs` compares Playwright's list of cases with none of the tests' variables set
   and with all of them. A spec that defines a case under a variable makes the two lists differ. It cannot see a case
   that depends on the system, on a file, or on another value of a variable than the one it sets.
-- **The time:** the two builds take 8 s each in CI. The 20 cases took 5.0 minutes in each of two runs on a Windows
-  machine with other work, and were not yet timed in CI. Two cases of Cyanotype, which wait for a whole review, take
-  1.5 to 1.9 minutes each. On Linux under WSL the copy took 1 s, and the step with its builds 28 s.
+- **The time:** the copy and the two builds took 14 s in CI. The 20 cases took 302 and 312 s in two runs on a Windows
+  machine with other work. Two cases of Cyanotype, which wait for a whole review, took 1.5 to 1.9 minutes each of that,
+  on a game of three moves. They now review a game of one move, and took 54 and 56 s there. A build that drops the
+  link's partner still fails both.
