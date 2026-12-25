@@ -116,19 +116,24 @@ async function until(what, check) {
   for (const end = Date.now() + 120_000; !check(); await sleep(50)) assert.ok(Date.now() < end, what);
 }
 
-// Windows gives the id of an ended process to another program, which must stay. On Linux a group's id goes with it.
-const WINDOWS_ONLY = { skip: process.platform !== "win32" };
-test("only processes that started after a root's own time are ended", WINDOWS_ONLY, async t => {
+// Windows gives the id of an ended process to another program, which must stay: there a root's time counts too. On
+// Linux the runner gives each step a group of its own, and the group's id goes with it. No case skips on one system: CI
+// runs this file on Linux alone, and a skip there stops each merge.
+const WINDOWS = process.platform === "win32";
+test("a root ends with what it started, on Windows only when they started after the root's own time", async t => {
   const pid = join(folder(t), "pid"), before = Date.now();
   const code = `const { spawn } = require("child_process"), wait = "setInterval(() => {}, 1000)";
     const { pid } = spawn(process.execPath, ["-e", wait], { windowsHide: true });
     require("fs").writeFileSync(process.argv[1], String(pid)); eval(wait);`;
-  const parent = spawn(process.execPath, ["-e", code, pid], { stdio: "ignore", windowsHide: true });
+  const options = { stdio: "ignore", detached: !WINDOWS, windowsHide: true }; // as the runner starts a step
+  const parent = spawn(process.execPath, ["-e", code, pid], options);
   t.after(() => endAll([[parent.pid, before]]));
   await until("the child never ran", () => existsSync(pid) && readFileSync(pid, "utf8") !== "");
   const child = Number(readFileSync(pid, "utf8"));
-  await sleep(20);
-  endAll([[parent.pid, Date.now()]]);
+  if (WINDOWS) {
+    await sleep(20);
+    endAll([[parent.pid, Date.now()]]);
+  }
   assert.ok(isAlive(parent.pid) && isAlive(child));
   endAll([[parent.pid, before]]);
   await until("the two still run", () => !isAlive(parent.pid) && !isAlive(child));
