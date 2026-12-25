@@ -792,3 +792,23 @@ public repository and the history rewrites.
   release's bytes. The manifest marks such a file (`released: false`), and the message says that it is a file on this
   machine. For a lock that names a local file, the command is `npm run engine`, because `--deploy` refuses the file.
 - **The time:** the rule reads the lock and the manifest, and hashes no engine file.
+
+### CI runs the partner cases of Cyanotype and Mistak (2026-12-25)
+
+- **The fault** (abscls-x2dd.62): `partner-keep-failure.spec.ts` and `load-failure.spec.ts` defined 20 cases of the two
+  sites only with `VITE_PARTNER_TEST=1`, which CI never set. A case that is not defined is not counted and not
+  skipped, so a green run did not show that they were missing.
+- **The cases are always defined.** Each needs the address of a build that takes a partner's pages
+  (`CYANOTYPE_PARTNER_BASE_URL`, `MISTAK_PARTNER_BASE_URL`: `tests/partner-build.ts`). Without it, the case is skipped
+  with the reason and the commands. In CI it fails.
+- **CI:** `test (long)` on Linux makes the two builds in a copy of the checkout and runs the cases in its one Playwright
+  run. SvelteKit builds and previews a site in one fixed folder, so a build in the checkout would replace the suite's.
+  Windows leaves the cases out by their tag, `@partner-build`.
+- **One Playwright run, not two:** the merge script takes the number of cases asked from the log's first run only, and
+  would refuse a log with a second run as cut.
+- **The check:** `scripts/env-cases.test.mjs` compares Playwright's list of cases with none of the tests' variables set
+  and with all of them. A spec that defines a case under a variable makes the two lists differ. It cannot see a case
+  that depends on the system, on a file, or on another value of a variable than the one it sets.
+- **The time:** the two builds take 8 s each in CI. The 20 cases took 5.0 minutes in each of two runs on a Windows
+  machine with other work, and were not yet timed in CI. Two cases of Cyanotype, which wait for a whole review, take
+  1.5 to 1.9 minutes each. On Linux under WSL the copy took 1 s, and the step with its builds 28 s.
