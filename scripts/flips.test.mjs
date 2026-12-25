@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { edited, removeTree, tableFault, verdict } from "./flips.mjs";
+import { edited, endAll, removeTree, tableFault, verdict } from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
 const RUN = {
@@ -61,29 +61,77 @@ test("a text is replaced when it stands there once, and the replacement is taken
   assert.throws(() => texts({ text: "two", to: "", after: "function g" }), /does not hold "function g"/);
 });
 
-const reportOf = (...results) => ({
-  suites: [{ specs: [], suites: [{ specs: results.map(r => ({ tests: [{ results: [r] }] })) }] }], errors: [],
+// The spec of the made-up reports: a beforeEach, two cases, the second at line 4, and a helper
+const SPEC = `test.beforeEach(() => expect(sent).toBe(0));
+test('other', () => {
 });
-const FAILED = { status: "failed", errors: [{ message: "\u001b[31mError: no", location: { file: "/t/a.spec.ts", line: 7 } }] };
+test('a game', () => {
+  expect(sent).toBe(1);
+  expect(kept).toBe(2);
+  expect(kept).toBe(2);
+});
+const sentOnce = () => expect(sent).toBe(1);`;
+const reportOf = (...results) => {
+  const specs = results.map(result => ({ file: "a.spec.ts", line: 4, tests: [{ results: [result] }] }));
+  return { suites: [{ specs: [], suites: [{ specs }] }], errors: [] };
+};
+const failedAt = (line, file = "/t/a.spec.ts") =>
+  ({ status: "failed", errors: [{ message: "\u001b[31mError: no", location: { file, line } }] });
 
 test("the verdict comes from the report's case, its status and the source of its failing line", () => {
-  const of = (report, must) => verdict(report, must, at => (at.line === 7 ? "  expect(sent).toBe(1);" : ""));
-  assert.deepEqual(of(reportOf(FAILED), "toBe(1)"), [true, "failed at a.spec.ts:7: expect(sent).toBe(1);"]);
-  assert.deepEqual(of(reportOf(FAILED), "toBe(2)"), [false, "failed at a.spec.ts:7: expect(sent).toBe(1);"]);
-  assert.equal(of(reportOf(FAILED), "passes")[0], false);
+  const of = (report, must) => verdict(report, must, () => SPEC.split("\n"));
+  const at = (line, must, file) => of(reportOf(failedAt(line, file)), must);
+  assert.deepEqual(at(5, "toBe(1)"), [true, "failed at a.spec.ts:5: expect(sent).toBe(1);"]);
+  assert.deepEqual(at(5, "toBe(3)"), [false, "failed at a.spec.ts:5: expect(sent).toBe(1);"]);
+  assert.equal(at(5, "passes")[0], false);
+  // No proof: a line before the case or after it, a helper's line, and one of two equal lines
+  assert.deepEqual(at(1, "toBe("),
+    [false, "failed at a.spec.ts:1: test.beforeEach(() => expect(sent).toBe(0)); (outside the case)"]);
+  assert.match(at(9, "toBe(1)")[1], /outside the case/);
+  assert.match(at(5, "toBe(1)", "/t/helper.ts")[1], /^failed at helper\.ts:5: .*outside the case/);
+  assert.deepEqual(at(6, "toBe(2)"),
+    [false, 'failed at a.spec.ts:6: expect(kept).toBe(2); (2 lines of the case hold "toBe(2)")']);
+  // The line's file and number name it
+  assert.equal(at(6, "a.spec.ts:6:")[0], true);
+  assert.equal(at(7, "a.spec.ts:6:")[0], false);
+  assert.equal(at(5, "helper.ts:5: expect(sent)", "/t/helper.ts")[0], true);
   assert.deepEqual(of(reportOf({ status: "passed", errors: [] }), "passes"), [true, "passed"]);
   assert.deepEqual(of(reportOf({ status: "passed", errors: [] }), "toBe(1)"), [false, "passed"]);
   for (const must of ["passes", "toBe(1)"]) {
-    assert.deepEqual(of(reportOf({ ...FAILED, status: "timedOut" }), must), [false, "timeout of the case"]);
+    assert.deepEqual(of(reportOf({ ...failedAt(5), status: "timedOut" }), must), [false, "timeout of the case"]);
     assert.deepEqual(of(reportOf({ status: "skipped", errors: [] }), must), [false, "skipped"]);
     assert.deepEqual(of(reportOf(), must), [false, "case not found"]);
     const empty = message => of({ suites: [], errors: [{ message }] }, must);
     assert.deepEqual(empty("Error: No tests found"), [false, "case not found"]);
     assert.deepEqual(empty("SyntaxError: x\n at y"), [false, "the spec did not load: SyntaxError: x"]);
-    assert.deepEqual(of(reportOf(FAILED, FAILED), must), [false, "2 cases have this title"]);
+    assert.deepEqual(of(reportOf(failedAt(5), failedAt(5)), must), [false, "2 cases have this title"]);
     const lineless = reportOf({ status: "failed", errors: [{ message: "Error: no" }] });
     assert.deepEqual(of(lineless, must), [false, "failed with no line: Error: no"]);
   }
+});
+
+const isAlive = pid => { try { return process.kill(pid, 0); } catch { return false; } };
+
+async function until(what, check) {
+  for (const end = Date.now() + 120_000; !check(); await sleep(50)) assert.ok(Date.now() < end, what);
+}
+
+// Windows gives the id of an ended process to another program, which must stay. On Linux a group's id goes with it.
+const WINDOWS_ONLY = { skip: process.platform !== "win32" };
+test("only processes that started after a root's own time are ended", WINDOWS_ONLY, async t => {
+  const pid = join(folder(t), "pid"), before = Date.now();
+  const code = `const { spawn } = require("child_process"), wait = "setInterval(() => {}, 1000)";
+    const { pid } = spawn(process.execPath, ["-e", wait], { windowsHide: true });
+    require("fs").writeFileSync(process.argv[1], String(pid)); eval(wait);`;
+  const parent = spawn(process.execPath, ["-e", code, pid], { stdio: "ignore", windowsHide: true });
+  t.after(() => endAll([[parent.pid, before]]));
+  await until("the child never ran", () => existsSync(pid) && readFileSync(pid, "utf8") !== "");
+  const child = Number(readFileSync(pid, "utf8"));
+  await sleep(20);
+  endAll([[parent.pid, Date.now()]]);
+  assert.ok(isAlive(parent.pid) && isAlive(child));
+  endAll([[parent.pid, before]]);
+  await until("the two still run", () => !isAlive(parent.pid) && !isAlive(child));
 });
 
 const git = (cwd, ...args) => {
@@ -112,16 +160,19 @@ test("a worktree goes with its links, and what they point to stays", async t => 
 // The case hangs when "hang" was built, passes when "good" was, and fails at line 2 of the spec for any other text.
 const VITE = `import { createServer } from "node:http";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
-createServer((_, answer) => answer.end()).listen(port, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + port + "/"));`;
+createServer((_, answer) => answer.end())
+  .listen(port, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + port + "/"));`;
 const PLAYWRIGHT = `import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 const built = readFileSync("../mistak/built.txt", "utf8");
 if (!process.env.MISTAK_BASE_URL) throw new Error("no address");
 if (built === "hang") setInterval(() => {}, 1000);
 else {
-  const errors = built === "good" ? [] : [{ message: "no", location: { file: resolve("tests/a.spec.ts"), line: 2 } }];
+  const file = "a.spec.ts", location = { file: resolve("tests", file), line: 2 };
+  const errors = built === "good" ? [] : [{ message: "no", location }];
   const result = { status: errors.length ? "failed" : "passed", errors };
-  writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify({ suites: [{ specs: [{ tests: [{ results: [result] }] }] }] }));
+  const specs = [{ file, line: 1, tests: [{ results: [result] }] }];
+  writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify({ suites: [{ specs }] }));
 }`;
 
 function madeUpRepository(t) {
@@ -163,12 +214,15 @@ const edit = { file: "apps/mistak/a.txt", text: "good" };
 const run = (name, to, must, more) => ({ ...RUN, name, edits: to ? [{ ...edit, to }] : [], must, ...more });
 
 test("the runner builds, serves and judges each run, and removes its worktree and an earlier call's", async t => {
-  const { dir, root } = madeUpRepository(t), old = join(dir, "flips-tree-999999999"), out = join(dir, "out");
-  git(root, "worktree", "add", "-q", "--detach", old);
+  const { dir, root } = madeUpRepository(t), out = join(dir, "out");
+  // An earlier call's worktree in the temporary folder, and one that another folder holds, which is not the runner's
+  const old = join(dir, "flips-tree-999999999"), other = join(dir, "other/flips-tree-999999999");
+  for (const tree of [old, other]) git(root, "worktree", "add", "-q", "--detach", tree);
+  const env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir };
   const flips = (table, ...more) => {
     write(dir, { "table.json": table });
     const { status, stdout } = spawnSync(process.execPath, [RUNNER, join(dir, "table.json"), "--out", out, ...more],
-      { cwd: root, encoding: "utf8" });
+      { cwd: root, encoding: "utf8", env });
     return { status, stdout, last: stdout.trim().split("\n").at(-1) };
   };
   const good = [run("fault", "broken", "toBe(1)"), run("control", "", "passes")];
@@ -176,16 +230,20 @@ test("the runner builds, serves and judges each run, and removes its worktree an
   assert.equal(pass.last, "flips: PASS (2 of 2 as they must)", pass.stdout);
   assert.equal(pass.status, 0);
   assert.match(pass.stdout, /^flips: fault: as it must, \d+ s: failed at a\.spec\.ts:2: expect\(sent\)\.toBe\(1\);$/m);
-  assert.ok(!existsSync(old));
+  assert.ok(!existsSync(old) && existsSync(other));
+  // A run with an edit is no control
+  assert.equal(flips([good[0], run("edited", "good", "passes"), good[1]], "--only", "fault,edited").last,
+    "flips: PASS (2 of 2 as they must; no control: fault; 1 left out by --only)");
 
   const fail = flips([run("twice", "", "passes", { edits: [{ ...edit, text: "o", to: "" }] }),
-    run("no-build", "bad", "toBe(1)"), run("late", "hang", "toBe(1)", { minutes: 0.01 }), ...good], "--only", "twice,no-build,late,control");
+    run("no-build", "bad", "toBe(1)"), run("late", "hang", "toBe(1)", { minutes: 0.01 }), ...good],
+  "--only", "twice,no-build,late,control");
   assert.equal(fail.last, "flips: FAIL (twice, no-build, late)", fail.stdout);
   assert.equal(fail.status, 1);
   assert.match(fail.stdout, /twice: NOT as it must, \d+ s: .*holds the text 2 times/);
   assert.match(fail.stdout, /no-build: NOT as it must, \d+ s: mistak's build failed/);
   assert.match(fail.stdout, /late: NOT as it must, \d+ s: timeout: the case passed 0\.01 minutes/);
-  assert.equal(git(root, "worktree", "list").trim().split("\n").length, 1);
+  assert.equal(git(root, "worktree", "list").trim().split("\n").length, 2);
 
   for (const [args, why] of [[["--only", "other"], /no run has the name "other"/],
     [["--commit", "nothing"], /nothing is no commit/], [["--ports", "1"], /ports/]]) {
@@ -201,13 +259,10 @@ test("a killed runner leaves no build, which its shell started, and no worktree"
   write(dir, { "table.json": [run("stuck", "stuck", "toBe(1)")] });
   const child = spawn(process.execPath, [RUNNER, join(dir, "table.json"), "--out", join(dir, "out")],
     { cwd: root, env: { ...process.env, STUCK_PID: pid }, stdio: "ignore" });
-  const until = async (what, check) => {
-    for (const end = Date.now() + 30_000; !check(); await sleep(50)) assert.ok(Date.now() < end, what);
-  };
+  t.after(() => child.kill());
   await until("the build never ran", () => existsSync(pid) && readFileSync(pid, "utf8") !== "");
   child.kill("SIGKILL");
   const build = Number(readFileSync(pid, "utf8"));
-  const alive = () => { try { return process.kill(build, 0); } catch { return false; } };
-  await until("the build still runs", () => !alive());
+  await until("the build still runs", () => !isAlive(build));
   await until("the worktree stays", () => git(root, "worktree", "list").trim().split("\n").length === 1);
 });

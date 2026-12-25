@@ -116,6 +116,15 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   Commit the case first, then run `node scripts/flips.mjs TABLE --port N` in one job of `scripts/machine run` (2
   threads). Its last line is the result, and `--only NAME` does one run again. The script's header gives the other keys
   and options.
+
+  PASS says where each case failed. It does not say why, so read these in the table and in the last line:
+  - **Each edit** changes only the behaviour that the line checks. An edit that breaks the whole page also makes the
+    case fail at the first line that looks at the page.
+  - **"no control"** in the last line names the runs whose case did not pass on the right code in this call. Such a case
+    could fail with no edit too. Add a control for it, or find the case in a run of the suite on the same commit.
+  - **A `must` with a file and a line number** (`"mistak-practice.spec.ts:325:"`) can name a line outside the case, such
+    as a helper's. Read that line. For a `must` with no line number, the runner takes only a line of the case itself,
+    and only when no other line of the case holds the text.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,
   in Linux's font too" in `docs/decisions/product.md`). To measure a page in DejaVu Sans on this machine:

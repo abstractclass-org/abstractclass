@@ -8,13 +8,15 @@
 //            the search starts at the first `after`. A control can leave `edits` out
 //   spec     the spec file in apps/hedgeschool/tests
 //   case     a text of one case's title there
-//   must     a text of the source line where the case must fail, or "passes"
+//   must     a text of the line where the case must fail, which one line of the case holds, or "passes".
+//            "FILE:LINE:" names a line of a helper, or one of two equal lines
 //   minutes  the case's time limit (5 when left out)
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
 // Its last line is the result: "flips: PASS (N of N as they must)" (exit 0), "flips: FAIL (<the runs>)" (exit 1) or
-// "flips: refused: <why>" (exit 2, before any run).
+// "flips: refused: <why>" (exit 2, before any run). PASS also names the runs whose case has no control in this call (a
+// run of the same case with no edits that passes), and how many runs --only left out.
 // The clean-up: a second process, the guard, waits for this one's end, however it comes. It then ends the build, the
 // preview and the browser, and removes the worktree. When both are ended at once (a machine job's stop), nothing
 // removes the worktree until the next call. When the guard alone is ended, nothing cleans up after a kill.
@@ -26,7 +28,7 @@ import {
 import { rm } from "node:fs/promises";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -76,24 +78,35 @@ export function edited(edits, read) {
   return files;
 }
 
-/** Whether a run's case did what it must, by Playwright's JSON report, and the words for it. `lineAt` gives the source
- *  line of an error's location. */
-export function verdict(report, must, lineAt) {
+/** Whether a run's case did what it must, by Playwright's JSON report, and the words for it. `linesOf` gives a source
+ *  file's lines. A failure outside the case (in a beforeEach or a helper) or at one of several lines with the text
+ *  proves nothing, so `must` has to name such a line by its file and number. */
+export function verdict(report, must, linesOf) {
   const specsOf = suite => [...suite.specs ?? [], ...(suite.suites ?? []).flatMap(specsOf)];
-  const specs = report.suites.flatMap(specsOf);
+  const specs = report.suites.flatMap(specsOf), [spec] = specs;
   const first = error => stripVTControlCharacters(error?.message ?? "").split("\n")[0];
-  if (!specs.length) {
+  if (!spec) {
     const why = first(report.errors?.[0]);
     return [false, !why || why.includes("No tests found") ? "case not found" : `the spec did not load: ${why}`];
   }
   if (specs.length > 1) return [false, `${specs.length} cases have this title`];
-  const result = specs[0].tests[0].results.at(-1), status = result?.status ?? "not run";
+  const result = spec.tests[0].results.at(-1), status = result?.status ?? "not run";
   if (status === "passed") return [must === "passes", "passed"];
   if (status !== "failed") return [false, status === "timedOut" ? "timeout of the case" : status];
-  const [error] = result.errors, at = error?.location;
-  if (!at) return [false, `failed with no line: ${first(error)}`];
-  const line = lineAt(at).trim();
-  return [must !== "passes" && line.includes(must), `failed at ${basename(at.file)}:${at.line}: ${line.slice(0, 150)}`];
+  const [error] = result.errors, { file, line: at } = error?.location ?? {};
+  if (!file) return [false, `failed with no line: ${first(error)}`];
+  const lines = linesOf(file), text = lines[at - 1] ?? "", where = `${basename(file)}:${at}: ${text.trim()}`;
+  const words = `failed at ${where.slice(0, 180)}`;
+  if (/^[^:]+:\d+:/.test(must)) return [where.startsWith(must), words];
+  // The case ends before the next line that is indented no more than its first
+  const indent = line => line.search(/\S/), own = indent(lines[spec.line - 1]);
+  const next = lines.findIndex((line, i) => i >= spec.line && line.trim() && indent(line) <= own);
+  const end = next < 0 ? lines.length : next;
+  const inCase = basename(file) === basename(spec.file) && at >= spec.line && at <= end;
+  if (!inCase) return [false, `${words} (outside the case)`];
+  const times = lines.slice(spec.line - 1, end).filter(line => line.includes(must)).length;
+  if (times > 1) return [false, `${words} (${times} lines of the case hold ${JSON.stringify(must)})`];
+  return [must !== "passes" && text.includes(must), words];
 }
 
 const git = (root, ...args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8", windowsHide: true });
@@ -104,31 +117,42 @@ export async function removeTree(root, tree) {
   git(root, "worktree", "remove", "--force", "--force", tree);
 }
 
-/** Ends the processes `pids` that `start` began, and all that they started. On Windows a parent can be gone before its
- *  children (Node's own children end with it, theirs do not), and taskkill then finds no tree. So this goes by the
- *  parents' ids, among the processes that are younger than this one. */
-function endAll(pids) {
+/** Ends the processes `roots` (pairs of an id and the time before its start) and all that they started. On Windows a
+ *  parent can be gone before its children (Node's own children end with it, theirs do not), and taskkill then finds no
+ *  tree. So this goes by the parents' ids. Windows gives the id of an ended process to another program: so a root, or a
+ *  child of one that has ended, counts only when it started between the root's time and this call. An id whose handle
+ *  is held is not given again, so the handles of the ended processes are held to the end. */
+export function endAll(roots) {
   if (!WINDOWS) {
-    for (const pid of pids) try { process.kill(-pid, "SIGKILL"); } catch { /* it has ended */ }
-  } else if (pids.length) {
-    spawnSync("powershell", ["-NoProfile", "-Command", `$ids = @(${pids})
-      $start = (Get-Process -Id ${process.pid}).StartTime
+    for (const [pid] of roots) try { process.kill(-pid, "SIGKILL"); } catch { /* it has ended */ }
+  } else if (roots.length) {
+    spawnSync("powershell", ["-NoProfile", "-Command", `$ErrorActionPreference = "Stop"
+      function Ms($date) { ([DateTimeOffset]$date).ToUnixTimeMilliseconds() }
+      $roots = @{ ${roots.map(([pid, since]) => `${pid} = ${since}`).join("; ")} }; $held = @{}
       foreach ($i in 1..20) {
-        $found = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt $start -and
-          ($ids -contains $_.ProcessId -or $ids -contains $_.ParentProcessId) })
-        if (!$found) { break }
-        foreach ($p in $found) { $ids += $p.ProcessId; Stop-Process -Id $p.ProcessId -Force -ErrorAction Ignore }
-      }`], { stdio: "ignore", windowsHide: true });
+        $more = $false
+        foreach ($p in Get-CimInstance Win32_Process) { try {
+          $id = [int]$p.ProcessId; $from = [int]$p.ParentProcessId; $parent = $held[$from]
+          $since = if ($parent) { Ms $parent.StartTime } elseif ($roots[$id]) { $roots[$id] } else { $roots[$from] }
+          if ($held[$id] -or !$since) { continue }
+          $at = Ms $p.CreationDate
+          if ($at -lt $since -or (!$parent -and $at -gt ${Date.now()})) { continue }
+          $process = Get-Process -Id $id
+          if (!$process.Handle -or [Math]::Abs((Ms $process.StartTime) - $at) -gt 1) { continue }
+          $held[$id] = $process; $more = $true; $process.Kill()
+        } catch { <# it has ended #> } }
+        if (!$more) { break }
+      }`], { stdio: "ignore", windowsHide: true, timeout: 120_000 });
   }
 }
 
-/** The guard: it reads the processes that run (+pid, -pid) until the runner's end closes its input. */
+/** The guard: it reads the processes that run (+pid time, -pid) until the runner's end closes its input. */
 async function guardTree(root, tree) {
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => {});
-  const live = new Set();
+  const live = new Map();
   try {
     for await (const line of createInterface({ input: process.stdin })) {
-      live[line[0] === "+" ? "add" : "delete"](Number(line.slice(1)));
+      const [pid, since] = line.slice(1).split(" ").map(Number);
+      if (line[0] === "+") live.set(pid, since); else live.delete(pid);
     }
   } catch { /* the runner was killed */ }
   endAll([...live]);
@@ -139,11 +163,12 @@ let guard;
 
 /** Starts a command with its output in `log`. The promise `over` of the child gives its exit code. */
 function start(command, args, { log, ...options }) {
-  const out = openSync(log, "w");
+  const out = openSync(log, "w"), since = Date.now();
   const child = spawn(command, args,
     { ...options, stdio: ["ignore", out, out], detached: !WINDOWS, windowsHide: true });
   closeSync(out);
-  if (child.pid) guard.stdin.write(`+${child.pid}\n`);
+  child.since = since;
+  if (child.pid) guard.stdin.write(`+${child.pid} ${since}\n`);
   child.over = new Promise(done => child.on("error", () => done(1)).on("exit", code => {
     guard.stdin.write(`-${child.pid}\n`);
     done(code ?? 1);
@@ -155,7 +180,8 @@ function start(command, args, { log, ...options }) {
 async function step(what, minutes, command, args, { mayFail, ...options }) {
   const child = start(command, args, options);
   let late = false;
-  const timer = setTimeout(() => { late = true; endAll([child.pid]); }, minutes * 60_000);
+  const end = () => { late = true; endAll([[child.pid, child.since]]); child.kill("SIGKILL"); };
+  const timer = setTimeout(end, minutes * 60_000);
   const code = await child.over;
   clearTimeout(timer);
   if (late) throw new Error(`timeout: ${what} passed ${minutes} minutes (${options.log})`);
@@ -175,7 +201,7 @@ const freePort = () => new Promise(done => {
 
 /** Does the runs in the worktree `tree` and gives the names of those that did not do what they must. */
 async function flip(runs, { root, tree, commit, out, port }) {
-  const bad = [], done = {}, files = new Map(), log = name => join(out, `${name}.log`);
+  const bad = [], files = new Map(), log = name => join(out, `${name}.log`);
   let since = Date.now();
   const tell = (run, [ok, words]) => {
     const seconds = Math.round((Date.now() - since) / 1000);
@@ -184,21 +210,32 @@ async function flip(runs, { root, tree, commit, out, port }) {
     since = Date.now();
   };
   const put = run => {
-    git(tree, "checkout", "-q", "--", ".");
+    const { status, stderr } = git(tree, "checkout", "-q", "--", ".");
+    if (status) throw new Error(`the last run's edits stay: ${stderr}`);
     for (const [file, text] of files.get(run)) writeFileSync(join(tree, file), text);
   };
 
-  /** Builds a site from the tree as it is and starts its preview on `at`. It gives the environment of the cases. */
-  async function serve(site, at, name, previews) {
+  /** Runs a site's step of check:all, and gives its environment. */
+  async function siteStep(site, kind, name) {
     const { allSteps } = await import(pathToFileURL(join(tree, "scripts/check-all.mjs")));
-    const run = async (kind, logName) => {
-      const { cwd, command, env } = allSteps.find(s => s.name === (site === "hedgeschool" ? kind : `${site}-${kind}`));
-      await step(`${site}'s ${kind}`, 10, command, [],
-        { cwd, shell: true, env: { ...process.env, ...env }, log: log(logName) });
-      return env;
-    };
-    await (done[site] ??= run("engine", `${site}-engine`));
-    const env = await run("build", `${name}-${site}-build`), file = log(`${name}-${site}-preview`);
+    const { cwd, command, env } = allSteps.find(s => s.name === (site === "hedgeschool" ? kind : `${site}-${kind}`));
+    await step(`${site}'s ${kind}`, 10, command, [],
+      { cwd, shell: true, env: { ...process.env, ...env }, log: log(name) });
+    return env;
+  }
+
+  /** What every build needs, once, while the tree has no edit. */
+  async function setUp() {
+    await step("npm ci", 15, "npm ci --no-audit --no-fund", [], { cwd: tree, shell: true, log: log("npm") });
+    const sites = new Set([...files.keys()].flatMap(run => run.sites));
+    for (const site of sites) await siteStep(site, "engine", `${site}-engine`);
+  }
+
+  /** Builds a site from the tree as it is and starts its preview on `asked`, or on a free port. It gives the
+   *  environment of the cases. */
+  async function serve(site, asked, name, previews) {
+    const env = await siteStep(site, "build", `${name}-${site}-build`), file = log(`${name}-${site}-preview`);
+    const at = asked || await freePort();
     if (await answers(at)) throw new Error(`port ${at} is taken`);
     const child = start(process.execPath, [join(tree, "node_modules/vite/bin/vite.js"), "preview", "--strictPort",
       "--host", "127.0.0.1", "--port", String(at)], { cwd: join(tree, "apps", site), log: file });
@@ -224,7 +261,7 @@ async function flip(runs, { root, tree, commit, out, port }) {
       { cwd, env: { ...process.env, ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: report }, log: file, mayFail: true });
     if (!existsSync(report)) return [false, `no report (${file})`];
     return verdict(JSON.parse(readFileSync(report, "utf8")), run.must,
-      at => readFileSync(resolve(cwd, at.file), "utf8").split("\n")[at.line - 1] ?? "");
+      source => readFileSync(resolve(cwd, source), "utf8").split("\n"));
   }
 
   const add = ["-C", root, "worktree", "add", "--detach", tree, commit];
@@ -236,16 +273,17 @@ async function flip(runs, { root, tree, commit, out, port }) {
     } catch (error) { tell(run, [false, error.message]); }
   }
   const build = run => JSON.stringify([run.sites, run.edits.filter(({ file }) => !file.startsWith(TESTS))]);
+  let ready;
   for (const group of Map.groupBy(files.keys(), build).values()) {
     // A site that the runs do not name has no address: never a preview that stands on a default port
-    const env = { BASE_URL: "http://127.0.0.1:1", CYANOTYPE_BASE_URL: "", MISTAK_BASE_URL: "" }, previews = [];
+    const env = Object.fromEntries(Object.values(ADDRESS).map(name => [name, ""])), previews = [];
+    env.BASE_URL = "http://127.0.0.1:1";
     let fault;
     try {
-      await (done.npm ??= step("npm ci", 15, "npm ci --no-audit --no-fund", [],
-        { cwd: tree, shell: true, log: log("npm") }));
+      await (ready ??= setUp());
       put(group[0]);
       for (const [i, site] of group[0].sites.entries()) {
-        Object.assign(env, await serve(site, port ? port + i : await freePort(), group[0].name, previews));
+        Object.assign(env, await serve(site, port && port + i, group[0].name, previews));
       }
     } catch (error) { fault = [false, error.message]; }
     for (const run of group) tell(run, fault ?? await runCase(run, env).catch(error => [false, error.message]));
@@ -275,7 +313,7 @@ async function readCall(args) {
     .map(run => ({ ...run, sites: [run.sites].flat(), edits: run.edits ?? [] }));
   const out = values.out ? resolve(values.out) : mkdtempSync(join(tmpdir(), "flips-logs-"));
   mkdirSync(out, { recursive: true });
-  return { runs, root, commit, out, port: Number(values.port ?? 0) };
+  return { runs, left: all.length - runs.length, root, commit, out, port: Number(values.port ?? 0) };
 }
 
 async function main() {
@@ -284,11 +322,14 @@ async function main() {
     console.log(`flips: refused: ${error.message}`);
     return 2;
   }
-  const { runs, root, commit, out } = call, tree = join(realpathSync(tmpdir()), `flips-tree-${process.pid}`);
-  // The worktrees of earlier calls whose process is gone
+  const { runs, left, root, commit, out } = call, temp = realpathSync.native(tmpdir());
+  const tree = join(temp, `flips-tree-${process.pid}`);
+  // The worktrees of earlier calls in this temporary folder whose process is gone
+  const gone = pid => { try { return !process.kill(pid, 0); } catch (error) { return error.code === "ESRCH"; } };
   const worktrees = git(root, "worktree", "list", "--porcelain").stdout;
-  for (const [, left, pid] of worktrees.matchAll(/^worktree (.*\/flips-tree-(\d+))$/gm)) {
-    try { process.kill(Number(pid), 0); } catch (error) { if (error.code === "ESRCH") await removeTree(root, left); }
+  for (const [, old, pid] of worktrees.matchAll(/^worktree (.*\/flips-tree-(\d+))$/gm)) {
+    if (dirname(resolve(old)) !== temp || (Number(pid) !== process.pid && !gone(Number(pid)))) continue;
+    await removeTree(root, old).catch(error => console.log(`flips: an earlier worktree stays: ${error.message}`));
   }
   // Detached, or Node ends it with this process on Windows
   guard = spawn(process.execPath, [import.meta.filename, "--guard", root, tree],
@@ -301,7 +342,11 @@ async function main() {
   guard.stdin.end();
   await over;
   if (existsSync(tree)) bad.push(`the worktree ${tree} stays`);
-  console.log(`flips: ${bad.length ? `FAIL (${bad.join(", ")})` : `PASS (${count} of ${count} as they must)`}`);
+  const controls = runs.filter(run => run.must === "passes" && !run.edits.length);
+  const bare = runs.filter(run => run.must !== "passes"
+    && !controls.some(control => control.spec === run.spec && control.case === run.case)).map(run => run.name);
+  const notes = `${bare.length ? `; no control: ${bare.join(", ")}` : ""}${left ? `; ${left} left out by --only` : ""}`;
+  console.log(`flips: ${bad.length ? `FAIL (${bad.join(", ")})` : `PASS (${count} of ${count} as they must${notes})`}`);
   return bad.length ? 1 : 0;
 }
 
