@@ -43,7 +43,9 @@ test("no case of the browser tests depends on a variable of the environment",
                    + "Write process.env.NAME.");
   const set = Object.fromEntries([...read].filter(name => !(name in FILES))
     .map(name => [name, name.endsWith("_URL") ? "http://127.0.0.1:1" : "1"]));
-  const [without, all] = await Promise.all([casesWith({}), casesWith(set)]);
+  // One after the other. Two at once share Playwright's compile cache, and where it is empty, as in CI, one can read a
+  // compiled spec before its source map is there: its cases then have the compiled file's line numbers.
+  const without = await casesWith({}), all = await casesWith(set);
   assert.ok(without.length > 0, "Playwright lists the cases");
   const only = (some, others) => some.filter(line => !others.includes(line));
   assert.deepEqual({ onlyWithout: only(without, all), onlyWith: only(all, without) }, { onlyWithout: [], onlyWith: [] },
