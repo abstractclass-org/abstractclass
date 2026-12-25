@@ -865,9 +865,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
   is. It has the engine's release files that `apps/cyanotype/engine.lock.json` pins, so the tests that need them run,
   such as the review of Cyanotype's test game. Each job takes the build and the files that its own `check:all` made (its
   steps `cyanotype-engine` and `cyanotype-build`), so every job tests the same builds. Each job keeps Cyanotype's
-  downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview. In CI,
-  `playwright.config.ts` stops the run with a message when `CYANOTYPE_BASE_URL` is missing. Outside CI, the Cyanotype
-  tests skip without it ([working-notes.md](working-notes.md), "The tests on Cyanotype").
+  downloads in a cache, by the lock. Each Cyanotype test that a job runs uses this preview, except the cases that need
+  the partners' test build. In CI, `playwright.config.ts` stops the run with a message when `CYANOTYPE_BASE_URL` is
+  missing. Outside CI, the Cyanotype tests skip without it ([working-notes.md](working-notes.md), "The tests on
+  Cyanotype").
 
   Each job also serves Mistak's build (`apps/mistak`) on port 4175, and sets `MISTAK_BASE_URL=http://127.0.0.1:4175`, in
   the same way: the early access, from the step `mistak-build` of `check:all`. It has the engine's release files that
@@ -885,9 +886,11 @@ a push to `main` that the owner did not say to make. The owner's word to release
   its serial group failed is no skip either: the failed case is the failure. The Windows job's rerun
   (`scripts/fault-rerun.mjs`) does not run when a case skipped itself, so the skip stays in the result. The reporter
   works only with `CI` set: a short run on a computer, with no address of Cyanotype or Mistak, skips their cases on
-  purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A `--reporter`
-  list on a command line replaces the config's list, and then this check does not run, so the workflow gives none
-  (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE` adds a JSON report to the config's list.
+  purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. The cases that
+  need a partners' test build then fail without `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL`
+  (`tests/partner-build.ts`). A `--reporter` list on a command line replaces the config's list, and then this check
+  does not run, so the workflow gives none (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE`
+  adds a JSON report to the config's list.
 
   **A run that is red by a `test.only`.** A `test.only` leaves every other case out of the run, and no reporter sees
   those cases. In CI, `forbidOnly` in `playwright.config.ts` fails such a run before its first case, and the log names

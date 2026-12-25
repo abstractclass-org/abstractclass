@@ -3,7 +3,8 @@
 // throws in CI. The test takes Playwright's list of the cases twice, with none of the variables that the files of
 // tests/ read and with each of them set, and compares the two lists.
 // It does not see a case that depends on another value of a variable than the one here (1, or an address for a name
-// that ends with _URL), on the system (process.platform) or on a file, nor a test.skip that has no reason.
+// that ends with _URL), on a variable that a file outside tests/ reads, on the system (process.platform) or on a file,
+// nor a test.skip that has no reason.
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). It needs the packages of
 // npm ci, but no browser, no build and no preview. The Documents workflow has none of them, and skips it.
 import { test } from "node:test";
@@ -21,8 +22,9 @@ const FILES = {
   MISTAK_NAMES_GAME: "a game outside the repository: review-names.spec.ts adds a case for it, which CI cannot have",
 };
 
-const read = new Set(readdirSync(join(SITE, "tests")).filter(name => name.endsWith(".ts"))
-  .flatMap(name => [...readFileSync(join(SITE, "tests", name), "utf8").matchAll(/process\.env(?:\.|\[["'])(\w+)/g)])
+const texts = readdirSync(join(SITE, "tests")).filter(name => name.endsWith(".ts"))
+  .map(name => [name, readFileSync(join(SITE, "tests", name), "utf8")]);
+const read = new Set(texts.flatMap(([, text]) => [...text.matchAll(/process\.env(?:\.|\[["'])(\w+)/g)])
   .map(match => match[1]));
 
 /** The cases that Playwright lists with the variables `set` and none of the others that the tests read. */
@@ -34,8 +36,11 @@ async function casesWith(set) {
 }
 
 test("no case of the browser tests depends on a variable of the environment",
-     { skip: !existsSync(CLI) && "no npm ci here" }, async () => {
+     { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" }, async () => {
   assert.deepEqual(Object.keys(FILES).filter(name => !read.has(name)), [], "FILES names a variable that no test reads");
+  assert.deepEqual(texts.filter(([, text]) => /process\.env(?!\.\w|\[["'])/.test(text)).map(([name]) => name), [],
+                   "These files read process.env with no variable's name there, so this test cannot set the variable. "
+                   + "Write process.env.NAME.");
   const set = Object.fromEntries([...read].filter(name => !(name in FILES))
     .map(name => [name, name.endsWith("_URL") ? "http://127.0.0.1:1" : "1"]));
   const [without, all] = await Promise.all([casesWith({}), casesWith(set)]);
