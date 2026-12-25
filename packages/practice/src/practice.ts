@@ -197,7 +197,9 @@ export interface KeptPractice<Form extends string = string> {
   form?: Form | null;
   undone?: Takeback[];
   ms?: (number | null)[];
-  run?: string; // the random id of the game as one tab plays it: two tabs with the same game have two (runOf)
+  // The random id of the game as one tab plays it: two tabs with the same game have two (runOf). A game set aside goes
+  // to the site under it (send.ts, storedGame)
+  run?: string;
 }
 
 /** The browser's store of the game in progress, as a game and its page use it (keptStore). `keep` answers whether the

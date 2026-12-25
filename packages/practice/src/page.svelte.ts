@@ -386,11 +386,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  - The browser did not keep it in Your games, and this tab holds it: the card says why.
    *  - It could not be set aside (the engine cannot read it, the page failed, or nothing could hold it): it stays in
    *    progress, and the card says why, and that a new game can lose it (tellUnmade). The next game then replaces it.
-   *  The site stores the game set aside under a new id (send.ts, storedGame). */
+   *  A tab can still play the game on, and it can then be set aside again: it gets a new run each time, the id under
+   *  which the site stores it (send.ts, storedGame). */
   private async asideOne(kept: K, aside: NonNullable<PracticeSite<K, G>["setAside"]>,
                          rules: EngineWorker): Promise<boolean> {
     try {
-      const id = await keptOrTold(() => aside(kept, rules), this.tellNotKept);
+      const id = await keptOrTold(() => aside({ ...kept, run: crypto.randomUUID() }, rules), this.tellNotKept);
       if (this.left) return false;
       // Nothing holds it: the browser refused it and this tab cannot copy it, or the site cannot read it
       if (!id) return this.tellUnmade(kept, this.notKept ? "unkept" : "unread");

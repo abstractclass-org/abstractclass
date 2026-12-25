@@ -33,14 +33,15 @@ export function practiceSender<Side extends string = BlueRed>(site: SendingSite<
   const sides = site.rules?.sides ?? (BLUE_RED as readonly string[] as readonly [Side, Side]);
   /** The game as the site stores it: `record` with no name of the player, the result, the player's outcome, and the
    *  browser's number (null without the visitor's consent). Null for a game with no move played against the bot: an
-   *  Abort before any move keeps nothing. A game set aside gets a new id: another tab can play the same game to its end,
-   *  and the site keeps only the first game sent with an id (design 25). */
+   *  Abort before any move keeps nothing. A game set aside goes under its `run`, not its own id: another tab can play the
+   *  same game to its end, and the site keeps only the first game sent with an id (design 25). The page gives a game that
+   *  a tab can still play a new run at each set aside, and a side copy keeps its tab's (page.svelte.ts). */
   function storedGame(kept: KeptPractice<BotMode>, record: string, result: string, outcome: StoredOutcome,
                       browser: string | null): Stored | null {
     const brought = kept.brought ?? 0;
     if (kept.moves.length <= brought) return null;
     return {
-      version: 1, id: (outcome === "set_aside" ? null : kept.id) ?? crypto.randomUUID(),
+      version: 1, id: (outcome === "set_aside" ? kept.run : kept.id) ?? crypto.randomUUID(),
       browser, ended: storedDay(new Date()), site: site.version,
       bot: { ...kept.bot, form: kept.form ?? null, builds: kept.builds }, ...(kept.komi ? { komi: kept.komi } : {}),
       side: sides[kept.human],

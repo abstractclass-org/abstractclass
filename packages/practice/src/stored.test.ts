@@ -48,6 +48,14 @@ test("a game set aside gets a new id: another tab can play it on, and its end go
   assert.equal(ended?.id, k.id);
 });
 
+test("a side copy goes to the site under its tab's id (`run`) at each visit, so that the site keeps it once", () => {
+  const { storedGame } = practiceSender(site), run = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", side = kept({ run });
+  const [first, again] = [1, 2].map(() => storedGame(side, "north east", "*", "set_aside", null));
+  assert.deepEqual([first?.id, again?.id, storedProblem(first, WORDS)], [run, run, null]);
+  assert.equal(storedGame(side, "north east", "1-0", "won", null)?.id, side.id); // its end is another game to the site
+  assert.ok(!JSON.stringify({ ...first, id: "" }).includes(run)); // the site gets it as the id alone
+});
+
 test("a game's own check of the komi, with the record that names its size", () => {
   const { storedGame } = practiceSender({ ...site, rules: SIZED });
   const at = (komi: number, size: number) => storedGame(kept({ komi }), `[Size "${size}"] north east`, "1-0", "won", null);

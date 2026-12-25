@@ -31,7 +31,7 @@ const game = (moves: string[], more: Partial<KeptPractice> = {}): KeptPractice =
 
 /** A page at its settings card, its rules loaded, in a browser that keeps `kept`. `aside` is the site's setAside. */
 function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promise<string | null> = async () => "id") {
-  const seen = { kept, aside: [] as string[][], errors: [] as unknown[], sides: memorySides<KeptPractice>() };
+  const seen = { kept, aside: [] as string[][], runs: [] as unknown[], errors: [] as unknown[], sides: memorySides<KeptPractice>() };
   let page!: InstanceType<typeof PracticePage<KeptPractice, never>>;
   t.after(effect_root(() => {
     push({}, true);
@@ -40,7 +40,7 @@ function cardOver(t: TestContext, kept: KeptPractice | null, aside: () => Promis
       kept: { load: () => seen.kept, keep: k => { seen.kept = k; return true; }, sides: seen.sides },
       networkName: id => id, engine: () => { throw new Error("no engine here"); }, create: () => { throw new Error("no game here"); },
       track: () => {}, trackOnce: () => {}, engineError: e => { seen.errors.push(e); },
-      setAside: k => { seen.aside.push(k.moves); return aside(); },
+      setAside: k => { seen.aside.push(k.moves); seen.runs.push(k.run); return aside(); },
     });
     pop();
   }));
@@ -781,6 +781,16 @@ test("the page holds its game's lock until the game's end is saved", async t => 
     let left = false;
     await whenLeft(run!, async () => { left = true; });
     return left;
+// The site keeps one game set aside for each run (send.ts, storedGame)
+test("a side copy is set aside with its tab's run, and a game in progress with a run of its own each time", async t => {
+  const { press, seen } = besideALeft(t, async () => { throw new NotKept("full"); });
+  await press();
+  assert.deepEqual(seen.runs, ["left"]);
+  const { page, seen: { runs } } = besideATab(t, [game(["a", "b"], { run: "live" })]); // its tab plays it on meanwhile
+  await page.newGame("blue");
+  assert.equal(new Set([...runs, "live", undefined]).size, 4);
+});
+
   };
   assert.equal(await isLeft(), false);
   const ending = end("resign");
