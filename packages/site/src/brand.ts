@@ -25,6 +25,6 @@ export const svgElement = (shapes: readonly Shape[], size: number) =>
 
 /** Lines of text on a site's link preview picture (its src/lib/brand/card.ts), the first at `x` and `y`. Each line is
  *  markup, not escaped: write `&` as `&amp;` and `<` as `&lt;`. */
-export const text = (x: number, y: number, size: number, fill: string, weight: number, lines: string[]) =>
+export const svgText = (x: number, y: number, size: number, fill: string, weight: number, lines: string[]) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="${weight}">`
   + lines.map((l, i) => `<tspan x="${x}" dy="${i ? size * 1.35 : 0}">${l}</tspan>`).join("") + "</text>";

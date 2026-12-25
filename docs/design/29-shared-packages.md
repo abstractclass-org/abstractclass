@@ -389,7 +389,7 @@ edit in the same commit), so their changes still apply.
     (`chromium.ts`), the theme tokens (`themeTokens.ts`, which each site's link preview picture reads) and the address
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
     import). It holds the footer's links (`SiteFooter.svelte`) and the text of Cyanotype's and Mistak's link preview
-    pictures (`text` in `brand.ts`).
+    pictures (`svgText` in `brand.ts`).
     The build hashes the text of a site's `tools.ts` and page readers, and of the import package's `userscript.ts` and
     `pageCode.ts`, into the userscript's code version (`__USERSCRIPT_CODE__`). So an edit of one of these files, a
     comment too, tells each player with an installed userscript that it is out of date.

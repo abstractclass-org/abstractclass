@@ -868,8 +868,8 @@ Each site's own copy of the same lines moved into a package ([design 29](../desi
 one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer.
 
 - **To the site package:** the footer's links (`SiteFooter.svelte`), the header of Cyanotype and Mistak
-  (`JamHeader.svelte`), the build's commit and address (`buildSite.ts`), and the card's text (`text` in `brand.ts`). The
-  PostHog comment in `analytics.svelte.ts` names both jam sites' checks.
+  (`JamHeader.svelte`), the build's commit and address (`buildSite.ts`), and the card's text (`svgText` in `brand.ts`).
+  The PostHog comment in `analytics.svelte.ts` names both jam sites' checks.
 - **To the import package:** the userscript's two versions (`userscriptVersions.ts`).
 - **The rule for a move:** it saves more lines than it adds, or a copy has drifted into a fault. So these stay in each
   site: the three routes of the tools' files, the notice of an out-of-date tool, the tools page, and the test's list of
@@ -880,7 +880,9 @@ one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer
 - **Measured:** the three sites built before and after with the same settings, and compared file by file. Each HTML
   file and each CSS file is the same but for the hashes in file names and SvelteKit's build version. Each
   `bookmarklet.js` is the same to the byte. The `.user.js` and `.meta.js` files differ in `@version` alone, the build's
-  time. In the scripts, the code differs in the footer's chunk and in the jam sites' layout. The other changed chunks
-  differ in the order of their imports and in minified names.
+  time. In the scripts, the code differs in the footer's chunk and in the jam sites' layout. Each other changed chunk
+  holds the same declarations, with other chunk numbers, another order of imports and other minified names.
+- **The started pages,** which a comparison of the files cannot see: the two builds in headless Chromium at four
+  widths have the same header, footer, accessibility tree, menus, consent banner and Support Us dialog, in 254 states.
 - **The browser tests:** 74 cases passed in headless Chromium 153.0.8010.12, on the tools, Support Us, and the layout of
   each site's pages, menu and "Early Access" link.

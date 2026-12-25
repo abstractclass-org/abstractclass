@@ -3,7 +3,7 @@
 // dark theme, and on the left Tak's board, drawn as the page's board draws it (src/lib/board/pieces.ts).
 // Drawn as SVG here, and to static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
 import { drawingMarkup } from "@abstractclass/site/brandGradient.ts";
-import { shapeMarkup, text } from "@abstractclass/site/brand.ts";
+import { shapeMarkup, svgText } from "@abstractclass/site/brand.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
 import { drawStack } from "../board/pieces.ts";
 import { positionOf } from "../board/position.ts";
@@ -53,9 +53,9 @@ export function card(): string {
     + board(56, 80, 470)
     + `<g transform="translate(${x} 122) scale(${LOGO_PIXELS / 100})">${drawingMarkup(LOGO_LARGE, "card")}</g>`
     + `<g font-family="'Segoe UI', system-ui, sans-serif">`
-    + text(x + 110, 190, 62, TEXT, 700, ["Mistak"])
-    + text(x, 290, 46, LEAD, 600, ["Learn Tak"])
-    + text(x, 360, 30, ABOUT, 400, ["Review your games and analyze any line,",
+    + svgText(x + 110, 190, 62, TEXT, 700, ["Mistak"])
+    + svgText(x, 290, 46, LEAD, 600, ["Learn Tak"])
+    + svgText(x, 360, 30, ABOUT, 400, ["Review your games and analyze any line,",
       "with an engine that runs in your browser."])
-    + text(x, 508, 26, MUTED, 400, ["mistak.abstractclass.org"]) + "</g></svg>";
+    + svgText(x, 508, 26, MUTED, 400, ["mistak.abstractclass.org"]) + "</g></svg>";
 }

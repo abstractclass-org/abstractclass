@@ -6,7 +6,7 @@
 import { CELL_SIZE, MARKS } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";
 import type { Kind, Player } from "#lib/board/position.ts";
-import { text } from "@abstractclass/site/brand.ts";
+import { svgText } from "@abstractclass/site/brand.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
 import { LOGO, shapeMarkup } from "./logo.ts";
 
@@ -66,9 +66,9 @@ export function card(): string {
     + `height="${CARD_HEIGHT}"><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${BG}"/>${board(56, 80, 470, 31)}`
     + `<g transform="translate(${x} 122) scale(${LOGO_PIXELS / 100})">${shapeMarkup(LOGO)}</g>`
     + `<g font-family="'Segoe UI', system-ui, sans-serif">`
-    + text(x + 110, 190, 62, TEXT, 700, ["Cyanotype"])
-    + text(x, 290, 46, LEAD, 600, ["Learn Blueprints"])
-    + text(x, 360, 30, ABOUT, 400, ["Review your games and analyze any line,",
+    + svgText(x + 110, 190, 62, TEXT, 700, ["Cyanotype"])
+    + svgText(x, 290, 46, LEAD, 600, ["Learn Blueprints"])
+    + svgText(x, 360, 30, ABOUT, 400, ["Review your games and analyze any line,",
       "with an engine that runs in your browser."])
-    + text(x, 508, 26, MUTED, 400, ["cyanotype.abstractclass.org"]) + "</g></svg>";
+    + svgText(x, 508, 26, MUTED, 400, ["cyanotype.abstractclass.org"]) + "</g></svg>";
 }
