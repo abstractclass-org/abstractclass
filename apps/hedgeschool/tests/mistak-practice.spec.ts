@@ -21,12 +21,12 @@ import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRAC
   from "../../mistak/src/lib/site.ts";
 import { rightClick, rightDrag } from "./cyanotype-notes.ts";
 import { keepBefore } from "./keep-before.ts";
+import { storedRecords } from "./kept-game.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { keepPractice, mistakBot, moves, pieces, playersTurn, practiceGameOn, reserve, reservePiece, square, status }
   from "./mistak-practice.ts";
 import { MAX_VISITS } from "../../../packages/practice/src/practice.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview,
          expectWorkersEnd, failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
@@ -296,40 +296,30 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
   const sent = await siteStore(page);
-  await practiceGameOn(page); // a1 e5 c3 c2, the player White
+  const mine = ["b1", "d5", "b3", "d2"]; // the start brought has other moves: a1 e5 c3
+  await keepPractice(page, { moves: mine });
   const keptMoves = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null")?.moves ?? null, PRACTICE_GAME_KEY);
-  const bring = async () => {
-    await page.goto("about:blank");
-    await page.goto(atMistak(`/practice#${new URLSearchParams({ record: THREE_MOVES })}`));
-  };
-  await bring();
+  const brought = atMistak(`/practice#${new URLSearchParams({ record: THREE_MOVES })}`);
+  await page.goto(brought);
   const question = page.getByRole("dialog", { name: "Play from this position?" });
   await question.getByRole("button", { name: "Go on with mine" }).click({ timeout: 120_000 });
   await playersTurn(page);
-  await expect(moves(page)).toHaveText(["a1", "e5", "c3", "c2"]);
-  expect(await keptMoves()).toEqual(["a1", "e5", "c3", "c2"]);
-  // Again, and Play from the position: the card, with the start brought
-  await bring();
+  await expect(moves(page)).toHaveText(mine);
+  expect(await keptMoves()).toEqual(mine);
+  expect(await storedRecords(page)).toEqual([]); // not set aside
+  expect(sent).toEqual([]);
+  // Again, and Play from the position: the card, with the start brought, and no game in progress
+  await page.goto("about:blank"); // else the link changes only the address's hash, and the page does not read it
+  await page.goto(brought);
   await question.getByRole("button", { name: "Play from the position" }).click({ timeout: 120_000 });
   await expect(page.getByText("The game starts after the record's 3 moves.")).toBeVisible();
-  // The game set aside is in Your games, unfinished (saveUnfinished): `*` ends its moves, and Mistak writes no Result tag
-  // for it (writeTags)
-  const records = () => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      if (!db.objectStoreNames.contains(store)) { db.close(); resolve([]); return; }
-      const all = db.transaction(store, "readonly").objectStore(store).getAll();
-      all.onsuccess = () => { db.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
-    };
-  }), [NAME, STORES.games] as const);
-  await expect.poll(records).toEqual([
-    expect.stringMatching(/\[Event "Mistak practice"\][^]*\n1\. a1 e5\n2\. c3 c2 \*\n$/)]);
-  await expect.poll(keptMoves).toBeNull(); // no game in progress
-  // The site gets it as set aside
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ side: "white", outcome: "set_aside", result: "*" });
+  await expect.poll(keptMoves).toBeNull(); // once the game is set aside
+  // It is in Your games, unfinished: `*` ends its moves, and Mistak writes no Result tag for it (writeTags)
+  const setAside = expect.stringMatching(/\[Event "Mistak practice"\][^]*\n1\. b1 d5\n2\. b3 d2 \*\n$/);
+  expect(await storedRecords(page)).toEqual([setAside]);
+  // The site gets it too
+  await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
+  expect(sent[0]).toMatchObject({ side: "white", outcome: "set_aside", result: "*", record: setAside });
   expect(errors).toEqual([]);
 });
 
