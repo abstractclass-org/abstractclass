@@ -52,7 +52,7 @@ export interface AnalyticsOptions {
 
 /** PostHog's key and the import of its client, from the build's VITE_POSTHOG_KEY: one project for all the sites. A
  *  build without the key has none: the build drops the import with its branch, so it holds none of PostHog's code
- *  (check:all's step `cyanotype-no-posthog`). */
+ *  (check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`). */
 const POSTHOG = import.meta.env.VITE_POSTHOG_KEY
   ? { key: import.meta.env.VITE_POSTHOG_KEY as string, load: () => import("./posthog.ts") }
   : undefined;
