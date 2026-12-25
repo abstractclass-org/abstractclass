@@ -36,7 +36,7 @@ import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRAC
 import { LITE } from "./cyanotype-review.ts";
 import { expectDangerStyle } from "./danger-style.ts";
 import { keepBefore } from "./keep-before.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { storedRecords } from "./kept-game.ts";
 import { blockStorage, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, faultWrites }
   from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
@@ -100,16 +100,6 @@ const seeded = (s: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 };
 const listed = (page: Page) => page.locator(".movelist .mv").allTextContents();
-/** The records of the games in the site's store (Your games). */
-const storedRecords = (page: Page) => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
-  const open = indexedDB.open(name);
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve([]); return; }
-    const all = open.result.transaction(store, "readonly").objectStore(store).getAll();
-    all.onsuccess = () => { open.result.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
-  };
-}), [NAME, STORES.games] as const);
 
 type BotManifest = { artifacts: { kind: string; id: string }[] };
 /** The practice bot's network in the preview's engine manifest. */

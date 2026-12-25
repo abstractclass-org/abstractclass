@@ -25,8 +25,8 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests, FAULT_MESSAGE } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
+import { storedRecords } from "./kept-game.ts";
 import { practiceBot } from "./practice-bot.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY,
   PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -110,17 +110,6 @@ async function abort(page: Page) {
   await page.getByRole("button", { name: "Abort", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Abort" }).getByRole("button", { name: "Abort", exact: true }).click();
 }
-
-/** The records of the games in the site's store (Your games). */
-const storedRecords = (page: Page) => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
-  const open = indexedDB.open(name);
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve([]); return; }
-    const all = open.result.transaction(store, "readonly").objectStore(store).getAll();
-    all.onsuccess = () => { open.result.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
-  };
-}), [NAME, STORES.games] as const);
 
 /** A record's text that holds `moves` in their order. */
 const inOrder = (moves: string[]) => new RegExp(moves.map(m => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^]*"));

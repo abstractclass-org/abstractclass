@@ -1,5 +1,6 @@
 // Games that the browser holds, in the list of the Review tab, and a delete of one that the browser's storage fails or
-// takes, on the three sites. The games go straight into the site's store, so no engine runs.
+// takes, on the three sites. The games go straight into the site's store, so no engine runs. storedRecords reads that
+// store for the Practice cases too.
 import { expect, type Page } from "./page-log.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { keptGame } from "./cyanotype-review.ts";
@@ -55,3 +56,15 @@ export async function deleteGame(page: Page) {
 
 /** Whether the browser's store holds the list's first game, and its variations. */
 export const heldGame = async (page: Page) => [!!await keptGame(page, KEPT_ID), !!await storedBoard(page, KEPT_ID)];
+
+/** The records of the games in the store of the page's site (Your games): none, too, when the page has not made its
+ *  store yet. Read it once the page has kept its game: a read while the page opens its store can block it (db.ts). */
+export const storedRecords = (page: Page) => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
+  const open = indexedDB.open(name);
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    if (!open.result.objectStoreNames.contains(store)) { open.result.close(); resolve([]); return; }
+    const all = open.result.transaction(store, "readonly").objectStore(store).getAll();
+    all.onsuccess = () => { open.result.close(); resolve(all.result.map(g => String((g as { record: string }).record))); };
+  };
+}), [NAME, STORES.games] as const);
