@@ -13,7 +13,7 @@
 // Mistak, which has a made-up PostHog key (posthog.ts).
 // The review file's cases are in mistak-review-file.spec.ts. A review that a partner kept (`#from=`,
 // PartnerArrival.svelte) cannot reach the keep: Mistak has no partner site, so the page refuses the link before it asks
-// for the review. Only a local build with VITE_PARTNER_TEST=1 takes a partner's page, and the suite does not run on it.
+// for the review. Only the partners' test build takes a partner's page: partner-keep-failure.spec.ts has its cases.
 // The engine is off. The cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run: npx playwright test
 // tests/mistak-keep-failure.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";

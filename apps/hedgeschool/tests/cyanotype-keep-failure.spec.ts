@@ -14,9 +14,9 @@
 // cases are in cyanotype-review-file.spec.ts, and the import page's refusals in cyanotype-import.spec.ts. A review that
 // a partner kept (`#from=`, PartnerArrival.svelte) cannot reach the keep: Cyanotype has no partner site, so the page
 // refuses the link before it asks for the review (cyanotype-import.spec.ts checks that refusal). Only the partners'
-// test build (VITE_PARTNER_TEST=1) takes a partner's page, and the suite does not run on it. The game is the review's
-// test game (cyanotype-review.ts), with the engine off. The cases skip, with a message, when the preview has no engine
-// files. Run: npx playwright test tests/cyanotype-keep-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
+// test build takes a partner's page: partner-keep-failure.spec.ts has its cases. The game is the review's test game
+// (cyanotype-review.ts), with the engine off. The cases skip, with a message, when the preview has no engine files.
+// Run: npx playwright test tests/cyanotype-keep-failure.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";

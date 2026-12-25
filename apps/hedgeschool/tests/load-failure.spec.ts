@@ -15,17 +15,20 @@
 // - `file`: the partner's page sent a file that the site cannot read;
 // - `rejected`: the rules refuse the game or the start.
 // Cyanotype's and Mistak's boards are in cyanotype-start-failure.spec.ts and mistak-start-failure.spec.ts, and a store
-// that does not keep the game in the keep-failure specs. Cyanotype and Mistak have no partner site: the cases of a
-// partner's page run for them only with VITE_PARTNER_TEST=1, on such builds (partner-keep-failure.spec.ts says how).
+// that does not keep the game in the keep-failure specs. Cyanotype and Mistak have no partner site: their cases of a
+// partner's page run on the partners' test builds of the two sites (partner-build.ts), and skip where there is none.
 // Playwright's routes serve the partner's page (partner-page.ts). The engine is off. The cases run on check:all's
 // builds, which have a made-up PostHog key (posthog.ts). Run: npx playwright test tests/load-failure.spec.ts
-// --project=chromium, with CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
+// --project=chromium, with CYANOTYPE_BASE_URL and MISTAK_BASE_URL, and for the partners' cases of the two sites
+// CYANOTYPE_PARTNER_BASE_URL and MISTAK_PARTNER_BASE_URL too.
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { keepAll } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { blockStorage, expectReported, expectTabReview, fillStorage, fillStorageAfterWrites } from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
+import { CYANOTYPE_BUILD, LOCAL_PARTNER, MISTAK_BUILD, noPartnerBuild, partnerTag,
+         type PartnerBuild } from "./partner-build.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { answerPostHog, expectLoadReport, expectOneBoardReport, keepBeacons, loadReports, lookLikeAVisitor, named,
          withBeacons, type Sent } from "./posthog.ts";
@@ -60,9 +63,11 @@ interface Site {
   skip?: (page: Page) => Promise<string>;
   /** The site's name for its engine, as its lines give it. */
   engine: string;
-  /** The start of the site's messages' names (partners.ts), and the partner's origin that its build takes, or null. */
+  /** The start of the site's messages' names (partners.ts), the partner's origin, and the partners' test build that
+   *  takes it: none for Hedge School's, whose every build does. */
   messages: string;
-  partner: string | null;
+  partner: string;
+  build?: PartnerBuild;
   /** The text of a review file, and a record whose game the rules refuse. */
   file: string;
   illegal: string;
@@ -86,7 +91,6 @@ const unstarted = (site: Site, advice: Advice) => `${site.engine} did not start.
 
 /** A link's engine and depth: an engine and a network that the site lacks, and no variations. */
 const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };
-const LOCAL_PARTNER = process.env.VITE_PARTNER_TEST === "1" ? "http://localhost" : null;
 const read = (file: string) => {
   const text = readFileSync(file, "utf8");
   return { text, record: (JSON.parse(text) as { record: string }).record };
@@ -107,7 +111,7 @@ const HEDGE_SCHOOL: Site = {
 };
 const SITES: Site[] = [HEDGE_SCHOOL, {
   name: "Cyanotype", base: CYANOTYPE, skip: noReview, engine: "StampDuty",
-  messages: "cyanotype", partner: LOCAL_PARTNER, file: cyanotype.text, illegal: ILLEGAL,
+  messages: "cyanotype", partner: LOCAL_PARTNER, build: CYANOTYPE_BUILD, file: cyanotype.text, illegal: ILLEGAL,
   record: cyanotype.record, packed: encodeCyanotype({ ...SENDER, tags: blueprints.tags, moves: blueprints.moves }),
   brought: testRecord(2), board: cyanotypeLink("", cyanotypeBoard(parseCyanotype(testRecord(2))), 1),
   line: cyanotypeBoard(parseCyanotype(testRecord(2))).main.join(" "),
@@ -117,7 +121,8 @@ const SITES: Site[] = [HEDGE_SCHOOL, {
   },
 }, {
   name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK), engine: "Takumi",
-  messages: "mistak", partner: LOCAL_PARTNER, file: mistak.text, illegal: '[Size "5"]\n\n1. a1 a1 *\n',
+  messages: "mistak", partner: LOCAL_PARTNER, build: MISTAK_BUILD, file: mistak.text,
+  illegal: '[Size "5"]\n\n1. a1 a1 *\n',
   record: mistak.record, packed: encodeMistak({ ...SENDER, tags: tak.tags, moves: tak.moves }),
   brought: THREE_MOVES, board: mistakLink("", mistakBoard(parseMistak(THREE_MOVES)), 1),
   line: mistakBoard(parseMistak(THREE_MOVES)).main.join(" "),
@@ -173,6 +178,7 @@ for (const site of SITES) {
     /** The site's review file, or its file with the record `record`, as the text that a page sends. */
     const withRecord = (record: string) => JSON.stringify({ ...JSON.parse(site.file), record });
     const alert = (page: Page) => page.getByRole("alert");
+    const tag = partnerTag(site.build);
     /** The button of a shared review that the page has read. */
     const reviewIt = (page: Page) => page.getByRole("button", { name: "Review it" });
 
@@ -383,7 +389,7 @@ for (const site of SITES) {
           await expect(alert(page)).toHaveText(unstarted(site, "Load the page"), { timeout: 60_000 });
         });
 
-        if (site.partner) test("a partner's file counts as `engine`", async ({ page, context, baseURL }) => {
+        test("a partner's file counts as `engine`", { tag }, async ({ page, context, baseURL }) => {
           const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
           await expect(alert(arrival)).toHaveText(
             `${site.name} could not load the review: ${unstarted(site, "Open the link")}`, { timeout: 60_000 });
@@ -398,37 +404,41 @@ for (const site of SITES) {
       await expectFailed(page, "review_share_link", "link");
     });
 
-    if (!site.partner) return;
-    const partner = site.partner;
     /** Opens the review from the partner's page, as window.open does, and answers the review's page. The partner's page
-     *  sends `answer` when the review asks for its file. */
+     *  sends `answer` when the review asks for its file. Skips the case where the site has no partners' test build. */
     async function sendKept(page: Page, context: BrowserContext, address: string, answer: object): Promise<Page> {
-      await servePartner(context, partner);
-      return openFromPartner(page, partner, { address, messages: site.messages, answer });
+      const skip = noPartnerBuild(site.build);
+      test.skip(!!skip, skip);
+      await servePartner(context, site.partner);
+      return openFromPartner(page, site.partner, { address, messages: site.messages, answer });
     }
-    const kept = (baseURL: string | undefined) => at("/review#" + new URLSearchParams({ from: partner }), baseURL);
+    const kept = (baseURL: string | undefined) =>
+      new URL("/review#" + new URLSearchParams({ from: site.partner }), site.build?.base ?? baseURL).href;
     const review = (file: string) => keptReview(site.messages, file);
 
-    test("a kept review that the partner's page cannot send counts as `link`", async ({ page, context, baseURL }) => {
+    test("a kept review that the partner's page cannot send counts as `link`", { tag },
+         async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, kept(baseURL),
                                      { type: `${site.messages}:failed`, message: "sign in first" });
       await expect(alert(arrival)).toContainText("sign in first", { timeout: 60_000 });
       await expectFailed(arrival, "partner_review", "link");
     });
 
-    test("a partner's file that the site cannot read counts as `file`", async ({ page, context, baseURL }) => {
+    test("a partner's file that the site cannot read counts as `file`", { tag }, async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, kept(baseURL), review("{}"));
       await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });
       await expectFailed(arrival, "partner_review", "file");
     });
 
-    test("a partner's file whose game the rules refuse counts as `rejected`", async ({ page, context, baseURL }) => {
+    test("a partner's file whose game the rules refuse counts as `rejected`", { tag },
+         async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, kept(baseURL), review(withRecord(site.illegal)));
       await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 120_000 });
       await expectFailed(arrival, "partner_review", "rejected");
     });
 
-    test("a partner's file that the engine fails to check counts as `engine`", async ({ page, context, baseURL }) => {
+    test("a partner's file that the engine fails to check counts as `engine`", { tag },
+         async ({ page, context, baseURL }) => {
       await failFirstGame(context); // the partner's page opens the review in a new tab
       const arrival = await sendKept(page, context, kept(baseURL), review(site.file));
       await expect(alert(arrival)).toContainText(failed(site, "Open the link"), { timeout: 120_000 });
