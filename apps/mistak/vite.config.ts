@@ -2,25 +2,16 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defaultClientConditions, defineConfig } from 'vite';
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
+import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
 
 // Mistak, Tak's site (docs/design/34-tak-site.md), on Hedge School's and Cyanotype's build (apps/cyanotype).
 
-// The site's version: the commit it is built from (Cloudflare's build names it, else Git), for the footer.
-const commit = process.env.CF_PAGES_COMMIT_SHA ?? process.env.WORKERS_CI_COMMIT_SHA
-	?? (() => { try { return execSync('git rev-parse HEAD').toString().trim(); } catch { return 'unknown'; } })();
-
-// The site's address, for what leaves the site and comes back to it, as Cyanotype's: the tools for playtak's pages
-// (design 34, "The tools for playtak's pages", src/lib/import/tools.ts) update from it and open their games there.
-// The deploy's build of main (.github/workflows/deploy.yml, which sets Cloudflare's build variables) is the live site,
-// a build of another branch its preview, and a local build the local preview server. SITE_ORIGIN sets another.
-const origin = process.env.SITE_ORIGIN
-	?? (process.env.CF_PAGES_BRANCH === 'main' ? 'https://mistak.abstractclass.org'
-		: process.env.CF_PAGES_URL ?? 'http://127.0.0.1:4173');
+// The commit, for the footer, and the site's address, for its tools (src/lib/import/tools.ts).
+const commit = buildCommit(), origin = buildOrigin('https://mistak.abstractclass.org');
 
 // The userscript's versions, for Tampermonkey and for the import page.
 const userscript = userscriptVersion(), code = userscriptCode('src/lib/import', ['tools.ts', 'playtakPage.ts']);

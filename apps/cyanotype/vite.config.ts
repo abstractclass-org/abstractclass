@@ -2,25 +2,16 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defaultClientConditions, defineConfig } from 'vite';
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
+import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
 
 // Cyanotype, Blueprints' site (docs/design/33-cyanotype.md), on Hedge School's build (apps/hedgeschool).
 
-// The site's version: the commit it is built from (Cloudflare's build names it, else Git), for the footer.
-const commit = process.env.CF_PAGES_COMMIT_SHA ?? process.env.WORKERS_CI_COMMIT_SHA
-	?? (() => { try { return execSync('git rev-parse HEAD').toString().trim(); } catch { return 'unknown'; } })();
-
-// The site's address, for what leaves the site and comes back to it: the userscript, which updates from it and opens
-// the import page there (src/lib/game/tools.ts), as Hedge School's. The deploy's build of main
-// (.github/workflows/deploy.yml, which sets Cloudflare's build variables) is the live site, a build of another branch
-// its preview, and a local build the local preview server. SITE_ORIGIN sets another.
-const origin = process.env.SITE_ORIGIN
-	?? (process.env.CF_PAGES_BRANCH === 'main' ? 'https://cyanotype.abstractclass.org'
-		: process.env.CF_PAGES_URL ?? 'http://127.0.0.1:4173');
+// The commit, for the footer, and the site's address, for its tools (src/lib/game/tools.ts).
+const commit = buildCommit(), origin = buildOrigin('https://cyanotype.abstractclass.org');
 
 // The partner sites' test (src/lib/game/partners.ts, design 33, "Partner sites"), as Hedge School's: the deploy's build
 // of the branch partner_test also takes a partner's pages on the developer's own computer (localhost), so that a
