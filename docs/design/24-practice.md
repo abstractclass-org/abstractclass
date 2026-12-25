@@ -555,11 +555,12 @@ How strong each setting plays against people is not measured yet.
   visits and the variety, the choices and the kept game under each site's key, the GTP commands with each site's
   half-life, the takeback's reach, the results and the outcome, and the way in from a position (`practiceHref`, the
   card's line `broughtLine`, the new game `newPractice`, and its `practice_from`, `practiceFrom`). Hedge School's part
-  in `src/lib/practice/hedgefund.ts`: its keys (the kept game `hedge-school:practice-game:1` and the choices
+  in `src/lib/practice/hedgefund.ts`: its keys (the kept game `hedge-school:practice-game:1`, a side copy of each other
+  tab's game `hedge-school:practice-game:1:side:` and its id (item 9), and the choices
   `hedge-school:practice-choices:1`, in the browser's local storage), its networks, the bot's half-life, the turns after
-  a set-up start and the record. Tests: `practice.test.ts` here, and the package's own on a
-  game of words. The score's display settings are kept under `hedge-school:practice-display:2`
-  (`scoreStore` in `packages/practice/src/practice.ts`, which Cyanotype's Practice shares).
+  a set-up start and the record. Tests: `practice.test.ts` here, and the package's own on a game of words. The score's
+  display settings are kept under `hedge-school:practice-display:2` (`scoreStore` in
+  `packages/practice/src/practice.ts`, which Cyanotype's Practice shares).
 - **The card and the frame:** `packages/practice/src/PracticeCard.svelte` (the settings card) and
   `PracticeFrame.svelte` (the game's layout: the row, the square board, the side column and the step bar), which
   Cyanotype's practice shares (design 33). The points bar and its settings: `PointsBar.svelte` (the bar in the row, or
