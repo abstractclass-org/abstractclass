@@ -22,3 +22,8 @@ export const svgDocument = (shapes: readonly Shape[], size = 100, comment = "") 
  *  the site's own: a tool's button on a play site's page, and Tampermonkey's lists. */
 export const svgElement = (shapes: readonly Shape[], size: number) =>
   svgTag(size, ' aria-hidden="true"') + shapeMarkup(shapes) + "</svg>";
+
+/** Lines of text on a site's link preview picture (its src/lib/brand/card.ts), the first at `x` and `y`. */
+export const text = (x: number, y: number, size: number, fill: string, weight: number, lines: string[]) =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="${weight}">`
+  + lines.map((l, i) => `<tspan x="${x}" dy="${i ? size * 1.35 : 0}">${l}</tspan>`).join("") + "</text>";

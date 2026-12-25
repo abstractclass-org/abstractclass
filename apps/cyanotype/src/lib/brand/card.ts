@@ -6,6 +6,7 @@
 import { CELL_SIZE, MARKS } from "#lib/board/cellMarks.ts";
 import { center, hexPath, type Hex } from "#lib/board/hex.ts";
 import type { Kind, Player } from "#lib/board/position.ts";
+import { text } from "@abstractclass/site/brand.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
 import { LOGO, shapeMarkup } from "./logo.ts";
 
@@ -57,10 +58,6 @@ function board(x0: number, y0: number, side: number, k: number): string {
     + `<g clip-path="url(#board)"><path d="${grid}" fill="none" stroke="${GRID}" stroke-width="1.6" opacity="0.7"/>`
     + `${cells}</g>`;
 }
-
-const text = (x: number, y: number, size: number, fill: string, weight: number, lines: string[]) =>
-  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="${weight}">`
-  + lines.map((l, i) => `<tspan x="${x}" dy="${i ? size * 1.35 : 0}">${l}</tspan>`).join("") + "</text>";
 
 /** The link preview picture, as an SVG document. */
 export function card(): string {

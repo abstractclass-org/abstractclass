@@ -3,7 +3,7 @@
 // dark theme, and on the left Tak's board, drawn as the page's board draws it (src/lib/board/pieces.ts).
 // Drawn as SVG here, and to static/brand/card.png by scripts/brand.mjs. For Node: it reads the site's style sheets.
 import { drawingMarkup } from "@abstractclass/site/brandGradient.ts";
-import { shapeMarkup } from "@abstractclass/site/brand.ts";
+import { shapeMarkup, text } from "@abstractclass/site/brand.ts";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
 import { drawStack } from "../board/pieces.ts";
 import { positionOf } from "../board/position.ts";
@@ -20,10 +20,6 @@ const FILL = [token("--piece-white"), token("--piece-black")], EDGE = [token("--
 
 /** The card's size, Open Graph's. */
 export const CARD_WIDTH = 1200, CARD_HEIGHT = 630;
-
-const text = (x: number, y: number, size: number, fill: string, weight: number, lines: string[]) =>
-  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="${weight}">`
-  + lines.map((l, i) => `<tspan x="${x}" dy="${i ? size * 1.35 : 0}">${l}</tspan>`).join("") + "</text>";
 
 const EDGE_WIDTH = { raised: 2.4, top: 1.6, pile: 1.2, bar: 1 };
 /** The logo's size on the card, before the site's name. */
