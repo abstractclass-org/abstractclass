@@ -6,7 +6,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { holdsGame } from "@abstractclass/site/addressHash.ts";
+  import { layoutStartsAnalytics } from "@abstractclass/site/addressHash.ts";
   import { removeUnreadResults } from "@abstractclass/analysis/cache.ts";
   import { ASKS_CONSENT, analytics, consentChosen, startAnalytics } from "#lib/analytics.svelte.ts";
   import { flushPractice } from "#lib/practice/send.ts";
@@ -29,13 +29,13 @@
   // a window of 1,280 × 900 with no scroll bar of its own, as Hedge School's (design 33, "Support Us").
   const SUPPORT_WORDS = `${SITE_NAME} is free. Tips through Ko-fi train ${ENGINE_NAME} and run the site.`;
 
-  // The visit counts start here, unless the address holds a game after its `#` (holdsGame): the page that takes it out
-  // of the address starts them then (Hedge School's design 22). The import page always takes its game out first, and
-  // starts them itself. The banner shows in the browser only, never in the prerendered page.
+  // The visit counts start here, but not on the import page, nor while the address holds a game (layoutStartsAnalytics,
+  // Hedge School's design 22): the page that takes the game out of the address starts them then. The banner shows in
+  // the browser only, never in the prerendered page.
   let mounted = $state(false);
   onMount(() => {
     mounted = true;
-    if (page.route.id !== "/import" && !holdsGame(location.hash)) startAnalytics();
+    if (layoutStartsAnalytics(page.route.id, location.hash)) startAnalytics();
     void flushPractice(); // the practice games that could not be sent before (Hedge School's design 25)
     // The stored analyses that no reader reads: once after a change of their shape, and an earlier engine's that no
     // stored game needs, once after a change of the engine or of what the games need (Hedge School's design 20). The

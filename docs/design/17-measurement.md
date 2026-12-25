@@ -305,7 +305,8 @@ Two rows are not in PostHog as the tables write them:
 The funnel shows where players stop, from the Review tab to the review's export. It follows the review only: its
 second step takes the imports and the loads to the review, and its export step the exports there. A game imported or
 loaded to the review counts on the review's page (`/review`), and one to the board on the board's. A game from
-outside, a tool's or another site's link, counts on the import page (`/import`), where it arrives.
+outside, a tool's or another site's link, counts on the import page (`/import`), where it arrives. A visit of that
+page with no game goes to the tools, and sends no page view of `/import` (design 22).
 
 | Step | Name | Condition |
 |---|---|---|

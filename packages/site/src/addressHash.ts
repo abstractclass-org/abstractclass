@@ -18,6 +18,11 @@ export function holdsGame(hash: string): boolean {
   return !p || [...p.keys()].some(k => k !== "game" && k !== "at"); // none: an older tool's bare record
 }
 
+/** Whether a site's layout starts the analytics as a page opens: `route` is the page's route and `hash` the address's
+ *  part after its path. Not while the address holds a game: the page that takes the game out starts them then. Never on
+ *  the import page: with a game it starts them itself, and with none it goes on to the tools and counts nothing. */
+export const layoutStartsAnalytics = (route: string | null, hash: string) => route !== "/import" && !holdsGame(hash);
+
 /** Whether a link with the part `hash` after its `#`, opened in this tab, has something for the review page to open: a
  *  game that it holds (holdsGame), or a game kept in this browser, by its id (`game`), which no other page opens. A
  *  place on the board alone (`at`) has not. */

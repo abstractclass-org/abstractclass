@@ -7,7 +7,7 @@
 	import { ASKS_CONSENT, analytics, consentChosen, startAnalytics } from '#lib/analytics.svelte.ts';
 	import { flushPractice } from '#lib/practice/send.ts';
 	import { removeUnreadResults } from '@abstractclass/analysis/cache.ts';
-	import { holdsGame } from '@abstractclass/site/addressHash.ts';
+	import { layoutStartsAnalytics } from '@abstractclass/site/addressHash.ts';
 	import ConsentBanner from '@abstractclass/site/ConsentBanner.svelte';
 	import ThemeMenu from '@abstractclass/site/ThemeMenu.svelte';
 	import SiteMenu from '@abstractclass/site/SiteMenu.svelte';
@@ -42,14 +42,13 @@
 	// Ko-fi's tip panel, in the site's own dialog (SupportDialog). Opening it counts (design 17): the tips are Ko-fi's.
 	const support = new Support(analytics);
 
-	// The visit counts start here, unless the address holds a game after its `#` (holdsGame): the page that takes it out
-	// of the address starts them then (design 22). The import page alone goes to the tools, and counts nothing: with a
-	// game, its arrival step starts them, as the review's does (Arrival.svelte). The banner shows in the browser only,
-	// never in the prerendered page.
+	// The visit counts start here, but not on the import page, nor while the address holds a game (layoutStartsAnalytics,
+	// design 22): the arrival step starts them then (Arrival.svelte), or the page that takes the game out of the
+	// address. The banner shows in the browser only, never in the prerendered page.
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
-		if (page.route.id !== '/import' && !holdsGame(location.hash)) startAnalytics();
+		if (layoutStartsAnalytics(page.route.id, location.hash)) startAnalytics();
 		void flushPractice(); // the practice games that could not be sent before (design 25)
 		// The stored analyses that no reader reads: once after a change of their shape, and an earlier engine's that no
 		// stored game needs, once after a change of the engine or of what the games need (design 20). The removal's code

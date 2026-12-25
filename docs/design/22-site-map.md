@@ -60,8 +60,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      told of a move to `/review`, so the link stays here.
    - **A partner's older link to `/import#from=…`** still opens its review: the arrival step takes the review's own
      ways in here too. `/import` with no game goes to `/tools`.
-   - **The analytics:** the layout starts none on `/import`. The arrival step starts them once the game has left the
-     address, and counts the import there (`import_game`, design 17). The page carries `noindex` (design 23).
+   - **The analytics:** the layout starts none on `/import` (`layoutStartsAnalytics` in
+     `packages/site/src/addressHash.ts`, the one rule of every site's layout). The arrival step starts them once the
+     game has left the address, and counts the import there (`import_game`, design 17). With no game, the page counts
+     nothing: the tools page counts the visit. The page carries `noindex` (design 23).
    - **`/review` takes only its own ways in** (`reviewArrives` in `packages/import/src/importHash.ts`): `game=`,
      `packed=`, `from=`, and `tool=` for a tool from before the import page, a userscript that Tampermonkey has not yet
      updated. That game shows the choice and the notice to update the tool, and counts `tool_out_of_date` (design 17) on
@@ -253,8 +255,8 @@ ask where it goes (design 21): with that choice, "import" again names what the p
   `packages/review/src/review.css`), `src/routes/analysis/+page.svelte` (the board's),
   `src/routes/import/+page.svelte` (the games from outside), `src/routes/tools/+page.svelte`,
   `src/routes/+layout.svelte` (the header, the analytics' start), `packages/import/src/importHash.ts` (the parameters,
-  `reviewArrives`), `packages/site/src/addressHash.ts` (`holdsGame`), `src/lib/game/board.ts` and
-  `src/lib/game/share.ts` (`packed`), `src/routes/developers/+page.svelte`.
+  `reviewArrives`), `packages/site/src/addressHash.ts` (`holdsGame`, `layoutStartsAnalytics`),
+  `src/lib/game/board.ts` and `src/lib/game/share.ts` (`packed`), `src/routes/developers/+page.svelte`.
 - `packages/site/src/loadNotice.ts` (the notice when a page's code does not load), each site's `src/hooks.server.ts`
   and the marks in its `src/app.html`, `tests/load-notice.spec.ts`.
 - `packages/site/src/ErrorPage.svelte` and `pageError.ts` (the error page), each site's `src/routes/+error.svelte`

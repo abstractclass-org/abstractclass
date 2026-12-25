@@ -654,7 +654,9 @@ edit in the same commit), so their changes still apply.
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
   `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
   the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
-  scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). `testing/sitemap.ts`: the test that each
+  scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`), and whether a site's layout starts the
+  analytics on a page (`layoutStartsAnalytics`), which each site's `+layout.svelte` calls. `testing/sitemap.ts`: the
+  test that each
   site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `buildSite.ts`: the build's
   commit and the site's address, for each site's `vite.config.ts`. `JamHeader.svelte`: the header of the jam games'
   sites, with a site's name and logo (Hedge School's has other links and widths). `testing/buildValues.ts`: the
