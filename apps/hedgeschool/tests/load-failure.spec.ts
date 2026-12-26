@@ -307,17 +307,14 @@ for (const site of SITES) {
     // the engine answers, with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte).
     // `says`: a part of the line. `open`: brings the page, after the clock stops.
     const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
-    const record = new URLSearchParams({ record: site.illegal });
-    const early: { line: string; says: string; before?: (page: Page, at: (path: string) => string) => Promise<unknown>;
-                   open: (page: Page, at: (path: string) => string) => Promise<unknown> }[] = [
+    type Bring = (page: Page, at: (path: string) => string) => Promise<unknown>;
+    const early: { line: string; says: string; before?: Bring; open: Bring }[] = [
       { line: "Practice's line for an engine that does not start, after a link of the header",
         says: unstarted(site, "Load the page"),
         before: async (page, at) => { await noManifest(page); await page.goto(at("/about"), { waitUntil: "networkidle" }); },
         open: page => page.getByRole("banner").locator('a[href="/practice"]').click() },
       { line: "the editor's line for an engine that does not start", says: unstarted(site, "Load the page"),
         before: noManifest, open: (page, at) => page.goto(at("/editor")) },
-      { line: "Practice's line for a start that the rules refuse", says: "Practice cannot start from this record",
-        open: (page, at) => page.goto(at(`/practice#${record}`)) },
       { line: "the review's line for a game that is not here", says: "This browser has no game none.",
         open: (page, at) => page.goto(at("/review#game=none")) },
       { line: "the review's line for a shared review that does not read", says: "the link is from another version",
@@ -335,47 +332,49 @@ for (const site of SITES) {
           await failDescribes(page);
         },
         open: page => page.reload() },
-      // The parts that every site's page shows from the packages: one site is enough
-      ...(site !== HEDGE_SCHOOL ? [] : [
-        { line: "the Review tab's line for a file chosen before the page's code ran",
-          says: "This is not a Hedge School review file.",
-          open: async (page: Page, at: (path: string) => string) => {
-            const hold = await holdScripts(page);
-            await page.goto(at("/review"), { waitUntil: "commit" });
-            await fileInput(page).setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
-            expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
-            hold.release();
-          } },
-        { line: "Practice's line for a kept game that the page cannot make",
-          says: "The page has an error. Start a new game.",
-          before: async (page: Page, at: (path: string) => string) => { // as engine-failure.spec.ts keeps it
-            const manifest = await page.request.get(at("/engine/manifest.json")).then(r => r.json());
-            const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
-            await keepBefore(page, PRACTICE_GAME_KEY, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0,
-              name: "", seed: 1, moves: [], builds: null, started: new Date().toISOString() });
-          },
-          open: (page: Page, at: (path: string) => string) => page.goto(at("/practice")) },
-        { line: "the panel's line for a link's board whose line the engine fails to read",
-          says: failed(site, "Load the page"), before: (page: Page) => failLineOnce(page, site.line),
-          open: (page: Page, at: (path: string) => string) => page.goto(at(site.board)) },
-        { line: "the Analysis board's notice of a kept board that it cannot open",
-          says: "The Analysis board cannot open your own analysis",
-          before: (page: Page) => keepBoard(page, { ...boardOfLine([]), komi: 1_000_000 }),
-          open: (page: Page, at: (path: string) => string) => page.goto(at("/analysis")) },
-      ]),
-      ...(site.name !== "Cyanotype" ? [] : [
-        { line: "the editor's reason for a text typed before the page's code ran", says: "a position has seven fields",
-          open: async (page: Page, at: (path: string) => string) => {
-            const hold = await holdScripts(page);
-            await page.goto(at("/editor"), { waitUntil: "commit" });
-            const field = page.getByLabel("Position, in the notation");
-            await field.fill("not a position");
-            await field.press("Enter");
-            expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
-            hold.release();
-          } },
-      ]),
     ];
+    // The parts that every site's page shows from the packages: one site is enough
+    if (site === HEDGE_SCHOOL) early.push(
+      { line: "Practice's line for a start that the rules refuse", says: "Practice cannot start from this record",
+        open: (page, at) => page.goto(at("/practice#" + new URLSearchParams({ record: site.illegal }))) },
+      { line: "the Review tab's line for a file chosen before the page's code ran",
+        says: "This is not a Hedge School review file.",
+        open: async (page, at) => {
+          const hold = await holdScripts(page);
+          await page.goto(at("/review"), { waitUntil: "commit" });
+          await fileInput(page).setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+          expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
+          hold.release();
+        } },
+      { line: "Practice's line for a kept game that the page cannot make",
+        says: "The page has an error. Start a new game.",
+        before: async (page, at) => { // as engine-failure.spec.ts keeps it
+          const manifest = await page.request.get(at("/engine/manifest.json")).then(r => r.json());
+          const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
+          await keepBefore(page, PRACTICE_GAME_KEY, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0,
+            name: "", seed: 1, moves: [], builds: null, started: new Date().toISOString() });
+        },
+        open: (page, at) => page.goto(at("/practice")) },
+      { line: "the panel's line for a link's board whose line the engine fails to read",
+        says: failed(site, "Load the page"), before: page => failLineOnce(page, site.line),
+        open: (page, at) => page.goto(at(site.board)) },
+      { line: "the Analysis board's notice of a kept board that it cannot open",
+        says: "The Analysis board cannot open your own analysis",
+        before: page => keepBoard(page, { ...boardOfLine([]), komi: 1_000_000 }),
+        open: (page, at) => page.goto(at("/analysis")) },
+    );
+    if (site.name === "Cyanotype") early.push(
+      { line: "the editor's reason for a text typed before the page's code ran", says: "a position has seven fields",
+        open: async (page, at) => {
+          const hold = await holdScripts(page);
+          await page.goto(at("/editor"), { waitUntil: "commit" });
+          const field = page.getByLabel("Position, in the notation");
+          await field.fill("not a position");
+          await field.press("Enter");
+          expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
+          hold.release();
+        } },
+    );
     for (const { line, says, before, open } of early) {
       test(`${line} shows at once, and the alert says it ALERT_DELAY later`, async ({ page, baseURL }) => {
         const url = (path: string) => at(path, baseURL), shown = alert(page).filter({ hasText: says });

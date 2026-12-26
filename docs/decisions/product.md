@@ -17099,7 +17099,7 @@ the review, the board editors, the import pages and the lines over a board did n
 
 - **One component:** `packages/site/src/AlertText.svelte` holds the wait. The alert around it keeps its role, its class
   and its place, so no word and no look changes. `BoardFailure.svelte` uses it too.
-- **Which alerts wait:** each one that can come with no action of the player, but for two lines (below). The times
+- **Which alerts wait:** each one that can come with no action of the player, but for three lines (below). The times
   are from headless Chromium 153 on the development servers of the three sites, on a busy machine. They count from the
   page's title after a link of the site, and from the start of the page's code after a full load.
 
@@ -17120,12 +17120,15 @@ the review, the board editors, the import pages and the lines over a board did n
   The last three were later than the wait here. They wait for the engine alone, as Practice's refused start does, which
   came at 89 milliseconds on one site and at 296 on another. A faster machine can bring them sooner, so they wait too.
   So does Practice's line for a kept game that the page cannot make, whose time was not measured.
-- **Which alerts do not wait:** those that only an action brings. They are the fields of Practice's settings, the lines
-  at a practice game's end, a delete that failed, the Import, the Review tab's paste and the network put back.
-- **Two lines still without the wait** can come with no action of the player:
+- **Which alerts do not wait:** those that only an action brings. They are the fields of Practice's settings, a
+  delete that failed, the Import, the Review tab's paste and the network put back.
+- **Three lines still without the wait** can come with no action of the player:
   - The review's line of a game that this tab alone holds after a fault of the browser's store (`TabOnlyLine.svelte`).
     When a link brings the game, the import page opens the review by itself. The line came 389 milliseconds after the
     review's title on Hedge School, 245 on Cyanotype and 166 on Mistak.
+  - Practice's line of a last game that is not in Your games (`NotKeptLine.svelte`). A tab closed during the save of a
+    game's end leaves the game in progress. The next visit resumes it at its end and saves it again. With a fault of the
+    store, the line came 459 milliseconds after the title on Mistak.
   - The book's line. It came 531 to 578 milliseconds after the page, and 354 after the title in a later measurement by a
     link of the header. Two files had loaded or failed by then, and a status said before it that the book loads.
 - **A toast keeps its own wait.** It hides its text from sight too, and its text drives its close and its focus.
