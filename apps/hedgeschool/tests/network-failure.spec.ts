@@ -9,32 +9,16 @@
 // (network-race.spec.ts says why, path by path). The games are the first turns of the layout test's game, and the
 // engine runs on the CPU. Run:
 // npm run test:layout -- --project=chromium tests/network-failure.spec.ts, with BASE_URL.
-import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
-import { firstTurns } from "./records.ts";
 import { openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
 import { NETWORK_WORDS } from "./network-hold.ts";
-import { network } from "./networks.ts";
+import { CHOSEN, CHOSEN_RADIO, ENGINE, FIRST, FIRST_RADIO, holdNetwork, networkSetting, NEW_GAME, RECORD }
+  from "./network-choice.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
-const FIXTURE_PATH = "tests/fixtures/hedgefund-review.json";
-const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<string, unknown> & { record: string };
-const RECORD = firstTurns(FIXTURE.record, 3);
-
-/** The network of the settings, which loads, and the network that the case chooses, which does not load. */
-const FIRST = network("HedgeFund 0.2").id, CHOSEN = network("HedgeFund 0.2 Lite").id;
-/** The two networks' choices in the Network setting: each its name, then its download, with no-break spaces. */
-const FIRST_RADIO = /^HedgeFund\s0\.2\s\(/, CHOSEN_RADIO = /^HedgeFund\s0\.2\sLite\s\(/;
-/** The engine's settings: on at the lite review, on the CPU, with two workers. */
-const ENGINE = { on: true, review: "lite", visits: 512, gpu: "off", workers: 2, network: FIRST };
-
-/** The game's record alone, as a review file with no review and no results: the review starts from the rules. */
-const NEW_GAME = { name: "new-game.json", mimeType: "application/json",
-                   buffer: Buffer.from(JSON.stringify({ ...FIXTURE, record: RECORD, review: null, branches: null,
-                                                         analyses: [] })) };
 /** The line above the analysis once it went back to the first network. */
 const BACK_LINE = "The engine did not load the network that you selected. " +
   "It continues with the network that it used before.";
@@ -50,24 +34,11 @@ test.beforeEach(async ({ page, context }) => {
   await page.route("**/test-book/**", route => route.abort());
 });
 
-/** Opens the engine settings' panel, and gives its Network setting. */
-async function networks(page: Page) {
-  const button = page.getByRole("button", { name: "Engine settings" });
-  const panel = page.getByRole("region", { name: "Engine settings" });
-  if (!(await panel.isVisible())) await button.click();
-  return panel.getByRole("radiogroup", { name: "Network" });
-}
-
 /** Chooses the network that does not load. Its download fails once `fail` runs: until then the analysis has dropped
  *  the first network's results and waits. */
 async function chooseFailing(page: Page): Promise<{ fail: () => void }> {
-  let fail!: () => void;
-  const failed = new Promise<void>(resolve => (fail = resolve));
-  await page.route(new RegExp(`/engine/${CHOSEN}/model[^/]*$`), async route => {
-    await failed;
-    await route.abort().catch(() => {});
-  });
-  await (await networks(page)).getByRole("radio", { name: CHOSEN_RADIO }).click();
+  const { release: fail } = await holdNetwork(page, CHOSEN, "abort");
+  await (await networkSetting(page)).getByRole("radio", { name: CHOSEN_RADIO }).click();
   return { fail };
 }
 
@@ -75,7 +46,7 @@ async function chooseFailing(page: Page): Promise<{ fail: () => void }> {
  *  the report once. */
 async function wentBack(page: Page) {
   await expect(page.getByRole("alert").filter({ hasText: BACK_LINE })).toBeVisible({ timeout: 60_000 });
-  const menu = await networks(page);
+  const menu = await networkSetting(page);
   await expect(menu.getByRole("radio", { name: FIRST_RADIO })).toBeChecked();
   await expect(menu.getByRole("radio", { name: CHOSEN_RADIO })).not.toBeChecked();
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "{}").network, ENGINE_KEY))

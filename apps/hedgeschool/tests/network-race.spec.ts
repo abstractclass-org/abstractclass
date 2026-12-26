@@ -13,35 +13,17 @@
 // packages/analysis/src/session.test.ts holds their case. The games are the first turns of the layout test's game, and
 // the engine runs on the CPU. Run:
 // npm run test:layout -- --project=chromium tests/network-race.spec.ts, with BASE_URL.
-import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
-import { firstTurns } from "./records.ts";
 import { earlierReview, EARLIER_REVIEWED, openReviewFile } from "./review-file.ts";
 import { NETWORK_WORDS } from "./network-hold.ts";
-import { network } from "./networks.ts";
+import { CHOSEN, CHOSEN_RADIO, ENGINE, FIRST, FIRST_RADIO, FIXTURE_PATH, holdNetwork, MOVES, networkSetting, NEW_GAME,
+         RECORD, type Held } from "./network-choice.ts";
 import { keepBefore } from "./keep-before.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
-const FIXTURE_PATH = "tests/fixtures/hedgefund-review.json";
-const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<string, unknown> & { record: string };
-/** The game's first three turns: five moves. */
-const TURNS = 3, MOVES = 5;
-const RECORD = firstTurns(FIXTURE.record, TURNS);
-
-/** The network of the settings, which the page loads first, and the network that the case chooses meanwhile: the
- *  two on the menu. */
-const FIRST = network("HedgeFund 0.2").id, CHOSEN = network("HedgeFund 0.2 Lite").id;
-/** The two networks' choices in the Network setting: each its name, then its download, with no-break spaces. */
-const FIRST_RADIO = /^HedgeFund\s0\.2\s\(/, CHOSEN_RADIO = /^HedgeFund\s0\.2\sLite\s\(/;
-/** The engine's settings: on at the lite review, on the CPU, with two workers. */
-const ENGINE = { on: true, review: "lite", visits: 512, gpu: "off", workers: 2, network: FIRST };
-
-/** The game's record alone, as a review file with no review and no results: the review starts from the rules. */
-const NEW_GAME = { name: "new-game.json", mimeType: "application/json",
-                   buffer: Buffer.from(JSON.stringify({ ...FIXTURE, record: RECORD, review: null, branches: null, analyses: [] })) };
-/** The same game as a review by an earlier engine, which opens as a review snapshot (review-file.ts, earlierReview).
+/** The game as a review by an earlier engine, which opens as a review snapshot (review-file.ts, earlierReview).
  *  Its review names the chosen network. A file's game keeps the network that it came with (src/routes/review/
  *  +page.svelte, `own`), and the line that says why the game is reviewed again shows only for the network of the
  *  game's last review (reviewAgainWhy, packages/analysis/src/games.ts). */
@@ -57,19 +39,6 @@ function earlierGame() {
 const AGAIN_LINE = /^We updated .+ after this game's last review, so the engine reviews the game again\.$/;
 
 lookLikeAVisitor();
-
-/** A network's file held until `release` runs. `asked` says whether the page asked for it. */
-type Held = { asked: () => boolean; release: () => void };
-async function hold(page: Page, id: string): Promise<Held> {
-  let release!: () => void, asked = false;
-  const released = new Promise<void>(resolve => (release = resolve));
-  await page.route(new RegExp(`/engine/${id}/model[^/]*$`), async route => {
-    asked = true;
-    await released;
-    await route.continue().catch(() => {}); // the pool that asked may have ended meanwhile
-  });
-  return { asked: () => asked, release };
-}
 
 /** Counts each analysis request that the page sends to the engine's workers, by the request itself: a message
  *  `search`, or a `call` whose request is an analysis (packages/engine/src/client.ts, analyse). A search in slices
@@ -95,9 +64,7 @@ const analyses = (page: Page) =>
 
 /** Chooses a network in the engine settings' panel: the chosen network, or the network that `radio` names. */
 async function chooseNetwork(page: Page, radio = CHOSEN_RADIO) {
-  const button = page.getByRole("button", { name: "Engine settings" }), panel = page.getByRole("region", { name: "Engine settings" });
-  if (!(await panel.isVisible())) await button.click();
-  await panel.getByRole("radiogroup", { name: "Network" }).getByRole("radio", { name: radio }).click();
+  await (await networkSetting(page)).getByRole("radio", { name: radio }).click();
 }
 
 let sent: Sent[];
@@ -148,7 +115,7 @@ for (const chosenFirst of [true, false]) {
 
   test(`the review's start, with a network chosen while the first loads, ${order}: review_open and review_done once, no search twice`, async ({ page }) => {
     test.setTimeout(360_000);
-    const first = await hold(page, FIRST), chosen = await hold(page, CHOSEN);
+    const first = await holdNetwork(page, FIRST), chosen = await holdNetwork(page, CHOSEN);
     await openReviewFile(page, NEW_GAME, { engine: ENGINE });
     await chooseNetwork(page);
     await loadInOrder(page, first, chosen, chosenFirst, sentOnce(page, "review_open"));
@@ -162,7 +129,7 @@ for (const chosenFirst of [true, false]) {
 
   test(`Review again on a review snapshot, with a network chosen while the first loads, ${order}: the line says why, and no second review_open`, async ({ page }) => {
     test.setTimeout(240_000);
-    const first = await hold(page, FIRST), chosen = await hold(page, CHOSEN);
+    const first = await holdNetwork(page, FIRST), chosen = await holdNetwork(page, CHOSEN);
     await openReviewFile(page, earlierGame(), { engine: { ...ENGINE, on: false } });
     await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 60_000 });
     // The game's network changed on the review snapshot, which searches nothing: Review again starts with it
@@ -181,7 +148,7 @@ for (const chosenFirst of [true, false]) {
 
   test(`the Analysis board's start, with a network chosen while the first loads, ${order}: analysis_open and import_game once, no search twice`, async ({ page }) => {
     test.setTimeout(240_000);
-    const first = await hold(page, FIRST), chosen = await hold(page, CHOSEN);
+    const first = await holdNetwork(page, FIRST), chosen = await holdNetwork(page, CHOSEN);
     await keepBefore(page, ENGINE_KEY, ENGINE);
     await page.goto("/analysis#" + new URLSearchParams({ record: RECORD, via: "pasted_record" }));
     await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
