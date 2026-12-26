@@ -593,7 +593,7 @@ How strong each setting plays against people is not measured yet.
   `GameEnd.svelte`: the buttons after a game's end, the line of a game that this tab alone holds, after a refusal or a
   fault, and the line of a save that failed in the site's own code. `NotKeptLine.svelte`: the error line of a fault,
   which both show above the tab's line. Each site's game keeps its end in Your games through the practice's game
-  (`saveWith`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
+  (`save`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
   tab alone holds it, `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next
   game (`tabOnly`, `notKept`), and a game set aside tells it too. The links of the game's end load the next page in a
   browser that keeps the site's data. In a tab that holds games alone, the router opens them, so that the tab keeps them

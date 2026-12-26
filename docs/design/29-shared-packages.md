@@ -76,10 +76,10 @@ edit in the same commit), so their changes still apply.
    analytics with each site's Cloudflare token and keys as parameters and the one PostHog key of the build
    (`analytics.svelte.ts`), PostHog's client (`posthog.ts`), the flag of internal traffic (`internalTraffic.ts`), the
    ranges (`measure.ts`), and the consent banner and its card (`ConsentBanner.svelte`, `CornerCard.svelte`, with the
-   site's mark as a parameter). The engine settings' changes as events went into the analysis package
-   (`settingChanges.ts`), the exports' event into the
-   review's (`exportEvents.ts`) and a practice game's parameters into the practice's (`practiceEvents.ts`), each with
-   the site's analytics and its networks' names as parameters.
+   site's mark as a parameter. The banner decides itself whether to show). The engine settings' changes as events
+   went into the analysis package (`settingChanges.ts`), the exports' event into the review's (`exportEvents.ts`) and a
+   practice game's parameters into the practice's (`practiceEvents.ts`), each with the site's analytics and its
+   networks' names as parameters.
    The review file (Hedge School's design 13) moved out of Hedge School's `src/lib/game/reviewFile.ts` with
    Cyanotype's review files. Its build, its reader, its import and its export from the store went into the analysis
    package (`reviewFile.ts`). Each site gives its name, its format, its record's reader, its store of games and its
@@ -686,7 +686,9 @@ edit in the same commit), so their changes still apply.
   build's values for a test in Node that reads a site's `edition.ts`. `release-check.mjs`: the checks of a deployed site
   that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
-  and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). It runs in Node. It reads the
+  and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). The option `practiceGames`
+  checks the Function that keeps the practice games, on Hedge School and Cyanotype. Mistak has its own check of it, as
+  a deployment before its database is right there. It runs in Node. It reads the
   engine's files with the engine package's `artifacts.ts`. It takes a failed request's reason from that package's
   `fetchReason` (`errors.ts`), as the engine step (`fetch-engine.mjs`) does. So the site package depends on the engine
   package. No page imports `release-check.mjs`. The frame's code in the browser imports two small modules of the engine
@@ -748,7 +750,8 @@ edit in the same commit), so their changes still apply.
   position too: `practiceHref`, `broughtLine`, `newPractice` and `practiceFrom`, with tests on a game of words),
   `PracticeCard.svelte` (the settings card), `PracticeFrame.svelte` (the game's layout: a square board or one that fills
   the room), `ReplaceGame.svelte` (the question when a start comes while a game is in progress), `game.svelte.ts` (the
-  game's flow, which each site's game extends, with its tests on a game of words), `page.svelte.ts` (the page's flow,
+  game's flow, its save in Your games and the game as the site stores it, which each site's game extends, with its tests
+  on a game of words), `page.svelte.ts` (the page's flow,
   with each site's parts), `practiceEvents.ts` (its events' parameters), `PracticeActions.svelte` and
   `ConfirmEnd.svelte` (Take back, Abort and Resign, and the question before Abort or Resign), `PlayersSkeleton.svelte`
   and `PracticeMoves.svelte` (the row above the board while the bot starts, and the move list's frame),
@@ -756,9 +759,11 @@ edit in the same commit), so their changes still apply.
   storage, with `scoreStore` in `practice.ts`), `PracticeSettings.svelte` and `moveSounds.svelte.ts` (the display
   settings' panel, and the settings shared with the review, with the sound of a move), `PracticeNotice.svelte` (the
   lines on a start or a game), `GameEnd.svelte` (the buttons after a game's end), `stored.ts`, `send.ts` and
-  `storedFunction.ts` (the stored game, design 25), `bot.ts`, `botWorker.ts` and `botMessages.ts` (the page's side of
-  the practice bot and its worker), `botForms.ts` and `botFormsWorker.ts` (the bot's forms, and their worker module
-  with the threaded bot's evaluators), and `practice.css` (the package's Tailwind source). The
+  `storedFunction.ts` (the stored game, design 25), `testing/storedFunction.ts` (the cases of the Function, which each
+  site's `stored.test.ts` runs on its own Function and schema, with the stand-in for D1), `bot.ts`,
+  `botWorker.ts` and `botMessages.ts` (the page's side of the practice bot and its worker), `botForms.ts` and
+  `botFormsWorker.ts` (the bot's forms, and their worker module with the threaded bot's evaluators), and `practice.css`
+  (the package's Tailwind source). The
   package's check is `svelte-check`. A game with board sizes, a result of its own or another komi gives these parts
   options (design 24, "Where it is"). `apps/hedgeschool/src/lib/practice/hedgefund.ts`: Hedge School's part.
 - `packages/measure/` (`@abstractclass/measure`): `measure.ts` (the plan and the results block, with its unit tests),

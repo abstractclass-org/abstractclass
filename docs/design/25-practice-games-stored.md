@@ -153,7 +153,7 @@ Lichess and chess.com keep every game played on them:
   tab, or sent again after a failed send, does not come back after the delete. The check is in the insert's own
   statement, so that a delete cannot come between them. Each tab follows a choice made in another tab (the browser's
   `storage` event), and a game takes the number, and goes with it, only as the browser keeps the choice at that moment.
-- **The banner** (`packages/site/src/ConsentBanner.svelte`, shown by `src/routes/+layout.svelte`): item 5's text, with
+- **The banner** (`packages/site/src/ConsentBanner.svelte`, held by `src/routes/+layout.svelte`): item 5's text, with
   the collie, for the purposes that the build has, in its card (`packages/site/src/CornerCard.svelte`). The check in a
   browser: `tests/analytics.spec.ts` (the banner's one purpose) and `tests/practice-games.spec.ts` (the consent across
   tabs).
@@ -174,8 +174,10 @@ Lichess and chess.com keep every game played on them:
   When the visitor answers, the card goes, and its room with it. A failure line of the form then does not move the
   page. Mistak shows the card in a build that stores practice games (`MISTAK_STORE_PRACTICE_GAMES`), as Cyanotype does,
   with the same room and the same scroll. The check in a browser: `tests/corner-card.spec.ts`, on the three sites.
-- **Tests:** `src/lib/practice/stored.test.ts` checks the stored game, and the Function on the real schema in Node's
-  own SQLite, behind the part of D1's binding that the Function uses.
+- **Tests:** the practice package's `stored.test.ts` checks the fields that every game has, and
+  `src/lib/practice/stored.test.ts` checks the fields of Enclosure. That file also runs the package's cases of the
+  Function (`packages/practice/src/testing/storedFunction.ts`) on the real schema in Node's own SQLite, behind the part
+  of D1's binding that the Function uses. Cyanotype and Mistak run the same cases on their own Function and schema.
 
 ## Log entries
 

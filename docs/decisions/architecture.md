@@ -1186,3 +1186,15 @@ bar.
   combination of what is brought, the check's answer and the kept board. In Chromium 153 the old markup and the
   component make the same changes to the page, and a change of one line leaves the other line's element in place.
   `tests/network-failure.spec.ts` has a case on Openings with both lines.
+
+### The last copies of the practice games' parts move to the packages (2026-12-27)
+
+- **What moved:** the consent banner's check of whether it shows, a practice game's save and its stored game, the check
+  of the Function in `release-check.mjs`, and the tests of the Function and of the stored game's shared fields
+  ([design 29](../design/29-shared-packages.md)).
+- **The Function's cases still run three times,** once for each site. A package reads no site's file, and a copy of a
+  schema in the package could differ from the sites' migrations with no failure.
+- **What stays in each site:** `saveUnfinished`, as each site's rules refuse other starts, and Mistak's check of its
+  Function, which accepts a deployment before its database.
+- **The layout tests:** the cases that decline the consent declined it on Hedge School alone. They measured
+  Cyanotype and Mistak with the banner up. They now decline it on each site.
