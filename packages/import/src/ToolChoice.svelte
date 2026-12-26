@@ -40,7 +40,9 @@
   <p class="px-4 py-3 bg-panel border border-accent rounded-lg" role="status">{@render notice()}</p>
 {/if}
 <h1 class="text-2xl font-bold">{heading}</h1>
-<p><strong>{players}</strong>, {length}.</p>
+<!-- `anywhere`: a name wider than its line breaks inside the word. The page's box is a grid, whose column takes the
+     longest word's width with `break-word`. -->
+<p><strong class="[overflow-wrap:anywhere]">{players}</strong>, {length}.</p>
 {@render children?.()}
 {#if pending}
   <p class="text-muted" role="status">{pending}</p>

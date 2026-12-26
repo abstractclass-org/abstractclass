@@ -16425,3 +16425,22 @@ follows pushes the room down.
   example of each to the byte, on each site (`src/lib/game/storedForms.test.ts`).
 - **Cyanotype and Mistak** keep their texts: Blueprints' rules count points, and Tak's count flats. A game gives the two
   names in one setting of its view (`cardNames`), and only Hedge School gives it.
+
+### A player's long name breaks inside the word (2026-12-26)
+
+- **The fault:** a name of 45 characters with no space made three pages wider than a phone: the import page, a shared
+  review's arrival and the Review tab's list of games. In the question before a delete, the name ran out of the box.
+- **How long a name can be:** playtak.com takes 16 characters (its server's code). The longest of 300 names on
+  strategyjam.org's public leaderboard has 32, and Practice's field takes 40. No limit was found for meaf.us, and a
+  pasted record has none. The browser cases use 45.
+- **The widths,** the same on the three sites, in Playwright's Chromium 153, headless, with a window of 320 pixels:
+
+  | Page | Segoe UI, 40 | Segoe UI, 45 | DejaVu Sans, 40 | DejaVu Sans, 45 |
+  |---|---|---|---|---|
+  | The import page, a shared review's arrival | 329 | 366 | 389 | 434 |
+  | The Review tab | 348 | 382 | 390 | 430 |
+
+  At 390 pixels, only 45 characters in DejaVu Sans were too wide. After the change, each page is as wide as the window.
+- **The choice:** `overflow-wrap: anywhere` on the three pages. Each stands in a grid, whose column keeps the width of
+  the longest word with `break-word`. The question's box has its own width, so its name has `break-word`.
+- **What stays:** the players' cards and "Continue your last review" cut a long name with "…".

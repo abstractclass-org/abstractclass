@@ -8,13 +8,24 @@
 //   - The Notices page: a library's URL in its copyright line could not break (packages/site, LibraryNotices.svelte).
 //   - The header: in the early edition, in DejaVu Sans, the row did not fit 320 pixels with "Early Access" on Hedge
 //     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte).
+//   - A player's long name with no space: the import page, a shared review's arrival and the Review tab's list of games
+//     were as wide as the name, and it ran out of the question before a delete (packages/import, ToolChoice.svelte, and
+//     packages/review, SharedIntro.svelte and GameList.svelte). These cases fail in Segoe UI too.
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
-import { CYANOTYPE, LITE, toolLink } from "./cyanotype-review.ts";
+import { keptRows, openKeptGames } from "./kept-game.ts";
+import { CYANOTYPE, LITE, testRecord, toolLink } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
+import { encodeShare } from "../src/lib/game/share.ts";
+import { parseRecord } from "../src/lib/game/record.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
+import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
+import { encodeShare as encodeMistak } from "../../mistak/src/lib/game/share.ts";
+import { parseRecord as parseMistak } from "../../mistak/src/lib/game/record.ts";
+import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 
 /** The sites: each one's preview (Hedge School's is the run's own address, BASE_URL) or why the run has none, its
  *  engine off before each load, its board editor (Mistak's with a position that no game reaches, whose two reasons are
@@ -174,5 +185,48 @@ for (const s of SITES) for (const touch of [false, true]) {
         expect(new URL(page.url()).pathname).toBe(path);
       }
     });
+  });
+}
+
+/** A made-up name of 45 characters with no space. Practice takes 40, and a pasted record takes any. */
+const LONG_NAME = "Bartholomew_the_Extraordinarily_Patient_Rival";
+/** The sender's side of a shared review: a network and an engine that the sites lack, and no variations. */
+const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [] };
+/** Each site's short game of LONG_NAME against Bo: its record, the play site that a tool brings it from, and the text
+ *  of its shared review's link. */
+const NAMED: Record<string, { record: string; from: string; packed: (record: string) => string }> = {
+  "Hedge School": { record: `[Blue "${LONG_NAME}"]\n[Red "Bo"]\n\n1. D10-G10 2. N11-Q10 L10-N11 *`,
+    from: "strategyjam.org", packed: record => encodeShare({ ...SENDER, ...parseRecord(record) }) },
+  "Cyanotype": { record: `[Blue "${LONG_NAME}"]\n[Red "Bo"]\n\n${testRecord(2).replace(/^\[.*\]\s*$/gm, "").trim()}\n`,
+    from: "strategyjam.org", packed: record => encodeCyanotype({ ...SENDER, ...parseCyanotype(record) }) },
+  "Mistak": { record: `[Player1 "${LONG_NAME}"]\n[Player2 "Bo"]\n[Size "5"]\n\n1. a1 e5\n2. c3 *\n`,
+    from: "playtak.com", packed: record => encodeMistak({ ...SENDER, ...parseMistak(record) }) },
+};
+
+for (const s of SITES) {
+  test(`${s.site}'s pages at 320 pixels do not scroll sideways for a player's long name`, async ({ page }) => {
+    test.skip(s.skip !== "", s.skip);
+    const { record, from, packed } = NAMED[s.site], named = page.locator("main strong", { hasText: LONG_NAME });
+    await s.engineOff(page);
+    await setWidth(page, 320);
+
+    const sent = new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: from, record });
+    await page.goto(s.at(`/import#${sent}`));
+    await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
+    await expect(named).toBeVisible();
+    expect(await scrollsSideways(page), "the import page").toEqual([]);
+
+    await page.goto(s.at(`/review#packed=${packed(record)}`));
+    await expect(named).toBeVisible({ timeout: 120_000 });
+    expect(await scrollsSideways(page), "the shared review's arrival").toEqual([]);
+
+    await openKeptGames(page, s.at("/review"), record);
+    await expect(keptRows(page)).toContainText(LONG_NAME);
+    expect(await scrollsSideways(page), "the Review tab").toEqual([]);
+
+    await keptRows(page).getByRole("button", { name: /^Delete / }).click();
+    const question = page.getByRole("alertdialog", { name: "Delete this game?" });
+    await expect(question).toContainText(LONG_NAME);
+    expect(await question.evaluate(e => e.scrollWidth - e.clientWidth), "past the question's box").toBe(0);
   });
 }

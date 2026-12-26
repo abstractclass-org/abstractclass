@@ -48,9 +48,10 @@
     <ul class="grid gap-1.25 mb-1.5">
       {#each games as game (game.id)}
         <!-- A game's link leaves its click to the browser, not to the router (data-sveltekit-reload): a change of the
-             `#` alone, which the review page answers with its review of that game (its hashchange). -->
+             `#` alone, which the review page answers with its review of that game (its hashchange). `anywhere`: a name
+             wider than the row breaks inside the word. With `break-word`, the row keeps the longest word's width. -->
         <li class="flex flex-wrap items-baseline gap-2.5">
-          <a href={game.href} data-sveltekit-reload>{game.title}</a>
+          <a class="[overflow-wrap:anywhere]" href={game.href} data-sveltekit-reload>{game.title}</a>
           <span class="text-sm text-muted">{game.detail}</span>
           <span class="ml-auto flex items-center gap-1.5"><ExportMenu side="bottom" light {...game.exports} />
             <button type="button" class="px-2 py-0 text-xs" aria-label="Delete {game.title}"
@@ -70,5 +71,6 @@
 {/if}
 <!-- Text that a player follows: strict Simplified Technical English. -->
 <ConfirmDialog open={!!deleting} title="Delete this game?" action="Delete" onanswer={answerDelete}>
-  {site} will delete the game <strong>{deleting?.name}</strong> from this browser. You cannot undo this action.
+  {site} will delete the game <strong class="wrap-break-word">{deleting?.name}</strong> from this browser.
+  You cannot undo this action.
 </ConfirmDialog>
