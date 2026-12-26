@@ -5,17 +5,19 @@
   import Board from "#lib/board/Board.svelte";
   import { EdgeInput } from "#lib/board/edgeInput.svelte.ts";
   import EdgeInputHint from "#lib/board/EdgeInputHint.svelte";
-  import { EngineError, EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+  import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
   import { edgeName, parseEdge } from "#lib/engine/notation.ts";
   import { boardPosition, rulesOf, type DescribeReply, type GamePosition } from "#lib/engine/position.ts";
   import { COURSE, lineBoard, type Lesson, type Step } from "#lib/learn/lessons.ts";
+  import { unplayedEdge } from "#lib/learn/unplayedEdge.ts";
   import type { Edge, Position } from "#lib/review/enclosure.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
 
   let lesson = $state.raw<Lesson | null>(null); // raw: the course's own object, so that indexOf finds it
   let k = $state(0);
   let shown = $state.raw<{ position: Position; cut: Edge | null } | null>(null); // the board after the step's edge
-  let wrong = $state<string | null>(null);
+  let wrong = $state<string | null>(null); // why the player's edge does not do the task
+  let failed = $state<string | null>(null); // the engine failed at the check of the edge
   const done = $state<Record<string, number>>({}); // steps done, by lesson
   const input = new EdgeInput(edge => void attempt(edge));
 
@@ -59,7 +61,7 @@
   });
 
   function openLesson(l: Lesson) { lesson = l; k = 0; resetStep(); }
-  function resetStep() { shown = null; wrong = null; input.reset(); }
+  function resetStep() { shown = null; wrong = failed = null; input.reset(); }
   // The engine plays the edge on the step's board. A legal edge that does the task shows the board after it. Any other
   // edge leaves the board as it is, with the step's hint.
   let asked = 0; // only the latest edge counts
@@ -67,7 +69,7 @@
     const s = step;
     if (!s?.task || shown) return;
     const mine = ++asked, current = () => mine === asked && s === step;
-    wrong = null;
+    wrong = failed = null;
     const e = await startEngine();
     if (!e || !current()) return;
     try {
@@ -80,10 +82,8 @@
       done[lesson!.id] = Math.max(done[lesson!.id] ?? 0, k + 1);
     } catch (err) {
       if (!current()) return;
-      // The engine names an illegal edge in the moves field (game/check.ts): an edge entered before it gave the legal
-      // edges. Any other error is the engine's or the step's.
-      if (!(err instanceof EngineError && err.field === "moves")) console.warn("learn: the edge was not played", err);
-      wrong = "The rules do not allow this edge.";
+      ({ wrong, failed } = unplayedEdge(err));
+      if (failed) console.warn("learn: the edge was not played", err);
     }
   }
   function nextStep() {
@@ -161,7 +161,9 @@
             {#if step.task}
               {#if noEngine}<p class="text-sm text-error" role="alert">The engine did not start. This page cannot check your edge.</p>
               {:else}<EdgeInputHint {input} player={board.player} />{/if}
-              {#if wrong}<p class="text-mistake">Not quite. {wrong}</p><button onclick={resetStep}>Try again</button>{/if}
+              {#if wrong}<p class="text-mistake">Not quite. {wrong}</p>
+              {:else if failed}<p class="text-error" role="alert">{failed}</p>{/if}
+              {#if wrong || failed}<button onclick={resetStep}>Try again</button>{/if}
             {:else}
               <button class="btn-primary" onclick={nextStep}>Continue</button>
             {/if}

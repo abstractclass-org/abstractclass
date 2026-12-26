@@ -17129,3 +17129,16 @@ the review, the board editors and the lines over a board did not.
 - **Tests:** `load-failure.spec.ts` has a case for each kind of line, on each site where the line is in the site's own
   page. The page's clock stands still, and the case reads the alert before and after the wait. No screen reader was
   tried.
+
+### Learn tells a failed engine from an edge that the rules do not allow (2026-12-27)
+
+abscls-k2r9s. When the engine failed at the check of an edge, Learn said "Not quite. The rules do not allow this edge.",
+also of a legal edge. The page now gives the site's line, "The engine has an error. Load the page again.", as an alert
+with the error's colour and with no "Not quite." before it. "Try again" stays under both lines: it gives the step's
+board back without a new load of the page, which would lose the lesson's progress.
+
+- **The choice of the words** is `apps/hedgeschool/src/lib/learn/unplayedEdge.ts`, with a unit case for each. The engine
+  names an illegal edge in the request's moves field. Any other error is a failed engine.
+- **The page itself has no browser case,** as Learn is not in the Early Access edition. It was checked by hand on the
+  development server of the full edition, with an engine that fails at the check and with an illegal edge that was
+  entered before the engine gave the legal edges.
