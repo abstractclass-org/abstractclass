@@ -4,7 +4,7 @@ import type { Unreached } from "@abstractclass/engine/protocol.ts";
 import { refusedGame } from "./games.ts";
 
 /** What was brought: a record's line, a set-up start alone, or a link's or a file's lines. */
-export interface Brought<R> { kind: "record" | "position" | "link" | "file"; record?: R }
+export interface BroughtBoard<R> { kind: "record" | "position" | "link" | "file"; record?: R }
 
 /** A site's checks by the engine's rules, each with the problem that refuses the board, or null. They throw when the
  *  engine failed (EngineFailed). `start` names the start in its problem as `what` says. */
@@ -19,7 +19,7 @@ export interface BroughtChecks<R> {
  *  by it: "this position: no game can reach it", "this link: no game can reach its start". An engine that fails in
  *  the check refuses nothing, but the board brought does not open either: `failed` reports the failure, and gives the
  *  site's line for it. */
-export async function broughtProblem<R>(b: Brought<R> | undefined, setUp: string | null | undefined,
+export async function broughtProblem<R>(b: BroughtBoard<R> | undefined, setUp: string | null | undefined,
                                         checks: BroughtChecks<R>, failed: (e: unknown) => string):
     Promise<{ problem: string | null; error: unknown }> {
   if (!b) return { problem: null, error: null };

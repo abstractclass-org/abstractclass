@@ -1182,3 +1182,7 @@ bar.
 - **The checks:** unit cases for `broughtProblem` (a record refused, a start refused, an engine that failed, and nothing
   to refuse). The four pages' old markup and the component, rendered in Node, gave the same HTML with no line, with
   each line alone and with both.
+  The old and the new check, taken from the two pages' source, gave the same notice, count, report and next step in each
+  combination of what is brought, the check's answer and the kept board. In Chromium 153 the old markup and the
+  component make the same changes to the page, and a change of one line leaves the other line's element in place.
+  `tests/network-failure.spec.ts` has a case on Openings with both lines.

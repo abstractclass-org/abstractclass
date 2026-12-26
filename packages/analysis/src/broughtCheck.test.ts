@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { broughtProblem, type Brought } from "./broughtCheck.ts";
+import { broughtProblem, type BroughtBoard } from "./broughtCheck.ts";
 import { loadFailure } from "./games.ts";
 
 /** The board brought `b`, with the set-up start `setUp`, checked by checks that answer `answer` or throw it: what comes
  *  back, how the failure counts, the checks asked, and the failures given to the page. */
-async function checked(b: Brought<string> | undefined, setUp: string | undefined, answer: string | null | Error) {
+async function checked(b: BroughtBoard<string> | undefined, setUp: string | undefined, answer: string | null | Error) {
   const asked: string[][] = [], failures: unknown[] = [];
   const say = async (...what: string[]) => {
     asked.push(what);

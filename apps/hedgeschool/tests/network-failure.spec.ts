@@ -1,6 +1,7 @@
 // A network chosen that does not load (abscls-61561): the analysis goes back to the network that it used before
-// (@abstractclass/analysis/session.svelte.ts, EngineSession's #goBack), on the review and on the Analysis board. The
-// case aborts the chosen network's download once the page has results from the first. The line above the analysis says
+// (@abstractclass/analysis/session.svelte.ts, EngineSession's #goBack), on the review, on the Analysis board and on
+// Openings. The case aborts the chosen network's download once the page has results from the first (on Openings, at a
+// book position, where the engine waits: once the first network has loaded). The line above the analysis says
 // that the network did not load (packages/site/src/engineLines.ts, networkBackLine), the engine settings name the first
 // network again, and so do the settings kept in the browser. The positions get results again: the review is done again,
 // and the board's position on screen has its search again. The engine's error report of kind "load" goes once, on
@@ -94,5 +95,29 @@ test("the Analysis board: a network chosen that does not load gives the analysis
   await wentBack(page);
   await expect(searched).toBeVisible({ timeout: 120_000 });
   await expect(loads).toHaveCount(0);
+  expect(await loadErrors(page)).toHaveLength(1);
+});
+
+test("Openings: a network chosen that does not load has its line above the notice of a record that cannot open",
+     async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.unroute("**/test-book/**"); // Openings needs the book
+  const served = await page.request.get("/test-book/prototype/index.json");
+  test.skip(!served.ok() || !(served.headers()["content-type"] ?? "").includes("json"), "the site serves no test book");
+  await keepBefore(page, ENGINE_KEY, ENGINE);
+  await page.goto("/openings#record=no-record");
+  const notice = /^Openings cannot open this record: .+ Openings shows your last position instead\.$/;
+  const alerts = page.getByRole("alert");
+  await expect(alerts).toHaveText([notice], { timeout: 120_000 });
+  const loads = page.getByText(NETWORK_WORDS), shown = await alerts.elementHandle();
+  await expect(loads).toHaveCount(0, { timeout: 120_000 });
+  const chosen = await chooseFailing(page);
+  await expect(loads).toBeVisible();
+  chosen.fail();
+  await wentBack(page);
+  await expect(loads).toHaveCount(0);
+  await expect(alerts).toHaveText([BACK_LINE, notice]);
+  // The notice is the same element: a screen reader does not read it again as the other line comes
+  expect(await alerts.last().evaluate((e, before) => e === before, shown)).toBe(true);
   expect(await loadErrors(page)).toHaveLength(1);
 });

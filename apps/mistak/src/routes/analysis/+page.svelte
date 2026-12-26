@@ -49,7 +49,7 @@
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { broughtProblem } from "@abstractclass/analysis/broughtCheck.ts";
+  import { broughtProblem, type BroughtBoard } from "@abstractclass/analysis/broughtCheck.ts";
   import { loadFailure } from "@abstractclass/analysis/games.ts";
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
@@ -144,7 +144,7 @@
 
   /** A board brought after the `#`: its tree, its place on the main line, what it is (for a notice), and the record
    *  whose moves the engine checks, else the start that the engine reads. */
-  interface Brought { board: KeptBoard; at: number; kind: "record" | "position" | "link" | "file"; record?: GameRecord }
+  interface Brought extends BroughtBoard<GameRecord> { board: KeptBoard; at: number }
   /** What a board brought counts as (Hedge School's design 17): an import by its source, or a load of saved work.
    *  The address names the source (`via`): a tool's game or a pasted one from the import page, or the Import's paste.
    *  A record or a position with none is a link's. The site's own pages count as neither: the board editor's
@@ -277,17 +277,16 @@
           keptGone = keptProblem;
           kept = null;
         }
-        // The board brought goes by the engine's answer only (recordCheck.ts), as on Hedge School: an engine that fails
-        // refuses nothing, but the board brought does not open either (broughtProblem). Each failure's notice gives
-        // Takumi's line for it (inSiteWords), and each failure counts as `engine`.
-        const { problem, error: refusal } = await broughtProblem(b, setUpStart(b?.board.start), {
+        // The board brought goes by the engine's answer only (recordCheck.ts), as on Hedge School. The notice of an
+        // engine that failed gives Takumi's line for it (inSiteWords), and the failure counts as `engine`.
+        const { problem, error: cause } = await broughtProblem(b, setUpStart(b?.board.start), {
           record: async r => (await recordChecked(rules, r)).problem,
           start: (start, what) => answeredStartProblem(rules, start, what),
         }, e => {
           reportCheck(e, engineError); // the engine's own words go in the report only
           return errorText(inSiteWords(e, ENGINE_NAME, again));
         });
-        why = refusal;
+        why = cause;
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
         if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own

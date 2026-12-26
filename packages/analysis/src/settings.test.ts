@@ -1,8 +1,8 @@
 // Checks a game's own network and depth (settings.ts, ownSettingsOf, withOwn and changeOwn) for a site with two
 // networks on its menus and an earlier one that it still ships, as Hedge School's lock keeps them. Hedge School's
 // engineSettings.test.ts checks them with its own networks. And the Analysis board's own network (an analysis file's,
-// Hedge School's design 21: settings.ts, withBoardNetwork, and kept.ts, keptShipped), and the
-// choice that a page holds for the session (reviewChoice and boardChoice). Run: npm test.
+// Hedge School's design 21: settings.ts, withBoardNetwork, and kept.ts, keptShipped), and the choice that a page holds
+// for the session (reviewChoice and boardChoice). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { REVIEW_PRESETS, boardChoice, changeOwn, ownSettingsOf, reviewChoice, withBoardNetwork, withOwn, type EngineSettings,
@@ -95,4 +95,10 @@ test("the board's choice put back: its own network, into its tree too, or none",
   own = "n2";
   putBack();
   assert.deepEqual([own, engine.network, kept], [null, "n1", ["file", null]]);
+  // The player chooses a network on such a board: it is the browser's (the page's changeEngine), which goes back
+  own = null;
+  putBack = hold();
+  engine.network = "n2";
+  putBack();
+  assert.deepEqual([own, engine.network, kept], [null, "n1", ["file", null, null]]);
 });

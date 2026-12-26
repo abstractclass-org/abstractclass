@@ -482,6 +482,12 @@ test("the GPU's setting changed while a network loads that works: the next pool'
     await turns();
     assert.deepEqual([p.session.gpu !== control, g.engineReady], [true, true], at);
     assert.deepEqual(applied(), [["old", "off"], ["next", "off"]], at);
+    // The old control ended, and the new one is for the pool in use until the session ends
+    const last = pools.at(-1)!;
+    assert.deepEqual([p.session.gpu!.pool === asPool(last), pools[0].onGpuLost, typeof last.onGpuLost],
+                     [true, null, "function"], at);
+    p.session.end();
+    assert.equal(last.onGpuLost, null, at);
     p.end();
   }
 });
