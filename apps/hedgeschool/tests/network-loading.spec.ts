@@ -13,7 +13,7 @@ import { MISTAK, NO_MISTAK, atMistak, expectNoSearch as expectNoMistakSearch, op
   from "./mistak-review.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
-import { keepBefore } from "./keep-before.ts";
+import { keepAll } from "./keep-before.ts";
 import { asModel, network } from "./networks.ts";
 import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
@@ -59,9 +59,11 @@ test("a move that may be Great waits for its search while the network loads", as
   const board = boardOfLine([...line, "E4-H6"]);
   board.nodes.push([great, 1, 1], [reply, 0, 1]);
 
-  await keepBefore(page, CONSENT_KEY, { games: "denied" });
-  await keepBefore(page, ENGINE_KEY, { ...LITE, on: true, network: lite.id });
-  await keepBefore(page, DISPLAY_KEY, { judge: "edge", branchForm: "text", areaMap: { review: false, board: false } });
+  await keepAll(page, {
+    [CONSENT_KEY]: { games: "denied" },
+    [ENGINE_KEY]: { ...LITE, on: true, network: lite.id },
+    [DISPLAY_KEY]: { judge: "edge", branchForm: "text", areaMap: { review: false, board: false } },
+  });
   await page.goto("/about");
   await putResults(page, results);
   const release = await holdNetworks(page);

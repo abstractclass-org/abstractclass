@@ -579,7 +579,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  Only the moves that the player asked to evaluate wait, and only where the searches will come: with the engine on,
    *  also while its network loads (they start once it is loaded), and not in a review snapshot, which searches nothing.
    *  Where the first network does not load, the page shows its line in the place of the moves (engineLines.ts,
-   *  sessionLines). Another network's choice drops the results that a Great rests on (dropAnalysis), so no move waits. */
+   *  sessionLines). Another network's choice drops the results that a Great rests on (dropAnalysis): each move then
+   *  waits for its own searches, not for a Great's. */
   awaitsGreat(key: string): boolean {
     return !this.paused && !this.frozen && this.greatNeeds.awaiting.has(key);
   }
@@ -645,7 +646,6 @@ export class GameAnalysis<G extends GameTypes> {
    *  - `awaiting`: the path keys of the moves that the player asked for and that wait for such a search, for the
    *    confirmation after it, or for the search before them to reach the label budget (awaitsGreat). The labels show
    *    from LABEL_VISITS on, so a move that looks like an only move in that shallower result waits: it is not Best yet.
-   *    The results kept from an earlier visit count too, before the network is loaded.
    *    Each move keeps the path keys of the positions whose searches it waits for (judgeFailed). */
   // Each target has its depth: as deep as the position after the played move or turn, which the confirmation's
   // position is compared with (equalDepth: the player may have searched that position deeper). A move that does not

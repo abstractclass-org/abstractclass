@@ -16984,8 +16984,9 @@ network is loaded.
   (`GameAnalysis.awaitsGreat`). It waits only where the searches will come. With the engine off, and in a review
   snapshot, it shows Best, as before.
 - **A network that does not load:** the analysis itself cannot tell it from one that still loads. It does not need to:
-  the review pages, the Analysis boards and Openings show the engine's line in the place of the moves then. After the
-  choice of another network, no move waits: that choice drops the results that a Great rests on.
+  the review pages, the Analysis boards and Openings show the engine's line in the place of the moves then. The choice
+  of another network drops the results that a Great rests on: each evaluated move then waits for its own searches. When
+  that network does not load, the page takes up the network used before, and the moves get their labels again.
 - **For the three sites:** the rule is in `packages/analysis`, and it is the same by edge or move and by turn.
 - **Tests:** `analysis.test.ts` has the states, and `network-loading.spec.ts` holds the network back on Hedge School's
   Analysis board, reads "Evaluating…", then lets the network load and waits for "Great".

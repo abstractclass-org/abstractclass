@@ -1084,15 +1084,6 @@ test("a move that may be Great waits while the network loads, and not where no s
   assert.equal(snapshot.awaitsGreat("a b x"), false);
 });
 
-test("a turn of two that the board evaluated waits for its Great while the network loads", async () => {
-  const { game, at } = await greatBranch(BOARD_ID, { moves: ["a", "b", "c", "d", "e"], rules: turnsOfTwo });
-  game.engineReady = false;
-  // The turn b c is the only good turn from position 1, and the position before the turn a has no result.
-  game.analysis = [undefined, at(0.44, [["b", 0.44], ["x", 0.6]]), at(0.46, [["c", 0.46], ["y", 0.5]]), at(0.46), at(0.46), at(0.46)];
-  game.judgedMain = { "a b": true, "a b c": true };
-  assert.deepEqual([game.awaitsGreat("a b c"), game.awaitsGreat("a b")], [true, true]);
-});
-
 test("a turn of two that the board evaluates asks for the position before the other player's last turn, and waits for it", async () => {
   const enclosure = { moves: ["a", "b", "c", "d", "e"], rules: turnsOfTwo };
   const { game, at, asked } = await greatBranch(BOARD_ID, enclosure);
@@ -1102,8 +1093,11 @@ test("a turn of two that the board evaluates asks for the position before the ot
   game.analysis = [undefined, at(0.44, [["b", 0.44], ["x", 0.6]]), at(0.46, [["c", 0.46], ["y", 0.5]]), at(0.46), at(0.46), at(0.46)];
   game.judgedMain = { "a b": true, "a b c": true }; // both edges of the turn, as Evaluate quality asks (turnKeys)
   assert.deepEqual(await asked(), [""]); // once, for the turn and for its edge b
-  // The turn waits as a whole, at its last edge c, and the edge b for its own Great.
-  assert.deepEqual([game.awaitsGreat("a b c"), game.awaitsGreat("a b")], [true, true]);
+  // The turn waits as a whole, at its last edge c, and the edge b for its own Great: also while the network loads.
+  for (const ready of [true, false]) {
+    game.engineReady = ready;
+    assert.deepEqual([game.awaitsGreat("a b c"), game.awaitsGreat("a b")], [true, true], `the engine ready: ${ready}`);
+  }
   // The board shows a turn's label only where each of its edges was evaluated: without c, the turn asks for nothing.
   const one = await greatBranch(BOARD_ID, enclosure);
   one.game.analysis = game.analysis;
