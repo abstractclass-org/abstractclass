@@ -163,10 +163,11 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      - **For a screen reader,** each page that fails by a link is announced once. SvelteKit's announcer tells the
        page's title. It says nothing at the first link after a full load that failed, and where its text does not change
        (the same failure twice). There an alert of the error page, hidden from sight, says the line. On a full load the
-       announcer says nothing, and the alert says the line of a page whose code did not load. Another error on a full
-       load has no alert. The alert, and the notice's box, are in the page empty first and get their text 100
-       milliseconds later, because an alert is for a change of its content (MDN's page on the alert role). When the
-       load notice had the time to say the words, as on a very slow computer, the error page's alert stays empty.
+       announcer says nothing, and the alert says the line. Only an address that the site does not have has no alert
+       there: that page takes the place of no other. The alert, and the notice's box, are in the page empty first and
+       get their text 100 milliseconds later, because an alert is for a change of its content (MDN's page on the alert
+       role). When the load notice had the time to say the words, as on a very slow computer, the error page's alert
+       stays empty.
      - **An address that the site does not have:** "There is no page at this address.", with a link to the home page.
      - **Each other error:** "An error stopped this page.", with the button "Load the page again".
 

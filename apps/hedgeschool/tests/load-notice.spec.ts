@@ -10,6 +10,7 @@
 // none of its addresses (playwright.config.ts), so each case stops PostHog's requests. Run: npm run test:layout --
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
+import { stopClock } from "./stop-clock.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
 import { ALERT_DELAY, LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
 
@@ -25,12 +26,6 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
   const response = await page.request.get(address);
   const links = (await response.text()).matchAll(/<link href="([^"]+)" rel="modulepreload"/g);
   return new Set([...links].map(m => new URL(m[1], response.url()).href));
-}
-
-/** Stops the clock of the page's timers, so that an alert gets its text only when a case moves the clock. */
-async function stopClock(page: Page) {
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(1000);
 }
 
 /** Keeps in each page, before its scripts, whether the notice came at any time: its first text. */
@@ -89,7 +84,7 @@ for (const { name: site, at, skip } of SITES) {
       async ({ page, browserName }) => {
         // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
         // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404
-        // case's.
+        // case's. The clock stands, so that an alert gets its text only when the case moves it.
         await stopClock(page);
         await keepNotice(page);
         await page.route(PAGE_NODES, route => route.abort());

@@ -64,8 +64,8 @@ export const MODULE_NOT_LOADED = new RegExp(`${NAMES_MODULE}|${NAMES_NONE}`);
 /** The window's event that tells the script that the error page shows. */
 const ERROR_PAGE_SHOWS = "load-notice-stand-down";
 
-/** How long an alert is in the page, empty, before it gets its text, in milliseconds. A screen reader must know the
- *  alert before its text changes. The time is React Aria's: "found most times less than 100ms were not consistent when
+/** How long an alert, or a toast's status (Toast.svelte), is in the page, empty, before it gets its text, in
+ *  milliseconds. A screen reader must know the element before its text changes. The time is React Aria's: "found most times less than 100ms were not consistent when
  *  announcing with Safari" (LiveAnnouncer.tsx in github.com/adobe/react-spectrum). */
 export const ALERT_DELAY = 100;
 

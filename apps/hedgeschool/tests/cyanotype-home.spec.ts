@@ -13,6 +13,7 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { countEngineWork, engineWork } from "./engine-work.ts";
 import { CYANOTYPE, OTHER_STORED, STORED, TEST_GAME, TURNS, noReview, pasteRecord, readStored, storeReview,
          testRecord } from "./cyanotype-review.ts";
+import { stopClock } from "./stop-clock.ts";
 import { turnFromCount } from "../../../packages/analysis/src/turns.ts";
 import { LABEL_TEXT } from "../../../packages/analysis/src/model.ts";
 import { BAD_LABELS, type Label } from "../../../packages/analysis/src/labels.ts";
@@ -89,8 +90,7 @@ const labelsIn = (labelled: { label: string }[]) => labelled.map(l => l.label).s
 /** Opens the home page with its clock stopped: only `page.clock.runFor` moves its timers and its animation frames. */
 async function openStepped(page: Page) {
   await page.addInitScript(() => { Math.random = () => 0; });
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(1000);
+  await stopClock(page);
   await page.goto(new URL("/", CYANOTYPE).href);
 }
 

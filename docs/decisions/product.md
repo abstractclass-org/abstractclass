@@ -16729,3 +16729,19 @@ one point, so the later one covered the earlier one, on the page and in the save
   lower right hex and read as that hex's.
 - **Why down on the field:** in a hand the earlier number goes up from the usual place. On the field that puts it in the
   middle of the upper right hex, where it reads as that hex's number.
+
+### A page that stops with an error at a full load is announced (2026-12-26)
+
+- **The fault:** a full load that stopped with another error than code that did not load ("An error stopped this page.")
+  gave no live region a text. SvelteKit's announcer is silent at a full load, and the error page's alert got a text
+  there only for the line of code that did not load. Seen in Chromium 153.0.8010.12 on the development servers of the
+  three sites.
+- **The change:** at a full load the alert gets each line but the one of an address that the site does not have. That
+  page takes the place of no other. By a link nothing changes, and nothing that a player sees changes.
+- **The case** answers the request of the route's code with a module that throws as it starts. The module loads, so the
+  error is no "module that did not load". This needs no change of a site's code, and no page with data of its own.
+- **One wait:** a toast that comes into the page with its text holds it back for the same reason and by the same source
+  as the alerts, so `Toast.svelte` takes `ALERT_DELAY` too.
+- **Not tried:** no screen reader, as in the entry above.
+- **The tests:** `tests/error-page.spec.ts`, on the three sites. The cases that stop a page's clock share
+  `tests/stop-clock.ts`.

@@ -6,9 +6,10 @@
 // reader. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
 // MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
+import { stopClock } from "./stop-clock.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
 import { ALERT_DELAY, LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
-import { HOME_ACTION, NOT_FOUND_LINE } from "../../../packages/site/src/pageError.ts";
+import { HOME_ACTION, NOT_FOUND_LINE, STOPPED_LINE } from "../../../packages/site/src/pageError.ts";
 
 /** Keeps in each page, before its scripts, each text that a live region gets (an alert, SvelteKit's announcer), in
  *  order. An alert that comes with its text in it is kept as such: a screen reader may not announce that text. */
@@ -99,8 +100,7 @@ for (const { name: site, at, skip } of SITES) {
       const title = `svelte-announcer: Page did not load · ${site}`;
       // The page's timers run only when the case moves the clock, so the second page fails before the first one's alert
       // gets its turn. SvelteKit follows a link after a frame of the clock.
-      await page.clock.install({ time: 0 });
-      await page.clock.pauseAt(1000);
+      await stopClock(page);
       await keepSaid(page);
       await page.goto(at("/about"), { waitUntil: "networkidle" });
       await page.route(PAGE_NODES, route => route.abort());
@@ -115,11 +115,27 @@ for (const { name: site, at, skip } of SITES) {
       expect(await saidNow(page)).toEqual([title, `alert: ${LOAD_NOTICE.text}`]);
     });
 
+    test("a page that an error of its own stops at a full load is announced once", async ({ page }) => {
+      await keepSaid(page);
+      // The route's code loads, and throws as it starts: no module failed to load, so the line is the one for each other
+      // error. SvelteKit's announcer says nothing at a full load.
+      await page.route(PAGE_NODES, route => route.fulfill({ contentType: "text/javascript",
+                                                            body: 'throw new Error("the case stops this page");' }));
+      await page.goto(at("/practice"));
+      await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(STOPPED_LINE.text);
+      await expect(page).toHaveTitle(new RegExp(`^Page error · ${site}$`));
+      await expect.poll(() => said(page)).toEqual([`alert: ${STOPPED_LINE.text}`]);
+    });
+
     test("an address that the site does not have shows the site's line and a link to the home page",
       async ({ page }) => {
-        await page.goto(at("/no-such-page"));
+        await keepSaid(page);
+        // The server's HTML holds the line already: the page's code has started once the network is idle.
+        await page.goto(at("/no-such-page"), { waitUntil: "networkidle" });
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));
+        // This page takes the place of no other, so no live region gets the line.
+        expect(await said(page)).toEqual([]);
         await errorPage(page).getByRole("link", { name: HOME_ACTION }).click();
         await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
         await expect(errorPage(page)).toHaveCount(0);
