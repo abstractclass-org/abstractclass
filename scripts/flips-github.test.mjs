@@ -54,14 +54,21 @@ test("a green run gives flips.mjs's own PASS with the run's number", async t => 
   assert.ok(said.includes("flips: red: as it must, 9 s: failed at a"));
   assert.ok(said.includes("flips-github: 1.0 min of waiting, 6.5 min of work"));
   assert.equal(started.length, 1);
-  assert.deepEqual(JSON.parse(started[0].input),
-    { ref: "dev", inputs: { table: JSON.stringify(TABLE), commit: COMMIT, variables: VARIABLES } });
+  assert.deepEqual(JSON.parse(started[0].input), {
+    ref: "dev", inputs: { table: JSON.stringify(TABLE), commit: COMMIT, variables: VARIABLES }, return_run_details: true,
+  });
 });
 
 test("the branch and the variables of the call reach GitHub", async t => {
   const { started } = await call(t, { args: ["--ref", "b", "--variables", "VITE_PARTNER_TEST=1"] });
   const { ref, inputs } = JSON.parse(started[0].input);
   assert.deepEqual([ref, inputs.variables], ["b", "VITE_PARTNER_TEST=1"]);
+});
+
+test("--run starts no run, and gives the result of that one", async t => {
+  const { code, last, started } = await call(t, { args: ["--run", "77"] });
+  assert.deepEqual([code, last, started.length], [0, `${PASS}, GitHub run 77`, 0]);
+  assert.match((await call(t, { args: ["--run", "x"] })).last, /refused: x is no run's number/);
 });
 
 test("the call waits for the run's end, over gh calls that fail", async t => {

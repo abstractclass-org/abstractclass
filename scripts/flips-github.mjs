@@ -1,6 +1,6 @@
 // Runs a flips table on GitHub's runner (.github/workflows/flips.yml), and not in this machine's queue: the proof that a
 // browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
-//   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."]
+//   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."] [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
 // table imports or reads is read here, from the current folder, and not at REV.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
@@ -9,7 +9,8 @@
 // The table, the run and its log are public. So planning's scripts/private-check reads the table's texts first.
 // Its last line is flips.mjs's own result with the run's number: "flips: PASS (N of N as they must), GitHub run ID"
 // (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). A run that was cut, that
-// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub.
+// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub: the same
+// call with --run ID starts none, and waits for that one.
 // The runner is Linux. What stays in this machine's queue (node scripts/flips.mjs in scripts/machine run) is a case
 // whose fault shows on Windows or in Segoe UI alone.
 // Tests: node --test "scripts/*.test.mjs"
@@ -61,11 +62,12 @@ const words = ({ stderr, stdout }) => (stderr || stdout || "no answer").trim().s
 
 /** What the run needs. It throws the reason of a refusal. */
 async function readCall(args, { git, gh, check }) {
-  const options = Object.fromEntries(["commit", "ref", "variables"].map(name => [name, { type: "string" }]));
+  const options = Object.fromEntries(["commit", "ref", "variables", "run"].map(name => [name, { type: "string" }]));
   const { values, positionals: [file, ...more] } = parseArgs({ args, allowPositionals: true, options });
-  const { ref = "dev", variables = VARIABLES } = values;
+  const { ref = "dev", variables = VARIABLES, run } = values;
   if (!file || more.length) throw new Error("give one table file");
   if (!values.commit) throw new Error("give the commit under test: --commit REV");
+  if (!/^\d+$/.test(run ?? "1")) throw new Error(`${run} is no run's number`);
   const fault = variablesFault(variables);
   if (fault) throw new Error(fault);
   const root = git("rev-parse", "--show-toplevel").stdout.trim();
@@ -82,7 +84,7 @@ async function readCall(args, { git, gh, check }) {
     throw new Error(`GitHub does not have ${commit}. This push sends it: git push origin ${commit}:refs/heads/BRANCH`);
   }
   if (there.stdout.trim() !== commit) throw new Error(`GitHub did not say whether it has ${commit}: ${words(there)}`);
-  return { ref, count: runs.length, commit, inputs: { table, commit, variables } };
+  return { ref, run, count: runs.length, commit, inputs: { table, commit, variables } };
 }
 
 /** Runs the call and gives its exit code. `tools` are the programs it starts, so that a test can stand in for them. */
@@ -91,11 +93,15 @@ export async function main(args, tools) {
   let call, id;
   try {
     call = await readCall(args, tools);
-    const start = gh(["api", "-X", "POST", `${API}/actions/workflows/flips.yml/dispatches`, "--input", "-"],
-      JSON.stringify({ ref: call.ref, inputs: call.inputs }));
-    if (start.status) throw new Error(`GitHub did not start the run on ${call.ref}: ${words(start)}`);
-    // GitHub answers with the id of the run that this call started, so no other run can stand in for it
-    try { id = JSON.parse(start.stdout).workflow_run_id; } catch { /* no id */ }
+    id = call.run;
+    if (!id) {
+      // With return_run_details, GitHub answers with the id of the run that this call started, so no other run can
+      // stand in for it. Without, it answers with nothing
+      const start = gh(["api", "-X", "POST", `${API}/actions/workflows/flips.yml/dispatches`, "--input", "-"],
+        JSON.stringify({ ref: call.ref, inputs: call.inputs, return_run_details: true }));
+      if (start.status) throw new Error(`GitHub did not start the run on ${call.ref}: ${words(start)}`);
+      try { id = JSON.parse(start.stdout).workflow_run_id; } catch { /* no id */ }
+    }
   } catch (error) {
     say(`flips: refused: ${error.message}`);
     return 2;
