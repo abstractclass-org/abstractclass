@@ -279,6 +279,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   those of the load notice's cases, which block the page's code.
 - **A case that skips itself** fails a run with `CI` set, and only such a run: [hosting.md](hosting.md), "A run that is
   red by a skip".
+- **A unit or script test never skips by the system.** CI runs these tests on Linux alone, so
+  `scripts/system-skip.test.mjs` refuses such a skip and names its line.
 - **The local server and a build:** stop the server before `npm run build`, then start it again. A build under a
   running server can stop it (a page asks for `_app/version.json` while the build replaces it).
 - **The local server:** `node ../../node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort`
