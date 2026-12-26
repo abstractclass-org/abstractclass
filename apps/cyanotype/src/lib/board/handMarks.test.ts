@@ -1,7 +1,8 @@
 // The marks of a turn's two edits in the hand (Hand.svelte, HandMarks). The board draws the first edit where its cell is
 // in the hand after both (position.ts, turnInHands). Two marks can still have one address, as the second edit can move
-// the first one's cell again, so no list of marks takes a cell's address as its key. Svelte stops the page at two entries of a list with one key
-// (each_key_duplicate), and only in a browser: tests/cyanotype-hand-labels.spec.ts steps through the position.
+// the first one's cell again, so no list of marks takes a cell's address as its key. Svelte stops the page at two
+// entries of a list with one key (each_key_duplicate), and only in a browser: tests/cyanotype-hand-labels.spec.ts steps
+// through the position.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

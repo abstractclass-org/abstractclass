@@ -232,14 +232,20 @@ export function asPlayed(move: Move, player: Player, before?: { blueprints: read
 }
 const NO_HAND: Hand = [{}, {}, {}];
 
-/** The move of a turn that each of `marks` is on, both in the turn's order, or undefined where the turn has none. A
- *  turn's two edits can have one name, each in the frames before it (`1:0,0>2:-1,0` twice): the second mark of a name is
- *  on its second move. */
-export const markedMoves = <T extends { edge: Move | null }>(marks: readonly { move: Move }[], turn: readonly T[]): (T | undefined)[] =>
-  marks.map(({ move }, i) => {
-    const same = (m: Move | null) => m !== null && moves.equal(m, move);
-    return turn.filter(t => same(t.edge))[marks.slice(0, i).filter(o => same(o.move)).length];
+/** Each of `marks` with the move of the turn that it is on (none where the turn has none), in the turn's order, in which
+ *  the hand stacks two labels of one cell. By turn, the view gives the marks in that order, and by move, the last move's
+ *  first (ReviewView.svelte, marksHere). A turn's two edits can have one name, each in the frames before it
+ *  (`1:0,0>2:-1,0` twice): the first mark of a name is on its last move, as by turn the two marks are alike. */
+export function markedMoves<M extends { move: Move }, T extends { edge: Move | null }>(marks: readonly M[], turn: readonly T[]):
+  { mark: M; on: T | undefined }[] {
+  const left = [...turn];
+  const placed = marks.map(mark => {
+    const k = left.findLastIndex(t => t.edge !== null && moves.equal(t.edge, mark.move));
+    return { mark, on: k < 0 ? undefined : left.splice(k, 1)[0] };
   });
+  const place = (on: T | undefined) => (on ? turn.indexOf(on) : turn.length);
+  return placed.toSorted((a, b) => place(a.on) - place(b.on));
+}
 
 /** A candidate or a line's move that the rules have not played yet, as the board draws it: a placement's footprint on
  *  its anchor hex, with no captures known, or an edit in the frames of `hands`, the hands before it. */

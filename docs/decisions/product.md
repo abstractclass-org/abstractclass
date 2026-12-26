@@ -16460,7 +16460,8 @@ a blueprint's frame, and the hand still drew the first edit at its old address.
   have two edits, and 8 of them had a wrong mark: the new place in 6, the old place in 4. One turn had both edits at one
   address. In 7 turns the second edit put a cell before a blueprint's first cell, and in 4 it took the first cell. No
   turn moved the same cell twice. Games of people were not counted.
-- **The dashed old place** is a hex with no cell. It keeps its place beside the cells round it.
+- **The dashed old place** is a hex, not a cell. It keeps its place beside the cells round it, also where the second
+  edit puts a cell on it.
 - **Two labels on one cell:** when the second edit moves the same cell again, both labels are that cell's. The last one
   is in the usual place, and the first edit's is above it. Side by side, they covered the upper half of the cell. At ten
   window sizes from 320 to 1920 pixels wide, the upper label had room at nine. On a phone held sideways (844 x 390) it

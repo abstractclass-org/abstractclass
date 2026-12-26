@@ -72,9 +72,9 @@ export function cellBefore(at: HandHex, e: EditStep): HandHex {
  *  - A placement (`K@q,r`): blueprint K with its anchor cell on `at`, the cells of its footprint, and the cells that it
  *    captured, as they were before the move.
  *  - An edit (`I:q,r>J:q,r`): the cell of the kind `kind` that went from `from` to `to`. Both hexes are in the frames
- *    of the hands that the board shows with the move: the position's after the move played (an earlier move of its turn by turnInHands), a line's after its last
- *    move drawn, and the position's own for a candidate (where they are the frames before the edit, as its name gives
- *    them).
+ *    of the hands that the board shows with the move: the position's after the move played (turnInHands gives them for
+ *    an earlier edit of its turn), a line's after its last move drawn, and the position's own for a candidate (where
+ *    they are the frames before the edit, as its name gives them).
  *  - A pass. */
 export type BoardMove =
   | { type: "place"; player: Player; blueprint: BlueprintNumber; at: Hex; footprint: BlueprintCell[]; captured: Cell[] }
@@ -87,7 +87,6 @@ export type BoardMove =
  *  undone is an edit too, from its new place to its old one, and the frames before the undoing are the ones after the
  *  edit: the step back through it (hexBefore, cellBefore) is the step on through the edit. */
 export function turnInHands(earlier: readonly BoardMove[], last: BoardMove | null, hands: readonly [Hand, Hand]): BoardMove[] {
-  if (last?.type !== "edit" && !earlier.some(m => m.type === "edit")) return [...earlier];
   const undone: EditStep[] = []; // the edits after the move at hand, undone, the first one first
   const shown: BoardMove[] = [];
   const now = [...hands];

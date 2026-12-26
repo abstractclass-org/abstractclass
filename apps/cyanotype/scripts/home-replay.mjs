@@ -67,20 +67,19 @@ for (let a = 0; a < args.length; a += 2) {
   const frames = [];
   for (let i = first.start; i <= last; i++) {
     const mover = positions[i].player, so = turnSoFar(R, i);
-    // The moves of the turn so far, the last one first, each edit where its cell is in the position's hands
+    // The last move, and an earlier one of its turn, an edit where its cell is in the position's hands
     const led = so.length ? played[so[0]].drawn : null;
-    const turn = [led, ...turnInHands(so.slice(1).map(j => played[j].drawn), led, fields[i].blueprints)];
+    const before = turnInHands(so.slice(1).map(j => played[j].drawn), led, fields[i].blueprints), turn = [led, ...before];
     frames.push({
       p: sitePosition(fields[i]), // the position as the board draws it
       // The last move, and an earlier one of its turn, as the review marks them (ReviewBoard)
       l: led,
-      e: turn.slice(1),
+      e: before,
       // The engine's candidates for the next move, as the review shows them (shownCandidates), the first ranks
       c: i < last ? shownCandidates(blueprints, analysis[i], mover).filter(({ rank }) => rank <= SCENE_CANDIDATES)
         .map(({ c, rank }) => ({ name: moveName(c.edge), move: moveBefore(c.edge, mover, positions[i].blueprints), rank, note: "" })) : [],
-      // The labels by move of the turn so far, each on its move as it was played (ReviewBoard)
-      m: so.map((j, k) => ({ move: turn[k], label: R.edges[j].label })).filter(({ label }) => label)
-        .map(({ move, label }) => ({ move, label, note: LABEL_TEXT[label] })),
+      // The labels by move of the turn so far, each on its move as it was played (ReviewBoard), the last move's first
+      m: so.flatMap((j, k) => { const { label } = R.edges[j]; return label ? [{ move: turn[k], label, note: LABEL_TEXT[label] }] : []; }),
       ...sceneHold(scene, i),
     });
   }

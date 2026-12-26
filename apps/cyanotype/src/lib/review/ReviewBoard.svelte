@@ -29,13 +29,12 @@
   const boardLines = $derived(line ? boardLine(line, position.blueprints) : null);
   // The moves of the turn so far before the last one, each edit where its cell is in the position's hands
   const before = $derived(turnInHands(earlier.map(m => m.drawn), last?.drawn ?? null, position.blueprints));
-  // The quality labels of the turn just played, on its moves as they were played (the last move and the earlier one of
-  // its turn), else where they stand in the position's hands.
+  // The quality labels of the turn just played, in its order, on its moves as they were played (the last move and the
+  // earlier one of its turn), else where they stand in the position's hands.
   const turn = $derived([...earlier.map((m, k) => ({ edge: m.edge, drawn: before[k] })), ...(last ? [last] : [])]);
-  const marked = $derived(markedMoves(marks, turn));
-  const labels = $derived(!layers.marks ? [] : marks.map((m, i): BoardLabel => ({
-    move: marked[i]?.drawn ?? moveBefore(m.move, last?.player ?? position.player, position.blueprints),
-    label: m.label, note: m.note,
+  const labels = $derived(!layers.marks ? [] : markedMoves(marks, turn).map(({ mark, on }): BoardLabel => ({
+    move: on?.drawn ?? moveBefore(mark.move, last?.player ?? position.player, position.blueprints),
+    label: mark.label, note: mark.note,
   })));
   /** The place in the position's own hand of a hex of the hand after the line's moves drawn: the player can begin a move
    *  there while the opponent's answer shows (Hedge School's design 35, item 3), and not while any other line does. */

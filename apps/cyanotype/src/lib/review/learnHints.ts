@@ -55,7 +55,7 @@ export function turnAtStart(moves: readonly Move[], player: Player, hands: reado
     const { edits, after } = editsFrom(hands[player], moves.slice(0, k));
     const drawn = moveBefore(move, player, player === 0 ? [after, hands[1]] : [hands[0], after]);
     if (drawn.type !== "edit") return drawn;
-    return { ...drawn, from: edits.reduceRight((at, e) => cellBefore(at, e), drawn.from),
-             to: edits.reduceRight((at, e) => hexBefore(at, e), drawn.to) };
+    return { ...drawn, from: edits.reduceRight(cellBefore, drawn.from),
+             to: edits.reduceRight(hexBefore, drawn.to) };
   });
 }
