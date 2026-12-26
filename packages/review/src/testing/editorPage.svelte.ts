@@ -1,6 +1,7 @@
 // A board editor's page for the tests of its shell (editor.test.ts): a browser with an address and a storage, an
 // engine whose start the test ends (`started`), and a site whose positions are words. It reads a word of letters only,
-// and the test gives the engine's answers (`answer`) and failures (`fail`). The shell starts in a component of its own, as a page's does.
+// and the test gives the engine's answers (`answer`) and failures (`fail`). The shell starts in a component of its own,
+// as a page's does.
 import { flushSync } from "svelte";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { PROTOCOL } from "@abstractclass/engine/protocol.ts";
@@ -47,7 +48,11 @@ export class EditorTestPage {
     const location = { hash, pathname: "/editor", href: "https://site.test/editor", origin: "https://site.test",
                        assign: (url: string) => { this.log.push(`open ${url}`); } };
     const globals = {
-      location, history: { state: null, replaceState: (_: unknown, __: string, url: string) => { location.hash = ""; this.log.push(`address ${url}`); } },
+      location,
+      history: { state: null, replaceState: (_: unknown, __: string, url: string) => {
+        location.hash = "";
+        this.log.push(`address ${url}`);
+      } },
       localStorage: { getItem: (k: string) => this.stored[k] ?? null, setItem: (k: string, v: string) => { this.stored[k] = v; } },
       navigator: { clipboard: { writeText: async (text: string) => { this.log.push(`copy ${text}`); } } },
       Worker: FakeWorker,
@@ -67,7 +72,10 @@ export class EditorTestPage {
           this.word = text;
           return null;
         },
-        ask: (_: EngineWorker, n) => { this.asked.push(n); return new Promise((answer, fail) => { this.answers.push(answer); this.failures.push(fail); }); },
+        ask: (_: EngineWorker, n) => {
+          this.asked.push(n);
+          return new Promise((answer, fail) => { this.answers.push(answer); this.failures.push(fail); });
+        },
         analytics: {
           startAnalytics: () => { this.log.push(`analytics, address "${location.hash}"`); },
           track: name => { this.log.push(name); },

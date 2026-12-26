@@ -4,14 +4,14 @@
   // check (`describe`'s `check`). When no game reaches it, the engine's reasons, each in the engine's words, and the
   // line that says where the board marks the places that they name (`places`: Enclosure's "edges", Blueprints'
   // "hexes", Tak's "squares"). `refused` is the engine's refusal of the position, as the page shows it. `failure`: the
-  // site's line for an engine that failed, which says nothing of the position. `reading`: the engine has not answered for
-  // the latest position yet. `children` follow the line for a position that a game reaches
-  // (Cyanotype's line for a game that is over).
+  // site's line for an engine that failed, which says nothing of the position. `reading`: the engine has not answered
+  // for the latest position yet. `children` follow the line for a position that a game reaches (Cyanotype's line for a
+  // game that is over).
   import type { Snippet } from "svelte";
   import type { PositionCheck } from "@abstractclass/engine/protocol.ts";
   let { refused, check, places, failure = "", reading = false, children }:
-    { refused: string; failure?: string; check: PositionCheck | null; places: "edges" | "hexes" | "squares"; reading?: boolean;
-      children?: Snippet } = $props();
+    { refused: string; check: PositionCheck | null; places: "edges" | "hexes" | "squares"; failure?: string;
+      reading?: boolean; children?: Snippet } = $props();
 </script>
 
 <div role="status">

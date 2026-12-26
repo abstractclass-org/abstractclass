@@ -11,7 +11,8 @@ export type StartChecked<D> = { refused: string; reply: null } | { refused: null
 
 /** The engine's answer on the start that `describe` asks about. `refusal` gives the site's words for an engine that
  *  cannot read it. It goes by the engine's own answer only (answered): a failure of the engine throws. */
-export const startChecked = <D>(describe: () => Promise<D>, refusal: (e: EngineError) => string): Promise<StartChecked<D>> =>
+export const startChecked = <D>(describe: () => Promise<D>,
+                                refusal: (e: EngineError) => string): Promise<StartChecked<D>> =>
   answered<StartChecked<D>>(async () => ({ refused: null, reply: await describe() }),
                             e => ({ refused: refusal(e), reply: null }));
 
