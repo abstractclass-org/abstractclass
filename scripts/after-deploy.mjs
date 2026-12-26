@@ -13,6 +13,7 @@ const SECOND = 1000, MINUTE = 60 * SECOND;
 export const EVERY = 15 * SECOND; // between two looks
 export const NONE_AFTER = 3 * MINUTE; // no Deploy in the list by then: none comes. A push starts both in one second.
 export const LIMIT = 15 * MINUTE; // the slowest Deploy of ten pushes to dev on 2026-12-26 ended after 12.5 minutes
+export const CALL = MINUTE; // one call of gh. The last look can start EVERY after the limit and take this long.
 
 /** Waits, says each change that it sees, and returns the reason why the wait ended. */
 export async function afterDeploy(commit, branch, { gh, wait, now, say }) {
@@ -50,7 +51,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const gh = args => {
-    const result = spawnSync("gh", args, { encoding: "utf8", windowsHide: true, timeout: MINUTE });
+    const result = spawnSync("gh", args, { encoding: "utf8", windowsHide: true, timeout: CALL });
     return result.error ? { status: 1, stdout: "", stderr: result.error.message } : result;
   };
   const why = await afterDeploy(commit, branch, { gh, wait: sleep, now: Date.now, say: console.log });

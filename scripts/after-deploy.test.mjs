@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { afterDeploy, EVERY, LIMIT, NONE_AFTER } from "./after-deploy.mjs";
 
+const script = join(import.meta.dirname, "after-deploy.mjs");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const answer = value => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
 const none = answer({ workflow_runs: [] });
@@ -25,14 +26,10 @@ async function call(...answers) {
   return { why, asked, said, time };
 }
 
-test("it asks for the newest Deploy of the commit on the branch", async () => {
-  const { asked } = await call(deploy("completed", "success"));
+test("one look at the newest Deploy of the commit on the branch ends the wait when that Deploy has ended", async () => {
+  const { why, asked, time } = await call(deploy("completed", "success"));
   assert.deepEqual(asked, [["api",
     `repos/{owner}/{repo}/actions/workflows/deploy.yml/runs?head_sha=${COMMIT}&branch=dev&per_page=1`]]);
-});
-
-test("a Deploy that has ended ends the wait at the first look", async () => {
-  const { why, time } = await call(deploy("completed", "success"));
   assert.equal(why, "the Deploy ended as success after 0.0 min: https://run/5");
   assert.equal(time, 0);
 });
@@ -86,10 +83,23 @@ test("calls that all fail, or that give no list, stop the wait at the limit", as
   }
 });
 
+// The call as the workflow makes it, with a gh that answers at once. In a Node without import.meta.main (older than
+// 22.18) the script does nothing and exits with 0: this case fails there.
+test("a call ends with the line that says why the wait ended", () => {
+  const fake = `import child from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    child.spawnSync = () => (${JSON.stringify(deploy("completed", "success"))});
+    syncBuiltinESMExports();`;
+  const { status, stdout, stderr } = spawnSync(process.execPath,
+    ["--import", `data:text/javascript,${encodeURIComponent(fake)}`, script, COMMIT, "dev"], { encoding: "utf8" });
+  assert.equal(stdout, "after-deploy: the Tests start: the Deploy ended as success after 0.0 min: https://run/5\n",
+    stderr);
+  assert.equal(status, 0);
+});
+
 test("a wrong call is refused before it asks GitHub", () => {
   for (const args of [[], ["0123456", "dev"], [COMMIT], [COMMIT, "dev", "more"]]) {
-    const { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "after-deploy.mjs"), ...args],
-      { encoding: "utf8" });
+    const { status, stderr } = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
     assert.equal(status, 2);
     assert.match(stderr, /^after-deploy: refused: /);
   }

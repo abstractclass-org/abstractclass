@@ -824,8 +824,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
 - **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
   repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs seven test jobs at the
-  same time (`.github/workflows/tests.yml`), after the **Deploy** of the same commit. Each commit has its own run: a
-  push cancels no run and waits for no other commit's run, so each commit keeps its result.
+  same time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for no other
+  commit's run, so each commit keeps its result.
 
   **The Deploy goes first.** GitHub runs 20 jobs at once for the organization. A push to `dev` starts one job of Tests,
   `after-deploy`, beside the Deploy's jobs. The seven test jobs start when that Deploy has ended, green or not. They
@@ -889,17 +889,18 @@ a push to `main` that the owner did not say to make. The owner's word to release
   **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and test
   nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the seven test jobs when a case skipped itself
   (`test.skip()` or `test.fixme()`, on the case, on its describe or in its body). The job's log ends with the list of
-  these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each case
-  run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that is not
-  there yet: fix that reason, and do not add the case to a list, because there is none. A case that a filter leaves out
-  (`--grep`, a file name) is no skip. A case that did not run because its `beforeAll` or an earlier case of its serial
-  group failed is no skip either: the failed case is the failure. The Windows job's rerun (`scripts/fault-rerun.mjs`)
-  does not run when a case skipped itself, so the skip stays in the result. The reporter works only with `CI` set: a
-  short run on a computer, with no address of Cyanotype or Mistak, skips their cases on purpose and passes. To get the
-  check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. The cases that need a partners' test build then
-  fail without `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL` (`tests/partner-build.ts`). A `--reporter`
-  list on a command line replaces the config's list, and then this check does not run, so the workflow gives none
-  (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE` adds a JSON report to the config's list.
+  these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
+  case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that
+  is not there yet: fix that reason, and do not add the case to a list, because there is none. A case that a filter
+  leaves out (`--grep`, a file name) is no skip. A case that did not run because its `beforeAll` or an earlier case of
+  its serial group failed is no skip either: the failed case is the failure. The Windows job's rerun
+  (`scripts/fault-rerun.mjs`) does not run when a case skipped itself, so the skip stays in the result. The reporter
+  works only with `CI` set: a short run on a computer, with no address of Cyanotype or Mistak, skips their cases on
+  purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. The cases that
+  need a partners' test build then fail without `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL`
+  (`tests/partner-build.ts`). A `--reporter` list on a command line replaces the config's list, and then this check
+  does not run, so the workflow gives none (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE`
+  adds a JSON report to the config's list.
 
   **A run that is red by a `test.only`.** A `test.only` leaves every other case out of the run, and no reporter sees
   those cases. In CI, `forbidOnly` in `playwright.config.ts` fails such a run before its first case, and the log names

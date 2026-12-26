@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CYANOTYPE_BUILD, partnerTag } from "../apps/hedgeschool/tests/partner-build.ts";
+import { CALL, EVERY, LIMIT } from "./after-deploy.mjs";
 
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
@@ -83,11 +84,22 @@ test("each test job starts after the wait for the Deploy, whatever the wait gave
   }
   assert.doesNotMatch(jobs[WAIT], /^ {4}(needs|if):/m);
   const steps = stepsOf(WAIT);
-  assert.ok(steps.some(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs ")));
   for (const step of steps) {
     assert.equal(valueOf(step, "if"), "github.event_name == 'push'"); // a run by hand waits for nothing
     assert.equal(valueOf(step, "continue-on-error"), "true");
   }
+  const wait = steps.findIndex(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs "));
+  const node = steps.findIndex(step => valueOf(step, "node-version-file") === ".node-version");
+  assert.ok(node >= 0 && node < wait, "the script runs in the Node of .node-version");
+});
+
+test("the wait for the Deploy ends before its step's limit, and the steps' limits before the job's", () => {
+  const minutes = text => Number(valueOf(text, "timeout-minutes")); // NaN with no limit, which fails each comparison
+  const steps = stepsOf(WAIT);
+  const wait = steps.find(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs "));
+  assert.ok((LIMIT + EVERY + CALL) / 60_000 < minutes(wait), "the script says why it ended before its step is stopped");
+  const together = steps.reduce((sum, step) => sum + minutes(step), 0);
+  assert.ok(together < minutes(jobs[WAIT]), `${together} minutes of steps: the job's limit would leave the job red`);
 });
 
 test("test (long) runs the whole check:all, and each other test job its engine and build steps", () => {
