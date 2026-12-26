@@ -42,9 +42,9 @@
 	// Ko-fi's tip panel, in the site's own dialog (SupportDialog). Opening it counts (design 17): the tips are Ko-fi's.
 	const support = new Support(analytics);
 
-	// The visit counts start here, but not on the import page, nor while the address holds a game (layoutStartsAnalytics,
-	// design 22): the arrival step starts them then (Arrival.svelte), or the page that takes the game out of the
-	// address. The banner shows in the browser only, never in the prerendered page.
+	// The visit counts start here, where layoutStartsAnalytics says so (design 22). Where the address holds a game, the
+	// arrival step (Arrival.svelte) or the page that takes it out starts them. The banner shows in the browser only,
+	// never in the prerendered page.
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;

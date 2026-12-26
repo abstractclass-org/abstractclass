@@ -1549,8 +1549,8 @@ asks for the consent's one purpose, the random number that links them, as Hedge 
    build of Cyanotype measured with Google Analytics, so no visitor gave the consent that it asked for.
 4. **The events have Hedge School's names and parameters** where the thing is the same, so that the two sites' reports
    compare. The layout starts the analytics, but not on the import page, nor while the address holds a game: then the
-   page that takes the game out of the address starts them (the review, the import page, the Analysis board and the
-   board editor). The pages send these events:
+   page that takes the game out of the address starts them (the review, the import page, the Analysis board, the
+   board editor and Practice). The pages send these events:
    - the review: `review_open`, `review_done`, `game_missing`, `engine_error`, `setting_change`, `feature`, `export`.
    - the Review tab: `import_game`, `import_failed`, `load_saved` (a review file), `load_failed`, `game_delete`,
      `game_delete_cancel`, `export`, and the visitor's property `games_stored`.

@@ -29,9 +29,9 @@
   // a window of 1,280 × 900 with no scroll bar of its own, as Hedge School's (design 33, "Support Us").
   const SUPPORT_WORDS = `${SITE_NAME} is free. Tips through Ko-fi train ${ENGINE_NAME} and run the site.`;
 
-  // The visit counts start here, but not on the import page, nor while the address holds a game (layoutStartsAnalytics,
-  // Hedge School's design 22): the page that takes the game out of the address starts them then. The banner shows in
-  // the browser only, never in the prerendered page.
+  // The visit counts start here, where layoutStartsAnalytics says so (Hedge School's design 22). Where the address
+  // holds a game, the page that takes it out starts them. The banner shows in the browser only, never in the
+  // prerendered page.
   let mounted = $state(false);
   onMount(() => {
     mounted = true;

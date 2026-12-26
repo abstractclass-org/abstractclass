@@ -18,9 +18,10 @@ export function holdsGame(hash: string): boolean {
   return !p || [...p.keys()].some(k => k !== "game" && k !== "at"); // none: an older tool's bare record
 }
 
-/** Whether a site's layout starts the analytics as a page opens: `route` is the page's route and `hash` the address's
- *  part after its path. Not while the address holds a game: the page that takes the game out starts them then. Never on
- *  the import page: with a game it starts them itself, and with none it goes on to the tools and counts nothing. */
+/** Whether a site's layout starts the analytics. It asks once, as the browser loads a page: a move inside the site asks
+ *  nothing. `route` is the page's route, null on the 404 page, and `hash` is `location.hash`. Not while the address
+ *  holds a game: the page that takes the game out starts them then. Never on the import page: with a game it starts
+ *  them itself, and with none it loads the tools page in its place, whose layout starts them. */
 export const layoutStartsAnalytics = (route: string | null, hash: string) => route !== "/import" && !holdsGame(hash);
 
 /** Whether a link with the part `hash` after its `#`, opened in this tab, has something for the review page to open: a
