@@ -39,8 +39,7 @@
 
   const notation = $derived(writePosition(made));
   const mover = $derived(moverOf(made.ply));
-  // A drag with Shift counts at its end. The field starts empty, and the prerendered page shows it empty, so a text
-  // typed there before this code ran is the player's.
+  // A drag with Shift counts at its end.
   const editor = new BoardEditor<StartChecked>({
     key: EDITOR_KEY,
     notation: () => (stroke ? null : notation),
@@ -55,6 +54,12 @@
   // The hexes that the reasons name, each once: two reasons can name one hex
   const targets = $derived([...new Set(read?.check?.reasons.flatMap(r => r.hexes))].map(parseHex));
   const other = (p: Player): Player => (p ? 0 : 1);
+
+  /** Takes a player's points from their box: a number that the editor refuses goes back. */
+  function setScore(p: Player, box: HTMLInputElement) {
+    made = withScore(made, p, box.valueAsNumber);
+    box.value = String(made.scores[p]);
+  }
 
   /** A whole position: the board fits its view again, and no cell is chosen. */
   function load(p: SitePosition) { made = p; chosen = null; hint = ""; loads++; }
@@ -181,16 +186,10 @@
         </span>
         <label for="blue-score">Blue's points</label>
         <input id="blue-score" type="number" min="0" step="1" value={made.scores[0]} class={[FIELD, "w-28"]}
-               onchange={e => {
-                 made = withScore(made, 0, e.currentTarget.valueAsNumber);
-                 e.currentTarget.value = String(made.scores[0]);
-               }} />
+               onchange={e => setScore(0, e.currentTarget)} />
         <label for="red-score">Red's points</label>
         <input id="red-score" type="number" min="0" step="1" value={made.scores[1]} class={[FIELD, "w-28"]}
-               onchange={e => {
-                 made = withScore(made, 1, e.currentTarget.valueAsNumber);
-                 e.currentTarget.value = String(made.scores[1]);
-               }} />
+               onchange={e => setScore(1, e.currentTarget)} />
       </div>
       <p class="-mt-2 text-xs text-muted">The moves played set who plays: Blue makes one move, then each player makes two
         moves in a turn. A pass is one move. The points do not follow from the board: a placement scores the opponent's

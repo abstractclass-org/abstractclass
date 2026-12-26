@@ -132,17 +132,20 @@
     else if (ev.key.toLowerCase() === "x" && tool !== "mark") tool = otherPlayer(tool);
   }
 
-  function setCount(value: number) {
-    made = { ...made, count: Math.max(0, Math.min(LAST_COUNT, Math.round(value) || 0)) };
+  // The numbers' boxes: a number that the editor refuses goes back
+  function setCount(box: HTMLInputElement) {
+    made = { ...made, count: Math.max(0, Math.min(LAST_COUNT, Math.round(box.valueAsNumber) || 0)) };
     rule = "typed";
+    box.value = String(pos.count);
+  }
+  function setScore(player: 0 | 1, box: HTMLInputElement) {
+    const scores: [number, number] = [...made.scores];
+    scores[player] = Math.max(0, box.valueAsNumber || 0);
+    made = { ...made, scores };
+    box.value = String(scores[player]);
   }
   function setMover(player: Player) {
     ({ pos: made, rule } = chooseMover(pos, rule, player));
-  }
-  function setScore(player: 0 | 1, value: number) {
-    const scores: [number, number] = [...made.scores];
-    scores[player] = Math.max(0, value || 0);
-    made = { ...made, scores };
   }
 
   const TOOLS: [Tool, string][] = [[0, "Blue edges"], [1, "Red edges"], ["mark", "Marks"]];
@@ -200,10 +203,7 @@
         <label for="edge-count">Edges played</label>
         <span class="flex flex-wrap items-center gap-2">
           <input id="edge-count" type="number" min="0" max={LAST_COUNT} value={pos.count} class={[FIELD, "w-20"]}
-                 onchange={e => {
-                   setCount(e.currentTarget.valueAsNumber);
-                   e.currentTarget.value = String(pos.count); // a number that the editor refuses goes back
-                 }} />
+                 onchange={e => setCount(e.currentTarget)} />
           <span class="text-muted">{mover.left ? `${mover.left} ${mover.left === 1 ? "edge" : "edges"} left in the turn` : "The game is over"}</span>
         </span>
         <span>To play</span>
@@ -216,16 +216,10 @@
         </span>
         <label for="blue-score">Blue's score</label>
         <input id="blue-score" type="number" min="0" step="any" value={pos.scores[0]} class={[FIELD, "w-28"]}
-               onchange={e => {
-                 setScore(0, e.currentTarget.valueAsNumber);
-                 e.currentTarget.value = String(pos.scores[0]);
-               }} />
+               onchange={e => setScore(0, e.currentTarget)} />
         <label for="red-score">Red's score</label>
         <input id="red-score" type="number" min="0" step="any" value={pos.scores[1]} class={[FIELD, "w-28"]}
-               onchange={e => {
-                 setScore(1, e.currentTarget.valueAsNumber);
-                 e.currentTarget.value = String(pos.scores[1]);
-               }} />
+               onchange={e => setScore(1, e.currentTarget)} />
       </div>
       <p class="-mt-2 text-xs text-muted">The edge count includes the edges a timeout forfeited, and it sets who plays. A
         score adds the area its player encloses at each turn's end.</p>
@@ -236,7 +230,7 @@
 
       <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" {analyzable} over={!mover.left}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
-                                ["Remove all edges", () => { made = { ...made, edges: [] }; pending = null; hint = ""; }]]}>
+                                ["Remove all edges", () => load({ ...made, edges: [] }, rule)]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>
       </EditorPosition>
     </section>

@@ -12,7 +12,7 @@
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
   let { editor, children, analyzable, over, buttons, reached, ...status }:
-    { editor: Pick<BoardEditor<unknown>, "field" | "fieldError" | "copied" | "readField" | "copy" | "analyze">;
+    { editor: BoardEditor<unknown>;
       children: Snippet; analyzable: boolean; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
     & Omit<ComponentProps<typeof PositionCheckStatus>, "children"> = $props();
 </script>
