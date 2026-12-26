@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { leavePage } from "./review-events.ts";
 import { firstTurns } from "./records.ts";
 import { openReviewFile } from "./review-file.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -82,12 +83,9 @@ async function wentBack(page: Page) {
 }
 
 /** The engine's error reports of kind "load" that the pages in the tab of `page` sent, once it left for the About
- *  page: PostHog's client sends the events that it holds as the page goes. */
+ *  page. */
 async function loadErrors(page: Page) {
-  const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
-  const before = await leaves();
-  await page.goto("/about");
-  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
+  await leavePage(page, sent, "/about");
   return named(await withBeacons(page, sent), "engine_error").filter(e => e.error_kind === "load");
 }
 

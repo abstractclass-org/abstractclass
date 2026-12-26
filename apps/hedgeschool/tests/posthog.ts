@@ -169,3 +169,7 @@ export async function expectOneBoardReport(page: Page, sent: Sent[],
 
 /** The reports of the engine's errors, of every kind: the event engine_error, and PostHog's exception. */
 export const engineReports = (sent: Sent[]) => sent.filter(e => e.event === "engine_error" || e.event === "$exception");
+/** The messages of the error reports of one kind: the code's, which the page does not show. */
+export const reportMessages = (sent: Sent[], kind: string) =>
+  sent.filter(e => e.event === "$exception" && e.properties.error_kind === kind)
+    .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));

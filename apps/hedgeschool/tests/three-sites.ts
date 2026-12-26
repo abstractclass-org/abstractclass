@@ -19,8 +19,9 @@ export const blockPostHog = (context: BrowserContext) => context.route(toPostHog
 /** The address of a page on the site at `origin` (none: the tests' baseURL). */
 export const pageAt = (origin: string | undefined) => (path: string) => (origin ? new URL(path, origin).href : path);
 
+/** `as const` keeps each name's own text in its type, so the type check sees a list by name that lacks a site. */
 export const SITES = [
   { name: "Hedge School", at: pageAt(undefined), skip: "" },
   { name: "Cyanotype", at: pageAt(CYANOTYPE), skip: CYANOTYPE ? "" : "CYANOTYPE_BASE_URL gives no Cyanotype preview" },
   { name: "Mistak", at: pageAt(MISTAK), skip: MISTAK ? "" : NO_MISTAK },
-];
+] as const;

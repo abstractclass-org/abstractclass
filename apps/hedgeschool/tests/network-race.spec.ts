@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { leavePage } from "./review-events.ts";
 import { firstTurns } from "./records.ts";
 import { earlierReview, EARLIER_REVIEWED, openReviewFile } from "./review-file.ts";
 import { NETWORK_WORDS } from "./network-hold.ts";
@@ -115,15 +116,6 @@ const events = async (page: Page, name: string) => named(await withBeacons(page,
 const sentOnce = (page: Page, name: string) => () =>
   expect.poll(async () => (await events(page, name)).length, { timeout: 60_000 }).toBe(1);
 
-/** Leaves the page for the About page, and waits for its page leave: PostHog's client sends the events that it holds
- *  as the page goes. */
-async function leave(page: Page) {
-  const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
-  const before = await leaves();
-  await page.goto("/about");
-  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
-}
-
 /** Lets the two networks load in the order of the case. `started` waits until the page's start has answered, once
  *  the first network loaded. The page says that the network loads until the chosen network's pool takes over. */
 async function loadInOrder(page: Page, first: Held, chosen: Held, chosenFirst: boolean, started: () => Promise<void>) {
@@ -162,7 +154,7 @@ for (const chosenFirst of [true, false]) {
     await loadInOrder(page, first, chosen, chosenFirst, sentOnce(page, "review_open"));
     await expect(page.getByText(/^Review done:/)).toBeVisible({ timeout: 240_000 });
     await eachSearchedOnce(page, MOVES);
-    await leave(page);
+    await leavePage(page, sent, "/about");
     const review = (await withBeacons(page, sent)).filter(e => e.event.startsWith("review_"))
       .map(e => `${e.event} done_before=${e.properties.done_before}`);
     expect(review).toEqual(["review_open done_before=false", "review_done done_before=undefined"]);
@@ -182,7 +174,7 @@ for (const chosenFirst of [true, false]) {
     await loadInOrder(page, first, chosen, chosenFirst,
                       () => expect(page.getByText(AGAIN_LINE)).toBeVisible({ timeout: 60_000 }));
     await expect(page.getByText(AGAIN_LINE)).toBeVisible({ timeout: 60_000 });
-    await leave(page);
+    await leavePage(page, sent, "/about");
     expect(await events(page, "review_open")).toEqual([expect.objectContaining({ done_before: true })]);
   });
 
@@ -196,7 +188,7 @@ for (const chosenFirst of [true, false]) {
     await loadInOrder(page, first, chosen, chosenFirst, sentOnce(page, "analysis_open"));
     await page.waitForTimeout(3000); // a second search of the position on screen would start meanwhile
     await eachSearchedOnce(page);
-    await leave(page);
+    await leavePage(page, sent, "/about");
     expect(await events(page, "analysis_open")).toHaveLength(1);
     expect(await events(page, "import_game")).toEqual([expect.objectContaining({ import_to: "analysis", import_source: "pasted_record" })]);
   });

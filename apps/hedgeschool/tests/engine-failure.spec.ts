@@ -4,7 +4,7 @@
 // what the player can do. The error's message is the code's: it goes into the error report only, and the page never
 // shows it. The engine's worker fails one request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
 import { expect, test, type Page } from "./page-log.ts";
-import { engineReports, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { engineReports, lookLikeAVisitor, reportMessages, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
 import { ENGINE_SITES, openEnginePage, UNSTARTED, type SiteName } from "./engine-page.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -30,9 +30,6 @@ const NOT_SET_ASIDE = "The page has an error. Your last game is not in Your game
 /** The reports of the engine's errors of one kind: the event engine_error, and PostHog's exception. */
 const reports = (sent: Sent[], kind: string) => engineReports(sent).filter(e => e.properties.error_kind === kind)
   .map(e => e.event).sort();
-/** The messages of the error reports of one kind: the code's, which the page does not show. */
-const messages = (sent: Sent[], kind: string) => sent.filter(e => e.event === "$exception" && e.properties.error_kind === kind)
-  .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
 
 /** The site's red line `line`, alone: no line holds the error's message. */
 async function shows(page: Page, line: string) {
@@ -57,7 +54,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await shows(page, UNSTARTED(engine));
       await expect(page.getByRole("button", { name: play })).toHaveCount(0);
       await expect.poll(() => reports(sent, "practice"), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
-      expect(messages(sent, "practice")).toEqual([FAULT_MESSAGE]); // the report has the code's message
+      expect(reportMessages(sent, "practice")).toEqual([FAULT_MESSAGE]); // the report has the code's message
       // The way out: the fault came once, so the page loaded again starts its engine
       await page.reload();
       await expect(page.getByRole("button", { name: play })).toBeEnabled({ timeout: 120_000 });
@@ -80,7 +77,8 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await shows(page, UNMADE);
       await expect(page.getByText(/is not iterable/)).toHaveCount(0); // the code's message
       await expect.poll(() => reports(sent, "practice"), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
-      const [message] = messages(sent, "practice"); // the report has the code's message, and the page does not show it
+      // The report has the code's message, and the page does not show it
+      const [message] = reportMessages(sent, "practice");
       expect(message).toBeTruthy();
       await expect(page.getByText(message)).toHaveCount(0);
       // The way out: a new game replaces the game kept
@@ -116,7 +114,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await page.goto(at("/editor"));
       await shows(page, UNSTARTED(engine));
       await expect.poll(() => reports(sent, "load"), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
-      expect(messages(sent, "load")).toEqual([FAULT_MESSAGE]); // the report has the code's message
+      expect(reportMessages(sent, "load")).toEqual([FAULT_MESSAGE]); // the report has the code's message
     });
 
     test("the Analysis board's engine that does not start: the line and its report", async () => {

@@ -4,7 +4,8 @@
 // addresses in PostHog's place, and keeps what the pages sent. That a build without the key holds none of PostHog's
 // code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key.
 import { test, expect, type BrowserContext, type Page, type Request } from "./page-log.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { answerPostHog, engineReports, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { leavePage } from "./review-events.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -131,11 +132,7 @@ async function learning(context: BrowserContext, wins: Record<number, number> = 
   await cardIs(page, "find");
   const events = async (name: string) => named(await withBeacons(page, sent), name);
   const leaves = async () => (await events("$pageleave")).length;
-  const leave = async () => {
-    const before = await leaves();
-    await page.goto("/about");
-    await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
-  };
+  const leave = () => leavePage(page, sent, "/about");
   return { page, events, leaves, leave, press: (name: string) => card(page).getByRole("button", { name, exact: true }).click() };
 }
 
@@ -294,8 +291,7 @@ test("Cyanotype, a build with PostHog's key: without the flag, no `internal`, an
   expect(events.filter(e => e.event === "$pageleave").map(e => e.properties.$pathname)).toContain("/editor");
   // Each step leaves its page as soon as its page view has come, often while its engine downloads: no page sent an
   // engine failure (packages/site/src/leaving.ts, abscls-o7arq).
-  expect(events.filter(e => e.event === "engine_error" || e.event === "$exception")
-    .map(e => `${e.event} of ${String(e.properties.$pathname)}`)).toEqual([]);
+  expect(engineReports(events).map(e => `${e.event} of ${String(e.properties.$pathname)}`)).toEqual([]);
   // Every address in every event (the page's, the one before it, the referrer's): no `#` part. No other property of an
   // event holds a `#` either.
   for (const e of events) {

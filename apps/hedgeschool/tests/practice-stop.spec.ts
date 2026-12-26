@@ -20,8 +20,10 @@
 // --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { answerPostHog, engineReports, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
+import { UNSTARTED, type SiteName } from "./engine-page.ts";
+import { SITES } from "./three-sites.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests, FAULT_MESSAGE } from "./engine-fault.ts";
@@ -34,37 +36,34 @@ import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_C
 import { ENGINE_KEY as MISTAK_ENGINE_KEY, PRACTICE_CHOICES_KEY as MISTAK_CHOICES_KEY,
          PRACTICE_GAME_KEY as MISTAK_GAME_KEY } from "../../mistak/src/lib/site.ts";
 
-const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
-
 /** The first moves of a fixture's record, with no number of a turn and no capture or cut among them. */
 const firstMoves = (fixture: string, word: RegExp, count: number) =>
   (JSON.parse(readFileSync(`tests/fixtures/${fixture}`, "utf8")).record as string)
     .replace(/\[[^\]]*\]/g, "").split(/\s+/).filter(t => word.test(t)).slice(0, count);
 
-/** Each site: its players' names, its status line on the player's turn, whether it stores the practice games, and what
- *  its kept game has more than the others' (Tak's start). */
-const SITES = [
-  { site: "Hedge School", base: () => test.info().project.use.baseURL!, bot: "HedgeFund", starting: "Starting HedgeFund…",
+/** Practice on each site: its players' names, its status line on the player's turn, whether it stores the practice
+ *  games, and what its kept game has more than the others' (Tak's start). */
+const PRACTICE = {
+  "Hedge School": { bot: "HedgeFund", starting: "Starting HedgeFund…",
     key: PRACTICE_GAME_KEY, choicesKey: PRACTICE_CHOICES_KEY, engineKey: ENGINE_KEY,
     moves: firstMoves("hedgefund-review.json", /^[A-T]\d+-[A-T]\d+$/, 6),
     names: ["Blue", "Red"], turn: /Your turn:/, stores: true, more: {} },
-  { site: "Cyanotype", base: () => CYANOTYPE!, bot: "StampDuty", starting: "StampDuty starts…",
+  "Cyanotype": { bot: "StampDuty", starting: "StampDuty starts…",
     key: CYANOTYPE_GAME_KEY, choicesKey: CYANOTYPE_CHOICES_KEY, engineKey: CYANOTYPE_ENGINE_KEY,
     moves: firstMoves("cyanotype-review.json", /^\d:-?\d+,-?\d+>\d:-?\d+,-?\d+$/, 3),
     names: ["Blue", "Red"], turn: /Your turn:/, stores: true, more: {} },
-  { site: "Mistak", base: () => MISTAK!, bot: "Takumi", starting: "Takumi starts…", key: MISTAK_GAME_KEY,
+  "Mistak": { bot: "Takumi", starting: "Takumi starts…", key: MISTAK_GAME_KEY,
     choicesKey: MISTAK_CHOICES_KEY, engineKey: MISTAK_ENGINE_KEY,
     moves: firstMoves("mistak-review.json", /^[a-e][1-5]$/, 4),
     names: ["White", "Black"], turn: /^(Click|Tap) an empty square/, stores: true,
     more: { start: "x5/x5/x5/x5/x5 1 1" } },
-];
+} satisfies Record<SiteName, object>;
 
 /** Why a game stopped (PracticeStop), and what the player does next by the line's words: Abort and a new game, the
  *  page loaded again (it resumes the game), or Abort and the page loaded again. */
 type Stop = "unstarted" | "refused" | "threw" | "crashed" | "page";
 const LINES: Record<Stop, (bot: string) => string> = {
-  unstarted: bot => `${bot} did not start. Load the page again.`,
+  unstarted: UNSTARTED,
   refused: bot => `${bot} cannot continue this game. Abort the game. Then start a new game.`,
   threw: bot => `${bot} has an error. Abort the game. Then start a new game.`,
   crashed: bot => `${bot} stopped. Load the page again.`,
@@ -90,8 +89,8 @@ async function sitePage(page: Page, errors: string[]) {
 }
 
 /** The reports of the practice's errors: the event engine_error, and PostHog's exception. */
-const practiceErrors = (sent: Sent[]) => sent.filter(e => (e.event === "engine_error" || e.event === "$exception")
-  && e.properties.error_kind === "practice").map(e => e.event).sort();
+const practiceErrors = (sent: Sent[]) => engineReports(sent).filter(e => e.properties.error_kind === "practice")
+  .map(e => e.event).sort();
 
 /** The events of a game's start and end. */
 const gameEvents = (sent: Sent[]) => sent.map(e => e.event).filter(e => e === "practice_start" || e === "practice_end");
@@ -135,11 +134,13 @@ const NEXT: Record<Later, "new game" | "load again" | "abort, load again"> =
 
 lookLikeAVisitor();
 
-for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names, turn, stores, more } of SITES) {
+for (const { name: site, at, skip } of SITES) {
+  const { bot, starting, key, choicesKey, engineKey, moves, names, turn, stores, more } = PRACTICE[site];
+  /** The site's own address, in full: a page's address on Hedge School is a path of the tests' baseURL. */
+  const base = () => new URL(at("/"), test.info().project.use.baseURL).href;
   const stopped = LINES.unstarted(bot);
   test.describe(site, () => {
-    test.skip(site === "Cyanotype" && CYANOTYPE === undefined, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
-    test.skip(site === "Mistak" && MISTAK === undefined, "MISTAK_BASE_URL gives no Mistak preview");
+    test.skip(!!skip, skip);
 
     for (const { fault, route } of FAULTS) {
       test(`a bot whose start fails (${fault}) stops the game, and Abort ends it`, async ({ context }) => {
@@ -148,7 +149,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         const page = await context.newPage(), errors: string[] = [];
         await sitePage(page, errors);
         await route(page, (await practiceBot(page, base())).library);
-        await page.goto(new URL("/practice", base()).href);
+        await page.goto(at("/practice"));
         const first = page.getByRole("button", { name: `Play as ${names[0]}` });
         await expect(first).toBeEnabled({ timeout: 120_000 });
         await first.click();
@@ -161,7 +162,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         await abort(page);
         await expect(first).toBeVisible();
         // One failure, one report, and no event of a game's start or end: the bot never had the game.
-        await leavePage(page, sent, new URL("/privacy", base()).href);
+        await leavePage(page, sent, at("/privacy"));
         const all = await withBeacons(page, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(gameEvents(all)).toEqual([]);
@@ -181,7 +182,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         await keepBefore(page, engineKey, { on: false, review: "lite", gpu: "off" });
         await keepBefore(page, choicesKey, { bot: { network, visits: 8, variety: "low" }, side: "red", name: "" });
         await failOnce(page, fault);
-        await page.goto(new URL("/practice", base()).href);
+        await page.goto(at("/practice"));
         const second = page.getByRole("button", { name: `Play as ${names[1]}` });
         await expect(second).toBeEnabled({ timeout: 120_000 });
         await second.click();
@@ -210,7 +211,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         }
         await expect(line).toHaveCount(0);
         // One failure, one report: the fault came once.
-        await leavePage(page, sent, new URL("/privacy", base()).href);
+        await leavePage(page, sent, at("/privacy"));
         const all = await withBeacons(page, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(errors).toEqual([]);
@@ -231,7 +232,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
       await keepBefore(page, key, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0, name: "", seed: 1,
                                     moves, builds: [], started: new Date().toISOString(), form: "gpu", ...more });
       await FAULTS[0].route(page, library);
-      await page.goto(new URL("/practice", base()).href);
+      await page.goto(at("/practice"));
       await expect(page.getByRole("status").filter({ hasText: stopped })).toBeVisible({ timeout: 120_000 });
       await abort(page);
       await expect(page.getByRole("status").filter({ hasText: "The game you aborted is in Your games, unfinished." }))
@@ -246,7 +247,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         expect(stored[0].outcome).toBe("aborted");
         expect(stored[0].record).toMatch(inOrder(moves));
       }
-      await leavePage(page, sent, new URL("/privacy", base()).href);
+      await leavePage(page, sent, at("/privacy"));
       const all = await withBeacons(page, sent);
       expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
       expect(gameEvents(all)).toEqual([]);

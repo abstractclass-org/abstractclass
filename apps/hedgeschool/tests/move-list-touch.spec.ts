@@ -8,7 +8,7 @@
 // (book-review.spec.ts, "a book move's mark, pointed at and clicked").
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { toMove } from "./move-header.ts";
-import { CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, HOLD_MS, PHONE, SETTLE_MS, seen, touchOn, watch, type ReviewSite }
+import { CLICK_HOLD_MS, CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, PHONE, SETTLE_MS, seen, touchOn, watch, type ReviewSite }
   from "./touch.ts";
 
 /** The game's move that the cases press: the ninth. */
@@ -69,7 +69,7 @@ for (const site of [HEDGE_SCHOOL_REVIEW, CYANOTYPE_REVIEW]) test.describe(`${sit
       const screen = await boardMarkup(page), place = await hereKey(page);
       for (const [name, part] of await parts(page)) await test.step(name, async () => {
         await watch(page, PREVIEW);
-        await touchOn(page, part, HOLD_MS);
+        await touchOn(page, part, CLICK_HOLD_MS);
         await expect(moveMenu(page)).toBeVisible();
         await page.waitForTimeout(SETTLE_MS);
         expect(await seen(page), "a preview showed after the release").toBe(false);

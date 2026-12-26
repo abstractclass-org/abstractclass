@@ -6,7 +6,7 @@
 // message. engine-failure.spec.ts checks the engine's failures in the same way. The image and the export run on the
 // Analysis board, whose parts are the review's (ReviewView, ExportMenu), with the engine off.
 import { expect, test, type Page } from "./page-log.ts";
-import { answerPostHog, lookLikeAVisitor, type Sent } from "./posthog.ts";
+import { answerPostHog, engineReports, lookLikeAVisitor, reportMessages, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -44,12 +44,7 @@ const NO_GAME_DELETE = "the browser did not delete the game";
 
 /** The events of the site's caught failures of one kind: PostHog's exception, and never the engine's event. */
 const reports = (sent: Sent[], kind: string) =>
-  sent.filter(e => (e.event === "engine_error" || e.event === "$exception") && e.properties.error_kind === kind)
-    .map(e => e.event);
-/** The messages of the error reports of one kind: the code's, which the page does not show. */
-const messages = (sent: Sent[], kind: string) =>
-  sent.filter(e => e.event === "$exception" && e.properties.error_kind === kind)
-    .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
+  engineReports(sent).filter(e => e.properties.error_kind === kind).map(e => e.event);
 
 /** The site's red line `line` in its note (the toast, beside its Close button, or the Privacy page's status line),
  *  and no text holds the error's message `message`. A note with other words fails with its text. */
@@ -94,7 +89,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await saveImage(page);
       await shows(page, IMAGE_FAILED, NO_IMAGE);
       await expect.poll(() => reports(sent, "image"), { timeout: 15_000 }).toEqual(["$exception"]);
-      expect(messages(sent, "image")).toEqual([NO_IMAGE]);
+      expect(reportMessages(sent, "image")).toEqual([NO_IMAGE]);
     });
 
     test("an export that the clipboard refuses: the line, and one report with the code's message", async () => {
@@ -107,7 +102,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await shows(page, EXPORT_FAILED, NO_CLIPBOARD);
       await expect.poll(() => reports(sent, "export"), { timeout: 15_000 }).toEqual(["$exception"]);
       // PostHog writes a DOMException as its name and its message
-      expect(messages(sent, "export")).toEqual([`NotAllowedError: ${NO_CLIPBOARD}`]);
+      expect(reportMessages(sent, "export")).toEqual([`NotAllowedError: ${NO_CLIPBOARD}`]);
     });
 
     test("a kept game that the browser does not delete: the line, its row and variations stay, and one report", async () => {
@@ -123,7 +118,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await expect(rows).toHaveCount(2);
       expect(await heldGame(page)).toEqual([true, true]);
       await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception"]);
-      expect(messages(sent, "delete")).toEqual([NO_GAME_DELETE]);
+      expect(reportMessages(sent, "delete")).toEqual([NO_GAME_DELETE]);
       expect(sent.filter(e => e.event === "game_delete")).toEqual([]);
       // A second try that fails gives a new line, not the first one's element: a screen reader then says it again
       await line.evaluate(p => { p.dataset.said = ""; });
@@ -149,7 +144,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await saveImage(page);
       await shows(page, IMAGE_FAILED, NO_IMAGE);
       await expect.poll(() => reports(sent, "image"), { timeout: 15_000 }).toEqual(["$exception"]);
-      expect(messages(sent, "image")).toEqual([NO_IMAGE]);
+      expect(reportMessages(sent, "image")).toEqual([NO_IMAGE]);
     });
 
     if (number) test("a delete that the site's store refuses: the line, one report, and the button stays", async ({ context }) => {
@@ -163,7 +158,7 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       await shows(page, DELETE_FAILED, NO_DELETE);
       await expect(remove).toBeEnabled(); // the way out: a later try
       await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception"]);
-      expect(messages(sent, "delete")).toEqual([NO_DELETE]);
+      expect(reportMessages(sent, "delete")).toEqual([NO_DELETE]);
     });
   });
 }

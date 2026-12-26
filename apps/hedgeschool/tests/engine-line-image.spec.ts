@@ -16,14 +16,12 @@ import { toMove } from "./move-header.ts";
 import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, PHONE, SETTLE_MS, touchOn, type ReviewSite } from "./touch.ts";
+import { CLICK_HOLD_MS, CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, PHONE, SETTLE_MS, touchOn, type ReviewSite }
+  from "./touch.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 /** The position on screen: after the game's move AT. The cases use the engine's line up to its third edge. */
 const AT = 9, EDGES = 3;
-/** How long a long press holds here. It is longer than touch.ts's HOLD_MS: after 900 ms, Chromium's touch emulation
- *  clicks at the release (ReviewView.svelte, clickGuard). The cases check that this click plays nothing. */
-const CLICK_HOLD_MS = 900;
 
 /** A site's review, the start of its images' names, and its word for a move. `at`: the position on screen, where the
  *  site's game needs another than AT. */
