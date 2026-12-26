@@ -23,8 +23,8 @@ const kept = (more: Partial<KeptPractice<BotMode>> = {}): KeptPractice<BotMode> 
 });
 
 test("a game is valid as the browser sends it, and each field is checked", () => {
-  const game = (over: Partial<Record<keyof StoredPractice, unknown>> = {}) =>
-    ({ ...practiceSender(site).storedGame(kept({ undone: [{ at: 2, undone: ["west", "pass"] }] }), "north east", "b+12.5", "won", null)!, ...over });
+  const sent = practiceSender(site).storedGame(kept({ undone: [{ at: 2, undone: ["west", "pass"] }] }), "north east", "b+12.5", "won", null)!;
+  const game = (over: Partial<Record<keyof StoredPractice, unknown>> = {}) => ({ ...sent, ...over });
   assert.equal(storedProblem(game(), WORDS), null);
   assert.equal(storedProblem(game({ browser: "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f" }), WORDS), null);
   assert.equal(storedProblem(game({ outcome: "set_aside", result: "*" }), WORDS), null); // left for a new start
@@ -32,7 +32,7 @@ test("a game is valid as the browser sends it, and each field is checked", () =>
   assert.equal(storedProblem(game({ browser: "not a number" }), WORDS), "browser");
   assert.equal(storedProblem(game({ outcome: "quit" }), WORDS), "outcome");
   assert.equal(storedProblem(game({ takebacks: [{ at: 3, undone: ["west; DROP TABLE"] }] }), WORDS), "takebacks");
-  for (const wrong of [{ visits: 0 }, { form: "wasm" }]) assert.equal(storedProblem(game({ bot: { ...game().bot, ...wrong } }), WORDS), "bot");
+  for (const wrong of [{ visits: 0 }, { form: "wasm" }]) assert.equal(storedProblem(game({ bot: { ...sent.bot, ...wrong } }), WORDS), "bot");
   assert.equal(storedProblem(null, WORDS), "not an object");
   // A game with a komi (Hedge School's design 24): a whole number of points within the card's range, and none at 0
   assert.equal(storedProblem(game({ komi: -300 }), WORDS), null);
