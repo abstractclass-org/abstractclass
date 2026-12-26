@@ -1,10 +1,11 @@
 // Back and Forward over a page that took a link's start or game out of its address (takeHash in
-// packages/site/src/takeHash.ts), on the three sites (abscls-xkmk3): Practice from the Analysis board, Practice from a
-// link that brings no start, a tool's game on the import page, and Hedge School's arrival step on the review
-// (Arrival.svelte). Once the part after the `#` has left the address, a link of the header opens another page. Back
-// then shows the page that its address names, and Forward the other page again. The import page has lost its game by
-// then, so Back to it goes on to the tools page, as `/import` alone does. The entry of the history that lost the
-// router's state kept the other page on the screen at Back, under the first page's address.
+// packages/site/src/takeHash.ts), on the three sites (abscls-xkmk3, abscls-czrte): Practice from the Analysis board,
+// Practice from a link that brings no start, a tool's game on the import page, the board editor from a link with a
+// position, and Hedge School's arrival step on the review (Arrival.svelte). Once the part after the `#` has left the
+// address, a link of the header opens another page. Back then shows the page that its address names, and Forward the
+// other page again. The import page has lost its game by then, so Back to it goes on to the tools page, as `/import`
+// alone does. The entry of the history that lost the router's state kept the other page on the screen at Back, under
+// the first page's address.
 //
 // The part after the `#` leaves the address before the analytics start (design 22, a promise of the Privacy page). The
 // analytics' start reads the browser's flag of internal traffic (packages/site/src/internalTraffic.ts), in the same
@@ -17,6 +18,8 @@
 //   npm run test:layout -- tests/back-address.spec.ts --project=chromium
 import { expect, test, type Page } from "./page-log.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
+import { STANDARD_START } from "../src/lib/engine/notation.ts";
+import { STANDARD_START as CYANOTYPE_START } from "../../cyanotype/src/lib/game/position.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { answeredAndOff } from "./keep-before.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons } from "./posthog.ts";
@@ -24,11 +27,11 @@ import { SITES } from "./three-sites.ts";
 
 lookLikeAVisitor();
 
-/** A made-up game of each site, and the tool that sends it. */
-const GAMES: Record<string, { record: string; tool: string; site: string }> = {
-  "Hedge School": { record: "1. A10-D9 *", tool: "bookmarklet", site: "meaf.us" },
-  Cyanotype: { record: testRecord(2), tool: "bookmarklet", site: "strategyjam.org" },
-  Mistak: { record: '[Size "5"]\n\n1. a1 e5 *\n', tool: "userscript", site: "playtak.com" },
+/** A made-up game of each site, the tool that sends it, and a position for the board editor. */
+const GAMES: Record<string, { record: string; tool: string; site: string; position: string }> = {
+  "Hedge School": { record: "1. A10-D9 *", tool: "bookmarklet", site: "meaf.us", position: STANDARD_START },
+  Cyanotype: { record: testRecord(2), tool: "bookmarklet", site: "strategyjam.org", position: CYANOTYPE_START },
+  Mistak: { record: '[Size "5"]\n\n1. a1 e5 *\n', tool: "userscript", site: "playtak.com", position: "x5/x5/x5/x5/2,x4 2 1" },
 };
 type Game = (typeof GAMES)[string];
 const hash = (parts: Record<string, string>) => `#${new URLSearchParams(parts)}`;
@@ -39,6 +42,7 @@ interface Place {
   open(page: Page, at: (path: string) => string, game: Game): Promise<unknown>;
 }
 const PRACTICE = { path: "/practice", shows: /^Practice against bot$/ };
+const EDITOR = { path: "/editor", shows: /^Board editor$/ };
 const PLACES: Place[] = [
   { place: "Practice from the Analysis board", ...PRACTICE, back: PRACTICE,
     open: async (page, at, { record }) => {
@@ -50,6 +54,8 @@ const PLACES: Place[] = [
   { place: "a tool's game on the import page", path: "/import", shows: /^A game from /,
     back: { path: "/tools", shows: /^Bring your games from / },
     open: (page, at, { record, tool, site }) => page.goto(at(`/import${hash({ tool, v: "1", site, at: "1", record })}`)) },
+  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR,
+    open: (page, at, { position }) => page.goto(at(`/editor${hash({ position })}`)) },
   { place: "a shared review that cannot be read", only: "Hedge School", path: "/review", shows: /could not/,
     back: { path: "/review", shows: /^Review your / },
     open: (page, at) => page.goto(at(`/review${hash({ packed: "none" })}`)) },

@@ -25,10 +25,6 @@ const RULE = "the history's entry loses the router's state, and Back to it shows
 const PLACES = [
   // openPage loads the page right after, and the router starts anew on the entry (measured, abscls-xkmk3).
   { why: "a load of the page follows", files: ["packages/site/src/tabPage.svelte.ts"] },
-  // The board editors have this fault until abscls-czrte. Take this place out with it. abscls-shfz.18.46 moves the
-  // pages' three calls into the review package's one.
-  { why: "abscls-czrte", files: ["hedgeschool", "cyanotype", "mistak"].map(site => `apps/${site}/src/routes/editor/+page.svelte`)
-    .concat("packages/review/src/editor.svelte.ts") },
 ];
 
 /** Each line of a file's text where a call that drops the state starts. */

@@ -53,10 +53,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
    (designs 11 and 17).
 
    The address changes in the page's own entry of the history, and that entry keeps the router's state. By that state
-   the router shows the page again at Back and Forward. Practice and the arrival step call `takeHash`
-   (`packages/site/src/takeHash.ts`), which has changed the address when it returns. Other pages, such as the Analysis
-   board and the jam sites' import pages, wait for SvelteKit's own `replaceState`. The board editors still drop the
-   state (abscls-czrte). `scripts/history-state.test.mjs` refuses a new call that drops it.
+   the router shows the page again at Back and Forward. Practice, the arrival step and the board editors call
+   `takeHash` (`packages/site/src/takeHash.ts`), which has changed the address when it returns. Other pages, such as
+   the Analysis board and the jam sites' import pages, wait for SvelteKit's own `replaceState`.
+   `scripts/history-state.test.mjs` refuses a new call that drops the state.
 4. **`/import` takes every game that comes in from outside for the review,** in the review's arrival step
    (`src/lib/review/Arrival.svelte`):
    - **A tool's game** (`tool=`, from the bookmarklet or the userscript, or an older tool's bare record): the page asks

@@ -1106,3 +1106,18 @@ took the places, and the next merge waited for the Deploy.
   which is `main` here. A merge and a release look for the run of `dev`'s commit.
 - **Left out: a workflow that waits and then starts `tests.yml` by hand.** The run would keep exactly seven jobs. But it
   starts on `dev`'s newest commit and not on the pushed one, and when the waiting job is lost, no Tests run at all.
+
+### Back to a board editor that took a link's position shows the editor (2026-12-26)
+
+abscls-czrte. The board editors were the last pages that dropped the router's state from the history's entry (the entry
+above). Their shell took the position out of the address with `history.replaceState(null, …)`.
+
+- **Measured before the change,** on development servers in headless Chromium 153: open `/editor#position=…`, open About
+  from the header, go Back, go Forward. On Hedge School, Cyanotype and Mistak alike, Back gave the address `/editor` and
+  left About on the screen. After the change, Back shows the editor, and Forward shows About.
+- **The cure:** `takeHash`, in the one call of the shell (`BoardEditor.open` in `packages/review/src/editor.svelte.ts`).
+  The address changes before the call returns, so the position is out of it when the analytics start on the next line.
+- **What Back shows:** the position that the browser kept: the link's, with the player's changes to it.
+- **The checks:** three cases of `tests/back-address.spec.ts`, one for each site. `scripts/history-state.test.mjs` now
+  names one known place, `openPage`.
+- **No test covers** a second link that the player pastes over an open editor.

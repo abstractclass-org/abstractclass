@@ -8,6 +8,7 @@ import { onDestroy, onMount, tick } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
 import type { Analytics } from "@abstractclass/site/analytics.svelte.ts";
 import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
+import { takeHash } from "@abstractclass/site/takeHash.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 
 /** What a site gives its board editor. `A` is the engine's answer on a position. */
@@ -60,14 +61,13 @@ export class BoardEditor<A> {
     });
   }
 
-  /** The position from the address, which leaves it before the analytics start (design 22), else the one that the
-   *  browser kept. Then a text typed in a prerendered field before this code ran (the field starts empty, so a text in
+  /** The position from the address, which leaves it before the analytics start (design 22, takeHash), else the one that
+   *  the browser kept. Then a text typed in a prerendered field before this code ran (the field starts empty, so a text in
    *  it is the player's): the binding took it, but no handler heard Enter. The page reads it as Enter does, after the
    *  first update, which writes the position in the field. */
   private open() {
     const { key, read, analytics } = this.site, typed = this.field;
-    const brought = new URLSearchParams(location.hash.slice(1)).get("position");
-    history.replaceState(null, "", location.pathname);
+    const brought = new URLSearchParams(takeHash()).get("position");
     analytics.startAnalytics();
     if (!brought || read(brought, "address") !== null) {
       const kept = readLocal(key);

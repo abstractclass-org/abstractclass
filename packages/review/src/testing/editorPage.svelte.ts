@@ -45,7 +45,7 @@ export class EditorTestPage {
     const location = { hash, pathname: "/editor", href: "https://site.test/editor", origin: "https://site.test",
                        assign: (url: string) => { this.log.push(`open ${url}`); } };
     const globals = {
-      location, history: { replaceState: (_: unknown, __: string, url: string) => { location.hash = ""; this.log.push(`address ${url}`); } },
+      location, history: { state: null, replaceState: (_: unknown, __: string, url: string) => { location.hash = ""; this.log.push(`address ${url}`); } },
       localStorage: { getItem: (k: string) => this.stored[k] ?? null, setItem: (k: string, v: string) => { this.stored[k] = v; } },
       navigator: { clipboard: { writeText: async (text: string) => { this.log.push(`copy ${text}`); } } },
       Worker: FakeWorker,
