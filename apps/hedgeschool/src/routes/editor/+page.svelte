@@ -44,8 +44,8 @@
   const notation = $derived(writePosition(pos));
   const mover = $derived(moverOf(pos.count));
 
-  /** The engine's answer on a position: its drawing and its check, or its refusal, with the last drawing before it (null
-   *  when it has drawn none yet). A failure of the engine is no answer. */
+  /** The engine's answer on a position: its drawing and its check, or its refusal, with the last drawing before it
+   *  (null when it has drawn none yet, or none since it failed). A failure of the engine is no answer. */
   interface Answer { drawn: Position | null; check: PositionCheck<EdgeReason> | null; refused: string }
   const editor: BoardEditor<Answer> = new BoardEditor({
     key: KEPT,
@@ -62,13 +62,15 @@
     analytics,
   });
   $effect(() => writeLocal(KEPT_RULE, String(rule)));
-  const check = $derived(editor.broken ? null : editor.answer?.check ?? null);
+  const check = $derived(editor.answer?.check ?? null);
   const analyzable = $derived(!!check?.possible && mover.left > 0);
 
   // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
   // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
-  // way out. So does each position once the engine has failed: no drawing of the engine's follows the player's changes.
-  const shown = $derived(editor.broken || editor.answer?.drawn === null ? madeBoard(pos) : editor.answer?.drawn ?? null);
+  // way out. So does each position once the engine has failed, until it draws one again: its drawing from before does
+  // not follow the player's changes. Before the first answer (`drawn` undefined), the page shows no board yet.
+  const drawn = $derived(editor.answer?.drawn);
+  const shown = $derived(editor.broken || drawn === null ? madeBoard(pos) : drawn ?? null);
   const reasonEdges = $derived((check?.reasons ?? []).flatMap(r => r.edges.map(parseEdge)));
   /** The points that finish an edge from the first point: any point near enough for a player's edge, the other ends
    *  of the edges there for a mark. */

@@ -85,12 +85,16 @@ test("an edge listed twice takes a mark on the refused position's board", async 
   await expect(field(page)).toHaveValue("A10-D10,D10-E12*,D10-E12 Q10-T10 r1 0/0 2");
 });
 
-/** Fails the engine's worker once describe has answered `answers` positions, on each load of the page. */
-const failAfter = (page: Page, answers: number) => answerRequests(page, answers => {
+/** Fails the engine once describe has answered `answers` positions, on each load of the page: its worker ends for good,
+ *  or (`trap`) its module traps on the next position alone, and answers again after it. */
+const failAfter = (page: Page, answers: number, trap = false) => answerRequests(page, ([answers, trap]) => {
   let asked = 0;
-  return m => m.request?.action === "describe" && ++asked > answers
-    ? new ErrorEvent("error", { message: "the test ended this worker", cancelable: true }) : undefined;
-}, answers);
+  return m => {
+    if (m.request?.action !== "describe" || ++asked <= answers) return;
+    if (!trap) return new ErrorEvent("error", { message: "the test ended this worker", cancelable: true });
+    if (asked === answers + 1) return { type: "error", id: m.id, message: "the test trapped this module" };
+  };
+}, [answers, trap] as const);
 const LINE = "The engine has an error. Load the page again.";
 const removeAll = (page: Page) => page.getByRole("button", { name: "Remove all edges" }).click();
 
@@ -127,6 +131,21 @@ test("a worker that fails after a drawing leaves the board to follow the positio
   await removeAll(page);
   await expect(status(page)).toHaveText(LINE);
   await expect(edges(page)).toHaveCount(0);
+  await expect(page.locator("main svg.board path.region")).toHaveCount(0);
+});
+
+// The engine's drawing from before the failure is of a position that the player has left
+test("a position that the engine refuses after a trap shows as it is made, not the drawing from before", async ({ page }) => {
+  await failAfter(page, 1, true);
+  await page.goto(link(CLOSED));
+  await expect(status(page)).toHaveText(REACHED, { timeout: 120_000 });
+  await expect(edges(page)).toHaveCount(7);
+  await removeAll(page);
+  await expect(status(page)).toHaveText(LINE);
+  await field(page).fill(TWICE);
+  await field(page).press("Enter");
+  await expect(status(page)).toContainText(TWICE_REASON); // the engine answers again
+  await expect(edges(page), "the refused position's edges").toHaveCount(4);
   await expect(page.locator("main svg.board path.region")).toHaveCount(0);
 });
 

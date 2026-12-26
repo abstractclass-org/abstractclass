@@ -1,9 +1,9 @@
 // The board editor's page (Hedge School's design 21, item 10), what every site's /editor shares: the opening (the
 // position from the address, the browser or the player's early typing), the engine's start and its end, the engine's
 // latest answer on the position or its failure, the position's field, Copy, Analyze and the events (design 17). Each
-// site gives its notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools and
-// numbers.
-// EditorPosition.svelte shows the field, the engine's answer and Analyze, and EditorKeys.svelte the keys and clicks.
+// site gives its notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools
+// and numbers. EditorPosition.svelte shows the field, the engine's answer and Analyze, and EditorKeys.svelte the keys
+// and clicks.
 // Make it as the page's component starts: it starts effects.
 import { onDestroy, onMount, tick } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
@@ -33,8 +33,9 @@ export class BoardEditor<A> {
   /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
   reading = $state(true);
   answer = $state.raw<A | null>(null);
-  /** The engine started, and then failed on the latest position, or on an earlier one with no answer since. The page
-   *  shows the site's line (EditorPosition), and the player can still change the position and copy it. */
+  /** The engine started, then failed on the position that was the latest one, and has given no answer since. The page
+   *  shows the site's line (EditorPosition), and the player can still change the position and copy it. `answer` is null
+   *  then: an answer from before the failure is on a position that the player has left. */
   broken = $state(false);
   private reported = false; // the page sends one report of such a failure, however often the position changes after it
   private engine = $state.raw<EngineWorker | null>(null); // once it has started
@@ -60,7 +61,10 @@ export class BoardEditor<A> {
         this.reading = this.broken = false;
       }, e => {
         if (this.left) return; // the page ended its engine as it went, which is no failure (design 17)
-        if (latest) this.broken = true;
+        if (latest) {
+          this.broken = true;
+          this.answer = null;
+        }
         if (this.reported) return;
         this.reported = true;
         site.analytics.engineError(e, "load");
@@ -79,9 +83,9 @@ export class BoardEditor<A> {
   }
 
   /** The position from the address, which leaves it before the analytics start (design 22, takeHash), else the one that
-   *  the browser kept. Then a text typed in a prerendered field before this code ran (the field starts empty, so a text in
-   *  it is the player's): the binding took it, but no handler heard Enter. The page reads it as Enter does, after the
-   *  first update, which writes the position in the field. */
+   *  the browser kept. Then a text typed in a prerendered field before this code ran (the field starts empty, so a text
+   *  in it is the player's): the binding took it, but no handler heard Enter. The page reads it as Enter does, after
+   *  the first update, which writes the position in the field. */
   private open() {
     const { key, read, analytics } = this.site, typed = this.field;
     const brought = new URLSearchParams(takeHash()).get("position");
@@ -113,8 +117,8 @@ export class BoardEditor<A> {
   /** Enter in the field, or its change: sets up its position, or shows why it does not read. */
   readField = () => { this.fieldError = this.site.read(this.field, "typed") ?? ""; };
 
-  /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already: the
-   *  effect above does not run then, and a text that did not read would stay with its reason. */
+  /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:
+   *  the effect above does not run then, and a text that did not read would stay with its reason. */
   press(set: () => void) {
     set();
     this.showPosition();

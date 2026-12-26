@@ -16764,7 +16764,8 @@ ended, a change gave "The engine cannot read this position: the engine worker fa
   The browser keeps the position, so the page that the line says to load again opens with it.
 - **Hedge School's board shows the position as it is made** after a failure (`madeBoard`). It showed the engine's last
   drawing, which no change of the player's moved. An engine that failed on its first position left the loading text for
-  good (abscls-hg6jt left this open). It now gives the position and the line.
+  good (abscls-hg6jt left this open). It now gives the position and the line. A failure also drops the engine's last
+  drawing: a refusal after a trap brought back the board from before the trap, of a position that the player had left.
 - **The next change asks the engine again.** The module can answer again after a trap. The line stays until an answer
   comes, so it does not flicker.
 - **The tests:** `engine-failure.spec.ts` on the three sites, `editor-refused.spec.ts` for Hedge School's board, and the

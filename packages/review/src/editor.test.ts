@@ -1,8 +1,8 @@
 // Checks the board editor's shell (editor.svelte.ts, BoardEditor), which the three sites' editors share: which position
 // it opens with, that the position leaves the address before the analytics start, that only the engine's latest answer
-// counts, that the engine's arrival leaves a refused text's reason in the field, that a button's position takes both away,
-// that an engine that does not start, or that fails after its start, makes one report, and that a page left ends its
-// worker and reports nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts,
+// counts, that the engine's arrival leaves a refused text's reason in the field, that a button's position takes both
+// away, that an engine that does not start, or that fails after its start, makes one report, and that a page left ends
+// its worker and reports nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts,
 // engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts,
 // cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
 import { test, type TestContext } from "node:test";
@@ -16,6 +16,8 @@ function open(t: TestContext, given: ConstructorParameters<typeof EditorTestPage
   t.after(page.leave);
   return page;
 }
+/** The error reports that a page sent. */
+const reports = (page: InstanceType<typeof EditorTestPage>) => page.log.filter(l => l.startsWith("report"));
 
 test("the position from the address counts before the browser's, and leaves the address before the analytics start", t => {
   const page = open(t, { hash: "#position=brought", kept: "kept" });
@@ -102,7 +104,8 @@ test("a button's position takes the place of a text that did not read, also when
   await unread();
   editor.press(() => { page.word = "other"; });
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError, page.stored["test:editor"], page.asked], ["other", "", "other", ["start", "other"]]);
+  assert.deepEqual([editor.field, editor.fieldError, page.stored["test:editor"]], ["other", "", "other"]);
+  assert.deepEqual(page.asked, ["start", "other"]);
 });
 
 test("Copy and Analyze take the position, not the field's text", async t => {
@@ -122,16 +125,13 @@ test("an engine that does not start shows it, and makes one report", async t => 
   const none = open(t, { manifest: Promise.resolve(false) });
   await settle();
   assert.equal(none.editor.failed, true);
-  assert.deepEqual(none.log.filter(l => l.startsWith("report")), ["report load: no engine on this site: run `npm run engine` first"]);
+  assert.deepEqual(reports(none), ["report load: no engine on this site: run `npm run engine` first"]);
   const page = open(t);
   await page.started("its script did not load");
   assert.equal(page.editor.failed, true);
-  assert.deepEqual(page.log.filter(l => l.startsWith("report")), ["report load: the engine worker failed: its script did not load"]);
+  assert.deepEqual(reports(page), ["report load: the engine worker failed: its script did not load"]);
   assert.deepEqual(page.asked, []);
 });
-
-/** The error reports that a page sent. */
-const reports = (page: InstanceType<typeof EditorTestPage>) => page.log.filter(l => l.startsWith("report"));
 
 test("an engine that fails after its start gives no answer, makes one report, and the position still changes", async t => {
   const page = open(t), { editor } = page;
@@ -140,7 +140,8 @@ test("an engine that fails after its start gives no answer, makes one report, an
   assert.equal(editor.broken, false);
   await page.set("one");
   await page.fail(1, "out of memory");
-  assert.deepEqual([editor.broken, editor.failed, editor.reading, editor.answer], [true, false, true, "on start"]);
+  // The answer from before the failure goes too: a page that keeps a part of it (Hedge School's drawing) would show it
+  assert.deepEqual([editor.broken, editor.failed, editor.reading, editor.answer], [true, false, true, null]);
   await page.set("two");
   assert.equal(editor.broken, true, "the line stays while the engine is asked again");
   await page.fail(2, "out of memory");
@@ -180,7 +181,7 @@ test("a page left during the engine's start ends its worker, and that end makes 
   page.leave();
   await settle();
   assert.equal(page.worker!.ended, true);
-  assert.deepEqual([page.editor.failed, page.log.filter(l => l.startsWith("report"))], [false, []]);
+  assert.deepEqual([page.editor.failed, reports(page)], [false, []]);
 });
 
 test("a page left before its engine's files are known starts no worker", async t => {
@@ -190,7 +191,7 @@ test("a page left before its engine's files are known starts no worker", async t
   known(true);
   await settle();
   assert.equal(page.worker, null);
-  assert.deepEqual(page.log.filter(l => l.startsWith("report")), []);
+  assert.deepEqual(reports(page), []);
 });
 
 test("a page left after the start ends its worker, and a later answer counts for nothing", async t => {
