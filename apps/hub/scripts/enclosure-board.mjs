@@ -16,7 +16,9 @@ import { fileURLToPath } from "node:url";
 import { PLAYER_NAME } from "../../hedgeschool/src/lib/review/enclosure.ts";
 import { LABEL_SHAPES } from "../../../packages/review/src/labelShapes.ts";
 import { block, siteThemes, themes } from "../../../packages/site/src/themeTokens.ts";
+import { needInstall } from "../../../scripts/installed.mjs";
 
+needInstall("enclosure-board");
 const hub = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fail = message => { throw new Error(`enclosure-board: ${message}`); };
 const { scenes } = JSON.parse(readFileSync(join(hub, "../hedgeschool/src/lib/home/replay.json"), "utf8"));

@@ -6,13 +6,15 @@
 // that ends with _URL), on a variable that a file outside tests/ reads, on the system (process.platform) or on a file,
 // nor a test.skip that has no reason.
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). It needs the packages of
-// npm ci, but no browser, no build and no preview. The Documents workflow has none of them, and skips it.
+// npm ci, but no browser, no build and no preview. The Documents workflow has none of them, and skips it. With a half
+// or an old npm install it fails (installed.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { installFault } from "./installed.mjs";
 
 const ROOT = join(import.meta.dirname, ".."), SITE = join(ROOT, "apps/hedgeschool");
 const CLI = join(ROOT, "node_modules/@playwright/test/cli.js");
@@ -37,6 +39,7 @@ async function casesWith(set) {
 
 test("no case of the browser tests depends on a variable of the environment",
      { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" }, async () => {
+  assert.equal(installFault(), undefined);
   assert.deepEqual(Object.keys(FILES).filter(name => !read.has(name)), [], "FILES names a variable that no test reads");
   assert.deepEqual(texts.filter(([, text]) => /process\.env(?!\.\w|\[["'])/.test(text)).map(([name]) => name), [],
                    "These files read process.env with no variable's name there, so this test cannot set the variable. "

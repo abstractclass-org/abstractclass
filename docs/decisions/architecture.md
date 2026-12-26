@@ -972,3 +972,22 @@ counts only when it goes away from a changed line of markup.
 - **The limit:** a text that more than 10 specs hold names none of them. A limit of 8 loses abscls-vckbo's case, whose
   text stands in 9 specs. A limit of 15 gives the same median and the same longest list.
 - **Left out:** a rule by routes. No case needs it.
+
+### A check stops without the worktree's own npm install (2026-12-26)
+
+- **The fault:** Node and tsc look for a package in the folders above. In a worktree under `worktrees/` with no
+  install, the type checks of `packages/record` and `packages/measure` and the unit tests of `packages/record` passed
+  on the main checkout's packages, with exit code 0.
+- **The guard** (`scripts/installed.mjs`): `npm run check:all`, `npm run engine`, the social card's script and the
+  hub's board script stop at their start with exit code 2 and one line that gives the `npm ci` command. The two root
+  tests that read a package fail with that line, and with no install at all they skip, as the Documents workflow needs.
+- **A finished install** has `node_modules/.package-lock.json`, which npm writes last. A run that was cut leaves
+  packages without it.
+- **An old install** has other packages in that file than `package-lock.json`. The guard compares each package's
+  version, integrity, address and link, and lets an optional package be missing: npm leaves out those for other
+  systems. Real installs of the lockfile for Windows, Linux and macOS pass. The guard takes about 3 ms.
+- **Not the files' times:** Git writes `package-lock.json` anew at a checkout. Of its 44 changes so far, 26 changed no
+  installed package, and a rule on the times refuses a right install after each.
+- **Left out:** `npm run check` and `npm test` in a workspace, which would each need a line in every `package.json`.
+  `svelte.config.js` is no place for the guard, because editors load it too. A site's `release-check.mjs` runs after
+  each merge, also in a checkout with an old install.

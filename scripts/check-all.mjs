@@ -12,11 +12,13 @@
 // The output ends with one line: `check:all: PASS` or `check:all: FAIL`, then each step with PASS, FAIL or SKIP.
 // `--only <step>,<step>` runs only the named steps, in this list's order: the workflow's job test-webkit takes the
 // engines and the builds of the browser tests from here, so that its builds are the ones that the other parts test.
-// With another argument, or a name that is not a step, check:all stops before its first step, with exit code 2.
+// With another argument, or a name that is not a step, check:all stops before its first step, with exit code 2. So it
+// does in a checkout with no finished npm install of its own package-lock.json (installed.mjs).
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { needInstall } from "./installed.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const site = join(root, "apps/hedgeschool");
@@ -153,6 +155,7 @@ function runStep({ name, cwd, command, env }) {
 }
 
 if (import.meta.main) {
+  needInstall("check:all");
   const names = allSteps.map(step => step.name);
   const refuse = why => {
     console.error(`check:all: ${why}. --only takes step names, from: ${names.join(", ")}`);

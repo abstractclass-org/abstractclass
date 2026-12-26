@@ -8,7 +8,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { siteTokens } from "@abstractclass/site/themeTokens.ts";
+import { needInstall } from "../../../scripts/installed.mjs";
 
+needInstall("social-card");
 const page = fileURLToPath(new URL("social-card.html", import.meta.url));
 const token = siteTokens(new URL("../src/app.css", import.meta.url), "dark");
 const html = readFileSync(page, "utf8");

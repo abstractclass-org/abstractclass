@@ -16,15 +16,22 @@
 // the site's code did not load, has its own style, and keeps its text in the page's colour (--text).
 //
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). Rule 1 needs the packages of
-// npm ci. The Documents workflow runs these tests with no npm ci, and skips it.
+// npm ci. The Documents workflow runs these tests with no npm ci, and skips it. With a half or an old npm install it
+// fails (installed.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { installFault } from "./installed.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 /** The options of a test that needs Svelte's parser. */
 const WITH_SVELTE = { skip: !existsSync(join(ROOT, "node_modules")) && "no npm ci here" };
+/** Svelte's own parser, from this checkout's packages. */
+async function svelteParse() {
+  assert.equal(installFault(), undefined);
+  return (await import("svelte/compiler")).parse;
+}
 
 /** Blunder's ink: the class, or a read of its token (review.css's --blunder and --color-blunder). */
 const INK = /text-blunder(?![\w-])|\(\s*(?:[\w-]+:)?--(?:color-)?blunder(?![\w-])|["'`]--(?:color-)?blunder["'`]/;
@@ -88,7 +95,7 @@ const strayBlunders = (file, text) => text.split("\n").flatMap((line, i) =>
   INK.test(line) && !placed(file, line) ? `${file}:${i + 1}: ${BLUNDER_RULE}` : []);
 
 test("each role=\"alert\" of the sites and the packages has text-error", WITH_SVELTE, async () => {
-  const { parse } = await import("svelte/compiler");
+  const parse = await svelteParse();
   const files = sources(".svelte");
   assert.ok(files.some(([, text]) => text.includes('role="alert"')), "the search found the sites' alerts");
   assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)), []);
@@ -104,7 +111,7 @@ test("Blunder's ink stands only in its places, and each place still holds it", (
 
 test("rule 1 names the line of an alert with no text-error, and takes each way to give it the class",
   WITH_SVELTE, async () => {
-    const { parse } = await import("svelte/compiler");
+    const parse = await svelteParse();
     const alertLines = text => uncolouredAlerts(parse, "a.svelte", text).map(l => l.match(/^a\.svelte:(\d+): /)[1]);
     const script = '<script lang="ts">\n  let failed: boolean = true;\n</script>\n\n';
     for (const bad of [
