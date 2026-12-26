@@ -16954,12 +16954,20 @@ cut. Both numbers were drawn at one point, so the later one hid the earlier one,
 - **Why along the edges, and not one below the other as on Cyanotype:** there a number belongs to a hex, and below is
   still on the hex. Here it belongs to an edge. Below the crossing, a number stands on neither edge or on the wrong one.
 - **How often:** 28 of the 858 different stored lines that the page draws have a hidden number, one pair each: 26
-  crossings, and an edge played again in two lines. No line has three numbers on one midpoint. After the change a
-  number of a pair is 0.56 or more from each other number.
+  crossings, and in two lines an edge that the other player plays after a cut took it off the board. No line has three
+  numbers on one midpoint. After the change a number of a pair is 0.56 or more from each other number.
 - **The discs that only overlap:** 262 of the 858 lines, those 28 included. Their midpoints are 0.5 apart, and a disc
   covers about a tenth of the other. Both numbers can be read, so they stay.
 - **The threat's triangles** move from a distance of 0.5 on: the corner of the lower one reaches the middle of the
   number above it.
 - **A third number near the pair** can stand where one of the two would go. The pair then takes the places with the most
   room, and one of the two can stay on the midpoint: 1 of the 28 lines.
+- **A later number near the pair:** a midpoint half a step from the pair's is 0.24 from a number that has moved, and the
+  later number there would hide it. The pair then takes other places, and else a later edge moves neither. No stored
+  line of the engine has this. A variation's preview and the image of a game's line are longer: of 3,824 lines of 8 to
+  70 edges, made of the stored games' moves and the engine's lines after them, 13 had it, and 2 still do. In those two,
+  an edge played twice has another number near each of its places.
+- **At most five numbers take their places together.** The ways to place them grow threefold with each number. Two
+  players can cut each other's edge at one midpoint again and again: 72 legal edges put 12 numbers there, which took 7
+  seconds.
 - **No package:** the rule shares nothing with Cyanotype's `stackY`, which stays in its site.

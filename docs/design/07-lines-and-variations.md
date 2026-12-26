@@ -48,7 +48,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      A number stands on its edge's midpoint. Where two edges of the line have one midpoint, the later number would hide
      the earlier one. Each of the two then moves along its own edge, away from the other, so that it stands on its own
      edge alone (`src/lib/board/lineNumbers.ts`). Midpoints 0.5 apart, the next distance, leave both numbers readable,
-     and there each number keeps its place.
+     and there each number keeps its place. A third number can stand near the two: they then take the places that leave
+     the numbers readable, and one of the two can stay on the midpoint.
    - The board shows what the line does: the edges it cuts leave the board and are drawn cut (faded, dashed, with ×,
      as the last edge's cut is), and the regions are the ones after the line's last drawn edge. The engine's rules
      give both (`describe` of each position along the line).

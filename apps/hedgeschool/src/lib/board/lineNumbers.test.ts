@@ -13,6 +13,9 @@ function onEdge([x1, y1, x2, y2]: Edge, [x, y]: readonly number[]) {
   return { off: Math.abs(dx * (y2 - y1) - dy * (x2 - x1)) / length,
            share: Math.abs(dx * (x2 - x1) + dy * (y2 - y1)) / length / (length / 2) };
 }
+/** The least distance between two of the places. */
+const closest = (places: (readonly number[])[]) =>
+  Math.min(...places.flatMap((a, i) => places.slice(i + 1).map(b => apart(a, b))));
 /** Two discs of radius 0.3 with an outline of 0.05 on their edge do not touch from here. */
 const CLEAR = 0.65;
 
@@ -61,7 +64,8 @@ test("a pair keeps clear of a third number near its midpoint", () => {
   // A stored line (book-left-review.json, after 17 edges, the second choice): numbers 1 and 5 have one midpoint, and
   // number 2 is so near that it would hide a number at either edge's lower right end
   const line = edges("J12-K10 H13-K10 K3-N6 K9-N6 H12-L10"), places = numberPlaces(line);
-  for (const i of [0, 4]) for (const k of line.keys()) if (k !== i) assert.ok(apart(places[i], places[k]) >= 0.5, `${i + 1} and ${k + 1}`);
+  for (const i of [0, 4]) for (const k of line.keys())
+    if (k !== i) assert.ok(apart(places[i], places[k]) >= 0.5, `${i + 1} and ${k + 1}`);
 });
 
 test("an edge that the board draws next does not move a pair", () => {
@@ -69,9 +73,22 @@ test("an edge that the board draws next does not move a pair", () => {
   assert.deepEqual(numberPlaces(line).slice(0, 2), numberPlaces(line.slice(0, 2)));
 });
 
+test("a pair gives way to a later number that would hide one of the two", () => {
+  // The later midpoint is half a step from the pair's, 0.24 from where one of the two went before that edge was drawn
+  for (const later of ["E9-G10", "D9-F10", "E10-G9", "D10-F9"])
+    assert.ok(closest(numberPlaces(edges(`D9-G10 D10-G9 ${later}`))) >= 0.45, later);
+});
+
+test("many numbers on one midpoint take no time that a player notices", () => {
+  // Two players can cut each other's edge there again and again: legal play puts 12 numbers of 72 edges on one midpoint
+  const line = edges(Array(6).fill("D9-G10 D10-G9").join(" ")), start = performance.now();
+  assert.equal(numberPlaces(line).length, 12);
+  const ms = performance.now() - start;
+  assert.ok(ms < 1000, `${Math.round(ms)} ms`);
+});
+
 test("three numbers on one midpoint are all apart", () => {
-  const places = numberPlaces(edges("D9-G10 D10-G9 E8-F11"));
-  for (const [i, k] of [[0, 1], [0, 2], [1, 2]]) assert.ok(apart(places[i], places[k]) >= 0.5, places.join(" and "));
+  assert.ok(closest(numberPlaces(edges("D9-G10 D10-G9 E8-F11"))) >= 0.5);
 });
 
 test("the threat's triangles move apart from 0.5 on: a corner would cover the number above", () => {

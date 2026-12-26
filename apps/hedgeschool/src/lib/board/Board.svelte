@@ -154,7 +154,8 @@
   // The numbers' places, on their edges' midpoints but where one would hide another (lineNumbers.ts): two circles only on
   // one midpoint. A triangle's corner reaches 0.55 above its centre, outline included, so 0.5 above it, the least
   // distance of two midpoints, it covers half of another number.
-  const linePlaces = $derived(numberPlaces(drawnLine.map(l => l.edge), lineShape === "triangle" ? 0.5 : 0));
+  const linePlaces = $derived(numberPlaces(drawnLine.map(l => l.edge), lineShape === "triangle" ? 0.5 : 0)
+    .map(([x, y]) => [x, sy(y)] as const));
   const lineCuts = $derived(drawnLine.flatMap(l => (l.cut ? [l.cut] : [])));
   const shownEdges = $derived(([0, 1] as const).map(p => position.edges[p].filter(e => !lineCuts.some(c => sameEdge(c, e)))));
   const shownRegions = $derived(drawnLine.at(-1)?.regions ?? position.regions);
@@ -466,8 +467,7 @@
         <line {...seg(l.edge)} class="line-edge p{l.player}" />
       {/each}
       {#each drawnLine as l, i (i)}
-        {@const lx = linePlaces[i][0]}
-        {@const ly = sy(linePlaces[i][1])}
+        {@const [lx, ly] = linePlaces[i]}
         {#if lineShape === "triangle"}
           <!-- A warning sign: its corners rounded by a stroke of its own colour, inside the board's border, and its
                centre (the centre of its inscribed circle) where the number stands -->
