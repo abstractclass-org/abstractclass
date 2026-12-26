@@ -45,7 +45,7 @@ engineTest("the review's game reads each move of a game of StampDuty from the en
   assert.equal(positions.at(-1)!.over, true);
   const { blue, red } = data.result;
   const margin = Math.abs(blue - red).toLocaleString("en");
-  assert.equal(endingText(data), `${blue > red ? "Blue" : "Red"} won by ${margin}`);
+  assert.equal(endingText(data, review(blueprints, data).endedByRules), `${blue > red ? "Blue" : "Red"} won by ${margin}`);
   assert.equal(record.result, `${blue > red ? "b" : "r"}+${Math.abs(blue - red)}`);
 });
 
@@ -60,7 +60,7 @@ engineTest("each position of an unfinished game says that it is not over, and th
   const analysis = data.positions.map((_, i) => ({ blueWin: i === n ? 0.3 : 0.5, visits: 100, candidates: [] }));
   const r = review(blueprints, { ...data, analysis });
   assert.equal(r.blueWin.at(-1), 0.3, "the end's win chance is its search's, not the scores as a result");
-  assert.equal(endingText(data), "Unfinished after move 39");
+  assert.equal(endingText(data, r.endedByRules), "Unfinished after move 39");
 });
 
 engineTest("the key of the position after a move (afterKey) groups the legal moves as the engine's positions after them", async () => {

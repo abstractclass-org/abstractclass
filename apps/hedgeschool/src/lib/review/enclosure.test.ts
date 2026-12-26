@@ -332,22 +332,23 @@ test("a game's outcome: by the scores when the rules ended it, else as its recor
     players: { blue: "Blue", red: "Red" }, result: { blue, red }, moves: [{} as Move, {} as Move],
     positions: [pos(false), pos(false), pos(over)], analysis: [], ending: { result },
   });
-  assert.equal(endingText(game(true, 40, 12.5, "b+27.5")), "Blue won by 27.5");
-  assert.equal(endingText(game(true, 20, 20, "0")), "A draw");
-  assert.equal(endingText(game(true, 0.1 + 0.2, 0.3, "0")), "A draw"); // equal scores, by a floating-point sum
-  assert.equal(endingText(game(true, 377.651497, 0, "b+377.651497")), "Blue won by 377.7");
+  const words = (over: boolean, blue: number, red: number, result: string | null) => endingText(game(over, blue, red, result), over);
+  assert.equal(words(true, 40, 12.5, "b+27.5"), "Blue won by 27.5");
+  assert.equal(words(true, 20, 20, "0"), "A draw");
+  assert.equal(words(true, 0.1 + 0.2, 0.3, "0"), "A draw"); // equal scores, by a floating-point sum
+  assert.equal(words(true, 377.651497, 0, "b+377.651497"), "Blue won by 377.7");
   // A margin can be any number (design 24, "Whole points"): a win by 0.03 is a win, never "won by 0.0". A margin
   // under the record's six decimals is a draw, as the record writes it.
-  assert.equal(endingText(game(true, 10, 10.03, "r+0.03")), "Red won by 0.03");
-  assert.equal(endingText(game(true, 10.0000004, 10, "0")), "A draw");
-  assert.equal(endingText(game(false, 3, 9, "r+0.03")), "Red won by 0.03");
-  assert.equal(endingText(game(false, 3, 9, "b+0.000001")), "Blue won by 0.000001");
-  assert.equal(endingText(game(false, 3, 9, "0")), "A draw"); // the record's draw
-  assert.equal(endingText(game(false, 3, 9, "r+12")), "Red won by 12.0"); // the record's result by the scores
-  assert.equal(endingText(game(false, 3, 9, "b+R")), "Blue won: Red resigned after edge 2");
-  assert.equal(endingText(game(false, 3, 9, "r+F")), "Red won: Blue left the game after edge 2");
-  assert.equal(endingText(game(false, 3, 9, "*")), "Unfinished after edge 2");
-  assert.equal(endingText(game(false, 3, 9, null)), "Unfinished after edge 2");
+  assert.equal(words(true, 10, 10.03, "r+0.03"), "Red won by 0.03");
+  assert.equal(words(true, 10.0000004, 10, "0"), "A draw");
+  assert.equal(words(false, 3, 9, "r+0.03"), "Red won by 0.03");
+  assert.equal(words(false, 3, 9, "b+0.000001"), "Blue won by 0.000001");
+  assert.equal(words(false, 3, 9, "0"), "A draw"); // the record's draw
+  assert.equal(words(false, 3, 9, "r+12"), "Red won by 12.0"); // the record's result by the scores
+  assert.equal(words(false, 3, 9, "b+R"), "Blue won: Red resigned after edge 2");
+  assert.equal(words(false, 3, 9, "r+F"), "Red won: Blue left the game after edge 2");
+  assert.equal(words(false, 3, 9, "*"), "Unfinished after edge 2");
+  assert.equal(words(false, 3, 9, null), "Unfinished after edge 2");
 });
 
 test("the point that a player clicks first is a node of the player's, the edge's first where both ends are", () => {
@@ -362,4 +363,25 @@ test("the point that a player clicks first is a node of the player's, the edge's
 
 test("Enclosure gives no key of the position after a move: each edge gives a position of its own", () => {
   assert.equal("afterKey" in enclosure, false); // so the review compares its edges by name (GameAnalysis, nodesOf)
+});
+
+/** A game of two moves, Blue 9 and Red 3, with a position for each of `ends`: whether the rules ended the game there. */
+const twoMoves = (result: string, ...ends: boolean[]): ReviewData => ({
+  players: { blue: "Blue", red: "Red" }, result: { blue: 9, red: 3 },
+  moves: [0, 1].map(player => ({ player, edge: null, cut: null }) as unknown as Move),
+  positions: ends.map(over => ({ over, scores: [9, 3] }) as unknown as Position), analysis: [], ending: { result },
+});
+
+test("the outcome's words agree with the model's end rule: a record cut short, a resignation, a forfeit, the rules' end", () => {
+  const words = (data: ReviewData) => endingText(data, review(data).endedByRules);
+  assert.equal(words(twoMoves("*", false, false, false)), "Unfinished after edge 2");
+  assert.equal(words(twoMoves("b+R", false, false, false)), "Blue won: Red resigned after edge 2");
+  assert.equal(words(twoMoves("r+F", false, false, false)), "Red won: Blue left the game after edge 2");
+  assert.equal(words(twoMoves("b+6", false, false, true)), "Blue won by 6.0");
+});
+
+test("the model alone says whether the rules ended the game, also where no position stands after the last edge", () => {
+  const data = twoMoves("b+R", false, false);
+  assert.equal(endingText(data, true), "Blue won by 6.0");
+  assert.equal(endingText(data, false), "Blue won: Red resigned after edge 2");
 });

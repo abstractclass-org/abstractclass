@@ -16838,3 +16838,29 @@ press. The click was then lost. "A click on Cyanotype's board while the view fit
 - **No pointer capture for a hand:** the window hears each release without it, and a hand's hover stays as it was.
 - **The tests:** `presses.test.ts`, and five cases of `cyanotype-notes.spec.ts`: a click, a tap, a press that ends off
   the hand, a cancelled press, and a lost release.
+
+### Each game's outcome words take the model's end rule (2026-12-26)
+
+abscls-xree and abscls-1jfk. The review's model says whether the rules ended the game (`endedByRules`,
+`packages/analysis/src/model.ts`). The words of each game's outcome (`endingText`) worked it out again from the last
+position's `over`. For a record with no last position, the model takes the rules' end. Hedge School's words did the
+same. Cyanotype's and Mistak's took the record's result.
+
+- **The change:** the view gives the model's value to the game's `ending`, as a second argument. The other way was that
+  the view calls `endingWords` itself, and `ending` goes. It does not fit Mistak, whose words for a game with no result
+  name the player and the turn ("Unfinished after Black's move 12").
+- **The type check holds the rule:** the data that `ending` takes (`EndingData`, `packages/review/src/game.ts`) has no
+  `over` in its positions. `ending` is a property and not a method, because TypeScript lets a method ask for more than
+  its type gives. A case of `packages/review/src/game.test.ts` fails the type check if a game could read `over` there.
+- **Players see no change.** These words are the same before and after, by the unit tests of the three games, which the
+  old code passes too:
+
+| The record | Hedge School | Cyanotype | Mistak |
+| --- | --- | --- | --- |
+| Cut short (`*`) | Unfinished after edge 2 | Unfinished after move 2 | Unfinished after Black's move 1 |
+| A resignation (`b+R`, `1-0`) | Blue won: Red resigned after edge 2 | Blue won: Red resigned after move 2 | White won: Black resigned or ran out of time |
+| A forfeit or time (`r+F`, `0-1`) | Red won: Blue left the game after edge 2 | Red won: Blue left the game after move 2 | Black won: White resigned or ran out of time |
+
+- **A record with no last position:** no page makes one. Each review and each board takes its data from
+  `GameAnalysis.data`, whose positions are the rules' own, one after each move. If one came, the three games would now
+  give the result by the scores, as the model's values do.

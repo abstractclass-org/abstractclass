@@ -11,7 +11,7 @@
 import * as shared from "@abstractclass/analysis/model.ts";
 import type { Game, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
-import { endingWords, type ViewTypes } from "@abstractclass/review/game.ts";
+import { endingWords, type EndingData, type ViewTypes } from "@abstractclass/review/game.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition, type Outcome, type Reserve,
          type TakPosition } from "../board/described.ts";
@@ -182,12 +182,12 @@ export function ownResult(result: string | null | undefined): GameResult | undef
     : `${name} won: ${other} resigned or ran out of time` };
 }
 
-/** The game's outcome in words. When the rules ended the game, its last position's result (a road, the 50-ply rule,
- *  or the flat count with the komi). Else the record's own result, or the move after which the game stops: "Unfinished
- *  after Black's move 12". */
-export function endingText(data: ReviewData): string {
-  const n = data.moves.length, over = data.positions[n]?.over ?? false;
-  if (over || data.ending?.own) return endingWords(data, over, WORDS.move, fmtMargin, PLAYER_NAMES);
+/** The game's outcome in words. When the rules ended the game (`endedByRules`, as the review's model says), its last
+ *  position's result (a road, the 50-ply rule, or the flat count with the komi). Else the record's own result, or the
+ *  move after which the game stops: "Unfinished after Black's move 12". */
+export function endingText(data: EndingData<Tak>, endedByRules: boolean): string {
+  const n = data.moves.length;
+  if (endedByRules || data.ending?.own) return endingWords(data, endedByRules, WORDS.move, fmtMargin, PLAYER_NAMES);
   if (!n) return "Unfinished: no move played";
   const start = data.positions[0]?.count ?? 0, last = numberOf(start + n - 1);
   return `Unfinished after ${PLAYER_NAMES[last.first ? 0 : 1]}'s move ${last.turn}`;

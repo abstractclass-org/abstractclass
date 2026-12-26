@@ -355,7 +355,7 @@ export const endValues = (p: Ended): { blueWin: number; blueScore: number | unde
     : { blueWin: resultWin(p.scores), blueScore: p.scores[0] - p.scores[1] };
 
 /** A game's data as finalOf reads it. With no positions, the game has no result of its own. */
-export type FinalData = Pick<ReviewData<GameTypes>, "moves" | "result"> & Partial<Pick<ReviewData<GameTypes>, "positions">>;
+export type FinalData = Pick<ReviewData<GameTypes>, "moves" | "result"> & { positions?: readonly Ended[] };
 /** What the result of a game whose rules ended it is read from (resultAt, endValues): the final scores, and the last
  *  position's own result, where it has one. */
 export const finalOf = (data: FinalData): Ended =>

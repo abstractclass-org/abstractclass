@@ -80,13 +80,18 @@ export function winPartsNote(p: WinParts, names: PlayerNames = PLAYER_NAME): str
 export const resultText = (r: GameResult | ScoreResult, fmtMargin: (m: number) => string,
                            names: PlayerNames = PLAYER_NAME): string =>
   "words" in r ? r.words : r.winner === null ? "A draw" : `${names[r.winner]} won by ${fmtMargin(r.margin)}`;
-/** A game's outcome in words, for each game's `ending`: when the rules ended the game (`overByRules`), the last
+/** A game's data as its outcome's words read it (ViewGame `ending`). Its positions do not say where the game ends
+ *  (`over`): the model has the one rule for that (Review `endedByRules`), and a game's words that read `over` do not
+ *  pass the type check. */
+export type EndingData<G extends GameTypes> =
+  Omit<ReviewData<G>, "positions"> & { positions: Omit<G["position"], "over">[] };
+/** A game's outcome in words, for each game's `ending`: when the rules ended the game (`endedByRules`), the last
  *  position's result, its own or by the scores (finalOf); else as the record says it ended (the record's own words, a
  *  result by the scores, a resignation, a forfeit, or no end yet). `move`: the game's word for a move ("edge").
  *  `names`: the players' names, as resultText takes them. */
-export function endingWords(data: FinalData & Pick<ReviewData<GameTypes>, "ending">, overByRules: boolean, move: string,
+export function endingWords(data: FinalData & Pick<ReviewData<GameTypes>, "ending">, endedByRules: boolean, move: string,
                             fmtMargin: (m: number) => string, names: PlayerNames = PLAYER_NAME): string {
-  if (overByRules) return resultText(resultAt(finalOf(data)), fmtMargin, names);
+  if (endedByRules) return resultText(resultAt(finalOf(data)), fmtMargin, names);
   if (data.ending?.own) return data.ending.own.words;
   const result = data.ending?.result ?? "", byScores = resultOfRecord(result), n = data.moves.length;
   if (byScores) return resultText(byScores, fmtMargin, names);
@@ -580,8 +585,9 @@ interface ViewParts<G extends ViewTypes> extends Game<G> {
 
   // --- The texts
   words: GameWords;
-  /** The game's outcome in words. */
-  ending(data: ReviewData<G>): string;
+  /** The game's outcome in words. `endedByRules`: the rules ended the game, as the review's model says (Review). A
+   *  property and not a method, so that the type check holds each game to EndingData. */
+  ending: (data: EndingData<G>, endedByRules: boolean) => string;
   /** A margin in the game's format, for the result's words (resultText): with no unit where the score is points,
    *  Enclosure's with one decimal, "27.5", and Blueprints' whole points, "24", or "24.5" from a half komi, each after
    *  smallMargin ("0.03"). With its unit where the score has a name (`score`): Tak's "2.5 flats". */

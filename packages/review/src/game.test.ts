@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advantageLines, cardWord, endingWords, fmtScore, GLYPH_SEPARATOR, inGlyphs, resultOfScores, resultText, smallMargin,
-         winParts, winPartsNote, winPartsText, type NotePart, type ViewTypes } from "./game.ts";
+         winParts, winPartsNote, winPartsText, type NotePart, type ViewGame, type ViewTypes } from "./game.ts";
+import type { ReviewData } from "@abstractclass/analysis/model.ts";
 
 /** A move as a note names it: an object, as each game's played move is. */
 const move = (name: string) => ({ player: 0, edge: name }) as unknown as NotePart<ViewTypes>;
@@ -50,6 +51,19 @@ test("a game's outcome in words: by the scores when the rules ended it, else as 
   assert.equal(ending(false, data(3, 9, "r+F")), "Red won: Blue left the game after move 2");
   assert.equal(ending(false, data(3, 9, "*")), "Unfinished after move 2");
   assert.equal(ending(false, data(3, 9, null)), "Unfinished after move 2");
+});
+
+test("a game's outcome in words takes the model's end rule: its type gives no position's `over`", () => {
+  type EndingOf = ViewGame<ViewTypes>["ending"];
+  // The type check is the test: it fails where a line marked below has no error.
+  const byModel: EndingOf = (data, endedByRules) => (endedByRules ? "the rules" : `the record: ${data.ending?.result}`);
+  // @ts-expect-error A game's words cannot read the end from the last position.
+  const byPosition: EndingOf = data => String(data.positions[data.moves.length]?.over);
+  // @ts-expect-error Nor can they ask for the whole data, whose positions have `over`.
+  const byWholeData: EndingOf = (data: ReviewData<ViewTypes>) => String(data.positions.length);
+  const data = { moves: [], positions: [], ending: { result: "b+R" } } as unknown as Parameters<EndingOf>[0];
+  assert.deepEqual([byModel(data, true), byModel(data, false)], ["the rules", "the record: b+R"]);
+  assert.equal(typeof byPosition, typeof byWholeData);
 });
 
 test("the game's own result in words: the words that the game gives, with no margin", () => {

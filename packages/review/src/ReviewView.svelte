@@ -1959,7 +1959,7 @@
   // The chart shown above the counts, as Lichess's tabs choose among its charts: the advantage, or the difficulty
   let chart = $state<"advantage" | "difficulty">("advantage");
   let showArea = $derived(display.areaLine);
-  const ending = $derived(view.ending(R.data)); // the game's outcome, by the rules or by the record (the game's)
+  const ending = $derived(view.ending(R.data, R.endedByRules)); // the outcome, in the game's words
   const status = $derived.by(() => {
     // The position's own turn, in a variation and on the board: the turn as in the game.
     const turnHere = () => {

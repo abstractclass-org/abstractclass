@@ -9,7 +9,7 @@
 import * as shared from "@abstractclass/analysis/model.ts";
 import type { Game, Player } from "@abstractclass/analysis/game.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
-import { endingWords, smallMargin, type NotePart,
+import { endingWords, smallMargin, type EndingData, type NotePart,
          type ViewTypes } from "@abstractclass/review/game.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import { moveName, moveText, moves, type BlueprintNumber, type Capture, type Move } from "../game/notation.ts";
@@ -216,10 +216,10 @@ const ONE_DECIMAL = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
  *  "24", "24.5". A record's margin that one decimal writes as 0.0 takes more decimals, "0.03" (smallMargin). */
 export const fmtMargin = (m: number) => smallMargin(m) ?? ONE_DECIMAL.format(m);
 
-/** The game's outcome in words, in the view's words and by its rule for a draw (endingWords). The game ended by the
- *  rules only where its last position says so. */
-export const endingText = (data: ReviewData): string =>
-  endingWords(data, data.positions[data.moves.length]?.over ?? false, "move", fmtMargin);
+/** The game's outcome in words, in the view's words and by its rule for a draw (endingWords). `endedByRules`:
+ *  the rules ended the game, as the review's model says. */
+export const endingText = (data: EndingData<Blueprints>, endedByRules: boolean): string =>
+  endingWords(data, endedByRules, "move", fmtMargin);
 
 /** A move not played as a move played, for the lists' glyphs (the view's `glyphs.asPlayed`): from the hands before it
  *  (a position's, or a line's step before it), with what it did once the rules have played it (a line's step), else

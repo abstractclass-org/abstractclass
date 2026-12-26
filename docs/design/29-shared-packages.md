@@ -315,6 +315,10 @@ edit in the same commit), so their changes still apply.
      the tooltip of the game's last move in the move list when the rules ended the game ("Result: Red +0.03", as the
      chart's note writes it: design 06). Practice uses them in its stored result and its outcome
      (`@abstractclass/practice`'s `scoreResult` and `practiceOutcome`), and in each site's line at the game's end.
+   - **Whether the rules ended the game** is one rule, in the review's model (`endedByRules`,
+     `packages/analysis/src/model.ts`). The view gives it to each game's `ending` with the data. The data's type there
+     (`EndingData`, `packages/review/src/game.ts`) has no `over` in its positions, so a game's words that work out the
+     end again do not pass the type check.
    - **A record's result** is the reader's `result`: the word that ends the moves, `*` too, or without one the `Result`
      tag's value. The list of games, the review and the annotated record all read it. In Hedge School's form, a tag's
      value that says no ending (`?`, `-`, an empty value, another word) is no result. What a result says (a score, a

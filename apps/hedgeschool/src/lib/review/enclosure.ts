@@ -16,7 +16,7 @@ import type { BookPlace } from "#lib/book/place.svelte.ts";
 import type { WeakWalls } from "@abstractclass/engine/protocol.ts";
 import type { Display } from "./display.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
-import { endingWords, smallMargin, type CardNames, type LayerSetting,
+import { endingWords, smallMargin, type CardNames, type EndingData, type LayerSetting,
          type ViewTypes } from "@abstractclass/review/game.ts";
 export * from "@abstractclass/analysis/model.ts";
 export { fmtScore, PLAYER_NAME } from "@abstractclass/review/game.ts";
@@ -180,7 +180,7 @@ export function shortNote(e: EdgeReview): string {
  *  (smallMargin). */
 export const fmtMargin = (m: number) => smallMargin(m) ?? m.toFixed(1);
 
-/** The game's outcome in words, in the view's words and by its rule for a draw (endingWords). The game ended by the
- *  rules unless its last position says otherwise. */
-export const endingText = (data: ReviewData): string =>
-  endingWords(data, data.positions[data.moves.length]?.over ?? true, "edge", fmtMargin);
+/** The game's outcome in words, in the view's words and by its rule for a draw (endingWords). `endedByRules`:
+ *  the rules ended the game, as the review's model says. */
+export const endingText = (data: EndingData<Enclosure>, endedByRules: boolean): string =>
+  endingWords(data, endedByRules, "edge", fmtMargin);

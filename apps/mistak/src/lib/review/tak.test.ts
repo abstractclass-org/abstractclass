@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import type { GamePosition } from "../board/described.ts";
 import { emptyBoard } from "../game/tps.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
+import { review } from "@abstractclass/analysis/model.ts";
 import { endingText, fmtMargin, lineMovers, numberOf, ownResult, parseMove, positionOf, SIZES, tak,
          type ReviewData } from "./tak.ts";
 
@@ -88,16 +89,42 @@ function data(moves: number, last: { over: boolean; result?: { winner: 0 | 1 | n
            ending: { result, own: ownResult(result) } } as unknown as ReviewData;
 }
 
+/** The ending's words, with the end rule that the model gives for the last position. */
+const words = (...game: Parameters<typeof data>) => endingText(data(...game), game[1].over);
+
 test("the ending: the rules' result, the flat count with the komi, the record's own, or an unfinished game (*)", () => {
-  assert.equal(endingText(data(30, { over: true, result: { winner: 0, words: "White won by a road" } }, [9, 8], "R-0")),
+  assert.equal(words(30, { over: true, result: { winner: 0, words: "White won by a road" } }, [9, 8], "R-0"),
                "White won by a road");
   // A flat win: 12 flats to 10, with a komi of 2.5 for Black
-  assert.equal(endingText(data(50, { over: true }, [12, 12.5], "0-F")), "Black won by 0.5 flats");
-  assert.equal(endingText(data(50, { over: true }, [12, 12], "1/2-1/2")), "A draw");
-  assert.equal(endingText(data(24, { over: false }, [5, 6], "0-1")), "Black won: White resigned or ran out of time");
-  assert.equal(endingText(data(23, { over: false }, [5, 6], "*")), "Unfinished after White's move 12");
-  assert.equal(endingText(data(24, { over: false }, [5, 6], null)), "Unfinished after Black's move 12");
+  assert.equal(words(50, { over: true }, [12, 12.5], "0-F"), "Black won by 0.5 flats");
+  assert.equal(words(50, { over: true }, [12, 12], "1/2-1/2"), "A draw");
+  assert.equal(words(24, { over: false }, [5, 6], "0-1"), "Black won: White resigned or ran out of time");
+  assert.equal(words(23, { over: false }, [5, 6], "*"), "Unfinished after White's move 12");
+  assert.equal(words(24, { over: false }, [5, 6], null), "Unfinished after Black's move 12");
   // From a set-up start with Black to move at move 7 (13 plies before it)
-  assert.equal(endingText(data(1, { over: false }, [5, 6], "*", 13)), "Unfinished after Black's move 7");
-  assert.equal(endingText(data(0, { over: false }, [0, 0], "*")), "Unfinished: no move played");
+  assert.equal(words(1, { over: false }, [5, 6], "*", 13), "Unfinished after Black's move 7");
+  assert.equal(words(0, { over: false }, [0, 0], "*"), "Unfinished: no move played");
+});
+
+/** A game of two moves, 9 flats to 3, with a position for each of `ends`: whether the rules ended the game there. */
+const twoMoves = (result: string, ...ends: boolean[]) => ({
+  players: { blue: "White", red: "Black" }, result: { blue: 9, red: 3 }, moves: [0, 1].map(player => ({ player, edge: null })),
+  positions: ends.map((over, count) => ({ over, count, scores: [9, 3] })), analysis: [], ending: { result, own: ownResult(result) },
+}) as unknown as ReviewData;
+
+test("the ending agrees with the model's end rule: a record cut short, a resignation or time, the rules' end", () => {
+  const words = (data: ReviewData) => endingText(data, review(tak, data, "margin").endedByRules);
+  assert.equal(words(twoMoves("*", false, false, false)), "Unfinished after Black's move 1");
+  // PTN writes a resignation and a loss on time the same way
+  assert.equal(words(twoMoves("1-0", false, false, false)), "White won: Black resigned or ran out of time");
+  assert.equal(words(twoMoves("0-1", false, false, false)), "Black won: White resigned or ran out of time");
+  assert.equal(words(twoMoves("F-0", false, false, true)), "White won by 6 flats");
+});
+
+test("the model alone says whether the rules ended the game, also where no position stands after the last move", () => {
+  const data = twoMoves("1-0", false, false);
+  assert.equal(endingText(data, true), "White won by 6 flats");
+  assert.equal(endingText(data, false), "White won: Black resigned or ran out of time");
+  assert.equal(endingText(twoMoves("*", false, false), true), "White won by 6 flats");
+  assert.equal(endingText(twoMoves("*", false, false), false), "Unfinished after Black's move 1");
 });

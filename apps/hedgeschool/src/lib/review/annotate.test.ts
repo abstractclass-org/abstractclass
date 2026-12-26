@@ -43,7 +43,7 @@ test("a result that only the Result tag gives is in the annotated record and in 
     const { tags, result } = parseRecord(`[Result "${tag}"]\n\n1. ${n(A)} 2. ${n(B)} ${n(C)} 3. ${n(D)} ${n(F)}`);
     const text = annotatedRecord({ R, unit: "turn", tags, result });
     const played = { ...data, positions: Array(6).fill({ over: false } as Position), ending: { result } };
-    return [/\[Result "(.*)"\]/.exec(text)?.[1], text.trim().split(/\s+/).at(-1), endingText(played)];
+    return [/\[Result "(.*)"\]/.exec(text)?.[1], text.trim().split(/\s+/).at(-1), endingText(played, review(played).endedByRules)];
   };
   assert.deepEqual(given("b+R"), ["b+R", "b+R", "Blue won: Red resigned after edge 5"]);
   assert.deepEqual(given(" r+3 "), ["r+3", "r+3", "Red won by 3.0"]);
