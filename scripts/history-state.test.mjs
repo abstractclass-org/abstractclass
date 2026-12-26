@@ -2,8 +2,8 @@
 // state that it wrote there. A call such as `history.replaceState(null, "", url)` drops it. Back to that entry from
 // another page then changes the address and keeps the other page on the screen. So each such call in the sources of the
 // sites and the shared packages (apps/*/src and packages/*/src) gives `history.state` itself or a copy of it
-// (`{ ...history.state, … }`), but in the places below. A page that takes a link's game out of its address calls
-// takeHash (packages/site/src/takeHash.ts).
+// (`{ ...history.state, … }`), but in the places below. A page that takes a link's game out of its address does it by
+// takeHash (packages/site/src/takeHash.ts) or by SvelteKit's own replaceState.
 //
 // The rule reads the call's text, a comment's too. It sees only a call that names `history`: not a replaceState taken
 // out of it first, nor SvelteKit's own, which writes the router's state.
