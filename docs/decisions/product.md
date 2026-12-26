@@ -16910,8 +16910,10 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   reads the link and takes the mark off in one task, so the first cards on screen are the link's.
 - **What it costs:** with such a link, the page under the header is empty until its code runs. Before, it showed the
   skeleton of a 5x5 board there. A page with no link shows its skeleton at once, as before. When the code does not load,
-  the notice under the header still shows, as it is outside the skeleton.
+  the page stays empty. The notice of that is outside the skeleton (`packages/site/src/loadNotice.ts`), so the mark does
+  not hide it. This was read in the code and not seen: a development server showed no notice.
 - **Left out: the link's cards in the head's script.** It would need a second reader of records, positions and links.
 - **The tests:** `tests/layout.spec.ts` holds the scripts until the HTML has had its frames, and then reads the board's
-  top in each frame that shows it. No test covers a board kept in the browser, which the page also reads after its
-  first frames.
+  top in each frame that shows it. No test covers a board kept in the browser.
+- **A kept board still moves:** the page reads it from the browser's store after its first frames. A kept 6x6 board with
+  a komi of 1.5 moved from 116.75 to 138.75 pixels too, in DejaVu Sans at 1280 pixels.
