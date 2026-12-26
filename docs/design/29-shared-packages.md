@@ -675,7 +675,8 @@ edit in the same commit), so their changes still apply.
   `vite.config.ts`, which gives its folder and its files of page code), with tests on a
   test site whose games are words. `ToolChoice.svelte`: the import page's choice for a tool's game, between the review
   and the Analysis board, with each site's words (design 33, "How a game comes in from strategyjam.org"), and
-  `import.css`, which lets Tailwind find its classes. `openReview.ts`: the review's opening of a game that a way in has
+  `import.css`, which lets Tailwind find its classes. `importPhase.ts`: when the import page has its footer.
+  `openReview.ts`: the review's opening of a game that a way in has
   kept (the import page's, a shared review's, a partner's), by the game's id. `partners.ts`: the partner sites
   (design 18), with each site's messages' name, name, list and test switch as parameters (`partnerSite`). It holds
   the checks of a save page (`partnerOf`, `gamePartner`) and the window messages (`saveToPartner`,

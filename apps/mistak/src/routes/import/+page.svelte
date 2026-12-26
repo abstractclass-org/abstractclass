@@ -27,6 +27,7 @@
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
+  import { footerStands } from "@abstractclass/import/importPhase.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
@@ -199,4 +200,4 @@
     </details>
   {/if}
 </main>
-<SiteFooter />
+{#if footerStands(phase.at)}<SiteFooter />{/if}
