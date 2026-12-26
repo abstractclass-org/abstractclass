@@ -949,20 +949,26 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
 
 abscls-jxc5.106. `node scripts/specs-for.mjs BASE` reads the commits from BASE to the head and the texts of the browser
 specs. It names each spec that the diff changes, that imports a changed helper module, or that holds a text or a
-`data-` attribute at a changed line, with the reason. In markup, the 3 lines on each side count too.
+`data-` attribute at a changed line, with the reason. In markup, the 3 lines on each side count too. A single word
+counts only when it goes away from a changed line of markup.
 
-- **What it was made from:** 12 branches with a failure of their own, with 14 specs that failed. 11 are the first red
-  Tests runs since 2026-11-18, and one is abscls-vckbo's, which a reviewer found. In 9 of the 12, the branch had changed
-  each spec that failed. Only 3 hold a spec that the branch did not change, so the rules for texts rest on few
-  examples.
-- **It names the 14 of 14,** but one by chance: the layout case of abscls-8tl1.149 failed by a change of behaviour, and
+- **What it was made from:** 12 branches with a failure of their own, with 14 specs that failed. 11 of the failures are
+  from a branch's first red Tests run since 2026-11-18. A reviewer found the other one, abscls-vckbo's. In 9 of the 12,
+  the branch had changed each spec that failed. Only 3 hold a spec that the branch did not change, so the rules for
+  texts rest on few examples.
+- **It names all 14,** one of them by chance: the layout case of abscls-8tl1.149 failed by a change of behaviour, and
   the script names `layout.spec.ts` for a text beside another change of that branch.
-- **The length of the list** over the last 30 merges to `dev`: a median of 4.5 specs and at most 49, of 116. The next
+- **The length of the list** over the last 30 merges to `dev`: a median of 5 specs and at most 50, of 116. The next
   longest is 22. In 16 of the 30, a file that every page or every spec uses also gives "all of them", in words.
 - **Files that no import leads to:** SvelteKit, Vite and Cloudflare Pages take `app.html`, the hooks, `_headers`,
   `_routes.json`, `vite.config.ts` and `package.json` by their place. Each gives "all of them" for its site, and the
-  root's `package.json` and `package-lock.json` for every site. A moved file and a changed file that the script does
-  not read have a note, so that "0 specs named" never stands alone for them.
+  root's `package.json` and `package-lock.json` for every site. A moved page or component, and a changed file that the
+  script does not read, have a note, so that "0 specs named" never stands alone for them.
+- **A single word:** the first form of the script named no spec for one, and a new name for the button "Resign" gave "0
+  specs". The rule for a word that goes away names 7 specs there. Over the 30 merges it adds 5 names, and 18 notes of a
+  word that more than 10 specs hold. The same rule for the words in code too adds 41 names, such as for "and".
+- **Capitals count.** Playwright finds a text without them, but a comparison without them adds 56 names over the 30
+  merges, most of them for "The engine" and "The game".
 - **The limit:** a text that more than 10 specs hold names none of them. A limit of 8 loses abscls-vckbo's case, whose
   text stands in 9 specs. A limit of 15 gives the same median and the same longest list.
 - **Left out:** a rule by routes. No case needs it.

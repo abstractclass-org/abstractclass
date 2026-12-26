@@ -69,7 +69,7 @@ test("a selector's value is a text, and so is the start of a longer one (abscls-
   assert.deepEqual(specs, { "tests/layout.spec.ts": ['1: "Win chance" of packages/review/src/ReviewView.svelte:1'] });
 });
 
-test("a text that goes away, a text of a module and a data- attribute each name their spec", t => {
+test("a text or a word that goes away, a text of a module and a data- attribute each name their spec", t => {
   const { specs } = found(t, {
     "packages/review/src/A.svelte": "<p>Nothing to show yet</p>\n",
     "packages/review/src/words.ts": 'export const FULL = "The store is full";\n',
@@ -77,12 +77,15 @@ test("a text that goes away, a text of a module and a data- attribute each name 
     [`${TESTS}a.spec.ts`]: 'page.getByText("Nothing to show yet");\n',
     [`${TESTS}b.spec.ts`]: 'page.getByText("The store is full");\n',
     [`${TESTS}c.spec.ts`]: 'page.locator("[data-learn]");\n',
+    "packages/practice/src/D.svelte": '<button>{resigns ? "Resign" : "Abort"}</button>\n',
+    [`${TESTS}d.spec.ts`]: 'page.getByRole("button", { name: "Resign", exact: true });\n',
   }, {
     "packages/review/src/A.svelte": null,
     "packages/review/src/words.ts": 'export const FULL = "The store has no room";\n',
     "packages/review/src/C.svelte": "<div data-learn={step}>one</div>\n",
+    "packages/practice/src/D.svelte": '<button>{resigns ? "Give up" : "Abort"}</button>\n',
   });
-  assert.deepEqual(Object.keys(specs), ["tests/a.spec.ts", "tests/b.spec.ts", "tests/c.spec.ts"]);
+  assert.deepEqual(Object.keys(specs), ["tests/a.spec.ts", "tests/b.spec.ts", "tests/c.spec.ts", "tests/d.spec.ts"]);
 });
 
 test("a changed spec is named, and so is each spec that imports a changed helper", t => {
@@ -98,7 +101,8 @@ test("a changed spec is named, and so is each spec that imports a changed helper
 });
 
 test("a test's title, an expect's message, a class, a plain word and a number name no spec", t => {
-  const page = more => `<p class="flex shrink-0"${more}>The engine answers</p>\n<button>Delete</button> <b>0.55</b>\n`;
+  const page = more =>
+    `<p class="flex shrink-0"${more}>The engine answers</p>\n<button${more}>Delete</button> <b>0.55</b>\n`;
   const { specs, notes } = found(t, {
     "packages/review/src/A.svelte": page(""),
     [`${TESTS}a.spec.ts`]: 'test("The engine answers", () => { expect(1, "The engine answers").toBe(1); });\n' +

@@ -5,11 +5,13 @@
 //   - when the diff changes it, or changes a helper module that it imports;
 //   - when it holds a text of a changed line, or a data- attribute there. In a component's markup the CONTEXT lines on
 //     each side count as changed too: a spec can find a line by the heading above it. A text matches by its fixed
-//     parts, with each run of white space as one space: a value, a line break or a pattern's sign ends no search.
+//     parts, with each run of white space as one space: a value, a line break or a pattern's sign ends no search. A
+//     single word, such as a button's "Resign", counts only when it goes away from a changed line of markup.
 // The other lines are notes, and the last line counts them. A file that every page of a site uses gives "all of them",
-// in words. A text that more than MANY specs hold names none of them: its note gives the count. A moved file, and a
-// changed file that the script does not read, have a note too.
-// It does not see a change of behaviour: a spec that fails by one, and holds no text of the diff, is not named. The
+// in words. A text or a helper module that more than MANY specs use names none of them: its note gives the count. A
+// moved page or component, and a changed file that the script does not read, have a note too.
+// It does not see a change of behaviour: a spec that fails by one, and holds no text of the diff, is not named. It does
+// not see a changed class either, nor a text that a spec writes with other capitals (Playwright finds that one). The
 // Tests workflow runs every spec, and that run decides. Tests: node --test "scripts/*.test.mjs"
 import { spawnSync } from "node:child_process";
 import { join, posix } from "node:path";
@@ -22,7 +24,7 @@ const TESTS = "apps/hedgeschool/tests/";
 /** The lines on each side of a changed line of markup whose texts count too. */
 const CONTEXT = 3;
 /** The most specs that a text or a helper module can name. On the last 30 merges of 2026-12-26, limits of 8, 10 and 15
- *  gave a median of 4.5 specs each, and a longest list of 45, 49 and 49 (docs/decisions/architecture.md). */
+ *  gave a median of 5 specs each, and a longest list of 46, 50 and 50 (docs/decisions/architecture.md). */
 export const MANY = 10;
 /** The fewest characters of a text that stands inside a longer one. A shorter text matches a whole text only. At 12, a
  *  selector's "Win chance" no longer finds the bar of "Win chance from the engine's search". */
@@ -96,11 +98,12 @@ function holds(text, part) {
   return false;
 }
 /** The text that `shown`, of a page, and `asked`, a fixed part of a spec, have in common, or "". A plain word is none:
- *  "button" and "move" stand everywhere. "learn_end" and "data-learn" are no plain words. A number is none either. */
-function common(shown, asked) {
+ *  "button" and "move" stand everywhere. "learn_end" and "data-learn" are no plain words. A number is none either. A
+ *  text that is `gone` from the page is one as a plain word too, when it is all of `asked`. */
+function common(shown, asked, gone) {
   const both = shown === asked || asked.length >= INSIDE && holds(shown, asked) ? asked
     : shown.length >= INSIDE && holds(asked, shown) ? shown : "";
-  return /[^\p{L}\p{N}]/u.test(both) && /\p{L}{2}/u.test(both) ? both : "";
+  return (gone && shown === asked || /[^\p{L}\p{N}]/u.test(both)) && /\p{L}{2}/u.test(both) ? both : "";
 }
 
 /** The changed files of `diff`, a `git diff -U0 -M`: path -> { old, new, was }. The first two are the numbers of the
@@ -144,8 +147,8 @@ function reach(path, by) {
   return seen;
 }
 
-/** What the change can touch: { specs: name -> [{ line, why }], notes: [text] }. `diff` is a `git diff -U0`, and
- *  `before` and `after` are the sources of the two commits (path -> text). */
+/** What the change can touch: { specs: name -> [{ line, why }], notes: [text] }. `diff` is a `git diff -U0 -M`,
+ *  and `before` and `after` are the sources of the two commits (path -> text). */
 function specsFor(diff, before, after) {
   const specs = new Map(), notes = [], by = importers(after);
   const name = (spec, line, why) => {
@@ -174,7 +177,7 @@ function specsFor(diff, before, after) {
 
   const isPage = path => /^apps\/[^/]+\/src\/routes\/(?:.*\/)?\+page\.svelte$/.test(path);
   const pages = Map.groupBy([...after.keys()].filter(isPage), path => path.split("/")[1]); // a site -> its pages
-  const all = [...after.keys()].filter(isSpec).length, unread = [];
+  const specCount = [...after.keys()].filter(isSpec).length, unread = [];
   const tooMany = `more than ${MANY}: none is named or counted for it`;
 
   for (const [path, change] of changedLines(diff)) {
@@ -183,7 +186,7 @@ function specsFor(diff, before, after) {
       const users = specsUsing(path);
       if (isSpec(path)) {
         if (after.has(path)) name(path, change.new[0] ?? 1, "the diff changes it");
-      } else if (users.length && users.length === all) notes.push(`${path}: all of them: each spec imports it`);
+      } else if (users.length && users.length === specCount) notes.push(`${path}: all of them: each spec imports it`);
       else if (users.length > MANY) notes.push(`${path}: ${users.length} specs import it, ${tooMany}`);
       else for (const spec of users) name(spec, 1, `it imports ${path.slice(TESTS.length)}, which the diff changes`);
       continue;
@@ -200,6 +203,7 @@ function specsFor(diff, before, after) {
       notes.push(`${path}: moved from ${change.was}: only its changed lines are read, so find its specs yourself`);
 
     const shown = new Map(); // each text of the changed lines -> its place
+    const kept = new Set(), gone = new Set(); // the texts on changed lines of markup: after the change, and only before
     const sides = [[after, path, change.new, ""], [before, change.was, change.old, "the old "]];
     for (const [side, file, lines, old] of sides) {
       const code = side.get(file);
@@ -207,15 +211,16 @@ function specsFor(diff, before, after) {
       const texts = read(file, code), start = Math.min(...texts.filter(t => t.markup).map(t => t.from));
       const inMarkup = lines.filter(line => line >= start);
       for (const { text, from, to, markup } of texts) {
-        const room = markup ? CONTEXT : 0, changed = markup ? inMarkup : lines;
-        if (!shown.has(plain(text)) && changed.some(line => line >= from - room && line <= to + room))
-          shown.set(plain(text), `${old}${file}:${from}`);
+        const key = plain(text), changed = markup ? inMarkup : lines;
+        const near = room => changed.some(line => line >= from - room && line <= to + room);
+        if (markup && near(0) && !kept.has(key)) (old ? gone : kept).add(key);
+        if (!shown.has(key) && near(markup ? CONTEXT : 0)) shown.set(key, `${old}${file}:${from}`);
       }
     }
     const matches = new Map(); // each text in common -> its place, and the specs that hold it, each with its place
     for (const [text, place] of shown)
       for (const { part, path: file, line, users } of asked) {
-        const both = common(text, part);
+        const both = common(text, part, gone.has(text));
         if (!both) continue;
         if (!matches.has(both)) matches.set(both, { place, holders: new Map() });
         const { holders } = matches.get(both);

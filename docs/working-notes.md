@@ -79,11 +79,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and that run
   decides the merge.
 - **The specs that a branch touches:** commit, then run `node scripts/specs-for.mjs origin/dev` at the worktree's root.
-  - It names each spec that the commits can touch, with a line and the reason: a spec can read a text beside the line
-    that you changed. The line is the text's. Playwright runs a case only by the line where the case starts.
+  - It names each spec that the commits can touch, with a line and the reason. A spec can read a text beside the line
+    that you changed. Do not give the line to Playwright: it runs a case only by the line where the case starts.
   - Read the notes below the names too. A file that every page uses gives "all of them". For a text that more than 10
     specs hold, a moved file and a file that the script does not read, find the specs yourself.
-  - It does not see a change of behaviour, so add the specs that you know.
+  - It does not see a change of behaviour, a changed class, or a text that a spec writes with other capitals. Add the
+    specs that you know.
 - **The address of the layout test** is by default the owner's preview on port 4173. A worker sets `BASE_URL` to its own
   preview (another port, or a Cloudflare preview). Set it in the job's environment. From Git Bash:
   `BASE_URL=http://127.0.0.1:5216 MSYS_NO_PATHCONV=1 scripts/machine run … --windows -- cmd /c "npx playwright test …"`.
