@@ -16798,3 +16798,17 @@ screen. A change of the `#` part alone loads no page.
   link's takes its place.
 - **The tests:** a case for each site in `tests/back-address.spec.ts`, and `packages/review/src/editor.test.ts` for an
   engine that did not start.
+
+### A paste in the editor's field that was clicked early takes the field alone (2026-12-26)
+
+abscls-53rpm. On Cyanotype and Mistak, `/editor` is prerendered with its position field, empty. A player who clicked in
+it before the page's code ran, and pasted after it, got both texts: the page writes its position under the caret, and
+the paste landed behind it. The refusal then named a text that the player had not typed. Hedge School cannot meet this:
+its field comes after its code.
+
+- **The cure:** as the page opens, once, the field's whole text is selected if the field has the focus
+  (`packages/review/src/EditorPosition.svelte`). A paste takes its place.
+- **Not at a later write:** Enter in the field writes it too, and the caret stays then. A text typed before the code ran
+  is not selected.
+- **The tests:** a case on each of the two sites in `tests/editor-typed-early.spec.ts`, with the scripts held and a real
+  paste. The cases of a typed text now check that nothing is selected.

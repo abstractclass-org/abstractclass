@@ -3,9 +3,11 @@
 // starts later. Their cases hold the page's scripts, type in the field and press Enter, then let the scripts run. The
 // page reads the typed text after the position that the browser kept or the address brought. A position that reads
 // opens on the board in place of that one. A text that does not read stays in the field, with the reason, also after
-// the engine has loaded, and the board keeps that position. Hedge School's editor shows its field only after its code
-// runs. Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview with the engine files, and Mistak's when
-// MISTAK_BASE_URL gives its. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
+// the engine has loaded, and the board keeps that position. A player who only clicks in the empty field before the code
+// runs, and pastes after it, gets the pasted text alone: the page selects the position that it writes there
+// (abscls-53rpm). Hedge School's editor shows its field only after its code runs. Cyanotype's cases run when
+// CYANOTYPE_BASE_URL gives its preview with the engine files, and Mistak's when MISTAK_BASE_URL gives its. Run, with
+// BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/editor-typed-early.spec.ts --project=chromium
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -31,6 +33,22 @@ async function openHeld(page: Page, url: string) {
 }
 
 const positionField = (page: Page) => page.getByLabel("Position, in the notation");
+
+/** Clicks in the empty position field of the editor at `url` with its scripts held, lets them run until the page has
+ *  written its position in the field, and pastes `text` with the keyboard. */
+async function pasteInClicked(page: Page, url: string, text: string) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const release = await openHeld(page, url), field = page.locator("#position-text");
+  await field.click();
+  await expect(field).toHaveValue("");
+  await page.evaluate(text => navigator.clipboard.writeText(text), text);
+  release();
+  await expect(field).not.toHaveValue("", { timeout: 60_000 });
+  await page.keyboard.press("ControlOrMeta+V");
+}
+/** The text that is selected in the position field. */
+const selectedText = (page: Page) => page.locator("#position-text").evaluate((field: HTMLInputElement) =>
+  field.value.slice(field.selectionStart!, field.selectionEnd!));
 
 test.describe("Hedge School", () => {
   // Its editor shows the field only once the engine has drawn the position: no key reaches it before the page's code
@@ -72,7 +90,17 @@ test.describe("Cyanotype", () => {
     await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
     await expect(page.getByLabel("Moves played")).toHaveValue("9");
     await expect(positionField(page)).toHaveValue(MIDDLE);
+    expect(await selectedText(page), "the text selected after the typing").toBe("");
     expect(await page.evaluate(k => localStorage.getItem(k), EDITOR_KEY)).toBe(MIDDLE);
+  });
+
+  test("a position pasted in the field that was clicked before its code ran takes it alone", async ({ page }) => {
+    await pasteInClicked(page, new URL("/editor", CYANOTYPE).href, MIDDLE);
+    await expect(positionField(page), "the pasted text alone").toHaveValue(MIDDLE);
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Moves played")).toHaveValue("9");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await selectedText(page), "the text selected after Enter").toBe("");
   });
 
   test("the editor keeps a text typed before its code ran that is no position, and says why", async ({ page }) => {
@@ -107,7 +135,17 @@ test.describe("Mistak", () => {
     // The engine has read the board's position by then: its arrival leaves the field as it is
     await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
     await expect(field(page)).toHaveValue(shows);
+    expect(await selectedText(page), "the text selected after the typing").toBe("");
     await expect(page.locator("main").getByRole("alert")).toHaveCount(reason);
     expect(await page.evaluate(k => localStorage.getItem(k), MISTAK_EDITOR_KEY)).toBe(keeps);
+  });
+
+  test("a position pasted in the field that was clicked before its code ran takes it alone", async ({ page }) => {
+    await pasteInClicked(page, atMistak("/editor"), TYPED);
+    await expect(field(page), "the pasted text alone").toHaveValue(TYPED);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), MISTAK_EDITOR_KEY)).toBe(TYPED);
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    expect(await selectedText(page), "the text selected after Enter").toBe("");
   });
 });

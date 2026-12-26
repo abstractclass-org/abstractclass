@@ -8,7 +8,7 @@
   // Copy, what the engine says of the position (PositionCheckStatus), and Analyze with the site's other buttons.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
-  import type { ComponentProps, Snippet } from "svelte";
+  import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
@@ -16,6 +16,15 @@
     { editor: BoardEditor<unknown>; engine?: string;
       children: Snippet; analyzable: boolean; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
     & Omit<ComponentProps<typeof PositionCheckStatus>, "children" | "failure"> = $props();
+
+  // A player can click in the prerendered field, still empty, before this code runs. The first position then comes in
+  // under the caret, and a paste would land behind it. So the field's text is selected once, as the page opens, and a
+  // paste takes its place. No later write selects it: the caret stays after Enter.
+  let input: HTMLInputElement;
+  onMount(() => {
+    if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
+    void tick().then(() => { if (document.activeElement === input) input.select(); });
+  });
 </script>
 
 <div class="grid gap-1">
@@ -23,7 +32,7 @@
   <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
        characters it would set the panel's least width, wider than the panel at 320 pixels. -->
   <span class="flex gap-1.5">
-    <input id="position-text" bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
+    <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
            onchange={editor.readField} />
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
