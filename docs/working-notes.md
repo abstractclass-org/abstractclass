@@ -152,6 +152,18 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     that is not in the commit, or `--run ID` is a run of another table. A private word is refused too, as the table and
     its log are public on GitHub.
 
+  Both scripts look at the table before any run, in the files at REV with each run's edits. They refuse a table with a
+  run that cannot come out right, and name each such run:
+  - **`case`:** two titles of the spec hold its text. `--grep` reads the names of the file and of the describes too, and
+    does not see capitals. A case whose title begins another case's title needs a title of its own.
+  - **`must`:** no line of the case holds it, or more than one does. A check in a helper is not in the case. Name its
+    line as `"FILE:LINE:"`, which the refusal gives.
+  - **`"FILE:LINE:"`:** the file or the line is not there.
+
+  Some titles are built when the spec runs, for example in a loop over the sites. What the spec's text leaves open is
+  not refused. The run goes on, and a line "not checked before the start" names it and says why. No look at the text
+  shows that another check, before the line that `must` names, now stops the case: only the run shows that.
+
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
   job of `scripts/machine run` (2 threads). There `--only NAME` does one run of the table again. The headers of the two
   scripts give the other keys and options.

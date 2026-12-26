@@ -1198,3 +1198,23 @@ bar.
   Function, which accepts a deployment before its database.
 - **The layout tests:** the cases of the site's menu and of the Early Access link declined the consent on Hedge School
   alone, and measured Cyanotype and Mistak with the banner up. They now decline it on each site.
+
+### A flips table that cannot come out right is refused before any run (2026-12-27)
+
+abscls-x2dd.97. `flips.mjs` looked at `case` and `must` only after a run. Tables whose `must` stood in a helper, or
+whose `case` was in two titles, took minutes on GitHub and then failed, with the change under test right. Both scripts
+now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
+
+- **A right table is never refused.** A run is refused only when no case that could have its title holds `must` in one
+  line, or when two titles that always run together hold the `case` text. A title with an unknown part could be any
+  title. What stays open is a line of the output, and the run goes on.
+- **TypeScript's parser reads the titles,** as the sites install it already. A search by pattern does not see which
+  describe, loop or branch holds a case. GitHub's runner starts `flips.mjs` with no packages: there it checks the edits
+  and the `"FILE:LINE:"` form alone, as `flips-github.mjs` has checked the rest before the start.
+- **`flips.mjs` now also refuses an edit whose text is not there once.** Before, that run failed and the others went on.
+  So one refusal names every fault of the table.
+- **Measured** on the browser specs at `31a58d9d`, whose 796 cases in the source are 1,471 when they run (Playwright's
+  `--list`). 12,541 runs that name one case and a line that it holds once, or "passes": none was refused, 12,013 were
+  settled and 528 went on with a line. By its full title, with its describes, a case was settled for 787 of the 792 that
+  were tried. Of 1,262 runs whose text finds several cases, 121 were refused, 1,112 got a line and 29 got none: their
+  text ends just where an unknown part of the title begins.

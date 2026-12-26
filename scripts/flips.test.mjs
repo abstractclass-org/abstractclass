@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { edited, endAll, removeTree, tableFault, tally, verdict } from "./flips.mjs";
+import { edited, endAll, lookAhead, removeTree, tableFault, tally, verdict } from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
 const RUN = {
@@ -111,6 +111,141 @@ test("the verdict comes from the report's case, its status and the source of its
     const lineless = reportOf({ status: "failed", errors: [{ message: "Error: no" }] });
     assert.deepEqual(of(lineless, must), [false, "failed with no line: Error: no"]);
   }
+});
+
+// What is seen of a table before any run. The spec: a helper, a case with two equal lines, a title that begins the next
+// one, titles that a loop builds, and one title in each of two branches
+const AHEAD = `const helper = () => expect(sent).toBe(1);
+test("a game", async () => {
+  expect(kept).toBe(2);
+  expect(kept).toBe(2);
+  expect(left).toBe(3);
+});
+test.describe("phone", () => {
+  test("a link", () => {
+    helper();
+  });
+  test('a link that waits', () => {
+    helper();
+  });
+});
+for (const name of NAMES) {
+  test(\`\${name}: Back over \${place}\`, () => {
+    expect(back).toBe(4);
+  });
+  test(\`\${name}: the list\`, () => {
+    expect(list).toBe(5);
+  });
+}
+if (WIDE) test("a board, wide", () => {
+  expect(board).toBe(6);
+}); else test("a board", () => {
+  expect(board).toBe(6);
+});
+test(TITLE, () => {
+  expect(title).toBe(7);
+});
+`;
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+/** Looks at runs of a.spec.ts, each a change of a control, and gives the notes. */
+function ahead(changes, files = {}) {
+  const all = { "apps/hedgeschool/tests/a.spec.ts": AHEAD, "apps/mistak/b.ts": "one\ntwo\n", ...files };
+  const git = (command, ...args) => {
+    if (command === "ls-tree") return { status: 0, stdout: Object.keys(all).join("\n") };
+    const text = all[args[0].slice(COMMIT.length + 1)];
+    return text === undefined ? { status: 128, stdout: "" } : { status: 0, stdout: text };
+  };
+  const runs = changes.map((change, i) => ({ ...RUN, name: `r${i + 1}`, edits: [], must: "passes", ...change }));
+  return lookAhead(runs, COMMIT, git);
+}
+
+test("a must that is not in one line of the case is refused, with the lines that hold it", async () => {
+  await assert.rejects(ahead([{ must: "toBe(1)" }]), ({ message }) => {
+    assert.match(message, /^r1 cannot start at 01234567: "toBe\(1\)" stands in 0 lines of the case /);
+    assert.match(message, /\(a\.spec\.ts:2-5\)/);
+    assert.match(message, /it is at a\.spec\.ts:1, .*"a\.spec\.ts:1:"/);
+    return true;
+  });
+  await assert.rejects(ahead([{ must: "toBe(2)" }]),
+    /in 2 lines of the case .*it is at a\.spec\.ts:3, a\.spec\.ts:4, .*"a\.spec\.ts:3:"/);
+  await assert.rejects(ahead([{ must: "toBe(9)" }]), /in 0 lines of the case .*no line of a\.spec\.ts/);
+  assert.deepEqual(await ahead([{ must: "toBe(3)" }]), []);
+  // --grep reads no capitals, and the names of the describes too
+  assert.deepEqual(await ahead([{ case: "A GAME", must: "toBe(3)" },
+    { case: "phone a link that", must: "helper()" }]), []);
+});
+
+test("a must with a file and a line is refused when they are not there", async () => {
+  const spec = "a.spec.ts:1: const helper";
+  assert.deepEqual(await ahead([{ must: "a.spec.ts:1:" }, { must: spec }, { must: "b.ts:2:" }]), []);
+  await assert.rejects(ahead([{ must: "b.ts:3:" }]),
+    /r1 cannot start at 01234567: b\.ts has 2 lines, and "must" names line 3$/);
+  await assert.rejects(ahead([{ must: "b.ts:0:" }]), /names line 0$/);
+  await assert.rejects(ahead([{ must: "c.ts:1:" }]), /no file c\.ts/);
+  await assert.rejects(ahead([{ must: "b.ts:2: three" }]), /the line is "b\.ts:2: two"/);
+  // One of two files with the name has the line
+  assert.deepEqual(await ahead([{ must: "b.ts:3:" }], { "packages/b.ts": "1\n2\n3" }), []);
+});
+
+test("a case text that two titles hold is refused with both, for a control too", async () => {
+  for (const must of ["passes", "helper()", "a.spec.ts:1:"]) {
+    await assert.rejects(ahead([{ case: "a link", must }]),
+      /2 titles hold "a link".*a\.spec\.ts:8 "phone a link", a\.spec\.ts:11 "phone a link that waits"/);
+  }
+  // The name of the spec file is in each title that --grep reads
+  await assert.rejects(ahead([{ case: "a.spec" }]), /titles hold "a\.spec"/);
+  assert.deepEqual(await ahead([{ case: "a link that waits" }]), []);
+});
+
+test("a run's own edits of the spec count", async () => {
+  const file = "apps/hedgeschool/tests/a.spec.ts";
+  const put = { file, text: "toBe(3);", to: "toBe(3);\n  expect(own).toBe(8);" };
+  assert.deepEqual(await ahead([{ must: "toBe(8)", edits: [put] },
+    { must: "a.spec.ts:6: expect(own)", edits: [put] }]), []);
+  await assert.rejects(ahead([{ must: "toBe(8)", edits: [put] }, { must: "toBe(8)" }]), /^Error: r2 cannot[^;]*$/);
+});
+
+test("a title that is built when the spec runs is never refused for what its text does not settle", async () => {
+  // The literal part of the title names the case, though the rest is not known
+  const back = { case: "Mistak: Back over a link" };
+  assert.deepEqual(await ahead([{ ...back, must: "toBe(4)" }, back]), []);
+  // Another title may be the case: it goes on
+  for (const [change, why] of [
+    [{ ...back, must: "toBe(7)" }, /a\.spec\.ts:16/], // it fits best, and TITLE's case holds the line
+    [{ case: "Mistak: Back over" }, /a\.spec\.ts:16 has a part/], // as often as there are places
+    [{ case: "zzz", must: "toBe(7)" }, /no title/],
+    [{ case: "a title of its own", must: "toBe(7)" }, /no title/],
+    [{ case: "a board" }, /a\.spec\.ts:23, a\.spec\.ts:25/], // one of two branches
+    [{ case: ": the list" }, /a\.spec\.ts:19 .*loop/], // as often as the loop runs
+  ]) {
+    const notes = await ahead([change]);
+    assert.equal(notes.length, 1, change.case);
+    assert.match(notes[0], /^not checked before the start: r1: /);
+    assert.match(notes[0], why);
+  }
+  // No case that could have the title holds the line: whichever it is, the run cannot come out right
+  await assert.rejects(ahead([{ ...back, must: "sent" }]), /"sent" stands in 0 lines of the case .*a\.spec\.ts:1/);
+  // A loop or a describe that ends early between two titles runs one of them alone
+  for (const [head, exit] of [["for (const name of NAMES) {", "continue"], ["test.describe(() => {", "return"]]) {
+    const tail = head.startsWith("for") ? "}" : "});", name = "apps/hedgeschool/tests/a.spec.ts";
+    const spec = `${head}\n  test("zz", () => {});\n  if (LITTLE) ${exit};\n  test("zz b", () => {});\n${tail}\n`;
+    assert.equal((await ahead([{ case: "zz" }], { [name]: spec })).length, 1, exit);
+  }
+  const only = AHEAD.replace("test(TITLE", "test.only(TITLE");
+  assert.equal((await ahead([{ case: "a link" }], { "apps/hedgeschool/tests/a.spec.ts": only })).length, 1);
+  // Runs with the same reason share its line
+  assert.match((await ahead([{ case: "zzz" }, { case: "zzz" }]))[0], /: r1, r2: /);
+});
+
+test("one refusal names the faults of all runs, on one line", async () => {
+  await assert.rejects(ahead([{ must: "toBe(1)" }, {}, { spec: "b.spec.ts" }, { case: "a link", must: "b.ts:9:" },
+    { edits: [{ file: "apps/mistak/b.ts", text: "x\ny", to: "" }] }]), ({ message }) => {
+    assert.deepEqual(message.match(/r\d cannot/g), ["r1 cannot", "r3 cannot", "r4 cannot", "r4 cannot", "r5 cannot"]);
+    assert.match(message, /no file apps\/hedgeschool\/tests\/b\.spec\.ts/);
+    assert.match(message, /b\.ts has 2 lines.*2 titles hold/);
+    assert.ok(!message.includes("\n"));
+    return true;
+  });
 });
 
 test("a run with repeats is as it must only when each one is, and its line names the others", () => {
@@ -259,12 +394,10 @@ test("the runner builds, serves and judges each run, and removes its worktree an
   assert.equal(flips([good[0], run("edited", "good", "passes"), good[1]], "--only", "fault,edited").last,
     "flips: PASS (2 of 2 as they must; no control: fault; 1 left out by --only)");
 
-  const fail = flips([run("twice", "", "passes", { edits: [{ ...edit, text: "o", to: "" }] }),
-    run("no-build", "bad", "toBe(1)"), run("late", "hang", "toBe(1)", { minutes: 0.01 }), ...good],
-  "--only", "twice,no-build,late,control");
-  assert.equal(fail.last, "flips: FAIL (twice, no-build, late)", fail.stdout);
+  const fail = flips([run("no-build", "bad", "toBe(1)"), run("late", "hang", "toBe(1)", { minutes: 0.01 }), ...good],
+    "--only", "no-build,late,control");
+  assert.equal(fail.last, "flips: FAIL (no-build, late)", fail.stdout);
   assert.equal(fail.status, 1);
-  assert.match(fail.stdout, /twice: NOT as it must, \d+ s: .*holds the text 2 times/);
   assert.match(fail.stdout, /no-build: NOT as it must, \d+ s: mistak's build failed/);
   assert.match(fail.stdout, /late: NOT as it must, \d+ s: timeout: the case passed 0\.01 minutes/);
   assert.equal(git(root, "worktree", "list").trim().split("\n").length, 2);
@@ -275,6 +408,32 @@ test("the runner builds, serves and judges each run, and removes its worktree an
     assert.match(refused.last, /^flips: refused: /);
     assert.match(refused.last, why);
     assert.equal(refused.status, 2);
+  }
+});
+
+test("a table that cannot come out right is refused with no worktree, no install and no build", t => {
+  const { dir, root, flips } = madeUpRepository(t);
+  write(root, { "apps/hedgeschool/tests/a.spec.ts": `test('a game', () => {
+  sentOnce();
+  expect(kept).toBe(2);
+  expect(kept).toBe(2);
+});
+const sentOnce = () => expect(sent).toBe(1);
+` });
+  git(root, "commit", "-qam", "b");
+  const twice = run("twice", "", "passes", { edits: [{ ...edit, text: "o", to: "" }] });
+  for (const [table, why] of [
+    [[run("helper", "broken", "toBe(1)")], /helper cannot start .* in 0 lines of the case .*"a\.spec\.ts:6:"/],
+    [[run("equal", "broken", "toBe(2)")], /equal cannot start .* in 2 lines of the case .*"a\.spec\.ts:3:"/],
+    [[twice, run("helper", "broken", "toBe(1)")], /twice cannot start .*holds the text 2 times.*; helper cannot start/],
+  ]) {
+    const refused = flips([...table, run("control", "", "passes")]);
+    assert.match(refused.last, /^flips: refused: /, refused.stdout);
+    assert.match(refused.last, why);
+    assert.equal(refused.status, 2);
+    // Each step of a run writes its log there, the worktree's own first
+    assert.ok(!existsSync(join(dir, "out")));
+    assert.equal(git(root, "worktree", "list").trim().split("\n").length, 1);
   }
 });
 

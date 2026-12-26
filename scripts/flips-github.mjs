@@ -2,8 +2,8 @@
 // a browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
 //   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."] [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
-// table imports or reads is read here, from the current folder, and not at REV. Each run's spec file and each edit's
-// text must be there at REV before a run starts.
+// table imports or reads is read here, from the current folder, and not at REV. Before the start it looks at the table
+// as flips.mjs does (that header says what is refused), with the files at REV.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
 // BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.
 // The variables are for the builds, beside check:all's own.
@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { allSteps } from "./check-all.mjs";
-import { filesOf, readTable } from "./flips.mjs";
+import { lookAhead, readTable } from "./flips.mjs";
 
 const LIMIT = 65_535; // characters of a run's inputs, by GitHub's workflow syntax
 const API = "repos/{owner}/{repo}"; // gh fills these in from the current folder's origin
@@ -85,15 +85,7 @@ async function readCall(args, { git, gh, check }) {
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
   }
-  for (const entry of runs) {
-    try {
-      filesOf(entry, file => {
-        const { status, stdout } = git("show", `${commit}:${file}`);
-        if (status) throw new Error(`no file ${file}`);
-        return stdout;
-      });
-    } catch (error) { throw new Error(`the run ${entry.name} cannot start at ${commit.slice(0, 8)}: ${error.message}`); }
-  }
+  const notes = await lookAhead(runs, commit, git);
   const found = check(textsOf(runs).join("\n"));
   if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
   const there = gh(["api", `${API}/commits/${commit}`, "--jq", ".sha"]);
@@ -101,7 +93,7 @@ async function readCall(args, { git, gh, check }) {
     throw new Error(`GitHub does not have ${commit}. This push sends it: git push origin ${commit}:refs/heads/BRANCH`);
   }
   if (there.stdout.trim() !== commit) throw new Error(`GitHub did not say whether it has ${commit}: ${words(there)}`);
-  return { ref, run, count: runs.length, commit, inputs: { table, commit, variables } };
+  return { ref, run, notes, count: runs.length, commit, inputs: { table, commit, variables } };
 }
 
 /** Runs the call and gives its exit code. `tools` are the programs it starts, so that a test can stand in for them. */
@@ -110,6 +102,7 @@ export async function main(args, tools) {
   let call, id, run, told;
   try {
     call = await readCall(args, tools);
+    for (const note of call.notes) say(`flips-github: ${note}`);
     id = call.run;
     if (!id) {
       // With return_run_details, GitHub answers with the id of the run that this call started, so no other run can

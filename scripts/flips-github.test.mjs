@@ -21,7 +21,16 @@ const given = ({ table = TABLE, commit = COMMIT, variables = "" } = {}) =>
 const ok = value => ({ status: 0, stdout: typeof value === "string" ? value : JSON.stringify(value), stderr: "" });
 const failed = (stderr = "gh: HTTP 502") => ({ status: 1, stdout: "", stderr });
 const none = failed("gh: Not Found (HTTP 404)");
-const FILES = { "apps/hedgeschool/tests/a.spec.ts": "test", "apps/mistak/a.ts": "x\nhome" };
+const SPEC = `test("a game", () => {
+  expect(sent).toBe(1);
+  helper();
+});
+const helper = () => expect(kept).toBe(2);
+test(NAME, () => {
+  expect(named).toBe(3);
+});
+`;
+const FILES = { "apps/hedgeschool/tests/a.spec.ts": SPEC, "apps/mistak/a.ts": "x\nhome" };
 
 const at = time => `2026-12-26T${time}Z`;
 const times = { run_started_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
@@ -46,6 +55,7 @@ async function call(t, { args = [], answers = {}, table = TABLE, check = () => (
   };
   const code = await main([file, "--commit", "HEAD", ...args], {
     git: (command, ...words) => {
+      if (command === "ls-tree") return ok(Object.keys(FILES).join("\n"));
       if (command !== "show") return ok(words.includes("--show-toplevel") ? root : commit);
       const text = FILES[words[0].slice(COMMIT.length + 1)];
       return text === undefined ? failed("fatal: path does not exist") : ok(text);
@@ -161,11 +171,23 @@ test("what cannot start is refused with its reason, and starts no run", async t 
   await refused(change({ spec: "tests/a.spec.ts" }), /red cannot start at 01234567: no file .*\/tests\/tests\/a\.spec\.ts$/);
   await refused(change({ edits: [{ ...edit, file: "apps/mistak/b.ts" }] }), /: no file apps\/mistak\/b\.ts$/);
   await refused(change({ edits: [{ ...edit, text: "z" }] }), /a\.ts holds the text 0 times, not once: "z"$/);
+  await refused(change({ must: "toBe(2)" }), /red cannot start at 01234567: .* in 0 lines of the case .*"a\.spec\.ts:5:"/);
+  await refused(change({ must: "a.spec.ts:99:" }), /a\.spec\.ts has 8 lines, and "must" names line 99$/);
+  const two = [{ ...TABLE[0], must: "toBe(2)" }, { ...TABLE[1], spec: "b.spec.ts" }];
+  await refused({ table: two }, /red cannot start .*; control cannot start .*no file .*b\.spec\.ts$/);
   await refused({ table: [{ ...TABLE[0], case: "x".repeat(65_535) }] }, /GitHub takes 65535/);
   await refused({ args: ["--variables", "VITE_EDITION=late"] }, /VITE_EDITION=early/);
   await refused({ check: () => ({ status: 1, stdout: "1: <private>\n", stderr: "" }) }, /private-check .*: 1: <private>$/);
   const { code, last } = await call(t, { answers: { "flips.yml/dispatches": none } });
   assert.deepEqual([code, last], [2, "flips: refused: GitHub did not start the run on dev: gh: Not Found (HTTP 404)"]);
+});
+
+test("a run whose title is built when the spec runs starts, and a line says that it was not checked", async t => {
+  const { code, said, started } = await call(t, { table: [{ ...TABLE[0], case: "other", must: "toBe(3)" }, TABLE[1]] });
+  assert.match(said[0], /^flips-github: not checked before the start: red: /);
+  assert.equal(started.length, 1);
+  assert.equal(code, 2); // the stand-in's log is of another table
+  assert.ok(!(await call(t)).said.some(line => line.includes("not checked")));
 });
 
 test("private-check reads each text as it is, so a word after a line's end stands alone", async t => {
