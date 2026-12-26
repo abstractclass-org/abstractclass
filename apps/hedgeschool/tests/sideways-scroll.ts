@@ -11,12 +11,14 @@ export interface Problem { problem: string; detail?: string }
  *  runs of the elements that end inside the edge, as a long word in a paragraph. It ends with the font faces not loaded
  *  yet. A failure that comes now and then (a race) then names its element by itself. */
 export function sidewaysScroll(): Problem[] {
+  const root = document.documentElement, area = document.getElementById("page");
   const name = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}.${[...e.classList].slice(0, 4).join(".")}`;
   const words = (n: Node, length: number) => (n.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, length);
   const pastTheEdge = (scroller: HTMLElement, edge: number) => {
-    /** Whether a box from `from` up to the scroller clips what is in it sideways. */
+    /** Whether a box from `from` up to the scroller clips what is in it sideways. The walk ends at the page area too: an
+     *  absolutely placed element in it can pass it and make the page itself wider, as the area is not positioned. */
     const clipped = (from: Element | null) => {
-      for (let a = from; a && a !== scroller; a = a.parentElement)
+      for (let a = from; a && a !== scroller && a !== area; a = a.parentElement)
         if (getComputedStyle(a).overflowX !== "visible") return true;
       return false;
     };
@@ -43,7 +45,7 @@ export function sidewaysScroll(): Problem[] {
             ...(past.length ? past : ["    nothing"]),
             `  font faces not loaded: ${fonts}`].join("\n");
   };
-  const out: Problem[] = [], root = document.documentElement, area = document.getElementById("page");
+  const out: Problem[] = [];
   if (root.scrollWidth > root.clientWidth + 1)
     out.push({ problem: `the page scrolls sideways: ${root.scrollWidth} in ${root.clientWidth}`, detail: pastTheEdge(root, root.clientWidth) });
   if (area && area.scrollWidth > area.clientWidth + 1)
