@@ -16991,3 +16991,28 @@ network is loaded.
 - **For the three sites:** the rule is in `packages/analysis`, and it is the same by edge or move and by turn.
 - **Tests:** `analysis.test.ts` has the states, and `network-loading.spec.ts` holds the network back on Hedge School's
   Analysis board, reads "Evaluating…", then lets the network load and waits for "Great".
+
+### The header's label shows "EA" while it has the focus in a row with no room for it (2026-12-27)
+
+abscls-acnaa. Where neither "Early Access" nor "EA" fits the header's row, the label shows nothing ("'Early Access'
+shortens to 'EA' when the header's row does not fit", 2026-12-10), and the keyboard's focus drew an empty ring between
+the name and the theme button. Now the link shows "EA" inside the ring while it has the focus.
+
+- **The rule** (`packages/site/src/SiteName.svelte`, CSS alone): with `:focus-visible`, a second "EA", out of view and
+  hidden from assistive technology, gives the link the least width of "EA". The label's own "EA" then fits. A least
+  width in `ch` was not taken: "EA" is a different number of `ch` in each font, so the link would also grow a little in
+  rows where "EA" shows already.
+- **Measured** on the development servers of the three sites, in Chromium 153, in DejaVu Sans and Segoe UI, at text
+  sizes of 16 and 24 pixels, at 89 widths from 256 to 1,280 pixels: 1,068 states. In 349 the ring was empty, and each
+  shows "EA" now. In the other 719 the label, the link's box and the theme button's place are as before, with the focus
+  and without it. Without the focus, no state changed.
+- **Where the ring was empty** at 16 pixels: Hedge School up to 290 pixels in DejaVu Sans and 266 in Segoe UI,
+  Cyanotype up to 274 in DejaVu Sans, Mistak at no width measured. At 24 pixels it was empty on each site, also in some
+  wider windows: in DejaVu Sans, Hedge School at 640 and 1,024 pixels, Cyanotype at 640, 900 and 1,024, and Mistak at
+  900 and 1,024.
+- **A cost:** the theme button moves right by what "EA" lacked while the link has the focus, by 8 pixels at most at 16
+  pixels and by 12 at 24. At 280 pixels, Hedge School's stays in the window (it ends at 278.9). In a narrower row, or
+  at 24 pixels, it can leave the window until the focus goes on.
+- **WebKit 26.6** shows the same at 16 pixels, at 15 widths from 260 to 400 pixels. Firefox was not run.
+- **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header's cases, with the focus on the label at 390, 280 and
+  320 pixels. Without the rule, Hedge School's case with a mouse fails at 280 pixels in DejaVu Sans.

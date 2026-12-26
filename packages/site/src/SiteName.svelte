@@ -13,6 +13,9 @@
   //     room. "Early Access" stays on that line only while it fits whole, and then leaves "EA" no room.
   //   - The zero-width space (&#8203;) holds the first line of the "EA" item. Where "EA" does not fit whole, it wraps
   //     after that space, out of view. So in a row too narrow for "EA" too, the label shows nothing, never a cut "EA".
+  //   - With the keyboard's focus the link is never narrower than "EA", so the focus ring is never empty. The last span
+  //     gives that width. It is laid out only then, out of view below the link's one line. The items after the link
+  //     move by what "EA" lacked, until the focus leaves. Where a form shows without the focus, nothing changes.
   import type { Snippet } from "svelte";
   import { EARLY_ACCESS } from "./edition.ts";
 
@@ -22,10 +25,10 @@
 <span class={["flex items-center gap-2 whitespace-nowrap", extra]}>
   <a class="flex items-center gap-2 text-xl font-bold text-ink no-underline" href="/">{@render children()}</a>
   {#if EARLY_ACCESS}
-    <a class="flex flex-wrap h-lh overflow-clip whitespace-normal text-xs font-semibold text-accent no-underline hover:underline"
+    <a class="group flex flex-wrap h-lh overflow-clip whitespace-normal text-xs font-semibold text-accent no-underline hover:underline"
        href="/about#early-access">
       <span class="w-0 grow" title="Early Access" aria-hidden="true">&#8203;EA</span>
-      <span class="wrap-anywhere">Early Access</span>
+      <span class="wrap-anywhere">Early Access<span class="hidden group-focus-visible:block h-0 whitespace-nowrap" aria-hidden="true">EA</span></span>
     </a>
   {/if}
 </span>

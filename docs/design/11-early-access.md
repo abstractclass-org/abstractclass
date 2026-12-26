@@ -41,7 +41,9 @@ Enclosure meet in a Discord, and the site can serve them before puzzles and less
      assistive technology does not read it. CSS chooses the form from the row's own widths, from the first paint and
      again at each change of the window's width, with no script: the link shrinks, and "Early Access" stays only while
      it fits whole. Where it fits, nothing changes. In a row too narrow for "EA" too (in DejaVu Sans below 291 pixels
-     here), the label shows nothing, never a cut "EA", which keeps the theme button in the window down to 271 pixels. A
+     here), the label shows nothing, never a cut "EA", which keeps the theme button in the window down to 271 pixels.
+     While the link has the keyboard's focus there, it takes the width of "EA" and shows it, so that the focus ring is
+     never empty. The items on its right move by what "EA" lacked, about 8 pixels at most, until the focus leaves. A
      larger text size in the browser reaches these forms in wider windows: at 24 pixels in place of 16, the label here
      shows nothing from 320 to 390 pixels in DejaVu Sans. The site's menu has no item for it. Review opens the
      Review tab, where the last game reviewed in this browser is a click away. A review's address names its game, so a

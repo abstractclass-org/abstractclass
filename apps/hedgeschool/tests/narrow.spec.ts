@@ -7,7 +7,8 @@
 //     the panel wider than the window (each site's editor page, the field's `w-0`).
 //   - The Notices page: a library's URL in its copyright line could not break (packages/site, LibraryNotices.svelte).
 //   - The header: in the early edition, in DejaVu Sans, the row did not fit 320 pixels with "Early Access" on Hedge
-//     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte).
+//     School and Cyanotype, and pushed the theme button out of the window (packages/site, SiteName.svelte). Where the
+//     label shows nothing, the keyboard's focus drew an empty ring.
 //   - A player's long name with no space: the import page, a shared review's arrival and the Review tab's list of games
 //     were as wide as the name, and it ran out of the question before a delete (packages/import, ToolChoice.svelte, and
 //     packages/review, SharedIntro.svelte and GameList.svelte). These cases fail in Segoe UI too.
@@ -111,6 +112,9 @@ for (const s of SITES) {
 const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
 /** The label that shows in DejaVu Sans. In another font the row may fit another form: any one passes, but no cut one. */
 const inDejaVu = (label: string) => LINUX_FONT ? label : expect.stringMatching(/^(Early Access|EA|nothing)$/);
+/** The same with the keyboard's focus on the label: it shows "EA" where it shows nothing without the focus. */
+const focusedInDejaVu = (label: string) =>
+  LINUX_FONT ? (label === "nothing" ? "EA" : label) : expect.stringMatching(/^(Early Access|EA)$/);
 
 /** Checks the header as it shows at the window's width: the edition's link is named "Early Access" for assistive
  *  technology, with no description that says it again, it shows `label` alone and whole, and no link or button of the
@@ -142,10 +146,22 @@ async function expectHeader(page: Page, label: unknown, where: string) {
   }), where).toEqual({ label, out: [] });
 }
 
+/** Checks the header as expectHeader does, with the keyboard's focus on the edition's link, then takes the focus away.
+ *  Tab goes there from the site's name. */
+async function expectFocusedHeader(page: Page, label: unknown, where: string) {
+  const header = page.locator("header"), link = header.getByRole("link", { name: "Early Access", exact: true });
+  await header.locator('a[href="/"]').focus();
+  await page.keyboard.press("Tab");
+  await expect(link, where).toBeFocused();
+  await expectHeader(page, label, `${where}, with the focus on the label`);
+  await link.blur();
+}
+
 // The header: in DejaVu Sans at 320 pixels the row does not fit with "Early Access" on Hedge School and Cyanotype, and
 // the label shows "EA". Mistak's row fits. At 280 pixels Hedge School's has no room for "EA" either, and the label
-// shows nothing. At 390 pixels "Early Access" fits everywhere (decisions/product.md gives each row's need). The home
-// page's widths follow each other with no reload, so the form also changes with the window, narrower and wider.
+// shows nothing until it has the keyboard's focus. Then it shows "EA", so that the focus ring is not empty. At 390
+// pixels "Early Access" fits everywhere (decisions/product.md gives each row's need). The home page's widths follow each
+// other with no reload, so the form also changes with the window, narrower and wider.
 for (const s of SITES) for (const touch of [false, true]) {
   test.describe(`${s.site}'s header ${touch ? "with touch" : "with a mouse"}`, () => {
     test.use({ hasTouch: touch });
@@ -155,17 +171,20 @@ for (const s of SITES) for (const touch of [false, true]) {
       await setWidth(page, 390);
       await open(page, s, "/");
       await expectHeader(page, "Early Access", "/ at 390 pixels");
+      await expectFocusedHeader(page, "Early Access", "/ at 390 pixels");
       // With touch, the document's scroll bar takes 15 pixels from the header here, as no phone's does: the narrowest
       // width is for the mouse's frame, where the header is as wide as the window.
       if (!touch) {
         await setWidth(page, 280);
         await expectHeader(page, inDejaVu(s.at280), "/ at 280 pixels");
+        await expectFocusedHeader(page, focusedInDejaVu(s.at280), "/ at 280 pixels");
       }
       await setWidth(page, 320);
       for (const path of s.paths) {
         if (path !== "/") await open(page, s, path);
         await expectHeader(page, inDejaVu(s.at320), `${path} at 320 pixels`);
         expect.soft(await scrollsSideways(page), `${path} at 320 pixels`).toEqual([]);
+        if (path === "/") await expectFocusedHeader(page, focusedInDejaVu(s.at320), "/ at 320 pixels");
         expect(new URL(page.url()).pathname).toBe(path);
       }
     });
