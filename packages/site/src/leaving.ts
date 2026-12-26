@@ -1,7 +1,9 @@
 // A page that goes while its engine's files download (Hedge School's design 17, "Error reports"): the browser stops the
 // download, and the page's catch sees a failed fetch ("Failed to fetch" in Chromium, "Load failed" in WebKit). That is
-// not the engine's failure, and the reliability report must not count it. Analytics.engineError gives each of its
-// reports to Leaving, which sends it, holds it or drops it by the page's events.
+// not the engine's failure, and the reliability report must not count it. Nor is it the site's failure when the leave
+// stops another request: the delete of the practice games, a page's code, or the home page's replay (abscls-m8de1).
+// Analytics.engineError, Analytics.siteError and PostHog's own report of an unhandled rejection (posthog.ts) give each
+// report to Leaving, which sends it, holds it or drops it by the page's events.
 //
 // The browsers stop the download at different times (measured in headless Chromium and WebKit, abscls-o7arq):
 // - Chromium stops it as the next page starts: just after `pagehide`, before `visibilitychange` and `unload`. So a
@@ -11,6 +13,8 @@
 //   content), and the page stays with an engine that did not start: a real failure. So a failure after
 //   `beforeunload` waits for the page's fate. `pagehide` drops it, and the page's stay (HOLD_MS with no `pagehide`)
 //   sends it.
+// A stopped import of a module (a page's code) gives the page no error in Chromium, and one in WebKit, just after
+// `beforeunload`. A stopped fetch that nothing catches is an unhandled rejection in WebKit alone (abscls-m8de1).
 // A page that comes back from the back/forward cache (`pageshow`) reports again.
 //
 // The page's own last event, such as learning from mistakes' `learn_end`, goes by beforeLeave.
@@ -40,7 +44,7 @@ export interface PageEvents {
   addEventListener(type: "beforeunload" | "pagehide" | "pageshow", listener: (event: Event) => void): void;
 }
 
-/** The page's leave, by its events, and the engine's reports that wait for it. */
+/** The page's leave, by its events, and the reports that wait for it. */
 export class Leaving {
   /** The time of the leave's start (`beforeunload`), while the page has not gone or come back since. */
   #started: number | null = null;

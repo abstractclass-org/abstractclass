@@ -12,14 +12,17 @@ import { AnalyticsExtensions, ErrorTrackingExtensions } from "posthog-js/dist/ex
 import "posthog-js/dist/exception-autocapture";
 import { scrubEvent } from "./scrub.ts";
 import { POSTHOG_PATH } from "./posthogProxy.ts";
+import type { Leaving } from "./leaving.ts";
 
 /** PostHog's app for the project, in its US region: the links of PostHog's own features, such as its toolbar. */
 const POSTHOG_APP = "https://us.posthog.com";
 
 export type PostHogClient = Pick<typeof posthog, "capture" | "captureException" | "register">;
 
-/** Starts PostHog with the project's key. `properties` go with every event of the page, the first page view too. */
-export function startPostHog(key: string, properties: Record<string, string | number | boolean>): PostHogClient {
+/** Starts PostHog with the project's key. `properties` go with every event of the page, the first page view too.
+ *  `leaving` holds or drops the client's own reports of the page's unhandled rejections (holdRejections). */
+export function startPostHog(key: string, properties: Record<string, string | number | boolean>,
+                             leaving: Leaving): PostHogClient {
   posthog.init(key, {
     // The requests go to the site's own address, and its Function passes them to PostHog's US region
     // (posthogProxy.ts): a blocker whose list names PostHog's hosts does not stop them
@@ -76,5 +79,22 @@ export function startPostHog(key: string, properties: Record<string, string | nu
     // Before the first page view (PostHog captures it after `loaded`).
     loaded: ph => ph.register(properties),
   });
+  holdRejections(leaving);
   return posthog;
+}
+
+/** Puts the rule of a page that goes (leaving.ts) before the client's own report of an unhandled rejection: WebKit gives
+ *  the page one when the leave stops a module's download that no code catches, as the home page's replay. The client
+ *  sets its handler as `window.onunhandledrejection` while it starts (posthog-js 1.447.4, exception-autocapture.js), and
+ *  a report that waits goes to that handler later, so it holds what the client's reports hold. `before_send` does not
+ *  fit: it must answer at once, and its event does not say whether the error was a rejection. The client sets its
+ *  handler once here: only the project's remote settings (advanced_disable_flags turns them off) or a later set_config
+ *  would set it again, without this rule. The page's uncaught errors go at once. */
+function holdRejections(leaving: Leaving) {
+  const capture = window.onunhandledrejection;
+  if (!capture) return;
+  window.onunhandledrejection = event => {
+    leaving.report(() => { capture.call(window, event); });
+    return false; // as the client's handler answers
+  };
 }

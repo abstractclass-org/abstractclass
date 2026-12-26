@@ -82,12 +82,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   variable, a script refuses Edge with a message that names the variable, and a browser list is Chromium alone by
   default. A new script that starts a browser uses the gate.
 - **The layout test** (`npm run test:layout` in `apps/hedgeschool`) is every spec file of `tests/`. With
-  `--project=chromium` it runs in Chromium alone. Without it, `load-notice.spec.ts` runs in WebKit too, which needs
-  `npx playwright install webkit` once. A branch runs only the specs that it touches:
-  `npm run test:layout -- --project=chromium tests/narrow.spec.ts tests/layout.spec.ts:415`. Give `tests/layout.spec.ts`
-  the line of a case. Keep the `tests/`: `layout.spec.ts` alone would also match a file such as
-  `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and that run
-  decides the merge.
+  `--project=chromium` it runs in Chromium alone. Without it, `load-notice.spec.ts`, `engine-leave.spec.ts` and
+  `site-leave.spec.ts` run in WebKit too, which needs `npx playwright install webkit` once. A branch runs only the
+  specs that it touches: `npm run test:layout -- --project=chromium tests/narrow.spec.ts tests/layout.spec.ts:415`.
+  Give `tests/layout.spec.ts` the line of a case. Keep the `tests/`: `layout.spec.ts` alone would also match a file
+  such as `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and
+  that run decides the merge.
 - **The specs that a branch touches:** commit, then run `node scripts/specs-for.mjs origin/dev` at the worktree's root.
   - It names each spec that the commits can touch, with a line and the reason. A spec can read a text beside the line
     that you changed. Do not give the line to Playwright: it runs a case only by the line where the case starts.

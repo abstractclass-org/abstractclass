@@ -53,10 +53,10 @@ export default defineConfig({
       : []),
     // WebKit, Safari's engine, for the load notice's cases: Safari's message for a module that did not load names no
     // module (@abstractclass/site/loadNotice.ts). And for the cases of a page left while its engine downloads
-    // (engine-leave.spec.ts): WebKit stops the download at another event than Chromium
-    // (@abstractclass/site/leaving.ts). It needs `npx playwright install webkit` once. On Windows it takes no switch
+    // (engine-leave.spec.ts) or while something else of the site's loads (site-leave.spec.ts): WebKit stops a request at
+    // another event than Chromium (@abstractclass/site/leaving.ts). It needs `npx playwright install webkit` once. On Windows it takes no switch
     // off the GPU, and needs none: it has no navigator.gpu, and it opens a device on the GPU only for WebGL, which no
     // page of the sites uses (decisions/product.md, "Safari's notice when the page's code does not load").
-    { name: "webkit", testMatch: /(load-notice|engine-leave)\.spec\.ts$/, use: { browserName: "webkit" } },
+    { name: "webkit", testMatch: /(load-notice|engine-leave|site-leave)\.spec\.ts$/, use: { browserName: "webkit" } },
   ],
 });

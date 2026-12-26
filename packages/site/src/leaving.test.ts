@@ -1,6 +1,6 @@
-// Checks which engine reports go as a page leaves, and that the page's own last event comes before PostHog's client sends
-// its queue (leaving.ts). The browser tests check the pages (apps/hedgeschool/tests/engine-leave.spec.ts, and
-// analytics.spec.ts for learn_end). Run: npm test.
+// Checks which error reports go as a page leaves, and that the page's own last event comes before PostHog's client sends
+// its queue (leaving.ts). The browser tests check the pages (apps/hedgeschool/tests/engine-leave.spec.ts and
+// site-leave.spec.ts, and analytics.spec.ts for learn_end). Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { HOLD_MS, Leaving } from "./leaving.ts";

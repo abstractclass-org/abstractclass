@@ -74,8 +74,8 @@ export class Analytics {
   readonly #sent = new Set<string>();
   /** Why the browser refused the site's store, once it did, until the event store_refused goes. */
   #refusal: StoreFailure | null = null;
-  /** The page's leave, which holds or drops the engine's reports (leaving.ts). Outside a browser no event comes, and
-   *  each report goes at once. */
+  /** The page's leave, which holds or drops the error reports (leaving.ts). Outside a browser no event comes, and each
+   *  report goes at once. */
   readonly #leaving = new Leaving(typeof window === "undefined" ? new EventTarget() : window);
 
   constructor(o: AnalyticsOptions) {
@@ -118,7 +118,7 @@ export class Analytics {
       // `internal`, the first page view too, for PostHog's filter of internal and test users.
       const properties: EventParams = this.#o.isInternal() ? { internal: true } : {};
       // A client whose file did not load, or that did not start: the page counts nothing.
-      this.#client = posthog.load().then(m => m.startPostHog(posthog.key, properties)).catch(() => null);
+      this.#client = posthog.load().then(m => m.startPostHog(posthog.key, properties, this.#leaving)).catch(() => null);
     }
     onRefusal(why => {
       this.#refusal = why;
@@ -160,9 +160,9 @@ export class Analytics {
   /** A failure that the site caught, not the engine's (Hedge School's design 17): the error itself to PostHog's error
    *  tracking ("Error reports"), with its `error_kind`, and no event. The page shows the site's own line, and the
    *  error's message goes into the report only. The reliability report counts only the engine's failures
-   *  (engineError). */
+   *  (engineError). A failure that comes as the page goes sends none: the browser stopped the request (leaving.ts). */
   siteError = (error: unknown, kind: SiteErrorKind) => {
-    this.#withClient(c => c.captureException(error, { error_kind: kind }));
+    this.#leaving.report(() => this.#withClient(c => c.captureException(error, { error_kind: kind })));
   };
 
   /** A page that failed, which the site's error page shows in its place (pageError.ts): a site's error of the kind

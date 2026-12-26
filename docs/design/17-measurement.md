@@ -134,7 +134,8 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
 1. **The page's uncaught errors** and its unhandled promise rejections go by PostHog's exception autocapture
    (`capture_exceptions` in `packages/site/src/posthog.ts`). The console's errors do not go. The init option wins over
    the project's setting, so the reports need no setting in PostHog. An error before the analytics start does not go:
-   until then, the page's address can hold a game (design 22).
+   until then, the page's address can hold a game (design 22). The report of an unhandled rejection follows the rule
+   for a page that goes (item 8). An uncaught error's report goes at once.
 2. **The engine's caught failures** go by `engineError`, which sends the event `engine_error` and the error report
    (PostHog's `captureException`) with the same `error_kind`: `load`, `gpu`, `practice` and `worker`. The event stays
    beside the report. The reliability report counts it, and PostHog limits the reports (10 of one kind in 10 seconds,
@@ -190,30 +191,11 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      item 14).
    - A practice game reports its first error, from the game itself. A kept start or kept moves that the rules refuse
      stop the game with no report and no event.
-   - A failure that comes because the page goes sends no event and no report. When a visitor leaves a page while
-     its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not the
-     engine's failure, and the reliability report must not count a visitor who left early. A page also ends its
+   - A failure that comes because the page goes sends no event and no report (item 8). When a visitor leaves a page
+     while its engine's files download, the browser stops the download, and the page sees a failed fetch. That is not
+     the engine's failure, and the reliability report must not count a visitor who left early. A page also ends its
      engine as it goes, and a check that still waits for an answer then sends no report (`reportCheck`, and Practice's
-     `mount` in `packages/practice/src/page.svelte.ts`). `engineError` reads the page's events
-     (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
-     - After `pagehide`, the page has gone: the report does not go. Chromium stops the download just after
-       `pagehide`.
-     - After `beforeunload`, the visitor started to leave: the report waits up to 10 seconds. If `pagehide` comes in
-       that time, the report does not go. Otherwise the visitor stayed, and the report goes. WebKit stops the
-       download just after `beforeunload`, before the next page starts. It also stops it for a link that opens no
-       page (a download, or an answer with no content). Then the page stays with an engine that did not start, and
-       that real failure goes after the wait. The 10 seconds give the next page time to answer: web.dev calls a
-       time to first byte over 1.8 seconds poor.
-     - A page that comes back from the back/forward cache (`pageshow`) reports again at once.
-
-     The rule has known limits, so the reliability report can count a few failures wrongly:
-     - A real failure in the 10 seconds after a `beforeunload` that did not lead away waits. If the visitor then
-       leaves before the 10 seconds end, the report does not go.
-     - In WebKit, a next page that takes more than 10 seconds to answer lets the report of the stopped download go.
-     - Safari on iOS sends no `beforeunload` (MDN's browser compatibility data), and the browsers on iOS use WebKit.
-       If WebKit on iOS stops the download at the start of the leave, as on a computer, the report goes there. This
-       is not measured.
-     - Firefox is not measured. The rule covers it if it stops the download as Chromium or WebKit does.
+     `mount` in `packages/practice/src/page.svelte.ts`).
 3. **The site's other caught failures** go by `siteError`, which sends the error report only, with its `error_kind`:
    `page` (a page that failed, which the site's error page shows in its place: SvelteKit gives the error to each
    site's `handleError`, which gives it to `pageError`), `image` (an image of a line that the site did not make, in
@@ -252,6 +234,34 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    tag's value from a record's text, with a regex that captures it. Such code would skip the reader's note. A reader
    that works without a regex, such as the packed link's, notes its tags itself, and its own test checks that.
 7. **The privacy pages** of both sites say what a report holds and what the site removes from it.
+8. **A page that goes.** When a visitor leaves a page while something loads, the browser stops the request, and the
+   page can see a failure. That is not a failure of the engine or of the site. `engineError`, `siteError` and the
+   report of an unhandled rejection (`holdRejections` in `packages/site/src/posthog.ts`) read the page's events
+   (`packages/site/src/leaving.ts`), so the rule is the same on each page of each site:
+   - After `pagehide`, the page has gone: the report does not go. Chromium stops a fetch just after `pagehide`. It
+     gives the page no error for a module (a page's code) that the leave stops.
+   - After `beforeunload`, the visitor started to leave: the report waits up to 10 seconds. If `pagehide` comes in
+     that time, the report does not go. Otherwise the visitor stayed, and the report goes. WebKit stops a fetch and a
+     module just after `beforeunload`, before the next page starts. It also stops them for a link that opens no page
+     (a download, or an answer with no content). Then the page stays with an engine that did not start, or with a
+     request that failed, and that real failure goes after the wait. The 10 seconds give the next page time to
+     answer: web.dev calls a time to first byte over 1.8 seconds poor.
+   - A page that comes back from the back/forward cache (`pageshow`) reports again at once.
+
+   PostHog's own report of an unhandled rejection waits before PostHog's client makes it, not in `before_send`.
+   `before_send` must answer at once, and its event does not say that the error was a rejection. The report that goes
+   after the wait holds what it would hold with no wait, but its time is the end of the wait.
+
+   The rule has known limits, so the reports can count a few failures wrongly:
+   - A real failure in the 10 seconds after a `beforeunload` that did not lead away waits. If the visitor then leaves
+     before the 10 seconds end, the report does not go.
+   - A real failure that comes between the start of a leave and the next page does not go: the page cannot tell it
+     from a stopped request.
+   - In WebKit, a next page that takes more than 10 seconds to answer lets the report of the stopped request go.
+   - Safari on iOS sends no `beforeunload` (MDN's browser compatibility data), and the browsers on iOS use WebKit. If
+     WebKit on iOS stops the request at the start of the leave, as on a computer, the report goes there. This is not
+     measured.
+   - Firefox is not measured. The rule covers it if it stops the request as Chromium or WebKit does.
 
 ## Using it
 
@@ -481,7 +491,8 @@ Cyanotype's.
   `packages/record/src/texts.ts`, with the check that the reader is the one code that reads a tag's value in
   `texts.test.ts`. The check in a browser, on both sites: `tests/error-reports.spec.ts`. The rule for a page that
   goes: `packages/site/src/leaving.ts`, tested in `leaving.test.ts` beside it, and in Chromium and WebKit on each
-  site's Analysis board in `tests/engine-leave.spec.ts`.
+  site: the Analysis board's engine in `tests/engine-leave.spec.ts`, and the site's other requests in
+  `tests/site-leave.spec.ts`.
 - The privacy page: `src/routes/privacy/+page.svelte`.
 - The reports in PostHog: [docs/posthog/](../posthog/README.md), the record of the dashboard and its insights.
 
@@ -508,5 +519,7 @@ Cyanotype's.
 - [decisions/product.md](../decisions/product.md): "The six reports as PostHog insights" (2026-11-19).
 - [decisions/product.md](../decisions/product.md): "A page left while its engine downloads sends no engine failure"
   (2026-12-12).
+- [decisions/product.md](../decisions/product.md): "A page left while something loads sends no error report"
+  (2026-12-27).
 - [decisions/product.md](../decisions/product.md): "The counts of learning from mistakes" (2026-12-24): `learn_end` and
   the feature `learning started`.

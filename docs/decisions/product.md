@@ -17040,3 +17040,35 @@ Mistak's Analysis boards had the role of an alert already.
   and Learn is not in the Early Access edition, which the browser tests run on.
 - **Tests:** `load-failure.spec.ts` reads each of the four pages' lines by its role, in the cases that it had. A new
   case on each site stops the page's clock and reads the alert before and after the wait.
+
+### A page left while something loads sends no error report (2026-12-27)
+
+abscls-m8de1. The rule of "A page left while its engine downloads sends no engine failure" (2026-12-12) covered
+`engineError` alone. `siteError` and PostHog's own report of an unhandled rejection had no such rule.
+
+**What went before the change, measured** on Hedge School's development server on Windows, in Playwright's headless
+Chromium 153.0.8010.12 and WebKit 26.6. The test held a request, left the page, and let the next page answer after 1.5
+seconds.
+
+| What the leave stopped | Chromium | WebKit |
+|---|---|---|
+| the delete of the practice games (a fetch, `siteError`) | a `delete` report, "Failed to fetch", in 4 of 4 runs | a `delete` report, "Load failed", in 4 of 4 |
+| the code of the page that a link opens (a module, `pageError`) | no report in 2 of 2 | a `page` report, "Importing a module script failed.", in 3 of 3, and in one of them two reports |
+| the home page's replay (a module that nothing catches) | no report in 1 of 1 | an uncaught report, "Importing a module script failed.", in 4 of 4 |
+
+A probe page of its own gave when the failure comes. Chromium fails a caught fetch just after `pagehide`, and WebKit 1
+millisecond after `beforeunload`. A module that the leave stops gives the page no error in Chromium. A delete in
+IndexedDB (a game of the Review tab's list) gave no error in either browser. An export and an image that a leave stops
+were not tried: no fetch was found in what they do.
+
+**The rule** is the same `Leaving` for all the error reports (design 17, "Error reports", item 8). No page changed.
+
+**PostHog's own report** could not wait in `before_send`: it must answer at once, and the event does not say that the
+error was a rejection. A null there drops the event, and with it the real failure of a page that stays: in WebKit, a
+link that opens no page stops the request too. So the site puts its own handler in the place of the one that
+PostHog's client sets as `window.onunhandledrejection`, and calls the client's from it, at once or after the wait. The
+report stays the client's own. A `captureException` from a listener of the site's was the other way: it marks the
+error as handled, and so changes what the report holds. The handler reads how posthog-js 1.447.4 works. An update that
+sets its handler in another way takes the rule away, and `tests/site-leave.spec.ts` then fails.
+
+**Uncaught errors** (`window.onerror`) go at once, as before: no case was found in which a leave causes one.
