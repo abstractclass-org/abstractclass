@@ -30,9 +30,8 @@
   const oneColumn = new MediaQuery(ONE_COLUMN);
 
   /** Gives the bar's height to the page (--step-dock) in one column. In a wider window no style reads it, and the write
-   *  would compute the style of the whole page again. The room is at the page's end, and nothing after it moves when it
-   *  grows after the first frame's layout. A read as the bar mounts would force a second layout of the whole page in its
-   *  first frame. */
+   *  would compute the style of the whole page again. The height comes after the first frame's layout (publishHeight):
+   *  the room is at the page's end, and nothing after it moves when it grows. */
   const dock = $derived(oneColumn.current && publishHeight("--step-dock"));
 
   const GAP = 8; // gap-x-2, between the steps and the tools
