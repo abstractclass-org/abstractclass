@@ -1232,14 +1232,14 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 ### No unit or script test skips by the system (2026-12-27)
 
 - **The fault** (abscls-x2dd.89): a case of `scripts/flips.test.mjs` skipped on each system but Windows. CI runs the
-  script tests on Linux alone, so the case ran nowhere in CI, and the coordinators' merge script refused a green run of
+  script tests on Linux alone, so the case ran nowhere in CI. The coordinators' merge script then refused a green run of
   49 minutes for its one skipped test. No local check named it.
 - **The check:** `scripts/system-skip.test.mjs` reads the unit and script tests of `scripts/`, `packages/` and the
   sites. It fails for a skip whose condition is the system: `process.platform`, `os.platform()`, `os.type()`, or a
   name in the same file that is made of one. A skip is the option `skip`, a call of `.skip`, or a `return` with no
-  value at a case's start. The message names the file and the line.
-- **What stays right:** a skip for another reason, such as no npm install, no JSPI in this Node or `SKIP_ENGINE_TESTS`.
+  value at a case's start.
+- **What stays right:** a skip for another reason. A skip for a program that is not there is right too, when the
+  program's name differs by system (`skip: !existsSync(BASH)`).
 - **Not in it:** the browser specs, which CI runs on Linux and on Windows.
 - **A rule that reads text, not a parser:** the workflow Documents runs the script tests with no npm install, so the
-  check takes no package and never skips there. It misses a condition that another file gives, and a case that an `if`
-  leaves out.
+  check takes no package. The test's header gives what it misses.
