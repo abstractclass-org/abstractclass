@@ -75,7 +75,7 @@ test("a record's moves are its main line's, with the stack opening's 2 and the f
 
 storedFunctionTests({
   migrations: MIGRATIONS, handlers: { onRequestPost, onRequestDelete }, game: over => game({}, over),
-  sides: ["white", "black"], count: { moves: MOVES.length },
+  sides: ["white", "black"], column: "moves", moves: MOVES.length,
   refused: {
     "a move that Tak's rules refuse": game({ undone: [{ at: 2, undone: ["2@5,-2"] }] }),
     "a side that Tak has not": game({}, { side: "blue" as never }),

@@ -1196,5 +1196,5 @@ bar.
   schema in the package could differ from the sites' migrations with no failure.
 - **What stays in each site:** `saveUnfinished`, as each site's rules refuse other starts, and Mistak's check of its
   Function, which accepts a deployment before its database.
-- **The layout tests:** the cases that decline the consent declined it on Hedge School alone. They measured
-  Cyanotype and Mistak with the banner up. They now decline it on each site.
+- **The layout tests:** the cases of the site's menu and of the Early Access link declined the consent on Hedge School
+  alone, and measured Cyanotype and Mistak with the banner up. They now decline it on each site.

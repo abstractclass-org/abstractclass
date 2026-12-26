@@ -37,5 +37,5 @@ test("a record's moves are its main line's, passes and capture marks included, a
 
 storedFunctionTests({
   migrations: new URL("../../../migrations/", import.meta.url), handlers: { onRequestPost, onRequestDelete }, game,
-  sides: BLUE_RED, count: { moves: 5 },
+  sides: BLUE_RED, column: "moves", moves: 5,
 });

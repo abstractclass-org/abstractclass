@@ -76,7 +76,7 @@ edit in the same commit), so their changes still apply.
    analytics with each site's Cloudflare token and keys as parameters and the one PostHog key of the build
    (`analytics.svelte.ts`), PostHog's client (`posthog.ts`), the flag of internal traffic (`internalTraffic.ts`), the
    ranges (`measure.ts`), and the consent banner and its card (`ConsentBanner.svelte`, `CornerCard.svelte`, with the
-   site's mark as a parameter. The banner decides itself whether to show). The engine settings' changes as events
+   site's mark as a parameter). The banner decides itself whether to show. The engine settings' changes as events
    went into the analysis package (`settingChanges.ts`), the exports' event into the review's (`exportEvents.ts`) and a
    practice game's parameters into the practice's (`practiceEvents.ts`), each with the site's analytics and its
    networks' names as parameters.

@@ -39,7 +39,8 @@ interface StoredFunctionSite<Side extends string> {
   handlers: Record<"onRequestPost" | "onRequestDelete", (context: Context) => Promise<Response>>; // the site's Function
   game(over?: Partial<StoredPractice<Side>>): StoredPractice<Side>; // a game that the site keeps, with the fields of `over`
   sides: readonly [Side, Side]; // the players' words in a stored game
-  count: { edges: number } | { moves: number }; // the schema's column of the moves, and that game's
+  column: "edges" | "moves"; // the schema's column of a record's moves
+  moves: number; // the moves of that game's record
   refused?: Record<string, StoredPractice<Side>>; // games that the site's own rules refuse, by what is wrong
 }
 
@@ -70,11 +71,11 @@ export function storedFunctionTests<Side extends string>(site: StoredFunctionSit
     assert.equal(await kept(first), 200); // the same game again
     assert.equal(await kept(game({ id: SECOND, browser: null, side: sides[1] })), 201);
     const rows = db.prepare(`SELECT id, browser, ended, site, network, visits, variety, form, side, outcome,
-      ${Object.keys(site.count)[0]}, game FROM practice_games ORDER BY id`).all();
+      ${site.column}, game FROM practice_games ORDER BY id`).all();
     assert.equal(rows.length, 2);
     const { game: text, ...row } = rows[0], { bot } = first;
     assert.deepEqual(row, { id: FIRST, browser: BROWSER, ended: first.ended, site: first.site, network: bot.network, visits: bot.visits,
-                            variety: bot.variety, form: bot.form, side: sides[0], outcome: first.outcome, ...site.count });
+                            variety: bot.variety, form: bot.form, side: sides[0], outcome: first.outcome, [site.column]: site.moves });
     assert.deepEqual(JSON.parse(String(text)), first); // the whole game, its takebacks too
     assert.equal(rows[1].side, sides[1]);
     assert.deepEqual(await deleted(BROWSER), { deleted: 1 });

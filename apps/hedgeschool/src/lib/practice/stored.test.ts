@@ -30,5 +30,5 @@ test("a record's edges are its main line's, passes included, and no variation's"
 
 storedFunctionTests({
   migrations: new URL("../../../migrations/", import.meta.url), handlers: { onRequestPost, onRequestDelete }, game,
-  sides: BLUE_RED, count: { edges: 5 },
+  sides: BLUE_RED, column: "edges", moves: 5,
 });
