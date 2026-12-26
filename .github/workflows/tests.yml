@@ -25,7 +25,7 @@ name: Tests
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, "ci/**"]
   workflow_dispatch:
 
 concurrency:
