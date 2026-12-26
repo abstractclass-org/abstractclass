@@ -823,9 +823,17 @@ a push to `main` that the owner did not say to make. The owner's word to release
 ## Deploy, check and roll back
 
 - **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
-  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs seven jobs at the same
-  time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for none, so each
-  commit keeps its result. Each job builds the site as production does, with the practice games' storage on:
+  repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs seven test jobs at the
+  same time (`.github/workflows/tests.yml`), after the **Deploy** of the same commit. Each commit has its own run: a
+  push cancels no run and waits for no other commit's run, so each commit keeps its result.
+
+  **The Deploy goes first.** GitHub runs 20 jobs at once for the organization. A push to `dev` starts one job of Tests,
+  `after-deploy`, beside the Deploy's jobs. The seven test jobs start when that Deploy has ended, green or not. They
+  start without it when no Deploy of the commit shows in 3 minutes, or when it has not ended after 15. The last line of
+  the job's step "Wait for the Deploy of this commit" says which (`scripts/after-deploy.mjs`). In a run by hand, the
+  job ends at once. When other runs hold about 19 places or more before the push, the Deploy still waits for them.
+
+  Each test job builds the site as production does, with the practice games' storage on:
   - **`test (layout)`, `test (long)` and `test (other)`, on Linux:** the three parts of the job `test`, each a job on
     its own runner with its own previews. Each runs a part of the browser tests in Chromium: the layout test
     (tests/layout.spec.ts), the files of the variable `LONG_SPECS` in `tests.yml`, or every other spec file in tests/.
@@ -878,21 +886,20 @@ a push to `main` that the owner did not say to make. The owner's word to release
   the lock. In CI, `playwright.config.ts` stops the run when `MISTAK_BASE_URL` is missing. Outside CI, the Mistak tests
   skip without it.
 
-  **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and
-  test nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the seven jobs when a case skipped itself
+  **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and test
+  nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the seven test jobs when a case skipped itself
   (`test.skip()` or `test.fixme()`, on the case, on its describe or in its body). The job's log ends with the list of
-  these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
-  case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that
-  is not there yet: fix that reason, and do not add the case to a list, because there is none. A case that a filter
-  leaves out (`--grep`, a file name) is no skip. A case that did not run because its `beforeAll` or an earlier case of
-  its serial group failed is no skip either: the failed case is the failure. The Windows job's rerun
-  (`scripts/fault-rerun.mjs`) does not run when a case skipped itself, so the skip stays in the result. The reporter
-  works only with `CI` set: a short run on a computer, with no address of Cyanotype or Mistak, skips their cases on
-  purpose and passes. To get the check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. The cases that
-  need a partners' test build then fail without `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL`
-  (`tests/partner-build.ts`). A `--reporter` list on a command line replaces the config's list, and then this check
-  does not run, so the workflow gives none (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE`
-  adds a JSON report to the config's list.
+  these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each case
+  run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that is not
+  there yet: fix that reason, and do not add the case to a list, because there is none. A case that a filter leaves out
+  (`--grep`, a file name) is no skip. A case that did not run because its `beforeAll` or an earlier case of its serial
+  group failed is no skip either: the failed case is the failure. The Windows job's rerun (`scripts/fault-rerun.mjs`)
+  does not run when a case skipped itself, so the skip stays in the result. The reporter works only with `CI` set: a
+  short run on a computer, with no address of Cyanotype or Mistak, skips their cases on purpose and passes. To get the
+  check there, set `CI=1`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. The cases that need a partners' test build then
+  fail without `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL` (`tests/partner-build.ts`). A `--reporter`
+  list on a command line replaces the config's list, and then this check does not run, so the workflow gives none
+  (`scripts/skip-reporter.test.mjs` checks it). `PLAYWRIGHT_JSON_OUTPUT_FILE` adds a JSON report to the config's list.
 
   **A run that is red by a `test.only`.** A `test.only` leaves every other case out of the run, and no reporter sees
   those cases. In CI, `forbidOnly` in `playwright.config.ts` fails such a run before its first case, and the log names

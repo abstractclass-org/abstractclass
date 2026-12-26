@@ -1012,3 +1012,45 @@ abscls-hrrc's three pushes of such a branch made public previews on three Pages 
 - **A workflow that is not on `main`:** GitHub's documentation of `workflow_dispatch` says that a workflow that has run
   once can start on any branch from the API or `gh`. That is what registered **Flips** ("A flips table runs on GitHub's
   runner", above): its first run came from a push, and the runs by hand followed with no file on `main`.
+
+### A push's Tests start after its Deploy (2026-12-26)
+
+abscls-jxc5.114. A push to `dev` starts Tests (seven jobs), Deploy (four) and Documents (one) in the same second, and
+GitHub runs 20 jobs at once for the organization. With two other runs open, the Deploy waited while its own push's Tests
+took the places, and the next merge waited for the Deploy.
+
+- **Measured** on the ten newest pushes to `dev` of 2026-12-26, from GitHub's API. "Held" is the jobs of all other runs
+  that ran at the push. The replay takes the push's own Tests away, puts one waiting job in their place, keeps every
+  other job's real times and allows 20 jobs at once. Times are in seconds after the push.
+
+  | Push | Held | The Deploy's jobs start | The Deploy ends | Replay: start | Replay: end |
+  |---|---|---|---|---|---|
+  | `2418c09f` | 4 | 6 to 8 | 173 | 4 | 169 |
+  | `ff4634cf` | 6 | 6 to 8 | 157 | 4 | 154 |
+  | `495c484c` | 8 | 6 to 8 | 170 | 4 | 167 |
+  | `289aad72` | 11 | 6 to 24 | 147 | 4 | 127 |
+  | `cf4d3994` | 12 | 5 to 152 | 278 | 4 | 142 |
+  | `d843f950` | 17 | 506 to 610 | 752 | 4 to 86 | 228 |
+  | `df5d31be` | 17 | 7 to 166 | 320 | 4 to 35 | 189 |
+  | `fd06a27d` | 18 | 145 to 448 | 550 | 4 to 60 | 162 |
+  | `8fbdbd73` | 19 | 69 to 304 | 427 | 62 to 242 | 327 |
+  | `155d998e` | 20 | 55 to 167 | 308 | 150 to 153 | 301 |
+
+- **The change:** the job `after-deploy` in `tests.yml` waits for the Deploy of the same commit and branch
+  (`scripts/after-deploy.mjs`), and the seven test jobs need it. A job that waits for another by `needs` holds no place,
+  so the wait costs one place. It ends when the Deploy ends, green or not, after 3 minutes with no Deploy in GitHub's
+  list, or after 15 minutes. The slowest of the ten Deploys took 12.5.
+- **What it does not cure:** 19 or 20 places held by other runs before the push (two of the ten). Only free places
+  before the push help there: a refusal in merge-site, which is in the repository hearth.
+- **The replay is a model.** GitHub's times show up to 25 jobs at once, so its limit is not a sharp 20. Its
+  documentation, as read for this change, does not give the order in which waiting jobs get places.
+- **A run by hand** waits for no Deploy: the job leaves its steps out and ends. The seven test jobs still get their
+  places after it, and not with it. The job runs there too, because GitHub lists a job that an `if` leaves out as
+  skipped, and merge-site refuses a run with a skipped job.
+- **merge-site must know the job first.** Its `judge` wants the browser tests' counts in the log of each green job.
+  Called on a real run with a green job that has none, it refused the run: "the counts of after-deploy were not read".
+- **Left out: `workflow_run`.** Its run is of the last commit of the default branch
+  ([GitHub's documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)),
+  which is `main` here. A merge and a release look for the run of `dev`'s commit.
+- **Left out: a workflow that waits and then starts `tests.yml` by hand.** The run would keep exactly seven jobs. But it
+  starts on `dev`'s newest commit and not on the pushed one, and when the waiting job is lost, no Tests run at all.

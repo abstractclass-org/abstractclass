@@ -3,6 +3,7 @@
 // against the case's project, file and titles, joined by spaces.
 // Also that each check of check:all runs in each run of the workflow: "test (long)" runs them all, and each other job
 // the engine and build steps. And that the parts of a job, which install the same browser, share one cache of it.
+// And that each job of the tests starts after the job after-deploy, whatever that job gave.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -19,6 +20,8 @@ const lists = envValues("LONG_SPECS");
 /** The text of each job, by its name. */
 const jobs = Object.fromEntries(workflow.slice(workflow.indexOf("\njobs:\n")).split(/^(?= {2}[\w-]+:$)/m).slice(1)
   .map(text => [text.match(/^ {2}([\w-]+):/)[1], text]));
+const WAIT = "after-deploy"; // the one job that runs no test
+const testJobs = Object.keys(jobs).filter(job => job !== WAIT);
 
 /** The parts of a job: the names in its matrix, and the option and the pattern that its command gives each name. */
 function partsOf(job) {
@@ -72,7 +75,22 @@ const stepsOf = job => jobs[job].replace(/^ *#.*\n/gm, "").split(/^ {6}- /m).sli
 /** The value of a step's key, or undefined. */
 const valueOf = (step, key) => step.match(new RegExp(`^ *${key}: (.+)$`, "m"))?.[1];
 
-test("test (long) runs the whole check:all, and each other job its engine and build steps", () => {
+test("each test job starts after the wait for the Deploy, whatever the wait gave, and no job is skipped", () => {
+  assert.ok(jobs[WAIT], `tests.yml has the job ${WAIT}`);
+  for (const job of testJobs) {
+    assert.deepEqual(jobs[job].match(/^ {4}(needs|if|continue-on-error): .+$/gm),
+      [`    needs: ${WAIT}`, "    if: ${{ !cancelled() }}"], job);
+  }
+  assert.doesNotMatch(jobs[WAIT], /^ {4}(needs|if):/m);
+  const steps = stepsOf(WAIT);
+  assert.ok(steps.some(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs ")));
+  for (const step of steps) {
+    assert.equal(valueOf(step, "if"), "github.event_name == 'push'"); // a run by hand waits for nothing
+    assert.equal(valueOf(step, "continue-on-error"), "true");
+  }
+});
+
+test("test (long) runs the whole check:all, and each other test job its engine and build steps", () => {
   const whole = "npm run check:all";
   const builds = "npm run check:all -- --only ${{ env.BUILD_STEPS }}";
   const expected = {
@@ -80,7 +98,7 @@ test("test (long) runs the whole check:all, and each other job its engine and bu
     "test-webkit": [[undefined, builds]],
     "test-windows": [[undefined, builds]],
   };
-  assert.deepEqual(Object.keys(jobs), Object.keys(expected));
+  assert.deepEqual(testJobs, Object.keys(expected));
   for (const [job, runs] of Object.entries(expected)) {
     const steps = stepsOf(job);
     const checks = steps.filter(step => step.includes("check:all"));
@@ -88,8 +106,6 @@ test("test (long) runs the whole check:all, and each other job its engine and bu
     // A failed check fails its job, before the browser tests.
     for (const step of checks) assert.equal(valueOf(step, "continue-on-error"), undefined, job);
     assert.ok(steps.indexOf(checks.at(-1)) < steps.findIndex(step => valueOf(step, "id") === "browser"), job);
-    // No condition on the job itself, which would skip it.
-    assert.doesNotMatch(jobs[job], /^ {4}(if|continue-on-error):/m, job);
   }
   assert.ok(partsOf("test").matrix.includes("long"));
   // check:all's step engine-paths reads the whole history.
@@ -104,7 +120,7 @@ test("BUILD_STEPS holds each engine and build step of check:all that the browser
 });
 
 test("the parts of a job share one cache of Playwright's browsers, and no two jobs do", () => {
-  const keys = Object.keys(jobs).map(job => jobs[job].match(/^ *echo "playwright=(.+)"$/m)?.[1]);
+  const keys = testJobs.map(job => jobs[job].match(/^ *echo "playwright=(.+)"$/m)?.[1]);
   for (const key of keys) assert.match(key ?? "no key", /^playwright-[a-z]+-\$\{\{ hashFiles\([^)]+\) \}\}$/);
   assert.equal(new Set(keys).size, keys.length);
 });
