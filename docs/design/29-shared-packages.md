@@ -591,6 +591,8 @@ edit in the same commit), so their changes still apply.
   reader of games as parameters. `cache.ts`: the engine files that start it (`engineFiles`), and its start, with the
   removal of older shapes (`removeUnreadResults`). Hedge School's and Cyanotype's `src/lib/game/earlierResults.ts`
   give their parts, and each site's `vite.config.ts` its engine files.
+- `packages/analysis/src/broughtCheck.ts`: why a board brought to the Analysis board cannot open (`broughtProblem`,
+  design 21), with the site's checks of a record and of a start as parameters. Cyanotype's and Mistak's pages use it.
 - `packages/analysis/src/homeScene.ts`: the home board's scenes (Hedge School's design 22, Cyanotype's design 33):
   the stored results that a review reads (`storedResults`), the review of a game from them as the Review tab makes it
   (`storedGameReview`), the scene's labelled move and its turns (`sceneOf`), the moves of the turn so far

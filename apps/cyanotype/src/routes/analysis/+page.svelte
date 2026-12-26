@@ -46,7 +46,8 @@
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
+  import { broughtProblem } from "@abstractclass/analysis/broughtCheck.ts";
+  import { loadFailure } from "@abstractclass/analysis/games.ts";
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -239,22 +240,17 @@
           keptGone = keptProblem;
           kept = null;
         }
-        // The notice says what cannot open, so the problem names the start by it: "this position: no game can reach
-        // it", "this link: no game can reach its start". A link's or a file's start goes by the engine's answer only:
-        // an engine that fails in its check refuses no start, but the board brought does not open either. A record and
-        // a position alone go by the engine's answer too (recordCheck.ts), as on Hedge School. Each failure's notice
-        // gives StampDuty's line for it (inSiteWords), and each failure counts as `engine`.
-        const setUp = b?.board.start, alone = b?.kind === "record" || b?.kind === "position";
-        let problem: string | null = null;
-        try {
-          problem = !b ? null : b.record ? await recordProblem(rules, b.record)
-            : setUp ? await answeredStartProblem(rules, setUp, alone ? "it" : "its start") : null;
-          if (problem) why = refusedGame(new Error(problem));
-        } catch (e) {
-          problem = errorText(inSiteWords(e, ENGINE_NAME, again));
+        // The board brought goes by the engine's answer only (recordCheck.ts), as on Hedge School: an engine that fails
+        // refuses nothing, but the board brought does not open either (broughtProblem). Each failure's notice gives
+        // StampDuty's line for it (inSiteWords), and each failure counts as `engine`.
+        const { problem, error: refusal } = await broughtProblem(b, b?.board.start, {
+          record: r => recordProblem(rules, r),
+          start: (start, what) => answeredStartProblem(rules, start, what),
+        }, e => {
           reportCheck(e, engineError); // the engine's own words go in the report only
-          why = e;
-        }
+          return errorText(inSiteWords(e, ENGINE_NAME, again));
+        });
+        why = refusal;
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
         if (!brought && !(why instanceof EngineFailed)) again = "page"; // refused, or the player keeps their own
