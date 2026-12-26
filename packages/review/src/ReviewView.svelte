@@ -1918,7 +1918,7 @@
     [["Shift + ↑ / ↓", ", / ."], "The line before and after this one, from the fork above"],
     [["Home / End"], "The start, and the line's end"],
     [["Space"], "Play the pinned candidate, or rank 1"],
-    [["e", "l"], "Turn the engine on or off"],
+    [["e", "l"], "Set the engine switch to on or off"],
     [["x"], `Show or hide the threat: the other player's best ${threatTurnWord} if you ${passWords.you}`],
     ...(view.map ? MAP_KEYS : []),
     ...(view.walls ? [[["w"], `Show or hide the ${view.walls.name.toLowerCase()}`] as [string[], string]] : []),
