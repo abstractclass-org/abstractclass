@@ -75,7 +75,8 @@ export const takView: ViewGame<Tak> = {
   moveText: "min-w-[7ch]",
   engineName: ENGINE_NAME,
   nameText: "w-[9ch] font-mono",
-  twinWords: "Same position",
+  // The engine's twins are turned as well as mirrored: each gives another position of the same value
+  twinWords: "Same by symmetry",
   oneMoveATurn: GAME_FACTS.oneMoveATurn,
   // The network's lead is not trained (design 34, "The lead"): the page shows no lead, and the threat's size and a
   // candidate's cost are in win chance alone

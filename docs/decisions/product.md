@@ -16592,3 +16592,15 @@ old place at a wrong hex, on the page and in the saved image.
   as a turn's two labels do, the earlier one above.
 - **Two small faults of a turn's marks:** a blueprint that the turn's first edit emptied had two dashed outlines on its
   hex 0,0. A lone label of the last of two edits with one name stood on the first one.
+
+### Mistak's mark ⇅ says "Same by symmetry" (2026-12-26)
+
+abscls-r5wb9. The title of the candidates' table's mark ⇅ put "Same position" before a move's twins on Mistak. The
+engine's twins in Tak are the move turned or mirrored: each gives another position of the same value.
+
+- **The words:** "Same by symmetry: c5, a3, e3". Hedge School's "Mirror" is not exact for Tak, as a twin may be turned
+  too. They are one constant, `twinWords` in `apps/mistak/src/lib/review/takView.ts`.
+- **Seen in Chromium 153** on the built site, at the stored review's first position: five rows have the mark, and each
+  title changed its words alone. That review holds 140 symmetric twins, and no twin that gives the same position.
+- **No other text of Mistak's names the twins:** not "How reviews work", the notation page or a help text.
+- **The test:** `apps/mistak/src/lib/review/takView.test.ts` reads the title through the site's own view.
