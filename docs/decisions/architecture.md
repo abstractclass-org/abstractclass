@@ -940,6 +940,7 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
   | abscls-5lhd4 | 15 | 3.9 | 121 of waiting, then 17 of work for 5 of the 15 runs |
   | abscls-k1zat | 9 | 6.2 | 127 of waiting |
 
-  The coordinator stopped the three waiting or running jobs when their tables had passed on GitHub.
+  The coordinator stopped the three waiting or running jobs when their tables had passed on GitHub. An hour later,
+  with three runs of Tests on GitHub's 20 places, five small tables waited there for 1 to 16 minutes.
 
 - **What stays on this machine:** a case whose fault shows on Windows or in Segoe UI alone. The runner is Linux.

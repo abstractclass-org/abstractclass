@@ -163,7 +163,7 @@ export async function main(args, tools) {
   if (log === undefined) return unread("the run's log");
   for (const line of linesOf(log)) if (/^flips: [\w.-]+: (NOT )?as it must/.test(line)) say(line);
   const minutes = (from, to) => ((Date.parse(to) - Date.parse(from)) / 60_000).toFixed(1);
-  say(`flips-github: ${minutes(run.created_at, job.started_at)} min of waiting, `
+  say(`flips-github: ${minutes(run.run_started_at, job.started_at)} min of waiting, `
     + `${minutes(job.started_at, job.completed_at)} min of work`);
   return end(resultOf({ conclusion: run.conclusion, log, ...call }));
 }

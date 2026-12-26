@@ -24,7 +24,7 @@ const none = failed("gh: Not Found (HTTP 404)");
 const FILES = { "apps/hedgeschool/tests/a.spec.ts": "test", "apps/mistak/a.ts": "x\nhome" };
 
 const at = time => `2026-12-26T${time}Z`;
-const times = { created_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
+const times = { run_started_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
 const ended = (conclusion, more) => ok({
   status: "completed", conclusion, run_attempt: 1, head_branch: "dev", head_sha: COMMIT, html_url: "https://run/77",
   ...times, ...more,
