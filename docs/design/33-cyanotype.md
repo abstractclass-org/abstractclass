@@ -760,8 +760,10 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    pixels (design 22).
 
 The tools have not run on strategyjam.org itself: they run in the player's own logged-in page, and that test waits for
-the owner (abscls-8tl1.12). The tests use page states that they make, with moves that StampDuty's early build played
-(`fixtures.json`), and the built tools ran on mock pages of both layouts in Chromium.
+the owner (abscls-8tl1.12). The unit tests use page states that they make, with moves that StampDuty's early build
+played (`fixtures.json`), and the built tools ran on mock pages of both layouts in Chromium. The browser test
+`apps/hedgeschool/tests/userscripts.spec.ts` runs the served userscript on a stand-in of the wide layout, written by
+hand (design 11, "The bookmarklet and the userscript"). It opens the game on the import page and on the Analysis board.
 
 ## The review and the Analysis board
 

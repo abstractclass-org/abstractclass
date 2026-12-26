@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- A stand-in of strategyjam.org's game page of Enclosure (/enclosure/game/ID), written by hand for Hedge School's
+     userscript (tests/userscripts.spec.ts), from what the page code reads (src/lib/game/strategyjamPage.ts and its
+     unit test) and from design 11, "The bookmarklet and the userscript": the stage (.stage) with the board and the
+     panel, the game in the props of the component that draws the stage, the replay slider, and the move list, which
+     ends with its legend. The game is in progress, between two made-up players: the first 9 moves of a synthetic game
+     (src/lib/mock/strategyjam-games.json). The page shows the position after move 3. The game's id is made up. The
+     layout is this file's own, and nothing of strategyjam.org's own page or code is here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A game of Enclosure, by hand</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; background: #222; color: #eee; }
+  .stage { display: flex; height: 100vh; }
+  .board { flex: 1; background: #435; }
+  .panel { width: 420px; overflow-y: auto; }
+  .enc-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="board"></div>
+  <div class="panel">
+    <p>alder_test against birch_test</p>
+    <label>Move <input class="replay-slider" type="range" min="0" max="9" value="3"></label>
+    <ol>
+      <li>a10-a7</li>
+      <li>s10-q9</li>
+      <li>p10-q8</li>
+      <li>a7-d10</li>
+      <li>a7-c4</li>
+      <li>p10-s12</li>
+      <li>q9-p6</li>
+      <li>d10-d9</li>
+      <li>a7-c7</li>
+    </ol>
+    <div class="enc-legend"><span>can be cut</span><span>can't be cut yet</span></div>
+  </div>
+</div>
+<script>
+  // A stand-in of the rules module: it counts the moves that it plays, and gives no result, as the game goes on.
+  const rules = { id: "enclosure", version: 1, play: state => ({ ply: state.ply + 1 }),
+                  observe: () => ({ scores: [0, 0], result: null }) };
+  const state = {
+    seats: ["alder_test", "birch_test"], initial: { ply: 0 }, view: null,
+    clock: { startedAt: Date.UTC(2026, 9, 17, 14, 0) },
+    history: [
+      "a10-a7", "s10-q9", "p10-q8", "a7-d10", "a7-c4", "p10-s12", "q9-p6", "d10-d9", "a7-c7"
+    ],
+  };
+  const props = { game: { rules }, state, status: "live" };
+  // React's own mark on the element that it drew: the fiber, under the component that takes the game in its props.
+  const component = { return: null, alternate: null, memoizedProps: props };
+  document.querySelector(".stage")["__reactFiber$test"] = { return: component, alternate: null, memoizedProps: {} };
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { menuNames, openedTabs, servePage, stubTampermonkey } from "./userscript-page.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -32,11 +33,8 @@ const GAMES = [
 
 /** Shows the saved page `name` at playtak.com's address, and keeps each address that the browser asks for from then. */
 async function openSaved(page: Page, name: string): Promise<string[]> {
-  const asked: string[] = [];
-  page.context().on("request", r => { asked.push(r.url()); });
   const html = readFileSync(new URL(`fixtures/playtak-${name}.html`, import.meta.url), "utf8");
-  await page.context().route(OUTSIDE, route =>
-    (route.request().url() === PLAYTAK ? route.fulfill({ contentType: "text/html", body: html }) : route.abort()));
+  const asked = await servePage(page, OUTSIDE, PLAYTAK, html);
   // The bookmark loads its code from the preview on this computer, and Chromium lets a page on a public address
   // reach this computer only with the permission. The live site's address is public, and needs none.
   await page.context().grantPermissions(["local-network-access"], { origin: new URL(PLAYTAK).origin });
@@ -89,18 +87,10 @@ for (const game of GAMES) {
   test(`the userscript's button, under the move list, opens the ${game.name} game on Mistak's import page`, async ({ page }) => {
     const source = await (await page.request.get(`${BASE}/mistak.user.js`)).text();
     expect(source).toMatch(/^\/\/ ==UserScript==/);
-    // Tampermonkey's functions that the userscript takes: its menu's entries, and a new tab. The userscript opens the
-    // site that built it (the build's SITE_ORIGIN), so the test keeps the address, and opens its path on the preview.
-    await page.addInitScript(() => {
-      const w = window as unknown as Record<string, unknown> & { menu: [string, () => void][]; tabs: string[] };
-      w.menu = [];
-      w.tabs = [];
-      w.GM_registerMenuCommand = (name: string, run: () => void) => w.menu.push([name, run]);
-      w.GM_openInTab = (url: string) => w.tabs.push(url);
-    });
+    await stubTampermonkey(page);
     const asked = await openSaved(page, game.name);
     await page.addScriptTag({ content: source });
-    expect(await page.evaluate(() => (window as unknown as { menu: [string][] }).menu.map(([name]) => name))).toEqual([OPEN]);
+    expect(await menuNames(page)).toEqual([OPEN]);
     const button = page.locator("#notationbar + .optlist").getByRole("button", { name: OPEN });
     await expect(button).toBeVisible();
     // It sits on a line of its own under the row of buttons, at the row's middle.
@@ -109,7 +99,7 @@ for (const game of GAMES) {
     expect(own!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
     expect(own!.x + own!.width / 2).toBeCloseTo(row!.x + row!.width / 2, 0);
     await button.click();
-    const tabs = await page.evaluate(() => (window as unknown as { tabs: string[] }).tabs);
+    const tabs = await openedTabs(page);
     expect(tabs).toHaveLength(1);
     const url = new URL(tabs[0]);
     expect(url.pathname).toBe("/import");

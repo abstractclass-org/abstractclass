@@ -26,9 +26,10 @@ for (const [variable, site] of [["CYANOTYPE_BASE_URL", "Cyanotype"], ["MISTAK_BA
 const showScrollBars = { ignoreDefaultArgs: ["--hide-scrollbars"] };
 // No test reaches PostHog: the browser resolves none of its addresses, so a build with a PostHog key (check:all gives
 // Hedge School's a made-up one) sends nothing out. Playwright's routes still answer them, before the browser resolves
-// the address (tests/analytics.spec.ts). No test reaches playtak.com either: Mistak's tools run on saved pages that the
-// routes serve at its address (tests/mistak-tools.spec.ts), and no test sends a request to playtak or PTN Ninja.
-const NOT_OUT = ["posthog.com", "playtak.com", "ptn.ninja", "ustak.org"];
+// the address (tests/analytics.spec.ts). No test reaches a game site either: each site's tools run on pages that the
+// routes serve at the game site's address (tests/mistak-tools.spec.ts, tests/userscripts.spec.ts), and no test sends a
+// request to playtak.com, PTN Ninja, strategyjam.org or meaf.us.
+const NOT_OUT = ["posthog.com", "playtak.com", "ptn.ninja", "ustak.org", "strategyjam.org", "meaf.us"];
 const NO_OUTSIDE = [`--host-resolver-rules=${NOT_OUT.flatMap(host => [`MAP ${host} ~NOTFOUND`, `MAP *.${host} ~NOTFOUND`]).join(", ")}`];
 
 export default defineConfig({

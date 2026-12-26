@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- A stand-in of meaf.us's game page (/sst1/?game=ID&spectate=1, a watcher's view), written by hand for Hedge School's
+     userscript (tests/userscripts.spec.ts), from what the page code reads (src/lib/game/meafPage.ts, meaf.ts and
+     its unit test) and from design 11, "The bookmarklet and the userscript": the board (svg.board) with the game in the
+     props of the component that draws it, and the replay slider. The game is finished, a resignation between two
+     made-up players: the first 5 moves of the site's sample game (src/lib/mock/review.json). The page shows the position after
+     move 2. The game's id is made up. The layout is this file's own, and nothing of meaf.us's own page or code is
+     here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A game on meaf.us, by hand</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; background: #222; color: #eee; }
+  .board { display: block; width: 600px; height: 600px; background: #435; }
+</style>
+</head>
+<body>
+<p>alder_test against birch_test</p>
+<svg class="board" viewBox="0 0 100 100"></svg>
+<label>Position 2 of 5 <input type="range" aria-label="Replay position" min="0" max="5" value="2"></label>
+<script>
+  // Each move's two nodes (x and y from 0), and the color of its player.
+  const move = (color, from, to) => ({ color, from, to, timestamp: Date.UTC(2026, 9, 9) });
+  const game = {
+    gameID: "test-01", blue: "alder_test", red: "birch_test", winner: "birch_test", winReason: "resignation",
+    phase: "done", historyLength: 5, initialTimeSeconds: 60, incrementSeconds: 15,
+    tempo: "1-2-2", validation: "edges-1", pruneMode: "degree-zero", swallowing: false, startPosition: "central-line",
+    moveHistory: [
+      move("blue", [3, 9], [4, 12]),
+      move("red", [15, 9], [16, 7]),
+      move("red", [15, 9], [13, 10]),
+      move("blue", [4, 12], [3, 11]),
+      move("blue", [0, 9], [3, 10]),
+    ],
+  };
+  const props = { game };
+  // React's own mark on the element that it drew: the fiber, under the component that takes the game in its props.
+  const component = { return: null, alternate: null, memoizedProps: props };
+  document.querySelector("svg.board")["__reactFiber$test"] = { return: component, alternate: null, memoizedProps: {} };
+</script>
+</body>
+</html>

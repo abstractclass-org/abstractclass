@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- A stand-in of strategyjam.org's game page of Blueprints (/blueprints/game/ID) in a wide window, written by hand for
+     Cyanotype's userscript (tests/userscripts.spec.ts), from what the page code reads
+     (apps/cyanotype/src/lib/game/strategyjamPage.ts and its unit test) and from design 33, "How a game comes in from
+     strategyjam.org": the stage (.stage.stage-whole) with the board, the replay slider under it, and the column beside
+     it, whose foot has the row of buttons for the game (.actions), and the game in the props of the component above
+     the stage. The game is in progress, between two made-up players: 9 moves that StampDuty's early build played from
+     the standard start (apps/cyanotype/src/lib/board/fixtures.json, "A middle game" and "The start"). The page shows
+     the position after move 3. The game's id is made up. The layout is this file's own, and nothing of
+     strategyjam.org's own page or code is here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A game of Blueprints, by hand</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; background: #222; color: #eee; }
+  .stage { display: flex; height: 100vh; }
+  .board { flex: 1; background: #246; }
+  .column { width: 420px; display: flex; flex-direction: column; justify-content: space-between; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px; }
+</style>
+</head>
+<body>
+<div class="stage stage-whole">
+  <div class="board"><label>Move <input class="replay-slider" type="range" min="0" max="9" value="3"></label></div>
+  <div class="column">
+    <p>alder_test against birch_test</p>
+    <div class="actions"><button>Sandbox</button><button>Download record</button><button>Resign</button></div>
+  </div>
+</div>
+<script>
+  // A stand-in of the rules module: it counts the moves that it plays, and gives no result, as the game goes on.
+  const rules = { id: "blueprints", version: 3, play: state => ({ ply: state.ply + 1 }),
+                  observe: () => ({ scores: [0, 0], result: null }) };
+  // The standard start of the rules' version 3: each cell's owner and kind, then each player's three blueprints.
+  const initial = {
+    ply: 0,
+    cells: {
+      "-1,-1": [0,"plain"], "-1,0": [0,"plain"], "-10,-1": [0,"wall"], "-10,0": [0,"star"], "-10,1": [0,"star"],
+      "-11,0": [0,"star"], "-11,1": [0,"wall"], "-2,-1": [0,"plain"], "-2,0": [0,"star"], "-2,1": [0,"plain"],
+      "-3,0": [0,"plain"], "-3,1": [0,"plain"], "-5,-1": [0,"plain"], "-5,0": [0,"plain"], "-6,-1": [0,"plain"],
+      "-6,0": [0,"star"], "-6,1": [0,"plain"], "-7,0": [0,"plain"], "-7,1": [0,"plain"], "-9,-1": [0,"star"],
+      "-9,0": [0,"wall"], "1,0": [1,"plain"], "1,1": [1,"plain"], "10,-1": [1,"star"], "10,0": [1,"star"],
+      "10,1": [1,"wall"], "11,-1": [1,"wall"], "11,0": [1,"star"], "2,-1": [1,"plain"], "2,0": [1,"star"],
+      "2,1": [1,"plain"], "3,-1": [1,"plain"], "3,0": [1,"plain"], "5,0": [1,"plain"], "5,1": [1,"plain"],
+      "6,-1": [1,"plain"], "6,0": [1,"star"], "6,1": [1,"plain"], "7,-1": [1,"plain"], "7,0": [1,"plain"],
+      "9,0": [1,"wall"], "9,1": [1,"star"]
+    },
+    blueprints: [
+      [
+        { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain",
+          "1,1": "plain" },
+        { "-1,1": "star", "-1,2": "wall", "0,0": "wall", "0,1": "star", "0,2": "star", "1,0": "star", "1,1": "wall" },
+        { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain",
+          "1,1": "plain" },
+      ],
+      [
+        { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain",
+          "1,1": "plain" },
+        { "-1,1": "wall", "-1,2": "star", "0,0": "star", "0,1": "star", "0,2": "wall", "1,0": "wall", "1,1": "star" },
+        { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain",
+          "1,1": "plain" },
+      ],
+    ],
+  };
+  const state = {
+    seats: ["alder_test", "birch_test"], initial, view: null,
+    clock: { initialMs: 300000, incrementMs: 3000, startedAt: Date.UTC(2026, 9, 24, 21, 30) },
+    history: [
+      "1@-1,1", "1@1,-3", "1@1,2", "1@-1,-4", "1:-1,1>3:-1,0", "1@2,-6", "1:-1,1>1:-1,0", "1@-2,4", "1@0,-7"
+    ],
+  };
+  const props = { game: { rules }, gameId: "test01", state, status: "live" };
+  // React's own mark on the element that it drew: the fiber, under the component that takes the game in its props.
+  const component = { return: null, alternate: null, memoizedProps: props };
+  document.querySelector(".stage")["__reactFiber$test"] = { return: component, alternate: null, memoizedProps: {} };
+</script>
+</body>
+</html>

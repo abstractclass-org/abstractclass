@@ -324,7 +324,7 @@ playtak's pages").
   `strategyjamPage.ts`, `strategyjam.ts`) on the game pages of meaf.us (`https://meaf.us/sst1/*`) and
   strategyjam.org (`https://strategyjam.org/enclosure/game/*`), in the page's own context (`@sandbox raw`: neither
   site sends a content security policy). It shows a round button with the school's collie near the page's lower
-  right corner while a game shows, and adds "Review this game in Hedge School" to Tampermonkey's menu. Its note
+  right corner while a game shows, and adds "Open this game in Hedge School" to Tampermonkey's menu. Its note
   shows above the button.
   - **The button's place** (`BUTTON_PLACES` in `src/lib/game/tools.ts`, one entry for each site). On meaf.us: fixed in
     the window's lower right corner. strategyjam.org's page fills the window, and its move list holds the lower right
@@ -350,6 +350,12 @@ playtak's pages").
     of `main`, the preview for another branch, the local preview server for a local build.
   - Chrome and Edge from version 138 run a userscript only after the player turns on "Allow User Scripts" for
     Tampermonkey (Tampermonkey's FAQ, Q209). The tools page says so.
+  - **The tests:** `src/lib/game/userscript.test.ts` (the header and the code), and `tests/userscripts.spec.ts` in the
+    browser, for Cyanotype's userscript too (design 33). The browser test runs each served script on stand-ins of the
+    pages that its header matches. It checks the button's place, label and picture, the menu's entry, and the game that
+    a click opens on the import page and on the board. The stand-ins (`tests/fixtures/strategyjam-enclosure.html`,
+    `strategyjam-blueprints.html` and `meaf-game.html`) are written by hand, with made-up players. The test's browser
+    resolves no address of the two sites. The test does not check the reload as a watcher's view on meaf.us.
 
 ## Alternatives
 

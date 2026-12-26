@@ -16546,3 +16546,18 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
 - **What stays:** a title of two lines puts its text one line (21.75 pixels) below the others'. On Cyanotype, "Bring a
   game from strategyjam.org" takes two lines from 1,024 pixels.
 - **The test:** `tests/layout.spec.ts` has one case for each of the two sites.
+
+### The userscripts of Hedge School and Cyanotype have a browser test (2026-12-26)
+
+- **The gap:** Mistak's userscript had a browser test, and the two others had unit tests alone. Cyanotype's button once
+  did not show, because its shadow host's name had no hyphen (7e6d8a81), and no unit test saw that.
+- **The test** (`apps/hedgeschool/tests/userscripts.spec.ts`) runs each served script on stand-ins of its pages:
+  Enclosure and Blueprints on strategyjam.org, and Enclosure on meaf.us. They are written by hand from what the page
+  code reads.
+  Nothing of the two sites' pages is in them, and the browser resolves no address of the two sites. So the test does
+  not show that the real pages still have the parts that the scripts read.
+- **The icon's wrapper stays as it is.** Cyanotype and Mistak share `svgElement` (`packages/site/src/brand.ts`), and
+  Hedge School has its own few lines. The hash of the script's code covers the text of `userscript.ts` and of each
+  site's `tools.ts`. So one shared helper changes the served scripts with no change for the player, and the import page
+  then calls each installed script old until Tampermonkey updates it.
+- **Cyanotype's Tools page** said that the button shows a blueprint. It shows the logo, and the page now says so.
