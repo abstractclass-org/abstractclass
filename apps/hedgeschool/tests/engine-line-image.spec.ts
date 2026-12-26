@@ -181,7 +181,8 @@ for (const site of SITES) test.describe(`${site.name}: the image of the engine's
 });
 
 /** The numbers of a line on Hedge School's board (line-image.ts, numbersDrawn), in order: each with the edges of `line`
- *  that go through its middle, and "hidden" where a player does not see the whole of it. */
+ *  that go through its middle, and "hidden" where a player does not see the whole of it. An edge's y goes up from 0 to
+ *  18, and the SVG's goes down. */
 const onEdges = async (page: Page, line: string, drawing?: string) => (await numbersDrawn(page, drawing))
   .map(({ number, x, y, seen }) => {
     const through = line.split(" ").map(parseEdge).filter(e => {

@@ -16949,7 +16949,8 @@ abscls-e8gc2. Two edges of the engine's line can cross at their midpoints, and t
 cut. Both numbers were drawn at one point, so the later one hid the earlier one, on the page and in the saved image.
 
 - **The change:** each of the two numbers moves 0.65 along its own edge, away from the other (0.35 on an edge of length
-  1). At 0.5 its disc touches the other edge in the crossing that nearly all pairs have, and at 0.65 it does not.
+  1). At 0.5 its disc touches the other edge in the crossing that nearly all pairs have, and at 0.65 it does not: each
+  disc is clear of the other edge in 24 of the 26 crossings below.
   `numberPlaces` (`apps/hedgeschool/src/lib/board/lineNumbers.ts`) is the rule.
 - **Why along the edges, and not one below the other as on Cyanotype:** there a number belongs to a hex, and below is
   still on the hex. Here it belongs to an edge. Below the crossing, a number stands on neither edge or on the wrong one.

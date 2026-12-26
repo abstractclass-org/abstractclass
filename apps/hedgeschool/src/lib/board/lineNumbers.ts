@@ -5,6 +5,7 @@ import type { Edge } from "#lib/engine/notation.ts";
 
 type Point = readonly [number, number];
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const midpoint = ([x1, y1, x2, y2]: Edge): Point => [(x1 + x2) / 2, (y1 + y2) / 2];
 
 /** How far a number moves from its edge's midpoint. Nearly all the crossings of the stored lines are of two edges of
  *  length 3.16 whose angle has the sine 0.6. The number's middle is then 0.39 from the other edge, which its disc (a
@@ -19,8 +20,8 @@ const READABLE = 0.45;
 const TOGETHER = 5;
 
 /** The two ends that a number can move to along its edge, the upper left one first (y goes up), then its midpoint. */
-function placesOn([x1, y1, x2, y2]: Edge): Point[] {
-  const x = (x1 + x2) / 2, y = (y1 + y2) / 2, half = Math.hypot(x2 - x1, y2 - y1) / 2;
+function placesOn(edge: Edge): Point[] {
+  const [x, y] = midpoint(edge), [, , x2, y2] = edge, half = Math.hypot(x2 - x, y2 - y);
   const share = Math.min(STEP / half, SHARE), dx = share * (x2 - x), dy = share * (y2 - y);
   const forward = dx - dy < 0 || (dx === dy && dx < 0) ? 1 : -1;
   return [[x + forward * dx, y + forward * dy], [x - forward * dx, y - forward * dy], [x, y]];
@@ -36,7 +37,7 @@ const choices = <T>(lists: T[][]): T[][] =>
  *  counts the line's numbers up to the later one of the pair, so an edge that the board draws next moves neither, unless
  *  its number would hide one of the two where it stands. */
 export function numberPlaces(edges: readonly Edge[], meet = 0): Point[] {
-  const mids = edges.map(([x1, y1, x2, y2]): Point => [(x1 + x2) / 2, (y1 + y2) / 2]), places = [...mids];
+  const mids = edges.map(midpoint), places = [...mids];
   const moved = new Set<number>();
   for (const [i, mid] of mids.entries()) {
     if (moved.has(i)) continue;
@@ -46,11 +47,11 @@ export function numberPlaces(edges: readonly Edge[], meet = 0): Point[] {
     const all = others(), earlier = others(group.at(-1));
     const nearest = (p: Point, of: Point[]) => Math.min(...of.map(o => distance(p, o)));
     const options = group.map(k => placesOn(edges[k])
-      .map(at => ({ at, all: nearest(at, all), earlier: nearest(at, earlier) })));
+      .map(at => ({ at, toAll: nearest(at, all), toEarlier: nearest(at, earlier) })));
     const ways = choices(options).map(way => {
       const between = Math.min(...way.map((p, k) => nearest(p.at, way.slice(0, k).map(o => o.at))));
-      const readable = Math.min(READABLE, between, ...way.map(p => p.all));
-      return { way, readable, room: Math.min(between, ...way.map(p => p.earlier)) };
+      const readable = Math.min(READABLE, between, ...way.map(p => p.toAll));
+      return { way, readable, room: Math.min(between, ...way.map(p => p.toEarlier)) };
     });
     const { way } = ways.reduce((a, b) => {
       const more = b.readable - a.readable;
