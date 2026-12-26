@@ -11,7 +11,7 @@
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
-import { LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
+import { ALERT_DELAY, LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
 
@@ -26,6 +26,15 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
   const links = (await response.text()).matchAll(/<link href="([^"]+)" rel="modulepreload"/g);
   return new Set([...links].map(m => new URL(m[1], response.url()).href));
 }
+
+/** Stops the clock of the page's timers, so that an alert gets its text only when a case moves the clock. */
+async function stopClock(page: Page) {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+}
+
+/** The error page's alert, which is hidden from sight. */
+const pageAlert = (page: Page) => errorPage(page).getByRole("alert");
 
 /** Keeps in each page, before its scripts, whether the notice came at any time: its first text. */
 const keepNotice = (page: Page) => page.addInitScript(() => {
@@ -84,23 +93,49 @@ for (const { name: site, at, skip } of SITES) {
         // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
         // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404
         // case's.
+        await stopClock(page);
         await keepNotice(page);
         await page.route(PAGE_NODES, route => route.abort());
         await page.goto(at("/practice"));
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
-        // The notice came first, with its words and its button.
-        await expect(page.locator("html")).toHaveAttribute("data-notice-came", LOAD_NOTICE.text + LOAD_NOTICE.action);
+        // The notice came first. Its alert was empty, and the error page took its place before it got its words.
+        await expect(page.locator("html")).toHaveAttribute("data-notice-came", "");
         await expect(notice(page)).toHaveCount(0);
         await expect(page.getByText(LOAD_NOTICE.text)).toHaveCount(1);
         await expect(page.getByRole("button", { name: LOAD_NOTICE.action })).toHaveCount(1);
-        // The notice had the role alert. The line has it now: SvelteKit's announcer says nothing at a full load.
+        // SvelteKit's announcer says nothing at a full load, so the error page's alert says the line. It is empty first,
+        // gets the line while the heading stands, and is empty again before a player reads through the page.
+        await expect(page.getByRole("alert")).toHaveText([""]);
+        await page.clock.runFor(ALERT_DELAY);
         await expect(page.getByRole("alert")).toHaveText([LOAD_NOTICE.text]);
         // The heading keeps its name beside that alert, in the tree that Chromium gives a screen reader.
         if (browserName === "chromium") {
           const { nodes } = await (await page.context().newCDPSession(page)).send("Accessibility.getFullAXTree");
           expect(nodes.filter(n => n.role?.value === "heading").map(n => n.name?.value)).toContain(LOAD_NOTICE.text);
         }
+        await page.clock.runFor(10_000);
+        await expect(page.getByRole("alert")).toHaveText([""]);
       });
+
+    test("an error page that comes late does not say again what the notice said", async ({ page }) => {
+      await stopClock(page);
+      await page.route(PAGE_NODES, route => route.abort());
+      let release = () => {};
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/_app/immutable/nodes/1.*", async route => { await held; await route.continue(); });
+      await page.goto(at("/practice"));
+      // The notice's alert is empty first, and then gets its words and its button.
+      await expect(notice(page)).toHaveRole("alert");
+      await expect(notice(page)).toBeEmpty();
+      await page.clock.runFor(ALERT_DELAY);
+      await expect(notice(page)).toHaveText(LOAD_NOTICE.text + LOAD_NOTICE.action);
+      await page.clock.runFor(ALERT_DELAY);
+      release();
+      await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
+      await expect(notice(page)).toHaveCount(0);
+      await page.clock.runFor(ALERT_DELAY);
+      await expect(pageAlert(page)).toHaveText("");
+    });
 
     test("the notice stays away while the error page shows, and comes for a later failure on another page",
       async ({ page }) => {

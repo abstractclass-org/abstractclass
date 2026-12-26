@@ -16672,3 +16672,35 @@ were not there within Playwright's 5 seconds. The events came late. None was los
   `packages/analysis`), and in Chromium with an older tab made by hand (`olderTab` in `tests/not-kept.ts`, two cases in
   `tests/keep-failure.spec.ts`). The late open upgrades the store as a normal one does, and closes. A late open that
   fails leaves no connection open.
+
+### Each page that fails is announced once (2026-12-26)
+
+- **The fault:** after a full load that failed, a second page that failed by a link was announced by nothing: the error
+  page's line had no alert, and SvelteKit's announcer was empty. SvelteKit 3.0.1's `root.svelte` fills the announcer
+  from the second navigation on, and a full load that failed does not count as the first. Each later failure was silent
+  too: the announcer had "Page did not load" already, and a text that stays the same is no change. Seen in Playwright's
+  Chromium 153 and WebKit 26.6 on Hedge School's development server.
+- **The choice:** the error page has an alert of its own, hidden from sight, beside its heading. After each navigation
+  it compares the announcer's text with the text before. When the text is the same, the alert says the line. When it is
+  new, the announcer tells the title and the alert stays empty. So SvelteKit's own rule is not copied here.
+- **Empty first:** the alert, and the load notice's box, come into the page empty and get their text 100 milliseconds
+  later. MDN's page on the alert role says not to add an alert "that is already populated with the alert message", as
+  this "generally does not lead to an announcement, as it is not a content change". It also says to clear an alert
+  before the same message goes in again. MDN's guide on live regions says "Start with an empty live region". W3C's
+  alert pattern says that dynamically rendered alerts "are automatically announced by most screen readers", and that
+  alerts from before the end of the page load are not.
+- **The times** are React Aria's (`LiveAnnouncer.tsx`). It waits 100 milliseconds, since a shorter time was "not
+  consistent when announcing with Safari". It empties its text after 7 seconds. The error page's alert does so too, so
+  that a player who reads through the page later meets the line once.
+- **The heading shows at once.** An alert around the heading would leave the line empty for those 100 milliseconds.
+- **The load notice shows 100 milliseconds later** than before, because its empty box shows nothing. An error page that
+  comes within that time takes its place before a player sees it.
+- **Not twice:** when the notice's words have stood for 100 milliseconds, the error page's alert does not say them
+  again. When the error page comes sooner after the words, it says them, so that they are not lost. A reader can then
+  say them twice.
+- **Not tried:** no screen reader. A test with NVDA or VoiceOver must show that the alerts are spoken.
+- **SvelteKit's own gap stays:** the first page that a link opens after a full load that failed is not announced when
+  that page works.
+- **The colour check** (`scripts/error-lines.test.mjs`) names the hidden alert as its one exception (`HIDDEN_ALERT`),
+  in the heading's place.
+- **The tests:** `tests/error-page.spec.ts` and `tests/load-notice.spec.ts`, on the three sites.

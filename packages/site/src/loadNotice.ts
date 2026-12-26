@@ -31,6 +31,11 @@
 // goes, and none comes while that page shows. What failed until the player leaves it counts no more: on the next page
 // that a link opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in the HTML,
 // whose code did not run, calls nothing: the notice stays, as the player's one way out.
+//
+// For a screen reader, the notice's alert comes into the page empty and gets its words ALERT_DELAY later. MDN's page on
+// the alert role says that an alert that comes with its message in it "generally does not lead to an announcement, as
+// it is not a content change". The empty box shows nothing. The error page's line has its own alert, which says the
+// words again only when the notice had no time to say them.
 
 import type { Handle } from "@sveltejs/kit/hooks";
 
@@ -57,10 +62,21 @@ export const MODULE_NOT_LOADED = new RegExp(`${NAMES_MODULE}|${NAMES_NONE}`);
 /** The window's event that tells the script that the error page shows. */
 const ERROR_PAGE_SHOWS = "load-notice-stand-down";
 
+/** How long an alert is in the page, empty, before it gets its text, in milliseconds. A screen reader must know the
+ *  alert before its text changes. The time is React Aria's: "found most times less than 100ms were not consistent when
+ *  announcing with Safari" (LiveAnnouncer.tsx in github.com/adobe/react-spectrum). */
+export const ALERT_DELAY = 100;
+
+/** The value of the notice's attribute data-load-notice once its words have stood for ALERT_DELAY. */
+const SAID = "said";
+
 /** Takes the notice away, and keeps it away while the error page ([data-error-page]) shows. The error page calls it
- *  once it is in the page. */
-export function standDown() {
+ *  once it is in the page. It gives whether the notice's alert had its words for long enough (SAID), so that the error
+ *  page does not say them again. */
+export function standDown(): boolean {
+  const said = document.querySelector(`[data-load-notice="${SAID}"]`) !== null;
   dispatchEvent(new Event(ERROR_PAGE_SHOWS));
+  return said;
 }
 
 /** Marks each `modulepreload` link whose module did not load. A link's `error` event does not bubble: a listener in
@@ -77,7 +93,7 @@ function markFailedLinks(failed: string) {
  *  its own attribute, with the site's colour tokens and their light values, so that it shows when the site's style did
  *  not load either. */
 function watchLoad(text: string, action: string, failed: string, namesModule: string, namesNone: string,
-                   errorPageShows: string) {
+                   errorPageShows: string, alertDelay: number, said: string) {
   var preloaded: Record<string, boolean> = {}, nodes = "", shown = false, safari = false, safariUnhandled = false;
   var errorPage: Element | null = null, named = new RegExp(namesModule + ": (\\S+)");
   var links = document.querySelectorAll("link[rel=modulepreload]");
@@ -86,11 +102,17 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
     preloaded[href] = true;
     if (start) nodes = start[1] + "nodes/";
   }
+  /** Puts the notice's alert in the page, empty: it shows nothing until fillBox. */
   function addBox() {
-    var box = document.createElement("div"), words = document.createElement("p");
-    var button = document.createElement("button");
+    var box = document.createElement("div");
     box.setAttribute("role", "alert");
     box.setAttribute("data-load-notice", "");
+    box.style.position = "fixed";
+    document.body.appendChild(box);
+    setTimeout(function () { fillBox(box); }, alertDelay);
+  }
+  function fillBox(box: HTMLElement) {
+    var words = document.createElement("p"), button = document.createElement("button");
     box.style.cssText = "position: fixed; z-index: 60; top: calc(var(--site-header, 3rem) + 1rem); left: 1rem; " +
       "right: 1rem; margin: 0 auto; width: fit-content; max-width: 32rem; box-sizing: border-box; display: flex; " +
       "flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; font-size: 0.875rem; " +
@@ -103,7 +125,7 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
     button.onclick = function () { location.reload(); };
     box.appendChild(words);
     box.appendChild(button);
-    document.body.appendChild(box);
+    setTimeout(function () { box.setAttribute("data-load-notice", said); }, alertDelay);
   }
   function show() {
     if (shown) return;
@@ -161,7 +183,7 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
 
 /** The script at the head's end. */
 export const LOAD_NOTICE_SCRIPT = `<script>(${watchLoad})(${[LOAD_NOTICE.text, LOAD_NOTICE.action, FAILED,
-  NAMES_MODULE, NAMES_NONE, ERROR_PAGE_SHOWS].map(word => JSON.stringify(word)).join(", ")});</script>`;
+  NAMES_MODULE, NAMES_NONE, ERROR_PAGE_SHOWS, ALERT_DELAY, SAID].map(word => JSON.stringify(word)).join(", ")});</script>`;
 
 /** The script before the head's links. */
 export const LOAD_LINKS_SCRIPT = `<script>(${markFailedLinks})(${JSON.stringify(FAILED)});</script>`;

@@ -2,12 +2,35 @@
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). A link to a page whose code does not load is the failure that
 // the load notice (tests/load-notice.spec.ts) cannot see: SvelteKit catches the failure of the page's node, and shows
 // the site's error page with the notice's words and button. An address that the site does not have shows the site's own
-// line. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
+// line. Each page that fails is announced once: the cases read what the page's live regions get, and try no screen
+// reader. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
 // MISTAK_BASE_URL for Mistak's.
-import { expect, test } from "./page-log.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
-import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
+import { ALERT_DELAY, LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 import { HOME_ACTION, NOT_FOUND_LINE } from "../../../packages/site/src/pageError.ts";
+
+/** Keeps in each page, before its scripts, each text that a live region gets (an alert, SvelteKit's announcer), in
+ *  order. An alert that comes with its text in it is kept as such: a screen reader may not announce that text. */
+const keepSaid = (page: Page) => page.addInitScript(() => {
+  const said: string[] = [], texts = new Map<Element, string>();
+  Object.assign(window, { said });
+  new MutationObserver(() => {
+    for (const region of document.querySelectorAll('[role="alert"], #svelte-announcer')) {
+      const before = texts.get(region), text = region.textContent!.trim();
+      const name = region.id || (before === undefined ? "alert that was not empty first" : "alert");
+      if (text !== "" && text !== before) said.push(`${name}: ${text}`);
+      texts.set(region, text);
+    }
+  }).observe(document, { childList: true, characterData: true, subtree: true });
+});
+
+/** What the live regions got, once an alert that waits for its text has it: a timer of the page that starts now, for a
+ *  longer time, ends after the alert's. */
+const said = (page: Page) => page.evaluate(async wait => {
+  await new Promise(resolve => setTimeout(resolve, wait));
+  return (window as unknown as { said: string[] }).said;
+}, 3 * ALERT_DELAY);
 
 for (const { name: site, at, skip } of SITES) {
   test.describe(site, () => {
@@ -16,6 +39,7 @@ for (const { name: site, at, skip } of SITES) {
 
     test("a link to a page whose code does not load shows the error page, and its button loads the page",
       async ({ page }) => {
+        await keepSaid(page);
         // The About page has started (its code, and the router, have loaded): the link is the router's.
         await page.goto(at("/about"), { waitUntil: "networkidle" });
         const documents: string[] = [];
@@ -29,7 +53,7 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page.locator("[data-load-notice]")).toHaveCount(0);
         // SvelteKit's announcer tells a screen reader the title, so no alert says the line too.
         await expect(page.locator("#svelte-announcer")).toHaveText(`Page did not load · ${site}`);
-        await expect(page.getByRole("alert")).toHaveCount(0);
+        expect((await said(page)).filter(text => text.startsWith("alert"))).toEqual([]);
 
         await page.unroute(PAGE_NODES);
         await Promise.all([page.waitForEvent("load"),
@@ -38,6 +62,35 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page.getByRole("heading", { level: 1, name: /^The notation of / })).toBeVisible();
         await expect(errorPage(page)).toHaveCount(0);
       });
+
+    test("each page that fails is announced once, after a full load that failed too", async ({ page }) => {
+      const line = `alert: ${LOAD_NOTICE.text}`, title = `svelte-announcer: Page did not load · ${site}`;
+      const open = async (name: string, path: string) => {
+        await page.getByRole("banner").getByRole("link", { name, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
+      };
+      // The load notice hears of no failure here. On a slow computer it says the line before the error page does:
+      // load-notice.spec.ts has that case.
+      await page.addInitScript(() => addEventListener("vite:preloadError", e => e.stopImmediatePropagation()));
+      await keepSaid(page);
+      await page.route(PAGE_NODES, route => route.abort());
+      await page.goto(at("/analysis"));
+      await expect(errorPage(page)).toBeVisible();
+      await expect.poll(() => said(page)).toEqual([line]);
+      // The first link after such a load: SvelteKit's announcer says nothing yet.
+      await open("Practice", "/practice");
+      await expect.poll(() => said(page)).toEqual([line, line]);
+      // The next link: the announcer tells the title, so the alert says nothing.
+      await open("Review", "/review");
+      await expect(page.locator("#svelte-announcer")).toHaveText(`Page did not load · ${site}`);
+      await expect.poll(() => said(page)).toEqual([line, line, title]);
+      // The same failure again: the announcer's text stays as it is, which is no change to announce.
+      await open("Practice", "/practice");
+      await expect.poll(() => said(page)).toEqual([line, line, title, line]);
+      await open("Review", "/review");
+      await expect.poll(() => said(page)).toEqual([line, line, title, line, line]);
+    });
 
     test("an address that the site does not have shows the site's line and a link to the home page",
       async ({ page }) => {
