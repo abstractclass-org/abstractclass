@@ -120,15 +120,19 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   node scripts/flips-github.mjs TABLE --commit REV
   ```
 
-  The script first refuses a table that cannot start: a spec file or an edit's text that is not in the commit, or a
-  private word, as the table and its log are public on GitHub. It then starts the workflow **Flips**
-  (`.github/workflows/flips.yml`), waits for its end, and prints the result as its last line, with the number of the
-  GitHub run. Start the script as a background shell: a table takes longer than a call of the Bash tool may. When the
-  script is stopped, the GitHub run goes on, and the same call with `--run ID` waits for it. A red GitHub run keeps its
-  logs for a week (`gh run download ID -n flips`).
-
-  FAIL with the names of runs is the table's own result. FAIL with another reason, such as a GitHub run that was cut or
-  a log that GitHub did not give, says nothing about the case: make the call again.
+  The script starts the workflow **Flips** (`.github/workflows/flips.yml`), waits for its end, and prints the result as
+  its last line, with the number of the GitHub run. Start the script as a background shell: a table takes longer than a
+  call of the Bash tool may. When the script is stopped, the GitHub run goes on, and the same call with `--run ID` waits
+  for it. The ID is the number at the end of the address that the script prints first. The last line says one of these:
+  - **PASS:** each run of the table did what it must.
+  - **FAIL with names:** these runs of the table did not. The line of each run, above the last one, says why: a failed
+    `npm ci`, build or preview is no result of the case. A red GitHub run keeps its logs for a week
+    (`gh run download ID -n flips`).
+  - **FAIL with another reason** says nothing about the case. When the GitHub run was cut, make the call again. When
+    GitHub did not give the run or its log, make it with `--run ID`.
+  - **refused:** this table was not tested, and the line says why. For example, the table names a spec file or a text
+    that is not in the commit, or `--run ID` is a run of another table. A private word is refused too, as the table and
+    its log are public on GitHub.
 
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
   job of `scripts/machine run` (2 threads). There `--only NAME` does one run of the table again. The headers of the two

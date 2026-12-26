@@ -85,14 +85,14 @@ async function readCall(args, { git, gh, check }) {
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
   }
-  for (const run of runs) {
+  for (const entry of runs) {
     try {
-      filesOf(run, file => {
+      filesOf(entry, file => {
         const { status, stdout } = git("show", `${commit}:${file}`);
         if (status) throw new Error(`no file ${file}`);
         return stdout;
       });
-    } catch (error) { throw new Error(`the run ${run.name} cannot start at ${commit.slice(0, 8)}: ${error.message}`); }
+    } catch (error) { throw new Error(`the run ${entry.name} cannot start at ${commit.slice(0, 8)}: ${error.message}`); }
   }
   const found = check(textsOf(runs).join("\n"));
   if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
