@@ -822,13 +822,18 @@ build). The decision log gives the measurements that led to each choice.
    numbers in this form: a number beside the hex would read as the blueprint's number, and the board numbers the
    line's moves. The form "Dots" keeps the board's numbers in its dots.
 6. **The board's numbers:** a line's move has its number in a small disc at its anchor cell's corner, so that the cell
-   shows. An edit candidate has its rank in a small badge at its cell's corner, in the hand.
+   shows. An edit's number is at its cell's corner, in the hand. The board shows the hands after the line's last move
+   drawn, and a player's later edit can move a blueprint's frame. So each edit's number and arrow go to where its cell
+   and its old place are in the hands shown, at each length of the line (`boardLine` in `src/lib/review/boardLine.ts`,
+   with `movesInHands` in `src/lib/board/position.ts`). Where a line moves one cell twice, both numbers stand at that
+   cell, the earlier one above. An edit candidate has its rank in a small badge at its cell's corner, in the hand.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the
    first edit's label, ring, dashed old place and arrow go to where its cell and its old place are in the hand shown
    (`turnInHands` in `src/lib/board/position.ts`). Where the second edit moves the same cell again, the two labels
-   stand one above the other at that cell, the first edit's above.
+   stand one above the other at that cell, the first edit's above. Each mark tells the board how many moves the turn
+   played after its own, so a label is on its own edit also where the turn's two edits have one name.
 8. **The hands' rank chips:** each candidate that places a blueprint has its rank in a chip at the blueprint's panel.
    The best chips that fit one row show, then a chip "+N" for the others (`src/lib/board/chips.ts`). A row that
    wrapped would cover the blueprint's cells.
@@ -1016,14 +1021,14 @@ note where the browser refuses the copy, the saved file, and the rule of the cap
 gives its own parts:
 
 1. **The board** (`src/lib/board/image.ts`): Cyanotype's board with the position where the line starts, the line's
-   moves numbered as the board draws a line, the captures, the hands after the line's last move drawn, and the
-   player's notes. No candidates and no labels. While no move of the line is drawn (an image with no line, and the
-   start's frame of the animated image), the board marks the move that led to the position and the earlier move of
-   its turn, as the board on the page marks the turn's moves ("Turn's marks" in Blueprints' glossary). `turnInHands`
-   gives an earlier edit in the frames of the image's hands too. The shared board of an image (`ImageBoard` in
-   `packages/review/src/game.ts`) gives the earlier move in its field `earlier`. Hedge School's image does not read
-   it: its board marks the last edge alone. The board is square, as Hedge School's is: 600 pixels on a side as it is
-   drawn, with one hand in a row above the field and one below it, as on a phone.
+   moves numbered as the board draws a line (`boardLine` gives them for both), the captures, the hands after the
+   line's last move drawn, and the player's notes. No candidates and no labels. While no move of the line is drawn (an
+   image with no line, and the start's frame of the animated image), the board marks the move that led to the position
+   and the earlier move of its turn, as the board on the page marks the turn's moves ("Turn's marks" in Blueprints'
+   glossary). `turnInHands` gives an earlier edit in the frames of the image's hands too. The shared board of an image
+   (`ImageBoard` in `packages/review/src/game.ts`) gives the earlier move in its field `earlier`. Hedge School's image
+   does not read it: its board marks the last edge alone. The board is square, as Hedge School's is: 600 pixels on a
+   side as it is drawn, with one hand in a row above the field and one below it, as on a phone.
 2. **The fit holds the line.** The board's fit holds the position's cells and also each placement of the line, so the
    image shows each move that it numbers. Each frame of the animated image has the same view: its fit holds the whole
    line's placements, and the captures of the move before the line, as the board on screen keeps its view while a line

@@ -107,6 +107,12 @@
     return [p.ox + x * unit, p.oy + y * unit];
   };
   const chipsOf = (n: BlueprintNumber) => marks.placed.filter(c => c.blueprint === n).sort((a, b) => a.rank - b.rank);
+  /** The height in the hand of the round badge, of radius `r`, of `ats[i]`, whose place on its cell is at `y`. The badges
+   *  of one cell stand one above the other, the first of them highest, and all inside the hand's top edge. */
+  function badgeY(ats: readonly HandHex[], i: number, y: number, r: number): number {
+    const room = (part: readonly HandHex[]) => part.filter(o => sameHandHex(o, ats[i])).length * (2 * r + 1);
+    return Math.max(r + 1 + room(ats.slice(0, i)), y - room(ats.slice(i + 1)));
+  }
   /** A panel's chips that fit in one row beside its number (chips.ts): the best, then "+N". */
   const chipsIn = (n: BlueprintNumber, width: number) => chipRow(chipsOf(n), width - 2 * INSET - LABEL - 2, LABEL, 2, moreWidth);
   /** The "+N" chip's width: its text's, in the label's bold 9-pixel font, and the label's width at least. */
@@ -167,8 +173,8 @@
         {#each cells[p.n - 1] as c (`${c.hex}`)}
           <Cell hex={c.hex} owner={player} kind={c.kind} />
         {:else}
-          <!-- A blueprint that the last move emptied gave its one cell, from 0,0: the old place's mark dashes it. -->
-          {#if marks.last?.from.blueprint !== p.n}
+          <!-- A blueprint that an edit of the turn emptied gave its one cell, from 0,0: the old place's mark dashes it. -->
+          {#if ![...marks.turn, marks.last].some(e => e?.from.blueprint === p.n)}
             <path d={hexPath(0, 0, CELL_SIZE)} class="empty-place" stroke-width={1.5 / unit}
                   stroke-dasharray="{3 / unit} {2 / unit}" />
           {/if}
@@ -230,12 +236,13 @@
     </g>
   {/each}
 
-  {#each marks.line as l (l.n)}
+  {#each marks.line as l, i (l.n)}
     {@const [x, y] = at(l.to)}
     {@render arrow(l, "line")}
-    <!-- The line's number, in a small disc at the corner of the cell's new place: the cell stays in view. -->
+    <!-- The line's number, in a small disc at the corner of the cell's new place: the cell stays in view. Where the line
+         moves a cell twice, both numbers are the cell's, the earlier one above. -->
     {@const r = Math.max(6, 0.45 * unit)}
-    {@const [cx, cy] = [x + 0.62 * unit, y - 0.62 * unit]}
+    {@const [cx, cy] = [x + 0.62 * unit, badgeY(marks.line.map(o => o.to), i, y - 0.62 * unit, r)]}
     <circle {cx} {cy} {r} class="line-badge" />
     <text x={cx} y={cy + 0.4 * r} font-size={1.12 * r} class="badge-number">{l.n}</text>
   {/each}
@@ -275,9 +282,8 @@
   {#each marks.labels as l, i (i)}
     {@const [x, y] = at(l.at)}
     {@const r = Math.max(7, 0.62 * unit)}
-    {@const laterHere = marks.labels.slice(i + 1).filter(o => sameHandHex(o.at, l.at)).length}
     {@const bx = x + 0.8 * unit}
-    {@const by = Math.max(r + 1, y - 0.75 * unit - laterHere * (2 * r + 1))}
+    {@const by = badgeY(marks.labels.map(o => o.at), i, y - 0.75 * unit, r)}
     <g role="img" aria-label={l.note}><title>{l.note}</title>
       <circle cx={bx} cy={by} r={r} style:fill="var(--{l.label}-fill)" class="label-badge" />
       <LabelMark label={l.label} transform="translate({bx - r} {by - r}) scale({(2 * r) / 24})" />

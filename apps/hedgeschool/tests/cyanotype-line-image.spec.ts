@@ -5,14 +5,16 @@
 // refused copy and a change of theme while the site makes the animated image. The saved files have Cyanotype's names.
 // The board's colour shows in the field, under the hand above it. An image of the position after a turn's second move
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
-// there: a turn's placements on the field, and a turn's edits in the hands. The engine is off. Without the engine's
-// files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
+// there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
+// old place on its own cell's hexes, at each length, on the page and in its image. The engine is off. Without the
+// engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { join } from "node:path";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
-import { noReview, reviewTestGame } from "./cyanotype-review.ts";
+import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
 import { expectThemedImages, generateImage, type ImageChecks } from "./line-image.ts";
+import { toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 
 /** Where the board's colour shows in Cyanotype's image: the field's top left corner, under Blue's hand. The board is
@@ -138,6 +140,85 @@ test("an image marks the turn's edits in the hands, the earlier one too, as the 
     rings.push({ name: `${place} rings`, onPage, countIn: board => styledIn(board, style) });
   }
   for (const [at, made] of [[2, 2], [1, 1]]) await expectTurnMarked(page, at, made, rings);
+});
+
+/** The line's edits in the hands of the board on the page, or of an image's board (`drawing`): each number, with its
+ *  cell's old place and its hex as the notation names them, read from the drawing. A number's disc is at the upper right
+ *  of its cell, and its arrow starts at the old place (Hand.svelte). A blueprint's cell first in reading order is 0,0.
+ *  A number on a hex with no cell ends with "no cell". The drawing of an image has no classes, so this reads both by
+ *  their elements. */
+const numbersIn = (page: Page, drawing?: string) => page.evaluate(drawing => {
+  const host = document.createElement("div");
+  if (drawing) {
+    host.innerHTML = drawing;
+    host.style.cssText = "position: fixed; left: 0; top: 0";
+    document.body.append(host);
+  }
+  const root = drawing ? host : document.querySelector(".board-wrap")!, marks: string[] = [];
+  for (const hand of root.querySelectorAll<SVGSVGElement>("svg")) {
+    const panels = [...hand.querySelectorAll<SVGSVGElement>(':scope > svg[overflow="hidden"]')].map((panel, i) => {
+      const cells = [...panel.querySelectorAll<SVGGElement>(":scope > g > g")].map(g => g.getScreenCTM()!);
+      const unit = panel.querySelector<SVGGElement>(":scope > g")!.getScreenCTM()!.a;
+      const first = cells.reduce((a, b) => (b.f < a.f - unit / 2 || (Math.abs(b.f - a.f) < unit / 2 && b.e < a.e) ? b : a));
+      return { n: i + 1, box: panel.getBoundingClientRect(), cells, unit, first };
+    });
+    // The hex at a point of the hand's drawing, less `off` units to the right and up
+    const hexAt = (x: number, y: number, off: number) => {
+      const at = new DOMPoint(x, y).matrixTransform(hand.getScreenCTM()!), p = panels.find(p =>
+        at.x > p.box.left && at.x < p.box.right && at.y > p.box.top && at.y < p.box.bottom);
+      if (!p) return { name: "no blueprint", cell: false };
+      const dx = at.x - off * p.unit - p.first.e, dy = at.y + off * p.unit - p.first.f;
+      const r = Math.round(dy / p.unit / 1.5), q = Math.round(dx / p.unit / Math.sqrt(3) - r / 2);
+      return { name: `${p.n}:${q},${r}`,
+               cell: p.cells.some(c => Math.hypot(c.e - p.first.e - dx, c.f - p.first.f - dy) < p.unit / 4) };
+    };
+    const n = (e: Element, name: string) => Number(e.getAttribute(name));
+    if (panels.length) for (const disc of hand.querySelectorAll(":scope > circle")) {
+      const number = disc.nextElementSibling, arrow = disc.previousElementSibling?.previousElementSibling;
+      if (number?.localName !== "text" || arrow?.localName !== "line") continue;
+      const to = hexAt(n(disc, "cx"), n(disc, "cy"), 0.62), from = hexAt(n(arrow, "x1"), n(arrow, "y1"), 0);
+      marks.push(`${number.textContent} ${from.name}>${to.name}${to.cell ? "" : " no cell"}`);
+    }
+  }
+  host.remove();
+  return marks.sort();
+}, drawing);
+
+/** Two first choices of stored reviews in which a player edits twice. At each length of the line, the edits as the
+ *  hands after its last move name them, counted by hand from the moves. */
+const LINES = [
+  { name: "a later edit moves the earlier one's cell to another hex", after: 6,
+    open: (page: Page) => reviewTestGame(page),
+    // 1:1,0>2:2,-1 1:1,0>2:-2,4 2@5,-8 1:-1,2>2:-2,0 2@8,-10: moves 1 and 4 are Red's, and each puts its cell first in
+    // blueprint 2
+    at: [["1 1:1,0>2:0,0"], ["1 1:1,0>2:0,0", "2 1:1,0>2:-2,4"], ["1 1:1,0>2:0,0", "2 1:1,0>2:-2,4"],
+         ["1 1:1,0>2:2,0", "2 1:1,0>2:-2,4", "4 1:-1,2>2:0,0"], ["1 1:1,0>2:2,0", "2 1:1,0>2:-2,4", "4 1:-1,2>2:0,0"]] },
+  { name: "a later edit moves the earlier one's old place to another hex", after: 3,
+    open: async (page: Page) => {
+      await storeReview(page, {}, { results: readStored("tests/fixtures/cyanotype-twin-turn-review.json").analyses });
+      await pasteRecord(page, testRecord(Infinity, "stampduty-twin-turn.txt"));
+      await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+    },
+    // 1:1,0>2:-1,3 1:0,0>2:3,1 1:0,2>2:-2,4: moves 1 and 2 are Blue's, and move 2 takes blueprint 1's first cell
+    at: [["1 1:1,0>2:-1,3"], ["1 1:2,-1>2:-1,3", "2 1:1,-1>2:3,1"], ["1 1:2,-1>2:-1,3", "2 1:1,-1>2:3,1", "3 1:0,2>2:-2,4"]] },
+];
+for (const { name, after, open, at } of LINES) test(`the engine's line marks its edits on their cells: ${name}`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page);
+  await toMove(page, after);
+  await keepImageBoards(page);
+  const moves = page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
+  await expect(moves, "the moves of the line").toHaveCount(at.length);
+  for (const [k, marks] of at.entries()) {
+    await moves.nth(k).hover();
+    await expect.poll(() => numbersIn(page), `the page, up to move ${k + 1} of the line`).toEqual(marks);
+  }
+  for (const [k, marks] of at.entries()) {
+    await moves.nth(k).click({ button: "right" });
+    await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
+    const [board] = await imageBoards(page);
+    expect(await numbersIn(page, board), `the image, up to move ${k + 1} of the line`).toEqual(marks);
+  }
 });
 
 test("the Analysis board's images follow the theme that the page shows", async ({ page }) => {

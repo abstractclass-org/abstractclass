@@ -16574,3 +16574,21 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   on the partner's own page, and partners copy its text. The hub's links have plain `:hover` rules too.
 - **The test:** `tests/hover-touch.spec.ts` taps "Standard start" on each site's board editor, and points at it with a
   mouse.
+
+### Cyanotype: the numbers of a line's edits follow their cells (2026-12-26)
+
+abscls-0nify. The board shows the hands after the last move drawn of the engine's line. It drew each edit of the line in
+the frames right after that edit. So an earlier edit of a player who edits again could have its number, its arrow or its
+old place at a wrong hex, on the page and in the saved image.
+
+- **The change:** `movesInHands` (`apps/cyanotype/src/lib/board/position.ts`) gives the moves of both players in the
+  frames of the hands shown. `boardLine` uses it for the page and for the image, and `turnInHands` uses it for a turn.
+- **How often:** the stored results of the review's tests hold 1,599 lines as the page draws them (each position's
+  deepest search, and the part of each line that the search trusts). In 66 of them a player edits twice, and 21 of
+  those had a wrong mark: 17 a wrong number and 4 a wrong old place only. In 17 lines a later edit put a cell before a
+  blueprint's anchor cell, and in 4 it took the anchor cell. After the change none is wrong, at any length. The lines
+  are the engine's, from games of StampDuty against itself.
+- **Two numbers on one cell:** no stored line moves one cell twice. The two discs would cover each other, so they stand
+  as a turn's two labels do, the earlier one above.
+- **Two small faults of a turn's marks:** a blueprint that the turn's first edit emptied had two dashed outlines on its
+  hex 0,0. A lone label of the last of two edits with one name stood on the first one.

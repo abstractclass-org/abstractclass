@@ -168,8 +168,9 @@ export interface MoveInput<R> {
 /** A candidate on the board: its move, its rank (1: the engine's first choice), and the note shown on hover. */
 export interface BoardCandidate<M> { move: M; rank: number; note: string }
 /** A quality label on a move played, with its note. Labels of one `group` are one label: a turn's, on each of its
- *  moves (design 10). */
-export interface BoardMark<M> { move: M; label: Label; note?: string; group?: number }
+ *  moves (design 10). `back`: how many moves the turn played after it, as far as the position: two moves of a turn can
+ *  have one name (Blueprints' edits). */
+export interface BoardMark<M> { move: M; label: Label; back: number; note?: string; group?: number }
 /** A move of a line on the board: its mover, and, once the rules have played it, what the board draws after it. */
 export interface LineMove<G extends GameTypes> { move: G["move"]; player: Player; step?: G["step"] }
 

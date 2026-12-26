@@ -1499,20 +1499,24 @@
       const t = endedTurn, label = t?.label;
       if (!t || !label) return [];
       const note = `${LABEL_TEXT[label]}: ${turnCost(t)}`;
-      return t.edges.flatMap(e => (e.edge != null ? [{ move: e.edge, label, note, group: t.number, player: t.player }] : []));
+      return t.edges.flatMap((e, i) => (e.edge != null
+        ? [{ move: e.edge, label, back: t.edges.length - 1 - i, note, group: t.number, player: t.player }] : []));
     }
     if (unit === "turn") { // in a variation: the variation's turn that ends here, when it was asked for
       const bt = branchTurnAt(path), j = bt?.judgment;
       if (!bt || !j) return [];
       const note = `${LABEL_TEXT[j.label]}: ${costText(j.rawLoss, j.rawPoints)}`;
-      return bt.paths.flatMap(q => { const m = moveInto(q); return m?.edge != null ? [{ move: m.edge, label: j.label, note, group: 0, player: m.player }] : []; });
+      return bt.paths.flatMap((q, i) => {
+        const m = moveInto(q);
+        return m?.edge != null ? [{ move: m.edge, label: j.label, back: bt.paths.length - 1 - i, note, group: 0, player: m.player }] : [];
+      });
     }
     const out: (BoardMark<G["move"]> & { player: Player })[] = [];
     let p = path;
     for (let k = 0; k < 2 && p.length; k++) { // a turn has at most two edges
       const i = mainIndex(p, mainNames), e = i !== null ? R.edges[i - 1] : null, move = e ?? moveInto(p);
       const edge = move?.edge ?? null, label = e ? e.label : branchLabel(p), player = move?.player ?? 0;
-      if (edge != null && label) out.push({ move: edge, label, player,
+      if (edge != null && label) out.push({ move: edge, label, back: k, player,
                                     note: e ? `${LABEL_TEXT[label]}: ${costText(e.rawLoss, e.rawPoints)}` : LABEL_TEXT[label] });
       if (moveFrom(p.slice(0, -1)).first) break; // the turn began with this edge
       p = p.slice(0, -1);
