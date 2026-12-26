@@ -14,15 +14,16 @@ come first, and the look. The site is static, and the engine runs in the visitor
 1. **Static now, a server later.** A player's history (reviews, puzzle attempts, lesson progress) lives in the
    browser's storage. Its data is designed so that a small server (accounts, puzzle attempts from many solvers) can
    be added later without rework. Until then, puzzle difficulty is predicted, not rated from attempts. A browser can
-   refuse to keep the site's data: its settings block site data, a private window has no store, or the store is
-   full. Then the tab holds the player's games and their reviews in its memory, and every page of the site works
-   with them, until the tab closes or the page loads again (`@abstractclass/storage`, `db.ts`). The site says so where
-   such a game shows, with how to keep games. A store that opens keeps all that it holds: the site deletes nothing in it
-   and moves nothing out of it. No store holds the engine's network files for the tab. A write that fails for another
-   reason (a fault of the store) keeps the game in the tab too, so that the player can still review it. The page says
-   the fault as an error, with the line that helps (`keepHelp`), then until when the tab holds the game. A fault
-   sends no `store_refused`: it is no refusal. A value that the browser cannot copy keeps nothing: the fault is in
-   the code, and the console shows it.
+   refuse to keep the site's data: its settings block site data, a private window has no store, or the store is full.
+   Another tab of the site that holds an older version of the store open also stops a page from opening it. The help is
+   then to close the site's other tabs and to load the page again. In each case the tab holds the player's games and
+   their reviews in its memory, and every page of the site works with them, until the tab closes or the page loads again
+   (`@abstractclass/storage`, `db.ts`). The site says so where such a game shows, with how to keep games. A store that
+   opens keeps all that it holds: the site deletes nothing in it and moves nothing out of it. No store holds the
+   engine's network files for the tab. A write that fails for another reason (a fault of the store) keeps the game in
+   the tab too, so that the player can still review it. The page says the fault as an error, with the line that helps
+   (`keepHelp`), then until when the tab holds the game. A fault sends no `store_refused`: it is no refusal. A value
+   that the browser cannot copy keeps nothing: the fault is in the code, and the console shows it.
    The same game brought again is one game: its id names its start, its komi and its moves, and not its result. The
    kept copy stays as it is, with one exception. A kept game whose record gives no result takes the record of the same
    game brought again, when that record gives one (`gameStore`'s `save`). A player can bring a game in progress, and

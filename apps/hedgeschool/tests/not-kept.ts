@@ -6,7 +6,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./page-log.ts";
 import { named, withBeacons, type Sent } from "./posthog.ts";
-import { NAME, STORES, type StoreFailure } from "../../../packages/storage/src/db.ts";
+import { NAME, STORES, type StoreFailure as AnyFailure } from "../../../packages/storage/src/db.ts";
+
+/** The failures that the browser cases make. Another tab that blocks the store ("otherTab") needs a later version of the
+ *  database than an open tab has: unit tests check it (otherTab.test.ts in packages/storage and packages/analysis). */
+type StoreFailure = Exclude<AnyFailure, "otherTab">;
 
 /** For each reason that the browser refused a game (@abstractclass/storage/db.ts, StoreFailure): the cases' title,
  *  why, as the pages say it, and the line that tells how to keep games. */

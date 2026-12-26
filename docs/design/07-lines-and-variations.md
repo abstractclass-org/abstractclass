@@ -185,6 +185,7 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      | A full store refused the write. | "its storage is full. To keep them, make space on this device, or delete the data of other sites in the browser's settings. Then add one more move in this tab." |
      | The write failed in another way. | "its storage had an error. To try again, add one more move in this tab." |
      | The store did not open, because it was full. | "its storage is full. To keep your next changes, make space on this device, or delete the data of other sites in the browser's settings. Then load the page again. That load removes your latest changes." |
+     | The store did not open, because another tab of the site holds an older version of it open. | "another tab of this site blocks the storage. To keep your next changes, close the other tabs of this site. Then load the page again. That load removes your latest changes." |
      | The browser opens no store for the site. | "it does not let this site keep data. You lose them when you close this tab or load the page again. To keep your next changes, open this site in a window that is not private. Make sure that the browser's settings let the site keep data." |
      | Another tab deleted the game. | "you deleted the game in another tab. You lose them when you leave this page or load it again." |
 

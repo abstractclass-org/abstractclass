@@ -101,7 +101,7 @@ const whyById = new Map<string, WhyNotKept>();
 /** The reason of a write that ended with `failure` (db.ts), or null: the browser kept it. */
 async function whyOf(failure: StoreFailure | null): Promise<WhyNotKept | null> {
   if (!failure) return null;
-  if (await refusedAtOpen()) return failure === "full" ? "fullAtOpen" : "blocked";
+  if (await refusedAtOpen()) return failure === "full" ? "fullAtOpen" : failure;
   return failure === "full" ? "full" : "fault";
 }
 /** What a page gives its analysis besides the game. */

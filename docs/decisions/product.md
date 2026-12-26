@@ -16649,3 +16649,19 @@ were not there within Playwright's 5 seconds. The events came late. None was los
 - **One list of the browsers' words** for a module that did not load: `loadNotice.ts` has it, and its script,
   `pageError.ts` and the browser tests take it from there.
 - **The tests:** `tests/load-notice.spec.ts` has the two cases, in Chromium and in WebKit.
+
+### A store that another tab blocks has its own words (2026-12-26)
+
+- **The fault:** a new version of the browser's store cannot open while another tab of the site holds the older version
+  open (IndexedDB's `blocked` event). `db.ts` gave that the kind of a browser that keeps no site data, so the page told
+  the player to use a window that is not private. That does not help there.
+- **The kind `otherTab`** (`StoreFailure` and `WhyNotKept`) has its words in each place that has words for `blocked`:
+  close the other tabs of the site, then load the page again. The page opens the store once in a visit, so it keeps
+  nothing before that load. The event `store_refused` sends the new kind too.
+- **The late connection closes.** The browser still opens the store when the other tab closes. The page uses the tab's
+  memory by then, and an open connection that nothing uses would block a later upgrade.
+- **Nothing shows yet.** The store's version stays 3, and only a later version can meet an older tab. No code of the
+  site closes its connection when a newer version asks for it (`onversionchange`), so each open older tab blocks the
+  upgrade.
+- **Checked** in unit tests with an open request made by hand (`otherTab.test.ts` in `packages/storage` and in
+  `packages/analysis`), and not in a browser.

@@ -241,10 +241,11 @@ How strong each setting plays against people is not measured yet.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the
     Analysis board ("Analyze the game"), from Practice and from Your games, as the Review tab reviews games from the
     standard start only. Its id in Your games covers its start with its moves. When the browser refuses to keep the
-    game (blocked site data, or a full store), this tab holds it ([design 04](04-product-shape.md), item 1). The
-    game's end offers its review as for any game, and its review opens with no load of the page. The game's end, and
-    the card until the next game (after Abort and after a game set aside too), say that the player can review the game
-    until the tab closes or the page loads again, with the reason and how to keep games. A fault of the store (a
+    game (blocked site data, a full store, or another tab that blocks the store), this tab holds it ([design
+    04](04-product-shape.md), item 1). The game's end offers its review as for any game, and its review opens with no
+    load of the page. The game's end, and the card until the next game (after Abort and after a game set aside too), say
+    that the player can review the game until the tab closes or the page loads again, with the reason and how to keep
+    games. A fault of the store (a
     write that fails for another reason than space) keeps the game in this tab too, and its review opens. The game's
     end and the card show, in this order: the buttons, the fault's error line with the line that helps (`keepHelp`),
     and then the line that says until when the player can review the game. After Abort, the card does not say that

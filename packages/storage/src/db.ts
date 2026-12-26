@@ -3,7 +3,8 @@
 // (@abstractclass/analysis/analysis.svelte.ts). A player's data lives here until a server exists
 // (docs/design/04-product-shape.md, item 1). When the browser refuses the store, the tab keeps the data in memory
 // (`tab`), so that the site works as usual until the tab closes or the page loads again:
-// - The store does not open (blocked site data, an older private window): every call reads and writes the memory.
+// - The store does not open (blocked site data, an older private window, or another tab that holds an older version of
+//   the database open): every call reads and writes the memory.
 // - A write that the browser refuses for space (a full store) goes to the memory, as the change that it makes to the
 //   store's record. A read makes that change to the record as the store has it now, so it joins the store's records and
 //   the memory's, by key, each key once. A later write that the store keeps takes the key out of the memory.
@@ -33,18 +34,21 @@ export const STORES = { analysis: "analysis", games: "games", branches: "branche
 let db: Promise<IDBDatabase | StoreFailure> | null = null;
 
 /** Opens the store once: the database, or why the browser opens none (StoreFailure). A store that does not open is a
- *  refusal: the tab's memory takes its place (`refused`). */
+ *  refusal: the tab's memory takes its place (`refused`). Another tab that holds an older version open blocks the
+ *  upgrade (`onblocked`), and the browser still opens the store when that tab closes. The page has the tab's memory by
+ *  then, so that late connection closes: left open, it would block a later upgrade in its turn. */
 function openDb(): Promise<IDBDatabase | StoreFailure> {
   db ??= new Promise<IDBDatabase | StoreFailure>(resolve => {
     try {
+      let late = false;
       const req = indexedDB.open(NAME, VERSION);
       req.onupgradeneeded = () => {
         for (const store of Object.values(STORES))
           if (!req.result.objectStoreNames.contains(store)) req.result.createObjectStore(store);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => { if (late) req.result.close(); else resolve(req.result); };
       req.onerror = () => resolve(failure(req.error));
-      req.onblocked = () => resolve("blocked");
+      req.onblocked = () => { late = true; resolve("otherTab"); };
     } catch (e) {
       resolve(failure(e));
     }
@@ -136,9 +140,10 @@ export async function refusedAtOpen(): Promise<StoreFailure | null> {
   return typeof d === "string" ? d : null;
 }
 
-/** Why the store did not keep a value: the browser's storage for the site is full ("full"), or the browser opens no
+/** Why the store did not keep a value: the browser's storage for the site is full ("full"), or another tab of the site
+ *  holds an older version of the store open, so that this page cannot open it ("otherTab"), or the browser opens no
  *  store for the site, or the write failed in another way ("blocked"). */
-export type StoreFailure = "full" | "blocked";
+export type StoreFailure = "full" | "otherTab" | "blocked";
 /** The names of the browser's error for a write refused for space: QuotaExceededError, and an older Firefox's own. */
 const QUOTA_NAMES = ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"];
 

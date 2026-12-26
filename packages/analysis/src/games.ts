@@ -36,10 +36,16 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
     help: "Open this site in a window that is not private. Make sure that the browser's settings let the site keep "
       + "data. Then try again.",
   },
+  // The page opens the store once, so it must load again before it can keep anything
+  otherTab: {
+    why: "Another tab of this site stops this page from opening its storage.",
+    help: "Close the other tabs of this site. Load the page again. Then try again.",
+  },
 };
 
 const MAKE_SPACE = "make space on this device, or delete the data of other sites in the browser's settings.";
 const LET_KEEP = "open this site in a window that is not private. Make sure that the browser's settings let the site keep data.";
+const CLOSE_TABS = "close the other tabs of this site. Then load the page again.";
 
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
  *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical
@@ -47,6 +53,7 @@ const LET_KEEP = "open this site in a window that is not private. Make sure that
 const KEEP_GAMES: Record<StoreFailure, string> = {
   blocked: `To keep your games, ${LET_KEEP}`,
   full: `To keep your games, ${MAKE_SPACE}`,
+  otherTab: `To keep your games, ${CLOSE_TABS}`,
 };
 
 /** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
@@ -77,10 +84,11 @@ export function tabOnlyLines(why: StoreFailure, last = false) {
 /** Why the browser did not keep the player's changes to a tree (GameAnalysis, whyNotKept):
  *  - `full`: a full store refused the write. The store gets the changes with the next one that it keeps (db.ts).
  *  - `fault`: the write failed in another way. The next change writes them again too.
- *  - `fullAtOpen` and `blocked`: the browser opened no store in this visit, because it is full, or for another reason
- *    (blocked site data, an older private window). No change is kept until the page loads again, which loses them all.
+ *  - `fullAtOpen`, `otherTab` and `blocked`: the browser opened no store in this visit, because it is full, because
+ *    another tab holds an older version of it open, or for another reason (blocked site data, an older private window).
+ *    No change is kept until the page loads again, which loses them all.
  *  - `deleted`: another tab deleted the reviewed game, so its variations are not kept either. */
-export type WhyNotKept = "full" | "fault" | "fullAtOpen" | "blocked" | "deleted";
+export type WhyNotKept = "full" | "fault" | "fullAtOpen" | "otherTab" | "blocked" | "deleted";
 /** What the player changed, by the page: a game's variations, the lines on Openings, or the Analysis board. */
 const CHANGED = { variations: "the variations of this game", openings: "your lines on Openings", analysis: "this analysis" };
 export type Changed = keyof typeof CHANGED;
@@ -95,6 +103,8 @@ export function notKeptText(why: WhyNotKept, what: Changed, spaceTold = false): 
     case "fault": return `${because("its storage had an error")} To try again, add one more move in this tab.`;
     case "fullAtOpen": return `${because("its storage is full")} To keep your next changes, ${MAKE_SPACE} Then load the page `
       + "again. That load removes your latest changes.";
+    case "otherTab": return `${because("another tab of this site blocks the storage")} To keep your next changes, `
+      + `${CLOSE_TABS} That load removes your latest changes.`;
     case "blocked": return `${because("it does not let this site keep data")} You lose them when you close this tab or load `
       + `the page again. To keep your next changes, ${LET_KEEP}`;
     case "deleted": return `${because("you deleted the game in another tab")} You lose them when you leave this page or load it `
