@@ -16,7 +16,8 @@
 //
 // Back also opens the page at its scroll place, and the tab's storage keeps no `#` part (abscls-jatcd). The frame
 // (packages/site/src/SiteFrame.svelte) once kept the place under the router's address, which still held the link's game.
-// With a mouse the frame's own area scrolls, and on a touch screen the window does.
+// With a mouse the frame's own area scrolls, and on a touch screen the window does. The router keeps no place of the area
+// as a link to a place in the page (`#`) leaves an entry, so the frame does: an older place must not come back.
 //
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
@@ -156,6 +157,11 @@ for (const { name, at, skip } of SITES) {
 
 /** The scroll of the frame's own area and of the window. */
 const scrolled = (page: Page) => page.evaluate(() => [document.getElementById("page")!.scrollTop, window.scrollY]);
+/** Scrolls the area and the window to `place`, once the page is long enough. */
+const scrollTo = (page: Page, place: number[]) => expect.poll(async () => {
+  await page.evaluate(([area, y]) => { document.getElementById("page")!.scrollTop = area; window.scrollTo(0, y); }, place);
+  return scrolled(page);
+}, { timeout: 60_000 }).toEqual(place);
 /** Opens About by the header's link. The event alone, as a click would first scroll the link into view. */
 const openAbout = (page: Page) =>
   page.getByRole("banner").getByRole("link", { name: "About", exact: true }).dispatchEvent("click");
@@ -164,6 +170,27 @@ for (const touch of [false, true]) test.describe(() => {
   test.use({ viewport: { width: 1280, height: 400 }, hasTouch: touch, isMobile: touch });
   const top = [0, 0], down = touch ? [0, 120] : [120, 0], screen = touch ? "on a touch screen" : "with a mouse";
   for (const { name, at, skip } of SITES) {
+    test(`${name}: the scroll place after Back over a link to a place in the page, ${screen}`, async ({ page, context }) => {
+      test.setTimeout(180_000);
+      test.skip(!!skip, skip);
+      await answeredAndOff(context);
+      await answerPostHog(context);
+      await page.goto(at("/privacy"));
+      await expect(page.locator("#page"), "the frame's code runs").toBeFocused({ timeout: 60_000 });
+      const older = down.map(y => y / 2); // a place that the router keeps for the entry
+      await scrollTo(page, older);
+      await openAbout(page);
+      await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
+      await page.goBack();
+      await expect.poll(() => scrolled(page), "the older place, after Back to the page").toEqual(older);
+      await scrollTo(page, down);
+      await page.locator('main a[href="#practice-games"]').first().dispatchEvent("click");
+      await expect(page).toHaveURL(url => url.hash === "#practice-games");
+      await expect.poll(() => scrolled(page), "the link's place").not.toEqual(down);
+      await page.goBack();
+      await expect(page).toHaveURL(url => !url.hash);
+      await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
+    });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;
       if (scrolls === true || scrolls?.includes(name)) test(`${name}: the scroll place after Back to ${place}, ${screen}`, async ({ page, context }) => {
@@ -174,10 +201,7 @@ for (const touch of [false, true]) test.describe(() => {
         await open(page, at, GAMES[name]);
         await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 }); // the code runs
         await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
-        await expect.poll(async () => {
-          await page.evaluate(([area, y]) => { document.getElementById("page")!.scrollTop = area; scrollTo(0, y); }, down);
-          return scrolled(page);
-        }, { timeout: 60_000 }).toEqual(down);
+        await scrollTo(page, down);
         await openAbout(page);
         await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
         await expect.poll(() => scrolled(page), "another page opens at its top").toEqual(top);

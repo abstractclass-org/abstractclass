@@ -1146,11 +1146,19 @@ bar.
   puts its earlier key in the tab and checks that the key goes.
 - **A page opened at a place in it** (`/privacy#practice-games`) now opens there. The earlier frame set the area back to
   the top as the page loaded.
-- **What stayed right:** a reload, Back and Forward between pages and between two entries of one page, and a page opened
-  anew at its top.
+- **Back over a link to a place in the page** (`#`): the router takes no snapshot as such a link leaves an entry. On a
+  screen with a mouse, Back then brought an older place of the entry, or left the area at the link's place, as the
+  earlier frame always did. So the frame keeps the place that the link leaves, by the browser's key of the entry (the
+  Navigation API), in the page's memory. Measured on Mistak's development server: a page left at 200 pixels, and then at
+  500, opened at 340 and at 100 without this, and at 200 and 500 with it. After a reload between the link and Back, and
+  in a browser with no Navigation API, the older place can still come.
+- **What stayed right:** a reload, Back and Forward between pages, Back from another site, and a page opened anew at its
+  top.
+- **What is lost:** a player can add a `#` part by hand to the address of an open page. The router gives that entry no
+  number, so a reload of it opens the page at its top. The earlier frame brought its place back.
 - **Left as it was:** Hedge School's board editor is one line high until the engine's first answer. A place restored
   before it is cut to the top, with and without a link. On a touch screen, where the router keeps the window's scroll,
-  the same happens.
+  the same happens. A review whose page is short while its game loads opens at its top too.
 - **The checks:** `tests/back-address.spec.ts` opens each page by its link, goes Back, and reads the place with a mouse
-  and on a touch screen. It also reads the tab's whole storage after a reload. No test covers a browser that refuses
-  `sessionStorage`, or two entries of one page: a script measured both.
+  and on a touch screen. It goes Back over a link to a place in the Privacy page. It also reads the tab's whole storage
+  after a reload. No test covers a browser that refuses `sessionStorage`: a script measured it.

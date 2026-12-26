@@ -117,10 +117,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      of a page in the room that the document itself keeps (the CSS working group's issue 5232), so the header stopped
      short there on every page that did not scroll. The frame keeps the area's scroll as the browser keeps a page's:
      a place for each entry of the tab's history, for Back, Forward and a reload, and the top of a page opened anew. The
-     tab's storage holds the entry's number with the place, and no address, which could hold a game. The area takes the
-     focus after each navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the
-     usual page: its scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page
-     scrolls.
+     tab's storage holds the entry's number with the place, and no address, which could hold a game. The place that a
+     link to a place in the page (`#`) leaves is in the page's memory alone. The area takes the focus after each
+     navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the usual page: its
+     scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page scrolls.
    - **A page whose code does not load says so.** Each page is prerendered, and its code then starts it. When a part
      of that code does not load (a bad connection, or a busy computer), the page stays as it was prerendered: Practice
      shows only its header. A box under the header then says "Part of this page did not load.", with the button "Load
