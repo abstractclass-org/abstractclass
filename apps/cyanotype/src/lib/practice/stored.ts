@@ -5,7 +5,7 @@
 // types and each other, so that the server's bundle takes them alone: the notation's own reader is not among them.
 import { recordMoves, storedProblem as gameProblem, type StoredRules } from "@abstractclass/practice/stored.ts";
 
-export { MAX_KOMI, type StoredPractice } from "@abstractclass/practice/stored.ts";
+export type { StoredPractice } from "@abstractclass/practice/stored.ts";
 
 const N = "-?\\d{1,3}";
 /** A move's name: a placement `K@q,r`, or an edit `I:q,r>J:q,r` (game/notation.ts). */

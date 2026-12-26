@@ -1,13 +1,13 @@
 // Checks the stored practice game (stored.ts) as the browser writes it (send.ts) and the server checks it, on a test
 // game unlike Enclosure (design 29, item 6): its moves are words, its players are White and Black, and its komi is in
-// halves, with a range for each size that the record's tag names. Each site's stored.test.ts checks its own game and
-// its Function. Run: npm test.
+// halves, with a range for each size that the record's tag names. Each site's stored.test.ts checks its own game, and
+// its Function by the cases of testing/storedFunction.ts. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BotMode } from "./botMessages.ts";
-import type { KeptPractice } from "./practice.ts";
+import { MAX_KOMI as CARD_MAX_KOMI, type KeptPractice } from "./practice.ts";
 import { practiceSender } from "./send.ts";
-import { storedProblem, type StoredRules } from "./stored.ts";
+import { MAX_KOMI, storedProblem, type StoredPractice, type StoredRules } from "./stored.ts";
 
 const site = {
   outbox: "test:outbox", stores: false, version: "abc1234", linksGames: () => false, keptNumber: () => null, forgetNumber() {},
@@ -20,6 +20,24 @@ const SIZED: StoredRules<"white" | "black"> = {
 const kept = (more: Partial<KeptPractice<BotMode>> = {}): KeptPractice<BotMode> => ({
   version: 1, bot: { network: "new", visits: 16, variety: "low" }, human: 0, name: "Ada", seed: 7, moves: ["north", "east"],
   builds: ["b1"], started: "2026-12-11T00:00:00Z", id: "0b6a2c1e-5f3d-4a8b-9c7d-1e2f3a4b5c6d", form: "cpu", ms: [900, 40], ...more,
+});
+
+test("a game is valid as the browser sends it, and each field is checked", () => {
+  const game = (over: Partial<Record<keyof StoredPractice, unknown>> = {}) =>
+    ({ ...practiceSender(site).storedGame(kept({ undone: [{ at: 2, undone: ["west", "pass"] }] }), "north east", "b+12.5", "won", null)!, ...over });
+  assert.equal(storedProblem(game(), WORDS), null);
+  assert.equal(storedProblem(game({ browser: "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f" }), WORDS), null);
+  assert.equal(storedProblem(game({ outcome: "set_aside", result: "*" }), WORDS), null); // left for a new start
+  assert.equal(storedProblem(game({ id: "1" }), WORDS), "id");
+  assert.equal(storedProblem(game({ browser: "not a number" }), WORDS), "browser");
+  assert.equal(storedProblem(game({ outcome: "quit" }), WORDS), "outcome");
+  assert.equal(storedProblem(game({ takebacks: [{ at: 3, undone: ["west; DROP TABLE"] }] }), WORDS), "takebacks");
+  for (const wrong of [{ visits: 0 }, { form: "wasm" }]) assert.equal(storedProblem(game({ bot: { ...game().bot, ...wrong } }), WORDS), "bot");
+  assert.equal(storedProblem(null, WORDS), "not an object");
+  // A game with a komi (Hedge School's design 24): a whole number of points within the card's range, and none at 0
+  assert.equal(storedProblem(game({ komi: -300 }), WORDS), null);
+  for (const komi of [0, 0.5, 3001, "300"]) assert.equal(storedProblem(game({ komi }), WORDS), "komi", String(komi));
+  assert.equal(MAX_KOMI, CARD_MAX_KOMI, "the server takes every komi that the card gives");
 });
 
 test("a game's own side words: the browser writes them, and the check takes them and no others", () => {

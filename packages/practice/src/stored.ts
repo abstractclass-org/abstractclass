@@ -52,7 +52,7 @@ export const STORED_MAX_BYTES = 64 * 1024;
 const OUTCOMES: StoredOutcome[] = ["won", "lost", "draw", "resigned", "aborted", "set_aside"];
 const VARIETIES: Variety[] = ["low", "medium", "high"];
 const FORMS: BotMode[] = ["gpu", "cpu", "single"];
-// The card's (practice.ts), which this module cannot import: each site's stored.test.ts checks that they agree
+// The card's (practice.ts), which this module cannot import: stored.test.ts checks that they agree
 export const MAX_KOMI = 3000;
 export const RANDOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/; // crypto.randomUUID's form
 

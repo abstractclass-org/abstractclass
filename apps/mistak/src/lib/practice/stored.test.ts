@@ -1,15 +1,14 @@
 // Checks the stored practice game against Takumi (stored.ts) and the Function that keeps it
-// (functions/api/practice-games.ts), as Cyanotype's stored.test.ts checks its own: the game as the practice's sender
-// writes it from a kept game and its PTN record (takumi.ts), on the schema of migrations/ in Node's own SQLite, behind
-// the part of D1's binding that the Function uses. The sender's queue runs on a stand-in for the browser's storage, and
-// sends to the Function itself: the two states of a deployment before its database (docs/hosting.md, "Mistak's
-// practice games"). Run: npm test.
+// (functions/api/practice-games.ts), by the practice package's cases, on the schema of migrations/: the game as the
+// practice's sender writes it from a kept game and its PTN record (takumi.ts). The fields that every game has are
+// checked in the package's stored.test.ts. The sender's queue runs on a stand-in for the browser's storage, and sends to
+// the Function itself: the two states of a deployment before its database (docs/hosting.md, "Mistak's practice
+// games"). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { practiceSender } from "@abstractclass/practice/send.ts";
 import { komiRule } from "@abstractclass/practice/practice.ts";
+import { STORED_URL, storedDatabase, storedFunctionTests } from "@abstractclass/practice/testing/storedFunction.ts";
 import { onRequestDelete, onRequestPost, type D1 } from "../../../functions/api/practice-games.ts";
 import { TRAINED_SIZES, sizeKomiLimit } from "../game/komi.ts";
 import { parseRecord } from "../game/record.ts";
@@ -36,41 +35,20 @@ function game(more: Partial<KeptPractice> = {}, over: Partial<StoredPractice<Tak
   return { ...storedGame(k, practiceRecord({ ...k, name: "" }, FLATTENED, "R-0", "normal"), "R-0", "won", null)!, ...over };
 }
 
-/** A database with the schema (each migration, in order), and the binding as the Function sees it. */
-function database() {
-  const db = new DatabaseSync(":memory:");
-  for (const file of readdirSync("migrations").filter(f => f.endsWith(".sql")).sort()) db.exec(readFileSync(`migrations/${file}`, "utf8"));
-  const binding: D1 = {
-    prepare(sql) {
-      let values: unknown[] = [];
-      const statement = {
-        bind(...v: unknown[]) { values = v; return statement; },
-        async run() { return { meta: { changes: Number(db.prepare(sql).run(...(values as never[])).changes) } }; },
-      };
-      return statement;
-    },
-  };
-  return { db, env: { GAMES: binding } };
-}
-const URL_ = "https://mistak.example/api/practice-games";
-const post = (body: unknown) => new Request(URL_, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
-const del = (browser: string) => new Request(URL_, { method: "DELETE", body: JSON.stringify({ browser }) });
+const MIGRATIONS = new URL("../../../migrations/", import.meta.url);
 
-test("a game is valid as the browser writes it: White or Black, Tak's moves, and each field checked", () => {
+test("a game is valid as the browser writes it: White or Black, and Tak's moves", () => {
   assert.equal(storedProblem(game()), null);
   assert.equal(game().side, "white");
   assert.equal(game({ human: 1 }).side, "black");
   assert.equal(storedProblem(game({ human: 1 })), null);
   assert.doesNotMatch(game().record, /Ann/); // the stored game has no name that the player typed
-  assert.equal(storedProblem(game({}, { browser: "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f" })), null);
-  assert.equal(storedProblem(game({}, { outcome: "set_aside", result: "*" })), null); // left for a new start
   for (const side of ["blue", "red", "White"]) assert.equal(storedProblem(game({}, { side: side as never })), "side", side);
   // A takeback holds the engine's names of moves, with no mark, and nothing else
   for (const undone of [["a1*"], ["1a1>"], ["a9"], ["Fa1"], ["2@-6,-2"], ["a1; DROP TABLE"], ["pass"]]) {
     const problem = storedProblem(game({ undone: [{ at: 2, undone }] }));
     assert.equal(problem, undone[0] === "pass" ? null : "takebacks", undone[0]); // every game takes "pass"
   }
-  assert.equal(storedProblem(null), "not an object");
 });
 
 test("the komi: half flats, within the limit of the record's size, and the card's limit is the server's", () => {
@@ -95,37 +73,15 @@ test("a record's moves are its main line's, with the stack opening's 2 and the f
   assert.equal(recordTakMoves('[Opening "double black stack"]\n\n1. 2a1 e5 0-R\n'), 2);
 });
 
-test("the Function keeps a game once, with its moves, and deletes a browser's games", async () => {
-  const { db, env } = database();
-  const browser = "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f";
-  assert.equal((await onRequestPost({ request: post(game({}, { browser })), env })).status, 201);
-  assert.equal((await onRequestPost({ request: post(game({}, { browser })), env })).status, 200); // the same game again
-  assert.equal((await onRequestPost({ request: post(game({ id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", human: 1 })), env })).status, 201);
-  const rows = db.prepare("SELECT id, browser, network, visits, form, side, outcome, moves FROM practice_games ORDER BY id").all();
-  assert.equal(rows.length, 2);
-  assert.deepEqual({ ...rows[0] }, { id: "0b6a2c1e-5f3d-4a8b-9c7d-1e2f3a4b5c6d", browser, network: NETWORKS[0].id,
-                                     visits: 64, form: "cpu", side: "white", outcome: "won", moves: MOVES.length });
-  assert.equal({ ...rows[1] }.side, "black");
-  assert.deepEqual((await (await onRequestDelete({ request: del(browser), env })).json()), { deleted: 1 });
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM practice_games").get()!.n, 1); // the game sent with no number stays
-  // A game with the deleted number that arrives later is not kept
-  assert.equal((await onRequestPost({ request: post(game({ id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e" }, { browser })), env })).status, 200);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM practice_games WHERE browser = ?").get(browser)!.n, 0);
-});
-
-test("the Function refuses what Mistak does not keep, and answers 503 without its database", async () => {
-  const { db, env } = database();
-  const status = async (body: unknown) => (await onRequestPost({ request: post(body), env })).status;
-  assert.equal(await status("{not json"), 400); // a body that is not JSON
-  assert.equal(await status(game({ undone: [{ at: 2, undone: ["2@5,-2"] }] })), 400); // a move that Tak's rules refuse
-  assert.equal(await status(game({}, { side: "blue" as never })), 400); // a side that Tak has not
-  assert.equal(await status(game({ komi: 3.5, start: emptyBoard(5) })), 400); // a komi outside the size's limit
-  assert.equal(await status(game({ komi: 1.25 })), 400); // a komi that is not in half flats
-  assert.equal(await status("x".repeat(70_000)), 413); // a body over the size limit
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM practice_games").get()!.n, 0);
-  assert.equal((await onRequestPost({ request: post(game()), env: {} })).status, 503); // a deployment with no database
-  assert.equal((await onRequestDelete({ request: del("*"), env })).status, 400);
-  assert.equal((await onRequestDelete({ request: del("c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f"), env: {} })).status, 503);
+storedFunctionTests({
+  migrations: MIGRATIONS, handlers: { onRequestPost, onRequestDelete }, game: over => game({}, over),
+  sides: ["white", "black"], count: { moves: MOVES.length },
+  refused: () => ({
+    "a move that Tak's rules refuse": game({ undone: [{ at: 2, undone: ["2@5,-2"] }] }),
+    "a side that Tak has not": game({}, { side: "blue" as never }),
+    "a komi outside the size's limit": game({ komi: 3.5, start: emptyBoard(5) }),
+    "a komi that is not in half flats": game({ komi: 1.25 }),
+  }),
 });
 
 /** The browser's storage, in memory, for the sender's queue. */
@@ -143,7 +99,7 @@ function siteAt(env: { GAMES?: D1 }) {
   const requests: string[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit) => {
     requests.push(init.method!);
-    const request = new Request(new URL(url, URL_), init);
+    const request = new Request(new URL(url, STORED_URL), init);
     return init.method === "DELETE" ? onRequestDelete({ request, env }) : onRequestPost({ request, env });
   }) as typeof fetch;
   return requests;
@@ -179,7 +135,7 @@ test("a build with the variable and no database bound: each game waits in the br
   const waiting = JSON.parse(items.get(OUTBOX)!) as StoredPractice<TakSide>[];
   assert.deepEqual(waiting.map(g => g.id), ids.slice(-50)); // the oldest go
   // The database bound: the next visit sends them all, and the queue is empty
-  const { db, env } = database();
+  const { db, env } = storedDatabase(MIGRATIONS);
   siteAt(env);
   await flushPractice();
   assert.equal(items.has(OUTBOX), false);
