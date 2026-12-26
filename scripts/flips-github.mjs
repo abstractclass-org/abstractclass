@@ -2,15 +2,18 @@
 // a browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
 //   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."] [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
-// table imports or reads is read here, from the current folder, and not at REV.
+// table imports or reads is read here, from the current folder, and not at REV. Each run's spec file and each edit's
+// text must be there at REV before a run starts.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
 // BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.
-// The variables are for the builds, in place of CI's (VARIABLES below).
+// The variables are for the builds, beside check:all's own.
 // The table, the run and its log are public. So planning's scripts/private-check reads the table's texts first.
 // Its last line is flips.mjs's own result with the run's number: "flips: PASS (N of N as they must), GitHub run ID"
-// (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). A run that was cut, that
-// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub: the
-// same call with --run ID starts none, and waits for that one.
+// (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). After the number it names
+// the attempt of a run that was started again, and the branch whose flips.mjs ran when that is not dev. A run that was
+// cut, that gave no result or that GitHub did not give is a FAIL, and its reason says so. A call that is stopped leaves
+// its run going on GitHub: the same call with --run ID starts none, and waits for that one. A run of another table,
+// commit or variables is refused.
 // The runner is Linux. What stays in this machine's queue (node scripts/flips.mjs in scripts/machine run) is a case
 // whose fault shows on Windows or in Segoe UI alone.
 // Tests: node --test "scripts/*.test.mjs"
@@ -20,13 +23,12 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { allSteps } from "./check-all.mjs";
-import { readTable } from "./flips.mjs";
+import { filesOf, readTable } from "./flips.mjs";
 
-/** The builds' variables in CI (scripts/check-all.mjs), as flips.yml has them too. */
-export const VARIABLES = "VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on";
 const LIMIT = 65_535; // characters of a run's inputs, by GitHub's workflow syntax
 const API = "repos/{owner}/{repo}"; // gh fills these in from the current folder's origin
-const WAIT = 20_000, TRIES = 30; // ms between two looks at the run, and the failed gh calls in a row that end them
+const WAIT = 20_000; // ms between two looks at the run
+const TRIES = 30, LATE = 4; // the looks after which the call ends: gh failed, or GitHub had no answer or a part of it
 
 /** Why the builds cannot take these variables, or undefined. flips.mjs gives each build check:all's own environment, so
  *  another value for one of those would change nothing, and the table would pass for a build that nobody made. */
@@ -44,12 +46,18 @@ export function variablesFault(variables) {
 export const textsOf = value => typeof value === "string" ? [value]
   : value && typeof value === "object" ? Object.values(value).flatMap(textsOf) : [];
 
-/** The result line of a run and its exit code, by the run's conclusion and its job's log. */
-export function resultOf({ conclusion, log, count, commit }) {
-  const lines = stripVTControlCharacters(log).split(/\r?\n/).map(line => line.replace(/^\uFEFF?\S+Z /, ""));
-  const result = lines.findLast(line => /^flips: (PASS|FAIL|refused)\b/.test(line));
-  const fail = why => ({ line: `flips: FAIL (${why})`, code: 1 });
+/** The lines of a job's log, without GitHub's times and colours. */
+const linesOf = log => stripVTControlCharacters(log).split(/\r?\n/).map(line => line.replace(/^\uFEFF?\S+Z /, ""));
+const resultIn = lines => lines.findLast(line => /^flips: (PASS|FAIL|refused)\b/.test(line));
+const fail = why => ({ line: `flips: FAIL (${why})`, code: 1 });
+
+/** The result line of a run and its exit code, by the run's conclusion and its job's log. The log shows the run's
+ *  inputs in the environment of the step that runs the table (flips.yml), and they must be the call's. */
+export function resultOf({ conclusion, log, count, commit, inputs }) {
+  const lines = linesOf(log), result = resultIn(lines);
   if (!result) return fail(`no result line: the run ended as ${conclusion}`);
+  const other = Object.keys(inputs).filter(name => !lines.includes(`  ${name.toUpperCase()}: ${inputs[name]}`));
+  if (other.length) return { line: `flips: refused: the run does not have this call's ${other.join(" and ")}`, code: 2 };
   if (result.startsWith("flips: refused")) return { line: result, code: 2 };
   if (result.startsWith("flips: FAIL")) return { line: result, code: 1 };
   if (conclusion !== "success") return fail(`the run ended as ${conclusion} after "${result}"`);
@@ -64,7 +72,7 @@ const words = ({ stderr, stdout }) => (stderr || stdout || "no answer").trim().s
 async function readCall(args, { git, gh, check }) {
   const options = Object.fromEntries(["commit", "ref", "variables", "run"].map(name => [name, { type: "string" }]));
   const { values, positionals: [file, ...more] } = parseArgs({ args, allowPositionals: true, options });
-  const { ref = "dev", variables = VARIABLES, run } = values;
+  const { ref = "dev", variables = "", run } = values;
   if (!file || more.length) throw new Error("give one table file");
   if (!values.commit) throw new Error("give the commit under test: --commit REV");
   if (!/^\d+$/.test(run ?? "1")) throw new Error(`${run} is no run's number`);
@@ -76,6 +84,15 @@ async function readCall(args, { git, gh, check }) {
   const runs = await readTable(file, root), table = JSON.stringify(runs);
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
+  }
+  for (const run of runs) {
+    try {
+      filesOf(run, file => {
+        const { status, stdout } = git("show", `${commit}:${file}`);
+        if (status) throw new Error(`no file ${file}`);
+        return stdout;
+      });
+    } catch (error) { throw new Error(`the run ${run.name} cannot start at ${commit.slice(0, 8)}: ${error.message}`); }
   }
   const found = check(textsOf(runs).join("\n"));
   if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
@@ -90,7 +107,7 @@ async function readCall(args, { git, gh, check }) {
 /** Runs the call and gives its exit code. `tools` are the programs it starts, so that a test can stand in for them. */
 export async function main(args, tools) {
   const { gh, say, wait } = tools;
-  let call, id;
+  let call, id, run, told;
   try {
     call = await readCall(args, tools);
     id = call.run;
@@ -103,37 +120,46 @@ export async function main(args, tools) {
       try { id = JSON.parse(start.stdout).workflow_run_id; } catch { /* no id */ }
     }
   } catch (error) {
-    say(`flips: refused: ${error.message}`);
+    // On one line, as the last line is the result
+    say(`flips: refused: ${error.message.replace(/\s*\n\s*/g, " ")}`);
     return 2;
   }
-  const end = ({ line, code }) => { say(`${line}, GitHub run ${id ?? "unknown"}`); return code; };
-  const lost = why => end({ line: `flips: FAIL (${why})`, code: 1 });
-  if (!id) return lost("GitHub started a run and did not give its id");
+  const end = ({ line, code }) => {
+    const again = run?.run_attempt > 1 ? `, attempt ${run.run_attempt}` : "";
+    const branch = run?.head_branch ?? "dev";
+    const other = branch === "dev" ? "" : `, flips.mjs of ${branch} (${run.head_sha.slice(0, 8)})`;
+    say(`${line}, GitHub run ${id ?? "unknown"}${again}${other}`);
+    return code;
+  };
+  if (!id) return end(fail("GitHub started a run and did not give its id"));
+  const unread = what => end(fail(`GitHub did not give ${what}, and the same call with --run ${id} asks again`));
 
-  /** gh's answer, asked again while it fails, or undefined. */
-  async function ask(...path) {
-    for (let tries = 0; tries < TRIES; tries++) {
-      if (tries) await wait(WAIT);
-      const answer = gh(["api", ...path]);
-      if (!answer.status && answer.stdout) return answer.stdout;
+  /** gh's answer for a path, or undefined. It asks again while gh fails, and some times while GitHub has nothing there
+   *  or not yet the whole of it. */
+  async function ask(path, isWhole = Boolean) {
+    for (let failed = 0, late = 0; ; await wait(WAIT)) {
+      const { status, stdout, stderr } = gh(["api", "--allow-escape-sequences", path]);
+      if (!status && isWhole(stdout)) return stdout;
+      if (status && !/HTTP 404/.test(stderr)) {
+        if (++failed === TRIES) return;
+      } else if (++late === LATE) return status ? undefined : stdout;
     }
   }
-  let run, told;
   while (run?.status !== "completed") {
     if (run) await wait(WAIT);
     const answer = await ask(`${API}/actions/runs/${id}`);
-    if (!answer) return lost("gh could not read the run");
+    if (!answer) return unread("the run");
     run = JSON.parse(answer);
     if (run.status !== told) say(`flips-github: ${told = run.status}: ${run.html_url}`);
   }
-  const jobs = JSON.parse(await ask(`${API}/actions/runs/${id}/jobs`) ?? "{}").jobs ?? [];
-  const job = jobs.find(({ name }) => name === "flips");
-  if (!job) return lost(`no job "flips": the run ended as ${run.conclusion}`);
-  // A cut job can have no log
-  const log = await ask("--allow-escape-sequences", `${API}/actions/jobs/${job.id}/logs`) ?? "";
-  for (const [, line] of stripVTControlCharacters(log).matchAll(/^\S+Z (flips: [\w.-]+: (?:NOT )?as it must.*)$/gm)) {
-    say(line);
-  }
+  // The jobs of the attempt that ended: a run that is started again gets new ones
+  const jobs = await ask(`${API}/actions/runs/${id}/attempts/${run.run_attempt}/jobs`);
+  if (!jobs) return unread("the run's jobs");
+  const job = JSON.parse(jobs).jobs.find(({ name }) => name === "flips");
+  if (!job) return end(fail(`no job "flips": the run ended as ${run.conclusion}`));
+  const log = await ask(`${API}/actions/jobs/${job.id}/logs`, text => resultIn(linesOf(text)));
+  if (!log) return unread(`the log of a run that ended as ${run.conclusion}`);
+  for (const line of linesOf(log)) if (/^flips: [\w.-]+: (NOT )?as it must/.test(line)) say(line);
   const minutes = (from, to) => ((Date.parse(to) - Date.parse(from)) / 60_000).toFixed(1);
   say(`flips-github: ${minutes(run.created_at, job.started_at)} min of waiting, `
     + `${minutes(job.started_at, job.completed_at)} min of work`);

@@ -113,20 +113,25 @@ learn one, and remove a note when it stops being true. The work itself is in bea
                  "to": "return parseRecord(text) && \"no-such-game\";" }] }]
   ```
 
-  Commit the case first, and push its branch. Then run the table on GitHub's runner, out of this machine's queue:
+  Commit the case first, and push its branch. Then run the table on GitHub, out of this machine's queue. TABLE is the
+  table's file, and REV is the commit that holds the case:
 
   ```sh
   node scripts/flips-github.mjs TABLE --commit REV
   ```
 
-  It checks the table for private words, as the run and its log are public. It then starts the workflow **Flips**
-  (`.github/workflows/flips.yml`), waits for the run, and prints the runner's result with the run's number as its last
-  line. Run it as a background shell: a table takes longer than a call of the Bash tool may. When the call is stopped,
-  the run goes on, and the same call with `--run ID` waits for it. A red run keeps its logs for a week
-  (`gh run download ID -n flips`).
+  The script first refuses a table that cannot start: a spec file or an edit's text that is not in the commit, or a
+  private word, as the table and its log are public on GitHub. It then starts the workflow **Flips**
+  (`.github/workflows/flips.yml`), waits for its end, and prints the result as its last line, with the number of the
+  GitHub run. Start the script as a background shell: a table takes longer than a call of the Bash tool may. When the
+  script is stopped, the GitHub run goes on, and the same call with `--run ID` waits for it. A red GitHub run keeps its
+  logs for a week (`gh run download ID -n flips`).
 
-  A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE --port
-  N` in one job of `scripts/machine run` (2 threads). There `--only NAME` does one run again. The headers of the two
+  FAIL with the names of runs is the table's own result. FAIL with another reason, such as a GitHub run that was cut or
+  a log that GitHub did not give, says nothing about the case: make the call again.
+
+  A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
+  job of `scripts/machine run` (2 threads). There `--only NAME` does one run of the table again. The headers of the two
   scripts give the other keys and options.
 
   PASS says where each case failed. It does not say why, so read these in the table and in the last line:

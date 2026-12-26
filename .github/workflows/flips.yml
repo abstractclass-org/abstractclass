@@ -20,8 +20,7 @@ on:
         required: true
         type: string
       variables:
-        description: The builds' variables, NAME=value, with a space between two
-        default: VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on
+        description: Variables for the builds beside check:all's own, VITE_NAME=value, with a space between two
         type: string
 
 permissions:
@@ -61,6 +60,7 @@ jobs:
       # CI is empty: with CI set, playwright.config.ts stops a run in which a site has no address, and flips.mjs gives
       # none to a site that the table does not name. A case that skips itself is still no pass: flips.mjs takes only a
       # case that passed or failed.
+      # The log shows this step's environment, and flips-github.mjs reads there which table the run had.
       - name: The table
         env:
           CI: ""

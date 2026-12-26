@@ -916,11 +916,16 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
   Tests would then show an eighth job, and the coordinators' merge script refuses a run with a skipped job.
 - **The table goes as an input's text.** GitHub takes 65,535 characters for all inputs, and the six tables have 1,491 to
   3,520 bytes. The start script turns an `.mjs` table into JSON first. The run and its log are public, so it checks the
-  table's texts for private words before it sends them.
+  table's texts for private words before it sends them. It also looks for each run's spec file and each edit's text in
+  the commit, with `flips.mjs`'s own function: a table with a wrong path took a run on GitHub to say so.
 - **The run's number** comes with GitHub's answer to the start, only when the call sends `return_run_details`. Without
   it the answer was empty, and the first run had to be found by hand.
-- **A result counts** only when the run ended as a success and its log names the table's number of runs and the commit.
-  A run that was cut, or whose log has no result line, is a FAIL.
+- **A result counts** only when the run ended as a success and its log shows this table, commit and variables. GitHub
+  prints them in the log, as the environment of the step that runs the table. The number of runs and the commit alone
+  were not enough: with `--run`, a table of nine runs got the PASS of another table of nine runs at the same commit. A
+  run that was cut, or whose log has no result line, is a FAIL.
+- **The variables** are only those that a build needs beside `check:all`'s own, such as `VITE_PARTNER_TEST=1`.
+  `flips.mjs` gives each build the environment of its step in `check:all`, which wins over the shell's.
 - **The start from a branch:** GitHub's documents say that a run by hand needs the workflow's file on the default
   branch. One push of a branch whose file had a `push` trigger registered the workflow, and a run by hand then worked
   from that branch, with the trigger taken out again. GitHub does not promise this. A release puts the file on `main`,

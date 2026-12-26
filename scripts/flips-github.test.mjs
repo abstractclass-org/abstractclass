@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main, resultOf, textsOf, VARIABLES, variablesFault } from "./flips-github.mjs";
+import { main, resultOf, textsOf, variablesFault } from "./flips-github.mjs";
 
 const root = join(import.meta.dirname, "..");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -15,26 +15,41 @@ const TABLE = [
 ];
 const stamped = (...lines) => lines.map(line => `2026-12-26T05:00:00.1234567Z ${line}`).join("\n");
 const START = "flips: 2 runs at 01234567, logs in /tmp/x", PASS = "flips: PASS (2 of 2 as they must)";
+/** The environment of the step that runs the table, as the log shows it. */
+const given = ({ table = TABLE, commit = COMMIT, variables = "" } = {}) =>
+  [`  COMMIT: ${commit}`, "  CI: ", `  TABLE: ${JSON.stringify(table)}`, `  VARIABLES: ${variables}`];
+const ok = value => ({ status: 0, stdout: typeof value === "string" ? value : JSON.stringify(value), stderr: "" });
+const failed = (stderr = "gh: HTTP 502") => ({ status: 1, stdout: "", stderr });
+const none = failed("gh: Not Found (HTTP 404)");
+const FILES = { "apps/hedgeschool/tests/a.spec.ts": "test", "apps/mistak/a.ts": "x\nhome" };
+
+const at = time => `2026-12-26T${time}Z`;
+const times = { created_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
+const ended = (conclusion, more) => ok({
+  status: "completed", conclusion, run_attempt: 1, head_branch: "dev", head_sha: COMMIT, html_url: "https://run/77",
+  ...times, ...more,
+});
 
 /** Calls main with stand-ins. `answers` replaces gh's answers, each by the end of its path. */
 async function call(t, { args = [], answers = {}, table = TABLE, check = () => ({ status: 0 }), commit = COMMIT } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "flips-github-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "table.json"), said = [], asked = [];
-  writeFileSync(file, JSON.stringify(table));
-  const ok = value => ({ status: 0, stdout: typeof value === "string" ? value : JSON.stringify(value), stderr: "" });
-  const at = time => `2026-12-26T${time}Z`;
-  const times = { created_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
+  writeFileSync(file, typeof table === "string" ? table : JSON.stringify(table));
   const all = {
     [`commits/${COMMIT}`]: ok(COMMIT),
     "flips.yml/dispatches": ok({ workflow_run_id: 77 }),
-    "runs/77": ok({ status: "completed", conclusion: "success", html_url: "https://run/77", ...times }),
-    "runs/77/jobs": ok({ jobs: [{ id: 5, name: "flips", ...times }] }),
-    "jobs/5/logs": ok(stamped(START, "flips: red: as it must, 9 s: failed at a", PASS)),
+    "runs/77": ended("success"),
+    "attempts/1/jobs": ok({ jobs: [{ id: 5, name: "flips", ...times }] }),
+    "jobs/5/logs": ok(stamped(...given(), START, "flips: red: as it must, 9 s: failed at a", PASS)),
     ...answers,
   };
   const code = await main([file, "--commit", "HEAD", ...args], {
-    git: (...words) => ok(words.includes("--show-toplevel") ? root : commit),
+    git: (command, ...words) => {
+      if (command !== "show") return ok(words.includes("--show-toplevel") ? root : commit);
+      const text = FILES[words[0].slice(COMMIT.length + 1)];
+      return text === undefined ? failed("fatal: path does not exist") : ok(text);
+    },
     gh: (words, input) => {
       asked.push({ words, input });
       const path = words.find(word => word.startsWith("repos/"));
@@ -45,7 +60,6 @@ async function call(t, { args = [], answers = {}, table = TABLE, check = () => (
   });
   return { code, said, last: said.at(-1), asked, started: asked.filter(({ words }) => words.includes("POST")) };
 }
-const failed = (stderr = "gh: HTTP 502") => ({ status: 1, stdout: "", stderr });
 
 test("a green run gives flips.mjs's own PASS with the run's number", async t => {
   const { code, last, said, started } = await call(t);
@@ -55,7 +69,7 @@ test("a green run gives flips.mjs's own PASS with the run's number", async t => 
   assert.ok(said.includes("flips-github: 1.0 min of waiting, 6.5 min of work"));
   assert.equal(started.length, 1);
   assert.deepEqual(JSON.parse(started[0].input), {
-    ref: "dev", inputs: { table: JSON.stringify(TABLE), commit: COMMIT, variables: VARIABLES }, return_run_details: true,
+    ref: "dev", inputs: { table: JSON.stringify(TABLE), commit: COMMIT, variables: "" }, return_run_details: true,
   });
 });
 
@@ -73,26 +87,62 @@ test("--run starts no run, and gives the result of that one", async t => {
 
 test("the call waits for the run's end, over gh calls that fail", async t => {
   const { code, said } = await call(t, { answers: { "runs/77": [
-    { status: 0, stdout: '{"status":"queued"}' }, failed(), { status: 0, stdout: '{"status":"in_progress"}' },
-    { status: 0, stdout: '{"status":"completed","conclusion":"success"}' },
+    none, ok({ status: "queued" }), failed(), ok({ status: "in_progress" }), ended("success"),
   ] } });
   assert.equal(code, 0);
   assert.deepEqual(said.slice(0, 3).map(line => line.split(": ")[1]), ["queued", "in_progress", "completed"]);
 });
 
 test("a run that was not read to its end is a FAIL", async t => {
-  const completed = conclusion => ({ status: 0, stdout: JSON.stringify({ status: "completed", conclusion }) });
-  for (const [answers, why] of [
-    [{ "runs/77": failed() }, "gh could not read the run"],
-    [{ "runs/77/jobs": failed() }, 'no job "flips": the run ended as success'],
-    [{ "jobs/5/logs": failed() }, "no result line: the run ended as success"],
-    [{ "runs/77": completed("cancelled"), "jobs/5/logs": failed() }, "no result line: the run ended as cancelled"],
+  const again = "and the same call with --run 77 asks again", noJob = ok({ jobs: [] }), cut = ended("cancelled");
+  const part = ok(stamped(...given(), START));
+  for (const [answers, why, looks] of [
+    [{ "runs/77": failed() }, `GitHub did not give the run, ${again}`, 30],
+    [{ "runs/77": none }, `GitHub did not give the run, ${again}`, 4],
+    [{ "attempts/1/jobs": failed() }, `GitHub did not give the run's jobs, ${again}`, 30],
+    [{ "attempts/1/jobs": noJob }, 'no job "flips": the run ended as success', 1],
+    [{ "jobs/5/logs": failed() }, `GitHub did not give the log of a run that ended as success, ${again}`, 30],
+    [{ "runs/77": cut, "jobs/5/logs": none },
+      `GitHub did not give the log of a run that ended as cancelled, ${again}`, 4],
+    [{ "runs/77": cut, "jobs/5/logs": part }, "no result line: the run ended as cancelled", 4],
   ]) {
-    const { code, last } = await call(t, { answers });
+    const { code, last, asked } = await call(t, { answers });
     assert.deepEqual([code, last], [1, `flips: FAIL (${why}), GitHub run 77`]);
+    const path = asked.at(-1).words.at(-1);
+    assert.equal(asked.filter(({ words }) => words.at(-1) === path).length, looks, why);
   }
-  const { code, last } = await call(t, { answers: { "flips.yml/dispatches": { status: 0, stdout: "" } } });
+  const { code, last } = await call(t, { answers: { "flips.yml/dispatches": ok("") } });
   assert.deepEqual([code, last], [1, "flips: FAIL (GitHub started a run and did not give its id), GitHub run unknown"]);
+});
+
+test("a log that GitHub gives late or in part is read again", async t => {
+  const whole = stamped(...given(), START, PASS);
+  const part = stamped(...given(), START);
+  const { code, last } = await call(t, { answers: { "jobs/5/logs": [none, ok(part), ok(whole)] } });
+  assert.deepEqual([code, last], [0, `${PASS}, GitHub run 77`]);
+});
+
+test("the last line names a later attempt, and a branch whose flips.mjs is not dev's", async t => {
+  const run = ended("success", { run_attempt: 2, head_branch: "b" });
+  const { asked, last } = await call(t, { answers: {
+    "runs/77": run, "attempts/2/jobs": ok({ jobs: [{ id: 6, name: "flips", ...times }] }),
+    "jobs/6/logs": ok(stamped(...given(), START, "flips: FAIL (red)")),
+  } });
+  assert.equal(last, "flips: FAIL (red), GitHub run 77, attempt 2, flips.mjs of b (01234567)");
+  assert.ok(!asked.some(({ words }) => words.at(-1).endsWith("jobs/5/logs")));
+});
+
+test("--run with a run of another table, commit or variables is refused", async t => {
+  const of = async inputs => {
+    const answers = { "jobs/5/logs": ok(stamped(...given(inputs), START, PASS)) };
+    const { code, last } = await call(t, { args: ["--run", "77"], answers });
+    return [code, last];
+  };
+  const refused = what => [2, `flips: refused: the run does not have this call's ${what}, GitHub run 77`];
+  assert.deepEqual(await of({}), [0, `${PASS}, GitHub run 77`]);
+  assert.deepEqual(await of({ table: [{ ...TABLE[0], must: "toBe(2)" }, TABLE[1]] }), refused("table"));
+  assert.deepEqual(await of({ variables: "VITE_PARTNER_TEST=1" }), refused("variables"));
+  assert.deepEqual(await of({ commit: COMMIT.replace(/.$/, "8"), table: [] }), refused("table and commit"));
 });
 
 test("what cannot start is refused with its reason, and starts no run", async t => {
@@ -107,10 +157,15 @@ test("what cannot start is refused with its reason, and starts no run", async t 
   await refused({ answers: { [`commits/${COMMIT}`]: failed() } }, /did not say whether it has .*HTTP 502/);
   await refused({ commit: "" }, /HEAD is no commit/);
   await refused({ table: [] }, /not an array of runs/);
+  await refused({ table: '[\n  {"name"\n x' }, /^flips: refused: .*JSON/);
+  const change = more => ({ table: [{ ...TABLE[0], ...more }] }), [edit] = TABLE[0].edits;
+  await refused(change({ spec: "tests/a.spec.ts" }), /red cannot start at 01234567: no file .*\/tests\/tests\/a\.spec\.ts$/);
+  await refused(change({ edits: [{ ...edit, file: "apps/mistak/b.ts" }] }), /: no file apps\/mistak\/b\.ts$/);
+  await refused(change({ edits: [{ ...edit, text: "z" }] }), /a\.ts holds the text 0 times, not once: "z"$/);
   await refused({ table: [{ ...TABLE[0], case: "x".repeat(65_535) }] }, /GitHub takes 65535/);
   await refused({ args: ["--variables", "VITE_EDITION=late"] }, /VITE_EDITION=early/);
-  await refused({ check: () => ({ status: 1, stdout: "1: <private>", stderr: "" }) }, /private-check .*\n1: <private>/);
-  const { code, last } = await call(t, { answers: { "flips.yml/dispatches": failed("gh: Not Found (HTTP 404)") } });
+  await refused({ check: () => ({ status: 1, stdout: "1: <private>\n", stderr: "" }) }, /private-check .*: 1: <private>$/);
+  const { code, last } = await call(t, { answers: { "flips.yml/dispatches": none } });
   assert.deepEqual([code, last], [2, "flips: refused: GitHub did not start the run on dev: gh: Not Found (HTTP 404)"]);
 });
 
@@ -122,7 +177,9 @@ test("private-check reads each text as it is, so a word after a line's end stand
 });
 
 test("a result counts only from a run that ended with it, for this table and commit", () => {
-  const of = (conclusion, ...lines) => resultOf({ conclusion, log: stamped(...lines), count: 2, commit: COMMIT });
+  const inputs = { table: JSON.stringify(TABLE), commit: COMMIT, variables: "" };
+  const of = (conclusion, ...lines) =>
+    resultOf({ conclusion, log: stamped(...given(), ...lines), count: 2, commit: COMMIT, inputs });
   assert.deepEqual(of("success", START, PASS), { line: PASS, code: 0 });
   const note = "flips: PASS (2 of 2 as they must; no control: red)";
   assert.deepEqual(of("success", START, note), { line: note, code: 0 });
@@ -136,15 +193,17 @@ test("a result counts only from a run that ended with it, for this table and com
 });
 
 test("a variable is VITE_NAME=value, and does not differ from check:all's own", () => {
-  assert.equal(variablesFault(VARIABLES), undefined);
+  assert.equal(variablesFault("VITE_EDITION=early  VITE_PARTNER_TEST=1"), undefined);
   assert.equal(variablesFault(""), undefined);
   for (const bad of ["NODE_OPTIONS=x", "VITE_A", "VITE_A=$(id)", "VITE_A=1;id"]) assert.match(variablesFault(bad), /is not/);
   assert.match(variablesFault("VITE_STORE_PRACTICE_GAMES=off"), /=on, and that value wins/);
 });
 
-test("flips.yml has the same variables, and no expression inside a shell step", () => {
+test("flips.yml gives each input to a step's environment by its name, and no expression to a shell", () => {
   const workflow = readFileSync(join(root, ".github/workflows/flips.yml"), "utf8").replaceAll("\r\n", "\n");
-  assert.ok(workflow.includes(`default: ${VARIABLES}\n`));
+  for (const name of ["table", "commit", "variables"]) {
+    assert.ok(workflow.includes(` ${name.toUpperCase()}: \${{ inputs.${name} }}\n`), name);
+  }
   const steps = workflow.split(/^ {6}(?=- )/m).slice(1).filter(step => step.includes("run: |"));
   assert.ok(steps.length > 2);
   for (const step of steps) assert.doesNotMatch(step.slice(step.indexOf("run: |")).replace(/^ *#.*$/gm, ""), /\$\{\{/);

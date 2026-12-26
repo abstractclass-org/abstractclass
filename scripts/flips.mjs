@@ -79,6 +79,13 @@ export function edited(edits, read) {
   return files;
 }
 
+/** The files that a run changes, as `edited` gives them. It throws why the run cannot start: `read` throws when a file
+ *  is not there. */
+export function filesOf({ spec, edits = [] }, read) {
+  read(TESTS + spec);
+  return edited(edits, read);
+}
+
 /** Whether a run's case did what it must, by Playwright's JSON report, and the words for it. `linesOf` gives a source
  *  file's lines. A failure outside the case (in a beforeEach or a helper) or at one of several lines with the text
  *  proves nothing, so `must` has to name such a line by its file and number. */
@@ -269,8 +276,10 @@ async function flip(runs, { root, tree, commit, out, port }) {
   await step("git worktree add", 5, "git", add, { log: log("worktree") });
   for (const run of runs) {
     try {
-      if (!existsSync(join(tree, TESTS, run.spec))) throw new Error(`no spec file ${TESTS}${run.spec}`);
-      files.set(run, edited(run.edits, file => readFileSync(join(tree, file), "utf8")));
+      files.set(run, filesOf(run, file => {
+        if (!existsSync(join(tree, file))) throw new Error(`no file ${file}`);
+        return readFileSync(join(tree, file), "utf8");
+      }));
     } catch (error) { tell(run, [false, error.message]); }
   }
   const build = run => JSON.stringify([run.sites, run.edits.filter(({ file }) => !file.startsWith(TESTS))]);
