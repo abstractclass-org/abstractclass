@@ -163,6 +163,13 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   - **A `must` with a file and a line number** (`"mistak-practice.spec.ts:325:"`) can name a line outside the case, such
     as a helper's. Read that line. For a `must` with no line number, the runner takes only a line of the case itself,
     and only when no other line of the case holds the text.
+
+  One run shows that a case can fail, not that it always does. A case that acts right after a page opens, or that reads
+  two things one after the other, can race with the page. Give its control and its fault repeats: `"times": 20` in a run
+  runs the case 20 times on the run's build. The run is as it must only when each repeat is. Its line then says
+  `20 of 20: ` and where the case failed or that it passed, or for example `19 of 20 did; repeat 7: passed`. A repeat
+  took 2 to 3 seconds in one table (abscls-0yol). `minutes` is the limit of one repeat. A repeat that passes it ends
+  the repeats of its run, and the line says how many were not run.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,
   in Linux's font too" in `docs/decisions/product.md`). To measure a page in DejaVu Sans on this machine:

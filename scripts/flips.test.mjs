@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { edited, endAll, removeTree, tableFault, verdict } from "./flips.mjs";
+import { edited, endAll, removeTree, tableFault, tally, verdict } from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
 const RUN = {
@@ -33,7 +33,7 @@ function write(root, files) {
 test("a table's faults are each refused with their reason", () => {
   const fault = change => tableFault([{ ...RUN, ...change }], ["mistak", "hub2"]);
   assert.equal(fault({}), undefined);
-  assert.equal(fault({ edits: undefined, must: "passes", minutes: 1 }), undefined);
+  assert.equal(fault({ edits: undefined, must: "passes", minutes: 1, times: 2 }), undefined);
   assert.match(tableFault({}, []), /not an array/);
   assert.match(tableFault([RUN, { ...RUN, name: "ONE" }], ["mistak"]), /run 2 \(ONE\): another run has its name/);
   assert.match(fault({ name: "a b" }), /its name/);
@@ -43,6 +43,9 @@ test("a table's faults are each refused with their reason", () => {
   assert.match(fault({ sites: ["mistak", "hub2"] }), /"sites" names \["mistak","hub2"\]/);
   assert.match(fault({ edit: [] }), /"edit" is not a key/);
   assert.match(fault({ minutes: -1 }), /"minutes"/);
+  for (const times of [0, 1, -2, 2.5, "5", null, Infinity]) {
+    assert.match(fault({ times }), /run 1 \(one\): "times" is not a whole number of 2 or more/, String(times));
+  }
   assert.match(fault({ edits: [{ file: "a.ts", text: "", to: "" }] }), /an edit is not/);
   assert.match(fault({ edits: [{ file: "a.ts", text: "x", to: "", afer: "z" }] }), /an edit is not/);
   for (const file of ["../a.ts", "apps/../../a.ts", "/a.ts", "C:/a.ts", "apps\\a.ts"]) {
@@ -110,6 +113,14 @@ test("the verdict comes from the report's case, its status and the source of its
   }
 });
 
+test("a run with repeats is as it must only when each one is, and its line names the others", () => {
+  const good = [true, "failed at a"], passed = [false, "passed"], late = [false, "timeout"];
+  assert.deepEqual(tally([good, good, good], 3), [true, "3 of 3: failed at a"]);
+  assert.deepEqual(tally([good, passed, good], 3), [false, "2 of 3 did; repeat 2: passed"]);
+  assert.deepEqual(tally([passed, good, passed, late], 6),
+    [false, "1 of 6 did; repeats 1, 3: passed; repeat 4: timeout; 2 not run"]);
+});
+
 const isAlive = pid => { try { return process.kill(pid, 0); } catch { return false; } };
 
 async function until(what, check) {
@@ -163,13 +174,18 @@ test("a worktree goes with its links, and what they point to stays", async t => 
 
 // The stand-ins. The build copies a.txt, fails at "bad" and hangs at "stuck". The preview serves nothing but its port.
 // The case hangs when "hang" was built, passes when "good" was, and fails at line 2 of the spec for any other text.
+// When "third" was built, its third start alone passes, and when "third-hang" was, its third start hangs.
 const VITE = `import { createServer } from "node:http";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 createServer((_, answer) => answer.end())
   .listen(port, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + port + "/"));`;
-const PLAYWRIGHT = `import { readFileSync, writeFileSync } from "node:fs";
+const PLAYWRIGHT = `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-const built = readFileSync("../mistak/built.txt", "utf8");
+let built = readFileSync("../mistak/built.txt", "utf8");
+if (built.startsWith("third")) {
+  appendFileSync("../mistak/starts.txt", ".");
+  if (readFileSync("../mistak/starts.txt", "utf8") === "...") built = built === "third" ? "good" : "hang";
+}
 if (!process.env.MISTAK_BASE_URL) throw new Error("no address");
 if (built === "hang") setInterval(() => {}, 1000);
 else {
@@ -191,7 +207,7 @@ function madeUpRepository(t) {
   write(root, {
     "package.json": { name: "made-up", private: true, type: "module", workspaces: ["packages/*"] },
     "package-lock.json": { name: "made-up", lockfileVersion: 3, requires: true, packages: locked },
-    ".gitignore": "node_modules\nbuilt.txt\n",
+    ".gitignore": "node_modules\nbuilt.txt\nstarts.txt\n",
     "packages/vite/package.json": { ...linked["packages/vite"], type: "module" },
     "packages/vite/bin/vite.js": VITE,
     "packages/playwright/package.json": { ...linked["packages/playwright"], type: "module" },
@@ -206,30 +222,31 @@ export const allSteps = [
 const text = readFileSync("a.txt", "utf8");
 if (text === "bad") process.exit(1);
 if (text === "stuck") { writeFileSync(process.env.STUCK_PID, String(process.pid)); setInterval(() => {}, 1000); }
-else writeFileSync("built.txt", text);`,
+else { writeFileSync("built.txt", text); writeFileSync("starts.txt", ""); }`,
     "apps/hedgeschool/tests/a.spec.ts": "test('a game', () => {\n  expect(sent).toBe(1);\n});\n",
   });
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "a");
-  return { dir, root };
+  const env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir };
+  /** Runs a table in the repository. */
+  const flips = (table, ...more) => {
+    write(dir, { "table.json": table });
+    const args = [RUNNER, join(dir, "table.json"), "--out", join(dir, "out"), ...more];
+    const { status, stdout } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env });
+    return { status, stdout, last: stdout.trim().split("\n").at(-1) };
+  };
+  return { dir, root, flips };
 }
 
 const edit = { file: "apps/mistak/a.txt", text: "good" };
 const run = (name, to, must, more) => ({ ...RUN, name, edits: to ? [{ ...edit, to }] : [], must, ...more });
 
 test("the runner builds, serves and judges each run, and removes its worktree and an earlier call's", async t => {
-  const { dir, root } = madeUpRepository(t), out = join(dir, "out");
+  const { dir, root, flips } = madeUpRepository(t);
   // An earlier call's worktree in the temporary folder, and one that another folder holds, which is not the runner's
   const old = join(dir, "flips-tree-999999999"), other = join(dir, "other/flips-tree-999999999");
   for (const tree of [old, other]) git(root, "worktree", "add", "-q", "--detach", tree);
-  const env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir };
-  const flips = (table, ...more) => {
-    write(dir, { "table.json": table });
-    const { status, stdout } = spawnSync(process.execPath, [RUNNER, join(dir, "table.json"), "--out", out, ...more],
-      { cwd: root, encoding: "utf8", env });
-    return { status, stdout, last: stdout.trim().split("\n").at(-1) };
-  };
   const good = [run("fault", "broken", "toBe(1)"), run("control", "", "passes")];
   const pass = flips(good);
   assert.equal(pass.last, "flips: PASS (2 of 2 as they must)", pass.stdout);
@@ -257,6 +274,23 @@ test("the runner builds, serves and judges each run, and removes its worktree an
     assert.match(refused.last, why);
     assert.equal(refused.status, 2);
   }
+});
+
+test("a run's repeats share its build and its limit is of one, and the last line counts runs", t => {
+  const { flips } = madeUpRepository(t);
+  const often = flips([run("fault", "broken", "toBe(1)", { times: 3 }), run("control", "", "passes", { times: 2 })]);
+  assert.equal(often.last, "flips: PASS (2 of 2 as they must)", often.stdout);
+  assert.match(often.stdout, /^flips: fault: as it must, \d+ s: 3 of 3: failed at a\.spec\.ts:2: expect\(sent\)/m);
+  assert.match(often.stdout, /^flips: control: as it must, \d+ s: 2 of 2: passed$/m);
+  const now = flips([run("race", "third", "toBe(1)", { times: 4 }),
+    run("hangs", "third-hang", "toBe(1)", { times: 5, minutes: 0.1 })]);
+  assert.equal(now.last, "flips: FAIL (race, hangs)", now.stdout);
+  assert.match(now.stdout, /^flips: race: NOT as it must, \d+ s: 3 of 4 did; repeat 3: passed$/m);
+  assert.match(now.stdout,
+    /^flips: hangs: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout: .* passed 0\.1 minutes .*; 2 not run$/m);
+  const wrong = flips([{ ...run("fault", "", "passes"), times: 1 }]);
+  assert.equal(wrong.last, 'flips: refused: run 1 (fault): "times" is not a whole number of 2 or more');
+  assert.equal(wrong.status, 2);
 });
 
 test("a killed runner leaves no build, which its shell started, and no worktree", async t => {

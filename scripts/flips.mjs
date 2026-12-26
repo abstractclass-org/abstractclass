@@ -10,7 +10,10 @@
 //   case     a text of one case's title there
 //   must     a text of the line where the case must fail, which one line of the case holds, or "passes".
 //            "FILE:LINE:" names a line of a helper, or one of two equal lines
-//   minutes  the case's time limit (5 when left out)
+//   minutes  the case's time limit (5 when left out), of each repeat with `times`
+//   times    how often the case runs on the run's build, 2 or more (once when left out). The run is as it must only
+//            when each repeat is. Its line says how many were, and what each other repeat did. A repeat with no result
+//            (it passed its minutes, or it left no report) ends the run's repeats
 // scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
@@ -49,13 +52,16 @@ export function tableFault(table, sites) {
     const fault = why => `run ${i + 1} (${run?.name}): ${why}`;
     if (!isText(run?.name) || !/^[\w.-]+$/.test(run.name)) return fault("its name is not one word");
     if (names.size === names.add(run.name.toLowerCase()).size) return fault("another run has its name");
-    const other = otherKey(run, "name sites edits spec case must minutes");
+    const other = otherKey(run, "name sites edits spec case must minutes times");
     if (other) return fault(`"${other}" is not a key of a run`);
     const lacks = ["spec", "case", "must"].find(key => !isText(run[key]));
     if (lacks) return fault(`no text in "${lacks}"`);
     const named = [run.sites].flat(), isSite = site => sites.includes(site) && site in ADDRESS;
     if (!named.length || !named.every(isSite)) return fault(`"sites" names ${JSON.stringify(run.sites)}`);
     if (run.minutes !== undefined && !(run.minutes > 0)) return fault('"minutes" is not a number over 0');
+    if (run.times !== undefined && !(Number.isSafeInteger(run.times) && run.times > 1)) {
+      return fault('"times" is not a whole number of 2 or more');
+    }
     if (!Array.isArray(run.edits ?? [])) return fault('"edits" is not an array');
     for (const edit of run.edits ?? []) {
       if (!isText(edit?.file) || !isText(edit.text) || typeof edit.to !== "string" || !isText(edit.after ?? "-")
@@ -115,6 +121,18 @@ export function verdict(report, must, linesOf) {
   const times = lines.slice(spec.line - 1, end).filter(line => line.includes(must)).length;
   if (times > 1) return [false, `${words} (${times} lines of the case hold ${JSON.stringify(must)})`];
   return [must !== "passes" && text.includes(must), words];
+}
+
+/** The verdict on a run with `times`, from the verdicts on its repeats. There are fewer of them when one ended the
+ *  repeats. */
+export function tally(verdicts, times) {
+  const good = verdicts.filter(([ok]) => ok).length;
+  if (good === times) return [true, `${good} of ${times}: ${verdicts[0][1]}`];
+  const repeats = verdicts.map(([ok, words], i) => ({ ok, words, number: i + 1 })).filter(({ ok }) => !ok);
+  const others = [...Map.groupBy(repeats, ({ words }) => words)].map(([words, same]) =>
+    `; repeat${same.length > 1 ? "s" : ""} ${same.map(({ number }) => number).join(", ")}: ${words}`);
+  const left = times - verdicts.length;
+  return [false, `${good} of ${times} did${others.join("")}${left ? `; ${left} not run` : ""}`];
 }
 
 const git = (root, ...args) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8", windowsHide: true });
@@ -257,19 +275,34 @@ async function flip(runs, { root, tree, commit, out, port }) {
     return { ...env, [ADDRESS[site]]: `http://127.0.0.1:${at}` };
   }
 
-  async function runCase(run, env) {
-    const cwd = join(tree, "apps/hedgeschool"), file = log(`${run.name}-case`);
-    const report = join(out, `${run.name}-report.json`);
-    put(run);
+  /** Runs a run's case once. `name` is for its files in the logs' folder. It throws when there is no result. */
+  async function runCase(run, env, name) {
+    const cwd = join(tree, "apps/hedgeschool"), file = log(`${name}-case`);
+    const report = join(out, `${name}-report.json`);
     await rm(report, { force: true });
     const playwright = [join(tree, "node_modules/@playwright/test/cli.js"), "test", `tests/${run.spec}`,
       `--grep=${RegExp.escape(run.case)}`, "--project=chromium", "--workers=1", "--retries=0", "--reporter=list,json",
-      `--output=${join(out, `${run.name}-results`)}`];
+      `--output=${join(out, `${name}-results`)}`];
     await step("the case", run.minutes ?? 5, process.execPath, playwright,
       { cwd, env: { ...process.env, ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: report }, log: file, mayFail: true });
-    if (!existsSync(report)) return [false, `no report (${file})`];
+    if (!existsSync(report)) throw new Error(`no report (${file})`);
     return verdict(JSON.parse(readFileSync(report, "utf8")), run.must,
       source => readFileSync(resolve(cwd, source), "utf8").split("\n"));
+  }
+
+  /** Runs a run's case as often as its `times` says, and gives the verdict. Each repeat is a start of its own and not
+   *  Playwright's --repeat-each: there a repeat that hangs takes the one report with it, and the repeats share a
+   *  browser. No run's name holds an "@", so the files of a repeat are no other run's. */
+  async function judge(run, env) {
+    put(run);
+    if (!run.times) return runCase(run, env, run.name);
+    const verdicts = [];
+    try {
+      while (verdicts.length < run.times) {
+        verdicts.push(await runCase(run, env, `${run.name}@${verdicts.length + 1}`));
+      }
+    } catch (error) { verdicts.push([false, error.message]); }
+    return tally(verdicts, run.times);
   }
 
   const add = ["-C", root, "worktree", "add", "--detach", tree, commit];
@@ -296,7 +329,7 @@ async function flip(runs, { root, tree, commit, out, port }) {
         Object.assign(env, await serve(site, port && port + i, group[0].name, previews));
       }
     } catch (error) { fault = [false, error.message]; }
-    for (const run of group) tell(run, fault ?? await runCase(run, env).catch(error => [false, error.message]));
+    for (const run of group) tell(run, fault ?? await judge(run, env).catch(error => [false, error.message]));
     for (const child of previews) child.kill("SIGKILL");
     await Promise.all(previews.map(child => child.over));
   }
