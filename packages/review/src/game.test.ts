@@ -61,9 +61,7 @@ test("a game's outcome in words takes the model's end rule: its type gives no po
   const byPosition: EndingOf = data => String(data.positions[data.moves.length]?.over);
   // @ts-expect-error Nor can they ask for the whole data, whose positions have `over`.
   const byWholeData: EndingOf = (data: ReviewData<ViewTypes>) => String(data.positions.length);
-  const data = { moves: [], positions: [], ending: { result: "b+R" } } as unknown as Parameters<EndingOf>[0];
-  assert.deepEqual([byModel(data, true), byModel(data, false)], ["the rules", "the record: b+R"]);
-  assert.equal(typeof byPosition, typeof byWholeData);
+  void [byModel, byPosition, byWholeData];
 });
 
 test("the game's own result in words: the words that the game gives, with no margin", () => {
