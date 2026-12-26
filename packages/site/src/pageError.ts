@@ -9,7 +9,7 @@
 // page which error it is.
 
 import type { HandleClientError } from "@sveltejs/kit/hooks";
-import { LOAD_NOTICE, MODULE_NOT_LOADED } from "./loadNotice.ts";
+import { LOAD_NOTICE, MODULE_NOT_LOADED } from "./loadNoticeWords.ts";
 
 declare global {
   namespace App {
@@ -20,7 +20,7 @@ declare global {
   }
 }
 
-/** The browsers' words for a module that did not load (loadNotice.ts), and Vite's for a page's style. */
+/** The browsers' words for a module that did not load (loadNoticeWords.ts), and Vite's for a page's style. */
 const NOT_LOADED = new RegExp(`${MODULE_NOT_LOADED.source}|Unable to preload CSS`);
 
 /** Whether an error is a module of the page's code that did not load. */

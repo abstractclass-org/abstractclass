@@ -16864,3 +16864,23 @@ same. Cyanotype's and Mistak's took the record's result.
 - **A record with no last position:** no page makes one. Each review and each board takes its data from
   `GameAnalysis.data`, whose positions are the rules' own, one after each move. If one came, the three games would now
   give the result by the scores, as the model's values do.
+
+### The page of an address that a site does not have is announced at a full load (2026-12-27)
+
+abscls-wxyth. The error page's alert stayed empty there, because the browser reads a new page. But each site sends
+status 404 and an empty page (`404.html`), and the scripts put the line in it. A screen reader that starts to read at
+once can find nothing. Seen with one request to each of the live Hedge School, the live Cyanotype and Mistak's preview.
+
+- **The change:** at a full load the alert says the line of each error page, this one too. A player sees no change.
+- **Once:** on Cyanotype's `404.html` with the new condition, in Chromium 153.0.8010.12, the alert said the line at the
+  load and nothing on the home page. On Back, SvelteKit showed the error page with no load, and its announcer told the
+  title. A site's local preview loads the address anew on Back, and the alert says the line once in that new page.
+- **The load notice's scripts leave the pages' code.** Each page's code carried their text, which only the build puts in
+  a page. In the build of Cyanotype at `dev.cyanotype-ztp.pages.dev` it was 2,389 bytes, 1,183 with gzip, of a chunk of
+  3,267 and 1,599. What the pages' code shares with the notice is now in `packages/site/src/loadNoticeWords.ts`, and
+  only each site's server hook imports `loadNotice.ts`. A unit test holds that.
+- **Two waits of 100 ms:** the Openings page's wait before its status gets its text has the reason of `ALERT_DELAY`, and
+  takes it. The book table's wait stays a number of its own: its region is already in the page, and the wait lets the
+  emptied text count as a change when two steps have the same count.
+- **Not tried:** no screen reader.
+- **The tests:** `tests/error-page.spec.ts`, on the three sites, and `loadNotice.test.ts`.

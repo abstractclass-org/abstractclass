@@ -8,8 +8,8 @@
   import { page } from "$app/state";
   import PageMeta from "./PageMeta.svelte";
   import { ALERT_DELAY } from "./alertDelay.ts";
-  import { LOAD_NOTICE, standDown } from "./loadNotice.ts";
-  import { HOME_ACTION, NOT_FOUND_LINE, errorLine } from "./pageError.ts";
+  import { LOAD_NOTICE, standDown } from "./loadNoticeWords.ts";
+  import { HOME_ACTION, errorLine } from "./pageError.ts";
   import { PROSE } from "./prose.ts";
 
   let { site }: { /** The site's name, for the page's title. */ site: string } = $props();
@@ -17,7 +17,8 @@
 
   // Each page that fails is announced to a screen reader. By a link, SvelteKit's announcer tells the page's title. The
   // alert says the line where the announcer does not tell the failure:
-  // - at a full load, but for an address that the site does not have: that page takes the place of no other,
+  // - at a full load. For an address that a site does not have, Cloudflare sends an empty page (404.html), and the
+  //   scripts put the line in it: a screen reader that starts to read at once can find nothing there,
   // - at the first link after a full load that failed, and where the announcer's text stays the same (the same failure
   //   twice),
   // - where a page stops as it renders, or later: this page comes in after the announcer's turn. After a link, the
@@ -43,7 +44,7 @@
   onMount(() => {
     // At a full load the load notice can have said the line. Where a link's page failed before it rendered,
     // afterNavigate comes next and starts anew.
-    if (!standDown() && line !== NOT_FOUND_LINE) announce();
+    if (!standDown()) announce();
     return () => clearTimeout(timer);
   });
   // The announcer still has its old text here: SvelteKit calls each afterNavigate in one go, and the announcer's own

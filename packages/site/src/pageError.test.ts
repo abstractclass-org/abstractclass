@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NOT_FOUND_LINE, NOT_LOADED_LINE, STOPPED_LINE, errorLine, notLoaded, pageErrors } from "./pageError.ts";
-import { LOAD_NOTICE } from "./loadNotice.ts";
+import { LOAD_NOTICE } from "./loadNoticeWords.ts";
 
 const address = "https://hedgeschool.org/_app/immutable/nodes/5.abc.js";
 

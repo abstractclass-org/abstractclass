@@ -41,10 +41,7 @@
 
 import type { Handle } from "@sveltejs/kit/hooks";
 import { ALERT_DELAY } from "./alertDelay.ts";
-
-/** The notice's words (strict Simplified Technical English: the player follows them). "Load the page again" is the
- *  way out that the Practice page's own notices use (@abstractclass/practice's practice.ts). */
-export const LOAD_NOTICE = { text: "Part of this page did not load.", action: "Load the page again" } as const;
+import { ERROR_PAGE_SHOWS, LOAD_NOTICE, NAMES_MODULE, NAMES_NONE, SAID } from "./loadNoticeWords.ts";
 
 /** The place of the script in each site's src/app.html: after `%sveltekit.head%`, which holds the page's preloads. */
 export const LOAD_NOTICE_MARK = "<!-- load-notice -->";
@@ -54,28 +51,6 @@ export const LOAD_LINKS_MARK = "<!-- load-notice-links -->";
 
 /** The attribute that marks a `modulepreload` link whose module did not load. */
 const FAILED = "data-load-failed";
-
-/** The browsers' words for a module that did not load: Chrome's and Firefox's, which the module's address follows, and
- *  Safari's, which name no module. */
-const NAMES_MODULE = "dynamically imported module", NAMES_NONE = "Importing a module script failed";
-
-/** A browser's message for a module that did not load. */
-export const MODULE_NOT_LOADED = new RegExp(`${NAMES_MODULE}|${NAMES_NONE}`);
-
-/** The window's event that tells the script that the error page shows. */
-const ERROR_PAGE_SHOWS = "load-notice-stand-down";
-
-/** The value of the notice's attribute data-load-notice once its words have stood for ALERT_DELAY. */
-const SAID = "said";
-
-/** Takes the notice away, and keeps it away while the error page ([data-error-page]) shows. The error page calls it
- *  once it is in the page. It gives whether the notice's alert had its words for long enough (SAID), so that the error
- *  page does not say them again. */
-export function standDown(): boolean {
-  const said = document.querySelector(`[data-load-notice="${SAID}"]`) !== null;
-  dispatchEvent(new Event(ERROR_PAGE_SHOWS));
-  return said;
-}
 
 /** Marks each `modulepreload` link whose module did not load. A link's `error` event does not bubble: a listener in
  *  the capture phase gets it. */

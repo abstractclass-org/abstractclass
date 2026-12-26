@@ -2,14 +2,14 @@
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). A link to a page whose code does not load is the failure that
 // the load notice (tests/load-notice.spec.ts) cannot see: SvelteKit catches the failure of the page's node, and shows
 // the site's error page with the notice's words and button. An address that the site does not have shows the site's own
-// line. Each page that fails is announced, but for such an address at a full load: the cases read what the page's live
-// regions get, and try no screen reader. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL
-// for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
+// line. Each page that fails is announced: the cases read what the page's live regions get, and try no screen reader.
+// Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
+// MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { stopClock } from "./stop-clock.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
 import { ALERT_DELAY } from "../../../packages/site/src/alertDelay.ts";
-import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
+import { LOAD_NOTICE } from "../../../packages/site/src/loadNoticeWords.ts";
 import { HOME_ACTION, NOT_FOUND_LINE, STOPPED_LINE } from "../../../packages/site/src/pageError.ts";
 
 /** Keeps in each page, before its scripts, each text that a live region gets (an alert, SvelteKit's announcer), in
@@ -152,11 +152,18 @@ for (const { name: site, at, skip } of SITES) {
         await page.goto(at("/no-such-page"), { waitUntil: "networkidle" });
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));
-        // This page takes the place of no other, so no live region gets the line.
-        expect(await said(page)).toEqual([]);
+        // The alert says the line, as that page is empty until the scripts run.
+        const line = `alert: ${NOT_FOUND_LINE.text}`;
+        await expect.poll(() => said(page)).toEqual([line]);
         await errorPage(page).getByRole("link", { name: HOME_ACTION }).click();
         await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
         await expect(errorPage(page)).toHaveCount(0);
+        expect(await alerts(page)).toEqual([line]); // the page that is there says nothing more
+        // The preview loads the address anew on Back: a page with regions of its own, whose alert says the line once.
+        // On Cloudflare's empty page SvelteKit shows the error page with no load, and its announcer tells the title.
+        await page.goBack({ waitUntil: "networkidle" });
+        await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
+        await expect.poll(() => said(page)).toEqual([line]);
       });
   });
 }

@@ -35,6 +35,7 @@
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { ALERT_DELAY } from "@abstractclass/site/alertDelay.ts";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
   import { OPENINGS_ID, type KeptBoard } from "#lib/game/store.ts";
@@ -117,7 +118,7 @@
   let settled = $state(false);
   $effect(() => {
     if (!start) return;
-    const timer = setTimeout(() => (settled = true), 100);
+    const timer = setTimeout(() => (settled = true), ALERT_DELAY);
     return () => clearTimeout(timer);
   });
   // The engine's failure shows as the site's line: the error goes in the report only

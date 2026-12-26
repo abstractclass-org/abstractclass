@@ -163,8 +163,9 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      - **For a screen reader,** each page that fails is announced. By a link, SvelteKit's announcer tells the page's
        title. Where the announcer does not tell the failure, an alert of the error page, hidden from sight, says the
        line:
-       - at a full load. An address that the site does not have gets no alert there: that page takes the place of no
-         other.
+       - at a full load, also of an address that the site does not have. Cloudflare sends an empty page there
+         (`404.html`), and the scripts put the line in it. So a screen reader that starts to read at once can find
+         nothing.
        - at the first link after a full load that failed.
        - where the announcer's text does not change (the same failure twice).
        - where an error stops a page as it renders, or later. After a link, the announcer has then told the title of
@@ -282,8 +283,9 @@ ask where it goes (design 21): with that choice, "import" again names what the p
   `src/routes/+layout.svelte` (the header, the analytics' start), `packages/import/src/importHash.ts` (the parameters,
   `reviewArrives`), `packages/site/src/addressHash.ts` (`holdsGame`, `layoutStartsAnalytics`),
   `src/lib/game/board.ts` and `src/lib/game/share.ts` (`packed`), `src/routes/developers/+page.svelte`.
-- `packages/site/src/loadNotice.ts` (the notice when a page's code does not load), each site's `src/hooks.server.ts`
-  and the marks in its `src/app.html`, `tests/load-notice.spec.ts`.
+- `packages/site/src/loadNotice.ts` (the notice when a page's code does not load) and `loadNoticeWords.ts` (what the
+  pages' code shares with it), each site's `src/hooks.server.ts` and the marks in its `src/app.html`,
+  `tests/load-notice.spec.ts`.
 - `packages/site/src/ErrorPage.svelte` and `pageError.ts` (the error page), each site's `src/routes/+error.svelte`
   and `src/hooks.client.ts` (`handleError`), `tests/error-page.spec.ts`.
 
