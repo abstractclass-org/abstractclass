@@ -32,7 +32,7 @@ export class BoardEditor<A> {
   private engine = $state.raw<EngineWorker | null>(null); // once it has started
   private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
   private left = false;
-  private asked = 0;
+  private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
 
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
@@ -42,25 +42,28 @@ export class BoardEditor<A> {
     $effect(() => {
       const n = site.notation();
       if (n === null) return;
-      this.field = n;
+      this.position = this.field = n;
       this.fieldError = "";
       writeLocal(site.key, n);
     });
     // At each change, and when the engine arrives, the engine reads the position. Only the latest answer counts.
     $effect(() => {
-      const n = site.notation(), mine = ++this.asked;
+      const n = site.notation();
+      let latest = true;
       this.reading = true;
       if (n !== null && this.engine) void site.ask(this.engine, n).then(answer => {
-        if (mine !== this.asked) return;
+        if (!latest) return;
         this.answer = answer;
         this.reading = false;
       });
+      return () => { latest = false; };
     });
   }
 
   /** The position from the address, which leaves it before the analytics start (design 22), else the one that the
-   *  browser kept. Then a text typed in a prerendered field before this code ran: the binding took it, but no handler
-   *  heard Enter. The page reads it as Enter does, after the first update, which writes the position in the field. */
+   *  browser kept. Then a text typed in a prerendered field before this code ran (the field starts empty, so a text in
+   *  it is the player's): the binding took it, but no handler heard Enter. The page reads it as Enter does, after the
+   *  first update, which writes the position in the field. */
   private open() {
     const { key, read, analytics } = this.site, typed = this.field;
     const brought = new URLSearchParams(location.hash.slice(1)).get("position");
@@ -94,7 +97,7 @@ export class BoardEditor<A> {
   readField = () => { this.fieldError = this.site.read(this.field, "typed") ?? ""; };
 
   copy = async () => {
-    await navigator.clipboard.writeText(this.site.notation() ?? this.field);
+    await navigator.clipboard.writeText(this.position);
     this.copied = true;
     setTimeout(() => (this.copied = false), 2000);
   };
@@ -102,6 +105,6 @@ export class BoardEditor<A> {
   /** Opens the Analysis board from the position. */
   analyze = () => {
     this.site.analytics.track("editor_analyze");
-    assignPage(`/analysis#${new URLSearchParams({ position: this.site.notation() ?? this.field, via: "editor" })}`);
+    assignPage(`/analysis#${new URLSearchParams({ position: this.position, via: "editor" })}`);
   };
 }

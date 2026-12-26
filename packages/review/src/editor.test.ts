@@ -65,6 +65,18 @@ test("a drag counts at its end", async t => {
   assert.deepEqual([page.asked, editor.field, page.stored["test:editor"]], [["start", "two"], "two", "two"]);
 });
 
+test("Copy in a drag takes the position from before it, not a text in the field that did not read", async t => {
+  const page = open(t), { editor } = page;
+  editor.field = "no word";
+  editor.readField();
+  page.drag = true;
+  await page.set("one");
+  assert.equal(editor.field, "no word");
+  page.log.length = 0;
+  await editor.copy();
+  assert.deepEqual(page.log, ["copy start"]);
+});
+
 test("the engine's arrival leaves the field's text and its reason, and the next change clears them", async t => {
   const page = open(t), { editor } = page;
   await settle();
@@ -121,9 +133,11 @@ test("a page left before its engine's files are known starts no worker", async t
   assert.deepEqual(page.log.filter(l => l.startsWith("report")), []);
 });
 
-test("a page left after the start ends its worker", async t => {
+test("a page left after the start ends its worker, and a later answer counts for nothing", async t => {
   const page = open(t);
   await page.started();
   page.leave();
   assert.equal(page.worker!.ended, true);
+  await page.answer(0, "late");
+  assert.deepEqual([page.editor.answer, page.editor.reading], [null, true]);
 });
