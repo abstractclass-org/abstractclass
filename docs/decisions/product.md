@@ -17035,7 +17035,8 @@ Mistak's Analysis boards had the role of an alert already.
   words change from "Open the link again." to "Load the page again." The change came 10 milliseconds after the first
   words, inside the wait. With a slow book it comes later, and a screen reader gets both lines.
 - **The engine lab** (`/lab/engine`) had the same fault in its error line, and so had the line of a lesson of Learn
-  whose engine does not start. Both are alerts now. No case covers them: no browser test opens the lab, and Learn is not
-  in the Early Access edition, which the browser tests run on.
+  whose engine does not start. Both are alerts now. Learn's line was grey. It takes the error's colour with the role,
+  as each alert of the sites does (`scripts/error-lines.test.mjs`). No case covers them: no browser test opens the lab,
+  and Learn is not in the Early Access edition, which the browser tests run on.
 - **Tests:** `load-failure.spec.ts` reads each of the four pages' lines by its role, in the cases that it had. A new
   case on each site stops the page's clock and reads the alert before and after the wait.

@@ -159,7 +159,7 @@
           {:else}
             <p class="font-bold">{step.goal}</p>
             {#if step.task}
-              {#if noEngine}<p class="text-sm text-muted" role="alert">The engine did not start. This page cannot check your edge.</p>
+              {#if noEngine}<p class="text-sm text-error" role="alert">The engine did not start. This page cannot check your edge.</p>
               {:else}<EdgeInputHint {input} player={board.player} />{/if}
               {#if wrong}<p class="text-mistake">Not quite. {wrong}</p><button onclick={resetStep}>Try again</button>{/if}
             {:else}
