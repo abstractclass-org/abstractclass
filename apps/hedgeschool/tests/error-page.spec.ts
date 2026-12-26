@@ -147,23 +147,33 @@ for (const { name: site, at, skip } of SITES) {
     test("an address that the site does not have shows the site's line and a link to the home page",
       async ({ page }) => {
         await keepSaid(page);
-        // The preview's HTML holds the line before the page's code runs. Cloudflare's 404.html does not: the scripts
-        // put the line in it. The code has started once the network is idle.
+        // Cloudflare answers with the build's 404.html, which is empty until the scripts put the error page in it.
+        // The preview renders the error page into its answer. So the case takes out that page's HTML, and the data
+        // with which the scripts take it over.
+        let body = "";
+        await page.route("**/no-such-page", async route => {
+          const response = await route.fetch();
+          body = (await response.text())
+            .replace(/(<div style="display: contents">)[^]*?(<script>\s*\{\s*__sveltekit_)/, "$1$2")
+            .replace(/(kit\.start\(app, element), \{[^]*?\n\s*\}\);/, "$1);");
+          await route.fulfill({ response, body });
+        });
         await page.goto(at("/no-such-page"), { waitUntil: "networkidle" });
+        expect(body).toContain("kit.start(app, element);");
+        expect(body).not.toContain(NOT_FOUND_LINE.text);
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));
-        // The alert says the line, as that page is empty until the scripts run.
         const line = `alert: ${NOT_FOUND_LINE.text}`;
         await expect.poll(() => said(page)).toEqual([line]);
         await errorPage(page).getByRole("link", { name: HOME_ACTION }).click();
         await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
         await expect(errorPage(page)).toHaveCount(0);
         expect(await alerts(page)).toEqual([line]); // the page that is there says nothing more
-        // The preview loads the address anew on Back: a page with regions of its own, whose alert says the line once.
-        // On Cloudflare's empty page SvelteKit shows the error page with no load, and its announcer tells the title.
-        await page.goBack({ waitUntil: "networkidle" });
+        // On Back SvelteKit shows the error page with no load. Its announcer tells the title, so the alert is silent.
+        await page.goBack();
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
-        await expect.poll(() => said(page)).toEqual([line]);
+        await expect(page.locator("#svelte-announcer")).toHaveText(`Page not found · ${site}`);
+        expect(await alerts(page)).toEqual([line]);
       });
   });
 }

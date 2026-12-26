@@ -16875,6 +16875,7 @@ once can find nothing. Seen with one request to each of the live Hedge School, t
 - **Once:** on Cyanotype's `404.html` with the new condition, in Chromium 153.0.8010.12, the alert said the line at the
   load and nothing on the home page. On Back, SvelteKit showed the error page with no load, and its announcer told the
   title. A site's local preview loads the address anew on Back, and the alert says the line once in that new page.
+  From another document, Chromium loads it anew too: it keeps no page with status 404 in its back and forward cache.
 - **The load notice's scripts leave the pages' code.** Each page's code carried their text, which only the build puts in
   a page. In the build of Cyanotype at `dev.cyanotype-ztp.pages.dev` it was 2,389 bytes, 1,183 with gzip, of a chunk of
   3,267 and 1,599. What the pages' code shares with the notice is now in `packages/site/src/loadNoticeWords.ts`, and
@@ -16883,4 +16884,5 @@ once can find nothing. Seen with one request to each of the live Hedge School, t
   takes it. The book table's wait stays a number of its own: its region is already in the page, and the wait lets the
   emptied text count as a change when two steps have the same count.
 - **Not tried:** no screen reader.
-- **The tests:** `tests/error-page.spec.ts`, on the three sites, and `loadNotice.test.ts`.
+- **The tests:** `tests/error-page.spec.ts`, on the three sites, and `loadNotice.test.ts`. The case of an unknown
+  address empties the preview's page first, so that it gets what Cloudflare sends.

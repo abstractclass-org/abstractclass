@@ -2,8 +2,8 @@
 // the notice itself on both sites (apps/hedgeschool/tests/load-notice.spec.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { globSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LOAD_LINKS_MARK, LOAD_LINKS_SCRIPT, LOAD_NOTICE_MARK, LOAD_NOTICE_SCRIPT, withLoadNotice }
   from "./loadNotice.ts";
@@ -26,15 +26,16 @@ test("a head without each mark stops the build, and a later part of a page passe
   assert.equal(withLoadNotice({ html: "<p>later</p></body></html>" }), "<p>later</p></body></html>");
 });
 
-test("only the server's hook imports the scripts' module, so that no page's code carries their text", () => {
+test("only each site's server hook imports the scripts' module, so that no page's code carries their text", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const files = globSync("{apps,packages}/*/src/**/*.{ts,js,svelte}", { cwd: root, withFileTypes: true })
-    .filter(entry => entry.isFile() && !entry.name.endsWith(".test.ts"))
-    .map(entry => join(entry.parentPath, entry.name));
-  const imports = /(from|import)\s*\(?\s*["'][^"']*\/loadNotice\.ts["']/;
-  const importers = files.filter(file => imports.test(readFileSync(file, "utf8")));
-  assert.deepEqual(importers.map(file => relative(root, file).replaceAll("\\", "/")).sort(),
-    ["cyanotype", "hedgeschool", "mistak"].map(site => `apps/${site}/src/hooks.server.ts`));
+  const find = (pattern: string) => globSync(pattern, { cwd: root }).map(file => file.replaceAll("\\", "/")).sort();
+  const imports = /(from|import)\s*\(?\s*["'][^"']*\/loadNotice(\.[jt]s)?["']/;
+  const importers = find("{apps,packages}/*/src/**/*.{ts,js,svelte}")
+    .filter(file => !file.endsWith(".test.ts") && statSync(join(root, file)).isFile()) // a route can be a folder x.js
+    .filter(file => imports.test(readFileSync(join(root, file), "utf8")));
+  const sites = find("apps/*/src/app.html");
+  assert.ok(sites.length > 0);
+  assert.deepEqual(importers, sites.map(page => page.replace("app.html", "hooks.server.ts")));
 });
 
 test("each script is one script element that the head can hold", () => {
