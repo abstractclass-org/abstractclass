@@ -75,6 +75,8 @@ test("the cases that need a partners' test build run in test (long), and in no p
 const stepsOf = job => jobs[job].replace(/^ *#.*\n/gm, "").split(/^ {6}- /m).slice(1);
 /** The value of a step's key, or undefined. */
 const valueOf = (step, key) => step.match(new RegExp(`^ *${key}: (.+)$`, "m"))?.[1];
+/** Whether a step runs the script that waits for the Deploy. */
+const isWait = step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs ");
 
 test("each test job starts after the wait for the Deploy, whatever the wait gave, and no job is skipped", () => {
   assert.ok(jobs[WAIT], `tests.yml has the job ${WAIT}`);
@@ -88,7 +90,7 @@ test("each test job starts after the wait for the Deploy, whatever the wait gave
     assert.equal(valueOf(step, "if"), "github.event_name == 'push'"); // a run by hand waits for nothing
     assert.equal(valueOf(step, "continue-on-error"), "true");
   }
-  const wait = steps.findIndex(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs "));
+  const wait = steps.findIndex(isWait);
   const node = steps.findIndex(step => valueOf(step, "node-version-file") === ".node-version");
   assert.ok(node >= 0 && node < wait, "the script runs in the Node of .node-version");
 });
@@ -96,7 +98,7 @@ test("each test job starts after the wait for the Deploy, whatever the wait gave
 test("the wait for the Deploy ends before its step's limit, and the steps' limits before the job's", () => {
   const minutes = text => Number(valueOf(text, "timeout-minutes")); // NaN with no limit, which fails each comparison
   const steps = stepsOf(WAIT);
-  const wait = steps.find(step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs "));
+  const wait = steps.find(isWait);
   assert.ok((LIMIT + EVERY + CALL) / 60_000 < minutes(wait), "the script says why it ended before its step is stopped");
   const together = steps.reduce((sum, step) => sum + minutes(step), 0);
   assert.ok(together < minutes(jobs[WAIT]), `${together} minutes of steps: the job's limit would leave the job red`);
