@@ -6,8 +6,9 @@
 //   - when it holds a text of a changed line, or a data- attribute there. In a component's markup the CONTEXT lines on
 //     each side count as changed too: a spec can find a line by the heading above it. A text matches by its fixed
 //     parts, with each run of white space as one space: a value, a line break or a pattern's sign ends no search.
-// A text that more than MANY specs hold names none of them: the output gives the text and the count. A file that every
-// page of a site imports gives "all of them", in words.
+// The other lines are notes, and the last line counts them. A file that every page of a site uses gives "all of them",
+// in words. A text that more than MANY specs hold names none of them: its note gives the count. A moved file, and a
+// changed file that the script does not read, have a note too.
 // It does not see a change of behaviour: a spec that fails by one, and holds no text of the diff, is not named. The
 // Tests workflow runs every spec, and that run decides. Tests: node --test "scripts/*.test.mjs"
 import { spawnSync } from "node:child_process";
@@ -19,13 +20,18 @@ import { specifiers } from "./package-imports.mjs";
 
 const TESTS = "apps/hedgeschool/tests/";
 /** The lines on each side of a changed line of markup whose texts count too. */
-export const CONTEXT = 3;
+const CONTEXT = 3;
 /** The most specs that a text or a helper module can name. On the last 30 merges of 2026-12-26, limits of 8, 10 and 15
  *  gave a median of 4.5 specs each, and a longest list of 45, 49 and 49 (docs/decisions/architecture.md). */
 export const MANY = 10;
 /** The fewest characters of a text that stands inside a longer one. A shorter text matches a whole text only. At 12, a
  *  selector's "Win chance" no longer finds the bar of "Win chance from the engine's search". */
 const INSIDE = 8;
+/** A file that each page of a site has with no import of it: SvelteKit, Vite or Cloudflare Pages takes it by its place.
+ *  The root's package.json and package-lock.json are such files of every site. */
+const SITE_WIDE = new RegExp(`^apps/([^/]+)/(?:${[
+  /src\/(?:app\.html|hooks(?:\.\w+)?\.ts|routes\/\+layout\.(?:svelte|ts))/, /static\/_(?:headers|routes\.json)/,
+  /vite\.config\.ts/, /package\.json/].map(part => part.source).join("|")})$`);
 
 /** Calls `visit` with each node of a syntax tree and the nodes above it. */
 function walk(node, visit, parents = []) {
@@ -34,7 +40,7 @@ function walk(node, visit, parents = []) {
   if (typeof node.type === "string") visit(node, parents);
   const inner = typeof node.type === "string" ? [...parents, node] : parents;
   for (const [key, value] of Object.entries(node))
-    if (key !== "loc" && key !== "parent" && value && typeof value === "object") walk(value, visit, inner);
+    if (key !== "loc" && key !== "parent") walk(value, visit, inner);
 }
 
 const plain = text => text.replace(/\s+/g, " ").trim();
@@ -44,17 +50,16 @@ const fixedParts = text => text.split(/\\[a-z](?:\{[^}]*\})?|[\\[\]{}()*+?|^$"=<
 
 /** The texts of `code`, a .svelte file or a module: { text, from, to, markup, spec }, with the first and the last line
  *  of each. `spec` is false for a title of a test and for the message of an `expect`, which no page shows. */
-export function textsOf(path, code) {
+function textsOf(path, code) {
   const svelte = path.endsWith(".svelte");
   const source = svelte ? code : `<script lang="ts">${code.replaceAll("</script", "<_script")}</script>`;
-  const shift = svelte ? 0 : '<script lang="ts">'.length;
   const starts = [0];
-  for (let i = code.indexOf("\n"); i >= 0; i = code.indexOf("\n", i + 1)) starts.push(i + 1);
+  for (let i = source.indexOf("\n"); i >= 0; i = source.indexOf("\n", i + 1)) starts.push(i + 1);
   const lineAt = index => {
     let low = 0, high = starts.length - 1;
     while (low < high) {
       const middle = (low + high + 1) >> 1;
-      if (starts[middle] <= index - shift) low = middle; else high = middle - 1;
+      if (starts[middle] <= index) low = middle; else high = middle - 1;
     }
     return low + 1;
   };
@@ -78,8 +83,7 @@ export function textsOf(path, code) {
     else if (node.type === "Literal" && typeof node.value === "string" && !/^(?:Import|Export)/.test(parent?.type))
       add(markup, node.value, node, !said(node, parent));
   };
-  walk(tree.instance, visit(false));
-  walk(tree.module, visit(false));
+  walk([tree.instance, tree.module], visit(false));
   walk(tree.fragment, visit(true));
   return found;
 }
@@ -99,20 +103,17 @@ function common(shown, asked) {
   return /[^\p{L}\p{N}]/u.test(both) && /\p{L}{2}/u.test(both) ? both : "";
 }
 
-/** The changed lines of each file of `diff`, a `git diff -U0`: path -> { old, new, was }. The first two are arrays of
- *  line numbers, and `was` is the file's path before the change (null: a new file). A deleted file keeps its path. */
-export function changedLines(diff) {
+/** The changed files of `diff`, a `git diff -U0 -M`: path -> { old, new, was }. The first two are the numbers of the
+ *  changed lines, and `was` is the path before the change. A deleted file keeps its path. A file with no changed line,
+ *  such as a moved one or an image, is one of them: it has a header. */
+function changedLines(diff) {
   const files = new Map();
-  let file, was;
+  let file;
   for (const line of diff.split("\n")) {
-    const name = line.match(/^(---|\+\+\+) (?:[ab]\/(.*?)|\/dev\/null)\t?$/);
+    const name = line.match(/^diff --git a\/(.*) b\/(.*)$/);
     const hunk = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
-    if (line.startsWith("diff --git ")) file = undefined;
-    else if (name && !file?.hunks) {
-      if (name[1] === "---") was = name[2] ?? null;
-      else files.set(name[2] ?? was, file = { old: [], new: [], was, hunks: false });
-    } else if (hunk && file) {
-      file.hunks = true;
+    if (name) files.set(name[2], file = { old: [], new: [], was: name[1] });
+    else if (hunk) {
       const [, from, count = "1", to, added = "1"] = hunk;
       for (let i = 0; i < +count; i++) file.old.push(+from + i);
       for (let i = 0; i < +added; i++) file.new.push(+to + i);
@@ -128,7 +129,7 @@ function importers(sources) {
     for (const { specifier } of specifiers(text)) {
       const site = path.match(/^apps\/[^/]+\//)?.[0], shared = specifier.match(/^@abstractclass\/([^/]+)\/(.+)$/);
       const to = specifier.startsWith(".") ? posix.join(posix.dirname(path), specifier)
-        : specifier.startsWith("$lib/") ? `${site}src/lib/${specifier.slice(5)}`
+        : specifier.startsWith("#lib/") ? `${site}src/lib/${specifier.slice(5)}`
         : shared ? `packages/${shared[1]}/src/${shared[2]}` : null;
       const file = to && [to, `${to}.ts`, `${to}/index.ts`].find(f => sources.has(f));
       if (file) by.set(file, [...(by.get(file) ?? []), path]);
@@ -145,13 +146,14 @@ function reach(path, by) {
 
 /** What the change can touch: { specs: name -> [{ line, why }], notes: [text] }. `diff` is a `git diff -U0`, and
  *  `before` and `after` are the sources of the two commits (path -> text). */
-export function specsFor(diff, before, after) {
+function specsFor(diff, before, after) {
   const specs = new Map(), notes = [], by = importers(after);
   const name = (spec, line, why) => {
-    const file = spec.slice(TESTS.length), reasons = specs.get(file) ?? specs.set(file, []).get(file);
+    const file = spec.slice("apps/hedgeschool/".length), reasons = specs.get(file) ?? specs.set(file, []).get(file);
     if (!reasons.some(r => r.why === why)) reasons.push({ line, why });
   };
   const isSpec = path => path.startsWith(TESTS) && path.endsWith(".spec.ts");
+  const specsUsing = path => [...reach(path, by)].filter(isSpec);
   const read = (path, code) => {
     try {
       return textsOf(path, code);
@@ -165,34 +167,37 @@ export function specsFor(diff, before, after) {
   const asked = [];
   for (const [path, code] of after) {
     if (!path.startsWith(TESTS) || !path.endsWith(".ts")) continue;
-    const users = [...reach(path, by)].filter(isSpec);
+    const users = specsUsing(path);
     for (const { text, from: line, spec } of read(path, code))
       if (spec) for (const part of fixedParts(text)) if (part) asked.push({ part, path, line, users });
   }
 
-  const pages = new Map(); // a site's folder -> its pages
-  for (const path of after.keys()) {
-    const site = path.match(/^apps\/([^/]+)\/src\/routes\/(?:.*\/)?\+page\.svelte$/)?.[1];
-    if (site) pages.set(site, [...(pages.get(site) ?? []), path]);
-  }
+  const isPage = path => /^apps\/[^/]+\/src\/routes\/(?:.*\/)?\+page\.svelte$/.test(path);
+  const pages = Map.groupBy([...after.keys()].filter(isPage), path => path.split("/")[1]); // a site -> its pages
+  const all = [...after.keys()].filter(isSpec).length, unread = [];
+  const tooMany = `more than ${MANY}: none is named or counted for it`;
 
   for (const [path, change] of changedLines(diff)) {
-    if (path.startsWith(TESTS)) {
-      if (!path.endsWith(".ts")) continue;
-      const users = [...reach(path, by)].filter(isSpec), all = [...after.keys()].filter(isSpec).length;
+    if (/\.(?:test\.\w+|md)$/.test(path)) continue;
+    if (path.startsWith(TESTS) && path.endsWith(".ts")) {
+      const users = specsUsing(path);
       if (isSpec(path)) {
         if (after.has(path)) name(path, change.new[0] ?? 1, "the diff changes it");
-      } else if (users.length && users.length === all) notes.push(`${path}: each spec imports it: all of them`);
-      else if (users.length > MANY) notes.push(`${path}: ${users.length} specs import it`);
+      } else if (users.length && users.length === all) notes.push(`${path}: all of them: each spec imports it`);
+      else if (users.length > MANY) notes.push(`${path}: ${users.length} specs import it, ${tooMany}`);
       else for (const spec of users) name(spec, 1, `it imports ${path.slice(TESTS.length)}, which the diff changes`);
       continue;
     }
-    if (!/^(?:apps|packages)\/[^/]+\/src\//.test(path) || /\.test\.ts$/.test(path)) continue;
-    const used = reach(path, by), isLayout = f => /\/src\/routes\/\+layout\.(?:svelte|ts)$/.test(f);
-    const everywhere = [...pages].filter(([site, all]) => all.every(page => used.has(page))
-      || [...used].some(f => isLayout(f) && f.startsWith(`apps/${site}/`))).map(([site]) => site);
-    if (everywhere.length) notes.push(`${path}: every page of ${everywhere.join(", ")} imports it: all of them`);
-    if (!/\.(?:svelte|ts)$/.test(path)) continue;
+    const used = [...reach(path, by)];
+    const sites = [...pages].filter(([site, its]) => !path.includes("/") || its.every(page => used.includes(page))
+      || used.some(file => file.match(SITE_WIDE)?.[1] === site)).map(([site]) => site).join(", ");
+    if (sites) notes.push(`${path}: all of them: every page of ${sites} uses it`);
+    if (!/^(?:apps|packages)\/[^/]+\/src\/.*\.(?:svelte|ts)$/.test(path)) {
+      if (!sites) unread.push(path);
+      continue;
+    }
+    if (path !== change.was)
+      notes.push(`${path}: moved from ${change.was}: only its changed lines are read, so find its specs yourself`);
 
     const shown = new Map(); // each text of the changed lines -> its place
     const sides = [[after, path, change.new, ""], [before, change.was, change.old, "the old "]];
@@ -217,12 +222,13 @@ export function specsFor(diff, before, after) {
         for (const spec of users) if (!holders.has(spec)) holders.set(spec, { file, line });
       }
     for (const [text, { place, holders }] of matches) {
-      if (holders.size > MANY) notes.push(`${place}: ${holders.size} specs hold "${text}"`);
+      if (holders.size > MANY) notes.push(`${place}: ${holders.size} specs hold "${text}", ${tooMany}`);
       else for (const [spec, { file, line }] of holders)
         if (file === spec) name(spec, line, `"${text}" of ${place}`);
         else name(spec, 1, `"${text}" of ${place}, by ${file.slice(TESTS.length)}:${line}`);
     }
   }
+  if (unread.length) notes.push(`not read, so find their specs yourself: ${unread.join(", ")}`);
   return { specs: new Map([...specs].sort(([a], [b]) => a < b ? -1 : 1)), notes };
 }
 
@@ -252,7 +258,8 @@ export function specsOf(root, base, head = "HEAD") {
   const from = git(root, ["merge-base", base, head]).toString().trim();
   const to = git(root, ["rev-parse", `${head}^{commit}`]).toString().trim();
   const diff = git(root, ["-c", "core.quotePath=false", "diff", "-U0", "--no-ext-diff", "--no-color", "-M",
-    "--src-prefix=a/", "--dst-prefix=b/", from, to, "--", "apps", "packages"]).toString();
+    "--src-prefix=a/", "--dst-prefix=b/", from, to,
+    "--", "apps", "packages", "package.json", "package-lock.json"]).toString();
   return specsFor(diff, sourcesAt(root, from), sourcesAt(root, to));
 }
 
@@ -264,7 +271,9 @@ if (import.meta.main) {
     for (const [spec, reasons] of specs)
       for (const { line, why } of reasons) console.log(`${spec}:${line}: ${why}`);
     for (const note of notes) console.log(note);
-    console.log(`specs-for: ${specs.size} ${specs.size === 1 ? "spec" : "specs"}`);
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    console.log(`specs-for: ${count(specs.size, "spec")} named`
+      + (notes.length ? `, and ${count(notes.length, "note")} above to read` : ""));
   } catch (error) {
     console.error(`specs-for: refused: ${error.message}`);
     process.exitCode = 2;

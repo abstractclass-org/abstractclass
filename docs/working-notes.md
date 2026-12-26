@@ -75,11 +75,15 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `--project=chromium` it runs in Chromium alone. Without it, `load-notice.spec.ts` runs in WebKit too, which needs
   `npx playwright install webkit` once. A branch runs only the specs that it touches:
   `npm run test:layout -- --project=chromium tests/narrow.spec.ts tests/layout.spec.ts:415`. Give `tests/layout.spec.ts`
-  the line of a case. `node scripts/specs-for.mjs origin/dev`, at the worktree's root, names the specs that the branch's
-  commits can touch, each with a line and the reason: a spec can read a text beside the line that you changed. It does
-  not see a change of behaviour, so add the specs that you know. Keep the `tests/`: `layout.spec.ts` alone would also
-  match a file such as `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on
-  Windows, and that run decides the merge.
+  the line of a case. Keep the `tests/`: `layout.spec.ts` alone would also match a file such as
+  `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and that run
+  decides the merge.
+- **The specs that a branch touches:** commit, then run `node scripts/specs-for.mjs origin/dev` at the worktree's root.
+  - It names each spec that the commits can touch, with a line and the reason: a spec can read a text beside the line
+    that you changed. The line is the text's. Playwright runs a case only by the line where the case starts.
+  - Read the notes below the names too. A file that every page uses gives "all of them". For a text that more than 10
+    specs hold, a moved file and a file that the script does not read, find the specs yourself.
+  - It does not see a change of behaviour, so add the specs that you know.
 - **The address of the layout test** is by default the owner's preview on port 4173. A worker sets `BASE_URL` to its own
   preview (another port, or a Cloudflare preview). Set it in the job's environment. From Git Bash:
   `BASE_URL=http://127.0.0.1:5216 MSYS_NO_PATHCONV=1 scripts/machine run … --windows -- cmd /c "npx playwright test …"`.

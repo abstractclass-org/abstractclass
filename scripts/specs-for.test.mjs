@@ -57,7 +57,7 @@ test("a line break in a page's text names the spec that reads the heading above 
       "const shows = moves => new RegExp(`A shared review.*, ${moves} \\\\p{L}+\\\\.`, \"su\");\n",
     [`${TESTS}other.spec.ts`]: 'const other = "Another page";\n',
   }, { [INTRO]: intro('<p><strong class="x">{players.blue} against {players.red}</strong>,\n  {moves} edges.</p>') });
-  assert.deepEqual(specs, { "arrival-address.spec.ts": [`2: "A shared review" of ${INTRO}:5`] });
+  assert.deepEqual(specs, { "tests/arrival-address.spec.ts": [`2: "A shared review" of ${INTRO}:5`] });
 });
 
 test("a selector's value is a text, and so is the start of a longer one (abscls-shfz.18.52)", t => {
@@ -66,7 +66,7 @@ test("a selector's value is a text, and so is the start of a longer one (abscls-
     "packages/review/src/ReviewView.svelte": bar(""),
     [`${TESTS}layout.spec.ts`]: `const bar = 'div[title^="Win chance"]:not([role])';\n`,
   }, { "packages/review/src/ReviewView.svelte": bar("short={parts} ") });
-  assert.deepEqual(specs, { "layout.spec.ts": ['1: "Win chance" of packages/review/src/ReviewView.svelte:1'] });
+  assert.deepEqual(specs, { "tests/layout.spec.ts": ['1: "Win chance" of packages/review/src/ReviewView.svelte:1'] });
 });
 
 test("a text that goes away, a text of a module and a data- attribute each name their spec", t => {
@@ -82,7 +82,7 @@ test("a text that goes away, a text of a module and a data- attribute each name 
     "packages/review/src/words.ts": 'export const FULL = "The store has no room";\n',
     "packages/review/src/C.svelte": "<div data-learn={step}>one</div>\n",
   });
-  assert.deepEqual(Object.keys(specs), ["a.spec.ts", "b.spec.ts", "c.spec.ts"]);
+  assert.deepEqual(Object.keys(specs), ["tests/a.spec.ts", "tests/b.spec.ts", "tests/c.spec.ts"]);
 });
 
 test("a changed spec is named, and so is each spec that imports a changed helper", t => {
@@ -93,8 +93,8 @@ test("a changed spec is named, and so is each spec that imports a changed helper
     [`${TESTS}middle.ts`]: 'export { x } from "./helper.ts";\n',
     [`${TESTS}helper.ts`]: "export const x = 1;\n",
   }, { [`${TESTS}a.spec.ts`]: "one;\ntwo;\n", [`${TESTS}helper.ts`]: "export const x = 2;\n" });
-  assert.deepEqual(specs,
-    { "a.spec.ts": ["2: the diff changes it"], "b.spec.ts": ["1: it imports helper.ts, which the diff changes"] });
+  assert.deepEqual(specs, { "tests/a.spec.ts": ["2: the diff changes it"],
+    "tests/b.spec.ts": ["1: it imports helper.ts, which the diff changes"] });
 });
 
 test("a test's title, an expect's message, a class, a plain word and a number name no spec", t => {
@@ -114,23 +114,60 @@ test("a text that many specs hold names none of them, and the output says how ma
   const change = { "packages/review/src/A.svelte": "<p>Load the game</p>\n" };
   assert.equal(Object.keys(found(t, specsWith(MANY), change).specs).length, MANY);
   assert.deepEqual(found(t, specsWith(MANY + 1), change),
-    { specs: {}, notes: [`packages/review/src/A.svelte:1: ${MANY + 1} specs hold "Load the game"`] });
+    { specs: {}, notes: [`packages/review/src/A.svelte:1: ${MANY + 1} specs hold "Load the game", more than ${MANY}: ` +
+      "none is named or counted for it"] });
 });
 
 test("a file that every page of a site imports gives all of them, in words", t => {
   const { notes } = found(t, {
-    "apps/mistak/src/routes/+layout.svelte": '<script>\n  import "@abstractclass/site/site.css";\n</script>\n',
+    "apps/mistak/src/routes/+layout.svelte":
+      '<script>\n  import "@abstractclass/site/site.css";\n  import { b } from "#lib/b.ts";\n</script>\n',
+    "apps/mistak/src/lib/b.ts": "export const b = 1;\n",
     "apps/mistak/src/routes/+page.svelte": "<h1>Home</h1>\n",
-    "apps/hub/src/routes/+page.svelte": '<script>\n  import { a } from "$lib/a";\n</script>\n',
+    "apps/hub/src/routes/+page.svelte": '<script>\n  import { a } from "#lib/a.ts";\n</script>\n',
     "apps/hub/src/routes/b/+page.svelte": "<h1>B</h1>\n",
     "apps/hub/src/lib/a.ts": "export const a = 1;\n",
     "packages/site/src/site.css": "a { color: red; }\n",
-  }, { "packages/site/src/site.css": "a { color: blue; }\n", "apps/hub/src/lib/a.ts": "export const a = 2;\n" });
-  assert.deepEqual(notes, ["packages/site/src/site.css: every page of mistak imports it: all of them"]);
+  }, { "packages/site/src/site.css": "a { color: blue; }\n", "apps/hub/src/lib/a.ts": "export const a = 2;\n",
+    "apps/mistak/src/lib/b.ts": "export const b = 2;\n" });
+  assert.deepEqual(notes, ["apps/mistak/src/lib/b.ts", "packages/site/src/site.css"]
+    .map(file => `${file}: all of them: every page of mistak uses it`));
 });
 
-test("the command prints a line for each reason and the count, and refuses a BASE that Git does not know", t => {
-  const root = repository(t, { [`${TESTS}a.spec.ts`]: "one;\n" }, { [`${TESTS}a.spec.ts`]: "two;\n" });
+test("a file that every page has with no import gives all of them, and one that is not read has a note", t => {
+  const wide = ["apps/hub/package.json", "apps/hub/src/app.html", "apps/hub/src/hooks.client.ts",
+    "apps/hub/static/_headers", "apps/hub/vite.config.ts"];
+  const unread = ["apps/hub/src/lib/book.json", "apps/hub/static/icon.png", `${TESTS}fixtures/page.html`];
+  const files = [...wide, ...unread, "package-lock.json", "apps/hub/README.md", "packages/site/src/a.test.ts"];
+  const all = text => Object.fromEntries(files.map(file => [file, text]));
+  const { specs, notes } = found(t,
+    { ...all("1\n"), "apps/hub/src/routes/+page.svelte": "<h1>Hub</h1>\n" }, all("\0 2\n"));
+  assert.deepEqual({ specs, notes }, { specs: {}, notes: [
+    ...[...wide, "package-lock.json"].map(file => `${file}: all of them: every page of hub uses it`),
+    `not read, so find their specs yourself: ${unread.toSorted().join(", ")}`] });
+});
+
+test("a file that moves with no changed line is not left out", t => {
+  const page = "<h1>About the site</h1>\n", helper = "export const x = 1;\n", spec = "one;\ntwo;\nthree;\n";
+  const routes = "apps/hub/src/routes/";
+  const { specs, notes } = found(t, {
+    [`${routes}+page.svelte`]: "<h1>Hub</h1>\n", [`${routes}about/+page.svelte`]: page,
+    [`${TESTS}a.spec.ts`]: spec, [`${TESTS}b.spec.ts`]: 'import { x } from "./new.ts";\n', [`${TESTS}old.ts`]: helper,
+  }, {
+    [`${routes}about/+page.svelte`]: null, [`${routes}who/+page.svelte`]: page,
+    [`${TESTS}a.spec.ts`]: null, [`${TESTS}c.spec.ts`]: spec, [`${TESTS}old.ts`]: null, [`${TESTS}new.ts`]: helper,
+  });
+  assert.deepEqual({ specs, notes }, {
+    specs: { "tests/b.spec.ts": ["1: it imports new.ts, which the diff changes"],
+      "tests/c.spec.ts": ["1: the diff changes it"] },
+    notes: [`${routes}who/+page.svelte: moved from ${routes}about/+page.svelte: ` +
+      "only its changed lines are read, so find its specs yourself"],
+  });
+});
+
+test("the command prints each reason, the notes and the counts, and refuses a BASE that Git does not know", t => {
+  const root = repository(t, { [`${TESTS}a.spec.ts`]: "one;\n" },
+    { [`${TESTS}a.spec.ts`]: "two;\n", "apps/hub/static/a.txt": "a\n" });
   for (const file of ["specs-for.mjs", "package-css.mjs", "package-imports.mjs", "sites.mjs"]) {
     mkdirSync(join(root, "scripts"), { recursive: true });
     copyFileSync(join(import.meta.dirname, file), join(root, "scripts", file));
@@ -139,7 +176,9 @@ test("the command prints a line for each reason and the count, and refuses a BAS
   const run = (...args) =>
     spawnSync(process.execPath, [join(root, "scripts", "specs-for.mjs"), ...args], { encoding: "utf8", env: gitEnv() });
   const good = run("HEAD~1");
-  assert.equal(good.stdout, "a.spec.ts:1: the diff changes it\nspecs-for: 1 spec\n", good.stderr);
+  assert.equal(good.stdout, "tests/a.spec.ts:1: the diff changes it\n" +
+    "not read, so find their specs yourself: apps/hub/static/a.txt\n" +
+    "specs-for: 1 spec named, and 1 note above to read\n", good.stderr);
   for (const args of [["no-such-base"], []]) {
     const bad = run(...args);
     assert.equal(bad.status, 2);
