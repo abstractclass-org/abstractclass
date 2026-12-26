@@ -137,12 +137,13 @@
   /* In one column the panel is under the board's place: on a tablet its line is behind the step bar, and on a phone
      on its side it is below the screen. Until the link is read, the panel's own line stands at the top of that empty
      place, and the bar after it keeps the line's room in the panel: the line's height (text-xs) and its margin
-     (mb-2). Change them with the skeleton's line (packages/review, ReviewView.svelte). */
+     (mb-2). Change them with the skeleton's line (packages/review, ReviewView.svelte). The panel is named by its
+     place after the board: its class `side` is a word of the packages' code too (scripts/package-css.mjs). */
   @variant one-column-on-screen {
     [data-board-link] main[aria-busy="true"] {
       position: relative;
-      .side > [role="status"] { position: absolute; inset: 0 1rem auto; }
-      .side > [role="status"] + * { margin-top: 1.5rem; }
+      .board-col ~ * > [role="status"] { position: absolute; inset: 0 1rem auto; }
+      .board-col ~ * > [role="status"] + * { margin-top: 1.5rem; }
     }
   }
 }
