@@ -14,6 +14,10 @@
 // the address at that read. So the case does not depend on time: a start that comes one microtask before the address
 // changes fails it. The page's fetch notes the address at each request to PostHog too, and no event holds a `#`.
 //
+// Back also opens the page at its scroll place, and the tab's storage keeps no `#` part (abscls-jatcd). The frame
+// (packages/site/src/SiteFrame.svelte) once kept the place under the router's address, which still held the link's game.
+// With a mouse the frame's own area scrolls, and on a touch screen the window does.
+//
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/back-address.spec.ts --project=chromium
@@ -40,9 +44,11 @@ type Game = (typeof GAMES)[string];
 const hash = (parts: Record<string, string>) => `#${new URLSearchParams(parts)}`;
 
 /** A page that takes the part after the `#` out of its address: its path, what it shows, and where Back to it leads.
- *  `holds`: the position in the board editor's field, at the opening and after Back. */
+ *  `holds`: the position in the board editor's field, at the opening and after Back. `scrolls`: the page is longer than
+ *  the scroll's cases' window, on each site or on these. */
 interface Place {
   place: string; path: string; shows: RegExp; back: { path: string; shows: RegExp }; only?: string;
+  scrolls?: true | readonly string[];
   holds?: (game: Game) => string;
   open(page: Page, at: (path: string) => string, game: Game): Promise<unknown>;
 }
@@ -50,17 +56,20 @@ const editorField = (page: Page) => page.locator("#position-text");
 const PRACTICE = { path: "/practice", shows: /^Practice against bot$/ };
 const EDITOR = { path: "/editor", shows: /^Board editor$/ };
 const PLACES: Place[] = [
-  { place: "Practice from the Analysis board", ...PRACTICE, back: PRACTICE,
+  { place: "Practice from the Analysis board", ...PRACTICE, back: PRACTICE, scrolls: true,
     open: async (page, at, { record }) => {
       await page.goto(at(`/analysis${hash({ record, at: "1" })}`)); // at a move, so that the button has moves to bring
       await page.getByRole("button", { name: "Play the bot from here" }).click({ timeout: 60_000 });
     } },
-  { place: "Practice from a link that brings no start", ...PRACTICE, back: PRACTICE,
+  { place: "Practice from a link that brings no start", ...PRACTICE, back: PRACTICE, scrolls: true,
     open: (page, at) => page.goto(at(`/practice${hash({ position: "none" })}`)) },
   { place: "a tool's game on the import page", path: "/import", shows: /^A game from /,
     back: { path: "/tools", shows: /^Bring your games from / },
     open: (page, at, { record, tool, site }) => page.goto(at(`/import${hash({ tool, v: "1", site, at: "1", record })}`)) },
-  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR, holds: game => game.position,
+  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR,
+    // Hedge School's editor is one line high until the engine's first answer, so no place there outlives a Back
+    scrolls: ["Cyanotype", "Mistak"],
+    holds: game => game.position,
     open: (page, at, { position }) => page.goto(at(`/editor${hash({ position })}`)) },
   { place: "the board editor from a second link pasted over it", ...EDITOR, back: EDITOR, holds: game => game.second,
     open: async (page, at, { position, second }) => {
@@ -144,3 +153,62 @@ for (const { name, at, skip } of SITES) {
     });
   }
 }
+
+/** The scroll of the frame's own area and of the window. */
+const scrolled = (page: Page) => page.evaluate(() => [document.getElementById("page")!.scrollTop, window.scrollY]);
+/** Opens About by the header's link. The event alone, as a click would first scroll the link into view. */
+const openAbout = (page: Page) =>
+  page.getByRole("banner").getByRole("link", { name: "About", exact: true }).dispatchEvent("click");
+
+for (const touch of [false, true]) test.describe(() => {
+  test.use({ viewport: { width: 1280, height: 400 }, hasTouch: touch, isMobile: touch });
+  const top = [0, 0], down = touch ? [0, 120] : [120, 0], screen = touch ? "on a touch screen" : "with a mouse";
+  for (const { name, at, skip } of SITES) {
+    for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
+      if (only && only !== name) continue;
+      if (scrolls === true || scrolls?.includes(name)) test(`${name}: the scroll place after Back to ${place}, ${screen}`, async ({ page, context }) => {
+        test.setTimeout(180_000);
+        test.skip(!!skip, skip);
+        await answeredAndOff(context);
+        await answerPostHog(context);
+        await open(page, at, GAMES[name]);
+        await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 }); // the code runs
+        await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
+        await expect.poll(async () => {
+          await page.evaluate(([area, y]) => { document.getElementById("page")!.scrollTop = area; scrollTo(0, y); }, down);
+          return scrolled(page);
+        }, { timeout: 60_000 }).toEqual(down);
+        await openAbout(page);
+        await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
+        await expect.poll(() => scrolled(page), "another page opens at its top").toEqual(top);
+        await page.goBack();
+        await expect(heading(page, back.shows)).toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => scrolled(page), "the scroll place after Back").toEqual(down);
+      });
+      // The tab's storage is the same on both screens
+      if (!touch) test(`${name}: the tab's storage keeps no # part of ${place}`, async ({ page, context }) => {
+        test.setTimeout(180_000);
+        test.skip(!!skip, skip);
+        await answeredAndOff(context);
+        await answerPostHog(context);
+        // An earlier build's places, in a tab that stays open over the release
+        const older = `${name.toLowerCase().replace(" ", "-")}:scroll-places:1`;
+        await page.goto(at("/about"));
+        await page.evaluate(([key, value]) => sessionStorage.setItem(key, value),
+                            [older, JSON.stringify({ [`${path}#record=older`]: 120 })]);
+        await open(page, at, GAMES[name]);
+        await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 });
+        await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
+        await openAbout(page);
+        await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
+        await page.goBack();
+        await expect(heading(page, back.shows)).toBeVisible({ timeout: 20_000 });
+        await page.reload(); // the frame and the router write what they keep as the page goes
+        await expect(heading(page, back.shows)).toBeVisible({ timeout: 60_000 });
+        const kept = await page.evaluate(() => Object.entries({ ...sessionStorage }) as [string, string][]);
+        expect(kept.map(([key]) => key), "the places of an earlier build").not.toContain(older);
+        expect(kept.filter(entry => entry.join().includes("#")), "what the tab keeps with a # part").toEqual([]);
+      });
+    }
+  }
+});

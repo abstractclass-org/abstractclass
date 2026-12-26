@@ -5,18 +5,19 @@
 	// - `origin`: the live site's address, the canonical address of every page (origin.ts, PageMeta.svelte).
 	// - `themeKey`: the key under which this browser keeps the visitor's theme (theme.svelte.ts). The script in the
 	//   site's app.html reads it too, before the page draws.
-	// - `placesKey`: the key under which this tab keeps each page's scroll place.
+	// - `placesKey`: the key under which an earlier build kept each page's scroll place in this tab.
 	//
-	// The router keeps the window's scroll only, so the area's is kept here, as the browser keeps a page's: each
-	// address's place, for Back, Forward and a reload, and the top of a page opened anew. A link to a place in a page
-	// (`#`) scrolls to it on its own. The page left is the navigation's own `from`: on Back and Forward, the address
-	// has changed already.
+	// The router keeps the window's scroll only, so the area's is kept here, as the browser keeps a page's: a place for
+	// each entry of the history, for Back, Forward and a reload, and the top of a page opened anew. A link to a place in a
+	// page (`#`) scrolls to it on its own. The router's snapshot keeps the place under the entry's number, and never under
+	// an address: the router's address of a page can still hold the game that the page took out of the address bar
+	// (takeHash.ts). It restores the place after afterNavigate, so the top set there stays only where no place is kept.
 	//
 	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
 	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
 	// (keepTab), so that the memory stays.
 	import { onMount, type Snippet } from 'svelte';
-	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState, snapshot } from '$app/navigation';
 	import { setSiteOrigin } from './origin.ts';
 	import { startTheme } from './theme.svelte.ts';
 	import { keepEntries, keepTab, pageMount, useRouter } from './tabPage.svelte.ts';
@@ -31,15 +32,11 @@
 	onMount(keepEntries);
 
 	let area: HTMLElement;
-	const where = (url: URL | Location) => url.pathname + url.search + url.hash;
-	const places = (): Record<string, number> => { try { return JSON.parse(sessionStorage.getItem(placesKey) ?? '{}'); } catch { return {}; } };
-	function keepPlace(url: URL | Location) {
-		try { sessionStorage.setItem(placesKey, JSON.stringify({ ...places(), [where(url)]: area.scrollTop })); } catch { /* storage blocked */ }
-	}
-	beforeNavigate(({ from }) => { if (from) keepPlace(from.url); });
+	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: top => { area.scrollTop = top; } });
+	// The earlier build's places had the pages' addresses as their keys, which could hold a game
+	onMount(() => { try { sessionStorage.removeItem(placesKey); } catch { /* storage blocked */ } });
 	afterNavigate(({ type, to }) => {
-		if (type === 'popstate' || type === 'enter') area.scrollTop = to ? places()[where(to.url)] ?? 0 : 0;
-		else if (!to?.url.hash) area.scrollTop = 0;
+		if (type === 'popstate' || (type !== 'enter' && !to?.url.hash)) area.scrollTop = 0;
 		// The keys that scroll (Page Down, Space, the arrows) scroll what has the focus. The router gives it to the page
 		// (the body) after a navigation. The area takes it in the body's place, so that the keys scroll it, unless the
 		// page has given the focus to one of its own controls.
@@ -47,7 +44,7 @@
 	});
 </script>
 
-<svelte:window onpagehide={() => keepPlace(location)} onclickcapture={keepTab} />
+<svelte:window onclickcapture={keepTab} />
 
 <div class="desktop:flex desktop:flex-col desktop:h-full print:block print:h-auto">
 <!-- The header: one row, --site-header high (site.css), from which pages size their boards. The height is a minimum,

@@ -116,9 +116,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      review's move list then lost 7 pixels and ran under its scroll bar near 1,280 pixels. The browser draws nothing
      of a page in the room that the document itself keeps (the CSS working group's issue 5232), so the header stopped
      short there on every page that did not scroll. The frame keeps the area's scroll as the browser keeps a page's:
-     each address's place for Back, Forward and a reload, and the top of a page opened anew. The area takes the focus
-     after each navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the usual
-     page: its scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page
+     a place for each entry of the tab's history, for Back, Forward and a reload, and the top of a page opened anew. The
+     tab's storage holds the entry's number with the place, and no address, which could hold a game. The area takes the
+     focus after each navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the
+     usual page: its scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page
      scrolls.
    - **A page whose code does not load says so.** Each page is prerendered, and its code then starts it. When a part
      of that code does not load (a bad connection, or a busy computer), the page stays as it was prerendered: Practice

@@ -1121,3 +1121,32 @@ above). Their shell took the position out of the address with `history.replaceSt
 - **The checks:** three cases of `tests/back-address.spec.ts`, one for each site. `scripts/history-state.test.mjs` now
   names one known place, `openPage`.
 - **No test covers** a second link that the player pastes over an open editor.
+
+### Back opens a page at its scroll place after a link's game left the address (2026-12-26)
+
+abscls-jatcd. On a screen with a mouse the page scrolls in the frame's own area, and the frame kept the area's scroll in
+`sessionStorage` under the router's address. That address still held the game that the page had taken out of the address
+bar.
+
+- **Measured before the change,** on development servers in headless Chromium 153, on the three sites: open Practice or
+  the board editor by a link, scroll to 120 pixels, open About, go Back. The page opened at its top, and the tab's
+  storage held the link's whole `#` part, for Practice, the editor, the Analysis board and the review. On Cyanotype and
+  Mistak the import page's was there too (on Hedge School it was not read). Back was right to a page opened with
+  no `#` part.
+- **The cure:** the router's own `snapshot` (`$app/navigation`) keeps the place for each entry of the history
+  (`packages/site/src/SiteFrame.svelte`). Its storage holds the entry's number and the place.
+- **Why the entry, and not the address with no `#` part:** two entries of one page can have two places, and an address
+  gives them one. No address is kept, so no later page can put a game there. When the browser refuses `sessionStorage`,
+  the router keeps the places in memory, so Back works in that tab. The earlier frame opened the page at its top there.
+- **A tab that holds the earlier build's places** loses them at its first load of the new build: the frame removes the
+  key. Back then opens those older pages at their tops, once.
+- **A page opened at a place in it** (`/privacy#practice-games`) now opens there. The earlier frame set the area back to
+  the top as the page loaded.
+- **What stayed right:** a reload, Back and Forward between pages and between two entries of one page, and a page opened
+  anew at its top.
+- **Left as it was:** Hedge School's board editor is one line high until the engine's first answer. A place restored
+  before it is cut to the top, with and without a link. On a touch screen, where the router keeps the window's scroll,
+  the same happens.
+- **The checks:** `tests/back-address.spec.ts` opens each page by its link, goes Back, and reads the place with a mouse
+  and on a touch screen. It also reads the tab's whole storage after a reload. No test covers a browser that refuses
+  `sessionStorage`, or two entries of one page: a script measured both.
