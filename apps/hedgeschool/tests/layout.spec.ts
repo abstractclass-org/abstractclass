@@ -59,7 +59,7 @@ import { sidewaysScroll, type Problem } from "./sideways-scroll.ts";
 import { openSupport } from "./support-dialog.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
-import { PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
+import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY, PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 
 /** Every 10 pixels, and the first width of each of the header's rows that is not on a step: 1,024, where Hedge
  *  School's links show. Each row is tightest at its first width, since the room grows with the window. */
@@ -874,11 +874,13 @@ test("layout of Cyanotype's board editor", async ({ page }) => {
   expect(await sweep(page, "Cyanotype's /editor")).toBe("");
 });
 
-/** The visitor's Decline, as Hedge School's consent banner keeps it (Cyanotype asks for no consent). A page script
- *  (addInitScript, with the key CONSENT_KEY): it runs in the page, on either site. */
-const answerConsent = (key: string) => {
+/** The keys of the three sites' consent, for `answerConsent`: a site reads its own key alone. */
+const CONSENT_KEYS = [CONSENT_KEY, CYANOTYPE_CONSENT_KEY, MISTAK_CONSENT_KEY];
+/** The visitor's Decline, as each site's consent banner keeps it. A page script (addInitScript, with CONSENT_KEYS): it
+ *  runs in the page, on each site. */
+const answerConsent = (keys: string[]) => {
   try {
-    localStorage.setItem(key, JSON.stringify({ games: "denied" }));
+    for (const key of keys) localStorage.setItem(key, JSON.stringify({ games: "denied" }));
   } catch { /* a frame with no storage: about:blank, or a frame that the case blocks */ }
 };
 
@@ -891,9 +893,10 @@ for (const [site, base, below] of [["Hedge School", "", 1024], ["Cyanotype", CYA
                                    ["Mistak", MISTAK, 900]] as const) {
   test(`layout of the site's menu on ${site}`, async ({ page }) => {
     test.skip(base === undefined, NO_PREVIEW[site]);
-    await page.addInitScript(answerConsent, CONSENT_KEY);
+    await page.addInitScript(answerConsent, CONSENT_KEYS);
     await page.goto(base ? new URL("/about", base).href : "/about");
     await page.waitForLoadState("networkidle");
+    await expect(page.locator("div.fixed[role=region]"), "the consent notice, answered above").toHaveCount(0);
     const header = await page.locator("header nav a").evaluateAll(as => as.map(a => a.getAttribute("href")!));
     const found: ProblemAt[] = [];
     const height = HEIGHTS[0];
@@ -940,10 +943,7 @@ for (const [site, base, below] of [["Hedge School", "", 1024], ["Cyanotype", CYA
 for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mistak", MISTAK]] as const) {
   test(`layout of the Support Us dialog on ${site}`, async ({ page }) => {
     test.skip(base === undefined, NO_PREVIEW[site]);
-    await page.addInitScript(answerConsent, CONSENT_KEY);
-    await declineGames(page.context());
-    // Mistak's card shows its logo too, which the count of the logo's fills below would take.
-    if (site === "Mistak") await declineMistakGames(page.context());
+    await page.addInitScript(answerConsent, CONSENT_KEYS);
     await page.route(/ko-fi\.com/, route => route.abort());
     const found: ProblemAt[] = [];
     for (const [width, height] of [[1280, 900], [390, 844]]) {
@@ -954,6 +954,7 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
       const dialog = await openSupport(page);
       await expect(page.locator("div.fixed[role=region]"), "the consent notice, answered above").toHaveCount(0);
       await expect(dialog.getByRole("link", { name: "open the page on Ko-fi" })).toBeAttached();
+      // The home page's logo and the dialog's: the consent card, answered above, would show a third.
       if (site === "Mistak") await expect(page.locator('svg [fill^="url(#"]')).toHaveCount(2);
       await settle(page);
       const own: OwnRules = () => dialog.evaluate((box, wide) => {
@@ -991,7 +992,7 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
   for (const colorScheme of ["light", "dark"] as const) {
     test(`the Early Access link on ${site}, ${colorScheme}`, async ({ page }) => {
       test.skip(base === undefined, NO_PREVIEW[site]);
-      await page.addInitScript(answerConsent, CONSENT_KEY);
+      await page.addInitScript(answerConsent, CONSENT_KEYS);
       await page.emulateMedia({ colorScheme });
       const found: string[] = [];
       for (const width of [360, 1280]) {
@@ -1001,6 +1002,7 @@ for (const [site, base] of [["Hedge School", ""], ["Cyanotype", CYANOTYPE], ["Mi
         await settle(page);
         const at = `at ${width} pixels`;
         expect(await page.evaluate(() => document.documentElement.dataset.theme), at).toBe(colorScheme);
+        await expect(page.locator("div.fixed[role=region]"), "the consent notice, answered above").toHaveCount(0);
         const link = page.locator("header").getByRole("link", { name: "Early Access", exact: true });
         await expect(link, at).toBeVisible();
         await expect(link, at).toHaveAttribute("href", "/about#early-access");
@@ -1465,7 +1467,7 @@ test("layout of the book's table in a review", async ({ page }) => {
   const served = await page.request.get("/test-book/prototype/index.json");
   test.skip(!served.ok() || !(served.headers()["content-type"] ?? "").includes("json"), "the site serves no test book");
   // The visitor has answered the consent notice, which would cover the Report's row on a phone
-  await page.addInitScript(answerConsent, CONSENT_KEY);
+  await page.addInitScript(answerConsent, CONSENT_KEYS);
   await page.goto("/review");
   test.skip(!(await page.getByRole("link", { name: "Early Access" }).count()), "not the early edition");
   await reviewedGame(page);
@@ -1791,7 +1793,7 @@ test("the step bar gives the page its height in one column alone", async ({ page
 // consent notice, which covers the bar until they choose: a build that stores practice games, as CI's, asks for it.
 test("the step bar on a phone", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
-  await context.addInitScript(answerConsent, CONSENT_KEY);
+  await context.addInitScript(answerConsent, CONSENT_KEYS);
   const page = await context.newPage();
   const record = fixtureRecord();
   const found: string[] = [];
