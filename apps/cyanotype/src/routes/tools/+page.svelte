@@ -47,8 +47,8 @@
     <li>Open <a href="/cyanotype.user.js" data-sveltekit-reload>the Cyanotype userscript</a>. Tampermonkey shows
       it with an <strong>Install</strong> button. Click <strong>Install</strong>.</li>
     <li>Open a game of Blueprints on strategyjam.org. Then click the Cyanotype button, or click <strong>Open this
-      game in Cyanotype</strong> in Tampermonkey's menu. The button shows a blueprint. It is at the end of the row
-      that has the <strong>Sandbox</strong> button. Cyanotype opens the game in a new tab.</li>
+      game in Cyanotype</strong> in Tampermonkey's menu. The button shows the Cyanotype logo. It is at the end of the
+      row that has the <strong>Sandbox</strong> button. Cyanotype opens the game in a new tab.</li>
   </ol>
   <p class="text-sm text-muted">
     Both depend on how strategyjam.org builds its pages. If strategyjam.org changes its page, they possibly find no game
