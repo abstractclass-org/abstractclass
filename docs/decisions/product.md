@@ -16919,7 +16919,10 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   DejaVu Sans it starts at 990 and holds 1280. So a phone below 400 pixels keeps its skeleton.
 - **What it costs:** with such a link, from 400 pixels up, the place of the cards and the board is empty until the
   page's code runs. Before, it showed the skeleton of a 5x5 board. The side panel shows from the first frame, with its
-  line "Setting up the board with the engine's rules…".
+  line "Setting up the board with the engine's rules…". The time from the first frame to the link's cards was measured
+  on the preview of `dev`, a build without this change, with an empty cache. It was about 0.1 seconds on a fast
+  connection (once 0.5), and 0.25 to 0.27 on Chrome's "Fast 4G". With a processor 4 times slower it was 0.6 to 0.75
+  seconds on "Fast 4G", and 1.0 to 1.3 on "Slow 4G".
 - **The line in one column:** the panel is under the board's place there. On a tablet of 768 by 1024 pixels its line is
   behind the step bar, and on a phone on its side (667 by 375) it is below the screen. So CSS puts that line at the top
   of the empty place until the link is read, and the panel keeps its room. It is the panel's own element and not a copy,
@@ -16929,11 +16932,13 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   did before this change. In one column its top moves 22 pixels down, in windows 620 to 790 pixels wide in DejaVu Sans,
   and 560 to 620 pixels wide in Segoe UI. In windows 1100 to 1210 pixels wide and 800 pixels high, in DejaVu Sans, its
   left edge moves 2 to 22 pixels, as the board gets smaller.
-- **When the code does not load,** that place stays empty. The notice of that is outside the skeleton
-  (`packages/site/src/loadNotice.ts`), so the mark does not hide it. This was read in the code and not seen: a
-  development server showed no notice.
+- **When the code does not load,** that place stays empty from 400 pixels up. The notice of that is outside the
+  skeleton (`packages/site/src/loadNotice.ts`), so the mark does not hide it. It was seen on the preview of `dev`,
+  with its scripts refused and with this mark and its CSS put on the page: the notice shows at 1280, 768 and 375
+  pixels. On the tablet it stands over the line.
 - **Left out: the link's cards in the head's script.** It would need a second reader of records, positions and links.
-- **The tests:** `tests/layout.spec.ts` holds the scripts until the HTML has had its frames, and then reads the board's
-  top in each frame that shows it. No test covers a board kept in the browser.
+- **The tests:** `tests/layout.spec.ts` holds the scripts until the HTML has had its frames, and then reads the
+  board's top in each frame that shows it, at 1280 and at 375 pixels. At 375 the skeleton must show in the first
+  frame. Another case reads the line on a tablet. No test covers a board kept in the browser.
 - **A kept board still moves:** the page reads it from the browser's store after its first frames. A kept 6x6 board with
   a komi of 1.5 moved from 116.75 to 138.75 pixels too, in DejaVu Sans at 1280 pixels.
