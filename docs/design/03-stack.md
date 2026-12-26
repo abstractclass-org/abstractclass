@@ -99,10 +99,10 @@ new builds arrive often.
     as other code of the engine or as neither, so a new kind does not compile until it is marked.
   - **The terms name each code file.** The terms (`LICENSE.txt` of an engine release) list the engine's own code by
     file name: the modules, the practice evaluator and the JavaScript libraries. The step stops when the terms lack the
-    whole name of a code file that the lock takes from a release, or when the lock has no terms. Its message names
-    each such file (`checkTermsNameCode` in `packages/engine/src/lock-check.ts`). The terms name the networks and
-    their graphs by their endings only, so the step does not look for those. Only a new engine release can correct the
-    terms.
+    whole name of a code file that the lock takes from a release. Its message names each such file. A lock with code
+    files and no terms stops too (`checkTermsNameCode` in `packages/engine/src/lock-check.ts`). The terms name the
+    networks and their graphs by their endings only, so the step does not look for those. Only a new engine release can
+    correct the terms.
   - **Development may use local sources,** to try a build in the engine repository's `runs/` before it is released.
     The lock file in Git points at a release.
   - **A deploy uses releases only.** The deploy refuses a local source. Data that ships (precomputed analyses,

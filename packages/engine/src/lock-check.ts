@@ -32,8 +32,9 @@
 // JavaScript libraries run the network, and a lock can take its networks, its terms and its notices from other releases
 // (Hedge School's earlier networks come from wasm-v2-engine-632f2a0).
 //
-// The lock's terms (LICENSE.txt, the kind "terms") must name each code file that the lock takes (checkTermsNameCode).
-// The engine repository keeps that list of names by hand, so a release can bring a new file that its list lacks.
+// The lock's terms (LICENSE.txt, the kind "terms") must name each code file that the lock takes from a release
+// (checkTermsNameCode). The engine repository keeps that list of names by hand, so a release can bring a new file that
+// its list lacks.
 import type { ArtifactKind } from "./client.ts";
 import type { NetworkSizes } from "./library.ts";
 
@@ -173,7 +174,7 @@ export function checkOneReleaseSet(lock: Lock, releases: LockRelease[]):
 // What each kind of file is: an engine module, which plays the game's rules ("module"), another file of the engine's own
 // code ("code"), or neither ("other"). ONNX Runtime's two files are the work of others, and no lock gives them. A kind
 // that ArtifactKind gains must be added here, or this file does not compile.
-const PART = {
+const KIND_ROLE = {
   "module": "module", "gpu-module": "module", "practice-module": "module", "practice-threaded-module": "module",
   "gpu-library": "code", "practice-library": "code", "cpu-evaluator-library": "code", "practice-evaluator": "code",
   "model": "other", "graph": "other", "notices": "other", "terms": "other", "ort-glue": "other", "ort-wasm": "other",
@@ -195,7 +196,7 @@ function commitOf({ id, tag }: { id: string; tag: string }): string {
  *  tag describes. An error when a module's tag gives no commit, or when the tags give two commits or more: it names
  *  each commit with its modules. */
 export function checkOneEngineCommit(lock: Lock): { commit: string | null; unchecked: string[] } {
-  const modules = lock.artifacts.filter(a => PART[a.kind] === "module");
+  const modules = lock.artifacts.filter(a => KIND_ROLE[a.kind] === "module");
   const byCommit = Map.groupBy(
     modules.flatMap(a => (a.source.release ? [{ id: a.id, tag: a.source.release.tag }] : [])), commitOf);
   if (byCommit.size > 1)
@@ -218,7 +219,7 @@ const namesIn = (text: string) => new Set((text.match(/[\w.-]+/g) ?? []).map(nam
  *  A lock with code files from a release and no terms is an error too. */
 export function checkTermsNameCode(lock: Lock, terms: { path: string; text: string } | null, lockPath: string):
   { named: number; unchecked: string[] } {
-  const code = lock.artifacts.filter(a => PART[a.kind] !== "other");
+  const code = lock.artifacts.filter(a => KIND_ROLE[a.kind] !== "other");
   const assets = code.flatMap(a => (a.source.release ? [a.source.release.asset] : []));
   if (assets.length && !terms)
     throw new Error(`${lockPath} takes ${assets.length} code files and no file of the kind "terms", so no terms name ` +
