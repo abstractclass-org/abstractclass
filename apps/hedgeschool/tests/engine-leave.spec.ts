@@ -12,8 +12,8 @@ import { HOLD_MS } from "@abstractclass/site/leaving.ts";
 /** The engine's files that the page downloads after its manifest: its module and its networks. */
 const ENGINE_FILES = (url: URL) => url.pathname.startsWith("/engine/") && url.pathname !== "/engine/manifest.json";
 
-/** The engine's events and error reports (engineReports), each with its kind: a report of any kind is one too many. */
-const kinds = (sent: Sent[]) => engineReports(sent).map(e => `${e.event} (${String(e.properties.error_kind)})`).sort();
+/** The engine's events and error reports (engineReports), each with its kind: a report of another kind fails a list. */
+const reportsWithKind = (sent: Sent[]) => engineReports(sent).map(e => `${e.event} (${String(e.properties.error_kind)})`).sort();
 
 /** Holds each download of the engine's files. `downloading` comes at the first one's start: in an object, since an
  *  async function's promise would wait for it. `fail` fails each held download that the browser has not stopped. */
@@ -56,7 +56,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave" &&
         e.properties.$pathname === "/analysis").length;
       await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(0);
-      expect(kinds(await withBeacons(page, sent))).toEqual([]);
+      expect(reportsWithKind(await withBeacons(page, sent))).toEqual([]);
     });
 
     test("a link that opens no page, then a failed download: the page stays, and both reports go", async ({ context }) => {
@@ -78,7 +78,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await fail();
       await expect(page.getByText(UNSTARTED(engine), { exact: true }))
         .toBeVisible({ timeout: 30_000 });
-      await expect.poll(() => kinds(sent), { timeout: HOLD_MS + 15_000 })
+      await expect.poll(() => reportsWithKind(sent), { timeout: HOLD_MS + 15_000 })
         .toEqual(["$exception (load)", "engine_error (load)"]);
       expect(new URL(page.url()).pathname).toBe("/analysis");
     });
@@ -88,7 +88,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await page.goto(at("/analysis"));
       await expect(page.getByText(UNSTARTED(engine), { exact: true }))
         .toBeVisible({ timeout: 120_000 });
-      await expect.poll(() => kinds(sent), { timeout: 15_000 })
+      await expect.poll(() => reportsWithKind(sent), { timeout: 15_000 })
         .toEqual(["$exception (load)", "engine_error (load)"]);
     });
   });

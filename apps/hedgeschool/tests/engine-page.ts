@@ -1,6 +1,6 @@
-// The pages that run the engine, on each site, for the specs of an engine that fails (engine-failure.spec.ts) and of a
-// page that the visitor leaves as its engine loads (engine-leave.spec.ts): the sites with their engines, the line of an
-// engine that did not start, and a visitor's page with PostHog answered.
+// The pages that run the engine, on each site. Two specs share this module: an engine that fails
+// (engine-failure.spec.ts), and a page that the visitor leaves as its engine loads (engine-leave.spec.ts). It holds the
+// sites with their engines, the line of an engine that did not start, and a visitor's page with PostHog answered.
 import type { BrowserContext, Page } from "./page-log.ts";
 import type { Sent } from "./posthog.ts";
 import { keepEvents } from "./review-events.ts";
@@ -20,8 +20,8 @@ const ENGINES = {
 };
 export type SiteName = keyof typeof ENGINES;
 
-/** The three sites (three-sites.ts), each with its engine's name. That list gives a site's name as any text, so a site
- *  that ENGINES does not name stops the run here: its cases would look for the line of an engine "undefined". */
+/** The three sites (three-sites.ts), each with its engine's name. That list gives a site's name as any text, which the
+ *  type check cannot compare with ENGINES. So a site that ENGINES does not name is refused here, as the module loads. */
 export const ENGINE_SITES = SITES.map(site => {
   const name = site.name as SiteName;
   if (!ENGINES[name]) throw new Error(`engine-page.ts names no engine for ${name}, a site of three-sites.ts`);
@@ -31,8 +31,9 @@ export const ENGINE_SITES = SITES.map(site => {
 /** The line of a page whose engine did not start. */
 export const UNSTARTED = (engine: string) => `${engine} did not start. Load the page again.`;
 
-/** A new page of `context` for the site `name`, and the events that the context's pages send to PostHog, the beacons
- *  too. The visitor has answered the consent notices, and the site's engine is on, on the CPU. */
+/** A new page of `context` for the site `name`, and the events that the context's pages send to PostHog, as keepEvents
+ *  gives them (withBeacons adds the beacons). The visitor has answered the consent notices, and the site's engine is on,
+ *  on the CPU. */
 export async function openEnginePage(context: BrowserContext, name: SiteName): Promise<{ page: Page; sent: Sent[] }> {
   const sent = await keepEvents(context);
   const page = await context.newPage();
