@@ -17,6 +17,7 @@
   import { onMount } from "svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Icon from "@abstractclass/site/Icon.svelte";
+  import { takeHash } from "@abstractclass/site/takeHash.ts";
   import SettingChoice from "@abstractclass/site/SettingChoice.svelte";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import PlayerCard from "@abstractclass/review/PlayerCard.svelte";
@@ -90,9 +91,8 @@
   /** The start after the `#`, read. It leaves the address, then the analytics start: the layout does not start them
    *  while the address holds a start (holdsGame). Null for none, and a notice for one that cannot be read. */
   function readBrought(): Bringing | null {
-    const given = readAddress(location.hash.slice(1), page.choices.size);
-    history.replaceState(null, "", location.pathname); // the start is kept below, not in the address
-    startAnalytics();
+    const given = readAddress(takeHash(), page.choices.size);
+    startAnalytics(); // after the start has left the address (takeHash)
     if ("reason" in given) { page.refuse(given.what, given.reason); return null; }
     if (given.size) chooseSize(given.size);
     const { start, record } = given;

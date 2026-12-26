@@ -665,7 +665,9 @@ edit in the same commit), so their changes still apply.
   `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
   the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
   scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). Each site's `+layout.svelte` asks it whether
-  to start the analytics on a page (`layoutStartsAnalytics`). `testing/sitemap.ts`: the
+  to start the analytics on a page (`layoutStartsAnalytics`). `takeHash.ts`: takes the part after the `#` out of the
+  address before the analytics start, for a page that a link brings a game or a position (design 22, item 3).
+  `testing/sitemap.ts`: the
   test that each site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `buildSite.ts`: the
   build's commit and the site's address, for each site's `vite.config.ts`. `JamHeader.svelte`: the header of the jam
   games' sites, with a site's name and logo (Hedge School's has other links and widths). `testing/buildValues.ts`: the

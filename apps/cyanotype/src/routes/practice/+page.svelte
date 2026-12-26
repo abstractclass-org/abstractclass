@@ -65,6 +65,7 @@
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { ENGINE_NAME, PRACTICE_DISPLAY_KEY, SITE_NAME } from "#lib/site.ts";
   import Icon from "@abstractclass/site/Icon.svelte";
+  import { takeHash } from "@abstractclass/site/takeHash.ts";
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
   import { captures } from "#lib/sound.ts";
 
@@ -91,9 +92,8 @@
    *  address holds a start (holdsGame). Null for none, as for a `position` alone that is the standard start (Hedge
    *  School's Practice brings nothing for it either), and a notice for a record that cannot be read. */
   function readBrought(): Bringing | null {
-    const hash = new URLSearchParams(location.hash.slice(1)), text = hash.get("record"), position = hash.get("position");
-    history.replaceState(null, "", location.pathname); // the start is kept below, not in the address
-    startAnalytics();
+    const hash = new URLSearchParams(takeHash()), text = hash.get("record"), position = hash.get("position");
+    startAnalytics(); // after the start has left the address (takeHash)
     const setUp = setUpStart(position);
     // The rules check the start brought: only the engine's answer refuses it (recordCheck.ts).
     if (text === null) return !setUp ? null : { what: "position", brought: { start: setUp, moves: [] },

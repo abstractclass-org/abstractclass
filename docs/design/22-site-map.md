@@ -51,6 +51,12 @@ ask where it goes (design 21): with that choice, "import" again names what the p
    `packages/site/src/addressHash.ts`): a kept game's id and a place on the board name no moves, and may stay. This
    departs from Lichess, whose paths carry the game: Hedge School keeps players' games out of its host and its analytics
    (designs 11 and 17).
+
+   The address changes in the page's own entry of the history, and that entry keeps the router's state. By that state
+   the router shows the page again at Back and Forward. Practice and the arrival step call `takeHash`
+   (`packages/site/src/takeHash.ts`), which has changed the address when it returns. Other pages, such as the Analysis
+   board and the jam sites' import pages, wait for SvelteKit's own `replaceState`. The board editors still drop the
+   state (abscls-czrte). `scripts/history-state.test.mjs` refuses a new call that drops it.
 4. **`/import` takes every game that comes in from outside for the review,** in the review's arrival step
    (`src/lib/review/Arrival.svelte`):
    - **A tool's game** (`tool=`, from the bookmarklet or the userscript, or an older tool's bare record): the page asks
@@ -59,7 +65,8 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      opens its review at once, with no choice. Partners' links were `/import#record=…` first, and partners were not
      told of a move to `/review`, so the link stays here.
    - **A partner's older link to `/import#from=…`** still opens its review: the arrival step takes the review's own
-     ways in here too. `/import` with no game goes to `/tools`.
+     ways in here too. `/import` with no game goes to `/tools`, and so
+     does Back to an import whose game has left the address.
    - **The analytics:** the layout starts none on `/import` (`layoutStartsAnalytics` in
      `packages/site/src/addressHash.ts`, the one rule of every site's layout). The arrival step starts them once the
      game has left the address, and counts the import there (`import_game`, design 17). With no game, the page counts

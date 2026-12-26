@@ -1012,3 +1012,33 @@ abscls-hrrc's three pushes of such a branch made public previews on three Pages 
 - **A workflow that is not on `main`:** GitHub's documentation of `workflow_dispatch` says that a workflow that has run
   once can start on any branch from the API or `gh`. That is what registered **Flips** ("A flips table runs on GitHub's
   runner", above): its first run came from a push, and the runs by hand followed with no file on `main`.
+
+### Back to a page that took a link out of its address shows that page (2026-12-26)
+
+Practice on the three sites and Hedge School's arrival step took the part after the `#` out of the address with
+`history.replaceState(null, …)`. The null dropped the state that SvelteKit's router keeps in the history's entry. Back
+to that entry then changed the address and left the other page on the screen (abscls-xkmk3).
+
+- **Measured before the change,** on development servers in headless Chromium: open the page by a link, open About
+  from the header, go Back, go Forward.
+
+  | The page and its link | Hedge School | Cyanotype | Mistak |
+  |---|---|---|---|
+  | Practice, from a made-up link or the Analysis board's button | About stays | About stays | About stays |
+  | The import page, a tool's game | About stays | goes to `/tools` | goes to `/tools` |
+  | A game that opens on the board or the review (`openPage`) | right | right | right |
+
+  Forward showed About each time, and no event to PostHog held a `#`.
+- **The cure:** `takeHash` in the site package gives the entry its own state back (`history.state`) in the same call
+  that changes the address. The router writes that state before it mounts a page, so it is there on each path: a load,
+  a link inside the site, and a page that the tab's memory holds.
+- **Why not SvelteKit's `replaceState`:** it is async, so the address changes only later, and the analytics' start
+  would have to wait for it. It also keeps the old address, with the game, in the entry's state (`pageUrl`).
+- **`openPage` keeps its null** (`packages/site/src/tabPage.svelte.ts`): it loads the page right after, and the router
+  then starts anew on the entry.
+- **What Back shows:** what a reload of the bare address shows. Practice shows its card without the link's start, and
+  the import page goes to `/tools`, as on the jam sites before.
+- **The checks:** `tests/back-address.spec.ts` goes Back and Forward over each page. It also notes the address at the
+  analytics' start, in the page, at the start's own read of the internal traffic's flag. So it needs no timing: with
+  the address changed one microtask late, the cases failed. `scripts/history-state.test.mjs` refuses a new call that
+  gives the entry an empty state. It names the two known places, `openPage` and the board editors (abscls-czrte).

@@ -28,6 +28,7 @@
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { openArrived, openPage } from "@abstractclass/site/tabPage.svelte.ts";
+  import { takeHash } from "@abstractclass/site/takeHash.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
@@ -61,8 +62,7 @@
   let phase = $state.raw<Phase>({ at: "importing" });
 
   onMount(() => {
-    const hash = location.hash.slice(1);
-    history.replaceState(null, "", location.pathname); // the game is kept below, not in the address
+    const hash = takeHash(); // the game is kept below, not in the address
     startAnalytics(); // after the game has left the address (design 22)
     void arrive(hash);
   });

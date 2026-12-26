@@ -44,6 +44,7 @@
   import { resultOfScores, resultText } from "@abstractclass/review/game.ts";
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
+  import { takeHash } from "@abstractclass/site/takeHash.ts";
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { sendPractice } from "#lib/practice/send.ts";
   import { BOT_WHERE } from "@abstractclass/practice/botForms.ts";
@@ -80,10 +81,9 @@
    *  start: the layout does not start them while the address holds a start (holdsGame). Null for none, and a notice
    *  for a record that cannot be read or that has other rules. */
   function readBrought(): Bringing | null {
-    const hash = new URLSearchParams(location.hash.slice(1)), text = hash.get("record");
+    const hash = new URLSearchParams(takeHash()), text = hash.get("record");
     const position = setUpStart(hash.get("position")) ?? null;
-    history.replaceState(null, "", location.pathname); // the start is kept below, not in the address
-    startAnalytics();
+    startAnalytics(); // after the start has left the address (takeHash)
     if (!text) return position === null ? null : { what: "position", brought: { start: position, moves: [] },
       problem: rules => answeredStartProblem(rules, position, "it") };
     try {

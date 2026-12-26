@@ -1,0 +1,124 @@
+// Back and Forward over a page that took a link's start or game out of its address (takeHash in
+// packages/site/src/takeHash.ts), on the three sites (abscls-xkmk3): Practice from the Analysis board, Practice from a
+// link that brings no start, a tool's game on the import page, and Hedge School's arrival step on the review
+// (Arrival.svelte). Once the part after the `#` has left the address, a link of the header opens another page. Back
+// then shows the page that its address names, and Forward the other page again. The import page has lost its game by
+// then, so Back to it goes on to the tools page, as `/import` alone does. The entry of the history that lost the
+// router's state kept the other page on the screen at Back, under the first page's address.
+//
+// The part after the `#` leaves the address before the analytics start (design 22, a promise of the Privacy page). The
+// analytics' start reads the browser's flag of internal traffic (packages/site/src/internalTraffic.ts), in the same
+// task and before it asks for PostHog's code, and nothing else on a page reads that flag. The page's getItem here notes
+// the address at that read. So the case does not depend on time: a start that comes one microtask before the address
+// changes fails it. The page's fetch notes the address at each request to PostHog too, and no event holds a `#`.
+//
+// Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
+// builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
+//   npm run test:layout -- tests/back-address.spec.ts --project=chromium
+import { expect, test, type Page } from "./page-log.ts";
+import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
+import { testRecord } from "./cyanotype-review.ts";
+import { answeredAndOff } from "./keep-before.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons } from "./posthog.ts";
+import { SITES } from "./three-sites.ts";
+
+lookLikeAVisitor();
+
+/** A made-up game of each site, and the tool that sends it. */
+const GAMES: Record<string, { record: string; tool: string; site: string }> = {
+  "Hedge School": { record: "1. A10-D9 *", tool: "bookmarklet", site: "meaf.us" },
+  Cyanotype: { record: testRecord(2), tool: "bookmarklet", site: "strategyjam.org" },
+  Mistak: { record: '[Size "5"]\n\n1. a1 e5 *\n', tool: "userscript", site: "playtak.com" },
+};
+type Game = (typeof GAMES)[string];
+const hash = (parts: Record<string, string>) => `#${new URLSearchParams(parts)}`;
+
+/** A page that takes the part after the `#` out of its address: its path, what it shows, and where Back to it leads. */
+interface Place {
+  place: string; path: string; shows: RegExp; back: { path: string; shows: RegExp }; only?: string;
+  open(page: Page, at: (path: string) => string, game: Game): Promise<unknown>;
+}
+const PRACTICE = { path: "/practice", shows: /^Practice against bot$/ };
+const PLACES: Place[] = [
+  { place: "Practice from the Analysis board", ...PRACTICE, back: PRACTICE,
+    open: async (page, at, { record }) => {
+      await page.goto(at(`/analysis${hash({ record, at: "1" })}`)); // at a move, so that the button has moves to bring
+      await page.getByRole("button", { name: "Play the bot from here" }).click({ timeout: 60_000 });
+    } },
+  { place: "Practice from a link that brings no start", ...PRACTICE, back: PRACTICE,
+    open: (page, at) => page.goto(at(`/practice${hash({ position: "none" })}`)) },
+  { place: "a tool's game on the import page", path: "/import", shows: /^A game from /,
+    back: { path: "/tools", shows: /^Bring your games from / },
+    open: (page, at, { record, tool, site }) => page.goto(at(`/import${hash({ tool, v: "1", site, at: "1", record })}`)) },
+  { place: "a shared review that cannot be read", only: "Hedge School", path: "/review", shows: /could not/,
+    back: { path: "/review", shows: /^Review your / },
+    open: (page, at) => page.goto(at(`/review${hash({ packed: "none" })}`)) },
+];
+
+/** What the page noted (noteHashes): the address's `#` part as the page loads, at each start of the analytics, and at
+ *  each request to PostHog. */
+interface Noted { brought: string; starts: string[]; requests: string[] }
+
+/** Notes the address in each page of `page`, from its next load (the comment at the top). */
+const noteHashes = (page: Page) => page.addInitScript(posthog => {
+  const noted: Noted = { brought: location.hash, starts: [], requests: [] };
+  Object.assign(window, { noted });
+  const getItem = Storage.prototype.getItem, fetch = window.fetch;
+  Storage.prototype.getItem = function (key) {
+    if (key.endsWith(":internal-traffic:1")) noted.starts.push(location.hash);
+    return getItem.call(this, key);
+  };
+  window.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (new URL(url, location.href).pathname.startsWith(`${posthog}/`)) noted.requests.push(location.hash);
+    return fetch(input, init);
+  };
+}, POSTHOG_PATH);
+
+/** The page's own heading, or its alert where a page that could not read its link shows no heading. */
+const says = (page: Page, text: RegExp, timeout = 60_000) =>
+  expect(page.locator("main").locator("h1, [role=alert]").filter({ hasText: text }).first()).toBeVisible({ timeout });
+
+for (const { name, at, skip } of SITES) {
+  for (const { place, path, shows, back, only, open } of PLACES) {
+    if (only && only !== name) continue;
+    test(`${name}: Back and Forward over ${place}`, async ({ page, context }) => {
+      test.setTimeout(180_000);
+      test.skip(!!skip, skip);
+      await answeredAndOff(context);
+      const sent = await answerPostHog(context);
+      await keepBeacons(context);
+      await noteHashes(page);
+      await open(page, at, GAMES[name]);
+      await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 });
+      await says(page, shows);
+
+      // The link brought a `#` part. The analytics started once, and the address had none by then, nor at the requests
+      const noted = () => page.evaluate(() => (window as unknown as { noted: Noted }).noted);
+      await expect.poll(async () => (await noted()).requests.length, { timeout: 60_000 }).toBeGreaterThan(0);
+      const { brought, starts, requests } = await noted();
+      expect(brought, "what the link brings after the #").toMatch(/^#./);
+      expect(starts, "the address as the analytics start").toEqual([""]);
+      expect(requests.filter(Boolean), "the addresses at the requests to PostHog").toEqual([]);
+
+      // A link of the header, Back, and Forward: each address shows its own page
+      const about = async () => {
+        await expect(page).toHaveURL(url => url.pathname === "/about", { timeout: 60_000 });
+        await says(page, /^About /);
+      };
+      await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
+      await about();
+      await page.goBack();
+      await says(page, back.shows, 20_000);
+      await expect(page).toHaveURL(url => url.pathname === back.path && !url.hash);
+      await page.goForward();
+      await about();
+
+      const events = await withBeacons(page, sent);
+      expect(events.map(e => e.properties.$pathname)).toContain(path);
+      for (const e of events) {
+        expect(JSON.stringify(e.properties), `${e.event} of ${String(e.properties.$pathname)}`).not.toContain("#");
+      }
+    });
+  }
+}
