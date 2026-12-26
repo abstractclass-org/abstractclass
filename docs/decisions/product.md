@@ -16721,7 +16721,11 @@ one point, so the later one covered the earlier one, on the page and in the save
 - **The change:** the later number stands right below the earlier one, and both are on their own cell. `stackY`
   (`apps/cyanotype/src/lib/board/stack.ts`) is the one rule for the field and for the hands.
 - **How often:** 3 of the 1,505 stored lines that the page draws, and 41 of the 10,368 whole lines of two moves or more.
-  No line has more than two numbers on one hex. The discs of two different anchor hexes never touch, so no other line
-  changes. The lines are the engine's, from games of StampDuty against itself.
+  After the change no number is covered. The lines are the engine's, from games of StampDuty against itself.
+- **The other numbers:** only a second number on one hex moves, so no other line changes. The moved number meets no
+  number of the cells round it: the nearest two discs of different hexes are 1.09 apart, and two discs touch at 0.84,
+  where a hex is 1 from its middle to a corner.
+- **More than two:** no line has a third number on one hex. It would cover no number, but it would stand on the cell
+  below and read as that cell's.
 - **Why down on the field:** in a hand the earlier number goes up from the usual place. On the field that puts it in the
   middle of the upper right cell, where it reads as that cell's number.

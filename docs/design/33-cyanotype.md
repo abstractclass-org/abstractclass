@@ -828,8 +828,9 @@ build). The decision log gives the measurements that led to each choice.
    with `movesInHands` in `src/lib/board/position.ts`). Where a line moves one cell twice, or places twice on one
    anchor cell of the field, both numbers stand at that cell, the earlier one above (`src/lib/board/stack.ts`). On the
    field the earlier number keeps its place, and the later one stands right below it: a number above the place would be
-   in the middle of the next cell and read as that cell's. In a hand the later number keeps the place. An edit
-   candidate has its rank in a small badge at its cell's corner, in the hand.
+   in the middle of the next cell and read as that cell's. In a hand the later number keeps the place. Where the
+   earlier one then has no room under the hand's top edge, both stand lower. An edit candidate has its rank in a small
+   badge at its cell's corner, in the hand.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the
