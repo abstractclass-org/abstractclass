@@ -7,40 +7,15 @@
 // message, when its preview has none of the engine's files, and fails in CI. With a mouse, the previews are as before
 // (book-review.spec.ts, "a book move's mark, pointed at and clicked").
 import { expect, test, type Locator, type Page } from "./page-log.ts";
-import { declineGames } from "./cyanotype-consent.ts";
-import { noReview, reviewTestGame } from "./cyanotype-review.ts";
-import { openReviewFile } from "./review-file.ts";
 import { toMove } from "./move-header.ts";
+import { CYANOTYPE, HEDGE_SCHOOL, HOLD_MS, PHONE, SETTLE_MS, seen, touchOn, watch, type ReviewSite } from "./touch.ts";
 
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 /** The game's move that the cases press: the ninth. */
 const NINTH = 9;
-/** How long the press holds (the move menu opens by 500 ms, design 07, item 12), and how long the cases wait after a
- *  release, which is longer than the preview's end (120 ms, PREVIEW_END_MS) and the double-tap's wait. */
-const HOLD_MS = 700, SETTLE_MS = 600;
-
-/** What a case needs of a site: how to open its review, with the review's setting "Review by" `judge`. */
-type Site = { name: string; open: (page: Page, judge: "edge" | "turn") => Promise<void>; skipped?: (page: Page) => Promise<string> };
-
-const HEDGE_SCHOOL: Site = {
-  name: "Hedge School",
-  async open(page, judge) {
-    await openReviewFile(page, "tests/fixtures/hedgefund-review.json",
-                         { engine: { on: false }, display: { judge }, consent: { games: "denied" } });
-  },
-};
-const CYANOTYPE: Site = {
-  name: "Cyanotype",
-  skipped: noReview,
-  async open(page, judge) {
-    await declineGames(page.context()); // the consent banner would cover the page (cyanotype-consent.ts)
-    await reviewTestGame(page, { judge }, { on: false });
-  },
-};
 
 /** The move list of the review on a phone: in the Analysis tab. */
-async function openMoveList(page: Page, site: Site, judge: "edge" | "turn") {
-  await site.open(page, judge);
+async function openMoveList(page: Page, site: ReviewSite, judge: "edge" | "turn") {
+  await site.open(page, { judge });
   await page.getByRole("tab", { name: "Analysis", exact: true }).tap();
   await expect(page.locator(".movelist")).toBeVisible();
   // The setup's mouse clicks left the mouse pointer somewhere. A phone has none: put it at the page's corner, where the
@@ -61,35 +36,10 @@ async function moveButton(page: Page, n: number): Promise<{ key: string; button:
 /** What the page shows of the position on screen: the board's markup, which a preview changes (it hides the candidates
  *  and the notes, and draws the move's position). */
 const boardMarkup = (page: Page) => page.locator(".board-wrap").first().innerHTML();
-/** Watches the page from now on for a preview's status line ("Preview: the position after ..." or "Variation
- *  preview: ..."), at any moment: a flag that the page keeps, with one observer for the page. A browser sends the mouse
- *  events of a touch after its release, and a move list that previews on them shows the preview then. Where a later
- *  mouseleave comes (a menu that opened makes the pointer leave the move), the preview ends within a moment, so a check
- *  of the status line after a wait would miss it. */
-const watchPreview = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { __previewShown: boolean; __previewWatch?: MutationObserver };
-  const look = () => { if (/Preview: the position|Variation preview: /.test(document.body.textContent ?? "")) w.__previewShown = true; };
-  w.__previewShown = false;
-  w.__previewWatch ??= new MutationObserver(look);
-  w.__previewWatch.observe(document.body, { subtree: true, childList: true, characterData: true });
-  look();
-});
-/** Whether a preview showed since watchPreview. */
-const previewShown = (page: Page) => page.evaluate(() => (window as unknown as { __previewShown: boolean }).__previewShown);
+/** A preview's status line: "Preview: the position after ..." or "Variation preview: ...". */
+const PREVIEW = /Preview: the position|Variation preview: /;
 /** The place on screen in the move list: the key of the move with the "here" look, or null at the start. */
 const hereKey = (page: Page) => page.locator(".movelist .mv.here").first().getAttribute("data-path", { timeout: 1000 }).catch(() => null);
-
-/** A long press on the middle of `target`, with CDP touch events: touchStart, `HOLD_MS`, touchEnd. */
-async function longPress(page: Page, target: Locator) {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    await page.waitForTimeout(HOLD_MS);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally { await cdp.detach(); }
-}
 
 /** The menu of a move, which a long press opens. */
 const moveMenu = (page: Page) => page.getByRole("menu");
@@ -117,11 +67,11 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the m
       await toMove(page, 0);
       const screen = await boardMarkup(page), place = await hereKey(page);
       for (const [name, part] of await parts(page)) await test.step(name, async () => {
-        await watchPreview(page);
-        await longPress(page, part);
+        await watch(page, PREVIEW);
+        await touchOn(page, part, HOLD_MS);
         await expect(moveMenu(page)).toBeVisible();
         await page.waitForTimeout(SETTLE_MS);
-        expect(await previewShown(page), "a preview showed after the release").toBe(false);
+        expect(await seen(page), "a preview showed after the release").toBe(false);
         expect(await boardMarkup(page), "the board shows the position on screen").toBe(screen);
         expect(await hereKey(page), "the position on screen stays").toBe(place);
         await page.keyboard.press("Escape");
@@ -134,11 +84,11 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the m
       await toMove(page, 0);
       const { key, button } = await moveButton(page, NINTH);
       await button.scrollIntoViewIfNeeded();
-      await watchPreview(page);
+      await watch(page, PREVIEW);
       await button.tap();
       await expect(page.locator(`.movelist .mv.here[data-path="${key}"]`)).toHaveCount(1);
       await page.waitForTimeout(SETTLE_MS);
-      expect(await previewShown(page), "a preview showed after the tap").toBe(false);
+      expect(await seen(page), "a preview showed after the tap").toBe(false);
     });
   }
 });

@@ -9,11 +9,12 @@
 // old place on its own cell's hexes, at each length, on the page and in its image. The engine is off. Without the
 // engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
+import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
-import { expectThemedImages, generateImage, type ImageChecks } from "./line-image.ts";
+import { downloaded, expectThemedImages, generateImage, type ImageChecks } from "./line-image.ts";
 import { toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 
@@ -76,10 +77,7 @@ async function goTo(page: Page, move: number) {
 }
 
 /** Chooses `item` in the Generate image submenu of the move `move`, and gives the saved file. */
-async function saveImage(page: Page, move: number, item: string) {
-  const [file] = await Promise.all([page.waitForEvent("download"), generateImage(page, move, item)]);
-  return file;
-}
+const saveImage = (page: Page, move: number, item: string) => downloaded(page, () => generateImage(page, move, item));
 
 /** A mark that each move of a turn has: its name, its elements on the page, and its count in an image's board. */
 type Mark = { name: string; onPage: Locator; countIn: (board: string) => number };
@@ -121,7 +119,7 @@ test("an image marks the moves of the turn where its line starts, as the page do
     // (ReviewView's PREVIEW_END_MS): the shot waits for the position after the move, with both of the turn's outlines.
     await expect(outlines.onPage, `the page after move 2 of 2, ${theme}`).toHaveCount(2);
     await page.locator(".board-wrap").screenshot({ path: join(look, `cyanotype-turn-marks-${theme}-page.png`) });
-    await (await saveImage(page, 6, "Save static")).saveAs(join(look, `cyanotype-turn-marks-${theme}-image.png`));
+    copyFileSync((await saveImage(page, 6, "Save static")).path, join(look, `cyanotype-turn-marks-${theme}-image.png`));
   }
 });
 

@@ -10,67 +10,12 @@
 // the three sites' board editors, Mistak's too (MISTAK_BASE_URL).
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { noReview, reviewTestGame } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { openReviewFile } from "./review-file.ts";
 import { toMove } from "./move-header.ts";
 import { SITES } from "./three-sites.ts";
+import { CYANOTYPE, HEDGE_SCHOOL, HOLD_MS, PHONE, SETTLE_MS, TAP_MS, seen, touchOn, watch } from "./touch.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
-
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-/** How long a tap and a long press hold, and how long the cases wait after a release, which is longer than the
- *  double-tap's wait. */
-const TAP_MS = 60, HOLD_MS = 700, SETTLE_MS = 600;
-
-/** A touch on the point (x, y) of the page, with CDP touch events: touchStart, `hold` ms, touchEnd. */
-async function touch(page: Page, x: number, y: number, hold: number) {
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    await page.waitForTimeout(hold);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally { await cdp.detach(); }
-}
-/** A touch on the middle of `target`, or on a place in it (a share of its width and height). */
-async function touchOn(page: Page, target: Locator, hold: number, at: { x: number; y: number } = { x: 0.5, y: 0.5 }) {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!;
-  await touch(page, box.x + box.width * at.x, box.y + box.height * at.y, hold);
-}
-
-/** Watches the page from now on for any element that `selector` matches, at any moment: a flag that the page keeps. A
- *  browser sends the mouse events of a touch after its release, and a part that listens to them shows its hover then;
- *  where a later mouseleave comes, the hover ends within a moment, so a look after a wait would miss it. */
-const watch = (page: Page, selector: string) => page.evaluate(sel => {
-  const w = window as unknown as { __seen: boolean; __watch?: MutationObserver };
-  const look = () => { if (document.querySelector(sel)) w.__seen = true; };
-  w.__seen = false;
-  w.__watch?.disconnect();
-  w.__watch = new MutationObserver(look);
-  w.__watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-  look();
-}, selector);
-/** Whether the watched element showed since `watch`. */
-const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: boolean }).__seen);
-
-/** What a case needs of a site: how to open its review. */
-type Site = { name: string; open: (page: Page) => Promise<void>; skipped?: (page: Page) => Promise<string> };
-const HEDGE_SCHOOL: Site = {
-  name: "Hedge School",
-  async open(page) {
-    await openReviewFile(page, "tests/fixtures/hedgefund-review.json",
-                         { engine: { on: false }, display: { judge: "edge" }, consent: { games: "denied" } });
-  },
-};
-const CYANOTYPE: Site = {
-  name: "Cyanotype",
-  skipped: noReview,
-  async open(page) {
-    await declineGames(page.context()); // the consent banner would cover the page (cyanotype-consent.ts)
-    await reviewTestGame(page, { judge: "edge" }, { on: false });
-  },
-};
 
 for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the charts on a touch screen`, () => {
   test.use(PHONE);
@@ -88,7 +33,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the c
     const here = (page: Page) => figure(page).locator("svg line.stroke-last").getAttribute("x1");
 
     async function open(page: Page) {
-      await site.open(page);
+      await site.open(page, { judge: "edge" });
       if (name === "Difficulty") await page.getByRole("group", { name: "Chart" }).getByRole("button", { name }).tap();
       await expect(figure(page)).toBeVisible();
     }
@@ -130,7 +75,7 @@ test.describe("Hedge School: the board on a touch screen", () => {
   const board = (page: Page) => page.locator("svg.board").first();
 
   async function openReview(page: Page, move: number) {
-    await HEDGE_SCHOOL.open(page);
+    await HEDGE_SCHOOL.open(page, { judge: "edge" });
     await toMove(page, move);
     await expect(board(page)).toBeVisible();
   }

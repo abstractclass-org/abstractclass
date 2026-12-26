@@ -11,36 +11,23 @@
 // images, for a look. Run: npx playwright test tests/engine-line-image.spec.ts --project=chromium.
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { declineGames } from "./cyanotype-consent.ts";
-import { noReview, reviewTestGame } from "./cyanotype-review.ts";
+import { downloaded } from "./line-image.ts";
 import { toMove } from "./move-header.ts";
-import { expect, test, type Locator, type Page } from "./page-log.ts";
-import { openReviewFile } from "./review-file.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { CYANOTYPE, HEDGE_SCHOOL, PHONE, SETTLE_MS, touchOn, type ReviewSite } from "./touch.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 /** The position on screen: after the game's move AT. The cases use the engine's line up to its third edge. */
 const AT = 9, EDGES = 3;
-/** How long a long press holds (the menu opens after 700 ms), and how long a case waits after its release. */
-const HOLD_MS = 900, SETTLE_MS = 600;
+/** How long a long press holds: longer than touch.ts's HOLD_MS, since Chromium's touch emulation clicks at the release
+ *  after 900 ms (ReviewView.svelte, clickGuard), and the cases check that this click plays nothing. */
+const HOLD_MS = 900;
 
-/** What a case needs of a site: how to open its review, the start of its images' names, and its word for a move.
- *  `at`: the position on screen, where the site's game needs another than AT. */
-type Site = { name: string; file: string; move: string; open: (page: Page) => Promise<void>;
-              skipped?: (page: Page) => Promise<string>; at?: number };
-const HEDGE_SCHOOL: Site = {
-  name: "Hedge School", file: "hedge-school", move: "edge",
-  open: page => openReviewFile(page, "tests/fixtures/hedgefund-review.json", { engine: { on: false }, consent: { games: "denied" } }),
-};
-const CYANOTYPE: Site = {
-  name: "Cyanotype", file: "cyanotype", move: "move", skipped: noReview,
-  async open(page) {
-    await declineGames(page.context()); // the consent banner would cover the page (cyanotype-consent.ts)
-    await reviewTestGame(page, {}, { on: false });
-  },
-};
+/** A site's review, the start of its images' names, and its word for a move. `at`: the position on screen, where the
+ *  site's game needs another than AT. */
+type Site = ReviewSite & { file: string; move: string; at?: number };
 const MISTAK_SITE: Site = {
   name: "Mistak", file: "mistak", move: "move", skipped: async () => (MISTAK ? "" : NO_MISTAK),
   // After move 9 of Mistak's test game, the first candidate has too few visits for a line (packages/analysis's
@@ -50,6 +37,11 @@ const MISTAK_SITE: Site = {
     await openMistakReview(page);
   }, at: 4,
 };
+const SITES: Site[] = [
+  { ...HEDGE_SCHOOL, file: "hedge-school", move: "edge" },
+  { ...CYANOTYPE, file: "cyanotype", move: "move" },
+  MISTAK_SITE,
+];
 
 /** The edges of the engine's line under the table. */
 const lineEdges = (page: Page) => page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
@@ -70,18 +62,6 @@ async function unplayed(page: Page) {
 const firstRow = (page: Page) => page.locator("tr[data-rank='1']");
 const rowMark = (page: Page) => firstRow(page).evaluate(row => getComputedStyle(row).boxShadow);
 
-/** A long press on the middle of `target`, with CDP touch events: touchStart, HOLD_MS, touchEnd. */
-async function longPress(page: Page, target: Locator) {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    await page.waitForTimeout(HOLD_MS);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally { await cdp.detach(); }
-}
-
 /** Keeps each text that the page writes on a canvas from now on: an image's caption is written so
  *  (@abstractclass/review/boardImage.ts). `written` gives them. */
 const watchCaptions = (page: Page) => page.evaluate(() => {
@@ -94,13 +74,6 @@ const watchCaptions = (page: Page) => page.evaluate(() => {
   };
 });
 const written = (page: Page) => page.evaluate(() => (window as unknown as { __written: string[] }).__written.join("\n"));
-
-/** The file that a download gives, when `act` starts it: its name and where it is. */
-async function downloaded(page: Page, act: () => Promise<unknown>) {
-  const [file] = await Promise.all([page.waitForEvent("download"), act()]);
-  const path = (await file.path())!;
-  return { name: file.suggestedFilename(), path };
-}
 
 /** With LINE_IMAGE_DIR set: a crop of the open menu and the engine's line, and a copy of a saved file. */
 async function lookAt(page: Page, name: string) {
@@ -117,7 +90,7 @@ function keep(name: string, from: string) {
   copyFileSync(from, join(LOOK_DIR, name));
 }
 
-for (const site of [HEDGE_SCHOOL, CYANOTYPE, MISTAK_SITE]) test.describe(`${site.name}: the image of the engine's line`, () => {
+for (const site of SITES) test.describe(`${site.name}: the image of the engine's line`, () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(5 * 60_000);
     const why = await site.skipped?.(page);
@@ -186,7 +159,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE, MISTAK_SITE]) test.describe(`${site
       const edge = lineEdges(page).nth(EDGES - 1);
       await expect(edge).toBeVisible({ timeout: 60_000 });
       const stays = await unplayed(page);
-      await longPress(page, edge);
+      await touchOn(page, edge, HOLD_MS);
       await expect(page.getByRole("menuitem")).toHaveText(["Copy static", "Save static", "Save animated"]);
       await page.waitForTimeout(SETTLE_MS);
       await lookAt(page, `${site.file}-menu-390.png`);
@@ -196,7 +169,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE, MISTAK_SITE]) test.describe(`${site
       // A candidate's row: its click pins the candidate (its left mark), so a release that clicked would change it.
       await expect(page.getByRole("menu")).toBeHidden();
       const mark = await rowMark(page);
-      await longPress(page, firstRow(page));
+      await touchOn(page, firstRow(page), HOLD_MS);
       await expect(page.getByRole("menuitem")).toHaveText(["Copy static", "Save static", "Save animated"]);
       await page.waitForTimeout(SETTLE_MS);
       expect(await rowMark(page), "the candidate is not pinned").toBe(mark);

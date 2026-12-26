@@ -6,6 +6,7 @@
 // "Save image" saves the copy's image, also after a change of theme. A change of theme while the site makes the
 // animated image starts it again: each of its frames has the new theme, and its colour table starts with the colours
 // that the site's tokens give. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
+// engine-line-image.spec.ts takes `downloaded` alone.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FLAT } from "../../../packages/review/src/boardImage.ts";
@@ -67,11 +68,17 @@ export async function generateImage(page: Page, move: number, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-/** The file that a download gives, when `act` starts it. With `name`, its name is checked too. */
-async function downloaded(page: Page, act: Promise<unknown>, name?: string): Promise<Buffer> {
-  const [file] = await Promise.all([page.waitForEvent("download"), act]);
-  if (name) expect.soft(file.suggestedFilename(), "the saved file's name").toBe(name);
-  return readFileSync((await file.path())!);
+/** The file that a download gives, when `act` starts it: its name and where it is. */
+export async function downloaded(page: Page, act: () => Promise<unknown>) {
+  const [file] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: file.suggestedFilename(), path: (await file.path())! };
+}
+
+/** The contents of the file that `item` saves (generateImage). With `name`, its name is checked too. */
+async function savedImage(page: Page, move: number, item: string, name?: string): Promise<Buffer> {
+  const file = await downloaded(page, () => generateImage(page, move, item));
+  if (name) expect.soft(file.name, "the saved file's name").toBe(name);
+  return readFileSync(file.path);
 }
 
 /** The PNG that "Copy static" puts on the clipboard. */
@@ -97,7 +104,8 @@ async function savedAfterRefusedCopy(page: Page, move: number, other: Theme): Pr
   await generateImage(page, move, "Copy static");
   await expect(page.getByText("This browser cannot copy an image. Save the image as a file.")).toBeVisible();
   await setTheme(page, other);
-  return downloaded(page, page.getByRole("button", { name: "Save image" }).click());
+  const file = await downloaded(page, () => page.getByRole("button", { name: "Save image" }).click());
+  return readFileSync(file.path);
 }
 
 /** Changes the page to the theme `other` when the site draws the next image's first board
@@ -128,11 +136,11 @@ export async function expectThemedImages(page: Page, place: string, move: number
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const want = await tokens(page);
-    const copy = await copied(page, move), save = await downloaded(page, generateImage(page, move, "Save static"), name);
+    const copy = await copied(page, move), save = await savedImage(page, move, "Save static", name);
     const refused = await savedAfterRefusedCopy(page, move, other);
     await setTheme(page, theme);
     await changeThemeAtFirstBoard(page, other);
-    const gif = await downloaded(page, generateImage(page, move, "Save animated"), name?.replace(/\.png$/, "-animated.gif"));
+    const gif = await savedImage(page, move, "Save animated", name?.replace(/\.png$/, "-animated.gif"));
     await expect(page.locator("html"), `${place}, ${theme}: the change of theme`).toHaveAttribute("data-theme", other);
     const changed = await tokens(page);
     await setTheme(page, theme);
