@@ -9,7 +9,8 @@
 // answered, the room goes and the form's failure lines do not move the page. From 640 pixels the
 // card is narrower than the window and the page keeps no room. The line of a game that the browser did not delete shows in
 // the game's row, so that it is in view in a long list too, and from 640 pixels the list keeps the card's room for it
-// (GameList.svelte). A touch screen, as a phone: the document scrolls (site.css).
+// (GameList.svelte). A touch screen, as a phone: the document scrolls (site.css). In a window as narrow with a mouse, the
+// page's area scrolls, and its end clears the card too.
 // The review file and the keeps fail with a fault that keeps nothing: each write gives a value that the browser cannot
 // copy (not-kept.ts, uncopyableWrites). Mistak shows the banner in a build that stores practice games
 // (MISTAK_STORE_PRACTICE_GAMES), as check:all's and CI's do, and its Practice keeps the same room: on its start and in
@@ -18,14 +19,13 @@
 // MISTAK_BASE_URL.
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { reviewLink } from "../../../packages/analysis/src/share.ts";
-import { NAME } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { ENCLOSURE_CODE } from "../src/lib/game/share.ts";
 import { parseRecord as readBlueprints } from "../../cyanotype/src/lib/game/record.ts";
 import { reviewLink as blueprintsLink } from "../../cyanotype/src/lib/game/share.ts";
 import { CYANOTYPE, reviewStoredFile, testRecord, toolLink } from "./cyanotype-review.ts";
 import { uncopyableWrites } from "./not-kept.ts";
-import { deleteGame, failDeletes, openKeptGames } from "./kept-game.ts";
+import { deleteGame, failDeletes, holdGames, openKeptGames } from "./kept-game.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
 import { MISTAK, MISTAK_REVIEW, THREE_MOVES, atMistak, openMistakReview, readMistakReview } from "./mistak-review.ts";
 import { practiceGameOn } from "./mistak-practice.ts";
@@ -64,7 +64,7 @@ const SITES = [
                                        button: "Review it" },
     } },
   { name: "Cyanotype", at: (path: string) => new URL(path, CYANOTYPE).href, game: testRecord, file: FIXTURE,
-    paste: "A game record", storeReview: (page: Page) => reviewStoredFile(page),
+    paste: "A game record", storeReview: reviewStoredFile,
     arrivals: {
       "the import page": { path: () => toolLink({ at: 5 }), button: "Review the game" },
       "the shared review's arrival": { path: () => blueprintsLink("", sent(readBlueprints(testRecord(2))), [], RUN),
@@ -73,7 +73,7 @@ const SITES = [
                                  button: null },
     } },
   { name: "Mistak", at: atMistak, game: () => THREE_MOVES, file: MISTAK_REVIEW, paste: "A link to a game, or a game record",
-    storeReview: (page: Page) => openMistakReview(page),
+    storeReview: openMistakReview,
     arrivals: {
       "the import page": { path: () => `/import#${new URLSearchParams({ tool: "bookmarklet", v: String(BOOKMARK_VERSION),
                                                                          site: "playtak.com", record: THREE_MOVES })}`,
@@ -150,23 +150,6 @@ const layoutShift = (page: Page) => page.evaluate(async () => {
   return shifts.filter(shift => !shift.hadRecentInput).reduce((sum, shift) => sum + shift.value, 0);
 });
 
-/** Another tab, on the site's page at `url`, holds the browser's store of the site: what a page reads of it waits until
- *  the call that this answers. */
-async function holdStore(page: Page, url: string) {
-  const other = await page.context().newPage();
-  await other.goto(url);
-  await other.evaluate(name => new Promise<void>((held, fail) => {
-    const opened = indexedDB.open(name);
-    opened.onerror = () => fail(opened.error);
-    opened.onsuccess = () => {
-      const stores = [...opened.result.objectStoreNames], store = opened.result.transaction(stores, "readwrite").objectStore(stores[0]);
-      const keep = () => { store.count().onsuccess = () => { held(); keep(); }; }; // a request on its way keeps the hold
-      keep();
-    };
-  }), NAME);
-  return () => other.close();
-}
-
 /** The page waits for what `release` lets go, with the card on it and the card's room in the window. Then its `content`
  *  comes. */
 async function opensUnderCard(page: Page, content: Locator, release: () => unknown) {
@@ -184,20 +167,23 @@ const dock = (page: Page) => page.evaluate(() =>
 /** While the card shows, the room at the end of the page's area is as tall as the card's cover, less the step bar's
  *  own room when a bar is at the window's foot (a game in progress), and the page's content (its footer last) ends
  *  above the card once the page scrolls to its end. The content is what the page scrolls: a part fixed to the window,
- *  as the step bar under the card, is not. */
+ *  as the step bar under the card, is not. Nor is a control for screen readers alone (sr-only, 1 pixel high), which the
+ *  area's scroll does not move. */
 async function endAboveCard(page: Page) {
   await expect(card(page)).toBeVisible({ timeout: 60_000 });
   // Once the card stops changing its height: its text wraps again when the page's scroll bar comes
   await expect.poll(async () => Math.abs(parseFloat(await room(page, "height")) - (await cardCover(page) - await dock(page))))
     .toBeLessThan(0.5);
   const cover = await cardCover(page);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.evaluate(() => { // the document, or on a screen with a mouse the area
+    for (const scrolls of [document.documentElement, document.getElementById("page")!]) scrolls.scrollTo(0, scrolls.scrollHeight);
+  });
   const last = await page.evaluate(() => {
     const area = document.getElementById("page")!;
     const fixed = (e: Element | null): boolean =>
       !!e && e !== area && (getComputedStyle(e).position === "fixed" || fixed(e.parentElement));
     return Math.max(...[...area.querySelectorAll("*")].filter(e => !fixed(e))
-      .map(e => e.getBoundingClientRect()).filter(r => r.height > 0).map(r => r.bottom));
+      .map(e => e.getBoundingClientRect()).filter(r => r.height > 1).map(r => r.bottom));
   });
   expect(last).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight) - cover + 0.5);
 }
@@ -302,7 +288,9 @@ for (const site of SITES) {
       // that the two come in this order on a slow machine too.
       test("a stored review that opens under the card is no layout shift", async ({ page }) => {
         await site.storeReview(page);
-        const release = await holdStore(page, site.at("/about"));
+        const other = await page.context().newPage();
+        await other.goto(site.at("/about"));
+        const release = await holdGames(other);
         await page.reload();
         await opensUnderCard(page, page.locator("main.review:not([aria-busy])"), release);
         expect(await layoutShift(page)).toBeLessThan(0.1);
@@ -340,6 +328,17 @@ for (const site of SITES) {
         }
       });
     }
+  });
+
+  test.describe(`${site.name}, a window 390 px wide with a mouse`, () => {
+    test.use({ viewport: phone(390) });
+    test.beforeEach(() => skipNoSite(site.name));
+
+    test("while the card shows, the page's end scrolls above it in the page's area", async ({ page }) => {
+      await page.goto(site.at("/review"));
+      await endAboveCard(page);
+      expect(await page.evaluate(() => document.getElementById("page")!.scrollTop)).toBeGreaterThan(0);
+    });
   });
 
   // From 640 pixels up to about 800, the card reaches under the line's place at the right of its row
