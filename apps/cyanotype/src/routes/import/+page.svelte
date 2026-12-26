@@ -34,6 +34,7 @@
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import type { Checked } from "#lib/game/check.ts";
   import { keepChecked } from "#lib/game/import.ts";
@@ -171,7 +172,7 @@
   {:else if phase.at === "partner"}
     <PartnerArrival from={phase.from} save={phase.save} />
   {:else if phase.at === "failed"}
-    <p class="error-quote" role="alert">{phase.message}</p>
+    <p class="error-quote" role="alert"><AlertText line={phase.message} /></p>
     <!-- `help`: the line that helps after a game that the browser did not keep (keepHelp), in strict Simplified
          Technical English, as text that a player follows. -->
     {#if phase.help}<p>{phase.help}</p>

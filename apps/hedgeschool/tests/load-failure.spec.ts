@@ -303,9 +303,9 @@ for (const site of SITES) {
       expect(await alert(page).ariaSnapshot()).toBe(`- alert: ${line}`);
     });
 
-    // Practice's, the review's and the editors' lines that can come with their page, or as soon as the engine answers,
-    // with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte). `says`: a part of the
-    // line. `open`: brings the page, after the clock stops.
+    // Practice's, the review's, the editors' and the import pages' lines that can come with their page, or as soon as
+    // the engine answers, with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte).
+    // `says`: a part of the line. `open`: brings the page, after the clock stops.
     const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
     const record = new URLSearchParams({ record: site.illegal });
     const early: { line: string; says: string; before?: (page: Page, at: (path: string) => string) => Promise<unknown>;
@@ -324,6 +324,9 @@ for (const site of SITES) {
         open: (page, at) => page.goto(at("/review#packed=AAAA")) },
       { line: "the review's line for a site that is no partner", says: "the link names a site that is not one of",
         open: (page, at) => page.goto(at("/review#" + new URLSearchParams({ from: "https://example.com" }))) },
+      { line: "the import page's line for a record that does not read",
+        says: `could not ${site === HEDGE_SCHOOL ? "import" : "read"} the game: `,
+        open: (page, at) => page.goto(at("/import#" + new URLSearchParams({ record: "not a record" }))) },
       { line: "the review's line for a kept game that the engine fails to read", says: failed(site, "Load the page"),
         before: async (page, at) => {
           await page.goto(at("/review"));
