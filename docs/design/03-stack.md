@@ -147,6 +147,8 @@ new builds arrive often.
 - `packages/site/src/site.css`: the general colour tokens, Tailwind's theme from them, and the base element styles.
   It also holds the general controls (the main button, the danger button `btn-danger`, the icon button, the dialogs,
   the menus and the keys' lists), their tokens `--error` and `--danger`, and the one-column variant on a screen.
+  Its class `error-quote` is for an error's line that quotes what a player, a link, a file or another site gave: the
+  error's colour, and a break inside a long word.
   `packages/review/src/review.css`: the view's tokens (the quality labels', the last move's, the score line's, the
   engine's and the notes'), the one-column layout's variant, `bar-glider` and the step bar's dock.
   `src/app.css`: Hedge School's own tokens (the accent, the board's, the area line's and the position symbols' shades)

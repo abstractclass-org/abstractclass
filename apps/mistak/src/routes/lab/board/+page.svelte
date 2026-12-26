@@ -150,7 +150,7 @@
     <p class="text-sm text-muted" role="status">Starting the engine…</p>
   {/if}
   {#if answer?.refused}
-    <p class="text-sm text-error [overflow-wrap:anywhere]" role="alert" data-refused>
+    <p class="text-sm error-quote" role="alert" data-refused>
       The engine refuses this position. {answer.refused}
     </p>
   {:else if unreached.length}

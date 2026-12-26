@@ -16494,3 +16494,35 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
 - **Not shown in a walk:** the threat's line and the weak walls, which need the engine.
 - **Time:** three runs of the eight cases took 1.6, 1.9 and 2.1 minutes, from the development servers on the owner's
   machine beside other jobs. Without the by-move walk of the long game, the file shows 1,158 positions, not 1,400.
+
+### A refusal breaks a long word that it quotes (2026-12-26)
+
+- **The fault:** an error's line can quote a word that the site could not read, from a player's record, a link, a file
+  or a partner's message. A word of 45 characters with no space made the line wider than a phone. The entry above cured
+  the same fault for a player's name.
+- **The widths,** in Playwright's Chromium 153, headless, with a window of 320 pixels. Each number is the pixels too
+  many, in Segoe UI and in DejaVu Sans:
+
+  | Line | Sites | Segoe UI | DejaVu Sans |
+  |---|---|---|---|
+  | The import page | Hedge School, Cyanotype | 17 to 20 | 65 to 70 |
+  | A shared review's arrival, a partner's arrival | all three | 17 to 20 | 65 to 70 |
+  | The review of a game that the browser does not have | Hedge School, Cyanotype | 20 | 70 |
+  | The Review tab, a review file | all three | 59 | 107 |
+  | The Analysis board, a link | all three | 17 to 20 | 65 to 70 |
+  | Openings, a link | Hedge School | 17 | 65 |
+  | Practice, a start brought | all three | 17 | 62 |
+  | The same line beside a game in progress | all three | past the line's own box | 11 |
+  | The board's Import dialog, past its box | all three | 5 | 50 |
+  | The toast of a partner's refusal to save, past its box | all three | 14 | 59 |
+
+  At 390 pixels, only the review file's line in DejaVu Sans was too wide, by 37. After the change each line fits.
+- **The choice:** one shared class, `error-quote` (`packages/site/src/site.css`). It gives the error's colour and
+  `overflow-wrap: anywhere`. The lines differ in their margins, sizes, boxes and ids, so a shared component would take
+  each of these as a setting. Most of the lines stand in a grid or a flex row, where `break-word` does not help.
+  `anywhere` also breaks the word in a box with its own width. The four lines that had the rule take the class too.
+- **Which lines take it:** a line that quotes what a player, a link, a file or another site gave. An error's line with
+  the site's own words keeps `text-error`. The board editor's refusal fits, and stays as it is.
+- **The check:** `scripts/error-lines.test.mjs` asks for `text-error` on each alert. It also takes a shared class of
+  `site.css` that applies `text-error`.
+- **Short words:** the lines' boxes are the same before and after, at 320, 390 and 1280 pixels, in the two fonts.

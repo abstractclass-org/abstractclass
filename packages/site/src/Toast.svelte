@@ -79,7 +79,7 @@
      role="status" aria-live="polite" bind:this={status} onfocusin={took}>
   {#if shown}
     <div class="flex items-start gap-3 px-4 py-2.5 raised rounded-lg text-sm">
-      <p class={failed ? "text-error" : "text-ink"}>{shown}</p>
+      <p class={failed ? "error-quote" : "text-ink"}>{shown}</p>
       {#if action}<button type="button" class="flex-none px-2 py-0 text-sm" onclick={pressed(action.onclick)}>{action.label}</button>{/if}
       {#if onclose}<button type="button" class="-mr-1 px-1.5 py-0 text-muted bg-transparent border-0" aria-label="Close"
                            onclick={pressed(onclose)}>×</button>{/if}

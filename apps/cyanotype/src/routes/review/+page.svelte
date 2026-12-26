@@ -398,7 +398,7 @@
   </div>
 {:else if failure}
   <div class={MESSAGE}>
-    <p class="text-error" role="alert">{failure}</p>
+    <p class="error-quote" role="alert">{failure}</p>
     {#if !kept}<p class="mt-2">You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
   </div>
 {:else if !shown}

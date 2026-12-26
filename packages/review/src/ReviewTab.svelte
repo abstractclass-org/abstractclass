@@ -283,7 +283,7 @@
                 aria-describedby={form.problem ? "record-problem game-hint" : "game-hint"}
                 class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
                 placeholder={box.placeholder}></textarea>
-      {#if form.problem}<div {@attach intoViewClearOfCard}><p id="record-problem" class="mt-1.5 text-error [overflow-wrap:anywhere]" role="alert">{form.problem}</p>
+      {#if form.problem}<div {@attach intoViewClearOfCard}><p id="record-problem" class="mt-1.5 error-quote" role="alert">{form.problem}</p>
         <!-- The line that helps after a game that the browser did not keep (keepHelp): strict Simplified Technical English. -->
         {#if importHelp}<p class="mt-1 text-sm">{importHelp}</p>{/if}</div>{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
@@ -304,7 +304,7 @@
       <span class="flex-1 min-w-56 text-xs text-muted">A review file that {site} exported, from this browser or another. You
         can also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
-    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 text-error" role="alert">{fileProblem.text}</p>
+    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 error-quote" role="alert">{fileProblem.text}</p>
       {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 

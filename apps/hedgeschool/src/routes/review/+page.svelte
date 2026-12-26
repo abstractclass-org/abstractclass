@@ -416,7 +416,7 @@
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
 {:else if failure}
-  <p class="{MESSAGE} text-error" role="alert">{failure}</p>
+  <p class="{MESSAGE} error-quote" role="alert">{failure}</p>
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "game")}</p>
 {:else if R}

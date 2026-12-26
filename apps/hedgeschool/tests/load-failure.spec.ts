@@ -424,6 +424,18 @@ for (const site of SITES) {
       await expectFailed(arrival, "partner_review", "link");
     });
 
+    test("a partner's message with a long word is no wider than a phone", { tag },
+         async ({ page, context, baseURL }) => {
+      const word = "Bartholomew_the_Extraordinarily_Patient_Rival";
+      const arrival = await sendKept(page, context, baseURL, { type: `${site.messages}:failed`, message: word });
+      await arrival.setViewportSize({ width: 320, height: 700 });
+      await expect(alert(arrival)).toContainText(word, { timeout: 60_000 });
+      await arrival.waitForFunction(() => document.fonts.status === "loaded");
+      // The page, and the page area, which scrolls with a mouse
+      expect(await arrival.evaluate(() => [document.documentElement, document.getElementById("page")!]
+        .map(e => e.scrollWidth - e.clientWidth))).toEqual([0, 0]);
+    });
+
     test("a partner's file that the site cannot read counts as `file`", { tag }, async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, baseURL, review("{}"));
       await expect(alert(arrival)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });

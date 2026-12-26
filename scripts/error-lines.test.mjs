@@ -1,7 +1,8 @@
 // An error's text takes the error's colour (docs/decisions/product.md, "An error's text takes the error's colour on the
 // three sites"). Two rules, over the sources of the sites and the shared packages (apps/*/src and packages/*/src):
 //
-// 1. In each .svelte file, an element with role="alert" has the class text-error, on it or on an element in it. The
+// 1. In each .svelte file, an element with role="alert" has the class text-error, on it or on an element in it. A
+//    shared class of packages/site/src/site.css that applies text-error (@utility error-quote) counts as it. The
 //    files are read with Svelte's own parser, so a tag over several lines and a class in an expression count. An alert
 //    that shows its text through a snippet or a component takes the class itself: the rule does not look in there.
 //    Nor does it know which text is the failure's own: in an alert with other lines, the author gives it the class.
@@ -40,6 +41,11 @@ const ALERT_RULE = 'an element with role="alert" says that something failed, so 
 const BLUNDER_RULE = "text-blunder and its token --blunder are the ink of the quality label Blunder and stand only in "
   + "their places (BLUNDER_PLACES in scripts/error-lines.test.mjs). An error's text takes text-error";
 
+/** The classes that give an error's colour: text-error, and each @utility of the CSS text `css` that applies it. */
+const errorClasses = css => ["text-error", ...[...css.matchAll(/@utility ([\w-]+) \{([^}]*)\}/g)]
+  .filter(([, , body]) => /@apply [^;]*(?<![\w:-])text-error(?![\w/-])/.test(body)).map(([, name]) => name)];
+const ERROR_CLASSES = errorClasses(readFileSync(join(ROOT, "packages/site/src/site.css"), "utf8"));
+
 /** The source files under apps/*\/src and packages/*\/src with one of these endings: [path from the root, text]. */
 const sources = (...endings) => globSync(endings.map(ending => `{apps,packages}/*/src/**/*${ending}`), { cwd: ROOT })
   .map(path => [path.replaceAll("\\", "/"), readFileSync(join(ROOT, path), "utf8")]);
@@ -68,7 +74,7 @@ function uncolouredAlerts(parse, file, text) {
   return [...nodes(parse(text, { modern: true }).fragment)]
     .filter(element => named(element, "role").some(role => words(role).includes("alert")))
     .filter(alert => ![...nodes(alert)].some(element =>
-      named(element, "class").some(c => words(c).includes("text-error"))
+      named(element, "class").some(c => words(c).some(word => ERROR_CLASSES.includes(word)))
       || element.attributes?.some(a => a.type === "ClassDirective" && a.name === "text-error")))
     .map(alert => `${file}:${text.slice(0, alert.start).split("\n").length}: ${ALERT_RULE}`);
 }
@@ -110,9 +116,18 @@ test("rule 1 names the line of an alert with no text-error, and takes each way t
       '<p class={["text-sm", failed && "text-error"]} role="alert">It failed.</p>',
       '<p class="{SMALL} text-error" role="alert">It failed.</p>',
       '<p class:text-error={failed} role="alert">It failed.</p>',
+      '<p class="mt-1.5 error-quote" role="alert">It failed.</p>',
       '<p role="status">It works.</p>',
     ]) assert.deepEqual(alertLines(good), [], good);
   });
+
+test("a shared class counts as text-error only while it applies it", () => {
+  assert.deepEqual(ERROR_CLASSES, ["text-error", "error-quote"]);
+  const utility = classes => errorClasses(`@utility error-quote {\n  @apply ${classes};\n}`);
+  assert.deepEqual(utility("text-sm text-error"), ["text-error", "error-quote"]);
+  for (const other of ["text-ink", "hover:text-error", "text-error-2"])
+    assert.deepEqual(utility(other), ["text-error"], other);
+});
 
 test("rule 2 names the line of Blunder's ink outside its places", () => {
   const { file, line } = BLUNDER_PLACES[0];

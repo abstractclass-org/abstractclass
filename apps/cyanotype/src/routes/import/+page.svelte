@@ -171,7 +171,7 @@
   {:else if phase.at === "partner"}
     <PartnerArrival from={phase.from} save={phase.save} />
   {:else if phase.at === "failed"}
-    <p class="text-error" role="alert">{phase.message}</p>
+    <p class="error-quote" role="alert">{phase.message}</p>
     <!-- `help`: the line that helps after a game that the browser did not keep (keepHelp), in strict Simplified
          Technical English, as text that a player follows. -->
     {#if phase.help}<p>{phase.help}</p>
