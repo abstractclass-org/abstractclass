@@ -45,6 +45,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
    - Its edges as far as the search trusts them (below), dashed in each mover's colour, each with a number in a circle
      of the mover's colour. The candidate is 1. The first build cut it at 6 edges (three turns), a number of the
      site's own, not of KaTrain's or Lizzie's: the visits alone end it now, as they end the listed line.
+     A number stands on its edge's midpoint. Where two edges of the line have one midpoint, the later number would hide
+     the earlier one. Each of the two then moves along its own edge, away from the other, so that it stands on its own
+     edge alone (`src/lib/board/lineNumbers.ts`). Midpoints 0.5 apart, the next distance, leave both numbers readable,
+     and there each number keeps its place.
    - The board shows what the line does: the edges it cuts leave the board and are drawn cut (faded, dashed, with ×,
      as the last edge's cut is), and the regions are the ones after the line's last drawn edge. The engine's rules
      give both (`describe` of each position along the line).
@@ -567,6 +571,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
   `judgeBranchMove`, `valuesAfter` (tests in Hedge School's `src/lib/review/enclosure.test.ts`).
 - `src/lib/board/Board.svelte`: `onlyActive` (the points that take the pointer), `oncandidatedblclick`, the pointer's
   press, drag and release (a click, a dragged edge, a note), and the notes drawn.
+- `src/lib/board/lineNumbers.ts`: `numberPlaces`, where the line's numbers stand, with tests in `lineNumbers.test.ts`.
+  The browser test, on the page and in the image: `tests/engine-line-image.spec.ts`.
 - `packages/review/src/notes.ts`: the notes, `toggleNote` and `brushFor` (tests in `notes.test.ts`), which Cyanotype's
   board uses too (its design 33, "The player's notes"). Their colours are in `packages/review/src/review.css`.
   The browser test of the notes on Practice's board: `tests/notes.spec.ts`.

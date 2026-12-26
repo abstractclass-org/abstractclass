@@ -5,12 +5,13 @@
 // board colour. The copied and the saved image have the same pixels. Where the browser refuses the copy, the note's
 // "Save image" saves the copy's image, also after a change of theme. A change of theme while the site makes the
 // animated image starts it again: each of its frames has the new theme, and its colour table starts with the colours
-// that the site's tokens give. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
+// that the site's tokens give. With LINE_IMAGE_DIR set, each image is also saved there, for a look. Besides, what the
+// specs of a line's numbers share: the boards that the site draws for its images, and the numbers on a board.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FLAT } from "../../../packages/review/src/boardImage.ts";
 import { setTheme, type Theme } from "./each-theme.ts";
-import { expect, type Page } from "./page-log.ts";
+import { expect, type Locator, type Page } from "./page-log.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 
@@ -72,6 +73,72 @@ export async function downloaded(page: Page, act: () => Promise<unknown>) {
   const [file] = await Promise.all([page.waitForEvent("download"), act()]);
   return { name: file.suggestedFilename(), path: (await file.path())! };
 }
+
+/** Keeps the drawing of each board that the site draws for an image from now on. The site draws each board as an SVG
+ *  image and decodes it (@abstractclass/review/boardImage.ts): one board for a static image, one for each frame of an
+ *  animated one. `imageBoards` gives the drawings, in order, and starts a new list. */
+export const keepImageBoards = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { boards: Promise<string>[] };
+  w.boards = [];
+  const decode = HTMLImageElement.prototype.decode;
+  HTMLImageElement.prototype.decode = function () {
+    w.boards.push(fetch(this.src).then(r => r.text()));
+    return decode.call(this);
+  };
+});
+export const imageBoards = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { boards: Promise<string>[] };
+  const boards = Promise.all(w.boards);
+  w.boards = [];
+  return boards;
+});
+
+/** The board of the static image that the menu of the line's move `move` saves. */
+export async function lineImageBoard(page: Page, move: Locator): Promise<string> {
+  await move.click({ button: "right" });
+  await downloaded(page, () => page.getByRole("menuitem", { name: "Save static" }).click());
+  return (await imageBoards(page))[0];
+}
+
+/** The numbers of the engine's line on the board on the page, or on an image's board (`drawing`): each with the middle of
+ *  its disc or triangle, in the units of the board's SVG. `seen` is false where a player does not see the whole of its
+ *  inscribed circle: something lies over its middle or near its edge (another number, or a panel over the board), or
+ *  that point is out of the board. */
+export const numbersDrawn = (page: Page, drawing?: string) => page.evaluate(drawing => {
+  const host = document.createElement("div");
+  if (drawing) {
+    host.innerHTML = drawing;
+    host.style.cssText = "position: fixed; left: 0; top: 0; z-index: 9999";
+    document.body.append(host);
+  }
+  const root = drawing ? host : document.querySelector(".board-wrap")!;
+  const shapes = [...root.querySelectorAll<SVGCircleElement | SVGPolygonElement>("g.line :is(circle, polygon):has(+ text)")];
+  // The line takes no pointer, and elementFromPoint finds only what takes one: here the shapes, and not their texts,
+  // whose boxes are higher than the discs where the board is small
+  const setPointerEvents = (ofShape: string, ofText: string) => shapes.forEach(shape => {
+    shape.style.pointerEvents = ofShape;
+    (shape.nextElementSibling as SVGTextElement).style.pointerEvents = ofText;
+  });
+  /** A shape's middle and the radius of its inscribed circle. */
+  const circleOf = (shape: SVGCircleElement | SVGPolygonElement) => {
+    if (shape instanceof SVGCircleElement) return ["cx", "cy", "r"].map(name => Number(shape.getAttribute(name)));
+    const corners = [...shape.points], mean = (of: number[]) => of.reduce((a, b) => a + b) / of.length;
+    const y = mean(corners.map(p => p.y));
+    return [mean(corners.map(p => p.x)), y, Math.max(...corners.map(p => p.y)) - y];
+  };
+  setPointerEvents("all", "none");
+  const found = shapes.map(shape => {
+    const [x, y, r] = circleOf(shape);
+    const seen = [[0, 0], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]].every(([dx, dy]) => {
+      const at = new DOMPoint(x + dx * r, y + dy * r).matrixTransform(shape.getScreenCTM()!);
+      return document.elementFromPoint(at.x, at.y) === shape;
+    });
+    return { number: shape.nextElementSibling!.textContent, x, y, seen };
+  });
+  setPointerEvents("", "");
+  host.remove();
+  return found;
+}, drawing);
 
 /** The contents of the file that `item` saves (generateImage). With `name`, its name is checked too. */
 async function savedImage(page: Page, move: number, item: string, name?: string): Promise<Buffer> {

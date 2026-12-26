@@ -32,6 +32,7 @@
   import { byMouse } from "@abstractclass/review/byMouse.ts";
   import { warningTriangle } from "@abstractclass/review/warningTriangle.ts";
   import { wallInk, type WallMark } from "#lib/review/weakWalls.ts";
+  import { numberPlaces } from "./lineNumbers.ts";
 
   interface Props {
     position: Position;
@@ -150,6 +151,10 @@
   // of the same size as a circle's, reads as well.
   const TRIANGLE_R = 0.23;
   const triangle = (x: number, y: number) => warningTriangle(x, y, TRIANGLE_R);
+  // The numbers' places, on their edges' midpoints but where one would hide another (lineNumbers.ts): two circles only on
+  // one midpoint. A triangle's corner reaches 0.55 above its centre, outline included, so 0.5 above it, the least
+  // distance of two midpoints, it covers half of another number.
+  const linePlaces = $derived(numberPlaces(drawnLine.map(l => l.edge), lineShape === "triangle" ? 0.5 : 0));
   const lineCuts = $derived(drawnLine.flatMap(l => (l.cut ? [l.cut] : [])));
   const shownEdges = $derived(([0, 1] as const).map(p => position.edges[p].filter(e => !lineCuts.some(c => sameEdge(c, e)))));
   const shownRegions = $derived(drawnLine.at(-1)?.regions ?? position.regions);
@@ -461,10 +466,11 @@
         <line {...seg(l.edge)} class="line-edge p{l.player}" />
       {/each}
       {#each drawnLine as l, i (i)}
-        {@const [lx, ly] = mid(l.edge)}
+        {@const lx = linePlaces[i][0]}
+        {@const ly = sy(linePlaces[i][1])}
         {#if lineShape === "triangle"}
           <!-- A warning sign: its corners rounded by a stroke of its own colour, inside the board's border, and its
-               centre (the centre of its inscribed circle) on the edge's midpoint, where the number stands -->
+               centre (the centre of its inscribed circle) where the number stands -->
           {@const points = triangle(lx, ly)}
           <polygon {points} class="line-triangle-border" />
           <polygon {points} class="line-triangle p{l.player}" />

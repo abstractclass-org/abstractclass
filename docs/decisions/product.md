@@ -16942,3 +16942,23 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   frame. Another case reads the line on a tablet. No test covers a board kept in the browser.
 - **A kept board still moves:** the page reads it from the browser's store after its first frames. A kept 6x6 board with
   a komi of 1.5 moved from 116.75 to 138.75 pixels too, in DejaVu Sans at 1280 pixels.
+
+### Hedge School: two numbers of a line on one midpoint (2026-12-26)
+
+abscls-e8gc2. Two edges of the engine's line can cross at their midpoints, and the line can play an edge again after a
+cut. Both numbers were drawn at one point, so the later one hid the earlier one, on the page and in the saved image.
+
+- **The change:** each of the two numbers moves 0.5 along its own edge, away from the other (0.35 on an edge of length
+  1). `numberPlaces` (`apps/hedgeschool/src/lib/board/lineNumbers.ts`) is the rule.
+- **Why along the edges, and not one below the other as on Cyanotype:** there a number belongs to a hex, and below is
+  still on the hex. Here it belongs to an edge. Below the crossing, a number stands on neither edge or on the wrong one.
+- **How often:** 28 of the 858 different stored lines that the page draws have a hidden number, one pair each: 26
+  crossings, and an edge played again in two lines. No line has three numbers on one midpoint. After the change no two
+  numbers of a line are nearer than 0.5.
+- **The discs that only overlap:** 262 of the 858 lines, those 28 included. Their midpoints are 0.5 apart, and a disc
+  covers about a tenth of the other. Both numbers can be read, so they stay.
+- **The threat's triangles** move from a distance of 0.5 on: the corner of the lower one reaches the middle of the
+  number above it.
+- **A third number near the pair** can stand where one of the two would go. The pair then takes the places with the most
+  room, and one of the two can stay on the midpoint: 3 of the 28 lines.
+- **No package:** the rule shares nothing with Cyanotype's `stackY`, which stays in its site.

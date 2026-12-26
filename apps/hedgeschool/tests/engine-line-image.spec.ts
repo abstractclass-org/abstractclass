@@ -6,14 +6,18 @@
 // The same edges, played in the tree, give the same static image from the move menu, byte for byte. On a candidate's
 // row the menu gives the candidate's whole line. The click plays nothing. On a touch screen (390 x 844) a long press
 // on an edge or on a candidate's row opens the same menu, and its release plays no line and pins no candidate.
+// Where two edges of Hedge School's line have one midpoint, each has its number on itself alone and nothing hides either,
+// on the page and in the image, and so have two edges of a threat.
 // A Cyanotype case skips, with a message, when its preview has none of the engine's files, and a Mistak case when
 // MISTAK_BASE_URL gives no preview. With LINE_IMAGE_DIR set, the spec saves there a crop of each menu and the saved
 // images, for a look. Run: npx playwright test tests/engine-line-image.spec.ts --project=chromium.
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { downloaded } from "./line-image.ts";
+import { edgeName, parseEdge } from "../src/lib/engine/notation.ts";
+import { downloaded, keepImageBoards, lineImageBoard, numbersDrawn } from "./line-image.ts";
 import { toMove } from "./move-header.ts";
 import { expect, test, type Page } from "./page-log.ts";
+import { earlierReview, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { CLICK_HOLD_MS, CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, PHONE, SETTLE_MS, touchOn, type ReviewSite }
@@ -174,4 +178,49 @@ for (const site of SITES) test.describe(`${site.name}: the image of the engine's
       await stays();
     });
   });
+});
+
+/** The numbers of a line on Hedge School's board (line-image.ts, numbersDrawn), in order: each with the edges of `line`
+ *  that go through its middle, and "hidden" where a player does not see the whole of it. */
+const onEdges = async (page: Page, line: string, drawing?: string) => (await numbersDrawn(page, drawing))
+  .map(({ number, x, y, seen }) => {
+    const through = line.split(" ").map(parseEdge).filter(e => {
+      const [x1, y1, x2, y2] = e, dx = x2 - x1, dy = y2 - y1, px = x - x1, py = 18 - y - y1, along = px * dx + py * dy;
+      return Math.abs(px * dy - py * dx) / Math.hypot(dx, dy) < 0.02 && along > 0 && along < dx * dx + dy * dy;
+    });
+    return `${number} on ${through.map(edgeName).join(" and ")}${seen ? "" : ", hidden"}`;
+  });
+
+test("Hedge School: two edges of a line with one midpoint each have their number on themselves", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1376, height: 952 });
+  await HEDGE_SCHOOL_REVIEW.open(page);
+  // The first choice after edge 2: its edges 2 and 3 cross at their midpoints
+  const line = "K9-N11 D9-G10 D10-G9", numbers = ["1 on K9-N11", "2 on D9-G10", "3 on D10-G9"];
+  await toMove(page, 2);
+  await keepImageBoards(page);
+  for (const n of [2, 3]) {
+    await lineEdges(page).nth(n - 1).hover();
+    await expect.poll(() => onEdges(page, line), `the page, up to edge ${n} of the line`).toEqual(numbers.slice(0, n));
+  }
+  for (const n of [2, 3]) {
+    const board = await lineImageBoard(page, lineEdges(page).nth(n - 1));
+    expect(await onEdges(page, line, board), `the image, up to edge ${n} of the line`).toEqual(numbers.slice(0, n));
+  }
+});
+
+test("Hedge School: two edges of a threat with one midpoint each have their triangle on themselves", async ({ page }) => {
+  // A review snapshot shows a stored threat with the engine off, and no stored review holds one. This one is made up:
+  // after edge 1 and Red's pass, the engine's result after edge 3, where Blue has a turn too.
+  const file = earlierReview("tests/fixtures/hedgefund-review.json") as Exclude<ReviewFileInput, string>;
+  const review = JSON.parse(file.buffer.toString()), moves = (key: string) => key.slice(key.lastIndexOf("|") + 1);
+  const [key, result] = review.analyses.find(([key]: [string]) => moves(key) === "A10-D9 N11-Q10 K9-N11");
+  review.analyses.push([key.replace(moves(key), "A10-D9 pass"), result]);
+  await page.setViewportSize({ width: 1376, height: 952 });
+  await openReviewFile(page, { ...file, buffer: Buffer.from(JSON.stringify(review)) },
+                       { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
+  await toMove(page, 1);
+  await page.keyboard.press("x");
+  await expect(page.locator(".board-wrap .line-triangle")).toHaveCount(2);
+  expect(await onEdges(page, "D9-G10 D10-G9")).toEqual(["1 on D10-G9", "2 on D9-G10"]);
 });

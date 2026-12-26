@@ -16,7 +16,8 @@ import { hexAt, hexKey } from "../../cyanotype/src/lib/board/hex.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
-import { downloaded, expectThemedImages, generateImage, type ImageChecks } from "./line-image.ts";
+import { downloaded, expectThemedImages, generateImage, imageBoards, keepImageBoards, lineImageBoard, numbersDrawn, type ImageChecks }
+  from "./line-image.ts";
 import { toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 
@@ -37,25 +38,6 @@ test("a review's images follow the theme that the page shows", async ({ page }) 
   await page.keyboard.press("Home");
   // The line of the game's first 10 moves
   await expectThemedImages(page, "cyanotype-review", 9, { boardAt: BOARD_AT, name: "cyanotype-start-line-10.png" });
-});
-
-/** Keeps the drawing of each board that the site draws for an image from now on. The site draws each board as an SVG
- *  image and decodes it (@abstractclass/review/boardImage.ts): one board for a static image, one for each frame of an
- *  animated one. `imageBoards` gives the drawings, in order, and starts a new list. */
-const keepImageBoards = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { boards: Promise<string>[] };
-  w.boards = [];
-  const decode = HTMLImageElement.prototype.decode;
-  HTMLImageElement.prototype.decode = function () {
-    w.boards.push(fetch(this.src).then(r => r.text()));
-    return decode.call(this);
-  };
-});
-const imageBoards = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { boards: Promise<string>[] };
-  const boards = Promise.all(w.boards);
-  w.boards = [];
-  return boards;
 });
 
 /** The turn's outlines on the field of an image's board: Board.svelte's last-move outlines, each clipped to its
@@ -184,13 +166,6 @@ const numbersIn = (page: Page, drawing?: string) => page.evaluate(drawing => {
   return marks.sort();
 }, drawing);
 
-/** The board of the static image that the menu of the line's move `move` saves. */
-async function lineImageBoard(page: Page, move: Locator): Promise<string> {
-  await move.click({ button: "right" });
-  await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
-  return (await imageBoards(page))[0];
-}
-
 /** Two first choices of stored reviews in which a player edits twice. At each length of the line, the edits as the
  *  hands after its last move name them, counted by hand from the moves. */
 const LINES = [
@@ -227,41 +202,11 @@ for (const { name, after, open, at } of LINES) test(`the engine's line marks its
 });
 
 /** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), from the top down: each
- *  number with the hex where its disc's middle is. The field's SVG has the plane's units, so a disc's place is in its
- *  attributes. A number ends with "hidden" where a player does not see its whole disc: something lies over its middle or
- *  near its edge (another number, or the hands' panel over the page's field), or that point is out of the field. */
-async function fieldNumbers(page: Page, drawing?: string): Promise<string[]> {
-  const discs = await page.evaluate(drawing => {
-    const host = document.createElement("div");
-    if (drawing) {
-      host.innerHTML = drawing;
-      host.style.cssText = "position: fixed; left: 0; top: 0; z-index: 9999";
-      document.body.append(host);
-    }
-    const root = drawing ? host : document.querySelector(".board-wrap")!;
-    const discs = [...root.querySelectorAll<SVGCircleElement>("g > circle:has(+ text)")];
-    // The line takes no pointer, and elementFromPoint finds only what takes one: here the discs, and not their texts,
-    // whose boxes are higher than the discs where the board is small
-    const setPointerEvents = (ofDisc: string, ofText: string) => discs.forEach(disc => {
-      disc.style.pointerEvents = ofDisc;
-      (disc.nextElementSibling as SVGTextElement).style.pointerEvents = ofText;
-    });
-    setPointerEvents("all", "none");
-    const found = discs.map(disc => {
-      const [x, y, r] = ["cx", "cy", "r"].map(name => Number(disc.getAttribute(name)));
-      const seen = [[0, 0], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]].every(([dx, dy]) => {
-        const at = new DOMPoint(x + dx * r, y + dy * r).matrixTransform(disc.getScreenCTM()!);
-        return document.elementFromPoint(at.x, at.y) === disc;
-      });
-      return { number: disc.nextElementSibling!.textContent, x, y, seen };
-    });
-    setPointerEvents("", "");
-    host.remove();
-    return found;
-  }, drawing);
-  return discs.toSorted((a, b) => a.y - b.y || a.x - b.x)
-    .map(d => `${d.number} on ${hexKey(hexAt(d.x, d.y))}${d.seen ? "" : ", hidden"}`);
-}
+ *  number with the hex where its disc's middle is, and "hidden" where a player does not see its whole disc
+ *  (line-image.ts, numbersDrawn). */
+const fieldNumbers = async (page: Page, drawing?: string) => (await numbersDrawn(page, drawing))
+  .toSorted((a, b) => a.y - b.y || a.x - b.x)
+  .map(d => `${d.number} on ${hexKey(hexAt(d.x, d.y))}${d.seen ? "" : ", hidden"}`);
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
   test.setTimeout(180_000);

@@ -91,8 +91,10 @@ a turn's start the pass places nothing, so nothing of the passer's is invincible
      enemy's colour), and the cuts and the regions stay as they are. The triangle points up, its corners rounded,
      and its number stands at its centre (the centre of its inscribed circle). The inscribed circle's radius is 0.27
      of the lattice's step, near a line's circle of 0.3, and the number has a circle's size, so that it reads as well
-     at every width. No other mark of the board is a triangle. The image of a line (design 07, item 17) and every
-     other line keep their circles.
+     at every width. No other mark of the board is a triangle. Two numbers whose midpoints are 0.5 apart or less move
+     apart along their edges, as two circles on one midpoint do (design 07, item 1): the lower triangle's corner would
+     reach the middle of the number above it. The image of a line (design 07, item 17) and every other line keep their
+     circles.
 6. **The area map follows it** as it follows any line (design 30, item 5): the map of the position after its last
    drawn edge, and "Maps of the threat: 1 of 2" while they come. Its step 0 is the position after the pass, whose map
    is the threat's search's. In After vs before, the map compares the position before the pass with the step shown,
