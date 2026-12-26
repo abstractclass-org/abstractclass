@@ -7,7 +7,7 @@
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
 // old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
-// anchor cell, both numbers stand on that cell and neither covers the other. The engine is off. Without the engine's
+// anchor cell, both numbers stand on that cell and nothing hides either. The engine is off. Without the engine's
 // files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
@@ -184,6 +184,13 @@ const numbersIn = (page: Page, drawing?: string) => page.evaluate(drawing => {
   return marks.sort();
 }, drawing);
 
+/** The board of the static image that the menu of the line's move `move` saves. */
+async function lineImageBoard(page: Page, move: Locator): Promise<string> {
+  await move.click({ button: "right" });
+  await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
+  return (await imageBoards(page))[0];
+}
+
 /** Two first choices of stored reviews in which a player edits twice. At each length of the line, the edits as the
  *  hands after its last move name them, counted by hand from the moves. */
 const LINES = [
@@ -214,28 +221,44 @@ for (const { name, after, open, at } of LINES) test(`the engine's line marks its
     await expect.poll(() => numbersIn(page), `the page, up to move ${k + 1} of the line`).toEqual(marks);
   }
   for (const [k, marks] of at.entries()) {
-    await moves.nth(k).click({ button: "right" });
-    await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
-    const [board] = await imageBoards(page);
+    const board = await lineImageBoard(page, moves.nth(k));
     expect(await numbersIn(page, board), `the image, up to move ${k + 1} of the line`).toEqual(marks);
   }
 });
 
 /** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), from the top down: each
- *  number with the hex where its disc's middle is, and the numbers whose discs touch or cover it. The field's SVG has
- *  the plane's units, so a disc's place is in its attributes. */
+ *  number with the hex where its disc's middle is. The field's SVG has the plane's units, so a disc's place is in its
+ *  attributes. A number ends with "hidden" where a player does not see its whole disc: something lies over its middle or
+ *  near its edge (another number, or the hands' panel over the page's field), or that point is out of the field. */
 async function fieldNumbers(page: Page, drawing?: string): Promise<string[]> {
   const discs = await page.evaluate(drawing => {
-    const root = drawing ? new DOMParser().parseFromString(drawing, "image/svg+xml") : document.querySelector(".board-wrap")!;
-    return [...root.querySelectorAll("g > circle + text")].map(text => {
-      const n = (name: string) => Number(text.previousElementSibling!.getAttribute(name));
-      return { number: text.textContent, x: n("cx"), y: n("cy"), r: n("r") };
+    const host = document.createElement("div");
+    if (drawing) {
+      host.innerHTML = drawing;
+      host.style.cssText = "position: fixed; left: 0; top: 0; z-index: 9999";
+      document.body.append(host);
+    }
+    const root = drawing ? host : document.querySelector(".board-wrap")!;
+    const discs = [...root.querySelectorAll<SVGCircleElement>("g > circle:has(+ text)")];
+    // The line takes no pointer, and elementFromPoint finds only what takes one: here the discs, and not their texts,
+    // whose boxes are higher than the discs where the board is small
+    const take = (on: boolean) => discs.forEach(disc => [disc, disc.nextElementSibling as SVGTextElement].forEach((e, i) =>
+      on ? e.style.setProperty("pointer-events", i ? "none" : "all") : e.style.removeProperty("pointer-events")));
+    take(true);
+    const found = discs.map(disc => {
+      const [x, y, r] = ["cx", "cy", "r"].map(name => Number(disc.getAttribute(name)));
+      const seen = [[0, 0], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]].every(([dx, dy]) => {
+        const at = new DOMPoint(x + dx * r, y + dy * r).matrixTransform(disc.getScreenCTM()!);
+        return document.elementFromPoint(at.x, at.y) === disc;
+      });
+      return { number: disc.nextElementSibling!.textContent, x, y, seen };
     });
+    take(false);
+    host.remove();
+    return found;
   }, drawing);
-  return discs.toSorted((a, b) => a.y - b.y || a.x - b.x).map(a => {
-    const covers = discs.filter(b => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r).map(b => b.number);
-    return `${a.number} on ${hexKey(hexAt(a.x, a.y))}${covers.length ? `, with ${covers}` : ""}`;
-  });
+  return discs.toSorted((a, b) => a.y - b.y || a.x - b.x)
+    .map(d => `${d.number} on ${hexKey(hexAt(d.x, d.y))}${d.seen ? "" : ", hidden"}`);
 }
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
@@ -244,20 +267,18 @@ test("the engine's line shows both numbers of two placements on one anchor cell"
   await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
   // The first choice after move 86: 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5. Its moves 1 and 5 have one anchor cell.
-  const four = ["4 on -6,4", "1 on -6,5", "3 on -4,5", "2 on -8,7"];
-  const five = ["4 on -6,4", "1 on -6,5", "3 on -4,5", "5 on -6,5", "2 on -8,7"];
+  const lengths = [[3, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "2 on -8,7"]],
+                   [4, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "5 on -6,5", "2 on -8,7"]]] as const;
   await toMove(page, 86);
   await keepImageBoards(page);
   const moves = page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
   await expect(moves, "the moves of the line").toHaveCount(5);
-  for (const [k, numbers] of [[3, four], [4, five]] as const) {
+  for (const [k, numbers] of lengths) {
     await moves.nth(k).hover();
     await expect.poll(() => fieldNumbers(page), `the field on the page, up to move ${k + 1} of the line`).toEqual(numbers);
   }
-  for (const [k, numbers] of [[3, four], [4, five]] as const) {
-    await moves.nth(k).click({ button: "right" });
-    await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
-    const [board] = await imageBoards(page);
+  for (const [k, numbers] of lengths) {
+    const board = await lineImageBoard(page, moves.nth(k));
     expect(await fieldNumbers(page, board), `the field in the image, up to move ${k + 1} of the line`).toEqual(numbers);
   }
 });
