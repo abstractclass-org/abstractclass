@@ -38,17 +38,17 @@ const CYANOTYPE_SITE: Site = {
 };
 
 // The game pages. `row` is the page's row that the button ends, with `last`, the row's own last item. Without a row,
-// the button is fixed in the window's lower right corner. `length` is the game's length as the import page gives it, `at`
-// the moves before the position that the page shows, and `record` the start of the moves in the record.
+// the button is fixed in the window's lower right corner. `length` is the game's length as the import page gives it,
+// `at` the moves before the position that the page shows, and `record` the start of the moves in the record.
 const PAGES = [
   { site: HEDGE_SCHOOL, game: "strategyjam.org", address: "https://strategyjam.org/enclosure/game/test01",
-    file: "strategyjam-enclosure.html", row: ".enc-legend", last: "can't be cut yet", size: 36,
+    file: "strategyjam-enclosure.html", row: { selector: ".enc-legend", last: "can't be cut yet" }, size: 36,
     length: "9 edges", at: "A7-A10 R9-T10 Q10-R8", record: "\n1. A7-A10 2. R9-T10 Q10-R8 3. A7-D10 " },
   { site: HEDGE_SCHOOL, game: "meaf.us", address: "https://meaf.us/sst1/?game=test-01&spectate=1",
-    file: "meaf-game.html", row: null, last: "", size: 60,
+    file: "meaf-game.html", row: null, size: 60,
     length: "5 edges", at: "D10-E13 Q10-R8", record: "\n1. D10-E13 2. Q10-R8 O11-Q10 3. " },
   { site: CYANOTYPE_SITE, game: "strategyjam.org", address: "https://strategyjam.org/blueprints/game/test01",
-    file: "strategyjam-blueprints.html", row: ".stage .actions", last: "Resign", size: 36,
+    file: "strategyjam-blueprints.html", row: { selector: ".stage .actions", last: "Resign" }, size: 36,
     length: "9 moves", at: "1@-1,1 1@1,-3 1@1,2", record: "\n1. 1@-1,1 2. 1@1,-3 1@1,2 3. 1@-1,-4 " },
 ] as const;
 
@@ -78,7 +78,6 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE_SITE])
     expect(matched.sort(), "a stand-in for each page").toEqual(matches.sort());
     // Tampermonkey's lists draw the icon as a file: an SVG with no xmlns draws nothing.
     const icon = /^\/\/ @icon +(data:.*)$/m.exec(header)![1];
-    await page.goto(new URL("/tools", site.base()).href);
     expect(await page.evaluate(async src => {
       const image = new Image();
       image.src = src;
@@ -86,7 +85,7 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE_SITE])
     }, icon), "the icon draws").toBe(64);
   });
 
-for (const { site, game, address, file, row, last, size, length, at, record } of PAGES)
+for (const { site, game, address, file, row, size, length, at, record } of PAGES)
   test(`${site.name}'s userscript on a ${game} page: the button in its place, and a click opens the game`,
        async ({ page }) => {
     if (site === CYANOTYPE_SITE) {
@@ -101,7 +100,7 @@ for (const { site, game, address, file, row, last, size, length, at, record } of
     await page.addScriptTag({ content: script });
 
     // The button, in the shadow root of its host, at the end of the page's row or of the page
-    const host = page.locator(`${row ?? "body"} > ${site.host}`).filter({ has: page.getByRole("button") });
+    const host = page.locator(`${row?.selector ?? "body"} > ${site.host}`).filter({ has: page.getByRole("button") });
     await expect(host, "the button's host").toHaveCount(1);
     expect(await host.evaluate(h => h.shadowRoot?.querySelectorAll("button").length), "in the shadow root").toBe(1);
     const button = host.getByRole("button");
@@ -122,8 +121,8 @@ for (const { site, game, address, file, row, last, size, length, at, record } of
 
     // Its place, as the tools page names it: the end of the row, or the lower right corner of the window
     if (row) {
-      const box = (await page.locator(row).boundingBox())!;
-      const before = (await page.getByText(last, { exact: true }).boundingBox())!;
+      const box = (await page.locator(row.selector).boundingBox())!;
+      const before = (await page.getByText(row.last, { exact: true }).boundingBox())!;
       expect(own.x + own.width, "the button ends the row").toBeCloseTo(box.x + box.width, 0);
       expect(own.x, "the button is after the row's last item").toBeGreaterThanOrEqual(before.x + before.width);
       expect(own.y + own.height / 2, "the button is in the row").toBeCloseTo(box.y + box.height / 2, 0);
@@ -139,6 +138,9 @@ for (const { site, game, address, file, row, last, size, length, at, record } of
     expect(tabs, "the click opens one tab").toHaveLength(1);
     const url = new URL(tabs[0]), sent = new URLSearchParams(url.hash.slice(1));
     expect(url.pathname, "the page that the click opens").toBe("/import");
+    // The site is the one that built the script, as the header names it. The preview below stands in for it.
+    const built = new URL(/^\/\/ @updateURL +(.*)$/m.exec(script)![1]).origin;
+    expect(url.origin, "the site that the click opens").toBe(built);
     expect([sent.get("tool"), sent.get("site"), sent.get("at")])
       .toEqual(["userscript", game, String(at.split(" ").length)]);
     expect(sent.get("record"), "the game's moves").toContain(record);
@@ -158,7 +160,7 @@ for (const { site, game, address, file, row, last, size, length, at, record } of
   });
 
 test("Hedge School's userscript on meaf.us: the button hides while the page shows no board", async ({ page }) => {
-  const { site, address, file } = PAGES[1];
+  const { site, address, file } = PAGES.find(p => p.game === "meaf.us")!;
   const script = await served(page, site, `/${site.id}.user.js`);
   await stubTampermonkey(page);
   await servePage(page, OUTSIDE, address, standIn(file));
