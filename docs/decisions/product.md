@@ -16488,8 +16488,9 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   where the cuts show at once. The same error then failed all 12 runs. A last look, 300 ms after the end, sees an
   error of the last position, which passed before.
 - **The games:** four of Hedge School's six stored reviews, three of Cyanotype's eight and Mistak's one. The others
-  have the same kinds of moves (the spec's header names them). In a draft, all fifteen walked with no page error. The
-  long game of Cyanotype goes by turn alone, for time. The two shorter games have each of its kinds of turns (two
-  edits, an edit and a placement, two placements) and go by move too. So no walk shows its 120 moves' own labels.
+  have the same kinds of moves (the spec's header names them). Before that choice, a walk of all fifteen met no page
+  error. The long game of Cyanotype goes by turn alone, for time. The two shorter games go by move too, and have each
+  of its kinds of turns but its last, one placement that ends the game. So no walk shows its 120 moves' own labels.
 - **Not shown in a walk:** the threat's line and the weak walls, which need the engine.
-- **Time:** the eight cases take 1.6 to 1.9 minutes from the development servers on the owner's machine.
+- **Time:** three runs of the eight cases took 1.6, 1.9 and 2.1 minutes, from the development servers on the owner's
+  machine beside other jobs. Without the by-move walk of the long game, the file shows 1,158 positions, not 1,400.

@@ -4,15 +4,15 @@
 //
 // Each step waits until the move list marks the position's move. A fault is a page that stays where it was, a
 // `pageerror`, or the site's error page ("An error stopped this page."). It names the game, the way, the position and
-// its move, and the errors thrown there (readErrors). An error that comes after a step's look, from a timer or a
-// worker's answer, shows at the next step, and the walk ends with a look after a rest (REST). The engine is off, so
-// nothing searches.
+// its move, and the errors thrown since the look before (readErrors). An error that comes after a step's look, from a
+// timer or a worker's answer, shows at the next step, and the walk ends with a look after a rest (REST). The engine is
+// off, so nothing searches.
 //
 // The layers: the board's own, the notes, the quality labels and both chart lines are on all the way. A click on the
 // first candidate at each position pins the engine's line. The rules' worker answers with the line's cuts and captures,
 // often after the walk has gone on. The page keeps the answer, so the way back draws them at once. The threat is on all
-// the way back: with no search it shows its note's row alone. Hedge School's area map changes its style at each turn of
-// the walk, so all three styles show, and "After vs before" by turn and by move. No walk here shows these:
+// the way back: with no search it shows its note's row alone. Hedge School's area map changes its style at the end of
+// each way, so all three styles show, and "After vs before" by turn and by move. No walk here shows these:
 // - the threat's line, which needs a search after a pass: no stored review holds one,
 // - the weak walls, which need an evaluation by the engine (Hedge School only: the switch is on, with no marks),
 // - an area map on Cyanotype or on Mistak: neither site has one.
@@ -23,7 +23,8 @@
 // - Cyanotype's whole games cyanotype-whole, cyanotype-seed12-whole, cyanotype-seed13 and cyanotype-seed16 (121
 //   positions each), and cyanotype-seed12, the first 23 turns of one of them. Their kinds of moves are those of
 //   cyanotype-seed14, which has the most edits,
-// - cyanotype-seed14 by move: cyanotype and cyanotype-twin-turn have each of its kinds of turns, and go by move too.
+// - cyanotype-seed14 by move: cyanotype and cyanotype-twin-turn go by move too, and have each of its kinds of turns but
+//   its last, one placement that ends the game.
 // Run: npx playwright test tests/review-walk.spec.ts, with CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import type { Display } from "../../../packages/review/src/game.ts";
@@ -117,7 +118,7 @@ async function walk(page: Page, moves: string[], errors: Errors, seen: Seen): Pr
       : `the page did not show it${at.stopped ? "" : ` in ${STEP_WAIT / 1000} s`}`;
     return `${way}, position ${k} of ${moves.length} (${k ? `after ${moves[k - 1]}` : "the start"}): ${showed}. `
       + `The error page: ${at.stopped ? "yes" : "no"}. pageerror: ${errors.uncaught.join(" | ") || "none"}. `
-      + `Thrown since the position before: ${errors.thrown.join(" | ") || "none"}`;
+      + `Thrown since the look at the position before: ${errors.thrown.join(" | ") || "none"}`;
   };
   errors.thrown = []; // the errors that the page caught as it opened
   await page.keyboard.press("Home");
@@ -127,15 +128,15 @@ async function walk(page: Page, moves: string[], errors: Errors, seen: Seen): Pr
     fault = await step(k, "to the end");
   }
   if (fault) return fault;
-  await page.keyboard.press("x");
-  await page.keyboard.press("Shift+T");
+  await page.keyboard.press("x"); // the threat on
+  await page.keyboard.press("Shift+T"); // the area map's next style
   for (let k = moves.length; k >= 0 && !fault; k--) {
     if (k < moves.length) await page.keyboard.press("ArrowLeft");
     fault = await step(k, "back");
   }
   if (fault) return fault;
   await expect(page.getByRole("button", { name: "Show threat" })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("x");
+  await page.keyboard.press("x"); // the threat off
   await page.keyboard.press("Shift+T");
   return step(0, "after the way back", REST);
 }
@@ -148,20 +149,21 @@ async function inSettings(page: Page, use: (settings: Locator) => Promise<void>)
   await settings.getByRole("button", { name: "Done" }).click();
 }
 
-/** Walks the open review of `game` once by each of `units`: the site's words for what the labels judge, first the one
- *  that the review opens with. `map`: the site has an area map. */
-async function walkBy(page: Page, units: string[], game: string, moves: string[], errors: Errors, map = false) {
+/** Walks the open review of `game` once by each of `units`, the site's words for what the labels judge. `choice`: the
+ *  site has the choice of the unit. `map`: it has an area map. */
+async function walkBy(page: Page, units: string[], game: string, moves: string[], errors: Errors,
+                      { choice = true, map = false } = {}) {
   // The rows can come after the review's first frame (ReviewView.svelte, `rowsDrawn`)
   await expect(page.locator(`[data-path="${moves.join(" ")}"]`).first()).toBeAttached({ timeout: 60_000 });
-  await inSettings(page, async settings => { // the site took EVERY_LAYER
-    await expect(settings.getByRole("radio", { name: "Static" }), "the lines on the board").toBeChecked();
-    await expect(settings.getByRole("switch", { checked: false }), "the layers that are off").toHaveCount(0);
-  });
   for (const unit of units) {
-    if (unit !== units[0]) await inSettings(page, async settings => {
-      const choice = settings.getByRole("radiogroup", { name: "Review by" }).getByRole("radio", { name: unit, exact: true });
-      await choice.click();
-      await expect(choice).toBeChecked();
+    await inSettings(page, async settings => {
+      // The site took EVERY_LAYER
+      await expect(settings.getByRole("radio", { name: "Static" }), "the lines on the board").toBeChecked();
+      await expect(settings.getByRole("switch", { checked: false }), "the layers that are off").toHaveCount(0);
+      if (!choice) return;
+      const by = settings.getByRole("radiogroup", { name: "Review by" }).getByRole("radio", { name: unit, exact: true });
+      await by.click();
+      await expect(by).toBeChecked();
     });
     const seen = { pinned: 0, lines: 0, maps: 0 };
     const fault = await walk(page, moves, errors, seen);
@@ -180,7 +182,7 @@ for (const name of ["hedgefund", "book-trap", "book-turn-label", "twin-turn"]) {
     await page.addInitScript(countEngineWork);
     await openReviewFile(page, file, { engine: { on: false, gpu: "off" }, display: EVERY_LAYER, consent: { games: "denied" } });
     const { moves } = readEnclosure(JSON.parse(readFileSync(file, "utf8")).record);
-    await walkBy(page, ["Turn", "Edge"], name, moves, errors, true);
+    await walkBy(page, ["Turn", "Edge"], name, moves, errors, { map: true });
   });
 }
 
@@ -208,5 +210,6 @@ test("Mistak's stored review shows each position with no page error", async ({ p
   await declineMistakGames(context);
   await keepBefore(page, MISTAK_DISPLAY_KEY, EVERY_LAYER);
   await openMistakReview(page);
-  await walkBy(page, ["Move"], "mistak", readTak(JSON.parse(readFileSync(MISTAK_REVIEW, "utf8")).record).moves, errors);
+  await walkBy(page, ["Move"], "mistak", readTak(JSON.parse(readFileSync(MISTAK_REVIEW, "utf8")).record).moves, errors,
+               { choice: false });
 });
