@@ -1,5 +1,5 @@
-// One window size gives one layout of a practice game (design 24, item 5; packages/practice/src/PracticeFrame.svelte,
-// --strip). one-layout.ts says how two could fit. Hedge School's square board could have two: its height and its width go
+// One window size gives one layout of a practice game (design 24, item 5; packages/review/src/PlayerCard.svelte,
+// stripRoom). one-layout.ts says how two could fit. Hedge School's square board could have two: its height and its width go
 // together. Cyanotype's and Mistak's board fills the width that the side column leaves, so the row has one width at one
 // window size. The review's cases: review-one-layout.spec.ts.
 import { expect, test, type Page } from "./page-log.ts";
@@ -11,8 +11,7 @@ import { expectFitForShape, expectOneLayout, layoutAt, type RowPage } from "./on
 import { practiceBot } from "./practice-bot.ts";
 import { PRACTICE_DISPLAY_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 
-const PRACTICE: RowPage = { main: 'main:has([data-player-card])', board: '[class*="@container/"] + div > :last-child' };
-const cards = (page: Page) => expect(page.locator("[data-player-card]").first()).toBeVisible({ timeout: 120_000 });
+const PRACTICE: RowPage = { main: 'main:has([data-player-card])', board: "[data-strip] + div > :last-child" };
 
 /** Opens Hedge School's Practice in a game in progress of 20 edges, the bot's bar as `form`. */
 async function hedgeSchoolGame(page: Page, form: "bar" | "gauge") {
@@ -24,14 +23,14 @@ async function hedgeSchoolGame(page: Page, form: "bar" | "gauge") {
   await keepBefore(page, PRACTICE_GAME_KEY, { version: 1, bot: { network, visits: 1, variety: "low" }, human: 0, name: "",
                                              seed: 1, moves, builds: [], started: new Date().toISOString() });
   await page.goto("/practice");
-  await cards(page);
+  await page.locator(PRACTICE.main).waitFor({ timeout: 120_000 });
 }
 
 const HEIGHTS = Array.from({ length: 25 }, (_, k) => 440 + 10 * k); // each band, in Windows' font and in Linux's
 for (const form of ["bar", "gauge"] as const)
   test(`Hedge School's Practice has one layout at one window size, with the ${form}`, async ({ page }) => {
     await hedgeSchoolGame(page, form);
-    const steps = await expectOneLayout(page, PRACTICE, 1300, HEIGHTS, () => cards(page));
+    const steps = await expectOneLayout(page, PRACTICE, 1300, HEIGHTS);
     expect(steps, "the heights where the row's lines change").toHaveLength(1);
   });
 

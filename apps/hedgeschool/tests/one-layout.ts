@@ -8,7 +8,7 @@ import { expect, type Page } from "./page-log.ts";
 /** A page with the row above its board: selectors of its <main> once it is ready, and of the board's box in it. */
 export interface RowPage { main: string; board: string }
 /** The row's box in the page's <main>, whose first element is the row (fitStrip's strip). */
-const STRIP = '[class*="@container/"]';
+const STRIP = "[data-strip]";
 
 type Layout = { row: number; spare: number; width: number; height: number };
 /** The layout once it holds still, in pixels: the height of the row's text, the room over it that the page keeps and the
@@ -37,9 +37,8 @@ export const layoutAt = async (page: Page, of: RowPage, width: number, height: n
 
 /** Checks that each of the `heights` of a window `width` pixels wide has one layout: from a higher window, from a lower
  *  one, and after a load and from a narrow and a wide window at the heights where the row's lines change. Two layouts
- *  fit at one height in a band 22 pixels high, a line's height, so steps of 10 pixels meet each band. `ready` waits for
- *  the page after a load. */
-export async function expectOneLayout(page: Page, of: RowPage, width: number, heights: number[], ready: () => Promise<void>) {
+ *  fit at one height in a band 22 pixels high, a line's height, so steps of 10 pixels meet each band. */
+export async function expectOneLayout(page: Page, of: RowPage, width: number, heights: number[]) {
   const down = new Map<number, Layout>(), up = new Map<number, Layout>();
   for (const height of [...heights].reverse()) down.set(height, await layoutAt(page, of, width, height));
   for (const height of heights) up.set(height, await layoutAt(page, of, width, height));
@@ -48,7 +47,7 @@ export async function expectOneLayout(page: Page, of: RowPage, width: number, he
   for (const height of steps.length ? steps : [heights[0]]) {
     await page.setViewportSize({ width, height });
     await page.reload();
-    await ready();
+    await page.locator(of.main).waitFor({ timeout: 120_000 });
     const loaded = await layout(page, of), at = `${width} x ${height}`;
     expect.soft(down.get(height), `${at} from a higher window, as a load`).toEqual(loaded);
     for (const [way, from] of [["narrow", 390], ["wide", 1920]] as const) {

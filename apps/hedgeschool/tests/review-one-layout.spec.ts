@@ -1,6 +1,6 @@
-// One window size gives one layout of the review (design 06, item 5; packages/review/src/ReviewView.svelte, --strip), on
-// each site. one-layout.ts says how two could fit. Practice's cases: practice-one-layout.spec.ts.
-import { expect, test } from "./page-log.ts";
+// One window size gives one layout of the review (design 06, item 5; packages/review/src/PlayerCard.svelte, stripRoom),
+// on each site. one-layout.ts says how two could fit. Practice's cases: practice-one-layout.spec.ts.
+import { test } from "./page-log.ts";
 import type { Page } from "@playwright/test";
 import { STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -37,8 +37,7 @@ for (const [site, open] of Object.entries(OPEN)) for (const win of ["bar", "gaug
   test(`${site}'s review has one layout at one window size, with the ${win}`, async ({ page }) => {
     const skip = await open(page, win);
     test.skip(!!skip, skip);
-    await expectOneLayout(page, REVIEW, WIDTH, HEIGHTS,
-      () => expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 }));
+    await expectOneLayout(page, REVIEW, WIDTH, HEIGHTS);
   });
 
 // A search's results change the row's digits up to 10 times a second.

@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Component } from "svelte";
   import Swatch from "@abstractclass/site/Swatch.svelte";
-  import PlayerCard, { stripBox } from "./PlayerCard.svelte";
+  import PlayerCard, { stripBox, stripRoom } from "./PlayerCard.svelte";
   import PlayerRow from "./PlayerRow.svelte";
   import PlayerCardSkeleton, { BONE } from "./PlayerCardSkeleton.svelte";
   import ShareBar from "./ShareBar.svelte";
@@ -3239,7 +3239,7 @@
      their names. `board`: the Analysis board's form, with no chart, its sides for names, and its own line while the
      engine's rules set the board up (design 21). -->
 {#snippet reviewSkeleton(parts: SkeletonParts, three: boolean, gauge: boolean, players: { blue: string; red: string }, board: boolean)}
-  <main class={["review select-none", three && "wide", board && "board-form", gauge && "gauge-mode", parts.box && "fill"]} aria-busy="true"
+  <main class={["review select-none", three && "wide", board && "board-form", gauge && "gauge-mode", parts.box && "fill", stripRoom(gauge)]} aria-busy="true"
         style:--fill-h={parts.box?.oneColumn}>
     {#if three}
       <aside class="summary-col {PANEL} flex flex-col overflow-hidden">
@@ -3297,7 +3297,8 @@
 
 <!-- The page's text is a tool's, not a document's: it takes no selection, so the pointer stays an arrow over it. An
      engine error can be selected, to be copied. -->
-<main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill"]}
+<main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill",
+              stripRoom(display.win === "gauge")]}
       style:--fill-h={view.box?.oneColumn}>
   {#if threeCols}
     <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideHeight}>
@@ -3309,7 +3310,7 @@
   <section class="board-col" bind:this={boardCol}>
     <!-- The players face each other left and right, as they start: Blue at A10-D10, Red at Q10-T10. The win-chance bar
          is between them. With the gauge, the row keeps the players, and starts after the gauge, at the board's edge. -->
-    <div class={["mb-2 ml-(--gauge-w)", stripBox(display.win === "gauge")]} {@attach fitStrip}>
+    <div class={["mb-2 ml-(--gauge-w)", stripBox(display.win === "gauge")]} data-strip {@attach fitStrip}>
     <PlayerRow gauge={display.win === "gauge"} label={display.win === "bar" ? "Players, scores and win chance" : "Players and scores"}>
       {#snippet blue()}{@render player(0)}{/snippet}
       {#snippet red()}{@render player(1)}{/snippet}
@@ -3579,25 +3580,12 @@
   .review {
     --gap: 1.25rem;
     --row-gap: 0.8rem;
-    /* The room of the row above the board, with its margin (0.5rem): two lines (--strip-2: 2.8125rem, a name over its
-       numbers, and the margin), or three in a narrow row (PlayerCard: the area under the points), where the board is at
-       most --wrap-at wide (PlayerCard's container queries). The board's width that decides it is the one with two lines
-       (--board-2, from --tall-2), which the window's size alone gives: with three, the board is smaller still, so the
-       row stays narrow. The height of the row at hand must not decide it (fitStrip).
-       The chart takes more than its least only where the width limits the board, so that width is the smaller of the
-       width left and the height less the chart's least. An override of --tall or --board needs its own of --tall-2 or
-       --board-2. A row that needs more room (fitStrip) sets --strip on the page's <main>. The clamp is a step: the
-       third line's height (1.375rem) where the board is --wrap-at wide or less (0.005 pixels, less than a layout unit,
-       keeps the width of --wrap-at itself on that side), else none. The difference times 10,000 reaches one end of the
-       clamp or the other, except within 0.0022 pixels of the step. --wrap-at is in the font's digits (ch), as
-       PlayerCard's widths are. Each element that takes these sizes (the page and its columns) resolves the ch in its
-       own font. These elements have the same font and font size as the row's box, where PlayerCard's widths resolve
-       their ch. */
-    --wrap-at: calc(8.5rem + 37.6ch);
-    --strip-2: 3.3125rem;
+    /* The board's width with two lines in the row above it (--board-2, from --tall-2), which gives the row its room
+       (--strip: stripRoom in PlayerCard.svelte). The chart takes more than its least only where the width limits the
+       board, so that width is the smaller of the width left and the height less the chart's least. An override of --tall
+       or --board needs its own of --tall-2 or --board-2. */
     --tall-2: calc(100vh - var(--site-header) - var(--strip-2) - 2rem);
     --board-2: min(calc(var(--tall-2) - var(--chart-gap) - var(--chart-min)), var(--broad));
-    --strip: calc(var(--strip-2) + clamp(0px, calc((var(--wrap-at) + 0.005px - var(--board-2)) * 10000), 1.375rem));
     --gauge-w: 0px;
     --summary-min: 250px;
     --summary-max: 350px;
@@ -3625,7 +3613,7 @@
     margin: 1rem auto;
     padding: 0 1rem;
   }
-  .review.gauge-mode { --gauge-w: 1.375rem; --wrap-at: calc(2.5rem + 37.6ch); } /* the gauge (w-4) and its margin (mr-1.5) */
+  .review.gauge-mode { --gauge-w: 1.375rem; } /* the gauge (w-4) and its margin (mr-1.5) */
   .review.wide {
     --others: calc(var(--summary-min) + var(--side-min) + 2 * var(--gap));
     grid-template-columns: minmax(var(--summary-min), var(--summary-max)) calc(var(--board) + var(--gauge-w))

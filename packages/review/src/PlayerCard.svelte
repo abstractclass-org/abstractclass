@@ -12,8 +12,7 @@
   // height, the same in each, so that a skeleton's board has the page's size. Each card has two lines, its name over its
   // numbers, so that the cards are narrow and the bar between them long. The narrowest row takes three (the points, then
   // the second number). The row's container is `bar` with the win bar or the points' bar between the players, `gauge`
-  // without. The review's layout gives the row its room from these widths and lines (ReviewView.svelte, --wrap-at and
-  // --strip), and Practice's frame does too (PracticeFrame.svelte in packages/practice), and not from the row's measured
+  // without. The page gives the row its room from these widths and lines (stripRoom), and not from the row's measured
   // height: change them together.
   //
   // The narrow form's widths hold two cards with a game's widest numbers on one line: Enclosure's "6,026 points ·
@@ -23,6 +22,21 @@
   // gauge (21.5rem in Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held
   // Segoe UI's numbers, and DejaVu Sans's ran past their cards.
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
+  /** The room of the row above the board, with its margin (0.5rem), as --strip on the page's <main>, in the review
+   *  (ReviewView.svelte) and in Practice (PracticeFrame.svelte in packages/practice): two lines (--strip-2: 2.8125rem, a
+   *  name over its numbers, and the margin), or three where the row is at most --wrap-at wide (the container queries
+   *  below). The page gives --board-2, the row's width with two lines, from the window's size alone. With three lines, a
+   *  board that takes its size from the window's height is smaller still, so the row stays narrow. The height of the row
+   *  at hand must not decide it: one window size could then have two layouts. A row that needs more room gets it from
+   *  fitStrip.
+   *  The clamp is a step: the third line's height (1.375rem) where --board-2 is --wrap-at or less (0.005 pixels, less
+   *  than a layout unit, keeps the width of --wrap-at itself on that side), else none. The difference times 10,000 reaches
+   *  one end of the clamp or the other, except within 0.0022 pixels of the step. --wrap-at is in the font's digits (ch),
+   *  and each element that takes these sizes (the page and its columns) resolves the ch in its own font. These elements
+   *  have the same font and font size as the row's box, where the container queries resolve their ch. */
+  export const stripRoom = (gauge: boolean) => ["[--strip-2:3.3125rem]",
+    "[--strip:calc(var(--strip-2)+clamp(0px,calc((var(--wrap-at)+0.005px-var(--board-2))*10000),1.375rem))]",
+    gauge ? "[--wrap-at:calc(2.5rem+37.6ch)]" : "[--wrap-at:calc(8.5rem+37.6ch)]"];
   // Mistak's app.css ([data-card-text]) takes the numbers of stripRow and playerBox: change them together.
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_minmax(6rem,1fr)_auto]"];

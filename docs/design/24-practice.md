@@ -574,30 +574,30 @@ How strong each setting plays against people is not measured yet.
   `packages/practice/src/practice.ts`, which Cyanotype's Practice shares).
 - **The card and the frame:** `packages/practice/src/PracticeCard.svelte` (the settings card) and `PracticeFrame.svelte`
   (the game's layout: the row, the square board, the side column and the step bar), which Cyanotype's practice shares
-  (design 33). The row's room: `fitStrip` (`packages/review/src/fitStrip.ts`), and the browser test
-  `tests/practice-one-layout.spec.ts`. The points bar and its settings: `PointsBar.svelte` (the bar in the row, or
-  upright beside the board), `ScoreSettings.svelte` (the group Score of the display settings) and
-  `scoreDisplay.svelte.ts` (the settings as the page's state: kept at each change, and each change counted). The page
-  gives their content. `PlayersSkeleton.svelte`: the row above the board while the bot starts. `PracticeMoves.svelte`:
-  the move list's frame, which keeps the position shown in view, and its skeleton while the bot starts. The page gives
-  the list's rows, and a game whose notation gives one number to two turns makes them with the review's helper
-  (`numberedRows` in `packages/analysis/src/model.ts`). `PracticeNotice.svelte`: the lines on a start or a game, on the
-  card or beside the game (the browser did not keep the last game, the page could not make the last game, set it aside
-  or save its end, a start refused, a game aborted, the next game's start, a kept game whose network the site no longer
-  has). The card says first that this tab alone holds the last game, when it does (`TabOnlyLine.svelte`, from
-  `@abstractclass/review`). `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel of the display settings, and
-  the settings that Practice shares with the review, with the sound of a move. `GameEnd.svelte`: the buttons after a
-  game's end, the line of a game that this tab alone holds, after a refusal or a fault, and the line of a save that
-  failed in the site's own code. `NotKeptLine.svelte`: the error line of a fault, which both show above the tab's line.
-  Each site's game keeps its end in Your games through the practice's game (`saveWith`, with the site's `keepGame`),
-  which tells the page the game's id (`onKept`: the page reads whether this tab alone holds it, `tabOnly`) or why the
-  browser did not keep it (`NotKept`). The page keeps either until the next game (`tabOnly`, `notKept`), and a game set
-  aside tells it too. The links of the game's end load the next page in a browser that keeps the site's data. In a tab
-  that holds games alone, the router opens them, so that the tab keeps them (`@abstractclass/site/tabPage.svelte.ts`).
-  Practice's own end (`onDestroy`) ends its rules worker and its bot, as a load of the page did. The frame and the move
-  list go to one column by the review's query (`ONE_COLUMN`, the `one-column-layout` variant in
-  `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start comes while a game is in progress,
-  with each site's words.
+  (design 33). The row's room: `stripRoom` (`packages/review/src/PlayerCard.svelte`), `fitStrip`
+  (`packages/review/src/fitStrip.ts`), and their browser test `tests/practice-one-layout.spec.ts`. The points bar and
+  its settings: `PointsBar.svelte` (the bar in the row, or upright beside the board), `ScoreSettings.svelte` (the group
+  Score of the display settings) and `scoreDisplay.svelte.ts` (the settings as the page's state: kept at each change,
+  and each change counted). The page gives their content. `PlayersSkeleton.svelte`: the row above the board while the
+  bot starts. `PracticeMoves.svelte`: the move list's frame, which keeps the position shown in view, and its skeleton
+  while the bot starts. The page gives the list's rows, and a game whose notation gives one number to two turns makes
+  them with the review's helper (`numberedRows` in `packages/analysis/src/model.ts`). `PracticeNotice.svelte`: the lines
+  on a start or a game, on the card or beside the game (the browser did not keep the last game, the page could not make
+  the last game, set it aside or save its end, a start refused, a game aborted, the next game's start, a kept game whose
+  network the site no longer has). The card says first that this tab alone holds the last game, when it does
+  (`TabOnlyLine.svelte`, from `@abstractclass/review`). `PracticeSettings.svelte` and `moveSounds.svelte.ts`: the panel
+  of the display settings, and the settings that Practice shares with the review, with the sound of a move.
+  `GameEnd.svelte`: the buttons after a game's end, the line of a game that this tab alone holds, after a refusal or a
+  fault, and the line of a save that failed in the site's own code. `NotKeptLine.svelte`: the error line of a fault,
+  which both show above the tab's line. Each site's game keeps its end in Your games through the practice's game
+  (`saveWith`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
+  tab alone holds it, `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next
+  game (`tabOnly`, `notKept`), and a game set aside tells it too. The links of the game's end load the next page in a
+  browser that keeps the site's data. In a tab that holds games alone, the router opens them, so that the tab keeps them
+  (`@abstractclass/site/tabPage.svelte.ts`). Practice's own end (`onDestroy`) ends its rules worker and its bot, as a
+  load of the page did. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
+  `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start
+  comes while a game is in progress, with each site's words.
 - **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
   board sizes or its own komi gives one object, `PracticeRules` (`practice.ts`): its sizes, and the komi's rule at a
   start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The site gives it to

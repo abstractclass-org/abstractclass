@@ -433,10 +433,10 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
   (`measureColumns`, and its browser test `tests/table-columns.spec.ts`). Hedge School's part of the view,
   Enclosure's: `src/lib/review/enclosureView.ts` (design 29, item 9).
 - The parts that Practice shares (design 24): the row above the board (`packages/review/src/PlayerRow.svelte`,
-  `PlayerCard.svelte`) and its room (`fitStrip` in `packages/review/src/fitStrip.ts`, and its browser test
-  `tests/review-one-layout.spec.ts`), the win bar and gauge (`packages/review/src/ShareBar.svelte`), the move list's
-  look (`packages/review/src/moveList.ts`), and the settings' rows (`packages/site/src/SettingChoice.svelte`,
-  `SettingToggle.svelte` and `SoundSettings.svelte`).
+  `PlayerCard.svelte`) and its room (`stripRoom` in `PlayerCard.svelte`, `fitStrip` in
+  `packages/review/src/fitStrip.ts`, and their browser test `tests/review-one-layout.spec.ts`), the win bar and gauge
+  (`packages/review/src/ShareBar.svelte`), the move list's look (`packages/review/src/moveList.ts`), and the settings'
+  rows (`packages/site/src/SettingChoice.svelte`, `SettingToggle.svelte` and `SoundSettings.svelte`).
 - `src/lib/review/display.ts`: the display settings and their storage in the browser.
 - `src/routes/review/+page.svelte`: the skeleton until the review shows (`gameOpen`, `preloaded`).
 - `packages/site/src/site.css`: the monospaced font (`--font-mono`, its ligatures' setting
