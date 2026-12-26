@@ -861,10 +861,11 @@ a push to `main` that the owner did not say to make. The owner's word to release
     serial group). It passes only when each of these cases passes. A failure without such a fault, or more than 3 failed
     cases, gets no rerun. The job's summary names each first failure with its fault, then the rerun's result. The part's
     artifact then keeps the first run's files in `test-results-first`.
-  - **`test-webkit`, on Linux:** the load notice's cases (tests/load-notice.spec.ts) in WebKit, Safari's engine, on
-    both sites. It runs only the engine and build steps of `check:all`. Its install of WebKit's system packages
-    usually takes under a minute, but it took half an hour on a slow mirror. So it has a job and a time limit of its
-    own: a slow install cannot stop the Chromium tests.
+  - **`test-webkit`, on Linux:** three specs in WebKit, Safari's engine, on the three sites: the load notice
+    (tests/load-notice.spec.ts), and a page left while its engine downloads (tests/engine-leave.spec.ts) or while
+    something else of the site's loads (tests/site-leave.spec.ts). It runs only the engine and build steps of
+    `check:all`. Its install of WebKit's system packages usually takes under a minute, but it took half an hour on a
+    slow mirror. So it has a job and a time limit of its own: a slow install cannot stop the Chromium tests.
 
   The sweep loads each page at every width from 360 to 1,920 pixels, with real scroll bars (tests/layout.spec.ts). A
   failed run keeps the failures' screenshots for a week (the run's **Artifacts**: `browser-tests-layout`,

@@ -4,9 +4,10 @@
 // on a page that stays sends both, also after a link that opened no page. On the Analysis board of each site, in
 // Chromium and in WebKit (the project webkit in playwright.config.ts): the two browsers stop the download at different
 // events. The beacons keep the events that a page sends as it goes (tests/posthog.ts).
-import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
+import { expect, test, type Page } from "./page-log.ts";
 import { engineReports, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
 import { ENGINE_SITES, openEnginePage, UNSTARTED } from "./engine-page.ts";
+import { holdRequests, openNoPage } from "./leave.ts";
 import { HOLD_MS } from "@abstractclass/site/leaving.ts";
 
 /** The engine's files that the page downloads after its manifest: its module and its networks. */
@@ -14,20 +15,6 @@ const ENGINE_FILES = (url: URL) => url.pathname.startsWith("/engine/") && url.pa
 
 /** The engine's events and error reports (engineReports), each with its kind: a report of another kind fails a list. */
 const reportsWithKind = (sent: Sent[]) => engineReports(sent).map(e => `${e.event} (${String(e.properties.error_kind)})`).sort();
-
-/** Holds each download of the engine's files. `downloading` comes at the first one's start: in an object, since an
- *  async function's promise would wait for it. `fail` fails each held download that the browser has not stopped. */
-async function holdEngine(context: BrowserContext): Promise<{ downloading: Promise<void>, fail: () => Promise<void> }> {
-  let started!: () => void;
-  const downloading = new Promise<void>(resolve => (started = resolve));
-  const held: (() => Promise<void>)[] = [];
-  // The browser stops the request as the page goes: the route never answers it.
-  await context.route(ENGINE_FILES, route => {
-    held.push(() => route.abort("failed").catch(() => undefined));
-    started();
-  });
-  return { downloading, fail: async () => { await Promise.all(held.map(abort => abort())); } };
-}
 
 lookLikeAVisitor();
 
@@ -39,7 +26,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
     test.beforeEach(async ({ context }) => { ({ page, sent } = await openEnginePage(context, name)); });
 
     test("the Analysis board left while its engine's files download: no engine_error and no error report", async ({ context }) => {
-      const { downloading } = await holdEngine(context);
+      const { loading: downloading } = await holdRequests(context, ENGINE_FILES);
       await page.goto(at("/analysis"));
       await downloading;
       // PostHog's client has started: an engine_error of the page would go.
@@ -60,21 +47,13 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
     });
 
     test("a link that opens no page, then a failed download: the page stays, and both reports go", async ({ context }) => {
-      const { downloading, fail } = await holdEngine(context);
-      let answered!: () => void;
-      const noContent = new Promise<void>(resolve => (answered = resolve));
-      await context.route(url => url.pathname === "/no-content", async route => {
-        await route.fulfill({ status: 204 });
-        answered();
-      });
+      const { loading: downloading, fail } = await holdRequests(context, ENGINE_FILES);
       await page.goto(at("/analysis"));
       await downloading;
       await expect.poll(() => sent.filter(e => e.event === "$pageview").length, { timeout: 15_000 }).toBeGreaterThan(0);
-      // An answer with no content: `beforeunload` comes before its request, and the page stays. WebKit stops the
-      // download there, and Chromium goes on with it until the route fails it. Either way the failure is real, and it
-      // comes less than HOLD_MS after `beforeunload`: the report waits, and then goes.
-      await page.evaluate(() => { location.href = "/no-content"; });
-      await noContent;
+      // WebKit stops the download at the link, and Chromium goes on with it until the route fails it. Either way the
+      // failure is real, and it comes less than HOLD_MS after `beforeunload`: the report waits, and then goes.
+      await openNoPage(context, page);
       await fail();
       await expect(page.getByText(UNSTARTED(engine), { exact: true }))
         .toBeVisible({ timeout: 30_000 });

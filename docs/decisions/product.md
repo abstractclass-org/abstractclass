@@ -17085,3 +17085,9 @@ check now reads a link's whole text, without what is `aria-hidden`.
 not say which edition its build is. A check that read the edition from the label itself, or from the About page, would
 pass a build that lost `VITE_EDITION`. When a site leaves the early access, its script loses the label and its
 `leadHome` pages.
+
+### PostHog's limit on error reports (2026-12-27)
+
+abscls-99r4w. Read in posthog-js 1.447.4 and run in Node: of 12 reports of one error type at once, 9 pass. After that,
+one each 10 seconds does not pass, and one each 20 seconds does. Only the client's own capture of uncaught errors and
+unhandled rejections asks this limit. `captureException` does not.

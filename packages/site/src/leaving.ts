@@ -70,10 +70,11 @@ export class Leaving {
   }
 
   /** Sends a report (`send`) now on a page that stays, never on a page that has gone, and after the page's stay on a
-   *  page that started to leave less than HOLD_MS ago. */
+   *  page that started to leave less than HOLD_MS ago. The wait is never longer than HOLD_MS, also when the computer's
+   *  clock was set back since the leave's start. */
   report(send: () => void) {
     if (this.#gone) return;
-    const wait = this.#started === null ? 0 : this.#started + HOLD_MS - Date.now();
+    const wait = this.#started === null ? 0 : Math.min(this.#started + HOLD_MS - Date.now(), HOLD_MS);
     if (wait <= 0) return send();
     const timer = setTimeout(() => {
       this.#held.delete(timer);

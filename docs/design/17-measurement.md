@@ -138,8 +138,9 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    for a page that goes (item 8). An uncaught error's report goes at once.
 2. **The engine's caught failures** go by `engineError`, which sends the event `engine_error` and the error report
    (PostHog's `captureException`) with the same `error_kind`: `load`, `gpu`, `practice` and `worker`. The event stays
-   beside the report. The reliability report counts it, and PostHog limits the reports (10 of one kind in 10 seconds,
-   then one each 10 seconds) and can suppress them.
+   beside the report. The reliability report counts it, and PostHog can suppress the reports. Its limit on the reports
+   of one error type is only on those that it takes by itself (item 1), of which 9 go in a burst. `captureException`
+   does not ask that limit (posthog-js 1.447.4). It asks only the client's limit on all events together.
    - A search worker that fails for good after it loaded (it ran out of memory, or its module broke) sends one
      `worker` report. The analysis pool starts another worker in its place and runs the task once more. So the panel
      shows no error when the second run succeeds. The report goes when the task ends, and its `rerun` tells how the

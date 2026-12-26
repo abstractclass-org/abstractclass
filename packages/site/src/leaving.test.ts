@@ -63,6 +63,20 @@ test("a failure long after a leave that did not happen goes at once", t => {
   assert.deepEqual(sent, ["failed"]);
 });
 
+test("a clock set back after a leave that did not happen: the report waits no longer than the hold", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] }); // the clock is the test's own: the mock's setTime runs due timers
+  const clock = t.mock.method(Date, "now", () => 3_600_000);
+  const page = new EventTarget(), sent: string[] = [];
+  const leaving = new Leaving(page);
+  page.dispatchEvent(new Event("beforeunload"));
+  clock.mock.mockImplementation(() => 0); // an hour back
+  leaving.report(() => sent.push("failed"));
+  t.mock.timers.tick(HOLD_MS - 1);
+  assert.deepEqual(sent, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(sent, ["failed"]);
+});
+
 test("a page back from the back/forward cache reports again, at once", t => {
   const { fire, report, sent, tick } = setUp(t);
   fire("beforeunload");

@@ -15,6 +15,7 @@ import { expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
+import { holdRequests, openNoPage } from "./leave.ts";
 import { PAGE_NODES, SITES } from "./three-sites.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY } from "../src/lib/keys.ts";
 import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -28,19 +29,9 @@ const NUMBER_KEYS = { "Hedge School": BROWSER_NUMBER_KEY, "Cyanotype": CYANOTYPE
 const kinds = (sent: Sent[]) =>
   sent.filter(e => e.event === "$exception").map(e => String(e.properties.error_kind ?? "uncaught"));
 
-/** Holds the requests that `picks` names. `loading` comes at the first one's start: in an object, since an async
- *  function's promise would wait for it. `fail` fails each held request that the browser has not stopped. */
-async function hold(context: BrowserContext, picks: (route: Route) => boolean | Promise<boolean>) {
-  let started!: () => void;
-  const loading = new Promise<void>(resolve => (started = resolve));
-  const held: Route[] = [];
-  await context.route(url => !toPostHog(url), async route => {
-    if (!await picks(route)) return route.fallback();
-    held.push(route);
-    started();
-  });
-  return { loading, fail: () => Promise.all(held.map(route => route.abort("failed").catch(() => undefined))) };
-}
+/** Holds the site's requests that `picks` names: PostHog's own go on. */
+const hold = (context: BrowserContext, picks: (route: Route) => boolean | Promise<boolean>) =>
+  holdRequests(context, url => !toPostHog(url), picks);
 
 const isDelete = (route: Route) => route.request().method() === "DELETE";
 /** A page's code, in a build and on the development server. */
@@ -91,19 +82,12 @@ for (const { name, at, skip } of SITES) {
       return kinds(await withBeacons(page, sent));
     }
 
-    /** Follows a link that opens no page (an answer with no content), and then fails the held requests. WebKit stops
-     *  them at the link, and Chromium goes on with them until the route fails them. Ends after the hold and the 3
-     *  seconds in which PostHog's client sends its events: a report that went both at once and after the hold shows. */
+    /** Follows a link that opens no page, and then fails the held requests that the browser has not stopped. Ends after
+     *  the hold and the 3 seconds in which PostHog's client sends its events: a report that went both at once and after
+     *  the hold shows. */
     async function stayAndFail(context: BrowserContext, fail: () => Promise<unknown>) {
       await expectMeasured(sent);
-      let answered!: () => void;
-      const noContent = new Promise<void>(resolve => (answered = resolve));
-      await context.route(url => url.pathname === "/no-content", async route => {
-        await route.fulfill({ status: 204 });
-        answered();
-      });
-      await page.evaluate(() => { location.href = "/no-content"; });
-      await noContent;
+      await openNoPage(context, page);
       await fail();
       await page.waitForTimeout(HOLD_MS + 5_000);
     }
