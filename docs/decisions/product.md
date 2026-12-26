@@ -16402,7 +16402,8 @@ follows pushes the room down.
 - **The fault:** the players' cards said "133 points · 8 area". Enclosure's rules use "point" for a place on the board,
   so the word had two meanings on one page. "8 area" is not English either.
 - **The choice:** "Score 133 · Area 8", on the cards of the review, the Analysis board and Practice. Each name stands
-  before its number, so it needs no singular, and both numbers have one form. A screen reader says "Score 133, Area 8".
+  before its number, so it needs no singular, and both numbers have one form. In Chromium's accessibility tree, the
+  card reads "Score 133 Area 8". No screen reader was run.
 - **The five options,** each drawn on the site at 1,280 and 390 pixels:
 
   | Text | For and against |

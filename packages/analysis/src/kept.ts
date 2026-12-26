@@ -42,7 +42,7 @@ export const keptShipped = (board: KeptBoard | null, ships: (network: string) =>
  *  record's `MAX_RECORD_KOMI`, its engine's cap), at the board's start (KomiLimit). Each game's analysis module
  *  searches beyond the cap with no error, but its numbers there mean nothing (Hedge School's design 24). A link kept a
  *  board before the link's check of the limit (boardLink.ts, readBoardLink). The record's words name the komi as the
- *  board's: "its komi must be from -5,052 to 5,052 points: 6000". `unit` names the komi's unit (KomiUnit: Mistak's
+ *  board's: "its komi must be from -90,980 to 90,980 points: 100000". `unit` names the komi's unit (KomiUnit: Mistak's
  *  flats, Hedge School's none). */
 export const keptKomiProblem = (board: KeptBoard | null, maxKomi: KomiLimit, unit: KomiUnit = "points"): string | null =>
   board?.komi ? komiLimitProblem(board.komi, limitAt(maxKomi, board.start ?? null), board.komi, "its komi", unit) : null;

@@ -92,7 +92,7 @@ test("Hedge School's Analysis board shows the lead of the engine's reply, with t
   await showsLead(page, false);
 });
 
-test("Hedge School's player card names its two numbers before them, with no unit: \"Score 1 · Area 0\"", async ({ page, baseURL }) => {
+test("Hedge School's player card names its two numbers before them, with no unit: \"Score 1 · Area 1\"", async ({ page, baseURL }) => {
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
   const line = ["D10-E11", "Q10-Q11", "Q11-Q12", "E11-D11", "D11-D10"]; // Blue encloses a triangle: a score of 0.5, written as 1

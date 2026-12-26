@@ -455,7 +455,7 @@ export type GameFacts = Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "
  *  `short`: the noun in fewer words, where there is less room for it: after another sentence, and in the status line. */
 export interface MoveKind { noun: string; does?: string; short?: string }
 
-/** What a site gives the view about its game, but the numbers' names in the cards (ViewGame). */
+/** What a site gives the view about its game, but the cards' second number and the two numbers' names (ViewGame). */
 interface ViewParts<G extends ViewTypes> extends Game<G> {
   // --- The board
   /** The board: the site's component, with the view's props. */

@@ -58,12 +58,12 @@ How strong each setting plays against people is not measured yet.
      | High | 1.0 | 0.6 |
 
      Low is KataGo's own default. Medium and High are the site's, to check against games once levels are measured.
-   - **The komi,** a starting score: the score that one side has before the first move. The engine counts it so (the
+   - **The komi,** a starting score that one side has before the first move. The engine counts it so (the
      engine repository's `games/enclosure/docs/design/09-komi-and-lead.md`): Red receiving a komi K starts K points
      ahead, and a negative K favours Blue. The default is 0, the game played online. One setting, with no handicap
      presets and no levels (below, "Why").
-     - **From the player's side:** the card sets the points that the player starts ahead, and a number below 0 gives
-       them to the bot, whatever colour each side plays. The help line under the setting says it so: "You start with a
+     - **From the player's side:** the card sets the score that the player starts with, and a number below 0 gives
+       it to the bot, whatever colour each side plays. The help line under the setting says it so: "You start with a
        score of 300", "HedgeFund starts with a score of 300", and at 0 "Neither side starts ahead, as in a game
        online". The texts name no points, as the rules use the word for places on the board (design 06, "The win chance
        is a display setting").
@@ -79,7 +79,7 @@ How strong each setting plays against people is not measured yet.
        include the points where edges cross), so a margin can be any number, at any komi. A half point does not keep a
        game from ending level here, as it does in Go, where every score is whole. A game with a komi can end level, as
        a game at 0 can: its result is `0`.
-     - **During the game,** each player's points include their starting points, from the first position: the cards,
+     - **During the game,** each player's score includes the starting score, from the first position: the cards,
        the score bar, the result and the player's outcome count the komi. The side column's first line, with the
        bot's settings, says who started ahead and by how much.
      - **The bot** gets GTP's `komi K` before its first move, after its other settings. It keeps the komi through

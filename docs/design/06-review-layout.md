@@ -144,7 +144,7 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      the site does not use the word for the score. A name that is not a unit has no singular: "Score 1" and "Score 0"
      are right. The two names are one setting of the game's view (`cardNames`, `CardNames` in
      `packages/review/src/game.ts`), so that a card cannot have one form for the score and another for the area. A game
-     that gives none has its unit after each number, as Cyanotype ("133 points · 4 stars") and Mistak ("2 flats").
+     that gives none has a word after each number, as Cyanotype ("133 points · 4 stars") and Mistak ("2 flats").
    - **The bar is centred on the board:** each tag's column is as wide as the wider tag, so that the bar's 50% mark is
      at the board's middle. The bar's length is what the two tags leave. Practice's row is the same (design 24).
    - **Each tag has two lines,** its name over its numbers, at every width: the tags are narrow, so the bar between

@@ -173,14 +173,14 @@ export const komiKind = (unit: KomiUnit): string =>
   (unit === null ? "a whole or half number" : `a number of ${unit}, whole or half`);
 
 /** A game's komi limit `max` (Notation's `maxKomi`) as the site writes its numbers, with thousands separated (the
- *  Practice card's "-3,000 to 3,000"): "from -5,052 to 5,052 points". */
+ *  Practice card's "-3,000 to 3,000"): "from -90,980 to 90,980 points". */
 export const komiRange = (max: number, unit: KomiUnit = "points"): string =>
   withUnit(`from ${(-max).toLocaleString("en")} to ${max.toLocaleString("en")}`, unit);
 
 /** Why a komi is beyond the game's limit `max`, either way, or null within it: the record's limit, beyond which the
  *  game's analysis module gives numbers that mean nothing. `shown` is the komi as its source writes it, and `what`
  *  names the source: "the Komi tag" for a record and a board's link, which carry it as a tag. "the Komi tag must be
- *  from -5,052 to 5,052 points: 6000". */
+ *  from -90,980 to 90,980 points: 100000". */
 export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit: KomiUnit = "points"): string | null =>
   Math.abs(komi) > max ? `${what} must be ${komiRange(max, unit)}: ${shown}` : null;
 
