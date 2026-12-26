@@ -944,3 +944,21 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
   with three runs of Tests on GitHub's 20 places, five small tables waited there for 1 to 16 minutes.
 
 - **What stays on this machine:** a case whose fault shows on Windows or in Segoe UI alone. The runner is Linux.
+
+### A script names the specs that a branch can touch (2026-12-26)
+
+abscls-jxc5.106. `node scripts/specs-for.mjs BASE` reads the commits from BASE to the head and the texts of the browser
+specs. It names each spec that the diff changes, that imports a changed helper module, or that holds a text or a
+`data-` attribute at a changed line, with the reason. In markup, the 3 lines on each side count too.
+
+- **What it was made from:** 12 branches with a failure of their own, with 14 specs that failed. 11 are the first red
+  Tests runs since 2026-11-18, and one is abscls-vckbo's, which a reviewer found. In 9 of the 12, the branch had changed
+  each spec that failed. Only 3 hold a spec that the branch did not change, so the rules for texts rest on few
+  examples.
+- **It names the 14 of 14,** but one by chance: the layout case of abscls-8tl1.149 failed by a change of behaviour, and
+  the script names `layout.spec.ts` for a text beside another change of that branch.
+- **The length of the list** over the last 30 merges to `dev`: a median of 4.5 specs and at most 49, of 116. The next
+  longest is 22. In 8 of the 30, a file that every page or every spec imports also gives "all of them", in words.
+- **The limit:** a text that more than 10 specs hold names none of them. A limit of 8 loses abscls-vckbo's case, whose
+  text stands in 9 specs. A limit of 15 gives the same median and the same longest list.
+- **Left out:** a rule by routes. No case needs it.
