@@ -154,7 +154,7 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await expect(analyze).toBeDisabled();
       await expect.poll(() => reports(sent, "load"), { message: "the report", timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
       // The report has the code's message: the error's, and its cause's
-      expect([...new Set(messages(sent, "load"))]).toEqual([`the engine worker failed: ${FAULT_MESSAGE}`]);
+      expect([...new Set(reportMessages(sent, "load"))]).toEqual([`the engine worker failed: ${FAULT_MESSAGE}`]);
 
       // The next change shows too, with the same line and no second report
       await field.fill(start);
