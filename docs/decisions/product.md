@@ -16474,12 +16474,22 @@ abscls-l05f.67. A review of Cyanotype stopped at one position, where two labels 
 `apps/hedgeschool/tests/review-walk.spec.ts` now does so on the three sites: from the start to the end and back with the
 arrow keys, by turn and by move, with the display's layers on and the engine off.
 
-- **What sees a page error:** the site's error page. SvelteKit catches the error and shows that page, and the browser's
-  `pageerror` stays silent. Seen on the development servers in Chromium, with the correction of abscls-1m2lx taken back
-  and with one error put in each of the two other sites. The walk watches both, and a page that does not move on.
-- **The error's text** goes to the error report alone, so the walk reads it from the browser's debugger. A failure names
-  the game, the position, its move and that text.
-- **The games:** four of Hedge School's six stored reviews, three of Cyanotype's eight and Mistak's one. The others have
-  the same kinds of moves (the spec's header names them). In a draft, all fifteen walked with no page error.
+- **What sees a page error:** the site's error page. SvelteKit catches the error and shows that page, and the
+  browser's `pageerror` stays silent. Seen on the development servers in Chromium, with the correction of abscls-1m2lx
+  taken back and with one error put in each of the two other sites. The walk watches both, and a page that does not
+  move on.
+- **The error's text** goes to the error report alone, so the walk reads it from the browser's debugger. A failure
+  names the game, the position, its move and each error thrown since the position before. The debugger costs no time
+  that shows: the walks of hedgefund and cyanotype-seed14 took 64 to 68 s with it and 70 to 72 s without it. No sound
+  walk threw an error.
+- **An error that comes late:** the rules' worker answers with the cuts of the engine's line about 10 to 60 ms after
+  the walk looks at a position (400 ms at most), and the walk has often gone on. An error put in that drawing passed
+  the walk of Mistak in 4 of 12 runs. The page keeps the answers, so the walk now pins the line on the way back too,
+  where the cuts show at once. The same error then failed all 12 runs. A last look, 300 ms after the end, sees an
+  error of the last position, which passed before.
+- **The games:** four of Hedge School's six stored reviews, three of Cyanotype's eight and Mistak's one. The others
+  have the same kinds of moves (the spec's header names them). In a draft, all fifteen walked with no page error. The
+  long game of Cyanotype goes by turn alone, for time. The two shorter games have each of its kinds of turns (two
+  edits, an edit and a placement, two placements) and go by move too. So no walk shows its 120 moves' own labels.
 - **Not shown in a walk:** the threat's line and the weak walls, which need the engine.
-- **Time:** the eight cases take about 2 minutes from the development servers on the owner's machine.
+- **Time:** the eight cases take 1.6 to 1.9 minutes from the development servers on the owner's machine.
