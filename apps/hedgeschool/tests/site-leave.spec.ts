@@ -60,6 +60,9 @@ for (const { name, at, skip } of SITES) {
       await page.addInitScript(([key, id]) => localStorage.setItem(key, id),
         [NUMBER_KEYS[name], "0123456789abcdef"] as const);
     });
+    // A test can end while the hold still reads a file of the page that it opened last (isReplay). The browser then
+    // closes under that read, which must not fail the test.
+    test.afterEach(({ context }) => context.unrouteAll({ behavior: "ignoreErrors" }));
 
     /** Opens the Privacy page and confirms the delete of the practice games. */
     async function startDelete() {
