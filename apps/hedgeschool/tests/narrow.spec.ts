@@ -13,7 +13,8 @@
 //     packages/review, SharedIntro.svelte and GameList.svelte). These cases fail in Segoe UI too.
 //   - A refusal that quotes a long word: each page's line was as wide as the word, or the word ran out of its box
 //     (the class `error-quote` of packages/site, site.css). So was the import page's refusal of a game with other rules
-//     (packages/import, ToolChoice.svelte). These cases fail in Segoe UI too. A partner's own message has its case in
+//     (packages/import, ToolChoice.svelte), and the board editor's of a position (packages/review,
+//     EditorPosition.svelte). These cases fail in Segoe UI too. A partner's own message has its case in
 //     load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { readFileSync } from "node:fs";
@@ -318,6 +319,28 @@ for (const s of SITES) {
     await page.goto("about:blank"); // another hash alone would not load the page again
     await visit("/practice", { record });
     expect(await refusalTooWide(page), "Practice's game").toEqual([]);
+  });
+}
+
+/** Each site's position that does not read for its first word, which the refusal quotes: LONG_NAME twice, in place of
+ *  an edge or a cell, as one LONG_NAME fits the panel in the line's small text. Mistak's reader quotes only a TPS's own
+ *  characters, so its word is a stack with two kinds of top piece. */
+const UNREAD: Record<string, string> = {
+  "Hedge School": `${LONG_NAME}_${LONG_NAME} - b1 0/0 0`,
+  "Cyanotype": `${LONG_NAME}_${LONG_NAME} - -|-|- -|-|- b1 0/0 0`,
+  "Mistak": `${"12".repeat(25)}SC 1 1`,
+};
+
+for (const s of SITES) {
+  test(`${s.site}'s board editor at 320 pixels breaks a long word of a position that does not read`, async ({ page }) => {
+    test.skip(s.skip !== "", s.skip);
+    const position = UNREAD[s.site], refusal = page.getByRole("alert").filter({ hasText: position.split(" ")[0] });
+    await s.engineOff(page);
+    await setWidth(page, 320);
+    await open(page, s, "/editor");
+    await page.locator("#position-text").fill(position);
+    await page.locator("#position-text").press("Enter");
+    expect(await refusalTooWide(page, refusal)).toEqual([]);
   });
 }
 

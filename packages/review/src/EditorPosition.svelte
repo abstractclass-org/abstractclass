@@ -27,7 +27,7 @@
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
-  {#if editor.fieldError}<p class="text-xs text-error" role="alert">{editor.fieldError}</p>{/if}
+  {#if editor.fieldError}<p class="text-xs error-quote" role="alert">{editor.fieldError}</p>{/if}
 </div>
 
 <PositionCheckStatus {...status} children={reached} />
