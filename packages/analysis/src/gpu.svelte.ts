@@ -121,7 +121,7 @@ export class GpuControl {
    *  test goes on, so its phase stays here and not in the status. */
   private measuring: boolean | null = null;
 
-  constructor(private pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
+  constructor(readonly pool: EnginePool, private manifest: Manifest, private network: string, private tracker: Tracker) {
     pool.onGpuLost = e => this.lose(e);
     // The pool released its idle engines, the GPU's among them: the GPU starts again at the next backlog, with its
     // stored test, also after one loss. One that did not start, or was lost again, stays off (keptOff).

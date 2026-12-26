@@ -54,7 +54,6 @@ export class EngineSession<G extends GameTypes> {
   #poolNetwork = ""; // the network of the pool in use
   #poolState: "loading" | "loaded" | "failed" = "loading"; // the load of the pool in use's network
   #putBack = () => {}; // puts back the page's choice that named the pool in use's network (SessionOptions's `choice`)
-  #gpuPool: EnginePool | null = null; // the pool that the GPU worker's control is for
   #rules?: EngineWorker; // the next pool's rules worker, started before the pool (startRules)
   #analysis: GameAnalysis<G> | null = null; // the analysis that start() made, once the page shows it
   // The analysis of start() once the page shows it, until its first sweep (sweep) or another network's pool (#useNetwork)
@@ -314,9 +313,8 @@ export class EngineSession<G extends GameTypes> {
   /** The GPU worker (design 15), one control for each pool: Off, On, or Auto, which keeps the GPU where its first-use
    *  test found it faster than a worker. Nothing changes for the pool that has the control already. */
   #controlGpu(p: EnginePool) {
-    if (p === this.#gpuPool) return;
+    if (p === this.gpu?.pool) return;
     this.gpu?.end();
-    this.#gpuPool = p;
     this.gpu = this.manifest ? new GpuControl(p, this.manifest, this.network, this.#o.tracker) : null;
     void this.gpu?.apply(this.#gpuMode);
   }
