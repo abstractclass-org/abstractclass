@@ -315,8 +315,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
       the board's size follows its room. Tak's cards break at other widths with "0 capstones" than with "1 capstone",
       and with a komi. To keep the board in its place when the cards come, Mistak's skeleton holds the reserve and the
       komi of the position that opens (its `reserve.ts`). The HTML of its Analysis page holds the new board's cards. So
-      when the address brings a board, the page shows no skeleton until its code has read the link (its
-      `pageMarks.ts`).
+      when the address brings a board, the page shows no cards and no board until its code has read the link (its
+      `pageMarks.ts`). The side panel shows from the first frame, with its line.
     - **The board's points are drawn with CSS** (`.board-points`), where `Board.svelte` draws them: 19 by 19, one
       unit apart, in a board 20.6 units wide.
     - **Only where the address names a game:** the skeleton shows once the page has read the game, so that the

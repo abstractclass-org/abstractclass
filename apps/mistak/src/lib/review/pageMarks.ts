@@ -1,8 +1,9 @@
 // Mistak's marks on the root element before a page's first paint.
 // - The review page's (@abstractclass/review/pageMarks.ts): its last review's key (site.ts), and no older addresses.
 // - The Analysis page's, `data-board-link`: the address brings a board after the `#`. The page prerenders with the new
-//   board's cards, and a link's cards can take more lines, which moves the board. So app.css hides the skeleton until
-//   the page's code has read the link (src/routes/analysis/+page.svelte, broughtOpens) and takes the mark off.
+//   board's cards, and a link's cards can take more lines, which moves the board. So app.css hides the skeleton's
+//   cards and board until the page's code has read the link (src/routes/analysis/+page.svelte, broughtOpens) and takes
+//   the mark off. The side panel, with its line, shows all the time.
 import { reviewPageMarks } from "@abstractclass/review/pageMarks.ts";
 import { LAST_REVIEW_KEY } from "#lib/site.ts";
 

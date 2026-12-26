@@ -722,7 +722,8 @@ for (const [name, path, moves, win] of [
   expect(await places(), "where the board starts, with the cards").toEqual(skeleton);
 });
 // The page's HTML holds the new 5x5 board's cards, and the link after the `#` is read only once the page's code runs. So
-// the page shows no board before that (Mistak's pageMarks.ts), and then the board of the link, in its place. In DejaVu
+// the page shows no cards and no board before that (Mistak's pageMarks.ts), and then those of the link, in their place.
+// The side panel shows from the first frame, with its line, and stays where it is. In DejaVu
 // Sans at 1280 pixels, Black's card of a 6x6 board with a komi of 1.5 takes one line more than the new board's: the board
 // moved 22 pixels down. In Segoe UI it takes no line more, so run the case with HS_TEST_FONTS on Windows. The scripts wait
 // until the HTML has had its frames, and the engine's manifest until the skeleton has had its own.
@@ -735,13 +736,18 @@ for (const [name, record, stones] of [
   await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
-    const seen = { html: 0, frames: [] as string[] }; // each change of what the page shows: its state and the board's top
+    // Each change of what the page shows: its state and the board's top. The panel's places, and its line in frame 1
+    const seen = { html: 0, frames: [] as string[], panel: [] as string[], line: "" };
     Object.assign(window, { seen });
     const look = () => {
       requestAnimationFrame(look);
       const row = [...document.querySelectorAll('main [class~="@container/bar"]')].find(e => e.getClientRects().length);
       if (!row || document.fonts.status !== "loaded") return;
-      seen.html++;
+      const panel = row.closest("main")!.querySelector(".side")!, { left, top: y } = panel.getBoundingClientRect();
+      const line = panel.querySelector("[role=status]");
+      if (!seen.html++ && line?.checkVisibility({ visibilityProperty: true })) seen.line = line.textContent;
+      const place = `${left.toFixed(1)}, ${(y + window.scrollY).toFixed(1)}`;
+      if (seen.panel.at(-1) !== place) seen.panel.push(place);
       if (!row.checkVisibility({ visibilityProperty: true })) return;
       const top = row.nextElementSibling!.getBoundingClientRect().top + window.scrollY;
       const now = `${row.closest("main")!.ariaBusy ? "skeleton" : "ready"} ${top.toFixed(1)}`;
@@ -749,7 +755,8 @@ for (const [name, record, stones] of [
     };
     requestAnimationFrame(look);
   });
-  const seen = () => page.evaluate(() => (window as unknown as { seen: { html: number; frames: string[] } }).seen);
+  type Seen = { html: number; frames: string[]; panel: string[]; line: string };
+  const seen = () => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
   const [scripts, manifest] = [0, 1].map(() => Promise.withResolvers<void>());
   await page.route("**/_app/immutable/**/*.js", async route => { await scripts.promise; await route.continue(); });
   await page.route("**/engine/manifest.json", async route => { await manifest.promise; await route.continue(); });
@@ -762,7 +769,9 @@ for (const [name, record, stones] of [
   manifest.resolve();
   await expect(page.locator("[data-player-card]").filter({ visible: true })).toHaveCount(2, { timeout: 120_000 });
   await expect.poll(async () => (await seen()).frames.at(-1), { timeout: 60_000 }).toMatch(/^ready/);
-  const { frames } = await seen(), place = frames.at(-1)!.replace("ready ", "");
+  const { frames, panel, line } = await seen(), place = frames.at(-1)!.replace("ready ", "");
+  expect(line, "the panel's line in the first frame").toBe("Setting up the board with the engine's rules…");
+  expect(panel, "the panel's places, from the first frame").toHaveLength(1);
   expect(frames, "the board's top, from the first frame that shows it").toEqual([`skeleton ${place}`, `ready ${place}`]);
 });
 test("layout of Mistak's Analysis board", async ({ page }) => {

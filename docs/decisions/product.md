@@ -16906,12 +16906,20 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   | Segoe UI | 390 and 320 | 160.75 | 160.75 | 160.75 |
 
 - **The cure:** a script in the page's head marks an address that brings a board, before the first paint, as the review
-  page's script does (`apps/mistak/src/lib/review/pageMarks.ts`). CSS hides the skeleton under the mark. The page's code
-  reads the link and takes the mark off in one task, so the first cards on screen are the link's.
-- **What it costs:** with such a link, the page under the header is empty until its code runs. Before, it showed the
-  skeleton of a 5x5 board there. A page with no link shows its skeleton at once, as before. When the code does not load,
-  the page stays empty. The notice of that is outside the skeleton (`packages/site/src/loadNotice.ts`), so the mark does
-  not hide it. This was read in the code and not seen: a development server showed no notice.
+  page's script does (`apps/mistak/src/lib/review/pageMarks.ts`). Under the mark, CSS hides the skeleton's cards and
+  its board, which keep their room. The page's code reads the link and takes the mark off in one task, so the first
+  cards on screen are the link's.
+- **What it costs:** with such a link, the place of the cards and the board is empty until the page's code runs. Before,
+  it showed the skeleton of a 5x5 board. The side panel shows from the first frame, with its line "Setting up the board
+  with the engine's rules…". In one column the panel is under the board's place. On a phone of 375 by 667 pixels, its
+  line is behind the step bar, and on one of 320 by 568 pixels it is below the screen.
+- **The panel's place:** it is the same in each frame at 1280, 390 and 320 pixels, in both fonts. At other widths it
+  still moves when the 6x6 link's cards take their line more, as it did before. In one column its top moves 22 pixels
+  down: from 620 to 790 pixels in DejaVu Sans, and from 560 to 620 pixels in Segoe UI. From 1100 to 1210
+  pixels in DejaVu Sans, in a window 800 pixels high, its left edge moves 2 to 22 pixels, as the board gets smaller.
+- **When the code does not load,** that place stays empty. The notice of that is outside the skeleton
+  (`packages/site/src/loadNotice.ts`), so the mark does not hide it. This was read in the code and not seen: a
+  development server showed no notice.
 - **Left out: the link's cards in the head's script.** It would need a second reader of records, positions and links.
 - **The tests:** `tests/layout.spec.ts` holds the scripts until the HTML has had its frames, and then reads the board's
   top in each frame that shows it. No test covers a board kept in the browser.
