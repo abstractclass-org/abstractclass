@@ -1610,16 +1610,19 @@ jobs of both sites run the step too, and a failed step deploys nothing.
 
 - **Why:** the terms (`LICENSE.txt` of an engine release) keep a list of the files of the engine's own code. Hedge
   School's named 3 of the 9 that the site ships until the release `engine-d6786eba-terms2` (above), and no check
-  compared the list with the lock. A lock can take its terms from an older release than its code, so the list can fall
-  behind again (abscls-zma6).
+  compared the list with the lock. The engine repository keeps the list by hand, so a release can bring a new file that
+  its list lacks (abscls-zma6).
 - **The check:** `checkTermsNameCode` in `packages/engine/src/lock-check.ts` (design 03, "The engine's artifacts"). Each
   site's engine step runs it, so `check:all` and each site's deploy do too. It has no step of its own: the engine step
   has the lock and the terms' text at hand, and a new worktree has no terms file before that step.
-- **What it looks for:** the release's name of each module, practice evaluator and JavaScript library of the lock. The
-  terms name the networks and their graphs by their endings (`.model-float16.bin`, `.onnx`), so the check leaves them
-  out. A name counts only whole: `enclosure-bot.wasm.gz` does not name `enclosure-bot.wasm`.
+- **A name counts only whole:** `enclosure-bot.wasm.gz` does not name `enclosure-bot.wasm`. A name that the terms break
+  over two lines, or give by a pattern (`enclosure-*.wasm`), does not count either. The terms of the three games in the
+  engine repository do neither, and its release script takes each asset's name from the game's metadata.
 - **The locks on this day pass:** the terms name all 9 code files of Hedge School's lock, all 9 of Cyanotype's and all 8
   of Mistak's.
+- **The earlier locks:** the check ran on the 15 versions of the three locks in Git's history under `apps/`. It passes
+  11 and stops at 3, each with an incomplete list: two of Hedge School's (3 of 9 files named) and one of Cyanotype's (2
+  of 4). The text of the terms of one version, Hedge School's first, was not at hand.
 - **Not checked:** an engine release's own build. A release with an incomplete list still goes out, and the site's
   engine step stops when a lock takes it.
 - **Checked:** `packages/engine/src/lock-check.test.ts`: terms that omit two files, a name inside a longer name, a lock

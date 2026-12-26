@@ -283,8 +283,8 @@ test("terms that name each code file of the lock pass, with the number of files"
 
 test("terms that omit code files stop the step, with their names and both paths", () => {
   assert.throws(() => checkTerms(TERMS.replace("practice_bot.mjs, ", "").replace(" and enclosure-eval.wasm", "")),
-    (e: Error) => /do not name 2 of the 9 code files.*: practice_bot\.mjs, enclosure-eval\.wasm\./.test(e.message)
-                  && e.message.includes(LOCK_PATH) && e.message.includes(TERMS_PATH));
+    (e: Error) => /do not name 2 of the 9 code files.*: practice_bot\.mjs, enclosure-eval\.wasm\. .*whole name/
+                    .test(e.message) && e.message.includes(LOCK_PATH) && e.message.includes(TERMS_PATH));
   assert.throws(() => checkTerms(""), /do not name 9 of the 9 code files/);
 });
 

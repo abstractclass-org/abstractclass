@@ -33,8 +33,7 @@
 // (Hedge School's earlier networks come from wasm-v2-engine-632f2a0).
 //
 // The lock's terms (LICENSE.txt, the kind "terms") must name each code file that the lock takes (checkTermsNameCode).
-// The terms keep a list of the names of the engine's own code, and the lock can take them from an older release than
-// the code. The terms name the networks and their graphs by their endings, so the check leaves those out.
+// The engine repository keeps that list of names by hand, so a release can bring a new file that its list lacks.
 import type { ArtifactKind } from "./client.ts";
 import type { NetworkSizes } from "./library.ts";
 
@@ -171,13 +170,14 @@ export function checkOneReleaseSet(lock: Lock, releases: LockRelease[]):
   return { release: closest?.tag ?? null, unchecked };
 }
 
-// Whether each kind is an engine module: one that plays the game's rules. A kind that ArtifactKind gains must be added
-// here, or this file does not compile.
-const IS_ENGINE_MODULE = {
-  "module": true, "gpu-module": true, "practice-module": true, "practice-threaded-module": true,
-  "gpu-library": false, "practice-library": false, "cpu-evaluator-library": false, "practice-evaluator": false,
-  "model": false, "graph": false, "notices": false, "terms": false, "ort-glue": false, "ort-wasm": false,
-} satisfies Record<ArtifactKind, boolean>;
+// What each kind of file is: an engine module, which plays the game's rules ("module"), another file of the engine's own
+// code ("code"), or neither ("other"). ONNX Runtime's two files are the work of others, and no lock gives them. A kind
+// that ArtifactKind gains must be added here, or this file does not compile.
+const PART = {
+  "module": "module", "gpu-module": "module", "practice-module": "module", "practice-threaded-module": "module",
+  "gpu-library": "code", "practice-library": "code", "cpu-evaluator-library": "code", "practice-evaluator": "code",
+  "model": "other", "graph": "other", "notices": "other", "terms": "other", "ort-glue": "other", "ort-wasm": "other",
+} satisfies Record<ArtifactKind, "module" | "code" | "other">;
 /** A release's tag with an engine commit: `engine-<commit>`, with or without a suffix. */
 const ENGINE_TAG = /^engine-([0-9a-f]+)(?:-|$)/;
 
@@ -195,7 +195,7 @@ function commitOf({ id, tag }: { id: string; tag: string }): string {
  *  tag describes. An error when a module's tag gives no commit, or when the tags give two commits or more: it names
  *  each commit with its modules. */
 export function checkOneEngineCommit(lock: Lock): { commit: string | null; unchecked: string[] } {
-  const modules = lock.artifacts.filter(a => IS_ENGINE_MODULE[a.kind]);
+  const modules = lock.artifacts.filter(a => PART[a.kind] === "module");
   const byCommit = Map.groupBy(
     modules.flatMap(a => (a.source.release ? [{ id: a.id, tag: a.source.release.tag }] : [])), commitOf);
   if (byCommit.size > 1)
@@ -206,27 +206,19 @@ export function checkOneEngineCommit(lock: Lock): { commit: string | null; unche
   return { commit: [...byCommit.keys()][0] ?? null, unchecked: modules.filter(a => !a.source.release).map(a => a.id) };
 }
 
-// Whether each kind is a file of the engine's own code, which the terms name one by one. ONNX Runtime's two files are
-// the work of others, and no lock gives them. A kind that ArtifactKind gains must be added here, or this file does not
-// compile.
-const IS_ENGINE_CODE = {
-  "module": true, "gpu-module": true, "practice-module": true, "practice-threaded-module": true,
-  "gpu-library": true, "practice-library": true, "cpu-evaluator-library": true, "practice-evaluator": true,
-  "model": false, "graph": false, "notices": false, "terms": false, "ort-glue": false, "ort-wasm": false,
-} satisfies Record<ArtifactKind, boolean>;
-
 /** The file names in a text: each run of letters, digits, `_`, `-` and `.`, without the full stops at its end. So a
  *  part of a longer name is no name of its own. */
 const namesIn = (text: string) => new Set((text.match(/[\w.-]+/g) ?? []).map(name => name.replace(/\.+$/, "")));
 
-/** Checks that the lock's terms name each code file that the lock takes from a release, by the asset's name. Gives the
- *  number of these files (`named`) and the code files from this machine (`unchecked`, their ids), which no release's
- *  terms describe. `terms`: the file of the lock's kind "terms", or null when the lock has none. An error names each
- *  file that the terms do not name, with the path of the lock (`lockPath`) and of the terms. A lock with code files
- *  from a release and no terms is an error too. */
+/** Checks that the lock's terms name each code file that the lock takes from a release (an engine module or other code),
+ *  by the asset's whole name. The terms name the networks and their graphs by their endings only, so the check leaves
+ *  those out. Gives the number of the code files (`named`) and the code files from this machine (`unchecked`, their
+ *  ids), which no release's terms describe. `terms`: the file of the lock's kind "terms", or null when the lock has
+ *  none. An error names each file that the terms do not name, with the path of the lock (`lockPath`) and of the terms.
+ *  A lock with code files from a release and no terms is an error too. */
 export function checkTermsNameCode(lock: Lock, terms: { path: string; text: string } | null, lockPath: string):
   { named: number; unchecked: string[] } {
-  const code = lock.artifacts.filter(a => IS_ENGINE_CODE[a.kind]);
+  const code = lock.artifacts.filter(a => PART[a.kind] !== "other");
   const assets = code.flatMap(a => (a.source.release ? [a.source.release.asset] : []));
   if (assets.length && !terms)
     throw new Error(`${lockPath} takes ${assets.length} code files and no file of the kind "terms", so no terms name ` +
@@ -235,7 +227,8 @@ export function checkTermsNameCode(lock: Lock, terms: { path: string; text: stri
   const missing = assets.filter(asset => !names.has(asset));
   if (missing.length)
     throw new Error(`the engine's terms (${terms?.path}) do not name ${missing.length} of the ${assets.length} code ` +
-                    `files that ${lockPath} takes: ${missing.join(", ")}. The terms come from an engine release: ask ` +
-                    `the engine repository for a release whose LICENSE.txt names them.`);
+                    `files that ${lockPath} takes: ${missing.join(", ")}. The check looks for each file's whole name ` +
+                    `on one line. The terms come from an engine release: ask the engine repository for a release ` +
+                    `whose LICENSE.txt names them so.`);
   return { named: assets.length, unchecked: localFiles(code) };
 }

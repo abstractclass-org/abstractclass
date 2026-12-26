@@ -21,8 +21,8 @@
 // its CPU workers.
 // The step checks these numbers against the manifests of the releases that the files come from, and stops at a
 // difference. It also stops when the lock's files are not one release's set: when no release of the lock names every
-// file of the lock with the lock's SHA-256 and size, or when the lock's terms (LICENSE.txt) do not name each code file
-// of the lock (lock-check.ts).
+// file of the lock with the lock's SHA-256 and size. And it stops when the lock's terms (LICENSE.txt) do not name each
+// code file of the lock (lock-check.ts).
 //
 // Cloudflare Pages serves no file over 25 MiB (docs/hosting.md). A file over 24 MiB is stored compressed with gzip,
 // and the compressed bytes are split into parts of 24 MiB or less when they are larger still: `model.onnx.gz.<hash>.0`,
@@ -129,7 +129,6 @@ export async function fetchEngine({ maxKomi, words }) {
   rmSync(outDir, { recursive: true, force: true });
   const manifest = { ...(lock.protocol ? { protocol: lock.protocol } : {}),
                      ...(lock.sizes ? { sizes: lock.sizes } : {}), artifacts: [] };
-  let terms = null;
   for (const artifact of lock.artifacts) {
     if (deploy && !artifact.source.release)
       throw new Error(`${artifact.id}: a deploy needs a released build, not a file on this machine`);
@@ -148,9 +147,7 @@ export async function fetchEngine({ maxKomi, words }) {
       console.log(`${artifact.id}: up to date`);
     }
     // A file that imports another by a relative path (the engine's JavaScript libraries) shares its folder (`dir`).
-    const dir = artifact.dir ?? artifact.id;
-    const stored = store(dir, artifact.file, bytes, artifact.kind === "graph");
-    if (artifact.kind === "terms") terms = { path: join(outDir, dir, artifact.file), text: bytes.toString("utf8") };
+    const stored = store(artifact.dir ?? artifact.id, artifact.file, bytes, artifact.kind === "graph");
     if (stored.parts) console.log(`  stored as ${stored.parts.length} gzip part(s) of ${bytes.length} bytes`);
     manifest.artifacts.push({
       id: artifact.id, kind: artifact.kind, interface: artifact.interface ?? null, ...stored,
@@ -163,9 +160,13 @@ export async function fetchEngine({ maxKomi, words }) {
     });
   }
 
-  // The lock's terms name each code file of the lock (lock-check.ts, checkTermsNameCode).
-  const inTerms = checkTermsNameCode(lock, terms, lockPath);
-  console.log(`the lock's terms name each of its ${inTerms.named} code files from a release`);
+  // The lock's terms name each code file of the lock (lock-check.ts, checkTermsNameCode). A stop here leaves no
+  // manifest.json, so nothing takes the folder for an engine.
+  const terms = lock.artifacts.find(a => a.kind === "terms");
+  const termsPath = terms && join(outDir, terms.dir ?? terms.id, terms.file);
+  const inTerms = checkTermsNameCode(lock, terms ? { path: termsPath, text: readFileSync(termsPath, "utf8") } : null,
+                                     lockPath);
+  if (inTerms.named) console.log(`the lock's terms name each of its ${inTerms.named} code files from a release`);
   if (inTerms.unchecked.length)
     console.log(`not looked for in the terms, since they are files on this machine: ${inTerms.unchecked.join(", ")}`);
 
