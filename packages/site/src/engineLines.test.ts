@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-import { boardAgain, engineLine, inLinkWords, inSiteWords, sessionLines, unreadLine } from "./engineLines.ts";
+import { boardAgain, engineLine, inLinkWords, inSiteWords, sessionLines, unreadBoardLine, unreadLine }
+  from "./engineLines.ts";
 
 test("an engine's failure says what failed, then what the player can do, with the site's name for its engine", () => {
   assert.equal(engineLine("unstarted"), "The engine did not start. Load the page again.");
@@ -47,6 +48,17 @@ test("a game that the engine did not read: the rules' reason when they refused i
   assert.equal(unreadLine(failed, "board", "StampDuty"), "StampDuty has an error. Load the page again.");
   // A line brought to Openings that has left the address
   assert.equal(unreadLine(failed, "board", undefined, "link"), "The engine has an error. Open the link again.");
+});
+
+test("a board that the engine did not read has a line in its place only where the rules did not start", () => {
+  const failed = { refused: false, error: "RuntimeError: unreachable", rulesReady: false };
+  assert.equal(unreadBoardLine(failed), "The engine has an error. Load the page again.");
+  assert.equal(unreadBoardLine(failed, "StampDuty", "link"), "StampDuty has an error. Open the link again.");
+  assert.equal(unreadBoardLine({ refused: true, error: "the komi is too large", rulesReady: false }),
+               "The engine could not read this board: the komi is too large");
+  assert.equal(unreadBoardLine({ ...failed, rulesReady: true }), ""); // the board shows, and its panel has the line
+  assert.equal(unreadBoardLine({ refused: false, error: "", rulesReady: false }), ""); // the board still opens
+  assert.equal(unreadBoardLine(null), "");
 });
 
 test("an engine's failure in a check takes the line for its fault, and keeps its error as the cause", () => {

@@ -36,7 +36,7 @@
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
   import { loadFailure, refusedGame } from "@abstractclass/analysis/games.ts";
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
-  import { boardAgain, engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { boardAgain, engineLine, inSiteWords, sessionLines, unreadBoardLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { BOARD_ID, type KeptBoard } from "#lib/game/store.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { linkAt } from "@abstractclass/analysis/boardLink.ts";
@@ -60,6 +60,7 @@
   import { practiceHref as practiceAddress } from "@abstractclass/practice/practice.ts";
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
+  import BoardFailure from "@abstractclass/site/BoardFailure.svelte";
   import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
 
@@ -101,7 +102,7 @@
   let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, undefined, again));
-  const failure = $derived(error || lines.failure);
+  const failure = $derived(error || lines.failure || unreadBoardLine(game, undefined, again));
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (design 21).
@@ -391,9 +392,7 @@
           description="A free Enclosure Analysis board: play any line or a set-up position, and the engine in your browser searches the position on screen." />
 
 {#if failure}
-  <p class="{MESSAGE} text-error">{failure}</p>
-{:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
+  <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
   <BoardLines back={lines.back} {notice} class={MESSAGE} />

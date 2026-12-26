@@ -165,9 +165,10 @@ async function expectOneFailure(page: Page, to: string) {
 const failDescribes = (page: Page) => answerRequests(page, message => m =>
   (m.request?.action?.startsWith("describe") ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
 
-/** The line that stands in the place of a board whose engine did not start. */
-const expectLine = (page: Page, line: string) =>
-  expect(page.getByText(line, { exact: true })).toBeVisible({ timeout: 60_000 });
+/** The line that stands in the place of a board or a review whose engine did not start or did not read it. It is an
+ *  alert, so that a screen reader says it (abscls-z8s8h). */
+const expectLine = (page: Page, line: string, timeout = 60_000) =>
+  expect(page.getByRole("alert").and(page.getByText(line, { exact: true }))).toBeVisible({ timeout });
 /** The link has left the address. A board's page takes it out by the router, which can end after the engine's failure
  *  shows. */
 const expectNoHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
@@ -248,7 +249,7 @@ for (const site of SITES) {
       await fillStorage(page);
       await failFirstGame(page); // the board's own start: a link with no set-up start has no check before it
       await page.goto(at(site.board, baseURL));
-      await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
+      await expectLine(page, failed(site, "Open the link"), 120_000);
       expect(await trapped(page)).toBe(true);
       await expectNoHash(page);
       await expectOneBoardReport(page, sent);
@@ -276,7 +277,7 @@ for (const site of SITES) {
     test("an engine that fails at a link's check and at the board's start sends one report", async ({ page, baseURL }) => {
       await failDescribes(page);
       await page.goto(at(`/analysis#${new URLSearchParams({ record: site.brought })}`, baseURL));
-      await expect(page.getByText(failed(site, "Open the link"), { exact: true })).toBeVisible({ timeout: 120_000 });
+      await expectLine(page, failed(site, "Open the link"), 120_000);
       await expectOneBoardReport(page, sent);
     });
 

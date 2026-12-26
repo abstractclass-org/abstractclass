@@ -17016,3 +17016,20 @@ the name and the theme button. Now the link shows "EA" inside the ring while it 
 - **WebKit 26.6** shows the same at 16 pixels, at 15 widths from 260 to 400 pixels. Firefox was not run.
 - **The test:** `apps/hedgeschool/tests/narrow.spec.ts`, the header's cases, with the focus on the label at 390, 280 and
   320 pixels. Without the rule, Hedge School's case with a mouse fails at 280 pixels in DejaVu Sans.
+
+### The line in the place of a board is an alert on each site (2026-12-27)
+
+abscls-z8s8h. When the engine does not start, or does not read a board, a line stands in the place of the board. On
+Hedge School's Analysis board and Openings it had no role, so a screen reader was not told of it. Cyanotype's and
+Mistak's Analysis boards had the role of an alert already.
+
+- **One component:** `packages/site/src/BoardFailure.svelte` holds the line with its role, for the four pages.
+  `unreadBoardLine` (`engineLines.ts`) chooses the words for a board that the engine did not read. The words and the
+  look are as before.
+- **No wait of 100 milliseconds:** the error page's alert is in the page empty first (design 22, item 5), because its
+  line can be there before a screen reader reads. The board's line always comes after the page's skeleton. The time
+  between the two, in headless Chromium 153 on Hedge School's development server, with an engine that did not load or
+  that failed at the board: 429 to 1,021 milliseconds at a full load, and 4 to 266 after a link of the site's header.
+  The three Analysis pages and Openings have the same order in their code. No screen reader was tried.
+- **The engine lab** (`/lab/engine`) had the same fault in its error line, which is now an alert too.
+- **Tests:** `load-failure.spec.ts` reads each of these lines by its role, in the cases that it had.

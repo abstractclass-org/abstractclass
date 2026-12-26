@@ -34,7 +34,7 @@
   import { trackSettingChange } from "#lib/analysis/settingChanges.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
-  import { engineLine, inSiteWords, sessionLines, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { engineLine, inSiteWords, sessionLines, unreadBoardLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { ALERT_DELAY } from "@abstractclass/site/alertDelay.ts";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { openLinked } from "@abstractclass/site/tabPage.svelte.ts";
@@ -47,6 +47,7 @@
   import { engineError, siteError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import { POSITION_RANGES, range } from "@abstractclass/site/measure.ts";
+  import BoardFailure from "@abstractclass/site/BoardFailure.svelte";
   import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { siteBook } from "#lib/book/place.svelte.ts";
@@ -124,7 +125,7 @@
   });
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, undefined, again));
-  const failure = $derived(error || lines.failure);
+  const failure = $derived(error || lines.failure || unreadBoardLine(game, undefined, again));
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (design 21).
@@ -365,9 +366,7 @@
 <svelte:window onhashchange={openLinked} />
 
 {#if failure}
-  <p class="{MESSAGE} text-error">{failure}</p>
-{:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
+  <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
   <BoardLines back={lines.back} {notice} class={MESSAGE} />

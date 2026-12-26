@@ -65,6 +65,13 @@ export function unreadLine(game: { refused: boolean; error: string }, what: "gam
   return game.refused ? `The engine could not read this ${what}: ${game.error}` : engineLine("error", engine, again);
 }
 
+/** The line (unreadLine) in the place of an Analysis board, or of Openings' board, that the engine's rules did not
+ *  read. It is empty while the board opens, and where the rules work (`rulesReady`): the board shows then, and its
+ *  panel has the line of a failure. */
+export const unreadBoardLine = (game: { refused: boolean; error: string; rulesReady: boolean } | null, engine?: string,
+                                again?: Again): string =>
+  game?.error && !game.rulesReady ? unreadLine(game, "board", engine, again) : "";
+
 /** A check's error in the site's words: an engine that failed in the check of a record or a position (EngineFailed)
  *  gets the line for its fault (engineLine) as its message, and keeps the engine's own error as its cause. Each site's
  *  checks give their failures so, and a page that shows the error's text shows this line, never "refused". Any other

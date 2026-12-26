@@ -52,8 +52,9 @@
   import { broughtProblem, type BroughtBoard } from "@abstractclass/analysis/broughtCheck.ts";
   import { loadFailure } from "@abstractclass/analysis/games.ts";
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
-  import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
+  import { boardAgain, engineLine, sessionLines, inSiteWords, unreadBoardLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
+  import BoardFailure from "@abstractclass/site/BoardFailure.svelte";
   import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
@@ -123,7 +124,7 @@
   let again = $state<Again>("page");
   // The engine's failure shows as the site's line: the error goes in the report only
   const lines = $derived(sessionLines(session, ENGINE_NAME, again));
-  const failure = $derived(error || lines.failure);
+  const failure = $derived(error || lines.failure || unreadBoardLine(game, ENGINE_NAME, again));
 
   const data = $derived(game?.data(PLAYERS) ?? null);
   // The review of the main line, with labels only on the moves evaluated (Hedge School's design 21). Its losses are in
@@ -424,9 +425,7 @@
           description="A free Tak Analysis board: play any line, and {ENGINE_NAME}, the engine in your browser, searches the position on screen." />
 
 {#if failure}
-  <p class="{MESSAGE} text-error" role="alert">{failure}</p>
-{:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME, again)}</p>
+  <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
   <BoardLines back={lines.back} {notice} class={MESSAGE} />

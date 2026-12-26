@@ -673,7 +673,9 @@ edit in the same commit), so their changes still apply.
   game's view gives the view (`sounds`). `ConfirmDialog.svelte`: the question before an action that the player cannot
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
   `btn-danger` from `site.css`. `BoardLines.svelte`: the lines over each site's Analysis board and over Openings, the
-  network put back and the notice of what the board cannot open. `download.ts`: a file that a page gives the player to
+  network put back and the notice of what the board cannot open. `BoardFailure.svelte`: the line in the place of such a
+  board, when the engine did not start or did not read it. The lines of both are alerts, so that a screen reader says
+  them. `download.ts`: a file that a page gives the player to
   save. `addressHash.ts`: whether the part of an address after its `#` holds a game (`holdsGame`), for the analytics'
   start and the error reports'
   scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). Each site's `+layout.svelte` asks it whether
