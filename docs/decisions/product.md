@@ -16812,3 +16812,24 @@ its field comes after its code.
   is not selected.
 - **The tests:** a case on each of the two sites in `tests/editor-typed-early.spec.ts`, with the scripts held and a real
   paste. The cases of a typed text now check that nothing is selected.
+
+### Cyanotype: a press on a hand holds the hands' panel (2026-12-26)
+
+abscls-f2dp. The panel could move to another corner under a press on a hand, when the engine's rules came during the
+press. The click was then lost. "A click on Cyanotype's board while the view fits again (2026-11-08)" left this open.
+
+- **Seen:** in a window of 1100 by 900 pixels, the rules of the test game's position after move 36 move the panel from
+  the right corner to the left one. A click and a tap on a hand, pressed before the rules came, chose no blueprint. In
+  windows of 1376 by 952 and 1200 by 700 pixels, no position of that game's 39 moves moved the panel.
+- **The change:** a press on a hand in the panel holds the view and the panel, as a press on the field does. One class
+  keeps the presses of both (`apps/cyanotype/src/lib/board/presses.ts`). A press on a hand holds until its click has
+  run.
+- **The release and the click:** in Chromium 153.0.8010.12, a mouse's click came in the release's own task. A touch's
+  click came after a timer of 0 ms that started at the release, in most runs. So the hold waits up to 400 ms for the
+  click. A browser that waits for a double tap gives the click up to 300 ms late.
+- **The hold's end:** the window hears the release, so a release off the hand ends the hold too. When the pressed
+  element had gone, Chromium sent the release to the element under the pointer, and no event before it. A cancel ends
+  the hold at once, and a new first press takes the place of one whose release was lost.
+- **No pointer capture for a hand:** the window hears each release without it, and a hand's hover stays as it was.
+- **The tests:** `presses.test.ts`, and four cases of `cyanotype-notes.spec.ts`: a click, a tap, a press that ends off
+  the hand, and a cancelled press.

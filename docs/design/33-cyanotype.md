@@ -292,8 +292,10 @@ list marks a few hexes where the game has dozens, and the page then reads as if 
    the board, the view keeps its fit, and it fits again after the release. A move of the hands' panel to another
    corner waits for the release too. So the board does not move under a press, as chessground's board never does.
    On a busy machine the rules can come during a click. A click, a tap or a right-click then takes the hex that it
-   pressed, not the hex that the new fit puts under the pointer. A press on a hand in the panel does not hold the
-   panel. If the panel moves under it, the click is lost.
+   pressed, not the hex that the new fit puts under the pointer. A press on a hand in the panel holds the view and the
+   panel in the same way, until the hand's click has run. The click comes after the release, and a touch's click comes
+   in a later task. So the hold waits 400 ms for the click after a release, and then it ends without one. A cancelled
+   press gets no click, and its hold ends at once.
 2. **An edit:** the player clicks a cell of a blueprint. A dot marks each legal new place of the cell, in that
    blueprint or another one, with both coordinates in the frames before the edit: every one in the list, and no other
    hex. A new place can be outside the blueprint's cells (a negative coordinate) or an empty blueprint's dashed hex

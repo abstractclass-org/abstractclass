@@ -49,6 +49,7 @@
   import { brushFor, drawnNote, ringed, ringPoints, sameEndpoints, toggleNote, type BoardNote, type NoteBrush }
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
+  import { Presses } from "./presses.ts";
   import { DISC, discAt } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
@@ -197,7 +198,8 @@
   // so a drag never makes the board smaller. "Show all the cells" and a new page fit with the panel again.
   // While a pointer is down on the field, the view keeps its fit (`held`), and it fits again after the release. So the
   // board does not move under a press, as chessground's board never does. The rules can come during a click (the
-  // review gets them from the engine), and a new fit then would put another hex under the pointer at the release.
+  // review gets them from the engine), and a new fit then would put another hex under the pointer at the release. A press
+  // on a hand in the panel holds the view and the panel too, until the hand's click: the panel would leave the pointer.
   let manual = $state.raw<View | null>(null);
   let held = $state.raw<View | null>(null);
   let placedByPlayer = $state(false); // the player dragged or resized the panel
@@ -217,7 +219,7 @@
   const hasPanel = $derived(handsForm === "panel" && field.width > 0 && field.height > 0);
   // When the cells, the legal moves or the area change, the fit may move the panel to a corner, before the board
   // draws. Not after the player's choice, not in a view that the player panned or zoomed, and not under a press: after
-  // its release.
+  // it (`presses`).
   $effect.pre(() => {
     if (!hasPanel || manual || placedByPlayer || held) return;
     const hexes = fitHexes, area = field;
@@ -412,15 +414,19 @@
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
   }
-  // The pointers down on the field. The view holds its fit (`held`) from the first press, and fits again when the last
-  // is up. Each press that the field takes captures its pointer, so that its release comes to the field, and a lost
-  // capture ends the press as a cancel does.
-  const holding = new Set<number>();
+  // The pointers down on the field and on the panel's hands. The view holds its fit (`held`) from the first press, and
+  // fits again when the last has ended. Each press that the field takes captures its pointer, so that its release comes
+  // to the field, and a lost capture ends the press as a cancel does.
+  const presses = new Presses(() => (held ??= fitted), () => (held = null));
   function hold(ev: PointerEvent) {
     try { el.setPointerCapture(ev.pointerId); } catch { return; } // not down any more: no release will come
-    if (ev.isPrimary) holding.clear(); // a new press: no other pointer is down, whatever a lost release left
-    if (!holding.size) held = fitted;
-    holding.add(ev.pointerId);
+    presses.start(ev.pointerId, ev.isPrimary);
+  }
+  /** A press on a hand in the panel. The window hears its release, its cancel and its click (below), after the hand's
+   *  own handlers: also a release off the hand, and one after the hand has gone. */
+  function pressHand(ev: PointerEvent) {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return; // no click will come
+    if ((ev.target as Element).closest("svg.hand")) presses.start(ev.pointerId, ev.isPrimary);
   }
   let rightPress: { id: number; x: number; y: number } | null = null; // the editor's right button, pressed
   // The editor's Shift drag: its pointer, its button, the point of the plane where it last was on the board, and
@@ -516,7 +522,7 @@
    *  no pointer down, the view fits again. */
   function up(ev: PointerEvent, click: boolean) {
     end(ev, click);
-    if (holding.delete(ev.pointerId) && !holding.size) held = null;
+    presses.end(ev.pointerId, false);
   }
   /** The end of a press: a click, a note, the end of a drag, or nothing when `click` is false. */
   function end(ev: PointerEvent, click: boolean) {
@@ -611,7 +617,9 @@
         }} />
 {/snippet}
 
-<svelte:window onpointerdowncapture={() => (menuGuard = false)} oncontextmenu={guardMenu} />
+<svelte:window onpointerdowncapture={() => (menuGuard = false)} oncontextmenu={guardMenu}
+               onpointerup={ev => presses.end(ev.pointerId, true)} onpointercancel={ev => presses.end(ev.pointerId, false)}
+               onclick={() => presses.clicked()} />
 
 <div class="board {handsForm}" class:sides bind:clientWidth={measuredWidth} bind:clientHeight={measuredHeight}
      style:width={image && `${image.width}px`} style:height={image && `${image.height}px`}
@@ -628,7 +636,8 @@
     <!-- The hands' panel over the field: Blue's hand above Red's. Its top strip drags it, and the handle at its lower
          corner towards the field's middle resizes it, inside the field and off the zoom's buttons. -->
     {@const side = panelGesture?.side ?? handleSide(shownAt, field)}
-    <div class="hands-panel" style:left="{shownAt.x}px" style:top="{shownAt.y}px" style:width="{shownAt.width}px"
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="hands-panel" onpointerdown={pressHand} style:left="{shownAt.x}px" style:top="{shownAt.y}px" style:width="{shownAt.width}px"
          style:height="{shownAt.height}px" style:--pad="{PANEL_PAD}px" style:--grip="{PANEL_GRIP}px"
          style:--rows-gap="{HANDS_GAP / 2}px">
       <!-- svelte-ignore a11y_no_static_element_interactions -->

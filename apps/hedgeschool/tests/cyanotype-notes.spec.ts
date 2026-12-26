@@ -5,8 +5,9 @@
 // other way is another arrow. A right drag with Shift marks each hex that it goes across, or clears that colour's marks
 // when its first hex has one. The notes stay with their position for the visit, a click on the board clears them, and a
 // pan does not. The view keeps its fit under a press when the engine's rules come, so a right-click or a click on a
-// candidate takes the hex that it pressed. Hedge School's notes are in notes.spec.ts. The review's notes are in
-// cyanotype-review.spec.ts, which reviews the game once. Without the engine's files the tests skip, with a message.
+// candidate takes the hex that it pressed. The hands' panel keeps its corner under a press on a hand in the same way.
+// Hedge School's notes are in notes.spec.ts. The review's notes are in cyanotype-review.spec.ts, which reviews the game
+// once. Without the engine's files the tests skip, with a message.
 // Run: npx playwright test tests/cyanotype-notes.spec.ts, with CYANOTYPE_BASE_URL.
 import { expect, type Page, test } from "./page-log.ts";
 import { readFileSync } from "node:fs";
@@ -202,6 +203,82 @@ test.describe("with the engine's files", () => {
     await page.mouse.up({ button: "right" });
     await expect.poll(() => notesOn(page)).toEqual([{ brush: "purple", kind: "hex" }]);
     await expect(svg).not.toHaveAttribute("viewBox", fitted!); // the view fits the rules after the release
+  });
+
+  // The hands' panel moves to another corner when the rules of the position after move 36 come, in a window of
+  // 1100 by 900 pixels. Under a press on a hand it keeps its corner until the hand's click, and moves after it.
+  const HAND = "svg[aria-label=\"Blue's blueprints\"]"; // Blue is to move
+  /** Steps to that position with its rules delayed, and gives the panel's place and the middle of Blue's blueprint 3,
+   *  which the panel leaves when it moves. */
+  async function beforeRules(page: Page) {
+    await page.addInitScript(delayWorkers);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await analysisAt(page, 35);
+    await page.locator("body").click({ position: { x: 2, y: 2 } }); // no control has the focus: the page takes the keys
+    await delayRules(page, () => page.keyboard.press("ArrowRight"));
+    await drawn(page);
+    const b = (await panel(page).locator(HAND).boundingBox())!;
+    return { corner: await cornerOf(page), at: { x: b.x + b.width * 5 / 6, y: b.y + b.height / 2 } };
+  }
+  const panel = (page: Page) => page.locator(".hands-panel");
+  const cornerOf = (page: Page) => panel(page).evaluate((p: HTMLElement) => `${p.style.left} ${p.style.top}`);
+  /** The rules come under the press: the panel stays. */
+  async function rulesUnderPress(page: Page, corner: string) {
+    await flush(page);
+    await expect(panel(page).locator(`${HAND}.takes`)).toBeVisible(); // the hand has the rules
+    await drawn(page);
+    expect(await cornerOf(page), "the panel's corner under the press, after the rules came").toBe(corner);
+  }
+  const chosen = (page: Page) => panel(page).locator("rect.chosen"); // the chosen blueprint's outline
+  /** A touch at a point, or its end or its cancel, as the browser gives them to the page. */
+  async function touches(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    return (type: "touchStart" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  }
+
+  test("the Analysis board: a click on a hand while the rules come chooses its blueprint", async ({ page }) => {
+    const { corner, at } = await beforeRules(page);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await rulesUnderPress(page, corner);
+    await page.mouse.up();
+    await expect(chosen(page), "the blueprint that the click chose").toHaveCount(1);
+    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+  });
+
+  test("the Analysis board: a tap on a hand while the rules come chooses its blueprint", async ({ page }) => {
+    // A touch's click comes in a later task than its release
+    const { corner, at } = await beforeRules(page), touch = await touches(page);
+    await touch("touchStart", at);
+    await rulesUnderPress(page, corner);
+    await touch("touchEnd");
+    await expect(chosen(page), "the blueprint that the tap chose").toHaveCount(1);
+    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+  });
+
+  test("the Analysis board: a press on a hand that ends off it lets the hands' panel go", async ({ page }) => {
+    const { corner, at } = await beforeRules(page);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await rulesUnderPress(page, corner);
+    const off = await spot(page, 0, 200);
+    await page.mouse.move(off.x, off.y, { steps: 4 });
+    await drawn(page);
+    expect(await cornerOf(page), "the panel's corner while the button is down off the hand").toBe(corner);
+    await page.mouse.up();
+    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await expect(chosen(page)).toHaveCount(0);
+  });
+
+  test("the Analysis board: a cancelled press on a hand lets the hands' panel go", async ({ page }) => {
+    // The browser cancels a touch that becomes a scroll of the page, and no click follows
+    const { corner, at } = await beforeRules(page), touch = await touches(page);
+    await touch("touchStart", at);
+    await rulesUnderPress(page, corner);
+    await touch("touchCancel");
+    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await expect(chosen(page)).toHaveCount(0);
   });
 
   test("the review: a click on a candidate while the rules come pins that candidate", async ({ page }) => {
