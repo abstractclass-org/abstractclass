@@ -233,7 +233,7 @@ for (const site of SITES) test.describe("a button's border", () => {
   test.skip(!!site.skip, site.skip);
 
   async function openButton(page: Page) {
-    // The consent banner would cover the page. Each site reads its own key.
+    // The consent banner would cover the page. Each site reads its own key, so each case answers all three.
     await keepBefore(page, CONSENT_KEY, { games: "denied" });
     await declineGames(page.context());
     await declineMistakGames(page.context());

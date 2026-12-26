@@ -16570,7 +16570,7 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   points does (design 07, item 14). The query asks for the device's main pointer, as Tailwind's `hover:` variant does.
   So on a laptop with a mouse and a touch screen, a tap still leaves the border. The query changes no other rule's
   rank: a chosen button's border and the main button's come from a later layer.
-- **What stays:** the partners' sample button changes its background under a plain `:hover`. It is a link on the
-  partner's own page, and partners copy its text. The hub's links have plain `:hover` rules too.
+- **What stays:** the partners' sample button changes its background under a plain `:hover`. It is a link or a button
+  on the partner's own page, and partners copy its text. The hub's links have plain `:hover` rules too.
 - **The test:** `tests/hover-touch.spec.ts` taps "Standard start" on each site's board editor, and points at it with a
   mouse.
