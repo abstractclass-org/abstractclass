@@ -2,7 +2,8 @@
 // it opens with, that the position leaves the address before the analytics start, that only the engine's latest answer
 // counts, that the engine's arrival leaves a refused text's reason in the field, that an engine that does not start
 // makes one report, and that a page left during the start ends its worker and reports nothing. The pages in the browser:
-// Hedge School's tests/cyanotype-editor.spec.ts, mistak-editor.spec.ts and editor-typed-early.spec.ts. Run: npm test.
+// Hedge School's tests/editor-refused.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts, cyanotype-editor.spec.ts
+// and mistak-editor.spec.ts. Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
