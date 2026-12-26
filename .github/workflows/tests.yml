@@ -11,10 +11,15 @@
 # runs the check and the unit tests again before each upload, in a group of its own, so deploys stay in order. The sweep
 # in Edge stays an option before a release. The repository is public, so the standard runners cost no minutes. Runs for
 # older commits still use runner time and count toward the limit of concurrent jobs: 20 on the free plan for all
-# repositories of the organization, Windows jobs included. A run has seven jobs, so two runs at the same time take 14.
+# repositories of the organization, Windows jobs included. A run has seven test jobs, so two runs at the same time take
+# 14.
 # Of three runs, one job waits for the first test-webkit to end (about 3 minutes). Of four that start in the same
 # minute, eight jobs wait, some for half an hour (docs/decisions/architecture.md, "The browser tests on Linux run in
 # three parts"). A push to dev also starts five short jobs of deploy.yml and docs.yml, which these counts leave out.
+#
+# The Deploy goes first. A push to dev starts the Deploy and the Tests in the same second, and with two other runs open
+# the Deploy waited up to 10 minutes for places that its own push's Tests had taken. So the job after-deploy waits for
+# the Deploy of the same commit, and the seven test jobs need it. While it waits, the run holds one place, not seven.
 name: Tests
 
 on:
@@ -48,6 +53,32 @@ defaults:
     working-directory: apps/hedgeschool
 
 jobs:
+  # On a push, waits until the Deploy of this commit has ended, for up to 15 minutes. scripts/after-deploy.mjs holds the
+  # rules, and its last line in the log says why the wait ended. In a run by hand, both steps are left out, and the job
+  # ends at once. The job itself has no `if`: GitHub would list it as skipped, and a merge takes no run with a skipped
+  # job.
+  # The Tests run whatever this job does. A step that fails leaves the job green (continue-on-error), and the test jobs
+  # have `if: ${{ !cancelled() }}`, so they also start after a runner that was lost. A cancelled run still ends.
+  after-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push'
+        continue-on-error: true
+      # The runner's own Node: the script needs no package.
+      - name: Wait for the Deploy of this commit
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 17
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/after-deploy.mjs "$GITHUB_SHA" "$GITHUB_REF_NAME"
+
   # The browser tests on Linux run in three parts at the same time, each on its own runner with its own previews:
   # "layout" is the layout sweep (tests/layout.spec.ts), "long" the files of LONG_SPECS, and "other" every other file.
   # Playwright's --shard does not fit: it divides by the count of tests and keeps each file whole, so on each file's
@@ -69,6 +100,8 @@ jobs:
   # (abscls-xu4u), so a slow install of WebKit's system packages cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
+    needs: after-deploy
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -225,6 +258,8 @@ jobs:
   # its builds are the ones that the parts test. The limit of 45 leaves about a quarter of an hour over that install,
   # npm ci and the builds.
   test-webkit:
+    needs: after-deploy
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -314,6 +349,8 @@ jobs:
   # the other steps.
   test-windows:
     name: test-windows (${{ matrix.part }})
+    needs: after-deploy
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 75
     strategy:

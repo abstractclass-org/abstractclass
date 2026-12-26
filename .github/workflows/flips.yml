@@ -3,7 +3,7 @@
 #   node scripts/flips-github.mjs TABLE --commit REV
 # The flips.mjs that runs is the one of the branch that the run starts on. The code under test is the commit's.
 # It is a workflow of its own, not a job of tests.yml: GitHub lists a job that an `if` leaves out as skipped, and a run
-# of Tests has to show its seven jobs and no other. So no run of this file is a run of Tests.
+# of Tests has to show its own jobs and no other. So no run of this file is a run of Tests.
 # The repository is public, and so are the table, the run and its log.
 name: Flips
 run-name: Flips table at ${{ inputs.commit }}
