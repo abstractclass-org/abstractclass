@@ -722,22 +722,26 @@ for (const [name, path, moves, win] of [
   expect(await places(), "where the board starts, with the cards").toEqual(skeleton);
 });
 // The page's HTML holds the new 5x5 board's cards, and the link after the `#` is read only once the page's code runs. So
-// the page shows no cards and no board before that (Mistak's pageMarks.ts), and then those of the link, in their place.
-// The side panel shows from the first frame, with its line, and stays where it is. In DejaVu
+// from 400 pixels up the page shows no cards and no board before that (Mistak's pageMarks.ts), and then those of the link,
+// in their place. In a narrower window each link's cards take the same lines as the new board's, so the skeleton shows
+// from the first frame. The side panel shows from the first frame too, with its line, and stays where it is. In DejaVu
 // Sans at 1280 pixels, Black's card of a 6x6 board with a komi of 1.5 takes one line more than the new board's: the board
 // moved 22 pixels down. In Segoe UI it takes no line more, so run the case with HS_TEST_FONTS on Windows. The scripts wait
 // until the HTML has had its frames, and the engine's manifest until the skeleton has had its own.
-for (const [name, record, stones] of [
-  ["a 6x6 link with a komi", '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', "30"],
-  ["a 5x5 link", '[Size "5"]\n\n1. a1 e5 *\n', "21"],
+const KOMI_LINK = '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', LINK_5 = '[Size "5"]\n\n1. a1 e5 *\n';
+for (const [name, record, stones, width, height] of [
+  ["a 6x6 link with a komi", KOMI_LINK, "30", 1280, 800],
+  ["a 5x5 link", LINK_5, "21", 1280, 800],
+  ["a 6x6 link with a komi, on a phone", KOMI_LINK, "30", 375, 667],
 ] as const) test(`Mistak's Analysis board keeps its place from the first frame: ${name}`, async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
   await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width, height });
   await page.addInitScript(() => {
-    // Each change of what the page shows: its state and the board's top. The panel's places, and its line in frame 1
-    const seen = { html: 0, frames: [] as string[], panel: [] as string[], line: "" };
+    // Each change of what the page shows: its state and the board's top. The panel's places, and in frame 1 its line and
+    // whether the cards and the board show
+    const seen = { html: 0, frames: [] as string[], panel: [] as string[], line: "", board: false };
     Object.assign(window, { seen });
     const look = () => {
       requestAnimationFrame(look);
@@ -745,7 +749,10 @@ for (const [name, record, stones] of [
       if (!row || document.fonts.status !== "loaded") return;
       const panel = row.closest("main")!.querySelector(".side")!, { left, top: y } = panel.getBoundingClientRect();
       const line = panel.querySelector("[role=status]");
-      if (!seen.html++ && line?.checkVisibility({ visibilityProperty: true })) seen.line = line.textContent;
+      if (!seen.html++) {
+        if (line?.checkVisibility({ visibilityProperty: true })) seen.line = line.textContent;
+        seen.board = [row, row.nextElementSibling!].every(e => e.checkVisibility({ visibilityProperty: true }));
+      }
       const place = `${left.toFixed(1)}, ${(y + window.scrollY).toFixed(1)}`;
       if (seen.panel.at(-1) !== place) seen.panel.push(place);
       if (!row.checkVisibility({ visibilityProperty: true })) return;
@@ -755,7 +762,7 @@ for (const [name, record, stones] of [
     };
     requestAnimationFrame(look);
   });
-  type Seen = { html: number; frames: string[]; panel: string[]; line: string };
+  type Seen = { html: number; frames: string[]; panel: string[]; line: string; board: boolean };
   const seen = () => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
   const [scripts, manifest] = [0, 1].map(() => Promise.withResolvers<void>());
   await page.route("**/_app/immutable/**/*.js", async route => { await scripts.promise; await route.continue(); });
@@ -769,18 +776,20 @@ for (const [name, record, stones] of [
   manifest.resolve();
   await expect(page.locator("[data-player-card]").filter({ visible: true })).toHaveCount(2, { timeout: 120_000 });
   await expect.poll(async () => (await seen()).frames.at(-1), { timeout: 60_000 }).toMatch(/^ready/);
-  const { frames, panel, line } = await seen(), place = frames.at(-1)!.replace("ready ", "");
+  const { frames, panel, line, board } = await seen(), place = frames.at(-1)!.replace("ready ", "");
+  expect(board, "whether the cards and the board show in the first frame").toBe(width < 400);
   expect(line, "the panel's line in the first frame").toBe("Setting up the board with the engine's rules…");
   expect(panel, "the panel's places, from the first frame").toHaveLength(1);
   expect(frames, "the board's top, from the first frame that shows it").toEqual([`skeleton ${place}`, `ready ${place}`]);
 });
-// In one column the panel is under the board's place, and its line would be behind a short phone's step bar. Until the
-// page's code has read the link, the line stands at the top of the empty place, and the panel keeps its room.
-test("Mistak's Analysis board shows its line on a short phone while a link loads", async ({ page }) => {
+// In one column the panel is under the board's place, and its line would be behind a tablet's step bar. Until the page's
+// code has read the link, the line stands at the top of the empty place, and the panel keeps its room. The cards of the 5x5
+// link take the lines of the new board's in each font, so the panel stays too.
+test("Mistak's Analysis board shows its line on a tablet while a link loads", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
   await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" });
-  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 768, height: 1024 });
   await page.addInitScript(() => {
     const seen = { shows: [] as boolean[], bars: [] as string[] }; // `shows`: each frame before the link is read
     Object.assign(window, { seen });
@@ -802,12 +811,11 @@ test("Mistak's Analysis board shows its line on a short phone while a link loads
   const scripts = Promise.withResolvers<void>();
   await page.route("**/_app/immutable/**/*.js", async route => { await scripts.promise; await route.continue(); });
   await page.route("**/engine/manifest.json", () => {}); // held: the skeleton stays
-  const link = new URLSearchParams({ record: '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', at: "0" });
-  await page.goto(new URL(`/analysis#${link}`, MISTAK).href, { waitUntil: "commit" });
+  await page.goto(new URL(`/analysis#${new URLSearchParams({ record: LINK_5, at: "0" })}`, MISTAK).href, { waitUntil: "commit" });
   await expect.poll(async () => (await seen()).shows.length, { timeout: 60_000 }).toBeGreaterThan(3);
   scripts.resolve();
-  const reserve = page.locator("[data-card-text]").filter({ hasText: "30\u00a0stones", visible: true });
-  await expect(reserve, "the link's reserve on both cards").toHaveCount(2, { timeout: 60_000 });
+  await expect(page.locator("html[data-board-link]"), "the page's code has read the link").toHaveCount(0, { timeout: 60_000 });
+  await expect(page.locator("[data-card-text]").filter({ visible: true }), "the cards show").toHaveCount(2);
   const { shows, bars } = await seen();
   expect(new Set(shows), "the line is on the screen in each frame before the link is read").toEqual(new Set([true]));
   expect(bars, "the places of the panel's first bar").toHaveLength(1);

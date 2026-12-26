@@ -16906,16 +16906,24 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   | Segoe UI | 390 and 320 | 160.75 | 160.75 | 160.75 |
 
 - **The cure:** a script in the page's head marks an address that brings a board, before the first paint, as the review
-  page's script does (`apps/mistak/src/lib/review/pageMarks.ts`). Under the mark, CSS hides the skeleton's cards and
-  its board, which keep their room. The page's code reads the link and takes the mark off in one task, so the first
-  cards on screen are the link's.
-- **What it costs:** with such a link, the place of the cards and the board is empty until the page's code runs. Before,
-  it showed the skeleton of a 5x5 board. The side panel shows from the first frame, with its line "Setting up the board
-  with the engine's rules…".
-- **The line in one column:** the panel is under the board's place there. On a phone of 375 by 667 pixels its line is
-  behind the step bar, and on one of 320 by 568 pixels it is below the screen. So CSS puts that line at the top of the
-  empty place until the link is read, and the panel keeps its room. It is the panel's own element and not a copy, so a
-  screen reader finds it once.
+  page's script does (`apps/mistak/src/lib/review/pageMarks.ts`). Under the mark, in a window of 400 pixels or more, CSS
+  hides the skeleton's cards and its board, which keep their room. The page's code reads the link and takes the mark off
+  in one task, so the first cards on screen are the link's.
+- **Why from 400 pixels:** a script set the cards of 180 kinds of link in the skeleton: 36 pairs of reserves, full and
+  spent, each with no komi, a whole one and three half ones. It read the board's top at each width from 320 to 1280
+  pixels, in steps of 10, on a screen with a mouse. No link moved the board below 430 pixels in Segoe UI and below 470
+  in DejaVu Sans. A touch screen has no scroll bar's room, so its first widths are 413 and 453 pixels, and 416 in
+  Arial. There a board on which each player has one stone and the capstone left takes a line less than the new board.
+  A phone's own font was not measured. From those widths up, some links move the board 22 pixels up or down, in bands
+  of widths that go with the font. The last band is from 940 to 1030 pixels in Segoe UI, and in DejaVu Sans it starts
+  at 990 and holds 1280. So a phone below 400 pixels keeps its skeleton.
+- **What it costs:** with such a link, from 400 pixels up, the place of the cards and the board is empty until the
+  page's code runs. Before, it showed the skeleton of a 5x5 board. The side panel shows from the first frame, with its
+  line "Setting up the board with the engine's rules…".
+- **The line in one column:** the panel is under the board's place there. On a tablet of 768 by 1024 pixels its line is
+  behind the step bar, and on a phone on its side (667 by 375) it is below the screen. So CSS puts that line at the top
+  of the empty place until the link is read, and the panel keeps its room. It is the panel's own element and not a copy,
+  so a screen reader finds it once.
 - **The panel's place** is the same in each frame at 1280, 390 and 320 pixels, in both fonts.
 - **What stays:** at other widths the panel still moves when the 6x6 link's cards take their line more, as it did before
   this change. In one column its top moves 22 pixels down: from 620 to 790 pixels in DejaVu Sans, and from 560 to 620
