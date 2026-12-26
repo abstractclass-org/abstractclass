@@ -168,8 +168,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   two things one after the other, can race with the page. Give its control and its fault repeats: `"times": 20` in a run
   runs the case 20 times on the run's build. The run is as it must only when each repeat is. Its line then says
   `20 of 20: ` and where the case failed or that it passed, or for example `19 of 20 did; repeat 7: passed`. A repeat
-  took 2 to 3 seconds in one table (abscls-0yol). `minutes` is the limit of one repeat. A repeat that passes it ends
-  the repeats of its run, and the line says how many were not run.
+  took 2 to 3 seconds in one table (abscls-0yol). `minutes` is the limit of one repeat. A repeat that passes it, or the
+  case's own limit (`test.setTimeout`), ends the repeats of its run, and the line says how many were not run. GitHub's
+  job ends at 75 minutes, and a table that is cut there has no result. So give a slow case fewer repeats.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,
   in Linux's font too" in `docs/decisions/product.md`). To measure a page in DejaVu Sans on this machine:

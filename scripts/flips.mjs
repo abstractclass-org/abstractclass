@@ -13,7 +13,7 @@
 //   minutes  the case's time limit (5 when left out), of each repeat with `times`
 //   times    how often the case runs on the run's build, 2 or more (once when left out). The run is as it must only
 //            when each repeat is. Its line says how many were, and what each other repeat did. A repeat with no result
-//            (it passed its minutes, or it left no report) ends the run's repeats
+//            (it passed its minutes or the case's own time limit, or it left no report) ends the run's repeats
 // scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
@@ -94,7 +94,8 @@ export function filesOf({ spec, edits = [] }, read) {
 
 /** Whether a run's case did what it must, by Playwright's JSON report, and the words for it. `linesOf` gives a source
  *  file's lines. A failure outside the case (in a beforeEach or a helper) or at one of several lines with the text
- *  proves nothing, so `must` has to name such a line by its file and number. */
+ *  proves nothing, so `must` has to name such a line by its file and number. A case that passed its own time limit has
+ *  no result, and this throws. */
 export function verdict(report, must, linesOf) {
   const specsOf = suite => [...suite.specs ?? [], ...(suite.suites ?? []).flatMap(specsOf)];
   const specs = report.suites.flatMap(specsOf), [spec] = specs;
@@ -106,7 +107,8 @@ export function verdict(report, must, linesOf) {
   if (specs.length > 1) return [false, `${specs.length} cases have this title`];
   const result = spec.tests[0].results.at(-1), status = result?.status ?? "not run";
   if (status === "passed") return [must === "passes", "passed"];
-  if (status !== "failed") return [false, status === "timedOut" ? "timeout of the case" : status];
+  if (status === "timedOut") throw new Error("timeout of the case");
+  if (status !== "failed") return [false, status];
   const [error] = result.errors, { file, line: at } = error?.location ?? {};
   if (!file) return [false, `failed with no line: ${first(error)}`];
   const lines = linesOf(file), text = lines[at - 1] ?? "", where = `${basename(file)}:${at}: ${text.trim()}`;
@@ -128,8 +130,8 @@ export function verdict(report, must, linesOf) {
 export function tally(verdicts, times) {
   const good = verdicts.filter(([ok]) => ok).length;
   if (good === times) return [true, `${good} of ${times}: ${verdicts[0][1]}`];
-  const repeats = verdicts.map(([ok, words], i) => ({ ok, words, number: i + 1 })).filter(({ ok }) => !ok);
-  const others = [...Map.groupBy(repeats, ({ words }) => words)].map(([words, same]) =>
+  const misses = verdicts.map(([ok, words], i) => ({ ok, words, number: i + 1 })).filter(({ ok }) => !ok);
+  const others = [...Map.groupBy(misses, ({ words }) => words)].map(([words, same]) =>
     `; repeat${same.length > 1 ? "s" : ""} ${same.map(({ number }) => number).join(", ")}: ${words}`);
   const left = times - verdicts.length;
   return [false, `${good} of ${times} did${others.join("")}${left ? `; ${left} not run` : ""}`];

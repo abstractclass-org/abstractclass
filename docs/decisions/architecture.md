@@ -943,22 +943,6 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
   The coordinator stopped the three waiting or running jobs when their tables had passed on GitHub. An hour later,
   with three runs of Tests on GitHub's 20 places, five small tables waited there for 1 to 16 minutes.
 
-### A run of a flips table can repeat its case (2026-12-26)
-
-The key `times` in a run of a flips table runs the case that often on one build (abscls-4mw8g).
-[working-notes.md](../working-notes.md), "The proof that a browser case can fail", says when to use it.
-
-- **Why:** the case of abscls-0yol taps a button right after the page opens, and it raced with the page's start. It
-  caught the old rule in its first table (Flips 51920350517) and missed it once in the second (51922447970). In a third
-  table the tap missed the button in one of 20 runs (51923914407). Two tables of 12 runs did not show how often that
-  came, and the repeats were copies of a run, written by hand.
-- **One start of Playwright for each repeat,** and not its `--repeat-each`. Playwright writes the report at its end, so
-  a repeat that hangs until the limit would lose the results of all. Its repeats also share a browser until one fails,
-  and a race with the page's start can come out another way in a browser that is warm. This is from Playwright's source
-  and was not measured. The cost is the start: a repeat took 2 to 3 seconds in abscls-0yol's table.
-- **`minutes` stays the limit of one repeat,** and a repeat with no result ends the repeats of its run. Else 20 repeats
-  of a case that hangs would take 100 minutes at the usual limit of 5, and GitHub's job ends at 75.
-
 - **What stays on this machine:** a case whose fault shows on Windows or in Segoe UI alone. The runner is Linux.
 
 ### A script names the specs that a branch can touch (2026-12-26)
@@ -1062,3 +1046,21 @@ to that entry then changed the address and left the other page on the screen (ab
   analytics' start, in the page, at the start's own read of the internal traffic's flag. So it needs no timing: with the
   address changed one microtask late, the cases failed. `scripts/history-state.test.mjs` refuses a new call that gives
   the entry another state than its own. It names the two known places, `openPage` and the board editors (abscls-czrte).
+
+### A run of a flips table can repeat its case (2026-12-26)
+
+The key `times` in a run of a flips table runs the case that often on one build (abscls-4mw8g).
+[working-notes.md](../working-notes.md), "The proof that a browser case can fail", says when to use it.
+
+- **Why:** the case of abscls-0yol taps a button right after the page opens, and it raced with the page's start. It
+  caught the old rule in its first table (Flips 51920350517) and missed it once in the second (51922447970). In a third
+  table the tap missed the button in one of 20 runs (51923914407). Two tables of 12 runs did not show how often that
+  came, and the repeats were copies of a run, written by hand.
+- **One start of Playwright for each repeat,** and not its `--repeat-each`. Playwright writes the report at its end, so
+  a repeat that hangs until the limit would lose the results of all. Its repeats also share a browser until one fails,
+  and a race with the page's start can come out another way in a browser that is warm. This is from Playwright's source
+  and was not measured. The cost is the start: a repeat took 2 to 3 seconds in abscls-0yol's table.
+- **`minutes` stays the limit of one repeat,** and a repeat with no result ends the repeats of its run. If not, 20
+  repeats of a case that hangs would take 100 minutes at the usual limit of 5, and GitHub's job ends at 75. A case that
+  passes its own limit (`test.setTimeout`, 4 minutes in many specs) has no result either: 20 of those would take 80
+  minutes. The cost: such a run does not say how often the case hangs.

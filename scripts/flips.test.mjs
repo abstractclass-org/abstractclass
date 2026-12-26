@@ -101,7 +101,7 @@ test("the verdict comes from the report's case, its status and the source of its
   assert.deepEqual(of(reportOf({ status: "passed", errors: [] }), "passes"), [true, "passed"]);
   assert.deepEqual(of(reportOf({ status: "passed", errors: [] }), "toBe(1)"), [false, "passed"]);
   for (const must of ["passes", "toBe(1)"]) {
-    assert.deepEqual(of(reportOf({ ...failedAt(5), status: "timedOut" }), must), [false, "timeout of the case"]);
+    assert.throws(() => of(reportOf({ ...failedAt(5), status: "timedOut" }), must), /^Error: timeout of the case$/);
     assert.deepEqual(of(reportOf({ status: "skipped", errors: [] }), must), [false, "skipped"]);
     assert.deepEqual(of(reportOf(), must), [false, "case not found"]);
     const empty = message => of({ suites: [], errors: [{ message }] }, must);
@@ -174,7 +174,8 @@ test("a worktree goes with its links, and what they point to stays", async t => 
 
 // The stand-ins. The build copies a.txt, fails at "bad" and hangs at "stuck". The preview serves nothing but its port.
 // The case hangs when "hang" was built, passes when "good" was, and fails at line 2 of the spec for any other text.
-// When "third" was built, its third start alone passes, and when "third-hang" was, its third start hangs.
+// The third start alone is another one when "third" was built (it passes), "third-hang" (it hangs) or "third-late" (the
+// case passes its own time limit, which Playwright reports).
 const VITE = `import { createServer } from "node:http";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 createServer((_, answer) => answer.end())
@@ -184,14 +185,15 @@ import { resolve } from "node:path";
 let built = readFileSync("../mistak/built.txt", "utf8");
 if (built.startsWith("third")) {
   appendFileSync("../mistak/starts.txt", ".");
-  if (readFileSync("../mistak/starts.txt", "utf8") === "...") built = built === "third" ? "good" : "hang";
+  const third = { "third": "good", "third-hang": "hang", "third-late": "late" };
+  if (readFileSync("../mistak/starts.txt", "utf8") === "...") built = third[built];
 }
 if (!process.env.MISTAK_BASE_URL) throw new Error("no address");
 if (built === "hang") setInterval(() => {}, 1000);
 else {
   const file = "a.spec.ts", location = { file: resolve("tests", file), line: 2 };
   const errors = built === "good" ? [] : [{ message: "no", location }];
-  const result = { status: errors.length ? "failed" : "passed", errors };
+  const result = { status: built === "late" ? "timedOut" : errors.length ? "failed" : "passed", errors };
   const specs = [{ file, line: 1, tests: [{ results: [result] }] }];
   writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify({ suites: [{ specs }] }));
 }`;
@@ -283,11 +285,13 @@ test("a run's repeats share its build and its limit is of one, and the last line
   assert.match(often.stdout, /^flips: fault: as it must, \d+ s: 3 of 3: failed at a\.spec\.ts:2: expect\(sent\)/m);
   assert.match(often.stdout, /^flips: control: as it must, \d+ s: 2 of 2: passed$/m);
   const now = flips([run("race", "third", "toBe(1)", { times: 4 }),
-    run("hangs", "third-hang", "toBe(1)", { times: 5, minutes: 0.1 })]);
-  assert.equal(now.last, "flips: FAIL (race, hangs)", now.stdout);
+    run("hangs", "third-hang", "toBe(1)", { times: 5, minutes: 0.1 }), run("late", "third-late", "toBe(1)", { times: 5 })]);
+  assert.equal(now.last, "flips: FAIL (race, hangs, late)", now.stdout);
   assert.match(now.stdout, /^flips: race: NOT as it must, \d+ s: 3 of 4 did; repeat 3: passed$/m);
   assert.match(now.stdout,
     /^flips: hangs: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout: .* passed 0\.1 minutes .*; 2 not run$/m);
+  assert.match(now.stdout,
+    /^flips: late: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout of the case; 2 not run$/m);
   const wrong = flips([{ ...run("fault", "", "passes"), times: 1 }]);
   assert.equal(wrong.last, 'flips: refused: run 1 (fault): "times" is not a whole number of 2 or more');
   assert.equal(wrong.status, 2);
