@@ -994,3 +994,21 @@ counts only when it goes away from a changed line of markup.
 - **Left out:** `npm run check` and `npm test` in a workspace, which would each need a line in every `package.json`.
   `svelte.config.js` is no place for the guard, because editors load it too. A site's `release-check.mjs` runs after
   each merge, also in a checkout with an old install.
+
+### A push to a ci/ branch deploys no preview (2026-12-26)
+
+abscls-63rj. A branch `ci/<issue id>` is pushed only to run a changed workflow by hand. **Deploy** ran on every push, so
+abscls-hrrc's three pushes of such a branch made public previews on three Pages projects. `deploy.yml` now has
+`branches-ignore: ["ci/**"]` on its push. [hosting.md](../hosting.md), "Test a change of a workflow", has the steps.
+
+- **Tags:** with a filter for branches alone, GitHub starts no run for a push of a tag
+  ([workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushbranchestagsbranches-ignoretags-ignore)).
+  Before, a tag would have deployed too. The repository has no tags, and no deploy needs one, so no filter for tags
+  brings that back.
+- **The pushed commit's file decides,** not the one on `main` or `dev`. A `ci/` branch from a commit without the line
+  still deploys.
+- **A run by hand has no filter.** Deploy started by hand on a `ci/` branch deploys its previews, which a test of
+  `deploy.yml` needs.
+- **A workflow that is not on `main`:** GitHub's documentation of `workflow_dispatch` says that a workflow that has run
+  once can start on any branch from the API or `gh`. That is what registered **Flips** ("A flips table runs on GitHub's
+  runner", above): its first run came from a push, and the runs by hand followed with no file on `main`.

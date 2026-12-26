@@ -12,8 +12,8 @@ entries before it).
 |---|---|---|
 | The domain | `abstractclass.org`, registered at Porkbun | The site's address is `hedgeschool.abstractclass.org`. |
 | DNS | Cloudflare (the zone `abstractclass.org`, free plan), with DNSSEC | Answers for the domain. Porkbun keeps only the registration. |
-| The code | The public GitHub repository `abstractclass-org/abstractclass`: `dev` for the work, `main` for the live site | A push to `main` deploys the live site. A push to another branch deploys a preview. |
-| The deploy | GitHub Actions (`.github/workflows/deploy.yml`) | On each push: builds the site and uploads it to Pages with Wrangler. `main` goes to production, another branch to a preview (section 3). A site that is not launched yet deploys previews only ("The launch switch"). |
+| The code | The public GitHub repository `abstractclass-org/abstractclass`: `dev` for the work, `main` for the live site | A push to `main` deploys the live site. A push to another branch deploys a preview, but a push to a branch `ci/…` deploys nothing ("Test a change of a workflow"). |
+| The deploy | GitHub Actions (`.github/workflows/deploy.yml`) | On each push to a branch, except a branch `ci/…`: builds the site and uploads it to Pages with Wrangler. `main` goes to production, another branch to a preview (section 3). A site that is not launched yet deploys previews only ("The launch switch"). |
 | The host | Cloudflare Pages, the project `hedgeschool`, with no Git connection | Serves the files that the deploy uploads, and runs the two Functions. Also at `hedgeschool.pages.dev`. |
 | The engine | GitHub Releases of the public repository `abstractclass-org/enclosure-engine` | The module and the networks, pinned by SHA-256 in `engine.lock.json`. The build downloads them. |
 | Visit counts | PostHog (one project for all the sites, section 4) and Cloudflare Web Analytics, both with no cookies | Counted in the browser (`src/lib/analytics.svelte.ts`). Cyanotype uses the same two (section 9). |
@@ -156,8 +156,8 @@ clean clone, run `npm ci` at the root first.
 ## 3. The Pages project and the deploy
 
 The Pages project `hedgeschool` has no Git connection. A GitHub Actions workflow, **Deploy**
-(`.github/workflows/deploy.yml`), builds each push and uploads it to the project with Wrangler, Cloudflare's command
-line tool.
+(`.github/workflows/deploy.yml`), builds each push to a branch and uploads it to the project with Wrangler, Cloudflare's
+command line tool. A push to a branch `ci/…` is the exception ("Preview deployments", below).
 
 **Why GitHub Actions, not Cloudflare's own build:** the project first built the repository itself, through Cloudflare's
 GitHub app. When the repository moved to the organization `abstractclass-org`, that connection was removed. Cloudflare
@@ -176,7 +176,7 @@ deployments.
 The repository has no Wrangler file. With a Wrangler file that names `pages_build_output_dir`, Pages takes the bindings
 from that file, not from the project's settings.
 
-**What the deploy does on each push:**
+**What the deploy does in each run:**
 
 1. It installs the dependencies (`npm ci`, at the root), with the Node of `.node-version`.
 2. It sets `CF_PAGES_BRANCH` and `CF_PAGES_URL` for the build (section 2, the site's address in the userscript).
@@ -243,9 +243,10 @@ which costs about 10 to 20 seconds a job ([decisions/architecture.md](decisions/
 finds no cache"). GitHub removes the caches that were used longest ago when the repository's caches pass 10 GB. That
 needs no work.
 
-**Preview deployments:** each push to a branch other than `main` deploys a preview. Preview addresses are public, and
-unlisted (`noindex`, design 23), while the live address is indexed. **Preview access** in the project's settings can
-put them behind a sign-in (Cloudflare Access).
+**Preview deployments:** each push to a branch other than `main` deploys a preview. A branch whose name starts with
+`ci/` is the exception: its push starts no run of **Deploy**, for any of the sites ("Test a change of a workflow",
+below). Preview addresses are public, and unlisted (`noindex`, design 23), while the live address is indexed.
+**Preview access** in the project's settings can put them behind a sign-in (Cloudflare Access).
 
 **The repository's variables** are these eight: `CF_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CYANOTYPE_EDITION`,
 `CYANOTYPE_STORE_PRACTICE_GAMES`, `HEDGESCHOOL_EDITION`, `HEDGESCHOOL_STORE_PRACTICE_GAMES`, `MISTAK_EDITION` and
@@ -408,7 +409,7 @@ the next visit).
 The hub is the organization's front page at `abstractclass.org` ([design 26](design/26-one-repository.md), item 3).
 It is the folder `apps/hub/public`: static files, with no build, no script, no cookie and nothing kept in the browser.
 Its own Pages project, `abstractclass`, serves it, apart from Hedge School's. The job `hub` of the workflow **Deploy**
-uploads the folder to that project with Wrangler on each push: `main` to production, another branch to a preview at
+uploads the folder to that project with Wrangler in each run: `main` to production, another branch to a preview at
 `<branch>.abstractclass.pages.dev`. So a push to `dev` deploys a preview at `dev.abstractclass.pages.dev`, and a
 release (`git push origin dev:main`) deploys the live hub. The job uses the site's secret `CLOUDFLARE_API_TOKEN` and
 variable `CLOUDFLARE_ACCOUNT_ID` (section 3). The token's permission covers every Pages project of the account.
@@ -444,7 +445,7 @@ variable `CLOUDFLARE_ACCOUNT_ID` (section 3). The token's permission covers ever
    address as `abstractclass.pages.dev`. If Wrangler shows another address, use that address in its place.
 2. **Deploy its first files.** In a terminal, in the folder `apps/hub` of a checkout of `dev`, run
    `npx wrangler@4.144.0 pages deploy public --project-name=abstractclass --branch=main`. The job `hub` of the
-   workflow **Deploy** makes the same upload on each push, with the push's branch. The branch `main` is the
+   workflow **Deploy** makes the same upload in each run, with the run's branch. The branch `main` is the
    production branch, so this deployment is the live hub. It stays live until a release puts the hub on `main`.
 3. **Give it the domain.** In the Cloudflare dashboard, go to **Workers & Pages**, select the project
    `abstractclass`, then **Custom domains → Set up a domain**. Enter `abstractclass.org`, then select **Continue**
@@ -467,7 +468,7 @@ variable `CLOUDFLARE_ACCOUNT_ID` (section 3). The token's permission covers ever
 
 Cyanotype is Blueprints' site ([design 33](design/33-cyanotype.md)), in `apps/cyanotype`. Its own Pages project,
 `cyanotype`, serves it, apart from Hedge School's and the hub's. The job `cyanotype` of the workflow **Deploy** checks
-and builds it on each push, as the site's job does: the packages' checks and tests, then the engine's release files
+and builds it in each run, as the site's job does: the packages' checks and tests, then the engine's release files
 (`npm run engine -- --deploy`), the site's type check, unit tests and build. Then it uploads `build/` with Wrangler:
 `main` to production, another branch to a preview at `<branch>.cyanotype-ztp.pages.dev`. A failed step deploys
 nothing. Until Cyanotype's launch (step 3 below), the job deploys previews only: a push to `main` does not run it
@@ -639,7 +640,7 @@ Mistak is Tak's site ([design 34](design/34-tak-site.md)), in `apps/mistak`. Its
 it, apart from the other sites'. It is not launched: the job `mistak` of the workflow **Deploy** deploys previews only,
 and a push to `main` does not run it ("The launch switch", below). Until the owner's setup below, the job also waits
 for the repository variable `MISTAK_EDITION`: without it, GitHub skips the job, so a push deploys no preview of Mistak
-and fails no run. Once the variable is set, on each push to another branch, the job checks and
+and fails no run. Once the variable is set, in each run for another branch, the job checks and
 builds the site, as Cyanotype's job does: the packages' checks and tests, the engine's release files that
 `apps/mistak/engine.lock.json` pins, each checked by its SHA-256 (`npm run engine -- --deploy`, which refuses a local
 engine file), then the site's type check, unit tests and build. Then it uploads `build/` with Wrangler, to a preview
@@ -1001,6 +1002,34 @@ a push to `main` that the owner did not say to make. The owner's word to release
      then `git log --oneline <the commit of the release before>..<the commit of the deployment undone>`. It lists the
      commits of the release that you undid. Revert each bad one (`git revert <commit>`), or commit a fix. Then run
      `git push origin dev`. Otherwise the next push to `main` deploys the bad change again.
+
+## Test a change of a workflow
+
+A change of a file in `.github/workflows` shows its effect only on GitHub. Test it before its merge on a branch
+`ci/<issue id>`. A push to such a branch starts no workflow: **Deploy** leaves these branches out, **Tests** and
+**Documents** run on a push to `dev` alone, and **Flips** has no trigger for a push.
+
+1. Start the branch from a commit of `dev` that has the line `branches-ignore: ["ci/**"]` in `deploy.yml`. GitHub reads
+   the workflow's file in the pushed commit, so a branch from an older commit still deploys its previews.
+2. Push the commit to test: `git push origin HEAD:refs/heads/ci/<issue id>`.
+3. Start the workflow: `gh workflow run <file> --ref ci/<issue id>`, for example with `tests.yml` as the file. The run
+   takes the file as it is on that branch. For `flips.yml`, use `node scripts/flips-github.mjs` with
+   `--ref ci/<issue id>`, which gives the run its inputs.
+4. Find the run's number with `gh run list --workflow <file> --branch ci/<issue id>`. Read its jobs with
+   `gh run view <run id>`, and the log of the steps that failed with `gh run view <run id> --log-failed`.
+5. When the test is done, the branch on GitHub has to go. To delete it needs the owner's word: the coordinator asks for
+   it, and then runs `git push origin --delete ci/<issue id>`.
+
+**A new workflow:** GitHub starts a workflow by hand only when its file is on the default branch, `main`, and has the
+trigger `workflow_dispatch`. There is one exception: a workflow that has run at least once can start on any branch,
+from `gh` or the API ([GitHub's documentation][dispatch]). So a new file that is not on `main` yet needs one run by a
+push first. Give it a `push` trigger for its `ci/` branch, push it once, and take the trigger out again.
+
+**A change of `deploy.yml` itself:** a run by hand has no filter for branches. `gh workflow run deploy.yml --ref
+ci/<issue id>` deploys the branch's previews to each site's project, at public addresses. Start it only when the test
+needs a deployment.
+
+[dispatch]: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch
 
 ## What Cloudflare shows
 

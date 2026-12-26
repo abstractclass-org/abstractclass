@@ -20,7 +20,10 @@
 name: Deploy
 
 on:
+  # A branch ci/<name> is pushed only to test a change of a workflow, so its push deploys no preview (docs/hosting.md,
+  # "Test a change of a workflow"). With a filter for branches alone, a push of a tag starts no run either.
   push:
+    branches-ignore: ["ci/**"]
   workflow_dispatch:
 
 # One deploy at a time for each branch, in the order of the pushes.
