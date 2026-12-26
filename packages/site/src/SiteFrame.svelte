@@ -13,7 +13,7 @@
 	// an address: the router's address of a page can still hold the game that the page took out of the address bar
 	// (takeHash.ts). It restores the place after afterNavigate, so the top set there stays only where no place is kept.
 	// The router takes no snapshot as a link to a place in the page leaves an entry, and Back over that link would bring
-	// an older one. So the frame keeps that place itself (`left`).
+	// an older one. So the frame keeps that place itself (`leftAt`).
 	//
 	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
 	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
@@ -34,20 +34,20 @@
 	onMount(keepEntries);
 
 	let area: HTMLElement;
-	/** The place at which a link to a place in the page (`#`) left each entry, by the browser's key of the entry: it stands
-	 *  before the router's snapshot. Any other way out of the entry removes it, as the router then takes its own. A browser
-	 *  with no Navigation API keeps none. */
-	const left = new Map<string, number>();
+	/** The place at which a link to a place in the page (`#`) left each entry, by the browser's key of the entry. It is
+	 *  used in place of the router's snapshot, which is older. Any other way out of the entry removes it, as the router then
+	 *  takes its own. A browser with no Navigation API keeps none. */
+	const leftAt = new Map<string, number>();
 	const entry = () => window.navigation?.currentEntry?.key ?? '';
 	onMount(() => {
 		const leave = (e: NavigateEvent) => {
-			if (e.hashChange && e.navigationType === 'push') left.set(entry(), area.scrollTop);
-			else left.delete(entry());
+			if (e.hashChange && e.navigationType === 'push') leftAt.set(entry(), area.scrollTop);
+			else leftAt.delete(entry());
 		};
 		window.navigation?.addEventListener('navigate', leave);
 		return () => window.navigation?.removeEventListener('navigate', leave);
 	});
-	const toPlace = (top = area.scrollTop) => { area.scrollTop = left.get(entry()) ?? top; };
+	const toPlace = (top = area.scrollTop) => { area.scrollTop = leftAt.get(entry()) ?? top; };
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game

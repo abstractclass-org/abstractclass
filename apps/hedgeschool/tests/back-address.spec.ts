@@ -216,10 +216,10 @@ for (const touch of [false, true]) test.describe(() => {
         await answeredAndOff(context);
         await answerPostHog(context);
         // An earlier build's places, in a tab that stays open over the release
-        const older = `${name.toLowerCase().replace(" ", "-")}:scroll-places:1`;
+        const oldKey = `${name.toLowerCase().replace(" ", "-")}:scroll-places:1`;
         await page.goto(at("/about"));
         await page.evaluate(([key, value]) => sessionStorage.setItem(key, value),
-                            [older, JSON.stringify({ [`${path}#record=older`]: 120 })]);
+                            [oldKey, JSON.stringify({ [`${path}#record=older`]: 120 })]);
         await open(page, at, GAMES[name]);
         await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 });
         await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
@@ -230,7 +230,7 @@ for (const touch of [false, true]) test.describe(() => {
         await page.reload(); // the frame and the router write what they keep as the page goes
         await expect(heading(page, back.shows)).toBeVisible({ timeout: 60_000 });
         const kept = await page.evaluate(() => Object.entries({ ...sessionStorage }) as [string, string][]);
-        expect(kept.map(([key]) => key), "the places of an earlier build").not.toContain(older);
+        expect(kept.map(([key]) => key), "the places of an earlier build").not.toContain(oldKey);
         expect(kept.filter(entry => entry.join().includes("#")), "what the tab keeps with a # part").toEqual([]);
       });
     }
