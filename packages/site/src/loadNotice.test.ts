@@ -33,9 +33,9 @@ test("only each site's server hook imports the scripts' module, so that no page'
   const importers = find("{apps,packages}/*/src/**/*.{ts,js,svelte}")
     .filter(file => !file.endsWith(".test.ts") && statSync(join(root, file)).isFile()) // a route can be a folder x.js
     .filter(file => imports.test(readFileSync(join(root, file), "utf8")));
-  const sites = find("apps/*/src/app.html");
-  assert.ok(sites.length > 0);
-  assert.deepEqual(importers, sites.map(page => page.replace("app.html", "hooks.server.ts")));
+  const hooks = find("apps/*/src/app.html").map(file => file.replace("app.html", "hooks.server.ts")); // one a site
+  assert.ok(hooks.length > 0);
+  assert.deepEqual(importers, hooks);
 });
 
 test("each script is one script element that the head can hold", () => {

@@ -16881,8 +16881,9 @@ once can find nothing. Seen with one request to each of the live Hedge School, t
   3,267 and 1,599. What the pages' code shares with the notice is now in `packages/site/src/loadNoticeWords.ts`, and
   only each site's server hook imports `loadNotice.ts`. A unit test holds that.
 - **Two waits of 100 ms:** the Openings page's wait before its status gets its text has the reason of `ALERT_DELAY`, and
-  takes it. The book table's wait stays a number of its own: its region is already in the page, and the wait lets the
-  emptied text count as a change when two steps have the same count.
+  takes it. The book table's wait stays a number of its own: it lets the emptied text count as a change when two steps
+  have the same count. But its region is new when a player comes back from a position out of the book. There the wait
+  has the reason of `ALERT_DELAY` too.
 - **Not tried:** no screen reader.
 - **The tests:** `tests/error-page.spec.ts`, on the three sites, and `loadNotice.test.ts`. The case of an unknown
   address empties the preview's page first, so that it gets what Cloudflare sends.

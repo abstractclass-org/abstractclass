@@ -148,19 +148,18 @@ for (const { name: site, at, skip } of SITES) {
       async ({ page }) => {
         await keepSaid(page);
         // Cloudflare answers with the build's 404.html, which is empty until the scripts put the error page in it.
-        // The preview renders the error page into its answer. So the case takes out that page's HTML, and the data
-        // with which the scripts take it over.
+        // The preview renders the error page into its answer. So the case takes out that page's title and HTML, and
+        // the data with which the scripts take it over.
         let body = "";
         await page.route("**/no-such-page", async route => {
           const response = await route.fetch();
-          body = (await response.text())
+          body = (await response.text()).replace(/<title>[^<]*<\/title>/, "")
             .replace(/(<div style="display: contents">)[^]*?(<script>\s*\{\s*__sveltekit_)/, "$1$2")
             .replace(/(kit\.start\(app, element), \{[^]*?\n\s*\}\);/, "$1);");
           await route.fulfill({ response, body });
         });
         await page.goto(at("/no-such-page"), { waitUntil: "networkidle" });
-        expect(body).toContain("kit.start(app, element);");
-        expect(body).not.toContain(NOT_FOUND_LINE.text);
+        expect([NOT_FOUND_LINE.text, "<title>", "node_ids"].filter(part => body.includes(part))).toEqual([]);
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));
         const line = `alert: ${NOT_FOUND_LINE.text}`;
