@@ -30,7 +30,7 @@
   import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
-  import { footerStands } from "@abstractclass/import/importPhase.ts";
+  import { settled } from "@abstractclass/import/importPhase.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
@@ -188,12 +188,14 @@
                 analyze={{ label: "Analyze on the board", text: analyzeText(sent), onclick: () => analyzeChosen(sent, record, source) }}>
       {#if sent.tool}<p>{shown(sent.at, moves)}</p>{/if}
     </ToolChoice>
-    <details>
-      <summary class="cursor-pointer">The record</summary>
-      <!-- `anywhere`: the Site tag's address breaks, so that the record fits a phone's width. -->
-      <pre class="mt-2 p-3 bg-panel border border-line rounded font-mono text-sm whitespace-pre-wrap
-                  [overflow-wrap:anywhere]">{sent.record}</pre>
-    </details>
+    {#if settled(phase.at)}
+      <details>
+        <summary class="cursor-pointer">The record</summary>
+        <!-- `anywhere`: the Site tag's address breaks, so that the record fits a phone's width. -->
+        <pre class="mt-2 p-3 bg-panel border border-line rounded font-mono text-sm whitespace-pre-wrap
+                    [overflow-wrap:anywhere]">{sent.record}</pre>
+      </details>
+    {/if}
   {/if}
 </main>
-{#if footerStands(phase.at)}<SiteFooter />{/if}
+{#if settled(phase.at)}<SiteFooter />{/if}

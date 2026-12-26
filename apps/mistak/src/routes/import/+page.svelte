@@ -27,7 +27,7 @@
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
-  import { footerStands } from "@abstractclass/import/importPhase.ts";
+  import { settled } from "@abstractclass/import/importPhase.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp } from "@abstractclass/analysis/games.ts";
@@ -193,11 +193,13 @@
                            onclick: () => analyzeChosen(sent, brought, source) }}>
       {#if sent.tool}<p>{shown(sent.at, moves)}</p>{/if}
     </ToolChoice>
-    <details>
-      <summary class="cursor-pointer">The record</summary>
-      <pre class="mt-2 p-3 bg-panel border border-line rounded font-mono text-sm whitespace-pre-wrap
-                  [overflow-wrap:anywhere]">{brought.text}</pre>
-    </details>
+    {#if settled(phase.at)}
+      <details>
+        <summary class="cursor-pointer">The record</summary>
+        <pre class="mt-2 p-3 bg-panel border border-line rounded font-mono text-sm whitespace-pre-wrap
+                    [overflow-wrap:anywhere]">{brought.text}</pre>
+      </details>
+    {/if}
   {/if}
 </main>
-{#if footerStands(phase.at)}<SiteFooter />{/if}
+{#if settled(phase.at)}<SiteFooter />{/if}

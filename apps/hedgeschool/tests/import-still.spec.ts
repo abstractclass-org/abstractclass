@@ -1,7 +1,7 @@
 // The import page of Cyanotype and of Mistak stands still on a first visit with a tool's game: while the engine checks
-// the record, the page keeps the room of the two choices ("Review the game", "Analyze on the board"), and the footer
-// comes with them (packages/import/src/ToolChoice.svelte, importPhase.ts). So "The record" and the footer never move
-// once they show. Hedge School's import page checks no record before its choice, and has no footer.
+// the record, the page ends with its line for the check, and "The record" and the footer come with the two choices
+// ("Review the game", "Analyze on the board": packages/import/src/importPhase.ts). So each shows once, at its last
+// place, and never moves. Hedge School's import page checks no record before its choice, and has no footer.
 //
 // Each case holds the engine's files until the page has painted its line for the check, as on a slow first visit. It
 // reads the top of each part in every frame: the browser's layout shift alone is small in a tall or wide window, also

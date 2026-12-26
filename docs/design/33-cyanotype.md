@@ -733,9 +733,8 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    A record that they refuse shows why, and the page opens nothing. A site with no engine files cannot check a record,
    so the page says that the engine did not start, and opens nothing there either. The game has left the address, so
    the line tells the player to open the link again ("StampDuty did not start. Open the link again."). The three sites
-   do the same. Nothing jumps while the engine checks: the choice keeps the room of its two ways, and the footer comes
-   with the choice or with the reason (`footerStands`, `@abstractclass/import/importPhase.ts`). Mistak's page does the
-   same.
+   do the same. Nothing jumps when the check ends: "The record" and the footer come with the choice, and a reason
+   in its place has the footer alone (`settled`, `@abstractclass/import/importPhase.ts`). Mistak's page does the same.
 7. **The import page keeps the game for its review,** as Hedge School's does. "Review the game" keeps the game in the
    player's games through the one import (`src/lib/game/import.ts`, `keepChecked`) with the answer of the page's check,
    so the rules check the game once on its way in. The game keeps its capture marks. Then the page opens the review by

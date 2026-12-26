@@ -17,8 +17,7 @@
     length: string;
     /** More about the game, under its line. */
     children?: Snippet;
-    /** What the page does before it offers the ways (Cyanotype's and Mistak's check of the record): it shows in their
-     *  place, which keeps their room, so that what stands under the choice does not move when they come. */
+    /** What the page does before it offers the ways (Cyanotype's check of the record): it shows in their place. */
     pending?: string;
     review: Way;
     analyze: Way;
@@ -27,16 +26,11 @@
   const focused = $derived([review, analyze].find(w => !w.refusal));
 </script>
 
-{#snippet ways(shown: boolean)}
-  <div class={["grid gap-3 sm:grid-cols-2", !shown && "invisible [grid-area:1/1]"]}>
-    {@render way(review, shown)}{@render way(analyze, shown)}
-  </div>
-{/snippet}
-{#snippet way(w: Way, shown: boolean)}
+{#snippet way(w: Way)}
   <section class="grid content-start gap-2 p-4 bg-panel border border-line rounded-lg">
     <!-- svelte-ignore a11y_autofocus: the page holds only this choice, and Enter then reviews, as the tools did, or
          opens the board where the review is refused -->
-    <button class="btn-primary justify-self-start" type="button" autofocus={shown && w === focused} disabled={!!w.refusal}
+    <button class="btn-primary justify-self-start" type="button" autofocus={w === focused} disabled={!!w.refusal}
             onclick={w.onclick}>{w.label}</button>
     <p class="text-sm">{w.refusal ?? w.text}</p>
   </section>
@@ -49,13 +43,7 @@
 <p><strong>{players}</strong>, {length}.</p>
 {@render children?.()}
 {#if pending}
-  <!-- The ways' own words, invisible, give the room: right at each width, in each font, and for a way that is refused.
-       Invisible, they take no focus and no screen reader reads them. The ways that show are new elements, so their
-       autofocus works. -->
-  <div class="grid">
-    <p class="[grid-area:1/1] text-muted" role="status">{pending}</p>
-    {@render ways(false)}
-  </div>
+  <p class="text-muted" role="status">{pending}</p>
 {:else}
-  {@render ways(true)}
+  <div class="grid gap-3 sm:grid-cols-2">{@render way(review)}{@render way(analyze)}</div>
 {/if}
