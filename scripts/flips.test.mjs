@@ -252,6 +252,7 @@ test("a right run is not refused for a case that the look does not know", async 
     `test\n  .fail${body}`, `test("a", () => {}); test("zz", () => { toBe(1); });\n`,
     'phone("zz", () => {\n  const check = () => {\n    toBe(1);\n  };\n  check();\n});\n',
     'const both = title => {\n  test(title, () => {\n    toBe(1);\n  });\n};\nboth("zz");\n',
+    "function widths() {\n  it(NAME, () => {\n    toBe(1);\n  });\n}\nwidths();\n",
     'shared("zz");\n', // it makes its case in another file, which holds the line
     // The text of a second case, which does not run
     `const A = 1; /*\n${twice}*/\ntest${body}`, `const A = \`\n${twice}\`;\ntest${body}`,

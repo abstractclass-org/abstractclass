@@ -17,9 +17,10 @@
 // scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
 // Before any run it reads the files at REV, with each run's edits, and refuses a table with a run that cannot come out
 // right: a file is not there, an edit's text is not there once, two titles hold the `case` text, or `must` is in a
-// helper or not in one line of the case. A title can be built when the spec runs. What the text of the spec then leaves
-// open is not refused: the run goes on, and a line "flips: not checked before the start: <the runs>: <why>" says so
-// (lookAhead). This needs no package, so GitHub's runner does the same before its npm ci.
+// helper or not in one line of the case. A title can be built when the spec runs, and a case can run only sometimes.
+// What the text of the spec leaves open is not refused: the run goes on, and a line "flips: not checked before the
+// start: <the runs>: <why>" says so (lookAhead). This needs no package, so GitHub's runner does the same before its
+// npm ci.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -148,7 +149,7 @@ function around(lines, line) {
 const TITLE = /^test(?:\.describe)?\((["'`])((?:(?!\1|\\|\$\{).)+)\1, (?:async )?\(/;
 
 /** The cases of a spec whose own title is one plain string. A case is `sure` to run, once, when it is in nothing but
- *  describes with such titles. */
+ *  describes with such titles, and no ".only(" is in the spec. */
 function casesOf(text) {
   const lines = text.split("\n");
   return lines.flatMap((line, i) => {
@@ -164,12 +165,13 @@ function casesOf(text) {
   });
 }
 
-/** Whether a line is in a helper and in no case. A failure counts only when the case's first line is around it
- *  (`verdict`), and that line can call `test` by another name. So a line is in a helper when the first line around it
- *  that is no describe opens a function or a constant, and no line from there to it has "test". */
+/** Whether a line is in a helper and in no case. The first line around it that is no describe has to open a function or
+ *  a constant. Anything else there can be a case, whose function can have another name than `test`. A helper can make
+ *  cases too, so no line from there on has "test", and none between the two opens a function. */
 function inHelper(lines, line) {
   const near = around(lines, line), own = near.slice(near.findIndex(text => !text.startsWith("test.describe(")));
-  return /^(export )?(async )?(const|function)\b/.test(own[0]) && !own.some(text => /test\b/i.test(text));
+  return /^(export )?(async )?(const|function)\b/.test(own[0]) && !own.some(text => /test\b/i.test(text))
+    && !own.slice(1, -1).some(text => /=>|\bfunction\b/.test(text));
 }
 
 /** What the text of a run's spec says of its `case` and `must`: a `fault` when the run cannot come out right, or that
@@ -189,9 +191,9 @@ function caseFault({ spec, case: words, must }, text) {
     const there = at.length
       ? `it is at ${at.map(line => `${file}:${line}`).join(", ")}, and a must like "${file}:${at[0]}:" names one line`
       : `no line of ${file} has it, and a must like "FILE:LINE:" names a line of another file`;
-    const times = one && holding(lines, one.line, must), last = one && caseEnd(lines, one.line);
-    if (one && times !== 1) {
-      return { fault: `${what} stands in ${times} lines of the case (${file}:${one.line}-${last}): ${there}` };
+    const count = one && holding(lines, one.line, must), last = one && caseEnd(lines, one.line);
+    if (one && count !== 1) {
+      return { fault: `${what} stands in ${count} lines of the case (${file}:${one.line}-${last}): ${there}` };
     }
     if (!one && at.length && at.every(line => inHelper(lines, line))) {
       return { fault: `${what} stands in a helper, and in no case: ${there}` };
@@ -213,12 +215,12 @@ export function lookAhead(runs, commit, git) {
     }
     return texts.get(file);
   };
-  let all;
+  let paths;
   /** Why no line is the one that `must` names, or undefined. */
   const lineFault = (must, now) => {
     const [, name, number] = must.match(NAMED), line = Number(number);
-    all ??= git("ls-tree", "-r", "--name-only", "--full-tree", commit).stdout.split("\n");
-    const files = all.filter(file => basename(file) === name).map(file => now(file).replace(/\n$/, "").split("\n"));
+    paths ??= git("ls-tree", "-r", "--name-only", "--full-tree", commit).stdout.split("\n");
+    const files = paths.filter(file => basename(file) === name).map(file => now(file).replace(/\n$/, "").split("\n"));
     const found = files.filter(lines => line > 0 && line <= lines.length).map(lines => placeOf(name, lines, line));
     if (found.some(place => place.startsWith(must))) return undefined;
     if (!files.length) return `no file ${name}, which "must" names`;
