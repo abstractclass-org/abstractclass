@@ -26,7 +26,11 @@
 // node: the rules of the other browsers, with the failed links in the place of the message's address. The link's
 // event and the message come in either order, so each one checks the other. A module that SvelteKit's preloads leave
 // out (the root layout's addressHash.ts) fails on Safari with no link of the page's HTML, and shows no notice there.
-// The script lets each error go on as before: the error page and the error reports stay.
+// The script lets each error go on as before: the error page and the error reports stay. The error page has the same
+// line and button, so the notice stands down for it (`standDown`, which ErrorPage.svelte calls as it shows): the box
+// goes, and none comes while that page shows. What failed before then counts no more: on the next page that a link
+// opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in the HTML,
+// whose code did not run, calls nothing: the notice stays, as the player's one way out.
 
 import type { Handle } from "@sveltejs/kit/hooks";
 
@@ -43,6 +47,22 @@ export const LOAD_LINKS_MARK = "<!-- load-notice-links -->";
 /** The attribute that marks a `modulepreload` link whose module did not load. */
 const FAILED = "data-load-failed";
 
+/** The browsers' words for a module that did not load: Chrome's and Firefox's, which the module's address follows, and
+ *  Safari's, which name no module. */
+const NAMES_MODULE = "dynamically imported module", NAMES_NONE = "Importing a module script failed";
+
+/** A browser's message for a module that did not load. */
+export const MODULE_NOT_LOADED = new RegExp(`${NAMES_MODULE}|${NAMES_NONE}`);
+
+/** The window's event that tells the script that the error page shows. */
+const ERROR_PAGE_SHOWS = "load-notice-stand-down";
+
+/** Takes the notice away, and keeps it away while the error page ([data-error-page]) shows. The error page calls it
+ *  once it is in the page. */
+export function standDown() {
+  dispatchEvent(new Event(ERROR_PAGE_SHOWS));
+}
+
 /** Marks each `modulepreload` link whose module did not load. A link's `error` event does not bubble: a listener in
  *  the capture phase gets it. */
 function markFailedLinks(failed: string) {
@@ -56,8 +76,10 @@ function markFailedLinks(failed: string) {
  *  (`script`), so it uses nothing outside itself, in the older JavaScript of the theme's script. It styles the box in
  *  its own attribute, with the site's colour tokens and their light values, so that it shows when the site's style did
  *  not load either. */
-function watchLoad(text: string, action: string, failed: string) {
+function watchLoad(text: string, action: string, failed: string, namesModule: string, namesNone: string,
+                   errorPageShows: string) {
   var preloaded: Record<string, boolean> = {}, nodes = "", shown = false, safari = false, safariUnhandled = false;
+  var errorPage: Element | null = null, named = new RegExp(namesModule + ": (\\S+)");
   var links = document.querySelectorAll("link[rel=modulepreload]");
   for (var i = 0; i < links.length; i++) {
     var href = (links[i] as HTMLLinkElement).href, start = /^(.*\/)entry\/start\.[^/]+$/.exec(href);
@@ -84,7 +106,7 @@ function watchLoad(text: string, action: string, failed: string) {
     document.body.appendChild(box);
   }
   function show() {
-    if (shown) return;
+    if (shown || (errorPage && errorPage.isConnected)) return;
     shown = true;
     if (document.body) addBox(); else addEventListener("DOMContentLoaded", addBox);
   }
@@ -100,10 +122,10 @@ function watchLoad(text: string, action: string, failed: string) {
     return false;
   }
   function onLoadError(error: { message?: unknown } | null | undefined, unhandled: boolean) {
-    var message = String(error && error.message), failure = /dynamically imported module: (\S+)/.exec(message);
+    var message = String(error && error.message), failure = named.exec(message);
     if (failure) {
       if (own(failure[1], unhandled)) show();
-    } else if (/^Importing a module script failed/.test(message)) {
+    } else if (message.indexOf(namesNone) === 0) {
       safari = true;
       if (unhandled) safariUnhandled = true;
       if (safariOwn()) show();
@@ -116,11 +138,19 @@ function watchLoad(text: string, action: string, failed: string) {
   // A link's event after Safari's message: the listener of markFailedLinks, added before this one, has marked the
   // link. The error of another element changes no mark, so the check finds what it found before.
   addEventListener("error", function () { if (safari && !shown && safariOwn()) show(); }, true);
+  addEventListener(errorPageShows, function () {
+    var box = document.querySelector("[data-load-notice]"), marked = document.querySelectorAll("[" + failed + "]");
+    if (box) box.remove();
+    for (var i = 0; i < marked.length; i++) marked[i].removeAttribute(failed);
+    errorPage = document.querySelector("[data-error-page]");
+    preloaded = {};
+    shown = safari = safariUnhandled = false;
+  });
 }
 
 /** The script at the head's end. */
-export const LOAD_NOTICE_SCRIPT = `<script>(${watchLoad})(${JSON.stringify(LOAD_NOTICE.text)}, ` +
-  `${JSON.stringify(LOAD_NOTICE.action)}, ${JSON.stringify(FAILED)});</script>`;
+export const LOAD_NOTICE_SCRIPT = `<script>(${watchLoad})(${[LOAD_NOTICE.text, LOAD_NOTICE.action, FAILED,
+  NAMES_MODULE, NAMES_NONE, ERROR_PAGE_SHOWS].map(word => JSON.stringify(word)).join(", ")});</script>`;
 
 /** The script before the head's links. */
 export const LOAD_LINKS_SCRIPT = `<script>(${markFailedLinks})(${JSON.stringify(FAILED)});</script>`;

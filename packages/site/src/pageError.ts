@@ -9,7 +9,7 @@
 // page which error it is.
 
 import type { HandleClientError } from "@sveltejs/kit/hooks";
-import { LOAD_NOTICE } from "./loadNotice.ts";
+import { LOAD_NOTICE, MODULE_NOT_LOADED } from "./loadNotice.ts";
 
 declare global {
   namespace App {
@@ -20,10 +20,8 @@ declare global {
   }
 }
 
-/** The browsers' words for a module that did not load: Chrome's "Failed to fetch dynamically imported module",
- *  Firefox's "error loading dynamically imported module" and Safari's "Importing a module script failed." (loadNotice.ts),
- *  and Vite's "Unable to preload CSS" for a page's style. */
-const NOT_LOADED = /dynamically imported module|Importing a module script failed|Unable to preload CSS/;
+/** The browsers' words for a module that did not load (loadNotice.ts), and Vite's for a page's style. */
+const NOT_LOADED = new RegExp(`${MODULE_NOT_LOADED.source}|Unable to preload CSS`);
 
 /** Whether an error is a module of the page's code that did not load. */
 export function notLoaded(error: unknown): boolean {

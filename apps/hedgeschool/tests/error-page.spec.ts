@@ -5,31 +5,21 @@
 // line. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
 // MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
-import { CYANOTYPE } from "./cyanotype-review.ts";
-import { toPostHog } from "./posthog.ts";
+import { PAGE_NODES, SITES, blockPostHog } from "./three-sites.ts";
 import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 import { HOME_ACTION, NOT_FOUND_LINE } from "../../../packages/site/src/pageError.ts";
 
-const SITES = [{ site: "Hedge School", base: "" }, { site: "Cyanotype", base: CYANOTYPE },
-               { site: "Mistak", base: process.env.MISTAK_BASE_URL }];
-
-/** Each route's node but the root layout's (nodes/0) and the error page's (nodes/1). */
-const PAGE_NODES = /\/_app\/immutable\/nodes\/(?![01]\.)[^/]+\.js$/;
-
 const errorPage = (page: Page) => page.locator("[data-error-page]");
 
-/** The address of a page on the site whose preview is `base` (Hedge School's: the tests' baseURL). */
-const at = (base: string | undefined, path: string) => (base ? new URL(path, base).href : path);
-
-for (const { site, base } of SITES) {
+for (const { name: site, at, skip } of SITES) {
   test.describe(site, () => {
-    test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
-    test.beforeEach(({ context }) => context.route(toPostHog, route => route.abort()));
+    test.skip(skip !== "", skip);
+    test.beforeEach(({ context }) => blockPostHog(context));
 
     test("a link to a page whose code does not load shows the error page, and its button loads the page",
       async ({ page }) => {
         // The About page has started (its code, and the router, have loaded): the link is the router's.
-        await page.goto(at(base, "/about"), { waitUntil: "networkidle" });
+        await page.goto(at("/about"), { waitUntil: "networkidle" });
         const documents: string[] = [];
         page.on("request", r => { if (r.resourceType() === "document") documents.push(r.url()); });
         await page.route(PAGE_NODES, route => route.abort());
@@ -39,6 +29,9 @@ for (const { site, base } of SITES) {
         await expect(page).toHaveTitle(new RegExp(`^Page did not load · ${site}$`));
         expect(documents).toEqual([]); // the router opened it, not the browser
         await expect(page.locator("[data-load-notice]")).toHaveCount(0);
+        // SvelteKit's announcer tells a screen reader the title, so no alert says the line too.
+        await expect(page.locator("#svelte-announcer")).toHaveText(`Page did not load · ${site}`);
+        await expect(page.getByRole("alert")).toHaveCount(0);
 
         await page.unroute(PAGE_NODES);
         await Promise.all([page.waitForEvent("load"),
@@ -50,7 +43,7 @@ for (const { site, base } of SITES) {
 
     test("an address that the site does not have shows the site's line and a link to the home page",
       async ({ page }) => {
-        await page.goto(at(base, "/no-such-page"));
+        await page.goto(at("/no-such-page"));
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));
         await errorPage(page).getByRole("link", { name: HOME_ACTION }).click();

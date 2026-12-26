@@ -8,6 +8,7 @@ import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, inCaptureOrder, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { firstTurns } from "./records.ts";
 import { toolLink } from "./cyanotype-review.ts";
+import { PAGE_NODES, pageAt } from "./three-sites.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
@@ -76,7 +77,7 @@ for (const { site, missing = false, base, record: text, game = "a tool's game",
              read = (page: Page) => page.getByRole("heading", { name: /^A game from / }), importLink } of SITES) {
   test.describe(site, () => {
     test.skip(missing, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
-    const at = (path: string) => new URL(path, base()).href;
+    const at = (path: string) => pageAt(base())(path);
 
     /** Opens the site's About page, and waits for its page view: PostHog's client has started. */
     async function open(page: Page, sent: Sent[]) {
@@ -108,8 +109,7 @@ for (const { site, missing = false, base, record: text, game = "a tool's game",
       const sent = await answerPostHog(context);
       const page = await context.newPage();
       await open(page, sent);
-      // Each route's node but the root layout's and the error page's (tests/error-page.spec.ts).
-      await page.route(/\/_app\/immutable\/nodes\/(?![01]\.)[^/]+\.js$/, route => route.abort());
+      await page.route(PAGE_NODES, route => route.abort());
       await page.getByRole("banner").getByRole("link", { name: "Notation", exact: true }).click();
       await expect(page.locator("[data-error-page]")).toBeVisible();
       // A hover's preload that failed and the link's own load each make one report.

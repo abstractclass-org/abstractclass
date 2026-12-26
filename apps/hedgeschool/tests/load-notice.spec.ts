@@ -1,7 +1,8 @@
 // The notice when a page's scripts do not load (@abstractclass/site's loadNotice.ts), on Hedge School, on Cyanotype
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). Each case fails requests of the page's code. start.js fails in
 // SvelteKit's start script, which no bundler wraps: the script sees an unhandled rejection. The route's nodes fail in
-// the router's import, which SvelteKit catches: the script sees Vite's `vite:preloadError`. A part that the page loads
+// the router's import, which SvelteKit catches: the script sees Vite's `vite:preloadError`, and the notice comes. Then
+// SvelteKit shows the site's error page, with the same line and button, and the notice goes. A part that the page loads
 // later (PostHog's client, the home page's replay) that fails leaves the page working, and shows no notice. Mistak's
 // home page has no replay until its trained network (abscls-shfz.18.18): its case fails PostHog's client alone. The
 // cases run in Chromium and in WebKit (the project webkit), whose message, as Safari's, names no module: there the
@@ -9,29 +10,16 @@
 // addresses (playwright.config.ts), so each case stops PostHog's requests. Run: npm run test:layout --
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
-import { CYANOTYPE } from "./cyanotype-review.ts";
-import { toPostHog } from "./posthog.ts";
-import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
+import { PAGE_NODES, SITES, blockPostHog } from "./three-sites.ts";
+import { LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
 
 /** The Review tab has started: each site's says so (ReviewTab.svelte, data-ready). */
 const tabReady = (page: Page) => expect(page.locator("[data-ready]")).toHaveCount(1, { timeout: 60_000 });
 
-/** Each site's preview, and whether its home page has a replay: Hedge School's and Cyanotype's do (the default, in the
- *  loop below). */
-const SITES = [
-  { site: "Hedge School", base: "" }, { site: "Cyanotype", base: CYANOTYPE },
-  { site: "Mistak", base: process.env.MISTAK_BASE_URL, replay: false },
-];
-
 const notice = (page: Page) => page.locator("[data-load-notice]");
-
-/** The words of each browser for a module that did not load: Chromium's and Firefox's name it, WebKit's does not. */
-const NOT_LOADED = /dynamically imported module|Importing a module script failed/;
-
-/** The address of a page on the site whose preview is `base` (Hedge School's: the tests' baseURL). */
-const at = (base: string | undefined, path: string) => (base ? new URL(path, base).href : path);
+const errorPage = (page: Page) => page.locator("[data-error-page]");
 
 /** The page's own code: the addresses of the modules that its HTML preloads. */
 async function preloads(page: Page, address: string): Promise<Set<string>> {
@@ -40,15 +28,31 @@ async function preloads(page: Page, address: string): Promise<Set<string>> {
   return new Set([...links].map(m => new URL(m[1], response.url()).href));
 }
 
-for (const { site, base, replay = true } of SITES) {
+/** Keeps in each page, before its scripts, whether the notice came at any time: its first text. */
+const keepNotice = (page: Page) => page.addInitScript(() => {
+  new MutationObserver(() => {
+    const box = document.querySelector("[data-load-notice]");
+    if (box) document.documentElement.dataset.noticeCame ??= box.textContent;
+  }).observe(document, { childList: true, subtree: true });
+});
+
+/** Fails a module in the page with the words of a browser, which nothing handles, and waits for the notice's script. */
+const failModule = (page: Page, message: string) => page.evaluate(text => {
+  void Promise.reject(new TypeError(text));
+  return new Promise(resolve => setTimeout(resolve, 100));
+}, message);
+
+for (const { name: site, at, skip } of SITES) {
+  // Hedge School's and Cyanotype's home pages have a replay.
+  const replay = site !== "Mistak";
   test.describe(site, () => {
-    test.skip(base === undefined, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
-    test.beforeEach(({ context }) => context.route(toPostHog, route => route.abort()));
+    test.skip(skip !== "", skip);
+    test.beforeEach(({ context }) => blockPostHog(context));
 
     test("a page whose start.js does not load says to load it again, and its button does", async ({ page,
       browserName }) => {
       await page.route(START, route => route.abort());
-      await page.goto(at(base, "/review"));
+      await page.goto(at("/review"));
       await expect(notice(page)).toBeVisible();
       await expect(notice(page)).toHaveRole("alert");
       await expect(notice(page)).toContainText(LOAD_NOTICE.text);
@@ -66,14 +70,53 @@ for (const { site, base, replay = true } of SITES) {
       await expect(notice(page)).toHaveCount(0);
     });
 
-    test("a page whose route's code does not load says to load it again", async ({ page }) => {
-      // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
-      // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404 case's.
-      await page.route(/\/_app\/immutable\/nodes\/(?![01]\.)[^/]+\.js$/, route => route.abort());
-      await page.goto(at(base, "/practice"));
-      await expect(notice(page)).toBeVisible();
-      await expect(notice(page).getByRole("button", { name: LOAD_NOTICE.action })).toBeVisible();
-    });
+    test("a page whose route's code does not load says so once: the error page takes the notice's place",
+      async ({ page }) => {
+        // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
+        // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404
+        // case's.
+        await keepNotice(page);
+        await page.route(PAGE_NODES, route => route.abort());
+        await page.goto(at("/practice"));
+        await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
+        // The notice came first, with its words and its button.
+        await expect(page.locator("html")).toHaveAttribute("data-notice-came", LOAD_NOTICE.text + LOAD_NOTICE.action);
+        await expect(notice(page)).toHaveCount(0);
+        await expect(page.getByText(LOAD_NOTICE.text)).toHaveCount(1);
+        await expect(page.getByRole("button", { name: LOAD_NOTICE.action })).toHaveCount(1);
+        // The notice had the role alert. The line has it now: SvelteKit's announcer says nothing at a full load.
+        await expect(page.getByRole("alert")).toHaveText([LOAD_NOTICE.text]);
+      });
+
+    test("the notice stays away while the error page shows, and comes for a later failure on another page",
+      async ({ page }) => {
+        const address = at("/practice"), node = [...await preloads(page, address)].find(url => PAGE_NODES.test(url))!;
+        const failedNode = `Failed to fetch dynamically imported module: ${node}`;
+        await page.route(PAGE_NODES, route => route.abort());
+        await page.goto(address);
+        await expect(errorPage(page)).toBeVisible();
+        await expect(notice(page)).toHaveCount(0);
+        await failModule(page, failedNode);
+        await expect(notice(page)).toHaveCount(0);
+
+        // A link to a page that works: what failed before counts no more there.
+        await page.unroute(PAGE_NODES);
+        await page.getByRole("banner").getByRole("link", { name: "Notation", exact: true }).click();
+        await expect(page.getByRole("heading", { level: 1, name: /^The notation of / })).toBeVisible();
+        await expect(errorPage(page)).toHaveCount(0);
+        await expect(notice(page)).toHaveCount(0);
+        // The first page's node fails again, as when the pointer is on its link: SvelteKit catches that.
+        await page.evaluate(message => {
+          dispatchEvent(Object.assign(new Event("vite:preloadError"), { payload: new TypeError(message) }));
+        }, failedNode);
+        // Safari's words name no module, and no link of this page's code failed.
+        await failModule(page, "Importing a module script failed.");
+        await expect(notice(page)).toHaveCount(0);
+        // A node that nothing handles is the page's own code.
+        await failModule(page, failedNode);
+        await expect(notice(page)).toBeVisible();
+        await expect(notice(page)).toContainText(LOAD_NOTICE.text);
+      });
 
     test("a 404 page whose error page's code does not load says to load it again", async ({ page }) => {
       // The 404.html fallback preloads only the root layout's node (nodes/0), and its start loads the error page's node
@@ -87,13 +130,13 @@ for (const { site, base, replay = true } of SITES) {
         await route.fulfill({ response, body });
       });
       await page.route("**/_app/immutable/nodes/1.*", route => route.abort());
-      await page.goto(at(base, "/no-such-page"));
+      await page.goto(at("/no-such-page"));
       await expect(notice(page)).toBeVisible();
       expect(preloadsErrorPage).toBe(false);
     });
 
     test("a page that works shows no notice when a part that it loads later does not load", async ({ page }) => {
-      const address = at(base, "/");
+      const address = at("/");
       const own = await preloads(page, address);
       const postHogUrls: string[] = [], failed: string[] = [], errors: string[] = [];
       page.on("requestfailed", request => failed.push(request.url()));
@@ -119,7 +162,7 @@ for (const { site, base, replay = true } of SITES) {
       // Vite's loader told the page (`vite:preloadError`), as it does for the page's own code.
       await expect(page.locator("html[data-preload-error]")).toHaveCount(1);
       // The replay's scenes did not load, and nothing caught that (Replay.svelte): an unhandled rejection.
-      if (replay) await expect.poll(() => errors.some(message => NOT_LOADED.test(message))).toBe(true);
+      if (replay) await expect.poll(() => errors.some(message => MODULE_NOT_LOADED.test(message))).toBe(true);
       // The app's own rejections with the browsers' words, for a file that is not the page's code: the engine's, a
       // worker's. Safari's words name no file: no link of the page's code failed.
       await page.evaluate(() => {

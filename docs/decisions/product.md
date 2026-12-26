@@ -16624,3 +16624,27 @@ were not there within Playwright's 5 seconds. The events came late. None was los
 - **A general slowdown shows the fault only at times:** the 5-second test failed 2 of 6 runs at 4 times slower, 1 of 3
   at 6 times, and none of 3 at 10 or at 16 times. The new test passed 5 of 5 at 6 times slower, with a case limit of
   600 seconds. At 4 times slower it passed 3 of 5: the other two used up the case's own 240 seconds, which stay.
+
+### The load notice stands down for the error page (2026-12-26)
+
+- **The fault:** on a full load of a page whose route's code failed, the load notice and the error page showed
+  together, with the same line and the same button. Measured on Hedge School's build: the notice came first, and the
+  error page 11 to 17 milliseconds after it in Playwright's Chromium 153, and 14 to 109 in its WebKit 26.6. At 390
+  pixels the notice's box covered the error page. The notice also stayed on the next page that a link opened, which
+  worked.
+- **The choice:** the error page tells the notice's script that it shows, with an event of the window (`standDown` in
+  `packages/site/src/loadNotice.ts`). The script takes the box away, and shows none while that page is there. It also
+  forgets what failed before, so that the page that a link opens next shows no notice for it.
+- **Not by the element alone:** a script that looks for `[data-error-page]` would also find an error page that is only
+  in the HTML and whose code did not run. There the notice is the player's one way out. The preview's own 404 page is
+  such a page.
+- **For a screen reader:** SvelteKit's announcer says nothing at a full load, so the notice's alert was the only thing
+  announced. The box can go before a reader has spoken it. So the error page's line has the role alert there, on an
+  element in the heading, which keeps the heading's role. By a link the announcer tells the title, and the line has no
+  such role. On a slow connection a reader can say the line twice: once for the notice, and once for the error page.
+  This follows from the markup. No screen reader was tried.
+- **The line's colour** stays as it was, in the page's own ink. `scripts/error-lines.test.mjs` names the error page as
+  the one exception to its rule on alerts (`HEADING_ALERTS`).
+- **One list of the browsers' words** for a module that did not load: `loadNotice.ts` has it, and its script,
+  `pageError.ts` and the browser tests take it from there.
+- **The tests:** `tests/load-notice.spec.ts` has the two cases, in Chromium and in WebKit.
