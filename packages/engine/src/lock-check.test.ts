@@ -1,10 +1,11 @@
 // Checks how the engine step compares a lock's sizes and maxThreads with the release's manifest (lock-check.ts), that
-// the lock's files are one release's set, and that it takes the lock's engine modules from one engine commit. The
-// manifests here are fakes with the fields of engine-91ab0b7d's real manifest.json. Run: npm test.
+// the lock's files are one release's set, that it takes the lock's engine modules from one engine commit, and that the
+// lock's terms name each code file. The manifests here are fakes with the fields of engine-91ab0b7d's real
+// manifest.json. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, lockReleases, releasesToCheck,
-  whyNotTheRelease, type Lock, type LockRelease, type ReleaseManifest } from "./lock-check.ts";
+import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, checkTermsNameCode, lockReleases,
+  releasesToCheck, whyNotTheRelease, type Lock, type LockRelease, type ReleaseManifest } from "./lock-check.ts";
 
 const TAG = "engine-91ab0b7d";
 const release: ReleaseManifest = {
@@ -253,4 +254,53 @@ test("an engine module from this machine is named, not checked", () => {
   assert.deepEqual(checkOneEngineCommit(hedgeSchool({ bot: null })), { commit: "d6786eba", unchecked: ["bot"] });
   const allLocal = lockOf([["module", "module", "enclosure-engine.wasm", "engine-d6786eba"]], { module: null });
   assert.deepEqual(checkOneEngineCommit(allLocal), { commit: null, unchecked: ["module"] });
+});
+
+// The names of the code files in the lock's terms (checkTermsNameCode), on Hedge School's lock above with the two
+// libraries that it leaves out, and on the words of the terms that the lock takes (engine-d6786eba-terms2).
+const LOCK_PATH = "site/engine.lock.json", TERMS_PATH = "site/static/engine/terms/LICENSE.txt";
+const TERMS = `These terms cover the files of the repository and of its releases, except the works of others:
+
+- the engine's own code in enclosure-engine.wasm, enclosure-engine-gpu.wasm, enclosure-bot.wasm,
+  enclosure-bot-batched.wasm and enclosure-eval.wasm: the changes to KataGo and the code written for this engine
+- gpu_engine.mjs, practice_bot.mjs, cpu_evaluator.mjs and cpu_eval_worker.mjs
+- the networks (the .model-float16.bin files) and their graphs (the .onnx files)
+`;
+const termsLock = (): Lock => ({ artifacts: [
+  ...hedgeSchool().artifacts,
+  { id: "cpulib", kind: "cpu-evaluator-library", source: from("cpu_evaluator.mjs"), sha256: "c1", bytes: 1 },
+  { id: "cpuworker", kind: "cpu-evaluator-library", source: from("cpu_eval_worker.mjs"), sha256: "c2", bytes: 1 },
+] });
+const checkTerms = (text: string | null, l = termsLock()) =>
+  checkTermsNameCode(l, text === null ? null : { path: TERMS_PATH, text }, LOCK_PATH);
+
+test("terms that name each code file of the lock pass, with the number of files", () => {
+  // The networks and the notices are no code: the terms name no network's file.
+  assert.deepEqual(checkTerms(TERMS), { named: 9, unchecked: [] });
+  // A name at the end of a sentence counts.
+  assert.equal(checkTerms(TERMS.replace("cpu_eval_worker.mjs", "cpu_eval_worker.mjs.")).named, 9);
+});
+
+test("terms that omit code files stop the step, with their names and both paths", () => {
+  assert.throws(() => checkTerms(TERMS.replace("practice_bot.mjs, ", "").replace(" and enclosure-eval.wasm", "")),
+    (e: Error) => /do not name 2 of the 9 code files.*: practice_bot\.mjs, enclosure-eval\.wasm\./.test(e.message)
+                  && e.message.includes(LOCK_PATH) && e.message.includes(TERMS_PATH));
+  assert.throws(() => checkTerms(""), /do not name 9 of the 9 code files/);
+});
+
+test("a name that is only a part of a longer name does not count as named", () => {
+  for (const longer of ["enclosure-bot.wasm.gz", "old-enclosure-bot.wasm", "my_enclosure-bot.wasm"])
+    assert.throws(() => checkTerms(TERMS.replace("enclosure-bot.wasm", longer)),
+      /do not name 1 of the 9 code files.*: enclosure-bot\.wasm\./, longer);
+});
+
+test("a lock with code files and no terms stops the step", () => {
+  assert.throws(() => checkTerms(null), /site\/engine\.lock\.json takes 9 code files and no file of the kind "terms"/);
+});
+
+test("a code file from this machine is named, not checked against the terms", () => {
+  const local = termsLock();
+  local.artifacts[0].source = {};
+  const without = TERMS.replace("enclosure-engine.wasm, ", "");
+  assert.deepEqual(checkTerms(without, local), { named: 8, unchecked: ["module"] });
 });

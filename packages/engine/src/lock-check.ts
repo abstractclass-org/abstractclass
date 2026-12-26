@@ -31,6 +31,10 @@
 // `engine-d6786eba-terms2`). The other files do not count, since they hold no rules: the practice evaluator and the
 // JavaScript libraries run the network, and a lock can take its networks, its terms and its notices from other releases
 // (Hedge School's earlier networks come from wasm-v2-engine-632f2a0).
+//
+// The lock's terms (LICENSE.txt, the kind "terms") must name each code file that the lock takes (checkTermsNameCode).
+// The terms keep a list of the names of the engine's own code, and the lock can take them from an older release than
+// the code. The terms name the networks and their graphs by their endings, so the check leaves those out.
 import type { ArtifactKind } from "./client.ts";
 import type { NetworkSizes } from "./library.ts";
 
@@ -200,4 +204,38 @@ export function checkOneEngineCommit(lock: Lock): { commit: string | null; unche
                     `. The step checks the practice modules' komi cap only, and the analysis modules have the same ` +
                     `rules only from the same commit. Take every engine module from one engine commit's releases.`);
   return { commit: [...byCommit.keys()][0] ?? null, unchecked: modules.filter(a => !a.source.release).map(a => a.id) };
+}
+
+// Whether each kind is a file of the engine's own code, which the terms name one by one. ONNX Runtime's two files are
+// the work of others, and no lock gives them. A kind that ArtifactKind gains must be added here, or this file does not
+// compile.
+const IS_ENGINE_CODE = {
+  "module": true, "gpu-module": true, "practice-module": true, "practice-threaded-module": true,
+  "gpu-library": true, "practice-library": true, "cpu-evaluator-library": true, "practice-evaluator": true,
+  "model": false, "graph": false, "notices": false, "terms": false, "ort-glue": false, "ort-wasm": false,
+} satisfies Record<ArtifactKind, boolean>;
+
+/** The file names in a text: each run of letters, digits, `_`, `-` and `.`, without the full stops at its end. So a
+ *  part of a longer name is no name of its own. */
+const namesIn = (text: string) => new Set((text.match(/[\w.-]+/g) ?? []).map(name => name.replace(/\.+$/, "")));
+
+/** Checks that the lock's terms name each code file that the lock takes from a release, by the asset's name. Gives the
+ *  number of these files (`named`) and the code files from this machine (`unchecked`, their ids), which no release's
+ *  terms describe. `terms`: the file of the lock's kind "terms", or null when the lock has none. An error names each
+ *  file that the terms do not name, with the path of the lock (`lockPath`) and of the terms. A lock with code files
+ *  from a release and no terms is an error too. */
+export function checkTermsNameCode(lock: Lock, terms: { path: string; text: string } | null, lockPath: string):
+  { named: number; unchecked: string[] } {
+  const code = lock.artifacts.filter(a => IS_ENGINE_CODE[a.kind]);
+  const assets = code.flatMap(a => (a.source.release ? [a.source.release.asset] : []));
+  if (assets.length && !terms)
+    throw new Error(`${lockPath} takes ${assets.length} code files and no file of the kind "terms", so no terms name ` +
+                    `them. Take the release's LICENSE.txt into the lock.`);
+  const names = namesIn(terms?.text ?? "");
+  const missing = assets.filter(asset => !names.has(asset));
+  if (missing.length)
+    throw new Error(`the engine's terms (${terms?.path}) do not name ${missing.length} of the ${assets.length} code ` +
+                    `files that ${lockPath} takes: ${missing.join(", ")}. The terms come from an engine release: ask ` +
+                    `the engine repository for a release whose LICENSE.txt names them.`);
+  return { named: assets.length, unchecked: localFiles(code) };
 }

@@ -717,14 +717,15 @@ edit in the same commit), so their changes still apply.
   of Practice's CPU form against the one-thread bot (design 24, item 14). A site gives the step its game's own words
   where the bot's refusal of a komi or the rules' word for the first player differs (`GameWords`). `lock-check.ts`: the
   engine step's checks of the lock, its numbers against the releases' manifests, its files as one release's set (one
-  release of the lock names every file with the lock's entry) and its engine modules from one engine commit (design 03,
-  "The engine's artifacts"). `release-manifests.ts`: the manifests of the lock's releases, which the step reads from
-  its download cache, or downloads once. `nodeRules.ts`: the engine's rules in Node for the sites' engine tests, which
-  answer as a rules worker does. `ownWorker.ts`: a check in a rules worker of its own, which ends after it on every
-  path. `startCheck.ts`: a set-up start's check, with each site's own call of describe and its own words for a refusal.
-  Each site keeps its wrapper of the rules (`rulesBy`), since the two sites that have one ask different queries.
-  `engineLock.ts`: whether a lock ships the engine on the GPU (`shipsGpu`). The engine step stores ONNX Runtime's files
-  by it, and the Notices page of the site package names ONNX Runtime by it, so the module imports nothing of Node.
+  release of the lock names every file with the lock's entry), its engine modules from one engine commit, and its terms,
+  which must name each code file (design 03, "The engine's artifacts"). `release-manifests.ts`: the manifests of the
+  lock's releases, which the step reads from its download cache, or downloads once. `nodeRules.ts`: the engine's rules
+  in Node for the sites' engine tests, which answer as a rules worker does. `ownWorker.ts`: a check in a rules worker of
+  its own, which ends after it on every path. `startCheck.ts`: a set-up start's check, with each site's own call of
+  describe and its own words for a refusal. Each site keeps its wrapper of the rules (`rulesBy`), since the two sites
+  that have one ask different queries. `engineLock.ts`: whether a lock ships the engine on the GPU (`shipsGpu`). The
+  engine step stores ONNX Runtime's files by it, and the Notices page of the site package names ONNX Runtime by it, so
+  the module imports nothing of Node.
   `testing/engineTests.ts`: the one rule of the engine tests of every site. `engineTests` gives a test file
   its `test`. Each such test fails where the engine's files are missing, or are not the ones that the site's
   `engine.lock.json` names. Its message gives the command that fetches them. With `SKIP_ENGINE_TESTS=1`, it skips.

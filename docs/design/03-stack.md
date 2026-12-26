@@ -97,6 +97,14 @@ new builds arrive often.
     works with an evaluator or a library of another commit. The step's play of the threaded bot on its CPU evaluator
     shows it for Practice's CPU form (design 24, item 14). `lock-check.ts` marks each kind of file as an engine module
     or not, so a new kind does not compile until it is marked.
+  - **The terms name each code file.** The terms (`LICENSE.txt` of an engine release) keep a list of the files of the
+    engine's own code. The code files are the modules, the practice evaluator and the JavaScript libraries. The step
+    stops when the lock's terms do not name a code file that the lock takes from a release. Its message names each
+    such file, and gives the paths of the lock and of the terms. A part of a longer name does not count. A lock with
+    code files and no terms stops too. The terms name the networks and their graphs by their endings, so the step does
+    not look for those. It names a code file from this machine and does not look for it (`checkTermsNameCode` in
+    `packages/engine/src/lock-check.ts`). That file marks each kind of file as code or not too. New terms come from an
+    engine release, so this repository cannot correct them.
   - **Development may use local sources,** to try a build in the engine repository's `runs/` before it is released.
     The lock file in Git points at a release.
   - **A deploy uses releases only.** The deploy refuses a local source. Data that ships (precomputed analyses,

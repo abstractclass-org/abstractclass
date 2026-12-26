@@ -21,7 +21,8 @@
 // its CPU workers.
 // The step checks these numbers against the manifests of the releases that the files come from, and stops at a
 // difference. It also stops when the lock's files are not one release's set: when no release of the lock names every
-// file of the lock with the lock's SHA-256 and size (lock-check.ts).
+// file of the lock with the lock's SHA-256 and size, or when the lock's terms (LICENSE.txt) do not name each code file
+// of the lock (lock-check.ts).
 //
 // Cloudflare Pages serves no file over 25 MiB (docs/hosting.md). A file over 24 MiB is stored compressed with gzip,
 // and the compressed bytes are split into parts of 24 MiB or less when they are larger still: `model.onnx.gz.<hash>.0`,
@@ -40,12 +41,14 @@ import { shipsGpu } from "./engineLock.ts";
 import { PROTOCOL, speaksProtocol } from "./protocol.ts";
 import { enginesCheckout, nodeEngine } from "./node-engine.mjs";
 import { checkPracticeModules, checkThreadedBot } from "./practice-check.ts";
-import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, releasesToCheck } from "./lock-check.ts";
+import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, checkTermsNameCode,
+  releasesToCheck } from "./lock-check.ts";
 import { lockManifests } from "./release-manifests.ts";
 import { storedFiles } from "./stored-files.ts";
 
 const root = process.cwd();
-const lock = JSON.parse(readFileSync(join(root, "engine.lock.json"), "utf8"));
+const lockPath = join(root, "engine.lock.json");
+const lock = JSON.parse(readFileSync(lockPath, "utf8"));
 const deploy = process.argv.includes("--deploy");
 const outDir = join(root, "static", "engine");
 const cacheDir = join(root, "node_modules", ".cache", "engine");
@@ -126,6 +129,7 @@ export async function fetchEngine({ maxKomi, words }) {
   rmSync(outDir, { recursive: true, force: true });
   const manifest = { ...(lock.protocol ? { protocol: lock.protocol } : {}),
                      ...(lock.sizes ? { sizes: lock.sizes } : {}), artifacts: [] };
+  let terms = null;
   for (const artifact of lock.artifacts) {
     if (deploy && !artifact.source.release)
       throw new Error(`${artifact.id}: a deploy needs a released build, not a file on this machine`);
@@ -144,7 +148,9 @@ export async function fetchEngine({ maxKomi, words }) {
       console.log(`${artifact.id}: up to date`);
     }
     // A file that imports another by a relative path (the engine's JavaScript libraries) shares its folder (`dir`).
-    const stored = store(artifact.dir ?? artifact.id, artifact.file, bytes, artifact.kind === "graph");
+    const dir = artifact.dir ?? artifact.id;
+    const stored = store(dir, artifact.file, bytes, artifact.kind === "graph");
+    if (artifact.kind === "terms") terms = { path: join(outDir, dir, artifact.file), text: bytes.toString("utf8") };
     if (stored.parts) console.log(`  stored as ${stored.parts.length} gzip part(s) of ${bytes.length} bytes`);
     manifest.artifacts.push({
       id: artifact.id, kind: artifact.kind, interface: artifact.interface ?? null, ...stored,
@@ -156,6 +162,12 @@ export async function fetchEngine({ maxKomi, words }) {
       ...(artifact.maxThreads ? { maxThreads: artifact.maxThreads } : {}),
     });
   }
+
+  // The lock's terms name each code file of the lock (lock-check.ts, checkTermsNameCode).
+  const inTerms = checkTermsNameCode(lock, terms, lockPath);
+  console.log(`the lock's terms name each of its ${inTerms.named} code files from a release`);
+  if (inTerms.unchecked.length)
+    console.log(`not looked for in the terms, since they are files on this machine: ${inTerms.unchecked.join(", ")}`);
 
   // ONNX Runtime Web's WebGPU build, in its form that loads the WebAssembly given to it (the package's
   // `onnxruntime-web-use-extern-wasm` condition, Hedge School's vite.config.ts): the glue script by URL, and the
