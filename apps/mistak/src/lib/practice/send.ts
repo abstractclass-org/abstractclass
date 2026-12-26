@@ -10,8 +10,6 @@ import { forgetNumber, keptNumber, linksGames } from "../analytics.svelte.ts";
 import { PRACTICE_OUTBOX_KEY, SITE_VERSION } from "../site.ts";
 import { TAK, type TakSide } from "./stored.ts";
 
-export type { StoredPractice } from "./stored.ts";
-
 export const { storedGame, sendPractice, flushPractice, deletePractice } = practiceSender<TakSide>({
   outbox: PRACTICE_OUTBOX_KEY, stores: STORES_PRACTICE_GAMES, version: SITE_VERSION,
   linksGames, keptNumber, forgetNumber, rules: TAK,

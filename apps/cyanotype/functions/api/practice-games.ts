@@ -8,8 +8,6 @@
 import { practiceGamesFunction } from "@abstractclass/practice/storedFunction.ts";
 import { BLUEPRINTS } from "../../src/lib/practice/stored.ts";
 
-export type { D1 } from "@abstractclass/practice/storedFunction.ts";
-
 // POST keeps a game: 201 when kept now, 200 when it is kept already or its number's games were deleted. DELETE
 // deletes the games of a browser's random number (the privacy page's "Delete my practice games"): their count.
 export const { onRequestPost, onRequestDelete } = practiceGamesFunction(BLUEPRINTS, "moves");
