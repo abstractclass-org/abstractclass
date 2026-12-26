@@ -897,7 +897,9 @@ one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer
   the address after its `#`. The three layouts call it. Hedge School and Cyanotype start the analytics where they did.
 - **What went to PostHog,** in headless Chromium 153.0.8010.12, with a test that answers in PostHog's place: when the
   tools page takes 3 seconds to come, a page view and a page leave of `/import`. With no delay, on a local server,
-  neither went (5 runs of Mistak's development server and one of its production build). So Mistak's count of `/import`
+  neither went (5 runs on Mistak's development server and 1 on its production build). So Mistak's count of `/import`
   before this change can hold visits with no game, from slow networks.
-- **The check:** a case in `tests/analytics.spec.ts` on each site, where the tools page takes 3 seconds. With the
-  import page's condition taken out of the function, it fails on each of the three production builds.
+- **The check:** a case in `tests/analytics.spec.ts` on each site. The tools page waits there until the import page has
+  had no request open for a second. With the import page's condition taken out of the rule, the case fails on each
+  site's production build. It also fails where PostHog's client takes 6 seconds to come, which a fixed wait of 3
+  seconds let pass.

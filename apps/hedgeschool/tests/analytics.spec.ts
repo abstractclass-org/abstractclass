@@ -3,7 +3,7 @@
 // Function the previews do not run. No request reaches PostHog: tests/posthog.ts answers the path and PostHog's
 // addresses in PostHog's place, and keeps what the pages sent. That a build without the key holds none of PostHog's
 // code is check:all's steps `cyanotype-no-posthog` and `mistak-no-posthog`, each on a build without the key.
-import { test, expect, type BrowserContext, type Page } from "./page-log.ts";
+import { test, expect, type BrowserContext, type Page, type Request } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
@@ -13,6 +13,7 @@ import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { LITE, keepSettings, noReview, sharedReview, testRecord } from "./cyanotype-review.ts";
 import { BAD_TRY, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import { openReviewFile } from "./review-file.ts";
+import { SITES } from "./three-sites.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
@@ -78,25 +79,29 @@ test("Hedge School: the consent banner asks only about the practice games' rando
 });
 
 // The import page with no game in its address goes on to the tools, and counts nothing (design 22). The tools page's
-// document waits, as on a slow network: the import page then stays long enough to load PostHog's client, which would
-// send its page view. The beacons keep what a page sends as it goes (tests/posthog.ts).
-for (const { site, address, consent } of [
-  { site: "Hedge School", address: (baseURL?: string) => baseURL, consent: CONSENT_KEY },
-  { site: "Cyanotype", address: () => CYANOTYPE, consent: CYANOTYPE_CONSENT_KEY },
-  { site: "Mistak", address: () => MISTAK, consent: MISTAK_CONSENT_KEY },
-]) {
-  test(`${site}, a build with PostHog's key: the import page with no game goes to the tools, and counts nothing`, async ({ context, baseURL }) => {
-    const base = address(baseURL);
-    test.skip(base === undefined, `no address of a ${site} preview`);
+// document waits, as on a slow network, until the import page has had no request open for a second. A layout that
+// starts the analytics there asks for PostHog's client as it mounts, so the client has come and run by then, and its
+// page view goes as the page does. The beacons keep it (tests/posthog.ts). The requests alone tell when the page is
+// done: Playwright looks into a page only once its open navigation has ended.
+for (const { name, at, skip } of SITES) {
+  test(`${name}, a build with PostHog's key: the import page with no game goes to the tools, and counts nothing`, async ({ context }) => {
+    test.skip(!!skip, skip);
     const sent = await answerPostHog(context);
     await keepBeacons(context);
     const page = await context.newPage();
-    await page.addInitScript(([key, choice]) => localStorage.setItem(key, choice), [consent, JSON.stringify({ games: "granted" })]);
+    let open = 0, last = 0; // the page's requests that are open, its documents' aside, and the last change
+    const count = (step: number) => (r: Request) => {
+      if (!r.isNavigationRequest()) { open += step; last = Date.now(); }
+    };
+    page.on("request", count(1));
+    page.on("requestfinished", count(-1));
+    page.on("requestfailed", count(-1));
     await page.route("**/tools", async route => {
-      await new Promise(resolve => setTimeout(resolve, 3_000));
+      last = Date.now();
+      await expect.poll(() => open === 0 && Date.now() - last >= 1_000, { timeout: 60_000 }).toBe(true);
       await route.continue();
     });
-    await page.goto(new URL("/import", base).href, { waitUntil: "commit" }); // the page goes on before its load ends
+    await page.goto(at("/import"), { waitUntil: "commit" }); // the page goes on before its load ends
     await page.waitForURL("**/tools");
     // The tools page's view: the analytics run, and every event of the import page has come
     const seen = async () => (await withBeacons(page, sent)).map(e => `${e.event} ${String(e.properties.$pathname)}`);
