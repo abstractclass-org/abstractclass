@@ -1,5 +1,5 @@
 // What the import pages of the sites that check a record before the choice (Cyanotype and Mistak) show, by name. Each
-// page adds what its phases carry.
+// page declares its own phases under these names, with what they carry.
 
 /** The page reads the link, gets a playtak game, checks the record, offers the choice (ToolChoice.svelte), keeps the
  *  game for its review, shows a partner's arrival step, or says why it opens nothing. */
