@@ -147,10 +147,12 @@ export async function withBeacons(page: Page, sent: Sent[]): Promise<Sent[]> {
   return inCaptureOrder(sent, kept.map(b => ({ url: b.url, body: Buffer.from(b.body, "base64") })));
 }
 
+/** The messages of one error report. */
+const messagesOf = (e: Sent) => (e.properties.$exception_list as { value: string }[]).map(x => x.value);
+
 /** The `load` error reports that the pages sent so far, each as its errors' words. */
 export const loadReports = async (page: Page, sent: Sent[]) => (await withBeacons(page, sent))
-  .filter(e => e.event === "$exception" && e.properties.error_kind === "load")
-  .map(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
+  .filter(e => e.event === "$exception" && e.properties.error_kind === "load").map(messagesOf);
 
 /** The engine's own words of a trap (engine-fault.ts, keep-board.ts), which no page shows, went in a `load` report. */
 export const expectLoadReport = (page: Page, sent: Sent[]) =>
@@ -169,7 +171,7 @@ export async function expectOneBoardReport(page: Page, sent: Sent[],
 
 /** The reports of the engine's errors, of every kind: the event engine_error, and PostHog's exception. */
 export const engineReports = (sent: Sent[]) => sent.filter(e => e.event === "engine_error" || e.event === "$exception");
-/** The messages of the error reports of one kind: the code's, which the page does not show. */
-export const reportMessages = (sent: Sent[], kind: string) =>
-  sent.filter(e => e.event === "$exception" && e.properties.error_kind === kind)
-    .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value));
+/** The messages of the error reports of one kind, or of every kind: the code's, which the page does not show. */
+export const reportMessages = (sent: Sent[], kind?: string) =>
+  sent.filter(e => e.event === "$exception" && (kind === undefined || e.properties.error_kind === kind))
+    .flatMap(messagesOf);

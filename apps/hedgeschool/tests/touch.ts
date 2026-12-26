@@ -13,7 +13,8 @@ export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, is
 export const TAP_MS = 60, HOLD_MS = 700, SETTLE_MS = 600;
 /** How long a long press holds that opens a menu (design 07, item 12). The menu opens 700 ms after the press (bits-ui's
  *  menu.svelte.js), and a release before that stops it, so a hold of HOLD_MS can lose that race. After 900 ms,
- *  Chromium's touch emulation also clicks at the release (ReviewView.svelte, clickGuard): that click does nothing. */
+ *  Chromium's touch emulation also clicks at the release (ReviewView.svelte, clickGuard). The cases check that this
+ *  click does nothing. */
 export const CLICK_HOLD_MS = 900;
 
 /** A touch on the middle of `target`, or on a place in it (a share of its width and height), with CDP touch events:

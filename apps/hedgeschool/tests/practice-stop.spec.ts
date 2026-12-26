@@ -20,7 +20,8 @@
 // --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { answerPostHog, engineReports, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { answerPostHog, engineReports, keepBeacons, lookLikeAVisitor, reportMessages, withBeacons, type Sent }
+  from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
 import { UNSTARTED, type SiteName } from "./engine-page.ts";
 import { SITES } from "./three-sites.ts";
@@ -190,11 +191,9 @@ for (const { name: site, at, skip } of SITES) {
         await expect(line).toBeVisible({ timeout: 120_000 });
         await expect(page.getByText(/The game stopped|the test|engine worker/)).toHaveCount(0); // the code's message
         await expect.poll(() => practiceErrors(sent), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
-        // The report has the code's message.
-        expect(sent.filter(e => e.event === "$exception")
-          .flatMap(e => (e.properties.$exception_list as { value: string }[]).map(x => x.value)))
-          .toEqual([fault === "refused" ? "the test refused it" : fault === "crashed"
-            ? "the engine worker failed: the test failed the worker" : FAULT_MESSAGE]);
+        // The report has the code's message, and no exception of another kind came.
+        expect(reportMessages(sent)).toEqual([fault === "refused" ? "the test refused it"
+          : fault === "crashed" ? "the engine worker failed: the test failed the worker" : FAULT_MESSAGE]);
         // The way out that the line gives.
         const next = NEXT[fault];
         if (next !== "load again") {

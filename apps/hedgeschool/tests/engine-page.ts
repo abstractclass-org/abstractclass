@@ -1,7 +1,7 @@
 // The pages that run the engine, on each site. Three specs share this module: an engine that fails
 // (engine-failure.spec.ts), a page that the visitor leaves as its engine loads (engine-leave.spec.ts), and a practice
-// bot that does not start (practice-stop.spec.ts, the line alone). It holds the sites with their engines, the line of
-// an engine that did not start, and a visitor's page with PostHog answered.
+// bot that does not start (practice-stop.spec.ts). It holds the sites with their engines, the line of an engine that
+// did not start, and a visitor's page with PostHog answered.
 import type { BrowserContext, Page } from "./page-log.ts";
 import type { Sent } from "./posthog.ts";
 import { keepEvents } from "./review-events.ts";
@@ -13,16 +13,17 @@ import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
-/** Each site's engine, as its lines name it, and the key of its engine settings. */
+export type SiteName = (typeof SITES)[number]["name"];
+
+/** Each site's engine, as its lines name it, and the key of its engine settings. The type check refuses a site of
+ *  three-sites.ts that is not here, and a name that is no site there. */
 const ENGINES = {
   "Hedge School": { engine: "The engine", engineKey: ENGINE_KEY },
   "Cyanotype": { engine: "StampDuty", engineKey: CYANOTYPE_ENGINE_KEY },
   "Mistak": { engine: "Takumi", engineKey: MISTAK_ENGINE_KEY },
-};
-export type SiteName = keyof typeof ENGINES;
+} satisfies Record<SiteName, object>;
 
-/** The three sites (three-sites.ts), each with its engine's name. The type check refuses a site that ENGINES does not
- *  name. */
+/** The three sites (three-sites.ts), each with its engine's name. */
 export const ENGINE_SITES = SITES.map(site => ({ ...site, engine: ENGINES[site.name].engine }));
 
 /** The line of a page whose engine did not start. */

@@ -70,8 +70,8 @@ for (const site of [HEDGE_SCHOOL_REVIEW, CYANOTYPE_REVIEW]) test.describe(`${sit
       for (const [name, part] of await parts(page)) await test.step(name, async () => {
         await watch(page, PREVIEW);
         await touchOn(page, part, CLICK_HOLD_MS);
+        await page.waitForTimeout(SETTLE_MS); // the click at the release has come: the menu is still open
         await expect(moveMenu(page)).toBeVisible();
-        await page.waitForTimeout(SETTLE_MS);
         expect(await seen(page), "a preview showed after the release").toBe(false);
         expect(await boardMarkup(page), "the board shows the position on screen").toBe(screen);
         expect(await hereKey(page), "the position on screen stays").toBe(place);
