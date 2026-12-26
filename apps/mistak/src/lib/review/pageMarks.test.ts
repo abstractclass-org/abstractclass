@@ -1,9 +1,9 @@
-// Checks the script in Mistak's review page's head (pageMarks.ts) as the page holds it, as Hedge School's test does: the
-// marks that it puts on the root element before the first paint, for each way in after the `#` and for a last review
-// kept. The record is made up. Run: npm test.
+// Checks the script in the head of Mistak's review page and of its Analysis page (pageMarks.ts) as each page holds it, as
+// Hedge School's test does: the marks that it puts on the root element before the first paint, for each way in after the
+// `#` and for a last review kept. The record is made up. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REVIEW_PAGE_SCRIPT } from "./pageMarks.ts";
+import { ANALYSIS_PAGE_SCRIPT, REVIEW_PAGE_SCRIPT } from "./pageMarks.ts";
 import { pageMarks } from "@abstractclass/review/testing/pageMarks.ts";
 import { LAST_REVIEW_KEY } from "#lib/site.ts";
 
@@ -53,4 +53,17 @@ test("a last review that the store keeps marks the page, and a mark that no long
 test("blocked storage keeps no room for the last review, and the address still marks the page", () => {
   assert.deepEqual(marks("/review#game=g1", null), { reviewGame: "" });
   assert.deepEqual(marks("/review", null), {});
+});
+
+test("an address that brings a board marks the Analysis page, and no other address does", () => {
+  const board = pageMarks(ANALYSIS_PAGE_SCRIPT, ORIGIN);
+  const links: Record<string, string>[] =
+    [{ record }, { position: "x5/x5/x5/x5/x5 1 1" }, { packed: "AbC", at: "3" }, { via: "editor", record }];
+  for (const link of links) {
+    const address = `/analysis#${new URLSearchParams(link)}`;
+    assert.deepEqual(board(address), { boardLink: "" }, address);
+  }
+  // The kept board or the new one opens: the prerendered cards stay on screen.
+  for (const address of ["/analysis", "/analysis#", "/analysis#at=3", "/analysis?record=1", "/analysis#my-record=1"])
+    assert.deepEqual(board(address), {}, address);
 });

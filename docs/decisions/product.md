@@ -16887,3 +16887,31 @@ once can find nothing. Seen with one request to each of the live Hedge School, t
 - **Not tried:** no screen reader.
 - **The tests:** `tests/error-page.spec.ts`, on the three sites, and `loadNotice.test.ts`. The case of an unknown
   address empties the preview's page first, so that it gets what Cloudflare sends.
+
+### Mistak's Analysis board keeps its place while a link loads (2026-12-26)
+
+abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi of 1.5 moved the board from 116.75 to
+138.75 pixels as the page loaded. Black's card of that board takes one line more than the new 5x5 board's.
+
+- **The cause:** the skeleton holds the cards of the board that opens, but only once the page's code has read the link.
+  The page's HTML is made with no address, so it holds the new board's cards, and the browser draws it first.
+- **Measured** in each frame, on a development server in headless Chromium 153, with the 6x6 link and a 5x5 one. The
+  board's top in pixels, from the first frame to the ready page:
+
+  | Font | Width | 6x6, before | 6x6, after | 5x5, before and after |
+  |---|---|---|---|---|
+  | DejaVu Sans | 1280 | 116.75, then 138.75 | 138.75 | 116.75 |
+  | DejaVu Sans | 390 and 320 | 160.75 | 160.75 | 160.75 |
+  | Segoe UI | 1280 | 116.75 | 116.75 | 116.75 |
+  | Segoe UI | 390 and 320 | 160.75 | 160.75 | 160.75 |
+
+- **The cure:** a script in the page's head marks an address that brings a board, before the first paint, as the review
+  page's script does (`apps/mistak/src/lib/review/pageMarks.ts`). CSS hides the skeleton under the mark. The page's code
+  reads the link and takes the mark off in one task, so the first cards on screen are the link's.
+- **What it costs:** with such a link, the page under the header is empty until its code runs. Before, it showed the
+  skeleton of a 5x5 board there. A page with no link shows its skeleton at once, as before. When the code does not load,
+  the notice under the header still shows, as it is outside the skeleton.
+- **Left out: the link's cards in the head's script.** It would need a second reader of records, positions and links.
+- **The tests:** `tests/layout.spec.ts` holds the scripts until the HTML has had its frames, and then reads the board's
+  top in each frame that shows it. No test covers a board kept in the browser, which the page also reads after its
+  first frames.

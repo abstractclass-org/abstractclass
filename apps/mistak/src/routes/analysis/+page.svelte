@@ -56,6 +56,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { tak, type ReviewData, type Tak } from "#lib/review/tak.ts";
+  import { ANALYSIS_PAGE_SCRIPT, boardLinkRead } from "#lib/review/pageMarks.ts";
   import { skeletonOpens } from "#lib/review/reserve.ts";
   import { takView } from "#lib/review/takView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
@@ -244,6 +245,7 @@
 
   onMount(async () => {
     if (holdsGame(location.hash)) broughtOpens(new URLSearchParams(location.hash.slice(1)));
+    boardLinkRead(); // in the same task, so the first cards on screen are the link's
     try {
       const [, kept] = await Promise.all([session.load(), keptBoard()]);
       // The engine starts with the network of the board that opens unless the board kept here stays: an analysis
@@ -419,6 +421,8 @@
 </script>
 
 <svelte:window onhashchange={openLinked} />
+<!-- Before the first paint: whether the address brings a board (pageMarks.ts) -->
+<svelte:head>{@html `<script>${ANALYSIS_PAGE_SCRIPT}</script>`}</svelte:head>
 
 <PageMeta title="Analysis board · {SITE_NAME}"
           description="A free Tak Analysis board: play any line, and {ENGINE_NAME}, the engine in your browser, searches the position on screen." />

@@ -721,6 +721,50 @@ for (const [name, path, moves, win] of [
   await expect(cards).toHaveCount(2, { timeout: 120_000 });
   expect(await places(), "where the board starts, with the cards").toEqual(skeleton);
 });
+// The page's HTML holds the new 5x5 board's cards, and the link after the `#` is read only once the page's code runs. So
+// the page shows no board before that (Mistak's pageMarks.ts), and then the board of the link, in its place. In DejaVu
+// Sans at 1280 pixels, Black's card of a 6x6 board with a komi of 1.5 takes one line more than the new board's: the board
+// moved 22 pixels down. In Segoe UI it takes no line more, so run the case with HS_TEST_FONTS on Windows. The scripts wait
+// until the HTML has had its frames, and the engine's manifest until the skeleton has had its own.
+for (const [name, record, stones] of [
+  ["a 6x6 link with a komi", '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', "30"],
+  ["a 5x5 link", '[Size "5"]\n\n1. a1 e5 *\n', "21"],
+] as const) test(`Mistak's Analysis board keeps its place from the first frame: ${name}`, async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    const seen = { html: 0, frames: [] as string[] }; // each change of what the page shows: its state and the board's top
+    Object.assign(window, { seen });
+    const look = () => {
+      requestAnimationFrame(look);
+      const row = [...document.querySelectorAll('main [class~="@container/bar"]')].find(e => e.getClientRects().length);
+      if (!row || document.fonts.status !== "loaded") return;
+      seen.html++;
+      if (!row.checkVisibility({ visibilityProperty: true })) return;
+      const top = row.nextElementSibling!.getBoundingClientRect().top + window.scrollY;
+      const now = `${row.closest("main")!.ariaBusy ? "skeleton" : "ready"} ${top.toFixed(1)}`;
+      if (seen.frames.at(-1) !== now) seen.frames.push(now);
+    };
+    requestAnimationFrame(look);
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: { html: number; frames: string[] } }).seen);
+  const [scripts, manifest] = [0, 1].map(() => Promise.withResolvers<void>());
+  await page.route("**/_app/immutable/**/*.js", async route => { await scripts.promise; await route.continue(); });
+  await page.route("**/engine/manifest.json", async route => { await manifest.promise; await route.continue(); });
+  await page.goto(new URL(`/analysis#${new URLSearchParams({ record, at: "0" })}`, MISTAK).href, { waitUntil: "commit" });
+  await expect.poll(async () => (await seen()).html, { timeout: 60_000 }).toBeGreaterThan(3);
+  scripts.resolve();
+  const reserve = page.locator("[data-card-text]").filter({ hasText: `${stones}\u00a0stones`, visible: true });
+  await expect(reserve, "the link's reserve on both cards").toHaveCount(2, { timeout: 60_000 });
+  await expect.poll(async () => (await seen()).frames.join(), { timeout: 60_000 }).toMatch(/^skeleton/);
+  manifest.resolve();
+  await expect(page.locator("[data-player-card]").filter({ visible: true })).toHaveCount(2, { timeout: 120_000 });
+  await expect.poll(async () => (await seen()).frames.at(-1), { timeout: 60_000 }).toMatch(/^ready/);
+  const { frames } = await seen(), place = frames.at(-1)!.replace("ready ", "");
+  expect(frames, "the board's top, from the first frame that shows it").toEqual([`skeleton ${place}`, `ready ${place}`]);
+});
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });

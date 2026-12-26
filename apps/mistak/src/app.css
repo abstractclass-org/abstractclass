@@ -127,6 +127,10 @@
   --color-board: var(--board-bg);
 }
 
+/* The Analysis page's skeleton, prerendered with the new board's cards, while the address brings a board that the page's
+   code has not read yet (src/lib/review/pageMarks.ts). It keeps its room, so the page's height stays. */
+[data-board-link] main[aria-busy="true"] { visibility: hidden; }
+
 /* The reserve on a player's card ("30 stones, 1 capstone": takView.ts) in the narrowest rows with the bar, as in a
    window of 320 pixels. The text breaks after its comma, and "0 capstones" is then its widest line. Where that line is
    wider than the card, the text takes the size of the side's name on the card (text-xs), so that it stays in the card.
