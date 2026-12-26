@@ -239,19 +239,23 @@ for (const site of SITES) test.describe("a button's border", () => {
     await declineMistakGames(page.context());
     await page.goto(site.at("/editor"));
     const button = page.getByRole("button", { name: "Standard start" });
-    await expect(button).toBeVisible({ timeout: 30_000 });
+    // The button is in the page's HTML before the page's code runs. As the code starts, the page can get shorter, and its
+    // scroll moves (40 pixels on Cyanotype's phone page): a tap just before that loses the button, or misses it. So wait
+    // for the engine's first answer, which turns "Analyze" on.
+    await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 120_000 });
     return button;
   }
   const border = (button: Locator) => button.evaluate(b => getComputedStyle(b).borderTopColor);
-  const hovered = (button: Locator) => button.evaluate(b => b.matches(":hover"));
 
   test.describe("on a touch screen", () => {
     test.use(PHONE);
     test(`${site.name}: a tapped button keeps no accent border`, async ({ page }) => {
       const button = await openButton(page), before = await border(button);
       await touchOn(page, button, TAP_MS);
-      await expect.poll(() => hovered(button), { message: "the browser keeps :hover on the tapped button" }).toBe(true);
-      expect(await border(button), "the tapped button's border").toBe(before);
+      // One look at both: with two, a hover that ends between them would pass a button that had the accent border.
+      const look = () =>
+        button.evaluate(b => ({ hovered: b.matches(":hover"), border: getComputedStyle(b).borderTopColor }));
+      await expect.poll(look, { message: "the tapped button" }).toEqual({ hovered: true, border: before });
     });
   });
 
