@@ -31,6 +31,7 @@ import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultEnd, expectFaultRevi
          expectWorkersEnd, failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
 import { expectEndNotRefused, practiceStore, siteDeletes, siteStore } from "./practice-store.ts";
+import { PHONE } from "./touch.ts";
 
 // The consent card's own cases have the tag @consent.
 test.beforeEach(async ({ context }, info) => {
@@ -256,7 +257,7 @@ test("a long search: no piece shows as chosen while Takumi thinks, and Abort dur
 });
 
 test.describe("by touch, on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use(PHONE);
   test("the reserve, a stack in hand and its way back, and a piece placed", async ({ page }) => {
     await practiceGameOn(page);
     const flat = reservePiece(page, "Flat"), wall = reservePiece(page, "Wall");

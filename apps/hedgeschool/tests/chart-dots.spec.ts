@@ -9,13 +9,12 @@ import { LABELS, type Label } from "../../../packages/analysis/src/labels.ts";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { WHOLE_STORED, noReview, readStored, reviewTestGame } from "./cyanotype-review.ts";
-import { openReviewFile } from "./review-file.ts";
+import { HEDGE_SCHOOL_REVIEW } from "./touch.ts";
 
 const HEDGE_SCHOOL = {
   name: "Hedge School",
   skipped: async (_: Page) => "",
-  open: (page: Page) => openReviewFile(page, "tests/fixtures/hedgefund-review.json",
-    { engine: { on: false }, display: { judge: "edge" }, consent: { games: "denied" } }),
+  open: (page: Page) => HEDGE_SCHOOL_REVIEW.open(page, { judge: "edge" }),
 };
 const CYANOTYPE = {
   name: "Cyanotype",

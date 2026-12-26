@@ -8,7 +8,8 @@
 // (book-review.spec.ts, "a book move's mark, pointed at and clicked").
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { toMove } from "./move-header.ts";
-import { CYANOTYPE, HEDGE_SCHOOL, HOLD_MS, PHONE, SETTLE_MS, seen, touchOn, watch, type ReviewSite } from "./touch.ts";
+import { CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, HOLD_MS, PHONE, SETTLE_MS, seen, touchOn, watch, type ReviewSite }
+  from "./touch.ts";
 
 /** The game's move that the cases press: the ninth. */
 const NINTH = 9;
@@ -44,7 +45,7 @@ const hereKey = (page: Page) => page.locator(".movelist .mv.here").first().getAt
 /** The menu of a move, which a long press opens. */
 const moveMenu = (page: Page) => page.getByRole("menu");
 
-for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the move list on a touch screen`, () => {
+for (const site of [HEDGE_SCHOOL_REVIEW, CYANOTYPE_REVIEW]) test.describe(`${site.name}: the move list on a touch screen`, () => {
   test.use(PHONE);
   test.beforeEach(async ({ page }) => {
     test.setTimeout(5 * 60_000);

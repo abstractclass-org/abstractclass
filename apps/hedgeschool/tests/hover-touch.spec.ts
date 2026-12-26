@@ -14,10 +14,11 @@ import { keepBefore } from "./keep-before.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { toMove } from "./move-header.ts";
 import { SITES } from "./three-sites.ts";
-import { CYANOTYPE, HEDGE_SCHOOL, HOLD_MS, PHONE, SETTLE_MS, TAP_MS, seen, touchOn, watch } from "./touch.ts";
+import { CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, HOLD_MS, PHONE, SETTLE_MS, TAP_MS, seen, touchOn, watch }
+  from "./touch.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 
-for (const site of [HEDGE_SCHOOL, CYANOTYPE]) test.describe(`${site.name}: the charts on a touch screen`, () => {
+for (const site of [HEDGE_SCHOOL_REVIEW, CYANOTYPE_REVIEW]) test.describe(`${site.name}: the charts on a touch screen`, () => {
   test.use(PHONE);
   test.beforeEach(async ({ page }) => {
     test.setTimeout(5 * 60_000);
@@ -75,7 +76,7 @@ test.describe("Hedge School: the board on a touch screen", () => {
   const board = (page: Page) => page.locator("svg.board").first();
 
   async function openReview(page: Page, move: number) {
-    await HEDGE_SCHOOL.open(page, { judge: "edge" });
+    await HEDGE_SCHOOL_REVIEW.open(page, { judge: "edge" });
     await toMove(page, move);
     await expect(board(page)).toBeVisible();
   }

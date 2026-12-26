@@ -16,14 +16,14 @@ import { toMove } from "./move-header.ts";
 import { expect, test, type Page } from "./page-log.ts";
 import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { CYANOTYPE, HEDGE_SCHOOL, PHONE, SETTLE_MS, touchOn, type ReviewSite } from "./touch.ts";
+import { CYANOTYPE_REVIEW, HEDGE_SCHOOL_REVIEW, PHONE, SETTLE_MS, touchOn, type ReviewSite } from "./touch.ts";
 
 const LOOK_DIR = process.env.LINE_IMAGE_DIR;
 /** The position on screen: after the game's move AT. The cases use the engine's line up to its third edge. */
 const AT = 9, EDGES = 3;
-/** How long a long press holds: longer than touch.ts's HOLD_MS, since Chromium's touch emulation clicks at the release
- *  after 900 ms (ReviewView.svelte, clickGuard), and the cases check that this click plays nothing. */
-const HOLD_MS = 900;
+/** How long a long press holds here. It is longer than touch.ts's HOLD_MS: after 900 ms, Chromium's touch emulation
+ *  clicks at the release (ReviewView.svelte, clickGuard). The cases check that this click plays nothing. */
+const CLICK_HOLD_MS = 900;
 
 /** A site's review, the start of its images' names, and its word for a move. `at`: the position on screen, where the
  *  site's game needs another than AT. */
@@ -38,8 +38,8 @@ const MISTAK_SITE: Site = {
   }, at: 4,
 };
 const SITES: Site[] = [
-  { ...HEDGE_SCHOOL, file: "hedge-school", move: "edge" },
-  { ...CYANOTYPE, file: "cyanotype", move: "move" },
+  { ...HEDGE_SCHOOL_REVIEW, file: "hedge-school", move: "edge" },
+  { ...CYANOTYPE_REVIEW, file: "cyanotype", move: "move" },
   MISTAK_SITE,
 ];
 
@@ -159,7 +159,7 @@ for (const site of SITES) test.describe(`${site.name}: the image of the engine's
       const edge = lineEdges(page).nth(EDGES - 1);
       await expect(edge).toBeVisible({ timeout: 60_000 });
       const stays = await unplayed(page);
-      await touchOn(page, edge, HOLD_MS);
+      await touchOn(page, edge, CLICK_HOLD_MS);
       await expect(page.getByRole("menuitem")).toHaveText(["Copy static", "Save static", "Save animated"]);
       await page.waitForTimeout(SETTLE_MS);
       await lookAt(page, `${site.file}-menu-390.png`);
@@ -169,7 +169,7 @@ for (const site of SITES) test.describe(`${site.name}: the image of the engine's
       // A candidate's row: its click pins the candidate (its left mark), so a release that clicked would change it.
       await expect(page.getByRole("menu")).toBeHidden();
       const mark = await rowMark(page);
-      await touchOn(page, firstRow(page), HOLD_MS);
+      await touchOn(page, firstRow(page), CLICK_HOLD_MS);
       await expect(page.getByRole("menuitem")).toHaveText(["Copy static", "Save static", "Save animated"]);
       await page.waitForTimeout(SETTLE_MS);
       expect(await rowMark(page), "the candidate is not pinned").toBe(mark);

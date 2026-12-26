@@ -6,7 +6,6 @@
 // "Save image" saves the copy's image, also after a change of theme. A change of theme while the site makes the
 // animated image starts it again: each of its frames has the new theme, and its colour table starts with the colours
 // that the site's tokens give. With LINE_IMAGE_DIR set, each image is also saved there, for a look.
-// engine-line-image.spec.ts takes `downloaded` alone.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FLAT } from "../../../packages/review/src/boardImage.ts";
