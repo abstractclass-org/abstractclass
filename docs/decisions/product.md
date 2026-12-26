@@ -16826,7 +16826,8 @@ press. The click was then lost. "A click on Cyanotype's board while the view fit
   run.
 - **The release and the click:** in Chromium 153.0.8010.12, a mouse's click came in the release's own task. A touch's
   click came after a timer of 0 ms that started at the release, in most runs. So the hold waits up to 400 ms for the
-  click. A browser that waits for a double tap gives the click up to 300 ms late.
+  click. A browser that waits for a double tap gives the click 300 to 350 ms late
+  (developer.chrome.com/blog/300ms-tap-delay-gone-away).
 - **The hold's end:** the window hears the release, so a release off the hand ends the hold too. When the pressed
   element had gone, Chromium sent the release to the element under the pointer, and no event before it. A cancel ends
   the hold at once, and a new first press takes the place of one whose release was lost.
