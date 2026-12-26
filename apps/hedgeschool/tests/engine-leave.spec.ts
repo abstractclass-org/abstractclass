@@ -31,12 +31,12 @@ async function holdEngine(context: BrowserContext): Promise<{ downloading: Promi
 
 lookLikeAVisitor();
 
-for (const { name, at, skip, engine, engineKey } of ENGINE_SITES) {
+for (const { name, at, skip, engine } of ENGINE_SITES) {
   test.describe(name, () => {
     test.skip(!!skip, skip);
     let sent: Sent[];
     let page: Page;
-    test.beforeEach(async ({ context }) => { ({ page, sent } = await openEnginePage(context, { name, engineKey })); });
+    test.beforeEach(async ({ context }) => { ({ page, sent } = await openEnginePage(context, name)); });
 
     test("the Analysis board left while its engine's files download: no engine_error and no error report", async ({ context }) => {
       const { downloading } = await holdEngine(context);

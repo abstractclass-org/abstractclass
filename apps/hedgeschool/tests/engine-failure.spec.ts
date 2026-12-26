@@ -4,8 +4,9 @@
 // what the player can do. The error's message is the code's: it goes into the error report only, and the page never
 // shows it. The engine's worker fails one request (engine-fault.ts), as practice-stop.spec.ts fails the bot's.
 import { expect, test, type Page } from "./page-log.ts";
-import { allEvents, engineReports, lookLikeAVisitor, type Sent } from "./posthog.ts";
-import { ENGINE_SITES, openEnginePage, UNSTARTED } from "./engine-page.ts";
+import { engineReports, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { leavePage } from "./review-events.ts";
+import { ENGINE_SITES, openEnginePage, UNSTARTED, type SiteName } from "./engine-page.ts";
 import { keepBefore } from "./keep-before.ts";
 import { answerRequests, armFault, failOnce, FAULT_MESSAGE } from "./engine-fault.ts";
 import { loadReviewFile } from "./review-file.ts";
@@ -15,7 +16,7 @@ import { PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib
 import { PRACTICE_GAME_KEY as MISTAK_GAME_KEY } from "../../mistak/src/lib/site.ts";
 
 /** Each site's kept game: its key, the first player's name, and what it has more than the others' (Tak's start). */
-const GAMES: Record<string, { key: string; first: string; more: object }> = {
+const GAMES: Record<SiteName, { key: string; first: string; more: object }> = {
   "Hedge School": { key: PRACTICE_GAME_KEY, first: "Blue", more: {} },
   "Cyanotype": { key: CYANOTYPE_GAME_KEY, first: "Blue", more: {} },
   "Mistak": { key: MISTAK_GAME_KEY, first: "White", more: { start: "x5/x5/x5/x5/x5 1 1" } },
@@ -41,14 +42,14 @@ async function shows(page: Page, line: string) {
 
 lookLikeAVisitor();
 
-for (const { name, at, skip, engine, engineKey } of ENGINE_SITES) {
+for (const { name, at, skip, engine } of ENGINE_SITES) {
   const { key, first, more } = GAMES[name];
   const play = `Play as ${first}`;
   test.describe(name, () => {
     test.skip(!!skip, skip);
     let sent: Sent[];
     let page: Page;
-    test.beforeEach(async ({ context }) => { ({ page, sent } = await openEnginePage(context, { name, engineKey })); });
+    test.beforeEach(async ({ context }) => { ({ page, sent } = await openEnginePage(context, name)); });
 
     test("Practice's rules engine that does not start: the line, one report, and a new load plays", async () => {
       await failOnce(page, "init");
@@ -61,7 +62,8 @@ for (const { name, at, skip, engine, engineKey } of ENGINE_SITES) {
       await page.reload();
       await expect(page.getByRole("button", { name: play })).toBeEnabled({ timeout: 120_000 });
       await expect(page.getByText(UNSTARTED(engine))).toHaveCount(0);
-      expect(reports(await allEvents(page, at("/privacy"), sent), "practice")).toEqual(["$exception", "engine_error"]);
+      await leavePage(page, sent, at("/privacy"));
+      expect(reports(await withBeacons(page, sent), "practice")).toEqual(["$exception", "engine_error"]);
     });
 
     /** Keeps a game with a field that the site's code cannot read: the page resumes it at each load. */

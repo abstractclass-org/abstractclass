@@ -20,7 +20,8 @@
 // --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { allEvents, answerPostHog, keepBeacons, lookLikeAVisitor, type Sent } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { leavePage } from "./review-events.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests, FAULT_MESSAGE } from "./engine-fault.ts";
@@ -160,7 +161,8 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         await abort(page);
         await expect(first).toBeVisible();
         // One failure, one report, and no event of a game's start or end: the bot never had the game.
-        const all = await allEvents(page, new URL("/privacy", base()).href, sent);
+        await leavePage(page, sent, new URL("/privacy", base()).href);
+        const all = await withBeacons(page, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(gameEvents(all)).toEqual([]);
         expect(errors).toEqual([]);
@@ -208,7 +210,8 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         }
         await expect(line).toHaveCount(0);
         // One failure, one report: the fault came once.
-        const all = await allEvents(page, new URL("/privacy", base()).href, sent);
+        await leavePage(page, sent, new URL("/privacy", base()).href);
+        const all = await withBeacons(page, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(errors).toEqual([]);
       });
@@ -243,7 +246,8 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         expect(stored[0].outcome).toBe("aborted");
         expect(stored[0].record).toMatch(inOrder(moves));
       }
-      const all = await allEvents(page, new URL("/privacy", base()).href, sent);
+      await leavePage(page, sent, new URL("/privacy", base()).href);
+      const all = await withBeacons(page, sent);
       expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
       expect(gameEvents(all)).toEqual([]);
       if (!stores) expect(stored).toEqual([]);
