@@ -113,9 +113,21 @@ learn one, and remove a note when it stops being true. The work itself is in bea
                  "to": "return parseRecord(text) && \"no-such-game\";" }] }]
   ```
 
-  Commit the case first, then run `node scripts/flips.mjs TABLE --port N` in one job of `scripts/machine run` (2
-  threads). Its last line is the result, and `--only NAME` does one run again. The script's header gives the other keys
-  and options.
+  Commit the case first, and push its branch. Then run the table on GitHub's runner, out of this machine's queue:
+
+  ```sh
+  node scripts/flips-github.mjs TABLE --commit REV
+  ```
+
+  It checks the table for private words, as the run and its log are public. It then starts the workflow **Flips**
+  (`.github/workflows/flips.yml`), waits for the run, and prints the runner's result with the run's number as its last
+  line. Run it as a background shell: a table takes longer than a call of the Bash tool may. When the call is stopped,
+  the run goes on, and the same call with `--run ID` waits for it. A red run keeps its logs for a week
+  (`gh run download ID -n flips`).
+
+  A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE --port
+  N` in one job of `scripts/machine run` (2 threads). There `--only NAME` does one run again. The headers of the two
+  scripts give the other keys and options.
 
   PASS says where each case failed. It does not say why, so read these in the table and in the last line:
   - **Each edit** changes only the behaviour that the line checks. An edit that breaks the whole page also makes the

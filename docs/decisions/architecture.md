@@ -903,3 +903,36 @@ one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer
   had no request open for a second. With the import page's condition taken out of the rule, the case fails on each
   site's production build. It also fails where PostHog's client takes 6 seconds to come, which a fixed wait of 3
   seconds let pass.
+
+### A flips table runs on GitHub's runner (2026-12-26)
+
+A flips table is the proof that a new browser case fails when its cure is taken back (`scripts/flips.mjs`). It runs
+in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by `scripts/flips-github.mjs`
+(abscls-jxc5.107). [working-notes.md](../working-notes.md), "The proof that a browser case can fail", has the call.
+
+- **Why:** six reviewed tickets waited for their tables in one machine's queue, which a GPU job and the training run
+  held most of, while GitHub's 20 places were free.
+- **Why not a job of tests.yml behind an input:** GitHub lists a job that an `if` leaves out as skipped. Each run of
+  Tests would then show an eighth job, and the coordinators' merge script refuses a run with a skipped job.
+- **The table goes as an input's text.** GitHub takes 65,535 characters for all inputs, and the six tables have 1,491 to
+  3,520 bytes. The start script turns an `.mjs` table into JSON first. The run and its log are public, so it checks the
+  table's texts for private words before it sends them.
+- **The run's number** comes with GitHub's answer to the start, only when the call sends `return_run_details`. Without
+  it the answer was empty, and the first run had to be found by hand.
+- **A result counts** only when the run ended as a success and its log names the table's number of runs and the commit.
+  A run that was cut, or whose log has no result line, is a FAIL.
+- **The start from a branch:** GitHub's documents say that a run by hand needs the workflow's file on the default
+  branch. One push of a branch whose file had a `push` trigger registered the workflow, and a run by hand then worked
+  from that branch, with the trigger taken out again. GitHub does not promise this. A release puts the file on `main`,
+  and the question ends there.
+- **Measured:** six tables passed at their tickets' commits, and one with a wrong `must` was red. The times are minutes.
+  "GitHub" is from the run's start by hand to its end, and the wait for a runner was 0.1 in each run. The local waits
+  are of the job of the same table in the machine's queue on the same day.
+
+  | Table | Runs | GitHub | This machine |
+  |---|---|---|---|
+  | abscls-1z6s8 | 19 | 3.4 | 18 of work at 08:30, for the commit before the rebase. The next job waited over 40 and had not started |
+  | abscls-5lhd4 | 15 | 3.9 | 121 of waiting, then stopped after 17 of work with no result |
+  | abscls-k1zat | 9 | 6.2 | over 120 of waiting, and it had not started |
+
+- **What stays on this machine:** a case whose fault shows on Windows or in Segoe UI alone. The runner is Linux.

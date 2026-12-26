@@ -1,5 +1,5 @@
-// Runs a flips table on GitHub's runner (.github/workflows/flips.yml), and not in this machine's queue: the proof that a
-// browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
+// Runs a flips table on GitHub's runner (.github/workflows/flips.yml), and not in this machine's queue: the proof that
+// a browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
 //   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."] [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
 // table imports or reads is read here, from the current folder, and not at REV.
@@ -9,8 +9,8 @@
 // The table, the run and its log are public. So planning's scripts/private-check reads the table's texts first.
 // Its last line is flips.mjs's own result with the run's number: "flips: PASS (N of N as they must), GitHub run ID"
 // (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). A run that was cut, that
-// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub: the same
-// call with --run ID starts none, and waits for that one.
+// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub: the
+// same call with --run ID starts none, and waits for that one.
 // The runner is Linux. What stays in this machine's queue (node scripts/flips.mjs in scripts/machine run) is a case
 // whose fault shows on Windows or in Segoe UI alone.
 // Tests: node --test "scripts/*.test.mjs"
