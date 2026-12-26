@@ -730,7 +730,7 @@ for (const [name, path, moves, win] of [
 // until the HTML has had its frames, and the engine's manifest until the skeleton has had its own.
 const KOMI_LINK = '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', LINK_5 = '[Size "5"]\n\n1. a1 e5 *\n';
 for (const [name, record, stones, width, height] of [
-  ["a 6x6 link with a komi", KOMI_LINK, "30", 1280, 800],
+  ["a 6x6 link with a komi, on a wide screen", KOMI_LINK, "30", 1280, 800],
   ["a 5x5 link", LINK_5, "21", 1280, 800],
   ["a 6x6 link with a komi, on a phone", KOMI_LINK, "30", 375, 667],
 ] as const) test(`Mistak's Analysis board keeps its place from the first frame: ${name}`, async ({ page }) => {
