@@ -16466,3 +16466,20 @@ a blueprint's frame, and the hand still drew the first edit at its old address.
   is in the usual place, and the first edit's is above it. Side by side, they covered the upper half of the cell. At ten
   window sizes from 320 to 1920 pixels wide, the upper label had room at nine. On a phone held sideways (844 x 390) it
   was 3 pixels short, so the hand keeps the label inside its edge.
+
+### A browser case walks through the stored reviews (2026-12-26)
+
+abscls-l05f.67. A review of Cyanotype stopped at one position, where two labels had one address in the hand
+(abscls-1m2lx). No case opened that position, because no case walked through a review. The spec
+`apps/hedgeschool/tests/review-walk.spec.ts` now does so on the three sites: from the start to the end and back with the
+arrow keys, by turn and by move, with the display's layers on and the engine off.
+
+- **What sees a page error:** the site's error page. SvelteKit catches the error and shows that page, and the browser's
+  `pageerror` stays silent. Seen on the development servers in Chromium, with the correction of abscls-1m2lx taken back
+  and with one error put in each of the two other sites. The walk watches both, and a page that does not move on.
+- **The error's text** goes to the error report alone, so the walk reads it from the browser's debugger. A failure names
+  the game, the position, its move and that text.
+- **The games:** four of Hedge School's six stored reviews, three of Cyanotype's eight and Mistak's one. The others have
+  the same kinds of moves (the spec's header names them). In a draft, all fifteen walked with no page error.
+- **Not shown in a walk:** the threat's line and the weak walls, which need the engine.
+- **Time:** the eight cases take about 2 minutes from the development servers on the owner's machine.

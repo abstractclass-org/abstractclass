@@ -90,7 +90,7 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   such as `analysis-file-network.spec.ts`, `analysis-own-via.spec.ts`, `analytics.spec.ts`,
   `editor-typed-early.spec.ts`, `engine-measure.spec.ts`, `exports.spec.ts`, `kept-games.spec.ts`,
   `kept-lines-failure.spec.ts`, `komi-limit.spec.ts`, `last-move-result.spec.ts`, `layout.spec.ts`,
-  `not-kept-note.spec.ts`, `notices.spec.ts` and `unread-line.spec.ts`. A spec
+  `not-kept-note.spec.ts`, `notices.spec.ts`, `review-walk.spec.ts` and `unread-line.spec.ts`. A spec
   that has such cases reads the variable, or takes `CYANOTYPE` or `noReview` from `tests/cyanotype-review.ts`. Outside
   CI, without the variable, Playwright skips them with no error: their lines in the output show `-`, not `ok` or `✓`.
   In CI, a run with no variable stops before any test (`apps/hedgeschool/playwright.config.ts` gives the reason). The
