@@ -3,7 +3,7 @@
   // browser, with no server and no clock. Before the game, a card as Lichess's "Play with the computer": the bot's
   // settings (the network, the visits for each move, the variety, the komi), the player's name, then a side, which
   // starts the game. During the game, the review's layout and parts (design 06): the players' row above the board with
-  // the points' bar, the board as large as the window lets it be, with the player's notes, and a side column with the
+  // the score bar, the board as large as the window lets it be, with the player's notes, and a side column with the
   // review's move list, the steps through the game's positions, Take back, Abort and Resign. One game in progress, kept
   // in this browser and resumed. A game that ends goes into Your games. Its way in, which the Analysis board's Play
   // gives (design 22): `#position=`, a set-up start, and `#record=`, the moves from the start. They leave the address
@@ -31,7 +31,7 @@
   import { keptScore } from "@abstractclass/practice/scoreDisplay.svelte.ts";
   import ReplaceGame from "@abstractclass/practice/ReplaceGame.svelte";
   import { PracticePage, seconds, type Bringing } from "@abstractclass/practice/page.svelte.ts";
-  import { gaugeWidth, networkLabel, stoppedLine, upright } from "@abstractclass/practice/practice.ts";
+  import { gaugeWidth, networkLabel, POINTS, stoppedLine, upright, type ScoreWords } from "@abstractclass/practice/practice.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { MOVE_HERE, TURN_NUMBER, moveButton, turnRow } from "@abstractclass/review/moveList.ts";
   import { loadManifest } from "@abstractclass/engine/client.ts";
@@ -40,7 +40,7 @@
   import { answeredStartProblem, recordProblem } from "#lib/game/check.ts";
   import { parseRecord, withStart } from "#lib/game/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
-  import { AREA, fmtMargin, LAYERS, MOVE_TEXT, moveNotation, type Player } from "#lib/review/enclosure.ts";
+  import { AREA_TITLE, CARD_NAMES, fmtMargin, LAYERS, MOVE_TEXT, moveNotation, type Player } from "#lib/review/enclosure.ts";
   import { resultOfScores, resultText } from "@abstractclass/review/game.ts";
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
@@ -48,14 +48,17 @@
   import { sendPractice } from "#lib/practice/send.ts";
   import { BOT_WHERE } from "@abstractclass/practice/botForms.ts";
   import { PracticeGame, saveUnfinished } from "#lib/practice/game.svelte.ts";
-  import { BOT_NAME, botName, keptGame, komiLine, practiceChoices, practiceTurn, type KeptPractice }
+  import { BOT_NAME, botName, keptGame, komiLine, PRACTICE_RULES, practiceChoices, practiceTurn, type KeptPractice }
     from "#lib/practice/hedgefund.ts";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { PRACTICE_DISPLAY_KEY } from "#lib/keys.ts";
 
-  // Practice's own display settings (design 24, @abstractclass/practice): the points' bar between the players or
-  // beside the board, with each player's area against their points in a second lane.
+  // Practice's own display settings (design 24, @abstractclass/practice): the score bar between the players or
+  // beside the board, with each player's area against their score in a second lane.
   const score = keptScore(PRACTICE_DISPLAY_KEY, true, name => page.used(name));
+  const BAR: ScoreWords = { ...POINTS, unit: CARD_NAMES.score };
+  const BAR_SETTING = { label: "Score bar", help: "Each player's share of the two scores so far." };
+  const AREA_LANE = "A second lane: each player's area against their own score, under their part of the bar.";
 
   let settingsOpen = $state(false); // the display settings, in the moves' place
 
@@ -122,7 +125,7 @@
   // The bot's settings and where it runs, then the komi from the player's side (design 24). A bot that did not start
   // runs nowhere: the line gives only the settings.
   const botLine = (g: PracticeGame) => `${botName(g.kept.bot)}${g.mode ? `, ${BOT_WHERE[g.mode]}` : ""}.` +
-    (g.kept.komi ? ` ${komiLine(g.kept, BOT_NAME)}` : "");
+    (g.kept.komi ? ` ${komiLine(g.kept, BOT_NAME, PRACTICE_RULES)}` : "");
   // The status line, in the order that both sites share (page.line): a game that stopped says why first.
   const statusText = $derived.by(() => {
     const g = game, p = g?.position, line = page.line;
@@ -158,7 +161,8 @@
      side, which starts the game. -->
 {#snippet settingsCard()}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(networkName(n.id), networkMB(n.id))])}
-                networkHelp="The larger network plays stronger, and takes longer." bot={BOT_NAME} ready={page.ready} saving={page.saving} onside={side => page.newGame(side)}>
+                networkHelp="The larger network plays stronger, and takes longer." bot={BOT_NAME} ready={page.ready} saving={page.saving} komiRule={page.komiRule}
+                onside={side => page.newGame(side)}>
     {#snippet intro()}A game against the engine, in your browser, with no clock: the bot searches each move to the visits
       you set. The game then goes into <a href="/review">Your games</a>, for its review.{/snippet}
     {#snippet notes()}
@@ -181,15 +185,15 @@
           <PlayerRow {gauge} label="Players and scores">
             {#snippet blue()}{@render card(g, 0)}{/snippet}
             {#snippet red()}{@render card(g, 1)}{/snippet}
-            {#snippet bar()}<PointsBar {score} scores={pos.scores} areas={pos.areas ?? [0, 0]} upright={false} />{/snippet}
+            {#snippet bar()}<PointsBar {score} scores={pos.scores} areas={pos.areas ?? [0, 0]} upright={false} words={BAR} />{/snippet}
           </PlayerRow>
         {:else}
           {@const k = g?.kept ?? page.starting}
-          <PlayersSkeleton {gauge} names={k ? [nameOf(k, 0), nameOf(k, 1)] : undefined} second={AREA.word} bar={score.bar} />
+          <PlayersSkeleton {gauge} names={k ? [nameOf(k, 0), nameOf(k, 1)] : undefined} cardNames={CARD_NAMES} bar={score.bar} />
         {/if}
     {/snippet}
     {#snippet beside()}
-        {#if gauge}<PointsBar {score} scores={pos?.scores ?? null} areas={pos?.areas ?? [0, 0]} upright />{/if}
+        {#if gauge}<PointsBar {score} scores={pos?.scores ?? null} areas={pos?.areas ?? [0, 0]} upright words={BAR} />{/if}
     {/snippet}
     {#snippet board()}
           {#if !(g && pos)}<div class="board-points"></div>{/if} <!-- the empty board, until the game's position -->
@@ -248,12 +252,12 @@
 <!-- A player's card in the row above the board (the review's). The bot's settings are in the side column's first line. -->
 {#snippet card(g: PracticeGame, p: Player)}
   {@const pos = g.positions[shown]}
-  <PlayerCard player={p} name={nameOf(g.kept, p)} points={pos.scores[p]}
-              second={pos.areas ? { value: pos.areas[p], ...AREA } : null} toMove={!pos.over && g.status !== "over" && pos.player === p} />
+  <PlayerCard player={p} name={nameOf(g.kept, p)} points={pos.scores[p]} cardNames={CARD_NAMES}
+              second={pos.areas ? { value: pos.areas[p], title: AREA_TITLE } : null} toMove={!pos.over && g.status !== "over" && pos.player === p} />
 {/snippet}
 
 {#snippet displaySettings()}
-  <PracticeSettings {score} area {display} move="edge" onclose={() => (settingsOpen = false)}>
+  <PracticeSettings {score} area={AREA_LANE} bar={BAR_SETTING} {display} move="edge" onclose={() => (settingsOpen = false)}>
     <h3 class={SETTINGS_HEAD}>Board</h3>
     {#each LAYERS as l (l.key)}
       <SettingToggle label={l.label} help={l.help} get={() => display.layers[l.key]} set={v => (display.layers[l.key] = v)} />

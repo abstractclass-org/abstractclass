@@ -235,12 +235,17 @@ export const inGlyphs = <G extends ViewTypes>(note: readonly NotePart<G>[]): Not
   note.map((p, k) => (typeof p === "string" && !p.trim() && typeof note[k - 1] === "object" && typeof note[k + 1] === "object"
     ? GLYPH_SEPARATOR : p));
 
+/** The names of a card's two numbers, where the game writes them before the numbers: "Score 133 · Area 8" (Enclosure,
+ *  whose rules say "points" for the board's points). One setting for the review's cards, Practice's and their skeletons.
+ *  Without it, a word stands after each number ("133 points · 12 stars"). */
+export interface CardNames { score: string; second: string }
+
 /** A number of each player's beside the score, in the cards, on the Advantage chart and in an image's caption
  *  (Enclosure: the area each player encloses now, which each turn's end adds to the score). */
 export interface SecondNumber<G extends GameTypes> {
   /** Each player's number in a position, or after a line's move once the rules have played it (`step`). */
   of(position: G["position"], step?: G["step"]): readonly [number, number] | undefined;
-  word: string; // after the number in a card: "area"
+  word?: string; // after the number in a card: "stars". None: the game names its cards' numbers (CardNames)
   one?: string; // the word where the card writes 1 ("star"), where it is not `word` (cardWord)
   title: string; // the card's number's title
   after: string; // its title while a line shows, before "the threat" or "the engine's line": "The area after"
@@ -287,8 +292,7 @@ export interface ScoreName<G extends GameTypes> {
 }
 
 /** The word after a card's number, the points' or the second number's: its singular (`one`) where the card writes the
- *  number as "1" (fmtScore: Enclosure's 0.5 too), else `word`. A game's word with no singular (Enclosure's "area")
- *  stays as it is. */
+ *  number as "1" (fmtScore: 0.5 too), else `word`. A word with no singular stays as it is. */
 export const cardWord = (n: number, word = "points", one = word === "points" ? "point" : word) =>
   (fmtScore(n) === "1" ? one : word);
 
@@ -514,6 +518,8 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
    *  trainedKomi.ts): past it, the panel's top gives the notice that the engine's numbers can be far off (Hedge School's
    *  design 24, item 15). None: no notice. */
   trainedKomi?: number;
+  /** The komi's unit in that notice, or null for a number alone (KomiUnit, @abstractclass/record). None: points. */
+  komiUnit?: string | null;
   // Each move on a line of its own in the move list, the turn's number at its first: moves too long for two to a row
   // (Blueprints', as on Cyanotype's Practice). None: two to a row, as Lichess's
   oneMoveALine?: boolean;
@@ -569,6 +575,8 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   second?: SecondNumber<G>;
   /** The score's name in the cards and on the chart, where it is not points (Tak's flat count). None: "points". */
   score?: ScoreName<G>;
+  /** The names of the cards' two numbers, before them. None: the words of `score` and `second` stand after them. */
+  cardNames?: CardNames;
   /** The players' names in the view's texts, where they are not Blue and Red (Tak's White and Black). The view's data
    *  keeps its fields' names (`players.blue`, `blueWin`). */
   players?: PlayerNames;

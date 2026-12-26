@@ -71,9 +71,9 @@ export interface Notation<Mark> {
    *  tags (KomiLimit), and the reader checks the komi when the tags end, so that a size's tag can come after it.
    *  Without it, the reader takes any komi that a tag can give (KOMI). */
   maxKomi?: KomiLimit<Record<string, string>>;
-  /** What the game calls its komi's unit, and a komi as an example, for the messages about a `Komi` tag. Without it:
-   *  points. */
-  komiWords?: { unit: string; example: string };
+  /** What the game calls its komi's unit (null: it names none), and a komi as an example, for the messages about a
+   *  `Komi` tag. Without it: points. */
+  komiWords?: { unit: KomiUnit; example: string };
   /** The record's form is PTN, not Hedge School's. */
   ptn?: Ptn;
 }
@@ -163,16 +163,25 @@ export function komiOf(value: string | undefined): number | null {
 /** Whether `n` is a komi that a `Komi` tag can give (komiOf): a number of whole or half points. */
 export const isKomi = (n: unknown): n is number => typeof n === "number" && komiOf(String(n)) === n;
 
+/** The word after a komi in a site's texts: "points", Tak's "flats", or null for a game that writes the number alone
+ *  (Enclosure, whose rules say "points" for the board's points). */
+export type KomiUnit = string | null;
+/** A number with its unit after it, where the game names one. */
+export const withUnit = (text: string, unit: KomiUnit): string => (unit === null ? text : `${text} ${unit}`);
+/** What a komi must be, in a refusal: "a number of points, whole or half". */
+export const komiKind = (unit: KomiUnit): string =>
+  (unit === null ? "a whole or half number" : `a number of ${unit}, whole or half`);
+
 /** A game's komi limit `max` (Notation's `maxKomi`) as the site writes its numbers, with thousands separated (the
  *  Practice card's "-3,000 to 3,000"): "from -5,052 to 5,052 points". */
-export const komiRange = (max: number, unit = "points"): string =>
-  `from ${(-max).toLocaleString("en")} to ${max.toLocaleString("en")} ${unit}`;
+export const komiRange = (max: number, unit: KomiUnit = "points"): string =>
+  withUnit(`from ${(-max).toLocaleString("en")} to ${max.toLocaleString("en")}`, unit);
 
 /** Why a komi is beyond the game's limit `max`, either way, or null within it: the record's limit, beyond which the
  *  game's analysis module gives numbers that mean nothing. `shown` is the komi as its source writes it, and `what`
  *  names the source: "the Komi tag" for a record and a board's link, which carry it as a tag. "the Komi tag must be
  *  from -5,052 to 5,052 points: 6000". */
-export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit = "points"): string | null =>
+export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit: KomiUnit = "points"): string | null =>
   Math.abs(komi) > max ? `${what} must be ${komiRange(max, unit)}: ${shown}` : null;
 
 /** The tags of a game's start, in their order: its set-up start's `Position` tag, then its komi's `Komi` tag, each only
@@ -351,7 +360,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
       if (name === "Komi") {
         const komi = komiOf(value);
         if (komi === null)
-          throw new RecordError(`the Komi tag must be a number of ${komiWords.unit}, whole or half, ` +
+          throw new RecordError(`the Komi tag must be ${komiKind(komiWords.unit)}, ` +
                                 `such as "${komiWords.example}" or "-${komiWords.example}": ${t.value}`, t.at);
         record.komi = komi;
         komiTag = { value: t.value, at: t.at };

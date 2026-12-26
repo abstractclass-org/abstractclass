@@ -1205,7 +1205,7 @@ test("layout of a review", async ({ page }) => {
 });
 
 // The review with the gauge, at the game's end. The gauge shows the win chance as a vertical bar beside the board (the
-// display's `win`). At the game's end, the players' cards hold the game's widest numbers: points in thousands and the
+// display's `win`). At the game's end, the players' cards hold the game's widest numbers: a score in thousands and the
 // area. The row's width where the cards' numbers go into a column is smaller with the gauge than with the bar
 // (PlayerCard.svelte), so here the card rule of problems() meets other widths (abscls-lj8qu). The widths are in ch,
 // the width of the digit "0" in the row's font, and the numbers grow with the same font. So the case covers only the
@@ -1217,7 +1217,7 @@ test("layout of a review with the gauge, at the game's end", async ({ page }) =>
   await page.keyboard.press("End");
   await expect(page.getByText(/^Game over/).first()).toBeVisible();
   const cards = page.locator("[data-player-card]");
-  await expect(cards.filter({ hasText: /\d,\d{3}\s*points/ }).filter({ hasText: /\d\s*area/ }).first()).toBeVisible();
+  await expect(cards.filter({ hasText: /Score \d,\d{3}\s*·\s*Area \d/ }).first()).toBeVisible();
   expect(await sweep(page, "/review with the gauge, at the game's end")).toBe("");
 });
 

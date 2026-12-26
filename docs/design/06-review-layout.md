@@ -140,13 +140,18 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      start. The players' tags flank it in one row: each player's name, then under it the score and the area the
      player encloses now, which each turn's end adds to the score. While the engine's line shows (design 07), the area
      is the one after the line's last drawn edge, in the accent colour.
+   - **Each number has its name before it:** "Score 133 · Area 8". The rules say "point" for a place on the board, so
+     the site does not use the word for the score. A name that is not a unit has no singular: "Score 1" and "Score 0"
+     are right. The two names are one setting of the game's view (`cardNames`, `CardNames` in
+     `packages/review/src/game.ts`), so that a card cannot have one form for the score and another for the area. A game
+     that gives none has its unit after each number, as Cyanotype ("133 points · 4 stars") and Mistak ("2 flats").
    - **The bar is centred on the board:** each tag's column is as wide as the wider tag, so that the bar's 50% mark is
      at the board's middle. The bar's length is what the two tags leave. Practice's row is the same (design 24).
    - **Each tag has two lines,** its name over its numbers, at every width: the tags are narrow, so the bar between
-     them is long, and the row has one height. The narrowest row takes three lines (the points, then the area): below
+     them is long, and the row has one height. The narrowest row takes three lines (the score, then the area): below
      8.5rem + 37.6ch with the bar, and 2.5rem + 37.6ch with the gauge, where the tags would meet. These widths are the
      row's own (container queries), set by a game's widest numbers (scores in the thousands) so that the bar keeps its
-     6rem. Each tag holds 18.8ch and its padding ("6,026 points · 157 area" is 18.5ch, in the font's digits). The
+     6rem. Each tag holds 18.8ch and its padding ("Score 6,026 · Area 157" is 18.2ch, in the font's digits). The
      widths are in ch so that they grow with the font, as the numbers do: 27.5rem with the bar and 21.5rem with the
      gauge in Windows' Segoe UI, and 30.9rem and 24.9rem in DejaVu Sans, Linux's common font, where the numbers are 18%
      wider. A game keeps one form throughout, so the board does not change size as the scores grow. A tag's text in

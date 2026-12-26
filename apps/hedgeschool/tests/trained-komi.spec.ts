@@ -20,9 +20,10 @@ import type { ReviewFileInput } from "./review-file.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 
-/** The notice at a komi of 5,000 points, past the range of both games' networks. */
-const PAST = "This game has a komi of 5,000 points. The engine learned komi only from -3,000 to 3,000 points. " +
-  "At this komi, the engine's numbers can be very incorrect.";
+/** The notice at a komi of 5,000, past the range of both games' networks. `unit`: Cyanotype's words name points, and
+ *  Hedge School's have the numbers alone. */
+const past = (unit: "" | " points") => `This game has a komi of 5,000${unit}. The engine learned komi only from -3,000 to ` +
+  `3,000${unit}. At this komi, the engine's numbers can be very incorrect.`;
 const notice = (page: Page) => page.locator("[data-komi-notice]");
 
 /** The review file at `path` at `komi`: its record's Komi tag, and each result's key with the komi. */
@@ -47,8 +48,8 @@ const noticeCut = (page: Page) => notice(page).evaluate(el => el.scrollHeight > 
   el.getBoundingClientRect().right > el.parentElement!.getBoundingClientRect().right);
 
 /** Checks the review on screen at the 11th move (`moveWords`: the side panel's words for it): the notice past the
- *  range (`past`) or none, the table drawn. Gives the table's column edges. */
-async function checkReview(page: Page, past: boolean, moveWords: string): Promise<number[][]> {
+ *  range (`text`) or none (null), the table drawn. Gives the table's column edges. */
+async function checkReview(page: Page, text: string | null, moveWords: string): Promise<number[][]> {
   await toMove(page, 10);
   await expect(page.locator("section.side")).toContainText(moveWords);
   // In one column (a phone) the table is in the panel's Analysis tab, and the Report tab opens first
@@ -59,8 +60,8 @@ async function checkReview(page: Page, past: boolean, moveWords: string): Promis
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 30_000 });
   await expect(tableBox(page).locator("tbody tr").filter({ hasText: "%" }).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready); // the measurements in the page's own fonts
-  if (past) {
-    await expect(notice(page)).toHaveText(PAST);
+  if (text !== null) {
+    await expect(notice(page)).toHaveText(text);
     await expect(notice(page)).toBeVisible();
     expect(await fits(notice(page))).toBe(true);
     expect(await noticeCut(page)).toBe(false);
@@ -68,25 +69,25 @@ async function checkReview(page: Page, past: boolean, moveWords: string): Promis
   return columnEdges(page);
 }
 
-/** Opens a site's review at komi 5,000 and then at 3,000 (`open`), checks each at the 11th move (`moveWords`) and
- *  checks that the table's columns stand where they stand without the notice. */
-async function checkBothSides(page: Page, site: string, width: number, moveWords: string,
+/** Opens a site's review at komi 5,000 and then at 3,000 (`open`), checks each at the 11th move (`moveWords`), the
+ *  first with the notice `text`, and checks that the table's columns stand where they stand without the notice. */
+async function checkBothSides(page: Page, site: string, width: number, text: string, moveWords: string,
                               open: (komi: number) => Promise<void>) {
   await open(5000);
-  const withNotice = await checkReview(page, true, moveWords);
+  const withNotice = await checkReview(page, text, moveWords);
   await open(3000);
-  const without = await checkReview(page, false, moveWords);
+  const without = await checkReview(page, null, moveWords);
   console.log(`${site}, ${width} px, the table's column edges: with the notice ${JSON.stringify(withNotice)}, ` +
               `without ${JSON.stringify(without)}`);
   expect(withNotice).toEqual(without);
 }
 
-/** Opens the Analysis board of `link` at komi 5,000, with the notice, then at 3,000, with none: the board of the link
+/** Opens the Analysis board of `link` at komi 5,000, with the notice `text`, then at 3,000, with none: the board of the link
  *  takes the place of the board that the browser keeps (the 5,000 one). */
-async function checkBoard(page: Page, width: number, link: (komi: number) => string) {
+async function checkBoard(page: Page, width: number, text: string, link: (komi: number) => string) {
   await page.setViewportSize({ width, height: width > 600 ? 952 : 844 });
   await page.goto(link(5000));
-  await expect(notice(page)).toHaveText(PAST, { timeout: 60_000 });
+  await expect(notice(page)).toHaveText(text, { timeout: 60_000 });
   await expect(notice(page)).toBeVisible();
   expect(await fits(notice(page))).toBe(true);
   expect(await noticeCut(page)).toBe(false);
@@ -102,7 +103,7 @@ for (const width of [1280, 390]) {
   test(`at ${width} px, an Enclosure record at komi 5,000 opens its review with the notice, one at 3,000 with none, ` +
        "and the table's columns stand where they stand", async ({ page }) => {
     test.setTimeout(5 * 60_000);
-    await checkBothSides(page, "Hedge School", width, "Edge 11 of ",
+    await checkBothSides(page, "Hedge School", width, past(""), "Edge 11 of ",
                          komi => openReview(page, atKomi(FIXTURE, komi), width));
   });
 
@@ -113,14 +114,15 @@ for (const width of [1280, 390]) {
     test.skip(!!skipped, skipped);
     await declineGames(context);
     await page.setViewportSize({ width, height: width > 600 ? 952 : 844 });
-    await checkBothSides(page, "Cyanotype", width, "Move 11 of ", komi => reviewStoredFile(page, atKomi(STORED, komi)));
+    await checkBothSides(page, "Cyanotype", width, past(" points"), "Move 11 of ",
+                         komi => reviewStoredFile(page, atKomi(STORED, komi)));
   });
 
   test(`at ${width} px, Hedge School's Analysis board at komi 5,000 shows the notice, and at 3,000 none`,
        async ({ page }) => {
     await keepBefore(page, CONSENT_KEY, { games: "denied" });
     await keepBefore(page, ENGINE_KEY, { on: false });
-    await checkBoard(page, width, komi => boardLink("", boardOfLine(["D10-G10"], undefined, komi), 0));
+    await checkBoard(page, width, past(""), komi => boardLink("", boardOfLine(["D10-G10"], undefined, komi), 0));
   });
 
   test(`at ${width} px, Cyanotype's Analysis board at komi 5,000 shows the notice, and at 3,000 none`,
@@ -128,7 +130,7 @@ for (const width of [1280, 390]) {
     test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
     await declineGames(context);
     const record = (komi: number) => `[Komi "${komi}"]\n\n1. 1:-1,1>2:0,-1 *`;
-    await checkBoard(page, width,
+    await checkBoard(page, width, past(" points"),
                      komi => new URL(`/analysis#${new URLSearchParams({ record: record(komi) })}`, CYANOTYPE).href);
   });
 }

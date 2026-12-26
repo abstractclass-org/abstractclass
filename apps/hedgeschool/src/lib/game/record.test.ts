@@ -56,12 +56,15 @@ test("the cut mark: read with or without it, and written after the move", () => 
   assert.equal(markCuts(marked, parseRecord(marked), [false, true, true]), marked);
 });
 
-test("the Komi tag: up to the engine's limit, 5,052 points either way, and beyond it an error that names it", () => {
+test("the Komi tag: up to the engine's limit, 5,052 either way, and beyond it an error that names it", () => {
   // The frame's check and its message: packages/record's record.test.ts. Here, Enclosure's limit.
   assert.equal(parseRecord('[Komi "5052"]\n\n1. D10-G10 *').komi, 5052);
   assert.equal(parseRecord('[Komi "-5052"]\n\n1. D10-G10 *').komi, -5052);
   assert.throws(() => parseRecord('[Komi "-5052.5"]\n\n1. D10-G10 *'),
-                /: the Komi tag must be from -5,052 to 5,052 points: -5052\.5$/);
+                /: the Komi tag must be from -5,052 to 5,052: -5052\.5$/);
+  // With no unit after a komi: the rules say "points" for the board's points
+  assert.throws(() => parseRecord('[Komi "300 points"]\n\n1. D10-G10 *'),
+                /: the Komi tag must be a whole or half number, such as "300" or "-300": 300 points$/);
 });
 
 test("a bare list of edges", () => {

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  gamePage, isKomi, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, readRecord, RecordError, setUpRefusal, startTags, withStartTag, withTags,
+  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, readRecord, RecordError, setUpRefusal, startTags, withStartTag, withTags,
   readEnding, readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
 
@@ -137,6 +137,16 @@ test("a komi's limit in the site's numbers, and why a komi passes it", () => {
   assert.equal(komiLimitProblem(5052.5, 5052, "+5052.5"), "the Komi tag must be from -5,052 to 5,052 points: +5052.5");
   assert.equal(komiLimitProblem(-6000, 5052, -6000, "the file's komi"),
     "the file's komi must be from -5,052 to 5,052 points: -6000");
+});
+
+test("a game that names no unit for its komi (null): each message has the number alone", () => {
+  assert.equal(komiRange(5052, null), "from -5,052 to 5,052");
+  assert.equal(komiLimitProblem(6000, 5052, 6000, undefined, null), "the Komi tag must be from -5,052 to 5,052: 6000");
+  assert.deepEqual([komiKind(null), komiKind("points")], ["a whole or half number", "a number of points, whole or half"]);
+  const plain = { ...words, maxKomi: 5052, komiWords: { unit: null, example: "300" } };
+  assert.throws(() => readRecord('[Komi "6000"]\n\n1. apple *', plain), /: the Komi tag must be from -5,052 to 5,052: 6000$/);
+  assert.throws(() => readRecord('[Komi "x"]\n\n1. apple *', plain),
+                /: the Komi tag must be a whole or half number, such as "300" or "-300": x$/);
 });
 
 test("a game's limit on the komi: a Komi tag beyond it is an error that names the limit, thousands separated", () => {

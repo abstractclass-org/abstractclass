@@ -58,13 +58,15 @@ How strong each setting plays against people is not measured yet.
      | High | 1.0 | 0.6 |
 
      Low is KataGo's own default. Medium and High are the site's, to check against games once levels are measured.
-   - **The komi,** a starting score: points that one side has before the first move. The engine counts it so (the
+   - **The komi,** a starting score: the score that one side has before the first move. The engine counts it so (the
      engine repository's `games/enclosure/docs/design/09-komi-and-lead.md`): Red receiving a komi K starts K points
      ahead, and a negative K favours Blue. The default is 0, the game played online. One setting, with no handicap
      presets and no levels (below, "Why").
      - **From the player's side:** the card sets the points that the player starts ahead, and a number below 0 gives
-       them to the bot, whatever colour each side plays. The help line under the setting says it so: "You start 300
-       points ahead", "HedgeFund starts 300 points ahead", and at 0 "Neither side starts ahead, as in a game online".
+       them to the bot, whatever colour each side plays. The help line under the setting says it so: "You start with a
+       score of 300", "HedgeFund starts with a score of 300", and at 0 "Neither side starts ahead, as in a game
+       online". The texts name no points, as the rules use the word for places on the board (design 06, "The win chance
+       is a display setting").
        The side can be Random, so the card cannot name Blue or Red. When the game starts, its side turns the choice
        into the engine's komi: K = N when the player is Red, and K = −N when the player is Blue. The game, its record
        and the stored game keep K, with its sign.
@@ -78,7 +80,7 @@ How strong each setting plays against people is not measured yet.
        game from ending level here, as it does in Go, where every score is whole. A game with a komi can end level, as
        a game at 0 can: its result is `0`.
      - **During the game,** each player's points include their starting points, from the first position: the cards,
-       the points bar, the result and the player's outcome count the komi. The side column's first line, with the
+       the score bar, the result and the player's outcome count the komi. The side column's first line, with the
        bot's settings, says who started ahead and by how much.
      - **The bot** gets GTP's `komi K` before its first move, after its other settings. It keeps the komi through
        `clear_board` and a set-up start (`enclosure-set-position`): KataGo keeps its rules, the komi in them, across
@@ -142,7 +144,7 @@ How strong each setting plays against people is not measured yet.
    cannot know whether the card or a game comes. The game's own state only: no evaluation, no engine lines and no
    labels, as on Lichess. The display settings are the review's where they apply: the regions, the invincible edges and
    the move sounds. The cards are the review's, two lines each. The bot's settings are in the side column's first line,
-   and after them a komi from the player's side ("You start 300 points ahead.").
+   and after them a komi from the player's side ("You start with a score of 300.").
    The row above the board gets its room as the review's does (design 06, item 5): from the window's size alone, two
    lines or three, and more only where its text needs it (`fitStrip`). So one window size has one layout, whether the
    game loads at that size or the window comes to it. A score that changes only its digits does not measure the row
@@ -273,10 +275,10 @@ How strong each setting plays against people is not measured yet.
     engine's K: `[Komi "300"]` when Red started 300 points ahead, `[Komi "-300"]` when Blue did. Its result counts
     the komi (`r+120` when Red won by 120 points with them). Every reader of records reads the tag (item 15, and the
     notation page, design 11).
-12. **The points bar,** in Practice's display settings, as switches. The scores and the areas show as numbers in any
+12. **The score bar,** in Practice's display settings, as switches. The scores and the areas show as numbers in any
     case, as in the review. No chart: the bar is enough, and a chart under the board would change the board's size,
     and with it the side column's, each time it is turned on or off.
-    - **The points bar** (on by default): each player's share of the points so far, drawn as the review's win chance.
+    - **The score bar** (on by default): each player's share of the two scores so far, drawn as the review's win chance.
       While it is on, two more settings: its direction, horizontal above the board (the default) or vertical beside
       it, and the area.
     - **The area** (off by default): a second, thinner lane, each player's area against their own score, under their
@@ -379,20 +381,20 @@ How strong each setting plays against people is not measured yet.
       the link's check) does not open. A new board opens in its place, with the record's message as a notice. Cyanotype
       does the same for a kept board that it cannot open (design 33). A board brought (a link, an analysis file, New or
       the Import) takes the kept board's place at once. The notice then does not say that a new board is here: "The
-      Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052 points: 6000." Each Notation
+      Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052: 6000." Each Notation
       page's Komi row states the limit.
     - **Past the network's trained range,** a notice: each game's network learns komi only out to ±3,000 points ("The
       komi's range, ±3,000 points"), and the limit is past that range. A record's komi between the range and the limit
       opens as before, because the komi is a fact of the game. The review and the Analysis board then show a notice at
       the top of the side panel (in the review's three columns, the summary column, design 6): "This game has a komi of
-      5,000 points. The engine learned komi only from -3,000 to 3,000 points. At this komi, the engine's numbers can be
-      very incorrect." A komi at the range's end (3,000 either way) has no notice. The card's range is the same, so no
-      practice game has a notice. The notice's text and each game's range are in `packages/analysis/src/trainedKomi.ts`
-      (design 29, item 11). Each site's view gives its game's range to the shared review (`trainedKomi`). Past the
-      range, Blueprints' lead still follows the komi out to 10,000 points, but its search spreads its visits over many
-      moves. At 30,000 the lead is 2.8 times the komi (`docs/decisions/product.md`, "A komi past the network's trained
-      range"). No measurement says where the numbers start to mislead a player, so the notice uses the range that the
-      networks learned.
+      5,000. The engine learned komi only from -3,000 to 3,000. At this komi, the engine's numbers can be very
+      incorrect." Cyanotype's text has "points" after its numbers, and so has its text of the limit above. A komi at the
+      range's end (3,000 either way) has no notice. The card's range is the same, so no practice game has a notice. The
+      notice's text and each game's range are in `packages/analysis/src/trainedKomi.ts` (design 29, item 11). Each
+      site's view gives its game's range to the shared review (`trainedKomi`). Past the range, Blueprints' lead still
+      follows the komi out to 10,000 points, but its search spreads its visits over many moves. At 30,000 the lead is
+      2.8 times the komi (`docs/decisions/product.md`, "A komi past the network's trained range"). No measurement says
+      where the numbers start to mislead a player, so the notice uses the range that the networks learned.
     - **The limit is a copy:** each site's record copies its engine's cap. A release that moves the cap would make
       the site refuse a komi that the engine takes, or pass one that it refuses. So each engine update checks it.
       `npm run engine` sends each practice module GTP's `komi` at the site's limit either way, and at half a point
@@ -609,8 +611,9 @@ How strong each setting plays against people is not measured yet.
   decides the player's outcome (`practiceOutcome`). The card takes the size's setting as a snippet, the komi's rule and
   the sides' names. When the size changes, the card drops the text typed in the komi's box, so that the box shows the
   komi that the game gets. The points bar takes its names, its unit and its numbers' form (`ScoreWords`). The events
-  take the board's size (`board_size`). Hedge School and Cyanotype give none of these. Mistak gives them all
-  (design 34, "Practice against Takumi").
+  take the board's size (`board_size`). Cyanotype gives none of these. Hedge School gives words alone, which name no
+  points: its komi's rule (`PRACTICE_RULES` in `src/lib/practice/hedgefund.ts`) and the bar's words. Mistak gives them
+  all (design 34, "Practice against Takumi").
 - **The files:** the release's practice files in `engine.lock.json`, which `npm run engine` (`scripts/engine.mjs`)
   puts in `static/engine/`: the libraries in the folder that the lock gives them (`dir`), and the bot's two modules
   and its evaluator each in a folder of its own.

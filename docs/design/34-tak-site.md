@@ -1239,8 +1239,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     Hedge School.
   - The shared parts that Mistak needed: the players' names are optional (Blue and Red by default), a card's score
     is in the game's unit, the refusals of the shared board link, kept board and analysis file name the komi in the
-    site's unit (flats on Mistak, points by default), and the move input replaces only the move that the player has
-    just entered, when its piece changes just after its placement (`ownMoves.ts`).
+    site's unit (flats on Mistak, points by default, none on Hedge School), and the move input replaces only the move
+    that the player has just entered, when its piece changes just after its placement (`ownMoves.ts`).
   - **A long game:** the review takes any legal game. The rule of 50 plies allows about 6,100 plies on 6x6. This is
     an estimate: on 6x6 each player has 30 stones and a capstone, so a game has at most 62 placements and 60
     flattenings, and each one allows at most 50 plies after it (4,300 on 5x5 in the same way). The result cache

@@ -590,10 +590,10 @@ engine takes it, and no tag at komi 0.
    lock keeps its earlier networks (abscls-8tl1.54), so it does not use this check of the shared page (`offers` in
    `packages/practice/src/page.svelte.ts`).
 3. **No area in the display settings:** they hold the points bar's settings as Hedge School's (design 24, item 12),
-   with the same words: the switch "Points bar" and, while it is on, "Direction" (Horizontal above the board, or
-   Vertical beside it). Blueprints has no area, so they have no "Area", and the bar has no second lane. They have no
-   board layers either ("The gaps from Hedge School", "By setting"). Then the move sounds ("The move sounds"). The
-   player's notes are on the board ("The player's notes").
+   with its own word for the score: the switch "Points bar" (Hedge School's is "Score bar") and, while it is on,
+   "Direction" (Horizontal above the board, or Vertical beside it). Blueprints has no area, so they have no "Area", and
+   the bar has no second lane. They have no board layers either ("The gaps from Hedge School", "By setting"). Then the
+   move sounds ("The move sounds"). The player's notes are on the board ("The player's notes").
 4. **The move list has one move a line,** each turn's number at its first move: Blueprints' moves are up to about 19
    characters long, and two in a row do not fit the side column.
 5. **The stored games have their own switch:** the deploy gives Cyanotype's build the repository variable

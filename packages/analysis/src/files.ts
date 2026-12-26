@@ -11,7 +11,7 @@ import { atShape, cachePutFile, isAnalysisKey, ofModels, parentKeyMoves, readAna
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
 import { heldThen, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
-import { isKomi, komiLimitProblem, limitAt, type KomiLimit } from "@abstractclass/record/record.ts";
+import { isKomi, komiLimitProblem, limitAt, type KomiLimit, type KomiUnit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
@@ -199,10 +199,10 @@ export function analysisFileName(format: string, now = new Date()): string {
  *  `Komi` tag is (Hedge School's design 24). It is within the game's limit `maxKomi`, either way (its record's
  *  `MAX_RECORD_KOMI`, its engine's cap), at the board's start (KomiLimit): beyond it, the analysis module searches
  *  with no error, but its numbers mean nothing. A site reads the file before it keeps its results (keepAnalyses), so
- *  a file that the board cannot open puts none in the store. `unit` names the komi's unit in a refusal (Mistak's komi
- *  is in flats). */
+ *  a file that the board cannot open puts none in the store. `unit` names the komi's unit in a refusal (KomiUnit:
+ *  Mistak's flats, Hedge School's none). */
 export function readAnalysisFile(text: string, site: string, format: string, maxKomi: KomiLimit,
-                                 unit = "points"): AnalysisFile {
+                                 unit: KomiUnit = "points"): AnalysisFile {
   const f = readSiteFile(text, site, format, ANALYSIS_FILE_VERSION, "analysis file") as Partial<AnalysisFile> & { analyses: [string, unknown][] };
   const b = f.board;
   const boardOk = !!b && b.version === 2 && Array.isArray(b.main) && b.main.every(m => typeof m === "string") && Array.isArray(b.nodes) &&

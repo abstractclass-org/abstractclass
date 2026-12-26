@@ -1,5 +1,5 @@
 // Practice's komi (design 24). The card's setting gives a head start to the player or to the bot. A game at a komi
-// counts it in the points from the first position, and its kept game and its record keep it. Its review reads the
+// counts it in the scores from the first position, and its kept game and its record keep it. Its review reads the
 // record's Komi tag and takes nothing from the opening book but the Book tab, whose "Study in Openings" carries the
 // komi to Openings' note. The Analysis board's record and analysis file at a komi go out and come back in. The bot
 // runs on the CPU (the engine settings' GPU off, and playwright.config's switches), at 1 visit a move. The review's
@@ -48,16 +48,16 @@ test("the card's komi: a head start for the player or the bot, and a number that
   // A head start for the player, then for the bot
   await box.fill("300");
   await box.press("Enter");
-  await expect(help).toContainText("You start 300 points ahead.");
+  await expect(help).toContainText("You start with a score of 300.");
   await expect(slider).toHaveValue("300");
   await box.fill("-250");
   await box.press("Enter");
-  await expect(help).toContainText("HedgeFund starts 250 points ahead.");
+  await expect(help).toContainText("HedgeFund starts with a score of 250.");
   await expect(slider).toHaveValue("-250");
   // A number between two stops: the slider shows the stop nearest to it, and the komi is the number
   await box.fill("130");
   await box.press("Enter");
-  await expect(help).toContainText("You start 130 points ahead.");
+  await expect(help).toContainText("You start with a score of 130.");
   await expect(slider).toHaveValue("150");
   // The slider by its stops of 50
   await slider.focus();
@@ -69,26 +69,28 @@ test("the card's komi: a head start for the player or the bot, and a number that
     await box.press("Enter");
     await expect(page.getByRole("alert")).toHaveText("Type a whole number from -3,000 to 3,000.");
     await expect(blue).toBeDisabled();
-    await expect(help).toContainText("You start 100 points ahead."); // the komi stays as it was
+    await expect(help).toContainText("You start with a score of 100."); // the komi stays as it was
   }
   await box.fill("-3000");
   await box.press("Enter");
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(help).toContainText("HedgeFund starts 3,000 points ahead.");
+  await expect(help).toContainText("HedgeFund starts with a score of 3,000.");
   await expect(blue).toBeEnabled();
 });
 
-test("a game at a komi: the points count it from the start, the kept game and the record keep it, and its review reads it", async ({ page }) => {
-  // A game kept from an earlier visit, the player Blue with a head start of 300 points: Red's komi is -300. Its 20
+test("a game at a komi: the scores count it from the start, the kept game and the record keep it, and its review reads it", async ({ page }) => {
+  // A game kept from an earlier visit, the player Blue with a head start of 300: Red's komi is -300. Its 20
   // edges end at Blue's turn, so the page waits for the player.
   await page.goto("/practice");
   await keepGame(page, -300, fixtureMoves(20));
   await expect(page.getByRole("status").filter({ hasText: /^Your turn/ })).toBeVisible({ timeout: 120_000 });
-  // The bot's line says who started ahead, and the start shows Blue's 300 points
-  await expect(page.getByText(/HedgeFund 0\.2 Lite, 1 visit, Low variety, on .*\. You start 300 points ahead\./)).toBeVisible();
+  // The bot's line says who started ahead, and the start shows Blue's score of 300
+  await expect(page.getByText(/HedgeFund 0\.2 Lite, 1 visit, Low variety, on .*\. You start with a score of 300\./)).toBeVisible();
   await page.keyboard.press("Home");
-  await expect(row(page)).toContainText(/You\s*300\s*points/);
-  await expect(row(page)).toContainText(/HedgeFund 0\.2 Lite\s*0\s*points/);
+  await expect(row(page)).toContainText(/You\s*Score 300\b/);
+  await expect(row(page)).toContainText(/HedgeFund 0\.2 Lite\s*Score 0\b/);
+  // The whole card: each number's name before it, and no unit after it
+  await expect(row(page).locator("[data-player-card]").first()).toHaveText(/^\s*You\s*Score 300\s*·\s*Area 0\s*$/);
   await page.keyboard.press("End");
   // The kept game keeps its komi; Resign ends the game, which goes into Your games with its Komi tag
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).komi, GAME)).toBe(-300);
@@ -113,21 +115,21 @@ test("a game at a komi: the points count it from the start, the kept game and th
   }, id);
   expect(record).toContain('[Komi "-300"]');
   expect(record).toMatch(/\[Result "r\+R"\]/);
-  // The review: the record's komi gives Blue its 300 points at the start, as in the game
+  // The review: the record's komi gives Blue its score of 300 at the start, as in the game
   await review.click();
   await expect(row(page)).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press("Home");
-  await expect(row(page)).toContainText(/You\s*Blue\s*300\s*points/);
+  await expect(row(page)).toContainText(/You\s*Blue\s*Score 300\b/);
 });
 
 test("the Analysis board at a komi: its annotated record and its analysis file keep the komi, and each opens at it", async ({ page, browser }) => {
-  // A record with Red's komi -300 opens on the board: Blue starts 300 points ahead
+  // A record with Red's komi -300 opens on the board: Blue starts with a score of 300
   const atKomi = '[Komi "-300"]\n\n1. D10-G10 2. N11-Q10 L10-N11 *';
-  /** Waits for the board, and checks that its start gives Blue the komi's 300 points. */
+  /** Waits for the board, and checks that its start gives Blue the komi's 300. */
   const atStart = async (p: Page) => {
     await expect(row(p)).toBeVisible({ timeout: 60_000 });
     await p.keyboard.press("Home");
-    await expect(row(p)).toContainText(/Blue\s*300\s*points/, { timeout: 60_000 });
+    await expect(row(p)).toContainText(/Blue\s*Score 300\b/, { timeout: 60_000 });
   };
   await page.goto(`/analysis#${new URLSearchParams({ record: atKomi })}`);
   await atStart(page);
@@ -234,7 +236,7 @@ test.describe("the opening book at a komi", () => {
   test("at komi -400: no Opening section and no book mark, and the Book tab says its values are at komi 0", async ({ page }) => {
     const idle = await reviewKept(page, -400);
     const table = await bookAtStart(page);
-    await expect(row(page)).toContainText(/You\s*Blue\s*400\s*points/); // the review is at the komi
+    await expect(row(page)).toContainText(/You\s*Blue\s*Score 400\b/); // the review is at the komi
     await expect(table.getByText(KOMI_LINE)).toBeVisible();
     await expect(table.locator("tbody tr").first()).toBeVisible(); // the book's rows: the book has loaded
     // Each load of the book has ended: a row or a mark from it would show by now
@@ -276,7 +278,7 @@ test.describe("the opening book at a komi", () => {
     await loadReviewFile(page, { name: "komi-review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
     await page.getByText("Accuracy").first().waitFor({ timeout: 60_000 });
     await page.keyboard.press("Home");
-    await expect(row(page)).toContainText(/Blue\s*400\s*points/); // the review is at the komi
+    await expect(row(page)).toContainText(/Blue\s*Score 400\b/); // the review is at the komi
     // The moves are judged: the badges show (G9-G10's Inaccuracy, for one), and the first edge, A10-D9, a book move at
     // komi 0, has its loss, where a judged book move has its book mark at komi 0. None has a mark once each load of the
     // book has ended.

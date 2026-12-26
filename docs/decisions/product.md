@@ -16396,3 +16396,31 @@ follows pushes the room down.
   its moves as text, and 122 on Mistak, as before. In glyphs there was no pass, and there is none.
 - **Not taken:** both weights in one probe with two columns. It makes one pass of two, over the same number of elements
   in all. A probe outside the table's box gains nothing: the elements of a pass are the probe's own.
+
+### Hedge School's texts say "score", not "points" (2026-12-26)
+
+- **The fault:** the players' cards said "133 points · 8 area". Enclosure's rules use "point" for a place on the board,
+  so the word had two meanings on one page. "8 area" is not English either.
+- **The choice:** "Score 133 · Area 8", on the cards of the review, the Analysis board and Practice. Each name stands
+  before its number, so it needs no singular, and both numbers have one form. A screen reader says "Score 133, Area 8".
+- **The five options,** each drawn on the site at 1,280 and 390 pixels:
+
+  | Text | For and against |
+  |---|---|
+  | "133 points · 8 area" | As it was: the board's word for the score. |
+  | "133 · 8 area" | Nearest to the game's own site, but "0 · 0 area" does not say what the first 0 is. |
+  | "Score 133 · 8 area" | Two forms in one line. |
+  | "Score 133 · Area 8" | Chosen. |
+  | "133 score · 8 area" | "133 score" is hard to read as English. |
+
+- **The room:** the widest text, "Score 6,026 · Area 157", is 147.56 pixels in Segoe UI and 173.68 in DejaVu Sans. The
+  text before was 149.8 and 176.45, so the row keeps its widths. Over the 123 positions of the layout test's game, no
+  option moves a number while the count of digits stays the same.
+- **The other texts:** the bar in Practice ("Score bar", "Score: Blue 27, Red 20"), the komi's help ("You start with a
+  score of 300."), the notice of a komi past the trained range, the messages of the komi's limit, and the Notation
+  page's Komi row. Where a komi had "points" after it, the number now stands alone ("from -5,052 to 5,052").
+- **What stays:** "point" for a place on the board, the names in the code, and each stored or sent form (a kept board,
+  a board's link, an analysis file, a review file, a kept practice game, Practice's choices). Unit tests hold one stored
+  example of each to the byte, on each site (`src/lib/game/storedForms.test.ts`).
+- **Cyanotype and Mistak** keep their texts: Blueprints' rules count points, and Tak's count flats. A game gives the two
+  names in one setting of its view (`cardNames`), and only Hedge School gives it.

@@ -1,12 +1,13 @@
 // Practice's points bar and its display settings (design 24, item 12), on each site: Hedge School's, Cyanotype's (its
 // design 33) when CYANOTYPE_BASE_URL gives its preview, and Mistak's (its design 34) when MISTAK_BASE_URL does. Mistak's
-// bar counts the flats, and its switch says so. The display settings hold the switch "Points bar" and,
-// while it is on, the choice "Direction" (Horizontal or Vertical). Hedge School has "Area" too, and the two others do not:
-// Blueprints and Tak have no area. The choices stay after a reload, kept under each site's key with the same values. Horizontal
-// puts the bar in the players' row. Vertical puts it left of the board, as high as the board's box, and the row then
-// starts at the box's left edge, with no bar in it, at a computer's width and in one column. Off takes the bar away.
-// A kept area (Hedge School's value) shows the area's lane beside the upright bar on Hedge School. The two others keep
-// the area off, and their bar's room has no lane.
+// bar counts the flats, and its switch says so. Hedge School's says "Score bar", as the rules say "points" for the
+// board's points. The display settings hold the switch "Points bar" and, while it is on, the choice "Direction"
+// (Horizontal or Vertical). Hedge School has "Area" too, and the two others do not: Blueprints and Tak have no area.
+// The choices stay after a reload, kept under each site's key with the same values. Horizontal puts the bar in the
+// players' row. Vertical puts it left of the board, as high as the board's box, and the row then starts at the box's
+// left edge, with no bar in it, at a computer's width and in one column. Off takes the bar away. A kept area (Hedge
+// School's value) shows the area's lane beside the upright bar on Hedge School. The two others keep the area off, and
+// their bar's room has no lane.
 // Each case opens a game in progress, the player to move, so that the bot does not search. Run:
 // npm run test:layout -- tests/practice-points-bar.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
 // MISTAK_BASE_URL for Mistak's.
@@ -30,6 +31,7 @@ interface Site {
   area: boolean; // the site offers the area's lane
   bar: string; // the name of the bar's switch
   unit: string; // what the bar counts, at the start of its text
+  help: string[]; // what the settings say of the bar, and of the area's lane
   players: [string, string];
   open: (page: Page) => Promise<void>; // Practice, in a game in progress, the player to move
   ready: (page: Page) => Promise<void>; // waits for the game's position, after a load
@@ -37,7 +39,9 @@ interface Site {
 
 const SITES: Site[] = [
   {
-    name: "Hedge School", key: PRACTICE_DISPLAY_KEY, area: true, bar: "Points bar", unit: "Points", players: ["Blue", "Red"],
+    name: "Hedge School", key: PRACTICE_DISPLAY_KEY, area: true, bar: "Score bar", unit: "Score", players: ["Blue", "Red"],
+    help: ["Each player's share of the two scores so far.",
+           "A second lane: each player's area against their own score, under their part of the bar."],
     // The review's test game's first 20 edges (tests/fixtures/hedgefund-review.json), as the layout test's
     open: async page => {
       const record = JSON.parse(readFileSync("tests/fixtures/hedgefund-review.json", "utf8")).record as string;
@@ -53,7 +57,7 @@ const SITES: Site[] = [
   },
   {
     name: "Cyanotype", key: CYANOTYPE_DISPLAY_KEY, area: false, bar: "Points bar", unit: "Points",
-    players: ["Blue", "Red"],
+    players: ["Blue", "Red"], help: ["Each player's share of the points so far."],
     // The board's test position "A middle game" (apps/cyanotype/src/lib/board/fixtures.json), Red to move
     open: async page => {
       test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
@@ -75,7 +79,7 @@ const SITES: Site[] = [
   },
   {
     name: "Mistak", key: MISTAK_DISPLAY_KEY, area: false, bar: "Flat count bar", unit: "Flat counts with the komi",
-    players: ["White", "Black"],
+    players: ["White", "Black"], help: ["Each player's share of the flat counts, with the komi."],
     // A 5x5 position made by hand, after four plies, White to move
     open: async page => {
       await declineMistakGames(page.context()); // the consent banner would cover the page (mistak-consent.ts)
@@ -125,6 +129,7 @@ for (const site of SITES) {
       await expect(settings.getByRole("heading", { name: "Score" })).toBeVisible();
       await expect(settings.getByRole("switch", { name: site.bar })).toBeChecked();
       await expect(settings.getByRole("switch", { name: "Area" })).toHaveCount(site.area ? 1 : 0);
+      for (const help of site.help) await expect(settings.getByText(help, { exact: true })).toBeVisible();
       const direction = settings.getByRole("radiogroup", { name: "Direction" });
       await expect(direction.getByRole("radio")).toHaveText(["Horizontal", "Vertical"]);
       await expect(direction.getByRole("radio", { name: "Horizontal" })).toBeChecked();

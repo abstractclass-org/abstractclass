@@ -16,7 +16,7 @@ import type { BookPlace } from "#lib/book/place.svelte.ts";
 import type { WeakWalls } from "@abstractclass/engine/protocol.ts";
 import type { Display } from "./display.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
-import { endingWords, smallMargin, type LayerSetting,
+import { endingWords, smallMargin, type CardNames, type LayerSetting,
          type ViewTypes } from "@abstractclass/review/game.ts";
 export * from "@abstractclass/analysis/model.ts";
 export { fmtScore, PLAYER_NAME } from "@abstractclass/review/game.ts";
@@ -43,8 +43,11 @@ export { turnFromCount }; // the notation's turns (the /notation page), which Bl
 export interface Move { player: Player; edge: Edge | null; cut: Edge | null }
 
 export const otherPlayer = (p: Player): Player => (1 - p) as Player;
-/** The area beside the scores in the players' cards (the review's, Practice's): its word, and the number's title. */
-export const AREA = { word: "area", title: "The area enclosed now, added at the turn's end" } as const;
+/** The names of the two numbers in the players' cards (the review's, Practice's), before them: "Score 133 · Area 8". The
+ *  rules say "points" for the board's points, so a score has no such word after it. */
+export const CARD_NAMES: CardNames = { score: "Score", second: "Area" };
+/** The area's title in the cards. */
+export const AREA_TITLE = "The area enclosed now, added at the turn's end";
 /** A move's text in the move lists (the review's, Practice's): as wide as the widest edge in the notation, 8
  *  characters (D10-G10x), in a monospaced font. */
 export const MOVE_TEXT = "w-[8ch]";

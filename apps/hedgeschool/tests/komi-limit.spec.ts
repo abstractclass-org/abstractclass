@@ -23,7 +23,7 @@ const kept = (komi: number) => boardOfLine(["D10-G10"], undefined, komi);
 /** The board's notice. */
 const notice = (page: Page) => page.getByRole("alert");
 /** The limit, in the record's words, with the komi beyond it. */
-const LIMIT = "must be from -5,052 to 5,052 points: 6000.";
+const LIMIT = "must be from -5,052 to 5,052: 6000.";
 /** The kept board's notice under a board brought in its place: no new board is on screen. */
 const KEPT_GONE = `The Analysis board cannot open your own analysis: its komi ${LIMIT}`;
 const KEPT_REFUSED = `${KEPT_GONE} A new board is here instead.`;
@@ -93,11 +93,11 @@ test("an analysis file at komi 6,000 does not open on the Analysis board, and th
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible({ timeout: 60_000 });
   await loadAnalysisFile(page, board(6000));
   await expect(notice(page)).toHaveText("The Analysis board cannot load this file: the analysis file's komi must be " +
-    "from -5,052 to 5,052 points: 6000.");
+    "from -5,052 to 5,052: 6000.");
 });
 
 for (const [site, url, range] of [
-  ["Hedge School", "/notation", "from -5,052 to 5,052 points"],
+  ["Hedge School", "/notation", "from -5,052 to 5,052"],
   ["Cyanotype", CYANOTYPE ? new URL("/notation", CYANOTYPE).href : "", "from -90,980 to 90,980 points"],
 ]) {
   test(`${site}'s Notation page states the komi's limit in its Komi row`, async ({ page }) => {

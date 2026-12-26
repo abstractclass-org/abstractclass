@@ -8,9 +8,9 @@
 
   interface Props {
     score: ScoreDisplay;
-    area: boolean; // the game offers the area's lane
+    area: string | false; // what the area's lane shows, in a game that offers it
     set: (change: Partial<ScoreDisplay>) => void;
-    label?: string; // the bar's name, in a game that counts no points
+    label?: string; // the bar's name, in a game that does not say points for a score
     help?: string; // what the bar shows
   }
   let { score, area, set, label = "Points bar", help = "Each player's share of the points so far." }: Props = $props();
@@ -21,7 +21,7 @@
                get={() => score.bar} set={v => set({ bar: v })} />
 {#if score.bar}
   {#if area}
-    <SettingToggle label="Area" help="A second lane: each player's area against their own points, under their part of the bar."
+    <SettingToggle label="Area" help={area}
                    get={() => score.area} set={v => set({ area: v })} />
   {/if}
   <SettingChoice label="Direction" help="Above the board, or beside it."

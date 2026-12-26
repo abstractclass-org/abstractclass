@@ -1,11 +1,11 @@
 // The share bar (packages/review/src/ShareBar.svelte) at a share of exactly 0 or 1 is all one color: the side with no
 // share has a part 0 px wide, not the 6 px of its padding. Between 0 and 1 the loser keeps its padding. The review's
-// win chance and Practice's points are the same component. The cases:
+// win chance and Practice's score bar are the same component. The cases:
 // - The end of the layout test's game, which Red wins by the rules: a share of 0.
 // - The same game at its 11th position, with Blue's win chance in each stored result set to `share`. The engine is off,
 //   so the page shows the stored results. No fixture has a game that Blue wins, so this case covers a share of 1.
 // - The gauge, which has no padding on its parts.
-// - Practice before the first move of a game with a komi: one player has all the points (a share of 0 or 1).
+// - Practice before the first move of a game with a komi: one player has all of the score (a share of 0 or 1).
 // A part changes width or height over 200 ms, so each check waits until the bar is at rest. The font does not matter to
 // these cases.
 // The last cases are Mistak's (MISTAK_BASE_URL), whose bar has a third part, the draw's: each text of the bar has room
@@ -25,7 +25,7 @@ import { CONSENT_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 // page that did not load, and the page log says why.
 test.describe.configure({ timeout: 240_000 });
 
-const WIN = "Win chance from the engine's search", POINTS = "Points:"; // the start of each bar's tooltip
+const WIN = "Win chance from the engine's search", SCORE = "Score:"; // the start of each bar's tooltip
 
 /** The flat bar with the tooltip that starts with `title`, and its parts: widths in px. */
 const partWidths = (page: Page, title: string) => page.locator(`[title^="${title}"] > div`).first().evaluate(bar => {
@@ -80,18 +80,18 @@ test("at a share of 0.01 and of 0.99, the loser keeps 6 px, its padding", async 
   }
 });
 
-test("Practice's points bar with all the points on one side is all one color", async ({ page }) => {
+test("Practice's score bar with the whole score on one side is all one color", async ({ page }) => {
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   for (const share of [0, 1] as const) {
-    // A kept game before its first move, the player Blue: Red's komi, or Blue's head start, is all the points
+    // A kept game before its first move, the player Blue: Red's komi, or Blue's head start, is the whole score
     await keepBefore(page, PRACTICE_GAME_KEY, {
       version: 1, bot: { network: "b10c128-s89066368-d17827487", visits: 1, variety: "low" }, human: 0, name: "",
       seed: 1, komi: share ? -300 : 300, moves: [], builds: [], started: new Date().toISOString(),
     });
     await page.goto("/practice");
-    const points = `${POINTS} Blue ${share ? 300 : 0}, Red ${share ? 0 : 300}`;
-    await expect(page.locator(`[title^="${points}"]`)).toBeVisible({ timeout: 120_000 });
-    await expectOneColor(page, POINTS, share);
+    const scores = `${SCORE} Blue ${share ? 300 : 0}, Red ${share ? 0 : 300}`;
+    await expect(page.locator(`[title^="${scores}"]`)).toBeVisible({ timeout: 120_000 });
+    await expectOneColor(page, SCORE, share);
   }
 });
 

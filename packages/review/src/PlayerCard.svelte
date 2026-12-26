@@ -1,12 +1,12 @@
 <script lang="ts" module>
   import type { Player } from "@abstractclass/analysis/game.ts";
-  import { cardWord, fmtScore, type CardKomi, type CardText } from "./game.ts";
+  import { cardWord, fmtScore, type CardKomi, type CardNames, type CardText } from "./game.ts";
 
   /** A number of the player's beside the points (the game's second number: Enclosure's area), with its word after
-   *  it (`one`: the word where the card writes 1, "star") and its title. `accent`: it is not the position's, but a
-   *  line's (the engine's line), in the accent colour. `text`: the card's text in place of the number and its word,
-   *  where they do not say it (Tak's reserve). */
-  export interface CardNumber { value: number; word: string; one?: string; title: string; accent?: boolean; text?: CardText }
+   *  it (`one`: the word where the card writes 1, "star"), or none where `cardNames` names it, and its title. `accent`:
+   *  it is not the position's, but a line's (the engine's line), in the accent colour. `text`: the card's text in place
+   *  of the number and its word, where they do not say it (Tak's reserve). */
+  export interface CardNumber { value: number; word?: string; one?: string; title: string; accent?: boolean; text?: CardText }
 
   // The row above the board (design 06), in the review, in its skeleton and in Practice: the classes that set its
   // height, the same in each, so that a skeleton's board has the page's size. Each card has two lines, its name over its
@@ -15,12 +15,13 @@
   // without. The page gives the row its room from these widths and lines (stripRoom), and not from the row's measured
   // height: change them together.
   //
-  // The narrow form's widths hold two cards with a game's widest numbers on one line: Enclosure's "6,026 points ·
-  // 157 area", 18.5ch, where 1ch is a digit's width in the row's font (149.8 pixels in Segoe UI, 176.45 in DejaVu
-  // Sans, abscls-hy5yu). Each card takes 18.8ch and its padding (0.75rem). The row adds its two gaps (0.5rem each)
-  // and, with the bar, the bar's 6rem: 8.5rem + 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the
-  // gauge (21.5rem in Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held
-  // Segoe UI's numbers, and DejaVu Sans's ran past their cards.
+  // The narrow form's widths hold two cards with a game's widest numbers on one line. The widest that a card has had
+  // is "6,026 points · 157 area", 18.5ch, where 1ch is a digit's width in the row's font (149.8 pixels in Segoe UI,
+  // 176.45 in DejaVu Sans, abscls-hy5yu). Hedge School's "Score 6,026 · Area 157" is 18.2ch (147.56 and 173.68
+  // pixels). Each card takes 18.8ch and its padding (0.75rem). The row adds its two gaps (0.5rem each) and, with the
+  // bar, the bar's 6rem: 8.5rem + 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the gauge (21.5rem in
+  // Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held Segoe UI's numbers,
+  // and DejaVu Sans's ran past their cards.
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
   /** The room of the row above the board, with its margin (0.5rem), as --strip on the page's <main>, in the review
    *  (ReviewView.svelte) and in Practice (PracticeFrame.svelte in packages/practice): two lines (--strip-2: 2.8125rem, a
@@ -71,9 +72,10 @@
     second?: CardNumber | null; // the game's second number (Enclosure's area), or none
     toMove?: boolean; // the player to move: marked as the board marks the last move
     komi?: CardKomi | null; // the game's komi, where the points leave it out (game.ts, ScoreName.komi), or none
+    cardNames?: CardNames; // the two numbers' names, before them, in place of the words after them
   }
-  let { player: p, name, tag = null, points, word, one, second = null, toMove = false, komi = null }: Props =
-    $props();
+  let { player: p, name, tag = null, points, word, one, second = null, toMove = false, komi = null,
+        cardNames }: Props = $props();
 </script>
 
 <div class={[playerBox(p), toMove && "bg-panel-2 shadow-[inset_0_-2px_0_var(--last)]"]} data-player-card>
@@ -83,7 +85,7 @@
     {#if tag}<span class="text-xs text-muted whitespace-nowrap">{tag}</span>{/if}
   </span>
   <span class={playerNumbers(p)}>
-    <span><strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong> {cardWord(points, word, one)}{#if komi}{" "}<span
+    <span>{cardNames ? `${cardNames.score} ` : ""}<strong class="text-[1.1em] text-ink">{fmtScore(points)}</strong>{cardNames ? "" : ` ${cardWord(points, word, one)}`}{#if komi}{" "}<span
       class="text-ink" title={komi.title} data-komi>{komi.text}</span>{/if}</span>
     {#if second}
       <span class={NUMBER_DOT} aria-hidden="true">·</span>
@@ -91,8 +93,8 @@
         <span class={TEXT_BREAKS} title={second.title} data-card-text>{#each second.text as part, i (i)}{#if typeof part === "number"}<strong
           class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}>{fmtScore(part)}</strong>{:else}{part}{/if}{/each}</span>
       {:else}
-        <span><strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
-                      title={second.title}>{fmtScore(second.value)}</strong> {cardWord(second.value, second.word, second.one)}</span>
+        <span>{cardNames ? `${cardNames.second} ` : ""}<strong class={["text-[1.1em]", second.accent ? "text-accent" : "text-ink"]}
+          title={second.title}>{fmtScore(second.value)}</strong>{cardNames ? "" : ` ${cardWord(second.value, second.word ?? "", second.one)}`}</span>
       {/if}
     {/if}
   </span>

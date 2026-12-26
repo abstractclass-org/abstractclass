@@ -92,14 +92,14 @@ test("Hedge School's Analysis board shows the lead of the engine's reply, with t
   await showsLead(page, false);
 });
 
-test("Hedge School's player card says \"1 point\" for a score of 0.5, which it writes as 1", async ({ page, baseURL }) => {
+test("Hedge School's player card names its two numbers before them, with no unit: \"Score 1 · Area 0\"", async ({ page, baseURL }) => {
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   await keepBefore(page, ENGINE_KEY, { ...LITE, on: false });
-  const line = ["D10-E11", "Q10-Q11", "Q11-Q12", "E11-D11", "D11-D10"]; // Blue encloses a triangle: a score of 0.5
+  const line = ["D10-E11", "Q10-Q11", "Q11-Q12", "E11-D11", "D11-D10"]; // Blue encloses a triangle: a score of 0.5, written as 1
   await page.goto(new URL(boardLink("", boardOfLine(line), line.length), baseURL).href);
   const cards = page.locator("[data-player-card]").filter({ visible: true });
-  await expect(cards.first()).toContainText(/\D1\s*point\b/, { timeout: 120_000 });
-  await expect(cards.last()).toContainText(/\D0\s*points\b/);
+  await expect(cards.first()).toHaveText(/^\s*Blue\s*Score 1\s*·\s*Area 1\s*$/, { timeout: 120_000 });
+  await expect(cards.last()).toHaveText(/^\s*Red\s*Score 0\s*·\s*Area 0\s*$/);
 });
 
 test("Cyanotype's review shows the lead with the engine off: the header, the Lead column and the Report", async ({ page }) => {

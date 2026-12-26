@@ -7,8 +7,8 @@ import { startTags, writeRecord } from "#lib/game/record.ts";
 import { PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "#lib/keys.ts";
 import { turnFromCount, type Player } from "#lib/review/enclosure.ts";
 import {
-  botLabel, choicesStore, keptStore, practiceTags, practiceTurns, settingsCommands, type BotSettings,
-  type KeptPractice as Kept,
+  botLabel, choicesStore, HEAD_START, keptStore, practiceTags, practiceTurns, settingsCommands, type BotSettings,
+  type KeptPractice as Kept, type KomiRule, type PracticeRules,
 } from "@abstractclass/practice/practice.ts";
 import type { BotMode } from "@abstractclass/practice/botMessages.ts";
 
@@ -17,16 +17,27 @@ export * from "@abstractclass/practice/practice.ts";
 /** The game in progress, with where the bot ran as Hedge School's bot names it. */
 export type KeptPractice = Kept<BotMode>;
 
+/** The komi: the player's head start, as on Cyanotype (HEAD_START), in words that say "score", as the rules say "points"
+ *  for the board's points. */
+const KOMI: KomiRule = {
+  ...HEAD_START, what: "The score that one side has before the first move.",
+  help(komi, bot) {
+    const score = `with a score of ${Math.abs(komi).toLocaleString("en")}.`;
+    return komi > 0 ? `You start ${score}` : komi < 0 ? `${bot} starts ${score}` : HEAD_START.help(0, bot);
+  },
+};
+export const PRACTICE_RULES: PracticeRules = { komi: () => KOMI };
+
 /** The player's choices on the settings card, and the game in progress, in this browser. */
-export const practiceChoices = choicesStore(PRACTICE_CHOICES_KEY, NETWORKS[0].id, offersNetwork);
-export const keptGame = keptStore<BotMode>(PRACTICE_GAME_KEY);
+export const practiceChoices = choicesStore(PRACTICE_CHOICES_KEY, NETWORKS[0].id, offersNetwork, PRACTICE_RULES);
+export const keptGame = keptStore<BotMode>(PRACTICE_GAME_KEY, PRACTICE_RULES);
 
 /** Variety's half-life: KataGo's 19 moves of Go, as Enclosure's edges (design 24). */
 const HALFLIFE = 19;
 /** The commands that give the bot a game's settings and its komi, after `enclosure-start`. */
 export const botCommands = (bot: BotSettings, komi = 0) => settingsCommands(bot, HALFLIFE, komi);
 
-/** The bot's name on the page, as the komi's words say it (komiHelp, komiLine). */
+/** The bot's name on the page, as the komi's words say it (KOMI, komiLine). */
 export const BOT_NAME = "HedgeFund";
 
 /** The bot's name in the record and on the board: "HedgeFund 0.2 Lite, 64 visits, Low variety". */

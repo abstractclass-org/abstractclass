@@ -6,7 +6,7 @@ import { edgeName, parseEdge, setUpStart } from "#lib/engine/notation.ts";
 import * as shared from "@abstractclass/analysis/boardLink.ts";
 import { boardOfLine, keptKomiProblem as sharedKeptKomiProblem } from "@abstractclass/analysis/kept.ts";
 import { ENCLOSURE_CODE } from "./share.ts";
-import { MAX_RECORD_KOMI, type GameRecord } from "./record.ts";
+import { KOMI_UNIT, MAX_RECORD_KOMI, type GameRecord } from "./record.ts";
 import type { KeptBoard } from "./store.ts";
 export { boardPositionKeys } from "@abstractclass/analysis/boardLink.ts";
 
@@ -29,8 +29,9 @@ export const boardLink = (origin: string, board: KeptBoard, at: number, via?: st
 /** A board from a link's `packed` and `at`. Throws an Error that says what is wrong with the link, also for a komi
  *  beyond the one that a record can give (MAX_RECORD_KOMI, the engine's cap, design 24). */
 export const readBoardLink = (code: string, at: string | null): { board: KeptBoard; at: number } =>
-  shared.readBoardLink(code, at, ENCLOSURE_CODE, setUpStart, MAX_RECORD_KOMI);
+  shared.readBoardLink(code, at, ENCLOSURE_CODE, setUpStart, MAX_RECORD_KOMI, KOMI_UNIT);
 
 /** Why the board kept here cannot open at its komi, or null: a komi beyond the one that a record can give
  *  (MAX_RECORD_KOMI, the engine's cap, design 24). */
-export const keptKomiProblem = (board: KeptBoard | null): string | null => sharedKeptKomiProblem(board, MAX_RECORD_KOMI);
+export const keptKomiProblem = (board: KeptBoard | null): string | null =>
+  sharedKeptKomiProblem(board, MAX_RECORD_KOMI, KOMI_UNIT);

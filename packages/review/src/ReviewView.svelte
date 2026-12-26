@@ -17,7 +17,7 @@
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
   import type { LearnEvent, Moment } from "@abstractclass/analysis/learn.ts";
   import type { BranchNode, MapState, ThreatCost, ThreatState, WallState } from "@abstractclass/analysis/analysis.svelte.ts";
-  import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardKomi, type CardText,
+  import { advantageLines, PLAYER_NAME, resultText, smallMargin, WHOLE, winParts, winPartsNote, winPartsText, type CardKomi, type CardNames, type CardText,
            type PlayerNames, type ViewTypes } from "./game.ts";
   import { resultAt, type GameResult, type ScoreResult } from "@abstractclass/analysis/result.ts";
   import { trainedKomiNotice } from "@abstractclass/analysis/trainedKomi.ts";
@@ -131,7 +131,8 @@
    *  players' second number or its widest card text, the score's word, and the players' names. */
   export interface SkeletonParts {
     EmptyBoard: Component;
-    second?: { word: string; card?: { widest: CardText } };
+    second?: { word?: string; card?: { widest: CardText } };
+    cardNames?: CardNames; // or the names of the cards' two numbers, before them
     /** What the two cards hold as the game opens, where the page knows it before the engine comes: each card's text in
      *  place of the widest, and the komi on the second player's card (Mistak's reserve.ts). */
     opens?: { cards: readonly [CardText, CardText]; komi: CardKomi | null };
@@ -2202,7 +2203,7 @@
 <!-- The top of the side panel: a komi past the range that the network learned (the view's trainedKomi, Hedge School's
      design 24, item 15), on the review and on the Analysis board, then the review's progress or an engine error. -->
 {#snippet panelHead()}
-  {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi)}
+  {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi, view.komiUnit)}
   {#if komiNotice}<p class="mb-2.5 px-3 py-2 rounded-md bg-panel-2 text-xs" role="status" data-komi-notice>{komiNotice}</p>{/if}
   {#if game?.engineError}
     <p class="mb-2.5 text-sm text-error select-text" role="alert">{engineLine("error", view.engineName, opensAgain)}</p>
@@ -2247,7 +2248,7 @@
      area). While the engine's line shows, the second number after its last drawn move, in the accent colour. -->
 {#snippet player(p: Player)}
   <PlayerCard player={p} name={p === 0 ? R.data.players.blue : R.data.players.red} tag={board ? null : sideName[p]} points={(view.score?.card?.(position) ?? position.scores)[p]}
-              word={view.score?.word} one={view.score?.one} second={view.second && seconds ? { value: seconds[p], word: view.second.word, one: view.second.one, accent: !!lineSeconds, text: cards?.[p],
+              word={view.score?.word} one={view.score?.one} cardNames={view.cardNames} second={view.second && seconds ? { value: seconds[p], word: view.second.word, one: view.second.one, accent: !!lineSeconds, text: cards?.[p],
                       title: lineSeconds ? `${view.second.after} ${threatShown ? "the threat" : "the engine's line"}` : view.second.title } : null}
               toMove={!over && mover === p} komi={p === 1 ? view.score?.komi?.(game?.komi ?? 0) : null} />
 {/snippet}
@@ -3257,8 +3258,8 @@
     <section class="board-col">
       <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} data-strip {@attach fitStrip}>
         <PlayerRow {gauge} label="Players and scores">
-          {#snippet blue()}<PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />{/snippet}
-          {#snippet red()}<PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />{/snippet}
+          {#snippet blue()}<PlayerCardSkeleton player={0} name={players.blue} tag={board ? null : (parts.players ?? PLAYER_NAME)[0]} word={parts.score?.word} cardNames={parts.cardNames} second={parts.opens?.cards[0] ?? parts.second?.card?.widest ?? parts.second?.word} />{/snippet}
+          {#snippet red()}<PlayerCardSkeleton player={1} name={players.red} tag={board ? null : (parts.players ?? PLAYER_NAME)[1]} word={parts.score?.word} cardNames={parts.cardNames} second={parts.opens?.cards[1] ?? parts.second?.card?.widest ?? parts.second?.word} komi={parts.opens?.komi} />{/snippet}
           {#snippet bar()}<div class="h-[1.15rem] {BONE}"></div>{/snippet}
         </PlayerRow>
       </div>

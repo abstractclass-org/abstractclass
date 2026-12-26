@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { NETWORKS, networkName } from "#lib/analysis/engineSettings.ts";
 import { parseRecord } from "#lib/game/record.ts";
 import { practiceEvents } from "@abstractclass/practice/practiceEvents.ts";
-import { BOT_NAME, botCommands, gtpAnswer, keptGame, komiLine, practiceChoices, practiceOutcome, practiceRecord, practiceTurn,
+import { BOT_NAME, botCommands, gtpAnswer, keptGame, komiLine, PRACTICE_RULES, practiceChoices, practiceOutcome, practiceRecord, practiceTurn,
          resignResult, scoreResult, takebackCount, VISIT_STOPS, visitsStop, type KeptPractice } from "./hedgefund.ts";
 
 // The events' parameters with Hedge School's names of its networks, as its Practice page gives them.
@@ -105,9 +105,14 @@ test("a game at a komi: the bot gets it, its record keeps it as Red's starting s
   const ahead = game({ komi: -300 });
   const r = parseRecord(practiceRecord(ahead, [0, 1, 1, 0], [false, false, true, false], "b+120.5", "normal"));
   assert.deepEqual([r.tags.Komi, r.komi, r.result], ["-300", -300, "b+120.5"]);
-  assert.equal(komiLine(ahead, BOT_NAME), "You start 300 points ahead.");
-  assert.equal(komiLine(game({ komi: -300, human: 1 }), BOT_NAME), "HedgeFund starts 300 points ahead.");
-  assert.equal(komiLine(game()), "");
+  assert.equal(komiLine(ahead, BOT_NAME, PRACTICE_RULES), "You start with a score of 300.");
+  assert.equal(komiLine(game({ komi: -300, human: 1 }), BOT_NAME, PRACTICE_RULES), "HedgeFund starts with a score of 300.");
+  assert.equal(komiLine(game(), BOT_NAME, PRACTICE_RULES), "");
+  // The card's line at each komi: thousands separated, and at 0 the words that both sites have
+  const { help, what } = PRACTICE_RULES.komi!(null);
+  assert.equal(what, "The score that one side has before the first move.");
+  assert.deepEqual([1, -3000, 0].map(n => help(n, BOT_NAME)),
+    ["You start with a score of 1.", "HedgeFund starts with a score of 3,000.", "Neither side starts ahead, as in a game online."]);
   // A game kept from an earlier visit goes on with its komi; a game at 0 has no tag, as before the komi
   keptGame.keep(ahead);
   assert.equal(keptGame.load()?.komi, -300);

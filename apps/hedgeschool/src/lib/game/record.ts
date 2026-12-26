@@ -43,6 +43,8 @@ export function moveTurn(record: Pick<GameRecord, "tags" | "moves">, index: numb
 /** The largest komi, either way, that Enclosure's engine takes: its score target cap, (361 + 60) * 12 points (the
  *  engine repository's katagame/cpp/game/rules.h, Rules::MAX_USER_KOMI). A record beyond it is an error (design 24). */
 export const MAX_RECORD_KOMI = 5052;
+/** The unit of a komi in the site's texts: none, as the rules say "points" for the board's points. */
+export const KOMI_UNIT = null;
 
 /** Enclosure's moves and its cut mark, for the shared record. */
 const edges: shared.Notation<boolean> = {
@@ -58,6 +60,7 @@ const edges: shared.Notation<boolean> = {
   none: false,
   start: tags => turnFromCount(startCount(tags.Position)),
   maxKomi: MAX_RECORD_KOMI,
+  komiWords: { unit: KOMI_UNIT, example: "300" },
 };
 
 /** A record's text with its start given apart (the Analysis board's Import, its address's `position`): the start as
