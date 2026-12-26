@@ -17075,3 +17075,13 @@ made by hand: a handler set by `addEventListener`, a start of the client's exten
 that the client sets again. Each fails the case of the home page left while its replay loads, in Chromium.
 
 **Uncaught errors** (`window.onerror`) go at once, as before: no case was found in which a leave causes one.
+
+### The release check reads the header's "Early Access" (2026-12-27)
+
+abscls-o95en. Since the label holds spans, `release-check.mjs` did not see it, and a build that lost it passed. The
+check now reads a link's whole text, without what is `aria-hidden`.
+
+**Each site's script says that the site is in the early access:** "Early Access" is in its `menu`. The home page does
+not say which edition its build is. A check that read the edition from the label itself, or from the About page, would
+pass a build that lost `VITE_EDITION`. When a site leaves the early access, its script loses the label and its
+`leadHome` pages.

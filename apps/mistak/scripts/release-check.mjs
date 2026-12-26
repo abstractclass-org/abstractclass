@@ -16,7 +16,8 @@ import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 await releaseCheck({
   lock: new URL("../engine.lock.json", import.meta.url),
   branchOf: { "mistak.pages.dev": "origin/main", "dev.mistak.pages.dev": "origin/dev" },
-  menu: ["Practice", "Review", "Analysis", "Tools", "Notation", "About"],
+  // "Early Access" goes from this list when the site leaves the early access (VITE_EDITION).
+  menu: ["Early Access", "Practice", "Review", "Analysis", "Tools", "Notation", "About"],
   // The practice games' Function (docs/hosting.md, "Mistak's practice games").
   ownChecks: async (base, check) => {
     const name = "the Function on /api/practice-games answers 400 to a request that is not JSON";

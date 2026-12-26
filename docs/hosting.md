@@ -943,7 +943,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
   - the manifest names every file of `engine.lock.json`, with its SHA-256. The module is served as `application/wasm`.
     The largest network (Hedge School's 20.6 MB, Cyanotype's 2.2 MB) and the terms download whole, as the page reads
     them (the manifest's parts, joined and decompressed), with the lock's SHA-256.
-  - the header shows Practice, Review, Analysis, Tools, Notation and About.
+  - the header shows Practice, Review, Analysis, Tools, Notation and About, and "Early Access" while the site is in
+    the early access. The check reads a link's whole text, without what is hidden from assistive technology.
   - the pages that are not in the early access lead home. Hedge School: `/puzzles`, `/learn` and `/lab/engine`.
     Cyanotype: `/lab/board`.
   - on Hedge School and Cyanotype: the Function on `/api/practice-games` answers 400 to a request that is not JSON.

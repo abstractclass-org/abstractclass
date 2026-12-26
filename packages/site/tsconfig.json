@@ -1,6 +1,7 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
+		"allowJs": true, // release-check.test.ts takes release-check.mjs's types from its code
 		"types": ["node", "svelte", "@sveltejs/kit"]
 	},
 	"include": ["src"]

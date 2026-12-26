@@ -9,7 +9,8 @@ import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 await releaseCheck({
   lock: new URL("../engine.lock.json", import.meta.url),
   branchOf: { "hedgeschool.pages.dev": "origin/main", "dev.hedgeschool.pages.dev": "origin/dev" },
-  menu: ["Practice", "Review", "Analysis", "Tools", "Notation", "About"],
+  // "Early Access" goes from this list when the site leaves the early access (VITE_EDITION).
+  menu: ["Early Access", "Practice", "Review", "Analysis", "Tools", "Notation", "About"],
   // The pages that are not in the early access (design 11).
   leadHome: ["/puzzles", "/learn", "/lab/engine"],
   // The practice games' Function.

@@ -61,13 +61,47 @@ function orStop(read, prefix = "") {
   }
 }
 
+/** HTML's elements that have no end tag. */
+const NO_END = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+
+/** The text of each link in `html`, whole: a link may hold elements, as the header's "Early Access" does
+ *  (SiteName.svelte). What is hidden from assistive technology (`aria-hidden="true"`, as its "EA") is left out. */
+function linkTexts(html) {
+  const texts = [];
+  let link = null; // the open link's text so far
+  let hidden = 0; // how many elements are open from the hidden one down
+  // A comment, a tag (a quoted value may hold a ">", as a Tailwind class does), or text.
+  for (const [piece, end, name, attributes, closed] of html.matchAll(
+    /<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>|[^<]+/gi)) {
+    if (!name) {
+      if (link !== null && !hidden && !piece.startsWith("<!--")) link += piece;
+    } else if (hidden) {
+      if (end) hidden--;
+      else if (!closed && !NO_END.test(name)) hidden++;
+    } else if (/\saria-hidden="true"/.test(attributes)) {
+      if (!closed && !NO_END.test(name)) hidden = 1;
+    } else if (name.toLowerCase() === "a") {
+      if (end && link !== null) texts.push(link.replace(/\s+/g, " ").trim());
+      link = end ? null : "";
+    }
+  }
+  return texts;
+}
+
+/** Whether the header of the page `html` shows each link of `menu`, and the links that it holds. */
+export function headerCheck(html, menu) {
+  const links = linkTexts(html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "");
+  return [menu.every(name => links.includes(name)), links.join(", ") || "no links"];
+}
+
 /** Runs the checks on the command line's address, prints a line for each, and ends the process: exit code 0 when all
  *  pass, 1 when one fails, 2 for a wrong command line, a home page that does not answer, a footer that names no
  *  commit, or a commit that gives no lock. The site's parts:
  *  - `lock`: the URL of the site's engine.lock.json. A site that ships no engine gives none.
  *  - `folder`: with no lock, the URL of the site's folder, which holds its package.json. Git runs there.
  *  - `branchOf`: the commit of each pages.dev address: the project's, origin/main, and dev's preview, origin/dev.
- *  - `menu`: the links that the header shows.
+ *  - `menu`: the links that the header shows, each by its whole text. A site in the early access names "Early Access"
+ *    too: the page does not say which edition its build is, so the site's script says it, as with `leadHome`.
  *  - `leadHome`: the pages that lead home: a redirect, or a page that refreshes to /. None by default.
  *  - `practiceGames`: true for a site that stores practice games. The check, after the engine's files, sends one POST
  *    that is not JSON to the site's Function on /api/practice-games, which answers 400 and stores nothing. A site whose
@@ -138,9 +172,7 @@ export async function releaseCheck({ lock: lockUrl, folder, branchOf, menu, lead
   const robots = home.headers.get("x-robots-tag");
   check(live ? "no X-Robots-Tag" : "X-Robots-Tag: noindex", live ? robots === null : /noindex/.test(robots ?? ""),
     String(robots));
-  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
-  const links = [...header.matchAll(/<a[^>]*>([^<]+)<\/a>/g)].map(m => m[1].trim());
-  check(marked(`the header shows ${menu.join(", ")}`), menu.every(name => links.includes(name)), links.join(", "));
+  check(marked(`the header shows ${menu.join(", ")}`), ...headerCheck(html, menu));
 
   await checkRequest("an unknown address answers 404", async () => {
     const unknown = await fetch(`${base}/no-such-page-${Date.now()}`);

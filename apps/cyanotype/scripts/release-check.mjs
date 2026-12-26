@@ -11,7 +11,8 @@ import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 await releaseCheck({
   lock: new URL("../engine.lock.json", import.meta.url),
   branchOf: { "cyanotype-ztp.pages.dev": "origin/main", "dev.cyanotype-ztp.pages.dev": "origin/dev" },
-  menu: ["Practice", "Review", "Analysis", "Tools", "Notation", "About"],
+  // "Early Access" goes from this list when the site leaves the early access (VITE_EDITION).
+  menu: ["Early Access", "Practice", "Review", "Analysis", "Tools", "Notation", "About"],
   // The page that is not in the early access (design 33).
   leadHome: ["/lab/board"],
   // The practice games' Function (docs/hosting.md, "Cyanotype's practice games").
