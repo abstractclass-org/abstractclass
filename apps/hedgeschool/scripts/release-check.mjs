@@ -3,8 +3,7 @@
 //   node scripts/release-check.mjs <base URL> [<commit>]
 // The checks, and the commit that each address takes without <commit>, are those that every site shares
 // (@abstractclass/site/release-check.mjs, design 29). Hedge School gives them its pages that are not in the early
-// access, and adds the check of the practice games' Function: one POST that is not JSON, which it answers with 400 and
-// stores nothing.
+// access, and takes the shared check of the practice games' Function (`practiceGames`).
 import { releaseCheck } from "@abstractclass/site/release-check.mjs";
 
 await releaseCheck({
@@ -14,12 +13,5 @@ await releaseCheck({
   // The pages that are not in the early access (design 11).
   leadHome: ["/puzzles", "/learn", "/lab/engine"],
   // The practice games' Function.
-  ownChecks: async (base, check) => {
-    await check("the Function on /api/practice-games answers 400 to a request that is not JSON", async () => {
-      const practiceGames = await fetch(`${base}/api/practice-games`, {
-        method: "POST", body: "not json", headers: { "content-type": "text/plain" },
-      });
-      return [practiceGames.status === 400, String(practiceGames.status)];
-    });
-  },
+  practiceGames: true,
 });

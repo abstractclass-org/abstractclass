@@ -19,14 +19,14 @@
 // names the path. It reads the lock of a <commit> before any request, and the lock of the footer's commit after the
 // home page.
 //
-// The header's links, the pages that lead home and the site's own checks come from this checkout's script, not from
-// the commit. A site's script gives them as code, not as data that the check could read from a commit, and a rollback
-// goes to an older commit, which would not have such data. When the code that gives these lines differs between the
-// commit and this checkout, each of their lines says "(from this checkout)" after the name of its check: a rollback
-// past a change to them can say FAIL on their line although the rollback worked. That code is the site's script and
-// this file. Their other imports give none of these lines: releaseLock.ts gives the commits and the lock, the engine's
-// artifacts.ts the downloads, and its errors.ts the reason of a request that failed, which decides no PASS or FAIL.
-// When the code is the same, no line says it, because the commit's script would check the same things.
+// The header's links, the pages that lead home, the practice games' check and the site's own checks come from this
+// checkout's code, not from the commit. The code gives them, not data that the check could read from a commit, and a
+// rollback goes to an older commit, which would not have such data. When the code that gives these lines differs
+// between the commit and this checkout, each of their lines says "(from this checkout)" after the name of its check:
+// a rollback past a change to them can say FAIL on their line although the rollback worked. That code is the site's
+// script and this file. Their other imports give none of these lines: releaseLock.ts gives the commits and the lock,
+// the engine's artifacts.ts the downloads, and its errors.ts the reason of a request that failed, which decides no
+// PASS or FAIL. When the code is the same, no line says it, because the commit's script would check the same things.
 //
 // A request after the home page that gets no answer (a connection that drops, a server that does not answer) gives
 // FAIL on its check's line, with the reason, and the check goes on to its last line. Another error of a check, such
@@ -69,13 +69,17 @@ function orStop(read, prefix = "") {
  *  - `branchOf`: the commit of each pages.dev address: the project's, origin/main, and dev's preview, origin/dev.
  *  - `menu`: the links that the header shows.
  *  - `leadHome`: the pages that lead home: a redirect, or a page that refreshes to /. None by default.
- *  - `ownChecks(base, check)`: the site's own checks, after the engine's files. `await check(name, run)` prints a line
+ *  - `practiceGames`: true for a site that stores practice games. The check, after the engine's files, sends one POST
+ *    that is not JSON to the site's Function on /api/practice-games, which answers 400 and stores nothing. A site whose
+ *    Function can have no database yet gives a check of its own in `ownChecks`.
+ *  - `ownChecks(base, check)`: the site's own checks, after those. `await check(name, run)` prints a line
  *    and counts it. `run()` sends the requests and gives `[pass, detail]`. When a request fails, the line says FAIL
  *    with the reason.
- *  The site's script gives `menu`, `leadHome` and `ownChecks` in its own file, not from a file that it imports: their
+ *  The site's script gives `menu`, `leadHome`, `practiceGames` and `ownChecks` in its own file, not from a file that it imports: their
  *  lines say "(from this checkout)" when the site's script or this file differs from the commit's, and Git compares
  *  only these two files. */
-export async function releaseCheck({ lock: lockUrl, folder, branchOf, menu, leadHome = [], ownChecks }) {
+export async function releaseCheck({ lock: lockUrl, folder, branchOf, menu, leadHome = [], practiceGames,
+                                     ownChecks }) {
   // The file in whose folder Git runs (releaseLock.ts): the lock, else the site's package.json. A commit's lock: with
   // no lock, the commit alone.
   const at = lockUrl ?? new URL("package.json", folder);
@@ -164,6 +168,15 @@ export async function releaseCheck({ lock: lockUrl, folder, branchOf, menu, lead
   } else check("the home page names a file in /_app/immutable/", false);
 
   if (lock) await engineChecks(base, lock, check, checkRequest, cacheOf);
+
+  if (practiceGames) {
+    await checkRequest(marked("the Function on /api/practice-games answers 400 to a request that is not JSON"), async () => {
+      const r = await fetch(`${base}/api/practice-games`, {
+        method: "POST", body: "not json", headers: { "content-type": "text/plain" },
+      });
+      return [r.status === 400, String(r.status)];
+    });
+  }
 
   if (ownChecks) await ownChecks(base, (name, run) => checkRequest(marked(name), run));
 
