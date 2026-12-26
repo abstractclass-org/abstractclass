@@ -4,16 +4,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LineMove } from "@abstractclass/review/game.ts";
-import { hexKey, type Hex } from "../board/hex.ts";
+import { hexKey, parseHex, TOUCHING, type Hex } from "../board/hex.ts";
 import { cellKey } from "../board/input.ts";
 import type { Blueprint, BlueprintNumber, Hand, HandHex, Kind, Player } from "../board/position.ts";
 import { parseMove } from "../game/notation.ts";
 import type { Blueprints } from "./blueprints.ts";
 import { boardLine } from "./boardLine.ts";
 
-const TOUCHING: Hex[] = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
 const KINDS: Kind[] = ["plain", "star", "wall"];
 const plus = (a: Hex, b: Hex): Hex => [a[0] + b[0], a[1] + b[1]], minus = (a: Hex, b: Hex): Hex => [a[0] - b[0], a[1] - b[1]];
+
+/** An edit's two hexes, as the notation names them. */
+const named = (from: HandHex, to: HandHex) => `${cellKey(from.blueprint, from.hex)}>${cellKey(to.blueprint, to.hex)}`;
 
 /** A cell of a hand, which keeps its identity: its blueprint (0 to 2) and its hex on a plane that never moves. */
 interface Tracked { kind: Kind; blueprint: number; hex: Hex }
@@ -24,7 +26,7 @@ class TrackedHand {
   origins: Hex[] = [[0, 0], [0, 0], [0, 0]];
   constructor(hand: Hand) {
     hand.forEach((b, blueprint) => Object.entries(b).forEach(([key, kind]) =>
-      this.cells.push({ kind, blueprint, hex: key.split(",").map(Number) as unknown as Hex })));
+      this.cells.push({ kind, blueprint, hex: parseHex(key) })));
   }
   of(blueprint: number) { return this.cells.filter(c => c.blueprint === blueprint); }
   at(blueprint: number, hex: Hex) { return this.of(blueprint).find(c => hexKey(c.hex) === hexKey(hex)); }
@@ -58,15 +60,15 @@ function played(names: string[], hands: readonly [Hand, Hand]) {
     }
     line.push({ move, player, step: { footprint: [], captured: {}, points: 0, stars: [0, 0], blueprints: [both[0].hand(), both[1].hand()] } });
     places.push(edits.map(e => {
-      const h = both[e.player], from = h.shown(e.blueprint, e.from), to = h.shown(e.cell.blueprint, e.cell.hex);
-      return `${e.n + 1}: ${cellKey(from.blueprint, from.hex)}>${cellKey(to.blueprint, to.hex)}`;
+      const h = both[e.player];
+      return `${e.n + 1}: ${named(h.shown(e.blueprint, e.from), h.shown(e.cell.blueprint, e.cell.hex))}`;
     }));
   });
   return { line, places };
 }
 /** Where the board draws a line's edits, in the same words. */
 const drawn = (line: LineMove<Blueprints>[], hands: readonly [Hand, Hand]) => boardLine(line, hands).flatMap(({ move: m }, k) =>
-  (m.type === "edit" ? [`${k + 1}: ${cellKey(m.from.blueprint, m.from.hex)}>${cellKey(m.to.blueprint, m.to.hex)}`] : []));
+  (m.type === "edit" ? [`${k + 1}: ${named(m.from, m.to)}`] : []));
 
 const HAND: Hand = [{ "0,0": "star", "1,0": "plain", "0,1": "wall" }, { "0,0": "wall", "1,0": "plain" }, {}];
 const HANDS: [Hand, Hand] = [HAND, HAND];
@@ -135,7 +137,7 @@ test("on random lines of both players, each edit is where its cell and its old p
       const from = hand.shown(cell.blueprint, cell.hex), b = int(3), others = hand.of(b).filter(c => c !== cell);
       const to = others.length ? plus(others[int(others.length)].hex, TOUCHING[int(6)]) : hand.origins[b];
       if (hand.at(b, to)) continue; // a cell is there
-      names.push(`${player} ${cellKey(from.blueprint, from.hex)}>${cellKey(...Object.values(hand.shown(b, to)) as [BlueprintNumber, Hex])}`);
+      names.push(`${player} ${named(from, hand.shown(b, to))}`);
       const origins = `${hand.origins}`, was = cell.blueprint;
       if (last[player] === cell) again++;
       hand.move(cell, b, to);

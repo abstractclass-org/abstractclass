@@ -18,6 +18,6 @@ export function boardLine(line: readonly LineMove<Blueprints>[], hands: readonly
     before = l.step.blueprints;
     return { move, hands: l.step.blueprints };
   });
-  const played = movesInHands(drawn.flatMap(l => (l.hands ? [l.move] : [])), before).values();
-  return drawn.map(l => (l.hands ? { ...l, move: played.next().value! } : l));
+  const played = movesInHands(drawn.flatMap(l => (l.hands ? [l.move] : [])), before);
+  return drawn.map(l => (l.hands ? { ...l, move: played.shift()! } : l));
 }
