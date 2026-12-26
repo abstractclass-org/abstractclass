@@ -824,14 +824,15 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
 - **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
   repository's **Actions** tab, or the mark beside the commit). On each push to `dev` it runs seven test jobs at the
-  same time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run and waits for no other
-  commit's run, so each commit keeps its result.
+  same time (`.github/workflows/tests.yml`). Each commit has its own run: a push cancels no run of the Tests and waits
+  for no other commit's Tests, so each commit keeps its result.
 
   **The Deploy goes first.** GitHub runs 20 jobs at once for the organization. A push to `dev` starts one job of Tests,
   `after-deploy`, beside the Deploy's jobs. The seven test jobs start when that Deploy has ended, green or not. They
   start without it when no Deploy of the commit shows in 3 minutes, or when it has not ended after 15. The last line of
-  the job's step "Wait for the Deploy of this commit" says which (`scripts/after-deploy.mjs`). In a run by hand, the
-  job ends at once. When other runs hold about 19 places or more before the push, the Deploy still waits for them.
+  the job's step "Wait for the Deploy of this commit" says which (`scripts/after-deploy.mjs`). The Deploys of `dev` run
+  one after the other, so the wait can include the Deploy of the push before. In a run by hand, the job ends at once.
+  When other runs hold about 19 places or more before the push, the Deploy still waits for them.
 
   Each test job builds the site as production does, with the practice games' storage on:
   - **`test (layout)`, `test (long)` and `test (other)`, on Linux:** the three parts of the job `test`, each a job on

@@ -7,7 +7,7 @@
 # Cyanotype's build (CYANOTYPE_BASE_URL), with its engine's release files, for the tests that open a Cyanotype page, and
 # Mistak's build (MISTAK_BASE_URL), for the tests that open a Mistak page. A run with either address empty stops
 # (apps/hedgeschool/playwright.config.ts). A release takes only a commit whose run passed, so each commit has a
-# concurrency group of its own: a push cancels no run of an older commit, and waits for none. The deploy (deploy.yml)
+# concurrency group of its own: a push cancels no older commit's Tests, and waits for none. The deploy (deploy.yml)
 # runs the check and the unit tests again before each upload, in a group of its own, so deploys stay in order. The sweep
 # in Edge stays an option before a release. The repository is public, so the standard runners cost no minutes. Runs for
 # older commits still use runner time and count toward the limit of concurrent jobs: 20 on the free plan for all
@@ -19,7 +19,8 @@
 #
 # The Deploy goes first. A push to dev starts the Deploy and the Tests in the same second, and with two other runs open
 # the Deploy waited up to 10 minutes for places that its own push's Tests had taken. So the seven test jobs need the job
-# after-deploy, and while that job waits, the run holds one place, not seven.
+# after-deploy, and while that job waits, the run holds one place, not seven. A branch's Deploys run one after the
+# other, so after two pushes in a row the second one's Tests wait for both Deploys.
 name: Tests
 
 on:
