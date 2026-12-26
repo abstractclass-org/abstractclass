@@ -11,10 +11,10 @@ export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, is
 /** How long a tap and a long press hold, and how long the cases wait after a release. The wait is longer than a
  *  preview's end (120 ms, PREVIEW_END_MS) and the double-tap's wait. */
 export const TAP_MS = 60, HOLD_MS = 700, SETTLE_MS = 600;
-/** How long a long press holds that opens a menu (design 07, item 12). The menu opens 700 ms after the press (bits-ui's
- *  menu.svelte.js), and a release before that stops it, so a hold of HOLD_MS can lose that race. After 900 ms,
- *  Chromium's touch emulation also clicks at the release (ReviewView.svelte, clickGuard). The cases check that this
- *  click does nothing. */
+/** How long a long press holds that opens a menu (design 07, item 12). The menu opens 700 ms after the press, and a
+ *  release before that stops it (bits-ui's menu.svelte.js). So HOLD_MS leaves no room, by that code: no run has shown a
+ *  menu that stayed closed. After 900 ms, Chromium's touch emulation also clicks at the release (ReviewView.svelte,
+ *  clickGuard). The cases check that this click does nothing. */
 export const CLICK_HOLD_MS = 900;
 
 /** A touch on the middle of `target`, or on a place in it (a share of its width and height), with CDP touch events:

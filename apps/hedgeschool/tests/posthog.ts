@@ -147,6 +147,13 @@ export async function withBeacons(page: Page, sent: Sent[]): Promise<Sent[]> {
   return inCaptureOrder(sent, kept.map(b => ({ url: b.url, body: Buffer.from(b.body, "base64") })));
 }
 
+/** The names of the events `name` and of the page leaves that the pages in the tab of `page` sent, from the first
+ *  `name` on. A page leave at the end shows that every event of the page has come, a second `name` too. */
+export async function untilLeave(page: Page, sent: Sent[], name: string) {
+  const all = (await withBeacons(page, sent)).map(e => e.event);
+  return all.slice(all.indexOf(name)).filter(e => e === name || e === "$pageleave");
+}
+
 /** The messages of one error report. */
 const messagesOf = (e: Sent) => (e.properties.$exception_list as { value: string }[]).map(x => x.value);
 

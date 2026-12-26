@@ -11,7 +11,7 @@
 // npm run test:layout -- --project=chromium tests/network-failure.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
 import { firstTurns } from "./records.ts";
 import { openReviewFile } from "./review-file.ts";
@@ -83,9 +83,11 @@ async function wentBack(page: Page) {
 }
 
 /** The engine's error reports of kind "load" that the pages in the tab of `page` sent, once it left for the About
- *  page. */
+ *  page. On the Analysis board the report has gone before the leave, so the leave has its own check: with it, a second
+ *  report would have come too. */
 async function loadErrors(page: Page) {
   await leavePage(page, sent, "/about");
+  expect((await untilLeave(page, sent, "engine_error")).at(-1), "the leave follows the error").toBe("$pageleave");
   return named(await withBeacons(page, sent), "engine_error").filter(e => e.error_kind === "load");
 }
 

@@ -15,7 +15,7 @@
 // npm run test:layout -- --project=chromium tests/network-race.spec.ts, with BASE_URL.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
 import { firstTurns } from "./records.ts";
 import { earlierReview, EARLIER_REVIEWED, openReviewFile } from "./review-file.ts";
@@ -115,12 +115,6 @@ const events = async (page: Page, name: string) => named(await withBeacons(page,
 /** Waits until the pages in the tab of `page` sent the event `name` once. */
 const sentOnce = (page: Page, name: string) => () =>
   expect.poll(async () => (await events(page, name)).length, { timeout: 60_000 }).toBe(1);
-/** The names of the events `name` and of the page leaves that the pages in the tab of `page` sent, from the first
- *  `name` on. A page leave at the end shows that every event of the page has come, a second `name` too. */
-const untilLeave = async (page: Page, name: string) => {
-  const all = (await withBeacons(page, sent)).map(e => e.event);
-  return all.slice(all.indexOf(name)).filter(e => e === name || e === "$pageleave");
-};
 
 /** Lets the two networks load in the order of the case. `started` waits until the page's start has answered, once
  *  the first network loaded. The page says that the network loads until the chosen network's pool takes over. */
@@ -181,7 +175,7 @@ for (const chosenFirst of [true, false]) {
                       () => expect(page.getByText(AGAIN_LINE)).toBeVisible({ timeout: 60_000 }));
     await expect(page.getByText(AGAIN_LINE)).toBeVisible({ timeout: 60_000 });
     await leavePage(page, sent, "/about");
-    expect(await untilLeave(page, "review_open")).toEqual(["review_open", "$pageleave"]);
+    expect(await untilLeave(page, sent, "review_open")).toEqual(["review_open", "$pageleave"]);
     expect(await events(page, "review_open")).toEqual([expect.objectContaining({ done_before: true })]);
   });
 
@@ -196,7 +190,7 @@ for (const chosenFirst of [true, false]) {
     await page.waitForTimeout(3000); // a second search of the position on screen would start meanwhile
     await eachSearchedOnce(page);
     await leavePage(page, sent, "/about");
-    expect(await untilLeave(page, "analysis_open")).toEqual(["analysis_open", "$pageleave"]);
+    expect(await untilLeave(page, sent, "analysis_open")).toEqual(["analysis_open", "$pageleave"]);
     expect(await events(page, "import_game")).toEqual([expect.objectContaining({ import_to: "analysis", import_source: "pasted_record" })]);
   });
 }
