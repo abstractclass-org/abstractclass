@@ -633,7 +633,8 @@ edit in the same commit), so their changes still apply.
   words for a move ("edges" on Hedge School) and for the other player ("enemy") as props (design 33, "The review and
   the Analysis board", item 13). `src/review.css`: the package's Tailwind source and
   the view's style (item 9), which a site's style imports after `site.css`. `src/oneColumn.ts`: the pages' one
-  column (below 800 pixels) as a media query, for a script that must know it. `src/testing/display.ts`: the test that
+  column (below 800 pixels) as a media query, for a script that must know it. `src/fitStrip.ts`: more room for the row
+  above the board where its text needs it, in the review and in Practice. `src/testing/display.ts`: the test that
   each site runs on its display settings (its `src/lib/review/display.test.ts`). `src/testing/pageMarks.ts`: the
   harness of each site's test of its review page's marks (its `src/lib/review/pageMarks.test.ts`), which runs the
   site's script at an address. `src/arrow.ts`: an arrow as one

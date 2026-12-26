@@ -11,10 +11,13 @@
   //   (Cyanotype: Blueprints' board has no edge). In one column, the height that the site gives (`fillHeight`). With
   //   the gauge, it is left of the board's box and as high, the box is the gauge's width narrower, and the row starts
   //   at the box's edge.
+  // The styles give the row its room (--strip) from the window's size alone, as the review's do (ReviewView.svelte), so
+  // one window size has one layout: STRIP below. A row that needs more gets it from fitStrip.
   // The site gives the content: the row, the gauge, the board, the side column's content and the bar's tools.
   import type { Snippet } from "svelte";
   import { stripBox } from "@abstractclass/review/PlayerCard.svelte";
   import StepBar from "@abstractclass/review/StepBar.svelte";
+  import { fitStrip } from "@abstractclass/review/fitStrip.ts";
 
   interface Props {
     form?: "square" | "fill";
@@ -34,25 +37,34 @@
   let { form = "square", gauge = false, gaugeWidth = "0px", fillHeight, strip, beside, board, side, above, tools, shown,
         last, onstep }: Props = $props();
 
-  let stripHeight = $state(0);
-  const stripRoom = $derived(stripHeight ? `calc(${stripHeight}px + 0.5rem)` : "3.3125rem");
+  // The row's room with its margin (0.5rem), as in ReviewView.svelte, which says why: two lines (--strip-2), and a third
+  // line's height (1.375rem) more where the row is --wrap-at wide or less (PlayerCard's container queries: change them
+  // together). Each form gives --board-2, the row's width with two lines. The row at hand must not decide it: in
+  // "square", its height sets the board's size, and so its own width.
+  const STRIP = "[--strip-2:3.3125rem] " +
+    "[--strip:calc(var(--strip-2)+clamp(0px,calc((var(--wrap-at)+0.005px-var(--board-2))*10000),1.375rem))]";
+  const fitRow = (strip: HTMLElement) => fitStrip(strip, { column: form === "square" });
+  const wrapAt = $derived(gauge ? "calc(2.5rem + 37.6ch)" : "calc(8.5rem + 37.6ch)");
 </script>
 
 {#if form === "square"}
-  <main class="grid items-start justify-center gap-x-5 gap-y-3 my-4 px-4 select-none
-               [--tall:calc(100vh-var(--site-header)-var(--strip)-2rem)] [--broad:calc(100cqw-250px-1.25rem-var(--gauge-w)-2rem-20px)]
-               [--board:min(var(--tall),var(--broad))] grid-cols-[calc(var(--board)+var(--gauge-w))_minmax(250px,350px)]
-               one-column-layout:[--board:calc(100cqw-2rem-var(--gauge-w))] one-column-layout:grid-cols-1"
-        style:--strip={stripRoom} style:--gauge-w={gaugeWidth}>
+  <main class={["grid items-start justify-center gap-x-5 gap-y-3 my-4 px-4 select-none", STRIP,
+                `[--tall:calc(100vh-var(--site-header)-var(--strip)-2rem)] [--broad:calc(100cqw-250px-1.25rem-var(--gauge-w)-2rem-20px)]
+                 [--tall-2:calc(100vh-var(--site-header)-var(--strip-2)-2rem)] [--board-2:min(var(--tall-2),var(--broad))]
+                 [--board:min(var(--tall),var(--broad))] grid-cols-[calc(var(--board)+var(--gauge-w))_minmax(250px,350px)]
+                 one-column-layout:[--board:calc(100cqw-2rem-var(--gauge-w))] one-column-layout:[--board-2:var(--board)]
+                 one-column-layout:grid-cols-1`]}
+        style:--wrap-at={wrapAt} style:--gauge-w={gaugeWidth}>
     {@render boardColumn("relative w-(--board) one-column-layout:flex-1 aspect-square rounded overflow-hidden bg-board")}
     <section class="flex flex-col min-h-0 h-[calc(var(--strip)+var(--board))] one-column-layout:h-auto px-4 py-3 bg-panel border border-line rounded-md">
       {@render sideAndBar()}
     </section>
   </main>
 {:else}
-  <main class="grid items-start gap-x-5 gap-y-3 my-4 px-4 select-none grid-cols-[minmax(0,1fr)_minmax(250px,350px)]
-               [--tall:calc(100vh-var(--site-header)-var(--strip)-2rem)] one-column-layout:grid-cols-1"
-        style:--strip={stripRoom} style:--fill-h={fillHeight} style:--gauge-w={gaugeWidth}>
+  <main class={["grid items-start gap-x-5 gap-y-3 my-4 px-4 select-none grid-cols-[minmax(0,1fr)_minmax(250px,350px)]", STRIP,
+                `[--tall:calc(100vh-var(--site-header)-var(--strip)-2rem)] [--board-2:calc(100cqw-350px-1.25rem-var(--gauge-w)-2rem)]
+                 one-column-layout:[--board-2:calc(100cqw-2rem-var(--gauge-w))] one-column-layout:grid-cols-1`]}
+        style:--wrap-at={wrapAt} style:--fill-h={fillHeight} style:--gauge-w={gaugeWidth}>
     {@render boardColumn("relative flex-1 min-w-0 min-h-0 h-(--tall) one-column-layout:h-(--fill-h)")}
     <section class="flex flex-col min-h-0 h-[calc(var(--strip)+var(--tall))] one-column-layout:h-auto px-4 py-3 bg-panel border border-line rounded-md">
       {@render sideAndBar()}
@@ -61,10 +73,11 @@
 {/if}
 
 <!-- The board's column, in either form: the row above the board, then the gauge (`beside`) left of the board's box, whose
-     classes the form gives. -->
+     classes the form gives. The row's own element is another one when the game takes the skeleton's place, so the row has
+     a box that stays, for fitStrip. -->
 {#snippet boardColumn(box: string)}
   <section class="min-w-0">
-    <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} bind:offsetHeight={stripHeight}>{@render strip()}</div>
+    <div class={["mb-2 ml-(--gauge-w)", stripBox(gauge)]} {@attach fitRow}><div>{@render strip()}</div></div>
     <div class="flex">
       {@render beside?.()}
       <div class={box}>{@render board()}</div>

@@ -16362,3 +16362,20 @@ follows pushes the room down.
 - **The test:** `apps/hedgeschool/tests/corner-card.spec.ts`, a stored review and a shared review's arrival, on the
   three sites. Each case holds what the page waits for until the card's room is there, in the window. A third case holds
   that with a mouse, at 390 pixels, the page's end still scrolls above the card.
+
+### One window size gives one layout of a practice game (2026-12-26)
+
+- **The problem:** Practice measured the height of the row above the board and sized the board by it, as the review did
+  before ("One window size gives one layout of the review").
+- **The bands before,** in steps of 8 pixels, in windows 900 and 1,300 pixels wide: on Hedge School from 576 to 592
+  pixels high with the points bar and from 480 to 496 with the gauge in Segoe UI, and from 632 to 648 and from 536 to
+  552 in DejaVu Sans. The board differed by 22 pixels, a line of the row. Cyanotype and Mistak had none: their board
+  fills the width that the side column leaves, so the row's height does not change its width.
+- **The decision:** the review's way (design 06, item 5; design 24, item 5). The styles give the row its room from the
+  window's size, and `fitStrip`, now a file of its own, gives more where the text needs it.
+- **After,** in Playwright's Chromium 153, headless: 5,102 readings on the three sites (each form, the settings card,
+  both fonts), each from below and from above. None had two layouts, where 36 had two before. In a band, the layout is
+  the one that a load gave before. Outside the bands no box changed.
+- **The board's column in the "fill" form** (Cyanotype, Mistak) is not watched. With it, Mistak's page had 13 to 22
+  errors "ResizeObserver loop completed with undelivered notifications" in a run of 304 sizes, and has none without it.
+  The square form watches it, as the review does. Without it, the step bar's own change of lines gave that error.

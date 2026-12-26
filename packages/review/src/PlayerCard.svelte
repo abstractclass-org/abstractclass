@@ -13,7 +13,8 @@
   // numbers, so that the cards are narrow and the bar between them long. The narrowest row takes three (the points, then
   // the second number). The row's container is `bar` with the win bar or the points' bar between the players, `gauge`
   // without. The review's layout gives the row its room from these widths and lines (ReviewView.svelte, --wrap-at and
-  // --strip), and not from the row's measured height: change them together.
+  // --strip), and Practice's frame does too (PracticeFrame.svelte in packages/practice), and not from the row's measured
+  // height: change them together.
   //
   // The narrow form's widths hold two cards with a game's widest numbers on one line: Enclosure's "6,026 points ·
   // 157 area", 18.5ch, where 1ch is a digit's width in the row's font (149.8 pixels in Segoe UI, 176.45 in DejaVu
