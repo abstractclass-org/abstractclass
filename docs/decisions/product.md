@@ -16458,7 +16458,7 @@ a blueprint's frame, and the hand still drew the first edit at its old address.
   frames of the hand shown. It undoes the later edits with the step that the hints of learning from mistakes use.
 - **How often:** the six recorded games of the review's tests, all StampDuty against itself, have 312 turns. 17 turns
   have two edits, and 8 of them had a wrong mark: the new place in 6, the old place in 4. One turn had both edits at one
-  address. In 7 turns the second edit put a cell before a blueprint's first cell, and in 4 it took the first cell. No
+  address. In 7 turns the second edit put a cell before a blueprint's anchor cell, and in 4 it took the anchor cell. No
   turn moved the same cell twice. Games of people were not counted.
 - **The dashed old place** is a hex, not a cell. It keeps its place beside the cells round it, also where the second
   edit puts a cell on it.

@@ -37,6 +37,7 @@ test("each quality label is on its own move of the turn, and the labels are in t
   // The turn's two edits can have one name, each in the frames before it. Two kinds of label are by move
   const twice = "1:0,0>2:-1,0";
   assert.deepEqual(on(marks([twice, "last"], [twice, "first"]), turnOf(twice, twice)), [["first", 0], ["last", 1]]);
+  assert.deepEqual(on(marks([twice, "first"]), turnOf(twice, twice)), [["first", 0]], "the last move has no label yet");
   assert.deepEqual(on(marks([place, "last"]), turnOf(edit, place)), [["last", 1]], "the first move has no label yet");
   assert.deepEqual(on(marks([place, "other"]), turnOf("pass")), [["other", undefined]], "a move that the turn does not have");
 });

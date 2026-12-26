@@ -235,16 +235,17 @@ const NO_HAND: Hand = [{}, {}, {}];
 /** Each of `marks` with the move of the turn that it is on (none where the turn has none), in the turn's order, in which
  *  the hand stacks two labels of one cell. By turn, the view gives the marks in that order, and by move, the last move's
  *  first (ReviewView.svelte, marksHere). A turn's two edits can have one name, each in the frames before it
- *  (`1:0,0>2:-1,0` twice): the first mark of a name is on its last move, as by turn the two marks are alike. */
+ *  (`1:0,0>2:-1,0` twice): the last mark of a name is on its first move, as by turn the two marks are alike. The view
+ *  does not say which of the two edits a lone mark is on: it goes on the first. */
 export function markedMoves<M extends { move: Move }, T extends { edge: Move | null }>(marks: readonly M[], turn: readonly T[]):
   { mark: M; on: T | undefined }[] {
   const left = [...turn];
-  const placed = marks.map(mark => {
-    const k = left.findLastIndex(t => t.edge !== null && moves.equal(t.edge, mark.move));
+  const matched = marks.toReversed().map(mark => {
+    const k = left.findIndex(t => t.edge !== null && moves.equal(t.edge, mark.move));
     return { mark, on: k < 0 ? undefined : left.splice(k, 1)[0] };
   });
-  const place = (on: T | undefined) => (on ? turn.indexOf(on) : turn.length);
-  return placed.toSorted((a, b) => place(a.on) - place(b.on));
+  const inTurn = (on: T | undefined) => (on ? turn.indexOf(on) : turn.length);
+  return matched.toSorted((a, b) => inTurn(a.on) - inTurn(b.on));
 }
 
 /** A candidate or a line's move that the rules have not played yet, as the board draws it: a placement's footprint on

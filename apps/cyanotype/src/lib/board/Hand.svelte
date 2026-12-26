@@ -275,9 +275,9 @@
   {#each marks.labels as l, i (i)}
     {@const [x, y] = at(l.at)}
     {@const r = Math.max(7, 0.62 * unit)}
-    {@const later = marks.labels.slice(i + 1).filter(o => sameHandHex(o.at, l.at)).length}
+    {@const laterHere = marks.labels.slice(i + 1).filter(o => sameHandHex(o.at, l.at)).length}
     {@const bx = x + 0.8 * unit}
-    {@const by = Math.max(r + 1, y - 0.75 * unit - later * (2 * r + 1))}
+    {@const by = Math.max(r + 1, y - 0.75 * unit - laterHere * (2 * r + 1))}
     <g role="img" aria-label={l.note}><title>{l.note}</title>
       <circle cx={bx} cy={by} r={r} style:fill="var(--{l.label}-fill)" class="label-badge" />
       <LabelMark label={l.label} transform="translate({bx - r} {by - r}) scale({(2 * r) / 24})" />

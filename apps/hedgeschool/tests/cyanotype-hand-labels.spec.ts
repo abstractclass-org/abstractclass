@@ -12,8 +12,8 @@ import { toMove } from "./move-header.ts";
 const GAME = "stampduty-twin-turn.txt", MOVES = 13;
 
 /** The hexes that the hands' marks are on, as the notation names them, read from the page: each mark's centre from its
- *  blueprint's first cell in reading order, whose hex is 0,0. A label is at the upper right of its cell (Hand.svelte).
- *  A label or a ring on a hex with no cell ends with "no cell". */
+ *  blueprint's anchor cell (the first in reading order), whose hex is 0,0. A label is at the upper right of its cell
+ *  (Hand.svelte). A label or a ring on a hex with no cell ends with "no cell". */
 const handMarks = (page: Page) => page.evaluate(() => {
   const mid = (e: Element) => {
     const b = e.getBoundingClientRect();
