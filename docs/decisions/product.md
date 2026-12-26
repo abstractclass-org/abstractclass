@@ -17092,7 +17092,7 @@ abscls-99r4w. Read in posthog-js 1.447.4 and run in Node: of 12 reports of one e
 one each 10 seconds does not pass, and one each 20 seconds does. Only the client's own capture of uncaught errors and
 unhandled rejections asks this limit. `captureException` does not.
 
-### Each alert that can come with its page waits 100 milliseconds (2026-12-27)
+### More alerts that can come with their page wait 100 milliseconds (2026-12-27)
 
 abscls-nh9w0. The line in the place of a board had this wait already (the entry above). The other alerts of Practice,
 the review, the board editors, the import pages and the lines over a board did not.
@@ -17128,7 +17128,8 @@ the review, the board editors, the import pages and the lines over a board did n
     review's title on Hedge School, 245 on Cyanotype and 166 on Mistak.
   - Practice's line of a last game that is not in Your games (`NotKeptLine.svelte`). A tab closed during the save of a
     game's end leaves the game in progress. The next visit resumes it at its end and saves it again. With a fault of the
-    store, the line came 459 milliseconds after the title on Mistak.
+    store, the line came 459 milliseconds after the title on Mistak. By reading, the line of a save that failed in the
+    site's own code (`GameEnd.svelte`) can come in the same way.
   - The book's line. It came 531 to 578 milliseconds after the page, and 354 after the title in a later measurement by a
     link of the header. Two files had loaded or failed by then, and a status said before it that the book loads.
 - **A toast keeps its own wait.** It hides its text from sight too, and its text drives its close and its focus.
@@ -17148,5 +17149,5 @@ board back without a new load of the page, which would lose the lesson's progres
 - **The choice of the words** is `apps/hedgeschool/src/lib/learn/unplayedEdge.ts`, with a unit case for each. The engine
   names an illegal edge in the request's moves field. Any other error is a failed engine.
 - **The page itself has no browser case,** as Learn is not in the Early Access edition. It was checked by hand on the
-  development server of the full edition, with an engine that fails at the check and with an illegal edge that was
-  entered before the engine gave the legal edges.
+  development server of the full edition, in two cases. In one, the engine failed at the check. In the other, an illegal
+  edge was entered before the engine gave the legal edges.
