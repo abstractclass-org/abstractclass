@@ -17026,10 +17026,16 @@ Mistak's Analysis boards had the role of an alert already.
 - **One component:** `packages/site/src/BoardFailure.svelte` holds the line with its role, for the four pages.
   `unreadBoardLine` (`engineLines.ts`) chooses the words for a board that the engine did not read. The words and the
   look are as before.
-- **No wait of 100 milliseconds:** the error page's alert is in the page empty first (design 22, item 5), because its
-  line can be there before a screen reader reads. The board's line always comes after the page's skeleton. The time
-  between the two, in headless Chromium 153 on Hedge School's development server, with an engine that did not load or
-  that failed at the board: 429 to 1,021 milliseconds at a full load, and 4 to 266 after a link of the site's header.
-  The three Analysis pages and Openings have the same order in their code. No screen reader was tried.
-- **The engine lab** (`/lab/engine`) had the same fault in its error line, which is now an alert too.
-- **Tests:** `load-failure.spec.ts` reads each of these lines by its role, in the cases that it had.
+- **The alert is empty for 100 milliseconds first** (`ALERT_DELAY`), as the error page's (design 22, item 5) and a
+  toast's. An alert that comes into the page with its text may not be said. After a link of the site's header, with the
+  engine's manifest at 404, the line came 7 to 10 milliseconds after the page and 6 to 9 after its title, which
+  SvelteKit's announcer gives (headless Chromium 153, Hedge School's development server). The line still shows at once:
+  for that time `aria-hidden` keeps it from a screen reader. No screen reader was tried.
+- **One failure is said once:** where the engine fails at the start of Openings and then reads the line of a link, the
+  words change from "Open the link again." to "Load the page again." The change came 10 milliseconds after the first
+  words, inside the wait. With a slow book it comes later, and a screen reader gets both lines.
+- **The engine lab** (`/lab/engine`) had the same fault in its error line, and so had the line of a lesson of Learn
+  whose engine does not start. Both are alerts now. No case covers them: Learn is not in the Early Access edition, which
+  the browser tests run on.
+- **Tests:** `load-failure.spec.ts` reads each of the four pages' lines by its role, in the cases that it had. A new
+  case on each site stops the page's clock and reads the alert before and after the wait.

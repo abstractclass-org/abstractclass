@@ -37,7 +37,9 @@ import { CYANOTYPE, ILLEGAL, LITE, STORED, noReview, testRecord } from "./cyanot
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES } from "./mistak-review.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
+import { ALERT_DELAY } from "../../../packages/site/src/alertDelay.ts";
 import { answerRequests, failOnce } from "./engine-fault.ts";
+import { stopClock } from "./stop-clock.ts";
 import { holdNetworks } from "./network-hold.ts";
 import { leavePage } from "./review-events.ts";
 import { boardLink, boardOfRecord } from "../src/lib/game/board.ts";
@@ -165,10 +167,13 @@ async function expectOneFailure(page: Page, to: string) {
 const failDescribes = (page: Page) => answerRequests(page, message => m =>
   (m.request?.action?.startsWith("describe") ? { type: "error", id: m.id, message } : undefined), "RuntimeError: unreachable");
 
-/** The line that stands in the place of a board or a review whose engine did not start or did not read it. It is an
- *  alert, so that a screen reader says it (abscls-z8s8h). */
-const expectLine = (page: Page, line: string, timeout = 60_000) =>
-  expect(page.getByRole("alert").and(page.getByText(line, { exact: true }))).toBeVisible({ timeout });
+/** The line that stands in the place of a board or a review whose engine did not start or did not read it. The page has
+ *  it once, as an alert, so that a screen reader says it (abscls-z8s8h). */
+async function expectLine(page: Page, line: string, timeout = 60_000) {
+  const shown = page.getByText(line, { exact: true });
+  await expect(shown).toHaveRole("alert", { timeout });
+  await expect(shown).toBeVisible();
+}
 /** The link has left the address. A board's page takes it out by the router, which can end after the engine's failure
  *  shows. */
 const expectNoHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
@@ -279,6 +284,22 @@ for (const site of SITES) {
       await page.goto(at(`/analysis#${new URLSearchParams({ record: site.brought })}`, baseURL));
       await expectLine(page, failed(site, "Open the link"), 120_000);
       await expectOneBoardReport(page, sent);
+    });
+
+    // After a link of the header, the line can come a frame after the page and its title. The alert is empty to a screen
+    // reader first (BoardFailure.svelte), and `ariaSnapshot` gives what a screen reader gets.
+    test("the board's line after a link of the site shows at once, and the alert says it ALERT_DELAY later",
+         async ({ page, context, baseURL }) => {
+      const line = unstarted(site, "Load the page");
+      await context.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
+      await stopClock(page);
+      await page.goto(at("/about", baseURL), { waitUntil: "networkidle" });
+      await page.getByRole("banner").locator('a[href="/analysis"]').click();
+      await page.clock.runFor(ALERT_DELAY / 5); // SvelteKit follows a link after a frame of the clock
+      await expect(page.getByText(line, { exact: true })).toBeVisible({ timeout: 60_000 });
+      expect(await alert(page).ariaSnapshot()).toBe("- alert");
+      await page.clock.runFor(ALERT_DELAY);
+      expect(await alert(page).ariaSnapshot()).toBe(`- alert: ${line}`);
     });
 
     // The page's line says to load it again as soon as the engine fails, so the report does not wait for the network,
