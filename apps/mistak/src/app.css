@@ -131,6 +131,16 @@
    page's code has not read yet (src/lib/review/pageMarks.ts). They keep their room, so the side panel, with its line,
    shows from the first frame and stays in its place. */
 [data-board-link] main[aria-busy="true"] .board-col { visibility: hidden; }
+/* In one column the panel is under the board's place, below a short phone's screen. Until the link is read, the panel's
+   own line stands at the top of that empty place, and the bar after it keeps the line's room in the panel: the line's
+   height (text-xs) and its margin (mb-2). Change them with the skeleton's line (packages/review, ReviewView.svelte). */
+@variant one-column-on-screen {
+  [data-board-link] main[aria-busy="true"] {
+    position: relative;
+    .side > [role="status"] { position: absolute; inset: 0 1rem auto; }
+    .side > [role="status"] + * { margin-top: 1.5rem; }
+  }
+}
 
 /* The reserve on a player's card ("30 stones, 1 capstone": takView.ts) in the narrowest rows with the bar, as in a
    window of 320 pixels. The text breaks after its comma, and "0 capstones" is then its widest line. Where that line is

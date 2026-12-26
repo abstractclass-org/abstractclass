@@ -16911,12 +16911,16 @@ abscls-ufhar. In DejaVu Sans at 1280 pixels, a link with a 6x6 record and a komi
   cards on screen are the link's.
 - **What it costs:** with such a link, the place of the cards and the board is empty until the page's code runs. Before,
   it showed the skeleton of a 5x5 board. The side panel shows from the first frame, with its line "Setting up the board
-  with the engine's rules…". In one column the panel is under the board's place. On a phone of 375 by 667 pixels, its
-  line is behind the step bar, and on one of 320 by 568 pixels it is below the screen.
-- **The panel's place:** it is the same in each frame at 1280, 390 and 320 pixels, in both fonts. At other widths it
-  still moves when the 6x6 link's cards take their line more, as it did before. In one column its top moves 22 pixels
-  down: from 620 to 790 pixels in DejaVu Sans, and from 560 to 620 pixels in Segoe UI. From 1100 to 1210
-  pixels in DejaVu Sans, in a window 800 pixels high, its left edge moves 2 to 22 pixels, as the board gets smaller.
+  with the engine's rules…".
+- **The line in one column:** the panel is under the board's place there. On a phone of 375 by 667 pixels its line is
+  behind the step bar, and on one of 320 by 568 pixels it is below the screen. So CSS puts that line at the top of the
+  empty place until the link is read, and the panel keeps its room. It is the panel's own element and not a copy, so a
+  screen reader finds it once.
+- **The panel's place** is the same in each frame at 1280, 390 and 320 pixels, in both fonts.
+- **What stays:** at other widths the panel still moves when the 6x6 link's cards take their line more, as it did before
+  this change. In one column its top moves 22 pixels down: from 620 to 790 pixels in DejaVu Sans, and from 560 to 620
+  pixels in Segoe UI. From 1100 to 1210 pixels in DejaVu Sans, in a window 800 pixels high, its left edge moves 2 to 22
+  pixels, as the board gets smaller.
 - **When the code does not load,** that place stays empty. The notice of that is outside the skeleton
   (`packages/site/src/loadNotice.ts`), so the mark does not hide it. This was read in the code and not seen: a
   development server showed no notice.

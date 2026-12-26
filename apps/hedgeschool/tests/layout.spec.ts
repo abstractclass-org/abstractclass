@@ -774,6 +774,45 @@ for (const [name, record, stones] of [
   expect(panel, "the panel's places, from the first frame").toHaveLength(1);
   expect(frames, "the board's top, from the first frame that shows it").toEqual([`skeleton ${place}`, `ready ${place}`]);
 });
+// In one column the panel is under the board's place, and its line would be behind a short phone's step bar. Until the
+// page's code has read the link, the line stands at the top of the empty place, and the panel keeps its room.
+test("Mistak's Analysis board shows its line on a short phone while a link loads", async ({ page }) => {
+  test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
+  await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
+  await keepBefore(page, MISTAK_CONSENT_KEY, { games: "denied" });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    const seen = { shows: [] as boolean[], bars: [] as string[] }; // `shows`: each frame before the link is read
+    Object.assign(window, { seen });
+    const look = () => {
+      requestAnimationFrame(look);
+      const line = document.querySelector('main[aria-busy="true"] .side [role="status"]'), bar = line?.nextElementSibling;
+      if (!line || !bar || document.fonts.status !== "loaded") return;
+      const { left, top, height } = line.getBoundingClientRect();
+      if (document.documentElement.hasAttribute("data-board-link")) {
+        seen.shows.push(document.elementFromPoint(left + 20, top + height / 2) === line);
+      }
+      const place = bar.getBoundingClientRect().top.toFixed(1);
+      if (seen.bars.at(-1) !== place) seen.bars.push(place);
+    };
+    requestAnimationFrame(look);
+  });
+  type Seen = { shows: boolean[]; bars: string[] };
+  const seen = () => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+  const scripts = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/**/*.js", async route => { await scripts.promise; await route.continue(); });
+  await page.route("**/engine/manifest.json", () => {}); // held: the skeleton stays
+  const link = new URLSearchParams({ record: '[Size "6"]\n[Komi "1.5"]\n\n1. a1 f6 *\n', at: "0" });
+  await page.goto(new URL(`/analysis#${link}`, MISTAK).href, { waitUntil: "commit" });
+  await expect.poll(async () => (await seen()).shows.length, { timeout: 60_000 }).toBeGreaterThan(3);
+  scripts.resolve();
+  const reserve = page.locator("[data-card-text]").filter({ hasText: "30\u00a0stones", visible: true });
+  await expect(reserve, "the link's reserve on both cards").toHaveCount(2, { timeout: 60_000 });
+  const { shows, bars } = await seen();
+  expect(new Set(shows), "the line is on the screen in each frame before the link is read").toEqual(new Set([true]));
+  expect(bars, "the places of the panel's first bar").toHaveLength(1);
+  await expect(page.locator('main [role="status"]'), "one line, in the panel again").toHaveCount(1);
+});
 test("layout of Mistak's Analysis board", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await keepBefore(page, MISTAK_ENGINE_KEY, { on: false });
