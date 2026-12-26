@@ -28,6 +28,7 @@ import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
 import { loadReviewFile } from "./review-file.ts";
+import { sidewaysScroll } from "./sideways-scroll.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -80,45 +81,11 @@ async function settled(page: Page) {
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-/** The page's and the page area's sideways scroll, each with what passes its right edge furthest (the elements, then
- *  the text runs, outside any box that clips them): empty when neither scrolls sideways. */
+/** The page's and the page area's sideways scroll once the page has settled, each with what passes its right edge
+ *  furthest (sidewaysScroll): empty when neither scrolls sideways. */
 async function scrollsSideways(page: Page): Promise<string[]> {
   await settled(page);
-  return page.evaluate(() => {
-    const root = document.documentElement, area = document.getElementById("page");
-    const name = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}.${[...e.classList].slice(0, 4).join(".")}`;
-    /** Whether a box between `e` and the page's scroller clips `e` sideways (`e` itself too, with `self`). */
-    const clipped = (e: Element, self: boolean) => {
-      for (let a = self ? e : e.parentElement; a && a !== root && a !== area; a = a.parentElement)
-        if (getComputedStyle(a).overflowX !== "visible") return true;
-      return false;
-    };
-    /** The text runs past the edge in an element that ends inside it, as a long word in a paragraph: the first 3. */
-    const texts = (scroller: HTMLElement, edge: number) => {
-      const found: string[] = [], walker = document.createTreeWalker(scroller, NodeFilter.SHOW_TEXT);
-      for (let n = walker.nextNode(); n && found.length < 3; n = walker.nextNode()) {
-        const range = document.createRange(), parent = n.parentElement!;
-        range.selectNodeContents(n);
-        const right = Math.max(...[...range.getClientRects()].map(r => r.right));
-        if (right > edge + 0.5 && parent.getBoundingClientRect().right <= edge + 0.5 && !clipped(parent, true))
-          found.push(`text in ${name(parent)} to ${right.toFixed(1)} "${(n.textContent ?? "").trim().slice(0, 60)}"`);
-      }
-      return found;
-    };
-    const past = (scroller: HTMLElement, edge: number) => [...scroller.querySelectorAll("*")]
-      .map(e => ({ e, r: e.getBoundingClientRect() }))
-      .filter(({ e, r }) => r.width > 0 && r.right > edge + 0.5 && !clipped(e, false))
-      .sort((a, b) => b.r.right - a.r.right).slice(0, 3)
-      .map(({ e, r }) => `${name(e)} to ${r.right.toFixed(1)} "${(e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`)
-      .concat(texts(scroller, edge)).join("; ");
-    const out: string[] = [];
-    if (root.scrollWidth > root.clientWidth + 1)
-      out.push(`the page: ${root.scrollWidth} in ${root.clientWidth}; ${past(root, root.clientWidth)}`);
-    if (area && area.scrollWidth > area.clientWidth + 1)
-      out.push(`the page area: ${area.scrollWidth} in ${area.clientWidth}; ` +
-               past(area, area.getBoundingClientRect().left + area.clientLeft + area.clientWidth));
-    return out;
-  });
+  return (await page.evaluate(sidewaysScroll)).map(({ problem, detail }) => `${problem}\n${detail}`);
 }
 
 for (const s of SITES) {

@@ -55,6 +55,7 @@ import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { toMove } from "./move-header.ts";
+import { sidewaysScroll, type Problem } from "./sideways-scroll.ts";
 import { openSupport } from "./support-dialog.ts";
 import { NETWORK_WORDS, headerLine, holdNetworks } from "./network-hold.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
@@ -68,51 +69,17 @@ const FIXTURE = "tests/fixtures/hedgefund-review.json";
 /** The fixture's game record. */
 const fixtureRecord = () => JSON.parse(readFileSync(FIXTURE, "utf8")).record as string;
 
-/** A rule broken, as text, and for a page or a page area that scrolls sideways, what passes its right edge (`detail`). */
-interface Problem { problem: string; detail?: string }
 /** A problem, with the window's size where it showed. */
 interface ProblemAt extends Problem { width: number; height: number }
 /** A page's own rules, checked at each size besides the rules of `problems()`: what breaks them, as text. */
 type OwnRules = (page: Page) => Promise<string[]>;
 
-/** What breaks the rules at the page's current size: empty when nothing does. Where the page or the page area scrolls
- *  sideways, the detail names, from the same moment, the elements that pass its right edge furthest (outside any box
- *  that clips them: their name, left and right edges, text, and the font list of their style, which does not say which
- *  font draws them), and the font faces not loaded yet. A failure that comes now and then (a race) then names its
- *  element by itself. */
-function problems(page: Page): Promise<Problem[]> {
-  return page.evaluate(() => {
+/** What breaks the rules at the page's current size: empty when nothing does. The first rule, no sideways scroll, is
+ *  sidewaysScroll's, whose detail names what is too wide. */
+async function problems(page: Page): Promise<Problem[]> {
+  return [...await page.evaluate(sidewaysScroll), ...await page.evaluate(() => {
     const out: Problem[] = [];
     const name = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}.${[...e.classList].slice(0, 4).join(".")}`;
-    /** The elements in `scroller` that pass its right edge furthest, and the font faces not loaded yet, as lines. */
-    const pastTheEdge = (scroller: HTMLElement, edge: number) => {
-      const clipped = (e: Element) => {
-        for (let a = e.parentElement; a && a !== scroller; a = a.parentElement)
-          if (getComputedStyle(a).overflowX !== "visible") return true;
-        return false;
-      };
-      const elements = [...scroller.querySelectorAll("*")].map(e => ({ e, r: e.getBoundingClientRect() }))
-        .filter(({ e, r }) => r.width > 0 && r.right > edge + 0.5 && !clipped(e))
-        .sort((a, b) => b.r.right - a.r.right).slice(0, 5)
-        .map(({ e, r }) => `    ${name(e)}: left ${r.left.toFixed(1)}, right ${r.right.toFixed(1)}, ` +
-          `font "${getComputedStyle(e).fontFamily.replace(/"/g, "").slice(0, 40)}", ` +
-          `text "${(e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`);
-      const faces = new Map<string, number>();
-      for (const f of document.fonts) if (f.status !== "loaded") {
-        const face = `${f.family} ${f.weight} ${f.style}: ${f.status}`;
-        faces.set(face, (faces.get(face) ?? 0) + 1);
-      }
-      const fonts = [...faces].map(([f, n]) => (n > 1 ? `${f} (${n} faces)` : f)).join("; ") || "none";
-      return [`  at ${innerWidth} x ${innerHeight}, past its right edge (${edge.toFixed(1)}), furthest first:`,
-              ...(elements.length ? elements : ["    nothing"]),
-              `  font faces not loaded: ${fonts}`].join("\n");
-    };
-    const root = document.documentElement, area = document.getElementById("page");
-    if (root.scrollWidth > root.clientWidth + 1)
-      out.push({ problem: `the page scrolls sideways: ${root.scrollWidth} in ${root.clientWidth}`, detail: pastTheEdge(root, root.clientWidth) });
-    if (area && area.scrollWidth > area.clientWidth + 1)
-      out.push({ problem: `the page area scrolls sideways: ${area.scrollWidth} in ${area.clientWidth}`,
-                 detail: pastTheEdge(area, area.getBoundingClientRect().left + area.clientLeft + area.clientWidth) });
     for (const e of document.querySelectorAll("body *")) {
       if (!(e instanceof HTMLElement) || !e.offsetParent && getComputedStyle(e).position !== "fixed") continue;
       const s = getComputedStyle(e);
@@ -161,7 +128,7 @@ function problems(page: Page): Promise<Problem[]> {
         out.push({ problem: `a player's card runs ${card.scrollWidth - card.clientWidth} pixels past its box ` +
                             `(${card.scrollWidth} in ${card.clientWidth}): ${card.textContent?.replace(/\s+/g, " ").trim()}` });
     return out;
-  });
+  })];
 }
 
 /** The problems found, one line for each kind (its text without its numbers), with the sizes where it shows: the
