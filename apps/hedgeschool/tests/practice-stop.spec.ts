@@ -20,7 +20,7 @@
 // --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons, type Sent } from "./posthog.ts";
+import { allEvents, answerPostHog, keepBeacons, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { answerRequests, FAULT_MESSAGE } from "./engine-fault.ts";
@@ -95,16 +95,6 @@ const practiceErrors = (sent: Sent[]) => sent.filter(e => (e.event === "engine_e
 /** The events of a game's start and end. */
 const gameEvents = (sent: Sent[]) => sent.map(e => e.event).filter(e => e === "practice_start" || e === "practice_end");
 
-/** Every event of the tab, once its page has gone for the site's Privacy page: PostHog's client sends the events that
- *  it holds as the page goes, so they have all come once the page leave has (as cyanotype-events.spec.ts leaves). */
-async function allEvents(page: Page, base: string, sent: Sent[]): Promise<Sent[]> {
-  const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
-  const before = await leaves();
-  await page.goto(new URL("/privacy", base).href);
-  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
-  return withBeacons(page, sent);
-}
-
 /** Abort, confirmed. */
 async function abort(page: Page) {
   await page.getByRole("button", { name: "Abort", exact: true }).click();
@@ -170,7 +160,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         await abort(page);
         await expect(first).toBeVisible();
         // One failure, one report, and no event of a game's start or end: the bot never had the game.
-        const all = await allEvents(page, base(), sent);
+        const all = await allEvents(page, new URL("/privacy", base()).href, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(gameEvents(all)).toEqual([]);
         expect(errors).toEqual([]);
@@ -218,7 +208,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         }
         await expect(line).toHaveCount(0);
         // One failure, one report: the fault came once.
-        const all = await allEvents(page, base(), sent);
+        const all = await allEvents(page, new URL("/privacy", base()).href, sent);
         expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
         expect(errors).toEqual([]);
       });
@@ -253,7 +243,7 @@ for (const { site, base, bot, starting, key, choicesKey, engineKey, moves, names
         expect(stored[0].outcome).toBe("aborted");
         expect(stored[0].record).toMatch(inOrder(moves));
       }
-      const all = await allEvents(page, base(), sent);
+      const all = await allEvents(page, new URL("/privacy", base()).href, sent);
       expect(practiceErrors(all)).toEqual(["$exception", "engine_error"]);
       expect(gameEvents(all)).toEqual([]);
       if (!stores) expect(stored).toEqual([]);

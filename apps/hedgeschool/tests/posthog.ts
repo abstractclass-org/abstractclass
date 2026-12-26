@@ -170,7 +170,8 @@ export async function expectOneBoardReport(page: Page, sent: Sent[],
 /** The reports of the engine's errors, of every kind: the event engine_error, and PostHog's exception. */
 export const engineReports = (sent: Sent[]) => sent.filter(e => e.event === "engine_error" || e.event === "$exception");
 
-/** Every event of the tab of `page`, once its page has gone for the site's Privacy page, at the address `privacy`. */
+/** Every event of the tab of `page`, once its page has gone for the site's Privacy page, at the address `privacy`.
+ *  PostHog's client sends the events that it holds as the page goes, so they have all come once the page leave has. */
 export async function allEvents(page: Page, privacy: string, sent: Sent[]): Promise<Sent[]> {
   const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
   const before = await leaves();
