@@ -4,14 +4,15 @@
 // nothing searches. A page script sees each probe of measureNames (a hidden column of spans in the table's box) with a
 // MutationObserver, and keeps its names.
 // - Each probe holds only names that the view has not measured since its last full measure, so a result with only
-//   known names makes no probe. After each probe the page script makes a full measure, as a font's load does (a
-//   `loadingdone` event): the names that it holds were all measured before, and nameEm before it is the widest of
-//   every name, measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name.
-// - With the review done: a measure with only known names (the box shown again) makes no probe, and a font's load and a
-//   zoom (devicePixelRatio) make the view measure every name again, also when they come while the box has no width (a
-//   name is known only after a measure that ran).
-// A full measure (a font's load, the fonts' `ready`, a new font or size of the table, a zoom) starts the names that the
-// view knows again. Run it in the system's font and in CI's (HS_TEST_FONTS, page-log.ts). MISTAK_NAMES_GAME=<a PTN
+//   known names makes no probe, and neither does the load of a font that the table's font does not name (Fira Code, as
+//   the page starts). After each probe the page script makes a full measure, as the load of a font of the table's does
+//   (loadFont): the names that it holds were all measured before, and nameEm before it is the widest of every name,
+//   measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name.
+// - With the review done: a measure with only known names (the box shown again, another font's load) makes no probe,
+//   and a load of the table's font and a zoom (devicePixelRatio) make the view measure every name again, also when they
+//   come while the box has no width (a name is known only after a measure that ran).
+// A full measure (a load of the table's font, a new font or size of the table, a zoom) starts the names that the view
+// knows again. Run it in the system's font and in CI's (HS_TEST_FONTS, page-log.ts). MISTAK_NAMES_GAME=<a PTN
 // file>,<its results as the measure script's capture case keeps them> adds a case: a review of that game of Mistak's.
 // Run: npx playwright test tests/review-names.spec.ts --project=chromium, with BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -48,36 +49,42 @@ const SITES: Site[] = [
     games: takGames },
 ];
 
-/** A probe that the page script saw: its names, the screen's pixels, and what made it (`new`: a result or the box's
- *  width; `full`: a font's load, the script's own or the page's, or a new key). Its key is the view's: the table's
- *  font and size, and the screen's pixels (devicePixelRatio, which a zoom changes). The review's first probe, before
- *  any result, holds one empty name: the review has no name yet. */
+/** A probe that the page script saw: its names, its key, and what made it (`new`: a result or the box's width; `full`:
+ *  a new key). Its key is the view's: the table's font and size, how many web fonts of that font have loaded, and the
+ *  screen's pixels (devicePixelRatio, which a zoom changes). The review's first probe, before any result, holds one
+ *  empty name: the review has no name yet. */
 interface Probe { names: string[]; key: string; kind: "new" | "full" }
 /** A full measure after a probe: nameEm before it, the widest of every name measured in the page, the number of names
  *  that the view measured, and those of them that no probe had measured before. */
 interface Check { before: number; fresh: number; names: number; missing: string[] }
-interface Watch { probes: Probe[]; checks: Check[]; problems: string[]; check: () => Check | null }
+interface Watch { probes: Probe[]; checks: Check[]; problems: string[]; check: () => Check | null;
+  loadFont: (family?: string) => void }
 declare global { interface Window { __names?: Watch } }
+
+/** A font file for loadFont, in base64. */
+const FONT = readFileSync(new URL(import.meta.resolve(
+  "@fontsource-variable/fira-code/files/fira-code-latin-wght-normal.woff2"))).toString("base64");
 
 /** In the page (an init script): sees each probe of measureNames, and with `auto` makes a full measure after each
  *  probe of new names. `problems`: each probe of new names that holds a name that the view had measured. */
-function watchNames(auto: boolean) {
+function watchNames([auto, font]: readonly [boolean, string]) {
   const HIDDEN = "position: absolute; visibility: hidden; white-space: pre; display: flex; flex-direction: column; "
     + "align-items: start";
   const all = new Set<string>(); // every name that a probe measured
-  let known = new Set<string>(), box: Element | null = null, font = false, checking = false, queued = false;
-  const w: Watch = window.__names = { probes: [], checks: [], problems: [], check: () => null };
-  const take = (records: MutationRecord[], kindOf: Probe["kind"]) => {
+  let known = new Set<string>(), box: Element | null = null, queued = false;
+  const w: Watch = window.__names = { probes: [], checks: [], problems: [], check: () => null, loadFont: () => {} };
+  const take = (records: MutationRecord[]) => {
     for (const r of records) for (const node of r.addedNodes) {
       const div = node instanceof HTMLDivElement ? node : null;
       if (!div || div.style.visibility !== "hidden" || div.style.flexDirection !== "column") continue;
       box = r.target as Element;
-      let kind = kindOf;
       const names = [...div.children].map(span => span.textContent ?? "");
-      // A new font or size of the table, or a zoom (new pixels), makes the view measure every name again
-      const table = box.querySelector("table"), style = table && getComputedStyle(table);
-      const key = `${style?.fontFamily} ${style?.fontSize} ${devicePixelRatio}`;
-      if (w.probes.length && w.probes.at(-1)!.key !== key) kind = "full";
+      // A new font or size of the table, a load of its font, or a zoom (new pixels) makes the view measure every name
+      // again
+      const { fontFamily, fontSize } = getComputedStyle(box.querySelector("table")!);
+      const loaded = [...document.fonts].filter(f => f.status === "loaded" && fontFamily.includes(f.family)).length;
+      const key = `${fontFamily} ${fontSize} ${loaded} ${devicePixelRatio}`;
+      const kind = w.probes.length && w.probes.at(-1)!.key !== key ? "full" : "new";
       w.probes.push({ names, key, kind });
       if (kind === "full") known = new Set(names);
       else {
@@ -91,33 +98,26 @@ function watchNames(auto: boolean) {
       if (kind === "new" && auto && !queued) { queued = true; setTimeout(() => { queued = false; w.check(); }); }
     }
   };
-  const seen = new MutationObserver(records => take(records, font ? "full" : "new"));
+  const seen = new MutationObserver(take);
   seen.observe(document, { childList: true, subtree: true });
-  // A font's load in the page (`loadingdone`, or `ready`, which the view also takes): its full measure comes in the
-  // same task, before the observer's next call. This script runs before the view, so its listener runs before the
-  // view's. `ready` is often resolved when the view takes it: each promise that the view gets from it marks the load
-  // first, in the view's own chain.
-  const fontLoad = () => {
-    if (checking) return;
-    take(seen.takeRecords(), "new");
-    font = true;
-    setTimeout(() => { font = false; });
+  // A font of `family` loads, by default one of the table's own. The face is made from the file's bytes, so it is loaded
+  // at once, and it draws nothing: no text has its weight, or its one character.
+  w.loadFont = family => {
+    family ??= getComputedStyle(box!.querySelector("table")!).fontFamily.match(/"([^"]+)"/)![1];
+    const bytes = Uint8Array.from(atob(font), c => c.charCodeAt(0));
+    const face = new FontFace(family, bytes, { weight: "1", unicodeRange: "U+F8FF" });
+    if (face.status !== "loaded") throw new Error(`the test's font is ${face.status}`);
+    document.fonts.add(face);
+    document.fonts.dispatchEvent(new Event("loadingdone"));
   };
-  document.fonts.addEventListener("loadingdone", fontLoad);
-  const ready = Object.getOwnPropertyDescriptor(FontFaceSet.prototype, "ready")!.get!;
-  Object.defineProperty(document.fonts, "ready", {
-    get() { return (ready.call(this) as Promise<FontFaceSet>).then(fonts => { fontLoad(); return fonts; }); },
-  });
   w.check = () => {
     const table = box?.querySelector("table");
     if (!box || !table) return null;
     const before = parseFloat(table.style.getPropertyValue("--name-em")) || 0;
-    take(seen.takeRecords(), "new");
+    take(seen.takeRecords());
     const from = w.probes.length, measured = new Set(all);
-    checking = true;
-    document.fonts.dispatchEvent(new Event("loadingdone"));
-    checking = false;
-    take(seen.takeRecords(), "full");
+    w.loadFont();
+    take(seen.takeRecords());
     const names = w.probes.slice(from).flatMap(p => p.names);
     const missing = names.filter(n => !measured.has(n));
     // Every name, measured again as the view measures it: each in a span of its own, in the rows' two weights
@@ -160,7 +160,7 @@ async function review(page: Page, site: Site, game: Game, pace: number, auto: bo
     };
   }), [NAME, Object.values(STORES), STORES.games, stored] as const);
   await page.addInitScript(replay, { table: replies(game.results, site.names), pace });
-  await page.addInitScript(watchNames, auto);
+  await page.addInitScript(watchNames, [auto, FONT] as const);
   await page.goto(site.url("/review#game=names"));
   await page.getByText(/^Review done/).waitFor({ timeout: 5 * 60_000 });
 }
@@ -208,7 +208,7 @@ for (const site of SITES)
       });
 
 for (const site of SITES)
-  test(`${site.name}'s name slot after a review: known names make no probe, a font's load and a zoom measure all`,
+  test(`${site.name}'s name slot after a review: known names make no probe, its font's load and a zoom measure all`,
     async ({ page }) => {
       test.skip(site.name === "Mistak" && !MISTAK, NO_MISTAK);
       await page.setViewportSize({ width: 390, height: 844 });
@@ -222,8 +222,8 @@ for (const site of SITES)
       };
       await tab("Analysis").click();
       await frames(page);
-      // The table's font file is fetched when its text first shows, and its load makes a full measure by design: the
-      // first count waits for it. Not by document.fonts.ready: watchNames takes each read of it as the view's.
+      // A font file is fetched when its text first shows, and a load of the table's font makes a full measure by design:
+      // the first count waits for it.
       await page.waitForFunction(() => document.fonts.status === "loaded");
       await frames(page);
       const count = async () => (await watched(page)).probes.length;
@@ -232,8 +232,12 @@ for (const site of SITES)
       // The box gets its width again: measureNames runs, and every name is known
       await showAgain();
       expect(await count(), "the probes after the box is shown again").toBe(first);
-      // A font's load (the page script's full measure): every name again. Each was measured before, and nameEm was the
-      // widest of them all.
+      // The load of a font that the table's font does not name: every name is known
+      await page.evaluate(() => window.__names!.loadFont("Another font"));
+      await frames(page);
+      expect(await count(), "the probes after another font's load").toBe(first);
+      // A load of the table's font (the page script's full measure): every name again. Each was measured before, and
+      // nameEm was the widest of them all.
       const check = await page.evaluate(() => window.__names!.check());
       await frames(page);
       const font = (await watched(page)).probes.slice(first);
@@ -260,7 +264,7 @@ for (const site of SITES)
       // measured yet starts its names again at its first measure, so the review's own start does not show this.)
       await tab("Report").click();
       await zoom(1);
-      await page.evaluate(() => document.fonts.dispatchEvent(new Event("loadingdone")));
+      await page.evaluate(() => window.__names!.loadFont());
       await frames(page);
       expect(await count(), "the probes of a font's load in a box with no width").toBe(first + 2);
       await tab("Analysis").click();

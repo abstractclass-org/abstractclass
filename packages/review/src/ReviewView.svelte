@@ -1270,8 +1270,9 @@
     return [...names].join("\n");
   });
   // The names that nameEm holds (measureNames), each by its text, and what a name's width in em depends on: the
-  // table's font and size and the screen's pixels (devicePixelRatio, which a zoom changes). A change of these clears
-  // the set, as do a font that loads (fontsLoaded) and a new form of the names (growNameEm).
+  // table's font and size, how many web fonts of that font have loaded, and the screen's pixels (devicePixelRatio, which
+  // a zoom changes). A change of these clears the set, as does a new form of the names (growNameEm). A font that the
+  // table's font does not name, such as Fira Code, clears nothing when it loads: it changes no width here.
   const measured = new Set<string>();
   let measuredIn = "";
   /** Measures the review's widest name (`reviewNames`) for the name slot (`--name-em`, Hedge School's `nameText`,
@@ -1285,7 +1286,10 @@
    *  instead. */
   function measureNames() {
     if (!tableBox || !table || glyphs) return;
-    const { fontFamily, fontSize } = getComputedStyle(table), key = `${fontFamily} ${fontSize} ${devicePixelRatio}`;
+    const { fontFamily, fontSize } = getComputedStyle(table);
+    const loaded = [...document.fonts ?? []].filter(face =>
+      face.status === "loaded" && fontFamily.includes(face.family.replace(/["']/g, ""))).length;
+    const key = `${fontFamily} ${fontSize} ${loaded} ${devicePixelRatio}`;
     if (key !== measuredIn || nameEmOf !== glyphs) { measured.clear(); measuredIn = key; }
     const names = reviewNames.split("\n").filter(text => !measured.has(text));
     if (!names.length || !tableBox.clientWidth) return; // a hidden tab's box measures nothing
@@ -1374,7 +1378,8 @@
       measureColumns(); if (hadNoWidth) measureNames(); fitNames();
     });
     sized.observe(tableBox);
-    const fontsLoaded = () => { measured.clear(); measureColumns(); measureNames(); fitNames(); };
+    // Both: WebKit gives `ready` alone. The second finds the names measured (measureNames, its key).
+    const fontsLoaded = () => { measureColumns(); measureNames(); fitNames(); };
     void document.fonts?.ready.then(fontsLoaded);
     document.fonts?.addEventListener("loadingdone", fontsLoaded);
     return () => { sized.disconnect(); document.fonts?.removeEventListener("loadingdone", fontsLoaded); };

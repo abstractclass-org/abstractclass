@@ -16290,7 +16290,7 @@ not read its record, and only there did the problem's line go when the player ty
   buttons in their place (a layout shift of 0.0026 without it, 2026-10-18).
 - **What is left:** `measureNames` measures the move list's names in two weights, in about 717 elements. It does so as
   the review mounts (about 30 ms for each weight), and in four more passes later, of which two come after the first
-  paint (about 10 ms each).
+  paint (about 10 ms each). The next entry takes the four away.
 - **The layout shift** is 0 at 1,366 × 657. At 390 × 760 and 390 × 1,100 it is 0 once the visitor has answered the
   consent card, in 6 reloads each. While the card waits for an answer, it is 0.41 and 0.28 in most reloads, before and
   after this change: the room that the page keeps for the card at its end moves as the page fills.
@@ -16379,3 +16379,20 @@ follows pushes the room down.
 - **The board's column in the "fill" form** (Cyanotype, Mistak) is not watched. With it, Mistak's page had 13 to 22
   errors "ResizeObserver loop completed with undelivered notifications" in a run of 304 sizes, and has none without it.
   The square form watches it, as the review does. Without it, the step bar's own change of lines gave that error.
+
+### The review's names are measured once as it loads (2026-12-26)
+
+- **The problem:** as a stored review loaded, `measureNames` (`packages/review/src/ReviewView.svelte`) measured every
+  name three times: as the view mounts, at `document.fonts.ready` and at `loadingdone`. Each run makes the browser
+  compute the styles of its probe twice, once for each weight. The two later runs held no new name.
+- **The cause:** each load of a font cleared the set of the measured names. The font that loads with the page is Fira
+  Code. The names are measured in the table's font, which is the system's on the three sites.
+- **The decision:** the key of the set also counts the loaded web fonts that the table's font names. Only a change of
+  the key clears the set. A late font of the table's own still has every name measured again.
+- **Both events stay.** Chromium 153 gives `loadingdone`, then `ready`. Playwright's WebKit 26.6 gives only `ready`.
+- **The result,** in Chrome's trace of a stored review's reload, in Playwright's Chromium 153, headless, at 1,366 × 657
+  pixels, in Segoe UI and in DejaVu Sans: 2 style passes in place of 6. Each pass computes 717 elements on Hedge
+  School, 283 on Cyanotype with its moves as text, and 122 on Mistak, as before. In glyphs there was no pass, and there
+  is none.
+- **Not taken:** both weights in one probe with two columns. It makes one pass of two, over the same number of elements
+  in all. A probe outside the table's box gains nothing: the elements of a pass are the probe's own.

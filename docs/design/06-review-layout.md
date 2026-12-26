@@ -358,22 +358,22 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     name has a slot as wide as the widest name of the review. The names are each candidate's name in each position's
     results, in the searched results and in the Analysis board's position. Each name is measured in both weights of the
     rows: the first row's semibold and the others' regular. In Segoe UI the semibold is the narrower. The view measures
-    these names when the review opens and its fonts are ready, and again when the names change their form (text or
-    glyphs). So the names keep one size from position to position, they show in full where the cell has room, in every
-    font, and the marks after them line up. A search on the Analysis board that reports a wider name widens the slot.
-    The slot never gets narrower in a review. In glyphs, a name is a drawing that the view cannot measure from its text:
-    there the slot follows the widest name that the table has shown. A name never passes its cell.
-    Below its least size the name is cut, and its last 1.25 em fades out, so that the player sees that it is cut.
-    While a name in the table is smaller than its full size or cut, the Move header is a button with a mark:
-    "Move ›" (Hedge School's "Edge ›"). A click
-    opens the column: every name at its full size, in a column as wide as the widest name, and the table as wide as it
-    then needs, so that its box scrolls sideways. The # and Move columns come first, so they show at the scroll's start,
-    and the others scroll in from the right. A second click ("Move ‹") closes it. The column stays open from position to
-    position until that click, and the page does not keep it. While the box scrolls sideways, it grows by its scroll
-    bar's height, so that its rows stay in view. With nothing to open, the header is the plain word, and a click does
-    nothing. The button's name is the column's word, because a screen reader reads the header's name with each cell of
-    the column. Its title ("Show the moves in full") is its description, and `aria-expanded` gives its state. A click
-    does not take the focus, so that the page's keys stay on the game.
+    these names when the review opens. It measures them again when a web font that the table's font names loads, and
+    when the names change their form (text or glyphs). So the names keep one size from position to position, they show
+    in full where the cell has room, in every font, and the marks after them line up. A search on the Analysis board
+    that reports a wider name widens the slot. The slot never gets narrower in a review. In glyphs, a name is a drawing
+    that the view cannot measure from its text: there the slot follows the widest name that the table has shown. A name
+    never passes its cell. Below its least size the name is cut, and its last 1.25 em fades out, so that the player sees
+    that it is cut. While a name in the table is smaller than its full size or cut, the Move header is a button with a
+    mark: "Move ›" (Hedge School's "Edge ›"). A click opens the column: every name at its full size, in a column as wide
+    as the widest name, and the table as wide as it then needs, so that its box scrolls sideways. The # and Move columns
+    come first, so they show at the scroll's start, and the others scroll in from the right. A second click ("Move ‹")
+    closes it. The column stays open from position to position until that click, and the page does not keep it. While
+    the box scrolls sideways, it grows by its scroll bar's height, so that its rows stay in view. With nothing to open,
+    the header is the plain word, and a click does nothing. The button's name is the column's word, because a screen
+    reader reads the header's name with each cell of the column. Its title ("Show the moves in full") is its
+    description, and `aria-expanded` gives its state. A click does not take the focus, so that the page's keys stay on
+    the game.
 
 ## Why
 
