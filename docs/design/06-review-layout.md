@@ -318,7 +318,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
       when the address brings a board, in a window of 400 pixels or more, the page shows no cards and no board until its
       code has read the link (its `pageMarks.ts`). The side panel shows from the first frame, with its line. In one
       column the panel is under the board's place, so its line stands at the top of that place until then. In a narrower
-      window each link's cards take the same lines as the new board's, so the skeleton shows from the first frame.
+      window each link's cards take the same lines as the new board's, in each font measured, so the skeleton shows from
+      the first frame.
     - **The board's points are drawn with CSS** (`.board-points`), where `Board.svelte` draws them: 19 by 19, one
       unit apart, in a board 20.6 units wide.
     - **Only where the address names a game:** the skeleton shows once the page has read the game, so that the

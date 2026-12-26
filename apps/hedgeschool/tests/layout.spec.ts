@@ -724,7 +724,7 @@ for (const [name, path, moves, win] of [
 // The page's HTML holds the new 5x5 board's cards, and the link after the `#` is read only once the page's code runs. So
 // from 400 pixels up the page shows no cards and no board before that (Mistak's pageMarks.ts), and then those of the link,
 // in their place. In a narrower window each link's cards take the same lines as the new board's, so the skeleton shows
-// from the first frame. The side panel shows from the first frame too, with its line, and stays where it is. In DejaVu
+// from the first frame. The side panel shows from the first frame too, with its line, and stays at these widths. In DejaVu
 // Sans at 1280 pixels, Black's card of a 6x6 board with a komi of 1.5 takes one line more than the new board's: the board
 // moved 22 pixels down. In Segoe UI it takes no line more, so run the case with HS_TEST_FONTS on Windows. The scripts wait
 // until the HTML has had its frames, and the engine's manifest until the skeleton has had its own.
