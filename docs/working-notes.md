@@ -159,10 +159,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   - **`must`:** no line of the case holds it, or more than one does. A check in a helper is not in the case. Name its
     line as `"FILE:LINE:"`, which the refusal gives.
   - **`"FILE:LINE:"`:** the file or the line is not there.
+  - **`edits`:** a file is not there, or it does not hold the text exactly once.
 
   The look needs no package, so it is the same on GitHub's runner. It knows the title of a case that is one plain
   string, in no loop and under no condition. What the spec's text leaves open is not refused, for example a title
-  that is built in a loop over the sites. The run goes on, and a line "not checked before the start" names it. No look
+  that is built in a loop over the sites. For such a run, only a `must` that stands in helpers alone is refused. Else
+  the run goes on, and a line "not checked before the start" names it. No look
   at the text shows that another check, before the line that `must` names, now stops the case: only the run shows that.
 
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one

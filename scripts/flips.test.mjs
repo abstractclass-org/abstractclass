@@ -235,13 +235,37 @@ test("what the text of the spec does not settle is not refused, and a line says 
   // The case's function on the line after the title
   assert.deepEqual(await ahead([{ case: "zz", must: "toBe(1)" }],
     { [file]: 'test("zz",\n  async () => {\n    toBe(1);\n  });\n' }), []);
-  // No case holds the line once: whichever it is, the run cannot come out right
-  await assert.rejects(ahead([{ ...back, must: "sent" }]), /no case .* "sent" in one line: it is at a\.spec\.ts:1, /);
+  // The line is in a helper: whichever the case is, the run cannot come out right
+  await assert.rejects(ahead([{ ...back, must: "sent" }]), /"sent" stands in a helper, .*: it is at a\.spec\.ts:1, /);
+  const kept = "  async function kept() {\n    if (WIDE) {\n      toBe(1);\n    }\n  }\n";
+  const inside = `test.describe("phone", () => {\n${kept}  test(NAME, () => kept());\n});\n`;
+  await assert.rejects(ahead([{ case: "zz", must: "toBe(1)" }], { [file]: inside }), /in a helper, .*a\.spec\.ts:4, /);
   // Runs with the same reason share its line
   assert.match((await ahead([{ case: "zzz" }, back]))[0], /: r1, r2: /);
 });
 
+test("a right run is not refused for a case that the look does not know", async () => {
+  // Each of these runs came out right in Playwright 1.63, beside a case whose title is not known
+  const body = '("zz", () => {\n  toBe(1);\n});\n', twice = 'test("zz b", () => {});\n';
+  for (const text of [
+    `phoneTest${body}`, `it${body}`, `(WIDE ? test : test.skip)${body}`, `test.fail.only${body}`, `test<Own>${body}`,
+    `test\n  .fail${body}`, `test("a", () => {}); test("zz", () => { toBe(1); });\n`,
+    'phone("zz", () => {\n  const check = () => {\n    toBe(1);\n  };\n  check();\n});\n',
+    'const both = title => {\n  test(title, () => {\n    toBe(1);\n  });\n};\nboth("zz");\n',
+    'shared("zz");\n', // it makes its case in another file, which holds the line
+    // The text of a second case, which does not run
+    `const A = 1; /*\n${twice}*/\ntest${body}`, `const A = \`\n${twice}\`;\ntest${body}`,
+    `test.describe("d", () => {\n\t/*\n\t${twice}\t*/\n\ttest("zz", () => toBe(1));\n});\n`,
+    `test.describe("d", () => { if (!WIDE) {\n  ${twice}} });\ntest${body}`,
+  ]) {
+    const files = { "apps/hedgeschool/tests/a.spec.ts": `${text}test(NAME, () => {\n  toBe(9);\n});\n` };
+    await assert.doesNotReject(ahead([{ case: "zz", must: "toBe(1)" }], files), text);
+  }
+});
+
 test("one refusal names the faults of all runs, on one line", async () => {
+  // Runs with the same reason share its words
+  await assert.rejects(ahead([{ must: "toBe(1)" }, {}, { must: "toBe(1)" }]), /^Error: r1, r3 cannot start [^;]*$/);
   await assert.rejects(ahead([{ must: "toBe(1)" }, {}, { spec: "b.spec.ts" }, { case: "a link", must: "b.ts:9:" },
     { edits: [{ file: "apps/mistak/b.ts", text: "x\ny", to: "" }] }]), ({ message }) => {
     assert.deepEqual(message.match(/r\d cannot/g), ["r1 cannot", "r3 cannot", "r4 cannot", "r4 cannot", "r5 cannot"]);

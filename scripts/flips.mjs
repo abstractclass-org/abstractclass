@@ -16,10 +16,10 @@
 //            (it passed its minutes or the case's own time limit, or it left no report) ends the run's repeats
 // scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
 // Before any run it reads the files at REV, with each run's edits, and refuses a table with a run that cannot come out
-// right: a file or an edit's text is not there, two titles hold the `case` text, or `must` is not in one line of the
-// case. A title can be built when the spec runs. What the text of the spec then leaves open is not refused: the run
-// goes on, and a line "flips: not checked before the start: <the runs>: <why>" says so (lookAhead). This needs no
-// package, so GitHub's runner does the same before its npm ci.
+// right: a file is not there, an edit's text is not there once, two titles hold the `case` text, or `must` is in a
+// helper or not in one line of the case. A title can be built when the spec runs. What the text of the spec then leaves
+// open is not refused: the run goes on, and a line "flips: not checked before the start: <the runs>: <why>" says so
+// (lookAhead). This needs no package, so GitHub's runner does the same before its npm ci.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -90,13 +90,6 @@ export function edited(edits, read) {
   return files;
 }
 
-/** The files that a run changes, as `edited` gives them. It throws why the run cannot start: `read` throws when a file
- *  is not there. */
-export function filesOf({ spec, edits = [] }, read) {
-  read(TESTS + spec);
-  return edited(edits, read);
-}
-
 const indent = line => line.search(/\S/);
 
 /** The last line of the case that starts at `line` (both from 1). The case ends before the next line that is indented
@@ -105,6 +98,10 @@ function caseEnd(lines, line) {
   const next = lines.findIndex((text, i) => i >= line && text.trim() && indent(text) <= indent(lines[line - 1]));
   return next < 0 ? lines.length : next;
 }
+
+/** How many lines of the case that starts at `line` hold `must`. A run comes out right only when it is one. */
+const holding = (lines, line, must) =>
+  lines.slice(line - 1, caseEnd(lines, line)).filter(text => text.includes(must)).length;
 
 const NAMED = /^([^:]+):(\d+):/; // a `must` that names a line by its file and number
 /** A line as such a `must` names it. */
@@ -132,65 +129,82 @@ export function verdict(report, must, linesOf) {
   const lines = linesOf(file), text = lines[at - 1] ?? "", where = placeOf(file, lines, at);
   const words = `failed at ${where.slice(0, 180)}`;
   if (NAMED.test(must)) return [where.startsWith(must), words];
-  const end = caseEnd(lines, spec.line);
-  const inCase = basename(file) === basename(spec.file) && at >= spec.line && at <= end;
+  const inCase = basename(file) === basename(spec.file) && at >= spec.line && at <= caseEnd(lines, spec.line);
   if (!inCase) return [false, `${words} (outside the case)`];
-  const times = lines.slice(spec.line - 1, end).filter(line => line.includes(must)).length;
+  const times = holding(lines, spec.line, must);
   if (times > 1) return [false, `${words} (${times} lines of the case hold ${JSON.stringify(must)})`];
   return [must !== "passes" && text.includes(must), words];
 }
 
-/** The lines of a spec that open a case. `title` is what --grep reads, where the lines give it as plain strings. The
- *  case is `sure` to run, once, when it is in nothing but describes with such titles or none. */
-function casesOf(spec, text) {
-  const lines = text.replace(/^ *\/\*[^]*?\*\//gm, comment => comment.replace(/./g, "")).split("\n");
-  // The case's function can start on the line after the title
-  const titleOf = (i, call) => lines[i].trim().startsWith(`${call}(`) ? `${lines[i].trim()} ${lines[i + 1]?.trim()}`
-    .slice(call.length).match(/^\((["'`])((?:(?!\1|\\|\$\{).)*)\1, (async )?\(/)?.[2] : undefined;
+/** A line and the lines around it by the indents, the outermost first. */
+function around(lines, line) {
+  const found = [lines[line - 1]];
+  for (let i = line - 2; i >= 0 && indent(found[0]) > 0; i--) {
+    if (lines[i].trim() && indent(lines[i]) < indent(found[0])) found.unshift(lines[i]);
+  }
+  return found.map(text => text.trim());
+}
+
+const TITLE = /^test(?:\.describe)?\((["'`])((?:(?!\1|\\|\$\{).)+)\1, (?:async )?\(/;
+
+/** The cases of a spec whose own title is one plain string. A case is `sure` to run, once, when it is in nothing but
+ *  describes with such titles. */
+function casesOf(text) {
+  const lines = text.split("\n");
   return lines.flatMap((line, i) => {
-    if (!/(?<![.\w])test(\.(skip|fixme|fail|only))?\(/.test(line)) return [];
-    const titles = [titleOf(i, "test")];
-    for (let j = i - 1, inner = line; j >= 0; j--) {
-      if (!lines[j].trim() || indent(lines[j]) >= indent(inner)) continue;
-      inner = lines[j];
-      titles.unshift(inner.trim().startsWith("test.describe(() => {") ? "" : titleOf(j, "test.describe"));
-    }
-    const title = titles.at(-1) && titles.filter(Boolean).join(" ");
-    return { line: i + 1, title, sure: !titles.includes(undefined) && !text.includes(".only(") };
+    // The case's function can start on the line after the title
+    const own = line.trim().startsWith("test(") && `${line.trim()} ${lines[i + 1]?.trim()}`.match(TITLE)?.[2];
+    if (!own) return [];
+    const before = lines.slice(0, i).join("\n"); // a comment or a string can hold the text of a case
+    if (before.lastIndexOf("/*") > before.lastIndexOf("*/") || before.split("`").length % 2 === 0) return [];
+    const outer = around(lines, i + 1).slice(0, -1)
+      .map(one => one.endsWith("=> {") ? one.match(TITLE)?.[2] : undefined);
+    const sure = !outer.includes(undefined) && !text.includes(".only(");
+    return { line: i + 1, title: [...outer.filter(Boolean), own].join(" "), sure };
   });
+}
+
+/** Whether a line is in a helper and in no case. A failure counts only when the case's first line is around it
+ *  (`verdict`), and that line can call `test` by another name. So a line is in a helper when the first line around it
+ *  that is no describe opens a function or a constant, and no line from there to it has "test". */
+function inHelper(lines, line) {
+  const near = around(lines, line), own = near.slice(near.findIndex(text => !text.startsWith("test.describe(")));
+  return /^(export )?(async )?(const|function)\b/.test(own[0]) && !own.some(text => /test\b/i.test(text));
 }
 
 /** What the text of a run's spec says of its `case` and `must`: a `fault` when the run cannot come out right, or that
  *  the text leaves it `open`. */
 function caseFault({ spec, case: words, must }, text) {
-  const file = basename(spec), lines = text.split("\n"), cases = casesOf(spec, text);
-  const holders = cases.filter(({ title }) =>
-    title && `chromium ${spec} ${title}`.toLowerCase().includes(words.toLowerCase()));
-  const sure = holders.filter(one => one.sure);
+  const file = basename(spec), lines = text.split("\n"), what = JSON.stringify(must);
+  // As the --grep of runCase reads it: the project, the file and the titles, whatever the capitals
+  const holders = casesOf(text).filter(({ title }) =>
+    `chromium ${spec} ${title}`.toLowerCase().includes(words.toLowerCase()));
+  const sure = holders.filter(one => one.sure), [one] = sure;
   if (sure.length > 1) {
     const named = sure.map(({ line, title }) => `${file}:${line} ${JSON.stringify(title)}`).join(", ");
     return { fault: `${sure.length} titles hold ${JSON.stringify(words)}, and --grep finds each: ${named}` };
   }
-  // With no sure case, each one that is not sure can be the run's
-  const could = sure.length ? sure : cases.filter(one => !one.sure);
-  const times = ({ line }) => lines.slice(line - 1, caseEnd(lines, line)).filter(one => one.includes(must)).length;
-  if (must !== "passes" && !NAMED.test(must) && could.length && could.every(one => times(one) !== 1)) {
-    const at = lines.flatMap((line, i) => line.includes(must) ? `${file}:${i + 1}` : []), [one] = could;
-    const what = JSON.stringify(must), there = at.length
-      ? `it is at ${at.join(", ")}, and a must like "${at[0]}:" names one line`
+  if (must !== "passes" && !NAMED.test(must)) {
+    const at = lines.flatMap((line, i) => line.includes(must) ? i + 1 : []);
+    const there = at.length
+      ? `it is at ${at.map(line => `${file}:${line}`).join(", ")}, and a must like "${file}:${at[0]}:" names one line`
       : `no line of ${file} has it, and a must like "FILE:LINE:" names a line of another file`;
-    return { fault: sure.length
-      ? `${what} stands in ${times(one)} lines of the case (${file}:${one.line}-${caseEnd(lines, one.line)}): ${there}`
-      : `no case that can have the title holds ${what} in one line: ${there}` };
+    const times = one && holding(lines, one.line, must), last = one && caseEnd(lines, one.line);
+    if (one && times !== 1) {
+      return { fault: `${what} stands in ${times} lines of the case (${file}:${one.line}-${last}): ${there}` };
+    }
+    if (!one && at.length && at.every(line => inHelper(lines, line))) {
+      return { fault: `${what} stands in a helper, and in no case: ${there}` };
+    }
   }
-  return { open: holders.length !== 1 || !sure.length };
+  return { open: holders.length !== 1 || !one };
 }
 
 /** Looks at the runs before any of them starts, in the files at `commit` with each run's edits. It throws why the table
  *  is refused, with the faults of all runs, and gives the lines about the runs that the text does not settle. `git`
  *  runs a Git command in the repository. */
 export function lookAhead(runs, commit, git) {
-  const texts = new Map(), faults = [], notes = new Map();
+  const texts = new Map(), faults = [], open = []; // pairs of a run's name and why
   const read = file => {
     if (!texts.has(file)) {
       const { status, stdout } = git("show", `${commit}:${file}`);
@@ -212,18 +226,23 @@ export function lookAhead(runs, commit, git) {
       : `${name} has ${files.map(lines => lines.length).join(" or ")} lines, and "must" names line ${line}`;
   };
   for (const run of runs) {
-    const add = why => faults.push(`${run.name} cannot start at ${commit.slice(0, 8)}: ${why}`);
-    let files;
-    try { files = filesOf(run, read); } catch (error) { add(error.message); continue; }
-    const now = file => files.get(file) ?? read(file);
-    const named = NAMED.test(run.must) && lineFault(run.must, now);
-    const { fault, open } = caseFault(run, now(TESTS + run.spec));
-    for (const why of [named, fault]) if (why) add(why);
-    if (open) notes.set(run.spec, [...notes.get(run.spec) ?? [], run.name]);
+    const { name, must, edits = [] } = run, spec = TESTS + run.spec;
+    try {
+      read(spec);
+      const files = edited(edits, read), now = file => files.get(file) ?? read(file);
+      const look = caseFault(run, now(spec)), named = NAMED.test(must) && lineFault(must, now);
+      for (const why of [named, look.fault]) if (why) faults.push([name, why]);
+      const why = `the text of ${run.spec} does not show for sure which one case has the title`;
+      if (look.open) open.push([name, why]);
+    } catch (error) { faults.push([name, error.message]); }
   }
-  if (faults.length) throw new Error(faults.join("; "));
-  return [...notes].map(([spec, names]) => `not checked before the start: ${names.join(", ")}: `
-    + `the text of ${basename(spec)} does not show for sure which one case has the title`);
+  /** One text for the runs that have the same reason. */
+  const tell = (pairs, words) => [...Map.groupBy(pairs, ([, why]) => why)]
+    .map(([why, same]) => words(same.map(([name]) => name).join(", "), why));
+  if (faults.length) {
+    throw new Error(tell(faults, (names, why) => `${names} cannot start at ${commit.slice(0, 8)}: ${why}`).join("; "));
+  }
+  return tell(open, (names, why) => `not checked before the start: ${names}: ${why}`);
 }
 
 /** The verdict on a run with `times`, from the verdicts on its repeats. There are fewer of them when one ended the
@@ -411,7 +430,7 @@ async function flip(runs, { root, tree, commit, out, port }) {
 
   const add = ["-C", root, "worktree", "add", "--detach", tree, commit];
   await step("git worktree add", 5, "git", add, { log: log("worktree") });
-  for (const run of runs) files.set(run, filesOf(run, file => readFileSync(join(tree, file), "utf8")));
+  for (const run of runs) files.set(run, edited(run.edits, file => readFileSync(join(tree, file), "utf8")));
   const build = run => JSON.stringify([run.sites, run.edits.filter(({ file }) => !file.startsWith(TESTS))]);
   let ready;
   for (const group of Map.groupBy(files.keys(), build).values()) {

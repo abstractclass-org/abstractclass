@@ -1205,9 +1205,15 @@ abscls-x2dd.97. `flips.mjs` looked at `case` and `must` only after a run. Tables
 whose `case` was in two titles, took minutes on GitHub and then failed, with the change under test right. Both scripts
 now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 
-- **A right table is never refused.** A run is refused only when no case that could have its title holds `must` in one
-  line, or when two plain titles that hold the `case` text both run. What stays open is a line of the output, and the
-  run goes on.
+- **A right table is not refused.** A run whose title is known is refused when `must` is not in one line of the case,
+  or when two plain titles that hold the `case` text both run. A run whose title is not known is refused only when
+  `must` stands in helpers alone. What stays open is a line of the output, and the run goes on. One limit is known: two
+  such titles in a describe that returns between them count as both running. No spec has this.
+- **The first rule for a title that is not known was left out.** It refused the run when no line with `test(` opened a
+  case that holds `must`. Small specs, run in Playwright, showed 12 forms of a right run that it refused, such as a case
+  opened by another name than `test`, or made in another file. A failure counts only with its case's first line around
+  it, by the indents. So the look goes from the line of `must` outwards, and a line that it does not know leaves the run
+  open.
 - **The look reads the spec by its lines and needs no package.** The Documents workflow runs the scripts' tests with no
   `npm ci`, and GitHub's runner starts `flips.mjs` before its own. A title is known when it is one plain string. Its
   case is sure to run when, by the indents, it stands in nothing but describes with such titles.
@@ -1217,7 +1223,7 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 - **`flips.mjs` now also refuses an edit whose text is not there once.** Before, that run failed and the others went on.
   So one refusal names every fault of the table.
 - **Measured** on the browser specs at `31a58d9d`, whose 796 cases in the source are 1,471 when they run (Playwright's
-  `--list`). 12,541 runs that name one case and a line that it holds once, or "passes": none was refused, 5,876 were
-  settled and 6,665 went on with a line. The parser settled 12,013. The rest are in a loop over the sites, for the most
-  part. Of 1,262 runs whose text finds several cases, 54 were refused, 1,201 got a line and 7 got none. The parser
-  refused 121.
+  `--list`). 22,904 runs that name one case and a line that it holds once, or "passes": none was refused, 9,706 were
+  settled and 13,198 went on with a line. Those are in a loop over the sites, for the most part. Of 1,171 runs that name
+  an `expect` line outside the case, 640 were refused. In an earlier measure of 12,541 right runs the parser settled
+  12,013, and the look by the lines 5,876.
