@@ -4,6 +4,7 @@
 // first turns of the layout test's game, and the engine runs on the CPU.
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { holdFiles, type Held } from "./network-hold.ts";
 import { network } from "./networks.ts";
 import { firstTurns } from "./records.ts";
 
@@ -33,16 +34,7 @@ export async function networkSetting(page: Page) {
   return panel.getByRole("radiogroup", { name: "Network" });
 }
 
-/** A network's file held until `release` runs. `asked` says whether the page asked for it. */
-export type Held = { asked: () => boolean; release: () => void };
+export type { Held };
 /** Holds the file of the network `id`. Once released, its download goes on, or fails (`then`). */
-export async function holdNetwork(page: Page, id: string, then: "continue" | "abort" = "continue"): Promise<Held> {
-  let release!: () => void, asked = false;
-  const released = new Promise<void>(resolve => (release = resolve));
-  await page.route(new RegExp(`/engine/${id}/model[^/]*$`), async route => {
-    asked = true;
-    await released;
-    await route[then]().catch(() => {}); // the pool that asked may have ended meanwhile
-  });
-  return { asked: () => asked, release };
-}
+export const holdNetwork = (page: Page, id: string, then: "continue" | "abort" = "continue") =>
+  holdFiles(page, id, route => route[then]().catch(() => {})); // the pool that asked may have ended meanwhile
