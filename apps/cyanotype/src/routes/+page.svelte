@@ -52,12 +52,13 @@
   </section>
 
   <!-- A game's record, a game played on strategyjam.org, any line, any position: a quieter list, under a rule. Four
-       ways: two columns on a tablet, and one row from a computer's width. -->
+       ways: two columns on a tablet, and one row from a computer's width. Each item keeps its lines at its top
+       (content-start): a grid in a stretched item shares the rest of the row's height between its lines. -->
   <section class="grid gap-4 pt-8 border-t border-line" aria-labelledby="ways">
     <h2 id="ways" class="text-lg font-semibold">Or start from a game of your own</h2>
     <ul class="grid gap-x-10 gap-y-5 md:grid-cols-2 lg:grid-cols-4">
       {#each WAYS as way (way.href)}
-        <li class="grid gap-1">
+        <li class="grid gap-1 content-start">
           <a class="font-semibold text-ink no-underline hover:text-accent hover:underline underline-offset-4" href={way.href}>{way.title}</a>
           <p class="text-sm text-muted text-pretty">{way.text}</p>
         </li>

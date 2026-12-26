@@ -334,6 +334,41 @@ for (const [name, path] of [["home page", "/"], ["Notices page", "/notices"],
   });
 }
 
+// The home page's list of ways in, in columns: in each item the text starts right under its title. The item is a grid,
+// stretched to its row's height, and without content-start it shared the rest of that height between its lines: the
+// text of a shorter item then started 10 to 20 pixels lower than its neighbours'. The distance is from the title's last
+// line, because a title can take two lines. Mistak's list has the same class and no case here.
+for (const [site, home] of [["Hedge School", "/"], ["Cyanotype", CYANOTYPE]] as const) {
+  test(`each text of ${site}'s home list starts right under its title`, async ({ page }) => {
+    test.skip(!home, NO_PREVIEW[site]);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(home!);
+    const items = page.getByRole("region", { name: "Or start from a game of your own" }).getByRole("listitem");
+    await expect(items.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    let mostSpare = 0;
+    for (const width of [768, 800, 900, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const read = await items.evaluateAll(all => all.map(item => {
+        const [title, text] = [item.querySelector("a")!, item.querySelector("p")!].map(e => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return [...range.getClientRects()];
+        });
+        return { top: item.getBoundingClientRect().top, under: text[0].top - title.at(-1)!.bottom,
+                 spare: item.getBoundingClientRect().bottom - text.at(-1)!.bottom };
+      }));
+      expect(new Set(read.map(r => r.top)).size, `${width} px: the rows of the list`).toBeLessThan(read.length);
+      const least = Math.min(...read.map(r => r.under));
+      const low = read.map(r => Math.round(r.under - least));
+      expect(low, `${width} px: how far each text stands too low`).toEqual(read.map(() => 0));
+      mostSpare = Math.max(mostSpare, ...read.map(r => r.spare));
+    }
+    // An item shorter than its row by a line or more: with items of equal heights, the case would check nothing
+    expect(mostSpare, "the room under the shortest item's text").toBeGreaterThan(18);
+  });
+}
+
 // Mistak's pages (its design 34), when MISTAK_BASE_URL gives its preview: its frame and its texts, until its engine
 // comes. The home page: the invitation and the logo. The About page: its texts and lists. The Notation page: its
 // examples in code blocks, which scroll sideways on purpose, and its tables. The Notices page: the licences, with

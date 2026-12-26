@@ -16533,3 +16533,16 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
 - **The check:** `scripts/error-lines.test.mjs` asks for `text-error` on each alert. It also takes the shared classes
   in its list (`ERROR_CLASSES`), and checks in `site.css` that each one applies `text-error`.
 - **Short words:** the lines' boxes are the same before and after, at 320, 390 and 1280 pixels, in the two fonts.
+
+### The texts of the home list start under their titles (2026-12-26)
+
+- **The fault:** in the list "Or start from a game of your own", on Hedge School and Cyanotype, the text of a shorter
+  item started lower than its neighbours'. An item is a grid, stretched to its row's height, and it shared the spare
+  height between its title and its text. Measured in Playwright's Chromium 153, headless, in Segoe UI: 10 pixels lower
+  on Hedge School from 768 to 900 pixels of width, and up to 19 on Cyanotype from 768 to 1,920. In DejaVu Sans, up to
+  11 and 20.
+- **The cure:** `content-start` on each item, as on Mistak's home page. Only the items' titles and texts change their
+  boxes, and nothing changes at 320 and 390 pixels, where the list is one column.
+- **What stays:** a title of two lines puts its text one line (21.75 pixels) below the others'. On Cyanotype, "Bring a
+  game from strategyjam.org" takes two lines from 1,024 pixels.
+- **The test:** `tests/layout.spec.ts` has one case for each of the two sites.
