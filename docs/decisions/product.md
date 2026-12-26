@@ -16513,7 +16513,7 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   | The Analysis board, a link | all three | 17 to 20 | 65 to 70 |
   | Openings, a link | Hedge School | 17 | 65 |
   | Practice, a start brought | all three | 17 | 62 |
-  | The same line beside a game in progress | all three | past the line's own box | 11 |
+  | The same line beside a game in progress, past its box | all three | 5 | 44 (the page by 11) |
   | The board's Import dialog, past its box | all three | 5 | 50 |
   | The toast of a partner's refusal to save, past its box | all three | 14 | 59 |
 

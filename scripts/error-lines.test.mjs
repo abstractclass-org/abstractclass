@@ -44,8 +44,9 @@ const BLUNDER_RULE = "text-blunder and its token --blunder are the ink of the qu
 
 /** The classes that give an error's colour: text-error, and the shared classes of site.css that apply it. */
 const ERROR_CLASSES = ["text-error", "error-quote"];
-/** Whether the CSS text `css` makes the class `name` of one @apply alone, with text-error in it: a comment, a nested
- *  block or a declaration beside it could give the line another colour, so the class then does not count. */
+/** Whether the CSS text `css` makes the class `name` of one @apply alone, with text-error in it. With anything beside it
+ *  the class does not count: a declaration or a nested block can give the line another colour, and this pattern cannot
+ *  tell a comment from a rule. */
 const appliesError = (css, name) => new RegExp(`^@utility ${name} \\{\\s*@apply ([^;{}]*);\\s*\\}`, "m")
   .exec(css)?.[1].split(/\s+/).includes("text-error") ?? false;
 
