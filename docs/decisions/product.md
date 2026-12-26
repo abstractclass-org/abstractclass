@@ -16346,7 +16346,7 @@ follows pushes the room down.
   of a box that is not visible. The room keeps its height. A room in the prerendered page, for a visitor who has not
   answered, was not built: it needs a script or a fixed height to cure what nobody sees.
 - **Measured:** headless Chromium 153, 390 pixels wide, the first visit and two reloads of each page, the largest shift,
-  with a touch screen. With a mouse the numbers are the same or up to 0.02 lower.
+  with a touch screen. With a mouse the numbers are the same or lower.
 
 | Page | Window | Hedge School | Cyanotype | Mistak |
 |---|---|---|---|---|
@@ -16358,6 +16358,7 @@ follows pushes the room down.
 | Import page with a tool's game | 390 x 1100 | 0.014 to 0.014 | 0.172 to 0.073 | 0.169 to 0.070 |
 
 - **What is left** is there with the card answered too. On the import page of Cyanotype and Mistak, the footer and "The
-  record" jump down as the game's parts come. A visitor sees that, and it has a cause of its own.
+  record" jump down as the game's parts come. A visitor sees that, and it has a cause of its own (abscls-xddh9).
 - **The test:** `apps/hedgeschool/tests/corner-card.spec.ts`, a stored review and a shared review's arrival, on the
-  three sites. Each case holds what the page waits for until the card's room is there.
+  three sites. Each case holds what the page waits for until the card's room is there, in the window. A third case holds
+  that with a mouse, at 390 pixels, the page's end still scrolls above the card.

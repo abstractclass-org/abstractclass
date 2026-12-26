@@ -53,7 +53,7 @@ const openHedgeSchoolReview = (page: Page) => openReviewFile(page, FIXTURE, { en
  *  the game. The addresses come in the case: Cyanotype's need its preview (toolLink). The partner's arrival
  *  (PartnerArrival) fails its keep only after a partner's link, which no preview has: its refusal of a sender that is
  *  not a partner stands in, at the same place on the page, with no button. Mistak has no partner site. `storeReview`
- *  opens a game's review with the engine off, which the browser then keeps. */
+ *  opens a game's review with the engine off. The browser then keeps the review. */
 const SITES = [
   { name: "Hedge School", at: (path: string) => path, game: () => RECORD, file: FIXTURE, paste: "A game record",
     storeReview: openHedgeSchoolReview,
@@ -154,7 +154,11 @@ const layoutShift = (page: Page) => page.evaluate(async () => {
  *  comes. */
 async function opensUnderCard(page: Page, content: Locator, release: () => unknown) {
   await expect(card(page)).toBeVisible({ timeout: 60_000 });
-  await expect.poll(async () => parseFloat(await room(page, "height"))).toBeGreaterThan(0);
+  // The room is the area's last part. Below the window, its move would be no shift with or without the cure
+  await expect.poll(() => page.evaluate(() => {
+    const area = document.getElementById("page")!, height = parseFloat(getComputedStyle(area, "::after").height);
+    return height > 0 && area.getBoundingClientRect().bottom - height < document.documentElement.clientHeight;
+  })).toBe(true);
   await expect(content).toHaveCount(0);
   await release();
   await expect(content).toBeVisible({ timeout: 120_000 });
