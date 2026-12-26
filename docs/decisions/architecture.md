@@ -931,8 +931,10 @@ in a workflow of its own, **Flips** (`.github/workflows/flips.yml`), started by 
 
   | Table | Runs | GitHub | This machine |
   |---|---|---|---|
-  | abscls-1z6s8 | 19 | 3.4 | 18 of work at 08:30, for the commit before the rebase. The next job waited over 40 and had not started |
-  | abscls-5lhd4 | 15 | 3.9 | 121 of waiting, then stopped after 17 of work with no result |
-  | abscls-k1zat | 9 | 6.2 | over 120 of waiting, and it had not started |
+  | abscls-1z6s8 | 19 | 3.4 | 19 of work for an earlier commit. The next commit's job waited about 45 and never started |
+  | abscls-5lhd4 | 15 | 3.9 | 121 of waiting, then 17 of work for 5 of the 15 runs |
+  | abscls-k1zat | 9 | 6.2 | 127 of waiting |
+
+  The coordinator stopped the three waiting or running jobs when their tables had passed on GitHub.
 
 - **What stays on this machine:** a case whose fault shows on Windows or in Segoe UI alone. The runner is Linux.
