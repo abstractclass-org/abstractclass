@@ -1162,3 +1162,23 @@ bar.
 - **The checks:** `tests/back-address.spec.ts` opens each page by its link, goes Back, and reads the place with a mouse
   and on a touch screen. It goes Back over a link to a place in the Privacy page. It also reads the tab's whole storage
   after a reload. No test covers a browser that refuses `sessionStorage`: a script measured it.
+
+### Copies on the Analysis boards and in the network specs become shared parts (2026-12-27)
+
+- **What:** a clean-up (abscls-u50c9, and point 2 of abscls-7yqie), with no change of what a player sees or of a count:
+  - `packages/site/src/BoardLines.svelte` holds the line for the network put back and the board's notice. The Analysis
+    pages of the three sites and Openings each wrote both out. The review keeps `LinesOver.svelte`, which has other
+    lines around the network's.
+  - `packages/analysis/src/broughtCheck.ts` (`broughtProblem`) says why a board brought cannot open, for Cyanotype's and
+    Mistak's Analysis pages. Each page gives its checks of a record and of a start, and its line for an engine that
+    failed. It is in the analysis package because the error that it marks as a refusal (`refusedGame`) is there, and the
+    site's package does not depend on the analysis.
+  - `EngineSession` reads the pool that its GPU control is for from the control (`GpuControl.pool`).
+  - `apps/hedgeschool/tests/network-choice.ts` holds the networks, the game and the hold of a network's file, for
+    `network-failure.spec.ts` and `network-race.spec.ts`.
+- **The GPU control's pool:** the session's own field and the control's pool were the same at every moment. One function
+  set both, in one step, and an ended control stays in place until the next one. They could differ only with no
+  manifest, and no pool starts without it.
+- **The checks:** unit cases for `broughtProblem` (a record refused, a start refused, an engine that failed, and nothing
+  to refuse). The four pages' old markup and the component, rendered in Node, gave the same HTML with no line, with
+  each line alone and with both.
