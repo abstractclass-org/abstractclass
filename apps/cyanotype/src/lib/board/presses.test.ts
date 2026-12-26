@@ -10,7 +10,7 @@ function start(t: TestContext) {
   return { board, presses: new Presses(() => (board.held = true), () => (board.held = false)) };
 }
 
-test("a press on the field holds until its release", t => {
+test("a press on the field holds until its release, and a cancelled press until its cancel", t => {
   const { board, presses } = start(t);
   presses.start(1, true);
   assert.equal(board.held, true);
@@ -34,13 +34,6 @@ test("a release that no click follows holds for the wait alone", t => {
   presses.start(1, true);
   presses.end(1, true);
   t.mock.timers.tick(CLICK_WAIT);
-  assert.equal(board.held, false);
-});
-
-test("a cancelled press ends its hold at once", t => {
-  const { board, presses } = start(t);
-  presses.start(1, true);
-  presses.end(1, false);
   assert.equal(board.held, false);
 });
 

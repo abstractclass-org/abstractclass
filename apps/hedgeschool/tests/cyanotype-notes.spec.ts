@@ -229,6 +229,17 @@ test.describe("with the engine's files", () => {
     await drawn(page);
     expect(await cornerOf(page), "the panel's corner under the press, after the rules came").toBe(corner);
   }
+  /** The mouse's button goes down on the hand, and the rules come. */
+  async function mousePress(page: Page) {
+    const { corner, at } = await beforeRules(page);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await rulesUnderPress(page, corner);
+    return { corner, at };
+  }
+  /** The press has ended: the panel goes to the corner that the rules give it. */
+  const panelMoves = (page: Page, corner: string) =>
+    expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
   const chosen = (page: Page) => panel(page).locator("rect.chosen"); // the chosen blueprint's outline
   /** A touch at a point, or its end or its cancel, as the browser gives them to the page. */
   async function touches(page: Page) {
@@ -238,13 +249,10 @@ test.describe("with the engine's files", () => {
   }
 
   test("the Analysis board: a click on a hand while the rules come chooses its blueprint", async ({ page }) => {
-    const { corner, at } = await beforeRules(page);
-    await page.mouse.move(at.x, at.y);
-    await page.mouse.down();
-    await rulesUnderPress(page, corner);
+    const { corner } = await mousePress(page);
     await page.mouse.up();
     await expect(chosen(page), "the blueprint that the click chose").toHaveCount(1);
-    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await panelMoves(page, corner);
   });
 
   test("the Analysis board: a tap on a hand while the rules come chooses its blueprint", async ({ page }) => {
@@ -254,20 +262,17 @@ test.describe("with the engine's files", () => {
     await rulesUnderPress(page, corner);
     await touch("touchEnd");
     await expect(chosen(page), "the blueprint that the tap chose").toHaveCount(1);
-    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await panelMoves(page, corner);
   });
 
   test("the Analysis board: a press on a hand that ends off it lets the hands' panel go", async ({ page }) => {
-    const { corner, at } = await beforeRules(page);
-    await page.mouse.move(at.x, at.y);
-    await page.mouse.down();
-    await rulesUnderPress(page, corner);
+    const { corner } = await mousePress(page);
     const off = await spot(page, 0, 200);
     await page.mouse.move(off.x, off.y, { steps: 4 });
     await drawn(page);
     expect(await cornerOf(page), "the panel's corner while the button is down off the hand").toBe(corner);
     await page.mouse.up();
-    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await panelMoves(page, corner);
     await expect(chosen(page)).toHaveCount(0);
   });
 
@@ -277,7 +282,16 @@ test.describe("with the engine's files", () => {
     await touch("touchStart", at);
     await rulesUnderPress(page, corner);
     await touch("touchCancel");
-    await expect.poll(() => cornerOf(page), "the panel's corner after the press").not.toBe(corner);
+    await panelMoves(page, corner);
+    await expect(chosen(page)).toHaveCount(0);
+  });
+
+  test("the Analysis board: a press on a hand whose release the page never hears lets the hands' panel go", async ({ page }) => {
+    // An alert of the browser takes the release, for example. The mouse's next move then comes with no button down
+    const { corner, at } = await mousePress(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x + 3, y: at.y, button: "none", buttons: 0 });
+    await panelMoves(page, corner);
     await expect(chosen(page)).toHaveCount(0);
   });
 

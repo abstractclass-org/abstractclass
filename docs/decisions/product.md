@@ -16822,15 +16822,19 @@ press. The click was then lost. "A click on Cyanotype's board while the view fit
   the right corner to the left one. A click and a tap on a hand, pressed before the rules came, chose no blueprint. In
   windows of 1376 by 952 and 1200 by 700 pixels, no position of that game's 39 moves moved the panel.
 - **The change:** a press on a hand in the panel holds the view and the panel, as a press on the field does. One class
-  keeps the presses of both (`apps/cyanotype/src/lib/board/presses.ts`). A press on a hand holds until its click has
-  run.
+  keeps the presses of both (`apps/cyanotype/src/lib/board/presses.ts`).
 - **The release and the click:** in Chromium 153.0.8010.12, a mouse's click came in the release's own task. A touch's
   click came after a timer of 0 ms that started at the release, in most runs. So the hold waits up to 400 ms for the
-  click. A browser that waits for a double tap gives the click 300 to 350 ms late
-  (developer.chrome.com/blog/300ms-tap-delay-gone-away).
+  click. The browsers give a tap's click at once on a page as wide as the device, as the site's pages are
+  (developer.chrome.com/blog/300ms-tap-delay-gone-away). Safari on an iPhone does so only while the page is not zoomed
+  in. On a zoomed page it waits 350 ms for a second tap (webkit.org/blog/5610/more-responsive-tapping-on-ios, of 2015).
+  No iPhone was tried.
 - **The hold's end:** the window hears the release, so a release off the hand ends the hold too. When the pressed
   element had gone, Chromium sent the release to the element under the pointer, and no event before it. A cancel ends
   the hold at once, and a new first press takes the place of one whose release was lost.
+- **A lost release:** when an alert of the browser opened during the press, or the button came up over a frame, the
+  window heard no release and no cancel. The view then kept its old fit while the player stepped through the moves,
+  until the next click of the mouse. The mouse's next move had no button down each time, so the hold ends there.
 - **No pointer capture for a hand:** the window hears each release without it, and a hand's hover stays as it was.
-- **The tests:** `presses.test.ts`, and four cases of `cyanotype-notes.spec.ts`: a click, a tap, a press that ends off
-  the hand, and a cancelled press.
+- **The tests:** `presses.test.ts`, and five cases of `cyanotype-notes.spec.ts`: a click, a tap, a press that ends off
+  the hand, a cancelled press, and a lost release.

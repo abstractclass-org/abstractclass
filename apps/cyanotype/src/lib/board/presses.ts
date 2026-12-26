@@ -2,8 +2,8 @@
 // the board takes a move", item 1): on the field until its release, and on a hand in the panel until the click after it.
 
 /** How long the hold waits for the click after a hand's release, in milliseconds. A mouse's click comes in the release's
- *  own task, and a touch's in a later one: 300 to 350 ms later in a browser that waits for a double tap
- *  (developer.chrome.com/blog/300ms-tap-delay-gone-away). Often none comes, as after two fingers. */
+ *  own task, and a touch's in a later one: 350 ms later on an iPhone whose page is zoomed in, where a second tap can
+ *  follow (webkit.org/blog/5610/more-responsive-tapping-on-ios). Often none comes, as after two fingers. */
 export const CLICK_WAIT = 400;
 
 export class Presses {

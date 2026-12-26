@@ -423,7 +423,8 @@
     presses.start(ev.pointerId, ev.isPrimary);
   }
   /** A press on a hand in the panel. The window hears its release, its cancel and its click (below), after the hand's
-   *  own handlers: also a release off the hand, and one after the hand has gone. */
+   *  own handlers: also a release off the hand, and one after the hand has gone. An alert of the browser can take the
+   *  release from the page. The press then ends at the mouse's next move, which has no button down. */
   function pressHand(ev: PointerEvent) {
     if (ev.pointerType === "mouse" && ev.button !== 0) return; // no click will come
     if ((ev.target as Element).closest("svg.hand")) presses.start(ev.pointerId, ev.isPrimary);
@@ -619,6 +620,7 @@
 
 <svelte:window onpointerdowncapture={() => (menuGuard = false)} oncontextmenu={guardMenu}
                onpointerup={ev => presses.end(ev.pointerId, true)} onpointercancel={ev => presses.end(ev.pointerId, false)}
+               onpointermove={ev => { if (!ev.buttons) presses.end(ev.pointerId, false); }}
                onclick={() => presses.clicked()} />
 
 <div class="board {handsForm}" class:sides bind:clientWidth={measuredWidth} bind:clientHeight={measuredHeight}
@@ -637,7 +639,8 @@
          corner towards the field's middle resizes it, inside the field and off the zoom's buttons. -->
     {@const side = panelGesture?.side ?? handleSide(shownAt, field)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="hands-panel" onpointerdown={pressHand} style:left="{shownAt.x}px" style:top="{shownAt.y}px" style:width="{shownAt.width}px"
+    <div class="hands-panel" onpointerdown={pressHand}
+         style:left="{shownAt.x}px" style:top="{shownAt.y}px" style:width="{shownAt.width}px"
          style:height="{shownAt.height}px" style:--pad="{PANEL_PAD}px" style:--grip="{PANEL_GRIP}px"
          style:--rows-gap="{HANDS_GAP / 2}px">
       <!-- svelte-ignore a11y_no_static_element_interactions -->

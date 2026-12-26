@@ -295,7 +295,8 @@ list marks a few hexes where the game has dozens, and the page then reads as if 
    pressed, not the hex that the new fit puts under the pointer. A press on a hand in the panel holds the view and the
    panel in the same way, until the hand's click has run. The click comes after the release, and a touch's click comes
    in a later task. So the hold waits 400 ms for the click after a release, and then it ends without one. A cancelled
-   press gets no click, and its hold ends at once.
+   press gets no click, and its hold ends at once. The page can miss a release, for example when an alert of the browser
+   takes it. The hold then ends at the mouse's next move with no button down.
 2. **An edit:** the player clicks a cell of a blueprint. A dot marks each legal new place of the cell, in that
    blueprint or another one, with both coordinates in the frames before the edit: every one in the list, and no other
    hex. A new place can be outside the blueprint's cells (a negative coordinate) or an empty blueprint's dashed hex
