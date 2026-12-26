@@ -34,8 +34,10 @@
 //
 // For a screen reader, the notice's alert comes into the page empty and gets its words ALERT_DELAY later. MDN's page on
 // the alert role says that an alert that comes with its message in it "generally does not lead to an announcement, as
-// it is not a content change". The empty box shows nothing. The error page's line has its own alert, which says the
-// words again only when the notice had no time to say them.
+// it is not a content change". The empty box shows nothing. The error page has its own alert (ErrorPage.svelte). On a
+// full load it takes the notice's place, on most computers before the words come: SvelteKit loads the error page's node
+// before it asks for the route's node, so only code runs between the two. On a very slow computer the words come first,
+// and the error page does not say them again (`standDown`).
 
 import type { Handle } from "@sveltejs/kit/hooks";
 
@@ -91,7 +93,8 @@ function markFailedLinks(failed: string) {
 /** Watches for the page's own code that does not load, and then shows the notice once. The head holds its text
  *  (`script`), so it uses nothing outside itself, in the older JavaScript of the theme's script. It styles the box in
  *  its own attribute, with the site's colour tokens and their light values, so that it shows when the site's style did
- *  not load either. */
+ *  not load either. The box comes in empty (addBox): it shows nothing and takes no room until it gets its words
+ *  (fillBox). */
 function watchLoad(text: string, action: string, failed: string, namesModule: string, namesNone: string,
                    errorPageShows: string, alertDelay: number, said: string) {
   var preloaded: Record<string, boolean> = {}, nodes = "", shown = false, safari = false, safariUnhandled = false;
@@ -102,7 +105,6 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
     preloaded[href] = true;
     if (start) nodes = start[1] + "nodes/";
   }
-  /** Puts the notice's alert in the page, empty: it shows nothing until fillBox. */
   function addBox() {
     var box = document.createElement("div");
     box.setAttribute("role", "alert");

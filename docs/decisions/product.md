@@ -16680,15 +16680,17 @@ were not there within Playwright's 5 seconds. The events came late. None was los
   from the second navigation on, and a full load that failed does not count as the first. Each later failure was silent
   too: the announcer had "Page did not load" already, and a text that stays the same is no change. Seen in Playwright's
   Chromium 153 and WebKit 26.6 on Hedge School's development server.
-- **The choice:** the error page has an alert of its own, hidden from sight, beside its heading. After each navigation
-  it compares the announcer's text with the text before. When the text is the same, the alert says the line. When it is
-  new, the announcer tells the title and the alert stays empty. So SvelteKit's own rule is not copied here.
+- **The choice:** the error page has an alert of its own, hidden from sight, beside its heading. At each navigation it
+  reads the announcer's text, and again 100 milliseconds later. When the text is the same, the alert says the line. When
+  it is new, the announcer tells the title and the alert stays empty. So SvelteKit's own rule is not copied here.
 - **Empty first:** the alert, and the load notice's box, come into the page empty and get their text 100 milliseconds
   later. MDN's page on the alert role says not to add an alert "that is already populated with the alert message", as
   this "generally does not lead to an announcement, as it is not a content change". It also says to clear an alert
   before the same message goes in again. MDN's guide on live regions says "Start with an empty live region". W3C's
   alert pattern says that dynamically rendered alerts "are automatically announced by most screen readers", and that
-  alerts from before the end of the page load are not.
+  alerts from before the end of the page load are not. The sources do not agree on an alert that comes with its text:
+  MDN's guide on live regions says that "in most cases" it is announced too. Each source permits an alert that is empty
+  first.
 - **The times** are React Aria's (`LiveAnnouncer.tsx`). It waits 100 milliseconds, since a shorter time was "not
   consistent when announcing with Safari". It empties its text after 7 seconds. The error page's alert does so too, so
   that a player who reads through the page later meets the line once.
@@ -16697,10 +16699,16 @@ were not there within Playwright's 5 seconds. The events came late. None was los
   comes within that time takes its place before a player sees it.
 - **Not twice:** when the notice's words have stood for 100 milliseconds, the error page's alert does not say them
   again. When the error page comes sooner after the words, it says them, so that they are not lost. A reader can then
-  say them twice.
+  say them twice. A slow network cannot bring this about: SvelteKit's start waits for the error page's node (`nodes/1`)
+  and only then asks for the route's node, so only code runs between the notice's box and the error page. Measured on
+  Hedge School's built code: 11 to 17 milliseconds in Chromium 153, and 24 to 39 in WebKit 26.6. With Chromium's CPU
+  slowed 6 times it was 272 to 458, and the notice still got no words, since the code kept its timer waiting. Slowed 20
+  times it was 0.4 to 2.7 seconds, and in two of three loads the words came first, after 152 and 171 milliseconds.
 - **Not tried:** no screen reader. A test with NVDA or VoiceOver must show that the alerts are spoken.
+- **No alert for another error on a full load,** as before: an address that the site does not have, and an error that
+  stops the page.
 - **SvelteKit's own gap stays:** the first page that a link opens after a full load that failed is not announced when
   that page works.
-- **The colour check** (`scripts/error-lines.test.mjs`) names the hidden alert as its one exception (`HIDDEN_ALERT`),
-  in the heading's place.
+- **The colour check** (`scripts/error-lines.test.mjs`) passes over an alert that is hidden from sight (`sr-only`), so
+  it needs no exception by name (`HEADING_ALERT`) any more.
 - **The tests:** `tests/error-page.spec.ts` and `tests/load-notice.spec.ts`, on the three sites.

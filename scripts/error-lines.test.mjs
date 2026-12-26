@@ -6,6 +6,7 @@
 //    files are read with Svelte's own parser, so a tag over several lines and a class in an expression count. An alert
 //    that shows its text through a snippet or a component takes the class itself: the rule does not look in there.
 //    Nor does it know which text is the failure's own: in an alert with other lines, the author gives it the class.
+//    An alert that is hidden from sight (the class sr-only) has no colour, so it needs no class.
 // 2. The ink of the quality label Blunder stands only in its places (BLUNDER_PLACES): the class text-blunder, and its
 //    token read by name, as in text-(--blunder), var(--blunder) and getPropertyValue("--blunder"). Rule 2 does not see
 //    a name that code puts together. The review's marks build the token's name from their label, as in var(--{label}).
@@ -13,8 +14,7 @@
 //
 // A failure names the file, the line and the rule. Rule 1 does not see a role that a spread or a variable gives (no
 // file has one), nor an alert that a script makes. There is one, in packages/site/src/loadNotice.ts: its box shows when
-// the site's code did not load, has its own style, and keeps its text in the page's colour (--text). HIDDEN_ALERT is
-// the one exception to rule 1.
+// the site's code did not load, has its own style, and keeps its text in the page's colour (--text).
 //
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). Rule 1 needs the packages of
 // npm ci. The Documents workflow runs these tests with no npm ci, and skips it. With a half or an old npm install it
@@ -50,10 +50,6 @@ const ALERT_RULE = 'an element with role="alert" says that something failed, so 
 const BLUNDER_RULE = "text-blunder and its token --blunder are the ink of the quality label Blunder and stand only in "
   + "their places (BLUNDER_PLACES in scripts/error-lines.test.mjs). An error's text takes text-error";
 
-/** The one alert with no colour, as nobody sees it: the error page's, which says the page's heading to a screen reader.
- *  The file, and a part of the line that holds it. */
-const HIDDEN_ALERT = { file: "packages/site/src/ErrorPage.svelte", line: 'class="sr-only" role="alert"' };
-
 /** The classes that give an error's colour: text-error, and the shared classes of site.css that apply it. */
 const ERROR_CLASSES = ["text-error", "error-quote"];
 /** Whether the CSS text `css` makes the class `name` of one @apply alone, with text-error in it. With anything beside it
@@ -84,12 +80,18 @@ const words = attribute => [...nodes(attribute.value)].flatMap(n =>
 
 const named = (element, name) => element.attributes?.filter(a => a.type === "Attribute" && a.name === name) ?? [];
 
+/** Whether an element is always hidden from sight: the class sr-only in plain text, not in an expression, and no
+ *  not-sr-only, which shows the element at times. */
+const hidden = element => named(element, "class").some(c =>
+  [c.value].flat().some(part => part.type === "Text" && part.data.split(/\s+/).includes("sr-only"))
+  && !words(c).some(word => word.endsWith("not-sr-only")));
+
 /** Rule 1's failures in one .svelte file's text. */
 function uncolouredAlerts(parse, file, text) {
   if (!text.includes("alert")) return [];
   return [...nodes(parse(text, { modern: true }).fragment)]
     .filter(element => named(element, "role").some(role => words(role).includes("alert")))
-    .filter(alert => ![...nodes(alert)].some(element =>
+    .filter(alert => !hidden(alert) && ![...nodes(alert)].some(element =>
       named(element, "class").some(c => words(c).some(word => ERROR_CLASSES.includes(word)))
       || element.attributes?.some(a => a.type === "ClassDirective" && ERROR_CLASSES.includes(a.name))))
     .map(alert => `${file}:${text.slice(0, alert.start).split("\n").length}: ${ALERT_RULE}`);
@@ -103,10 +105,7 @@ test("each role=\"alert\" of the sites and the packages has text-error", WITH_SV
   const parse = await svelteParse();
   const files = sources(".svelte");
   assert.ok(files.some(([, text]) => text.includes('role="alert"')), "the search found the sites' alerts");
-  const hidden = new Map(files).get(HIDDEN_ALERT.file).split("\n").findIndex(l => l.includes(HIDDEN_ALERT.line)) + 1;
-  // The hidden alert and no other: a second alert in that file fails, and so does the exception with no alert left.
-  assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)),
-    [`${HIDDEN_ALERT.file}:${hidden}: ${ALERT_RULE}`]);
+  assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)), []);
 });
 
 test("Blunder's ink stands only in its places, and each place still holds it", () => {
@@ -128,6 +127,8 @@ test("rule 1 names the line of an alert with no text-error, and takes each way t
       '<p class="hover:text-error" role="alert">It failed.</p>',
       '<p role={failed ? "alert" : "status"}>It failed.</p>',
       '<p role="alert">It failed.</p><p class="text-error">Another line.</p>',
+      '<p class={failed ? "sr-only" : ""} role="alert">It failed.</p>',
+      '<p class="sr-only focus:not-sr-only" role="alert">It failed.</p>',
     ]) assert.deepEqual(alertLines(script + bad), ["5"], bad);
     for (const good of [
       '<p\n  class="text-sm text-error"\n  role="alert">It failed.</p>',
@@ -137,6 +138,7 @@ test("rule 1 names the line of an alert with no text-error, and takes each way t
       '<p class:text-error={failed} role="alert">It failed.</p>',
       '<p class="mt-1.5 error-quote" role="alert">It failed.</p>',
       '<p class:error-quote={failed} role="alert">It failed.</p>',
+      '<p class="sr-only" role="alert">It failed.</p>',
       '<p role="status">It works.</p>',
     ]) assert.deepEqual(alertLines(good), [], good);
   });

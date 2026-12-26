@@ -1,13 +1,13 @@
 // The notice when a page's scripts do not load (@abstractclass/site's loadNotice.ts), on Hedge School, on Cyanotype
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). Each case fails requests of the page's code. start.js fails in
 // SvelteKit's start script, which no bundler wraps: the script sees an unhandled rejection. The route's nodes fail in
-// the router's import, which SvelteKit catches: the script sees Vite's `vite:preloadError`, and the notice comes. Then
-// SvelteKit shows the site's error page, with the same line and button, and the notice goes. A part that the page loads
-// later (PostHog's client, the home page's replay) that fails leaves the page working, and shows no notice. Mistak's
-// home page has no replay until its trained network (abscls-shfz.18.18): its case fails PostHog's client alone. The
-// cases run in Chromium and in WebKit (the project webkit), whose message, as Safari's, names no module: there the
-// failed links name it. No case reaches PostHog: WebKit takes no switch of Chromium's that resolves none of its
-// addresses (playwright.config.ts), so each case stops PostHog's requests. Run: npm run test:layout --
+// the router's import, which SvelteKit catches: the script sees Vite's `vite:preloadError`, and the notice's box comes.
+// Then SvelteKit shows the site's error page, with the same line and button, and the box goes, still empty. A part that
+// the page loads later (PostHog's client, the home page's replay) that fails leaves the page working, and shows no
+// notice. Mistak's home page has no replay until its trained network (abscls-shfz.18.18): its case fails PostHog's
+// client alone. The cases run in Chromium and in WebKit (the project webkit), whose message, as Safari's, names no
+// module: there the failed links name it. No case reaches PostHog: WebKit takes no switch of Chromium's that resolves
+// none of its addresses (playwright.config.ts), so each case stops PostHog's requests. Run: npm run test:layout --
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
@@ -32,9 +32,6 @@ async function stopClock(page: Page) {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(1000);
 }
-
-/** The error page's alert, which is hidden from sight. */
-const pageAlert = (page: Page) => errorPage(page).getByRole("alert");
 
 /** Keeps in each page, before its scripts, whether the notice came at any time: its first text. */
 const keepNotice = (page: Page) => page.addInitScript(() => {
@@ -117,24 +114,35 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page.getByRole("alert")).toHaveText([""]);
       });
 
-    test("an error page that comes late does not say again what the notice said", async ({ page }) => {
+    test("the notice's alert is in the page, empty, before it gets its words and its button", async ({ page }) => {
       await stopClock(page);
-      await page.route(PAGE_NODES, route => route.abort());
-      let release = () => {};
-      const held = new Promise<void>(resolve => { release = resolve; });
-      await page.route("**/_app/immutable/nodes/1.*", async route => { await held; await route.continue(); });
-      await page.goto(at("/practice"));
-      // The notice's alert is empty first, and then gets its words and its button.
+      await page.route(START, route => route.abort());
+      await page.goto(at("/review"));
       await expect(notice(page)).toHaveRole("alert");
       await expect(notice(page)).toBeEmpty();
+      await expect(notice(page)).toBeHidden(); // the empty box shows nothing
       await page.clock.runFor(ALERT_DELAY);
+      await expect(notice(page)).toBeVisible();
       await expect(notice(page)).toHaveText(LOAD_NOTICE.text + LOAD_NOTICE.action);
-      await page.clock.runFor(ALERT_DELAY);
-      release();
+    });
+
+    test("the error page does not say again what the notice has said", async ({ page }) => {
+      // On a very slow computer the notice has its words before the error page comes. No request can be held for that
+      // order: SvelteKit has the error page's code before it asks for the route's. So the alerts' waits end at once here.
+      await page.addInitScript(delay => {
+        const wait = window.setTimeout;
+        window.setTimeout = ((run: () => void, ms?: number) =>
+          ms === delay ? (run(), 0) : wait(run, ms)) as typeof window.setTimeout;
+      }, ALERT_DELAY);
+      await keepNotice(page);
+      await page.route(PAGE_NODES, route => route.abort());
+      await page.goto(at("/practice"));
       await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
+      // The notice came with its words, and went.
+      await expect(page.locator("html")).toHaveAttribute("data-notice-came", LOAD_NOTICE.text + LOAD_NOTICE.action);
       await expect(notice(page)).toHaveCount(0);
-      await page.clock.runFor(ALERT_DELAY);
-      await expect(pageAlert(page)).toHaveText("");
+      // The error page's alert would have the line by now, and would keep it for some seconds.
+      await expect(page.getByRole("alert")).toHaveText([""]);
     });
 
     test("the notice stays away while the error page shows, and comes for a later failure on another page",

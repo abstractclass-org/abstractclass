@@ -144,10 +144,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
        layout's `addressHash.ts`) has no link in the HTML. Chrome names the module that imports it, so Chrome shows
        the notice, but Safari does not.
      - **It stands down for the error page,** which has the same line and button. On a full load of a page whose route's
-       code fails, the notice comes first. It goes when the error page shows, and none comes while that page shows. What
-       failed until the player leaves that page counts no more on the page that a link opens next. The error page tells
-       the script once its own code runs. So on an error page that is only in the HTML the notice stays: it is then the
-       player's one way out.
+       code fails, the notice comes first, on most computers with its box still empty. It goes when the error page
+       shows, and none comes while that page shows. What failed until the player leaves that page counts no more on the
+       page that a link opens next. The error page tells the script once its own code runs. So on an error page that is
+       only in the HTML the notice stays: it is then the player's one way out.
 
      The script stops no error: the site's error page still shows, and the error reports still go. It styles the
      box itself, so the box shows when the site's style did not load either. The build puts the two scripts in each
@@ -160,12 +160,13 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      - **A module of the page's code that did not load:** the load notice's words, "Part of this page did not load.",
        and its button "Load the page again". The usual case is a link to a page whose code does not load. On a full
        load of such a page, the load notice stands down (above), so the page shows it once.
-     - **For a screen reader,** each page that fails is announced once. By a link, SvelteKit's announcer tells the
-       page's title. The announcer says nothing at a full load, at the first link after a full load that failed, and
-       where its text does not change (the same failure twice). There an alert of the error page, hidden from sight,
-       says the line. When the load notice had the time to say the words, the alert stays empty. The alert, and the
-       notice's box, are in the page empty first and get their text 100 milliseconds later, because a screen reader
-       announces a change of an alert that it knows.
+     - **For a screen reader,** each page that fails by a link is announced once. SvelteKit's announcer tells the
+       page's title. It says nothing at the first link after a full load that failed, and where its text does not change
+       (the same failure twice). There an alert of the error page, hidden from sight, says the line. On a full load the
+       announcer says nothing, and the alert says the line of a page whose code did not load. Another error on a full
+       load has no alert. The alert, and the notice's box, are in the page empty first and get their text 100
+       milliseconds later, because an alert is for a change of its content (MDN's page on the alert role). When the
+       load notice had the time to say the words, as on a very slow computer, the error page's alert stays empty.
      - **An address that the site does not have:** "There is no page at this address.", with a link to the home page.
      - **Each other error:** "An error stopped this page.", with the button "Load the page again".
 

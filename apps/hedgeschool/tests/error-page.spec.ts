@@ -25,12 +25,15 @@ const keepSaid = (page: Page) => page.addInitScript(() => {
   }).observe(document, { childList: true, characterData: true, subtree: true });
 });
 
-/** What the live regions got, once an alert that waits for its text has it: a timer of the page that starts now, for a
- *  longer time, ends after the alert's. */
-const said = (page: Page) => page.evaluate(async wait => {
-  await new Promise(resolve => setTimeout(resolve, wait));
-  return (window as unknown as { said: string[] }).said;
-}, 3 * ALERT_DELAY);
+/** What the live regions got so far. */
+const saidNow = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+/** The same, once an alert that waits for its text has it: a timer of the page that starts now, for a longer time, ends
+ *  after the alert's. */
+async function said(page: Page) {
+  await page.evaluate(wait => new Promise(resolve => setTimeout(resolve, wait)), 3 * ALERT_DELAY);
+  return saidNow(page);
+}
 
 for (const { name: site, at, skip } of SITES) {
   test.describe(site, () => {
@@ -70,8 +73,8 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
       };
-      // The load notice hears of no failure here. On a slow computer it says the line before the error page does:
-      // load-notice.spec.ts has that case.
+      // The load notice hears of no failure here, so that its box says nothing on a computer that is slow to show the
+      // error page. load-notice.spec.ts has the notice's cases.
       await page.addInitScript(() => addEventListener("vite:preloadError", e => e.stopImmediatePropagation()));
       await keepSaid(page);
       await page.route(PAGE_NODES, route => route.abort());
@@ -90,6 +93,26 @@ for (const { name: site, at, skip } of SITES) {
       await expect.poll(() => said(page)).toEqual([line, line, title, line]);
       await open("Review", "/review");
       await expect.poll(() => said(page)).toEqual([line, line, title, line, line]);
+    });
+
+    test("a page that fails just after another one is announced too", async ({ page }) => {
+      const title = `svelte-announcer: Page did not load · ${site}`;
+      // The page's timers run only when the case moves the clock, so the second page fails before the first one's alert
+      // gets its turn. SvelteKit follows a link after a frame of the clock.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await keepSaid(page);
+      await page.goto(at("/about"), { waitUntil: "networkidle" });
+      await page.route(PAGE_NODES, route => route.abort());
+      for (const name of ["Practice", "Review"]) {
+        await page.getByRole("banner").getByRole("link", { name, exact: true }).click();
+        await page.clock.runFor(ALERT_DELAY / 5);
+        await expect(page).toHaveURL(new RegExp(`/${name.toLowerCase()}$`));
+        await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(LOAD_NOTICE.text);
+      }
+      expect(await saidNow(page)).toEqual([title]);
+      await page.clock.runFor(ALERT_DELAY);
+      expect(await saidNow(page)).toEqual([title, `alert: ${LOAD_NOTICE.text}`]);
     });
 
     test("an address that the site does not have shows the site's line and a link to the home page",
