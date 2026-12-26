@@ -11,7 +11,7 @@
 
   interface Props {
     score: ScoreDisplay;
-    area: string | false; // what the area's lane shows, in a game that offers it
+    area: boolean; // the game offers the area's lane
     bar?: { label: string; help: string }; // the bar's name and what it shows, where it is not "Points bar"
     display: SoundDisplay;
     move: string; // the game's word for a move

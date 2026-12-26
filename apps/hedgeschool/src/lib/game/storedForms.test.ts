@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KeptBoard, KeptBranches } from "@abstractclass/analysis/kept.ts";
+import { memoryStorage } from "@abstractclass/practice/testing/stores.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { exportAnalysis, readAnalysisFile } from "./analysisFile.ts";
 import { boardLink, readBoardLink } from "./board.ts";
@@ -16,12 +17,8 @@ import { keptGame, practiceChoices, practiceRecord, type KeptPractice } from "..
 import { NETWORKS } from "../analysis/engineSettings.ts";
 
 memoryDb(); // the browser's store
-const kept = new Map<string, string>(); // the browser's localStorage
-Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
-  getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v),
-  removeItem: (k: string) => void kept.delete(k), key: (i: number) => [...kept.keys()][i] ?? null,
-  get length() { return kept.size; },
-} });
+const kept = memoryStorage(); // the browser's localStorage
+globalThis.localStorage = kept as unknown as Storage;
 
 const NOW = new Date("2026-12-26T00:00:00.000Z");
 const files = hedgeSchoolFiles(async () => ({ problem: null, cuts: null })); // a check that accepts every record
@@ -71,7 +68,7 @@ test("a review file is written as before, and the one written before opens with 
 
 test("a practice game under way is kept as before, and the one kept before resumes", () => {
   assert.ok(keptGame.keep(GAME));
-  assert.equal(kept.get(PRACTICE_GAME_KEY), PRACTICE);
+  assert.equal(kept.getItem(PRACTICE_GAME_KEY), PRACTICE);
   assert.deepEqual(keptGame.load(), GAME);
   assert.equal(practiceRecord(GAME, [0, 1], [false, false], "*"), PRACTICE_RECORD);
 });
@@ -79,6 +76,6 @@ test("a practice game under way is kept as before, and the one kept before resum
 test("Practice's choices are kept as before, and the ones kept before come back", () => {
   practiceChoices.save({ bot: { network: NETWORKS[0].id, visits: 64, variety: "low" }, komi: KOMI, side: "red", name: "Ann" });
   const text = `{"bot":{"network":"${NETWORKS[0].id}","visits":64,"variety":"low"},"komi":${KOMI},"side":"red","name":"Ann"}`;
-  assert.equal(kept.get(PRACTICE_CHOICES_KEY), text);
+  assert.equal(kept.getItem(PRACTICE_CHOICES_KEY), text);
   assert.equal(JSON.stringify(practiceChoices.load()), text);
 });

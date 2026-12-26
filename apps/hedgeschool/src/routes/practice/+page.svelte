@@ -58,7 +58,6 @@
   const score = keptScore(PRACTICE_DISPLAY_KEY, true, name => page.used(name));
   const BAR: ScoreWords = { ...POINTS, unit: CARD_NAMES.score };
   const BAR_SETTING = { label: "Score bar", help: "Each player's share of the two scores so far." };
-  const AREA_LANE = "A second lane: each player's area against their own score, under their part of the bar.";
 
   let settingsOpen = $state(false); // the display settings, in the moves' place
 
@@ -257,7 +256,7 @@
 {/snippet}
 
 {#snippet displaySettings()}
-  <PracticeSettings {score} area={AREA_LANE} bar={BAR_SETTING} {display} move="edge" onclose={() => (settingsOpen = false)}>
+  <PracticeSettings {score} area bar={BAR_SETTING} {display} move="edge" onclose={() => (settingsOpen = false)}>
     <h3 class={SETTINGS_HEAD}>Board</h3>
     {#each LAYERS as l (l.key)}
       <SettingToggle label={l.label} help={l.help} get={() => display.layers[l.key]} set={v => (display.layers[l.key] = v)} />

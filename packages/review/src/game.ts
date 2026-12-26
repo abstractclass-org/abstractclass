@@ -455,8 +455,8 @@ export type GameFacts = Pick<ViewGame<ViewTypes>, "noLearn" | "oneMoveATurn" | "
  *  `short`: the noun in fewer words, where there is less room for it: after another sentence, and in the status line. */
 export interface MoveKind { noun: string; does?: string; short?: string }
 
-/** What a site gives the view about its game. */
-export interface ViewGame<G extends ViewTypes> extends Game<G> {
+/** What a site gives the view about its game, but the numbers' names in the cards (ViewGame). */
+interface ViewParts<G extends ViewTypes> extends Game<G> {
   // --- The board
   /** The board: the site's component, with the view's props. */
   Board: Component<BoardProps<G>>;
@@ -571,12 +571,8 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   treeStep(played: G["played"], after: G["position"]): G["step"];
 
   // --- The players
-  /** The number of each player's beside the score. None: the cards show the score alone. */
-  second?: SecondNumber<G>;
   /** The score's name in the cards and on the chart, where it is not points (Tak's flat count). None: "points". */
   score?: ScoreName<G>;
-  /** The names of the cards' two numbers, before them. None: the words of `score` and `second` stand after them. */
-  cardNames?: CardNames;
   /** The players' names in the view's texts, where they are not Blue and Red (Tak's White and Black). The view's data
    *  keeps its fields' names (`players.blue`, `blueWin`). */
   players?: PlayerNames;
@@ -613,3 +609,10 @@ export interface ViewGame<G extends ViewTypes> extends Game<G> {
   image?: ImageParts<G>;
   book?: BookParts<G>;
 }
+
+/** What a site gives the view about its game. `second`: the number of each player's beside the score. None: the cards show
+ *  the score alone. `cardNames`: the names of the cards' two numbers, before them. None: the words of `score` and `second`
+ *  stand after them. A second number has one or the other, as a card would show it with no name. */
+export type ViewGame<G extends ViewTypes> = ViewParts<G> & (
+  { cardNames: CardNames; second: SecondNumber<G> } |
+  { cardNames?: undefined; second?: SecondNumber<G> & { word: string } });

@@ -34,13 +34,11 @@
     <span class={BONE}><span class="invisible">{cardNames ? `${cardNames.score} ` : ""}<strong class="text-[1.1em]">0</strong>{cardNames ? "" : ` ${word}`}{#if komi}{" "}{komi.text}{/if}</span></span>
     {#if second || cardNames}
       <span class={[NUMBER_DOT, "invisible"]} aria-hidden="true">·</span>
-      {#if cardNames}
-        <span class={BONE}><span class="invisible">{cardNames.second} <strong class="text-[1.1em]">0</strong></span></span>
-      {:else if typeof second === "string"}
-        <span class={BONE}><span class="invisible"><strong class="text-[1.1em]">0</strong> {second}</span></span>
-      {:else if second}
+      {#if typeof second === "object"}
         <span class={[BONE, TEXT_BREAKS]} data-card-text><span class="invisible">{#each second as part, i (i)}{#if typeof part === "number"}<strong
           class="text-[1.1em]">{part}</strong>{:else}{part}{/if}{/each}</span></span>
+      {:else}
+        <span class={BONE}><span class="invisible">{cardNames ? `${cardNames.second} ` : ""}<strong class="text-[1.1em]">0</strong>{cardNames ? "" : ` ${second}`}</span></span>
       {/if}
     {/if}
   </span>
