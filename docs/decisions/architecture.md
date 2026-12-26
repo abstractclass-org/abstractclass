@@ -1134,12 +1134,16 @@ bar.
   Mistak the import page's was there too (on Hedge School it was not read). Back was right to a page opened with
   no `#` part.
 - **The cure:** the router's own `snapshot` (`$app/navigation`) keeps the place for each entry of the history
-  (`packages/site/src/SiteFrame.svelte`). Its storage holds the entry's number and the place.
+  (`packages/site/src/SiteFrame.svelte`).
+- **What the frame keeps:** the entry's number and a place in pixels, in `sessionStorage`, until the tab closes. It
+  keeps no address, game, position or name. The router keeps numbers of the same kind there for the window's scroll,
+  as it did before. So the Privacy pages stay as they are.
 - **Why the entry, and not the address with no `#` part:** two entries of one page can have two places, and an address
   gives them one. No address is kept, so no later page can put a game there. When the browser refuses `sessionStorage`,
   the router keeps the places in memory, so Back works in that tab. The earlier frame opened the page at its top there.
 - **A tab that holds the earlier build's places** loses them at its first load of the new build: the frame removes the
-  key. Back then opens those older pages at their tops, once.
+  key, as its addresses can hold a game. Back then opens those older pages at their tops, once. A case on each site
+  puts its earlier key in the tab and checks that the key goes.
 - **A page opened at a place in it** (`/privacy#practice-games`) now opens there. The earlier frame set the area back to
   the top as the page loaded.
 - **What stayed right:** a reload, Back and Forward between pages and between two entries of one page, and a page opened
