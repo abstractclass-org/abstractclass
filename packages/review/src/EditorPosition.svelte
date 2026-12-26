@@ -7,14 +7,15 @@
   // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
   // Copy, what the engine says of the position (PositionCheckStatus), and Analyze with the site's other buttons.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
-  // position that a game reaches.
+  // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
   import type { ComponentProps, Snippet } from "svelte";
+  import { engineLine } from "@abstractclass/site/engineLines.ts";
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
-  let { editor, children, analyzable, over, buttons, reached, ...status }:
-    { editor: BoardEditor<unknown>;
+  let { editor, children, analyzable, over, buttons, reached, engine, ...status }:
+    { editor: BoardEditor<unknown>; engine?: string;
       children: Snippet; analyzable: boolean; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
-    & Omit<ComponentProps<typeof PositionCheckStatus>, "children"> = $props();
+    & Omit<ComponentProps<typeof PositionCheckStatus>, "children" | "failure"> = $props();
 </script>
 
 <div class="grid gap-1">
@@ -30,7 +31,7 @@
   {#if editor.fieldError}<p class="text-xs error-quote" role="alert">{editor.fieldError}</p>{/if}
 </div>
 
-<PositionCheckStatus {...status} children={reached} />
+<PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
 
 <div class="flex flex-wrap items-center gap-2">
   <button type="button" class="btn-primary" disabled={!analyzable} onclick={editor.analyze}

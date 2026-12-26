@@ -10,8 +10,8 @@
   // once, then the analytics start (design 22). The position being made is kept in this browser, so that a reload keeps
   // it.
   import Board, { type PointClick } from "#lib/board/Board.svelte";
-  import { EngineError } from "@abstractclass/engine/client.ts";
   import type { PositionCheck } from "@abstractclass/engine/protocol.ts";
+  import { answered } from "@abstractclass/engine/startCheck.ts";
   import { parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
   import { boardPosition, type DescribeReply, type EdgeReason } from "#lib/engine/position.ts";
   import { otherPlayer, PLAYER_NAME, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
@@ -44,9 +44,9 @@
   const notation = $derived(writePosition(pos));
   const mover = $derived(moverOf(pos.count));
 
-  /** The engine's answer on a position: its drawing and its check, or its refusal, with the last drawing before it.
-   *  `byEngine`: the engine itself has refused a position: a worker that fails refuses none. */
-  interface Answer { drawn: Position | null; check: PositionCheck<EdgeReason> | null; refused: string; byEngine: boolean }
+  /** The engine's answer on a position: its drawing and its check, or its refusal, with the last drawing before it (null
+   *  when it has drawn none yet). A failure of the engine is no answer. */
+  interface Answer { drawn: Position | null; check: PositionCheck<EdgeReason> | null; refused: string }
   const editor: BoardEditor<Answer> = new BoardEditor({
     key: KEPT,
     notation: () => notation,
@@ -55,26 +55,20 @@
       const kept = from === "kept" ? RULES.find(r => String(r) === readLocal(KEPT_RULE)) : undefined;
       try { load(readPosition(text), kept); return null; } catch (e) { return errorText(e); }
     },
-    async ask(engine, position) {
-      try {
-        const { reply } = await engine.describe<DescribeReply>({ position, moves: [] });
-        return { drawn: boardPosition(reply), check: reply.check ?? { possible: true, reasons: [] }, refused: "", byEngine: false };
-      } catch (e) {
-        const last = editor.answer;
-        return { drawn: last?.drawn ?? null, check: null, refused: errorText(e),
-                 byEngine: last?.byEngine || e instanceof EngineError };
-      }
-    },
+    ask: (engine, position) => answered<Answer>(async () => {
+      const { reply } = await engine.describe<DescribeReply>({ position, moves: [] });
+      return { drawn: boardPosition(reply), check: reply.check ?? { possible: true, reasons: [] }, refused: "" };
+    }, e => ({ drawn: editor.answer?.drawn ?? null, check: null, refused: errorText(e) })),
     analytics,
   });
   $effect(() => writeLocal(KEPT_RULE, String(rule)));
-  const check = $derived(editor.answer?.check ?? null);
+  const check = $derived(editor.broken ? null : editor.answer?.check ?? null);
   const analyzable = $derived(!!check?.possible && mover.left > 0);
 
   // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
   // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
-  // way out.
-  const shown = $derived(editor.answer?.drawn ?? (editor.answer?.byEngine ? madeBoard(pos) : null));
+  // way out. So does each position once the engine has failed: no drawing of the engine's follows the player's changes.
+  const shown = $derived(editor.broken || editor.answer?.drawn === null ? madeBoard(pos) : editor.answer?.drawn ?? null);
   const reasonEdges = $derived((check?.reasons ?? []).flatMap(r => r.edges.map(parseEdge)));
   /** The points that finish an edge from the first point: any point near enough for a player's edge, the other ends
    *  of the edges there for a mark. */

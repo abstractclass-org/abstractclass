@@ -1,7 +1,7 @@
 // A set-up start's check by the engine's rules, as each site makes it: the engine reads the start, then says whether a
 // game can reach it. Each site gives its own call of describe and its own words for the engine's refusal. The words for
-// a start that no game reaches are the same on each site (protocol.ts, unreached). A record's and a position's check
-// go by the engine's own answer only (answered): a failure of the engine throws an EngineFailed.
+// a start that no game reaches are the same on each site (protocol.ts, unreached). Each check goes by the engine's
+// own answer only (answered): a failure of the engine throws an EngineFailed.
 import { EngineError } from "./channel.ts";
 import { errorText } from "./errors.ts";
 import { unreached, type CheckReason, type PositionCheck, type Unreached } from "./protocol.ts";
@@ -10,14 +10,10 @@ import { unreached, type CheckReason, type PositionCheck, type Unreached } from 
 export type StartChecked<D> = { refused: string; reply: null } | { refused: null; reply: D };
 
 /** The engine's answer on the start that `describe` asks about. `refusal` gives the site's words for an engine that
- *  cannot read it. */
-export async function startChecked<D>(describe: () => Promise<D>, refusal: (e: unknown) => string): Promise<StartChecked<D>> {
-  try {
-    return { refused: null, reply: await describe() };
-  } catch (e) {
-    return { refused: refusal(e), reply: null };
-  }
-}
+ *  cannot read it. It goes by the engine's own answer only (answered): a failure of the engine throws. */
+export const startChecked = <D>(describe: () => Promise<D>, refusal: (e: EngineError) => string): Promise<StartChecked<D>> =>
+  answered<StartChecked<D>>(async () => ({ refused: null, reply: await describe() }),
+                            e => ({ refused: refusal(e), reply: null }));
 
 /** Why the engine failed in a check, as the sites' lines for a failure tell it (@abstractclass/site's engineLines.ts):
  *  - "unstarted": it did not start. Its files, its module or its worker did not load.

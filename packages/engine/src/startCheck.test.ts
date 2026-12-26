@@ -17,7 +17,13 @@ test("a start that the engine reads gives its description, also when no game can
 });
 
 test("a start that the engine cannot read gives its refusal in the site's words", async () => {
-  assert.deepEqual(await startChecked(unread, refusal), { refused: "the engine says: the board has 2 rows", reply: null });
+  const refused = async (): Promise<typeof REACHED> => { throw new EngineError({ id: "1", error: "the board has 2 rows" }); };
+  assert.deepEqual(await startChecked(refused, refusal), { refused: "the engine says: the board has 2 rows", reply: null });
+});
+
+test("an engine that fails on a start refuses nothing: the check throws EngineFailed", async () => {
+  await assert.rejects(startChecked(unread, refusal),
+    (e: unknown) => e instanceof EngineFailed && e.fault === "error" && e.message === "the board has 2 rows");
 });
 
 test("a start's problem: none when a game can reach it, else the shared words and the engine's reasons", async () => {

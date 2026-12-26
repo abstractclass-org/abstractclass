@@ -1,6 +1,6 @@
 // A board editor's page for the tests of its shell (editor.test.ts): a browser with an address and a storage, an
 // engine whose start the test ends (`started`), and a site whose positions are words. It reads a word of letters only,
-// and the test gives the engine's answers (`answer`). The shell starts in a component of its own, as a page's does.
+// and the test gives the engine's answers (`answer`) and failures (`fail`). The shell starts in a component of its own, as a page's does.
 import { flushSync } from "svelte";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { PROTOCOL } from "@abstractclass/engine/protocol.ts";
@@ -33,7 +33,9 @@ export class EditorTestPage {
   log: string[] = []; // the calls that leave the page, in their order, with the address as they saw it
   asked: string[] = []; // the positions that the engine was asked about
   stored: Record<string, string>;
-  answers: ((answer: string) => void)[] = []; // the engine's answers to come, one for each of `asked`
+  // The engine's answers to come, one for each of `asked`, and its failures in their place
+  answers: ((answer: string) => void)[] = [];
+  failures: ((e: Error) => void)[] = [];
   readonly editor: BoardEditor<string>;
   readonly leave: () => void;
 
@@ -65,7 +67,7 @@ export class EditorTestPage {
           this.word = text;
           return null;
         },
-        ask: (_: EngineWorker, n) => { this.asked.push(n); return new Promise(answer => { this.answers.push(answer); }); },
+        ask: (_: EngineWorker, n) => { this.asked.push(n); return new Promise((answer, fail) => { this.answers.push(answer); this.failures.push(fail); }); },
         analytics: {
           startAnalytics: () => { this.log.push(`analytics, address "${location.hash}"`); },
           track: name => { this.log.push(name); },
@@ -89,6 +91,7 @@ export class EditorTestPage {
   }
   async set(word: string) { this.word = word; await settle(); }
   async answer(i: number, answer: string) { this.answers[i](answer); await settle(); }
+  async fail(i: number, message: string) { this.failures[i](new Error(message)); await settle(); }
 }
 
 const MANIFEST = JSON.stringify({ artifacts: [

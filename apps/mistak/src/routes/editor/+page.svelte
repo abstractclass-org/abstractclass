@@ -164,7 +164,8 @@
       <p class="-mt-2 text-xs text-muted">At move 1, each player places a flat of the other player. Only the top piece of
         a stack can be a wall or a capstone. The engine counts each player's pieces against the reserves of the size.</p>
 
-      <EditorPosition {editor} reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
+      <EditorPosition {editor} engine={ENGINE_NAME} reading={!read}
+                      refused={read?.refused == null ? "" : errorSentence(read.refused)}
                       check={reply?.check ?? null} places="squares" {analyzable} over={!!reply?.outcome}
                       buttons={[["Standard start", () => load(emptyPosition(made.size))],
                                 ["Remove all pieces", () => load(removeAll(made))]]}>

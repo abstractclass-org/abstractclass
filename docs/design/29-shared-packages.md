@@ -402,7 +402,8 @@ edit in the same commit), so their changes still apply.
     fails in the check throws, and refuses no start. Its `answered` is the same rule for any check: only the engine's
     own answer (`EngineError`) refuses, and a failure (a worker that does not start, fails or ends, a trap of the
     module) throws an `EngineFailed`. `inOwnWorker` takes it, and each site's check of a record and a position
-    alone takes it too. The site package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
+    alone takes it too, and so does the board editor's question on its position (`startChecked`). The site
+    package's `inSiteWords` gives such a failure the site's line (`engineLine`), and
     the page counts the import as `engine` (design 17). The board's notice of a shared analysis or an analysis file
     takes `inSiteWords` too, and the engine's own error goes in the error report. A manifest that does not load is an
     engine that did not start, by one rule for the checks and for the Review tab's loads (`neededManifest`). A site
@@ -431,7 +432,8 @@ edit in the same commit), so their changes still apply.
     with `EditorPosition.svelte` and `EditorKeys.svelte`), which was a copy in each site before. A site gives it five
     things: the browser's key, the notation of the position being made, its reader of a text, its question to the
     engine and its analytics. The board, the tools, the numbers and the help stay in the site's page. The shell keeps
-    the engine's last answer while the engine reads the next position, and says that it reads (`reading`). Hedge
+    the engine's last answer while the engine reads the next position, and says that it reads (`reading`). It also
+    catches an engine that fails there: it sends one report, and says so (`broken`, design 21, item 10). Hedge
     School's page shows the last answer until the next one comes. The other two say that the engine reads the
     position. Hedge School's partner code (design 18) moved into the
     packages before Cyanotype uses it (abscls-8tl1.74, design 33, "Partner sites"). The import package's
@@ -631,11 +633,12 @@ edit in the same commit), so their changes still apply.
   its place, open. `src/NewMenu.svelte`: the
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
   with several (`starts`, Mistak's 5x5 and 6x6). `src/editor.svelte.ts`: the board editor's shell (`BoardEditor`): which
-  position it opens with, the engine's start and end, the engine's latest answer, the position's field, Copy, Analyze
-  and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, the
-  engine's answer and Analyze.
+  position it opens with, the engine's start and end, the engine's latest answer or failure, the position's field,
+  Copy, Analyze and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, the engine's
+  answer and Analyze.
   `src/EditorKeys.svelte`: its keys and clicks. `src/PositionCheckStatus.svelte`: what the
-  board editor says of its position, the engine's refusal, or whether a game can reach it with the engine's reasons,
+  board editor says of its position, the engine's refusal, its failure, or whether a game can reach it with the
+  engine's reasons,
   and each site's word for the places that the board marks (design 21, item 10). `src/howReviews/`: the sections that
   the two sites' pages "How a review works" share (the searches, the quality labels with their bands, Best and Great,
   the accuracy, the hard positions, the meter and learning from mistakes, which `noLearn` in a site's facts keeps out),

@@ -37,6 +37,18 @@ async function shows(page: Page, line: string) {
   await expect(page.getByText(FAULT_MESSAGE)).toHaveCount(0);
 }
 
+/** The change that each site's Board editor makes to its first position. */
+const CHANGE: Record<SiteName, { role: "button" | "radio"; name: string }> = {
+  "Hedge School": { role: "button", name: "Remove all edges" },
+  "Cyanotype": { role: "button", name: "Remove all cells" },
+  "Mistak": { role: "radio", name: "6 × 6" }, // its first board is empty
+};
+/** A page whose engine's worker fails at the first request after the page sets `engineEnds`, and at each one after it,
+ *  until the page loads again (failLater). */
+type FailsLater = { engineEnds?: boolean };
+const failLater = (page: Page) => answerRequests(page, message => () =>
+  (window as FailsLater).engineEnds ? new ErrorEvent("error", { message, cancelable: true }) : undefined, FAULT_MESSAGE);
+
 lookLikeAVisitor();
 
 for (const { name, at, skip, engine } of ENGINE_SITES) {
@@ -115,6 +127,46 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await shows(page, UNSTARTED(engine));
       await expect.poll(() => reports(sent, "load"), { timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
       expect(reportMessages(sent, "load")).toEqual([FAULT_MESSAGE]); // the report has the code's message
+    });
+
+    // The worker ends once the board is drawn (failLater), as a tab short of memory ends it. The player keeps all that
+    // does not need the engine: the changes, the field and Copy.
+    test("the Board editor's engine that fails later: the line, one report, and the position still changes", async ({ context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await failLater(page);
+      await page.goto(at("/editor"));
+      const reached = page.getByText("A game can reach this position."), field = page.locator("#position-text");
+      await expect(reached).toBeVisible({ timeout: 120_000 });
+      const analyze = page.getByRole("button", { name: "Analyze", exact: true });
+      await expect(analyze).toBeEnabled();
+      const start = await field.inputValue();
+      await page.evaluate(() => { (window as FailsLater).engineEnds = true; });
+      await page.getByRole(CHANGE[name].role, { name: CHANGE[name].name, exact: true }).click();
+      const line = page.getByText(ERROR(engine), { exact: true });
+      await expect(line, "the line of the failure").toBeVisible();
+      await expect(page.getByText(FAULT_MESSAGE)).toHaveCount(0);
+      await expect(page.getByText("The engine cannot read this position")).toHaveCount(0); // it refused nothing
+      await expect(reached).toHaveCount(0);
+      await expect(field).not.toHaveValue(start);
+      const changed = await field.inputValue();
+      await page.getByRole("button", { name: /^Cop(y|ied)$/ }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(changed);
+      await expect(analyze).toBeDisabled();
+      await expect.poll(() => reports(sent, "load"), { message: "the report", timeout: 15_000 }).toEqual(["$exception", "engine_error"]);
+      // The report has the code's message: the error's, and its cause's
+      expect([...new Set(messages(sent, "load"))]).toEqual([`the engine worker failed: ${FAULT_MESSAGE}`]);
+
+      // The next change shows too, with the same line and no second report
+      await field.fill(start);
+      await field.press("Enter");
+      await expect.poll(() => page.evaluate(() => Object.values(localStorage))).toContain(start);
+      await expect(line, "the line after the next change").toBeVisible();
+      // The way out: the page loaded again has the position, and its engine reads it
+      await page.reload();
+      await expect(reached).toBeVisible({ timeout: 120_000 });
+      await expect(field).toHaveValue(start);
+      await expect(line).toHaveCount(0);
+      expect(reports(await withBeacons(page, sent), "load"), "one report in all").toEqual(["$exception", "engine_error"]);
     });
 
     test("the Analysis board's engine that does not start: the line and its report", async () => {

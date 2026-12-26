@@ -16750,6 +16750,27 @@ one point, so the later one covered the earlier one, on the page and in the save
 - **The tests:** `tests/error-page.spec.ts`, on the three sites. The cases that stop a page's clock share
   `tests/stop-clock.ts`.
 
+### The board editor tells a failure of the engine from a refusal (2026-12-26)
+
+abscls-tb20x. The editors took each error of the engine for a refusal of the position. When the engine's worker had
+ended, a change gave "The engine cannot read this position: the engine worker failed: out of memory". No report went.
+
+- **Seen before the change** on development servers in headless Chromium 153, on the three sites: the worker's `error`
+  event after the board was drawn, then a change of the position.
+- **The rule:** only the engine's own answer refuses, as in every other check (`answered`, design 29, item 11). The
+  shared `startChecked`, which only the editors' pages call, now goes by it. Hedge School's question calls `answered`.
+- **The page after a failure:** the site's line for it, and one `load` report for each load of the page. Every change,
+  the field, Copy and Standard start still work. Analyze is off, as nobody knows whether a game can reach the position.
+  The browser keeps the position, so the page that the line says to load again opens with it.
+- **Hedge School's board shows the position as it is made** after a failure (`madeBoard`). It showed the engine's last
+  drawing, which no change of the player's moved. An engine that failed on its first position left the loading text for
+  good (abscls-hg6jt left this open). It now gives the position and the line.
+- **The next change asks the engine again.** The module can answer again after a trap. The line stays until an answer
+  comes, so it does not flicker.
+- **The tests:** `engine-failure.spec.ts` on the three sites, `editor-refused.spec.ts` for Hedge School's board, and the
+  shell's unit test. **No test covers** a worker that ends with no `error` event: it gives no answer and no failure, and
+  the page goes on saying that the engine reads the position (on Hedge School, it goes on showing the last answer).
+
 ### Standard start clears a text that did not read, also when the board holds it (2026-12-26)
 
 abscls-w1iof. With the standard start on the board, a text that did not read stayed in the position's field with its

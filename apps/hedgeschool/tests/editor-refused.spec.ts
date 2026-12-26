@@ -1,6 +1,7 @@
 // Hedge School's board editor opened with a position that the engine refuses (design 21, item 10). The page reads the
 // form of an edge alone, so an edge listed twice, of no length or over 3 long reaches the engine, which refuses it. The
-// editor then shows the position as it is made, with the engine's reason and the way out. Run, with BASE_URL:
+// editor then shows the position as it is made, with the engine's reason and the way out. An engine that fails refuses
+// nothing: the page shows the site's line for it, and each position as it is made (abscls-tb20x). Run, with BASE_URL:
 //   npm run test:layout -- tests/editor-refused.spec.ts --project=chromium
 import { expect, test, type Page } from "./page-log.ts";
 import { answerRequests } from "./engine-fault.ts";
@@ -82,6 +83,51 @@ test("an edge listed twice takes a mark on the refused position's board", async 
   await expect(page.locator("main svg.board circle.end")).toHaveCount(2); // A10 and E12
   await point("E12").click();
   await expect(field(page)).toHaveValue("A10-D10,D10-E12*,D10-E12 Q10-T10 r1 0/0 2");
+});
+
+/** Fails the engine's worker once describe has answered `answers` positions, on each load of the page. */
+const failAfter = (page: Page, answers: number) => answerRequests(page, answers => {
+  let asked = 0;
+  return m => m.request?.action === "describe" && ++asked > answers
+    ? new ErrorEvent("error", { message: "the test ended this worker", cancelable: true }) : undefined;
+}, answers);
+const LINE = "The engine has an error. Load the page again.";
+const removeAll = (page: Page) => page.getByRole("button", { name: "Remove all edges" }).click();
+
+test("a worker that fails on the first position shows the position as it is made, with the engine's line", async ({ page }) => {
+  await failAfter(page, 0);
+  await page.goto(link(CLOSED));
+  await expect(status(page)).toHaveText(LINE, { timeout: 120_000 });
+  await expect(loading(page)).toHaveCount(0);
+  await expect(field(page)).toHaveValue(CLOSED);
+  await expect(edges(page)).toHaveCount(7);
+  await expect(page.locator("main svg.board path.region")).toHaveCount(0); // only the engine draws a region
+  await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeDisabled();
+  await removeAll(page);
+  await expect(field(page)).toHaveValue("- - b1 4.5/0 0"); // the scores stay
+  await expect(edges(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText(LINE);
+});
+
+test("a worker that fails after a refusal takes the refusal's reason away, and the board follows the position", async ({ page }) => {
+  await failAfter(page, 1);
+  await page.goto(link(TWICE));
+  await showsRefused(page, TWICE, TWICE_REASON, 4);
+  await removeAll(page);
+  await expect(status(page)).toHaveText(LINE);
+  await expect(field(page)).toHaveValue("- - b1 0/0 0");
+  await expect(edges(page)).toHaveCount(0);
+});
+
+test("a worker that fails after a drawing leaves the board to follow the position", async ({ page }) => {
+  await failAfter(page, 1);
+  await page.goto(link(CLOSED));
+  await expect(status(page)).toHaveText(REACHED, { timeout: 120_000 });
+  await expect(page.locator("main svg.board path.region")).toHaveCount(1);
+  await removeAll(page);
+  await expect(status(page)).toHaveText(LINE);
+  await expect(edges(page)).toHaveCount(0);
+  await expect(page.locator("main svg.board path.region")).toHaveCount(0);
 });
 
 /** A page that holds describe's request until `letGo`. */

@@ -274,8 +274,15 @@ engine does by itself.
       kept), the engine has drawn none yet. The board then shows the edges and their marks as the position gives them,
       with no regions (`madeBoard` in `src/lib/editor/position.ts`, which Learn's boards use too). So the panel is
       there, and Standard start, a pasted position and Remove all edges bring the engine's board back with no reload.
-      Only the engine's own refusal does this: while the engine loads or reads, the page says that it sets up the
-      board.
+      While the engine loads or reads its first position, the page says that it sets up the board.
+    - **An engine that fails after its start** refuses nothing (design 29, item 11, `answered`). The page shows the
+      site's line for a failure ("The engine has an error. Load the page again.") in the place of the engine's answer,
+      also when it had refused the position before. The player keeps all that does not need the engine: the tools, the
+      numbers, the field, Copy, Standard start and Remove all edges. The board shows each position as it is made, with
+      no regions. Analyze is off, because nobody knows whether a game can reach the position. The browser keeps the
+      position, so the page loaded again opens with it. The editor asks the engine again at each change, as an engine
+      can answer again after a trap of its module. Its answer then takes the line away. The editors of Cyanotype and
+      Mistak do the same, with their engines' names (`broken` in `packages/review/src/editor.svelte.ts`).
     - **Analyze** opens the Analysis board from the position (`/analysis#position=…`), after the board asks before it
       replaces its analysis.
     - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field

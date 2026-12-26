@@ -1,9 +1,10 @@
 // Checks the board editor's shell (editor.svelte.ts, BoardEditor), which the three sites' editors share: which position
 // it opens with, that the position leaves the address before the analytics start, that only the engine's latest answer
-// counts, that the engine's arrival leaves a refused text's reason in the field, that an engine that does not start
-// makes one report, and that a page left during the start ends its worker and reports nothing. The pages in the browser:
-// Hedge School's tests/editor-refused.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts, cyanotype-editor.spec.ts
-// and mistak-editor.spec.ts. Run: npm test.
+// counts, that the engine's arrival leaves a refused text's reason in the field, that a button's position takes both away,
+// that an engine that does not start, or that fails after its start, makes one report, and that a page left ends its
+// worker and reports nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts,
+// engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts,
+// cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
@@ -127,6 +128,49 @@ test("an engine that does not start shows it, and makes one report", async t => 
   assert.equal(page.editor.failed, true);
   assert.deepEqual(page.log.filter(l => l.startsWith("report")), ["report load: the engine worker failed: its script did not load"]);
   assert.deepEqual(page.asked, []);
+});
+
+/** The error reports that a page sent. */
+const reports = (page: InstanceType<typeof EditorTestPage>) => page.log.filter(l => l.startsWith("report"));
+
+test("an engine that fails after its start gives no answer, makes one report, and the position still changes", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  assert.equal(editor.broken, false);
+  await page.set("one");
+  await page.fail(1, "out of memory");
+  assert.deepEqual([editor.broken, editor.failed, editor.reading, editor.answer], [true, false, true, "on start"]);
+  await page.set("two");
+  assert.equal(editor.broken, true, "the line stays while the engine is asked again");
+  await page.fail(2, "out of memory");
+  assert.deepEqual([editor.broken, editor.field, page.stored["test:editor"]], [true, "two", "two"]);
+  assert.deepEqual(reports(page), ["report load: out of memory"]);
+  // An engine that answers again, as one does after a trap of its module
+  await page.set("three");
+  await page.answer(3, "on three");
+  assert.deepEqual([editor.broken, editor.reading, editor.answer], [false, false, "on three"]);
+  await page.set("four");
+  await page.fail(4, "again");
+  assert.deepEqual([editor.broken, reports(page).length], [true, 1]);
+});
+
+test("a failure on an earlier position makes the report, and the latest position's answer still counts", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.set("one");
+  await page.fail(0, "a trap");
+  assert.deepEqual([editor.broken, editor.reading, reports(page)], [false, true, ["report load: a trap"]]);
+  await page.answer(1, "on one");
+  assert.deepEqual([editor.broken, editor.reading, editor.answer], [false, false, "on one"]);
+});
+
+test("a page left while the engine reads a position makes no report", async t => {
+  const page = open(t);
+  await page.started();
+  page.leave();
+  await page.fail(0, "the engine was stopped");
+  assert.deepEqual([page.editor.broken, reports(page)], [false, []]);
 });
 
 test("a page left during the engine's start ends its worker, and that end makes no report", async t => {

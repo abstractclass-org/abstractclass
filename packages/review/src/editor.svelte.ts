@@ -1,7 +1,8 @@
 // The board editor's page (Hedge School's design 21, item 10), what every site's /editor shares: the opening (the
 // position from the address, the browser or the player's early typing), the engine's start and its end, the engine's
-// latest answer on the position, the position's field, Copy, Analyze and the events (design 17). Each site gives its
-// notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools and numbers.
+// latest answer on the position or its failure, the position's field, Copy, Analyze and the events (design 17). Each
+// site gives its notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools and
+// numbers.
 // EditorPosition.svelte shows the field, the engine's answer and Analyze, and EditorKeys.svelte the keys and clicks.
 // Make it as the page's component starts: it starts effects.
 import { onDestroy, onMount, tick } from "svelte";
@@ -18,7 +19,9 @@ export interface EditorSite<A> {
   /** Sets up the position of a text, or says why it does not read. `from`: the page's address, the browser, or the
    *  player, in the field. */
   read(text: string, from: "address" | "kept" | "typed"): string | null;
-  ask(engine: EngineWorker, notation: string): Promise<A>; // a refusal is an answer too (startChecked)
+  /** The engine's answer on a position. Its refusal is an answer too. A failure of the engine throws
+   *  (@abstractclass/engine's startCheck.ts, answered). */
+  ask(engine: EngineWorker, notation: string): Promise<A>;
   analytics: Pick<Analytics, "startAnalytics" | "track" | "engineError">;
 }
 
@@ -30,6 +33,10 @@ export class BoardEditor<A> {
   /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
   reading = $state(true);
   answer = $state.raw<A | null>(null);
+  /** The engine started, and then failed on the latest position, or on an earlier one with no answer since. The page
+   *  shows the site's line (EditorPosition), and the player can still change the position and copy it. */
+  broken = $state(false);
+  private reported = false; // the page sends one report of such a failure, however often the position changes after it
   private engine = $state.raw<EngineWorker | null>(null); // once it has started
   private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
   private left = false;
@@ -41,7 +48,8 @@ export class BoardEditor<A> {
     // At each change, the field shows the position and the browser keeps it. An effect of its own: when the engine
     // arrives, a text in the field that did not read keeps its reason.
     $effect(() => this.showPosition());
-    // At each change, and when the engine arrives, the engine reads the position. Only the latest answer counts.
+    // At each change, and when the engine arrives, the engine reads the position. Only the latest answer counts. An
+    // engine that failed is asked again at the next change: a trap of its module leaves it usable (channel.ts).
     $effect(() => {
       const n = site.notation();
       let latest = true;
@@ -49,7 +57,13 @@ export class BoardEditor<A> {
       if (n !== null && this.engine) void site.ask(this.engine, n).then(answer => {
         if (!latest) return;
         this.answer = answer;
-        this.reading = false;
+        this.reading = this.broken = false;
+      }, e => {
+        if (this.left) return; // the page ended its engine as it went, which is no failure (design 17)
+        if (latest) this.broken = true;
+        if (this.reported) return;
+        this.reported = true;
+        site.analytics.engineError(e, "load");
       });
       return () => { latest = false; };
     });

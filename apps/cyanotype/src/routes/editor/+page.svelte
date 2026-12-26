@@ -198,7 +198,8 @@
       <p class="-mt-2 text-xs text-muted">Each player's three blueprints hold 21 cells. A cell moves from one blueprint to
         another, as an edit moves it, so each hand keeps its stars and walls.</p>
 
-      <EditorPosition {editor} reading={!read} refused={read?.refused == null ? "" : errorSentence(read.refused)}
+      <EditorPosition {editor} engine={ENGINE_NAME} reading={!read}
+                      refused={read?.refused == null ? "" : errorSentence(read.refused)}
                       check={read?.check ?? null} places="hexes" {analyzable} over={!mover.left}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all cells", () => load(removeAllCells(made))]]}>
