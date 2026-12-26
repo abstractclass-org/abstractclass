@@ -11,6 +11,7 @@
   import type { ClassValue } from "svelte/elements";
   import { MediaQuery } from "svelte/reactivity";
   import Icon from "@abstractclass/site/Icon.svelte";
+  import { publishHeight } from "@abstractclass/site/publishHeight.ts";
   import { ONE_COLUMN } from "./oneColumn.ts";
 
   interface Props {
@@ -28,18 +29,11 @@
 
   const oneColumn = new MediaQuery(ONE_COLUMN);
 
-  /** Gives the bar's height to the page (--step-dock) in one column, and again whenever it changes. In a wider window
-   *  no style reads it, and the write would compute the style of the whole page again. The observer's first call comes
-   *  after the first frame's layout: the room is at the page's end, and nothing after it moves when it grows. A read
-   *  as the bar mounts would force a second layout of the whole page in its first frame, after the write. The height
-   *  comes with the observer's entry, so that a layout that the other observer (watch) dirties is not forced here. */
-  function dock(box: HTMLElement) {
-    if (!oneColumn.current) return;
-    const root = document.documentElement.style;
-    const observer = new ResizeObserver(([entry]) => root.setProperty("--step-dock", `${entry.borderBoxSize[0].blockSize}px`));
-    observer.observe(box);
-    return () => { observer.disconnect(); root.removeProperty("--step-dock"); };
-  }
+  /** Gives the bar's height to the page (--step-dock) in one column. In a wider window no style reads it, and the write
+   *  would compute the style of the whole page again. The room is at the page's end, and nothing after it moves when it
+   *  grows after the first frame's layout. A read as the bar mounts would force a second layout of the whole page in its
+   *  first frame. */
+  const dock = $derived(oneColumn.current && publishHeight("--step-dock"));
 
   const GAP = 8; // gap-x-2, between the steps and the tools
   let wrapped = $state(false);
