@@ -75,9 +75,10 @@ const noteHashes = (page: Page) => page.addInitScript(posthog => {
   };
 }, POSTHOG_PATH);
 
-/** The page's own heading, or its alert where a page that could not read its link shows no heading. */
-const says = (page: Page, text: RegExp, timeout = 60_000) =>
-  expect(page.locator("main").locator("h1, [role=alert]").filter({ hasText: text }).first()).toBeVisible({ timeout });
+/** The page's own heading with `text`, or its alert where a page that could not read its link shows no heading. The case
+ *  expects it on its own lines, so that a failure names the step (scripts/flips.mjs takes no line outside the case). */
+const heading = (page: Page, text: RegExp) =>
+  page.locator("main").locator("h1, [role=alert]").filter({ hasText: text }).first();
 
 for (const { name, at, skip } of SITES) {
   for (const { place, path, shows, back, only, open } of PLACES) {
@@ -91,7 +92,7 @@ for (const { name, at, skip } of SITES) {
       await noteHashes(page);
       await open(page, at, GAMES[name]);
       await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 });
-      await says(page, shows);
+      await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
 
       // The link brought a `#` part. The analytics started once, and the address had none by then, nor at the requests
       const noted = () => page.evaluate(() => (window as unknown as { noted: Noted }).noted);
@@ -104,12 +105,12 @@ for (const { name, at, skip } of SITES) {
       // A link of the header, Back, and Forward: each address shows its own page
       const about = async () => {
         await expect(page).toHaveURL(url => url.pathname === "/about", { timeout: 60_000 });
-        await says(page, /^About /);
+        await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
       };
       await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
       await about();
       await page.goBack();
-      await says(page, back.shows, 20_000);
+      await expect(heading(page, back.shows)).toBeVisible({ timeout: 20_000 });
       await expect(page).toHaveURL(url => url.pathname === back.path && !url.hash);
       await page.goForward();
       await about();

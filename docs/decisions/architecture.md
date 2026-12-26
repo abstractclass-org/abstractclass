@@ -1034,11 +1034,15 @@ to that entry then changed the address and left the other page on the screen (ab
   a link inside the site, and a page that the tab's memory holds.
 - **Why not SvelteKit's `replaceState`:** it is async, so the address changes only later, and the analytics' start
   would have to wait for it. It also keeps the old address, with the game, in the entry's state (`pageUrl`).
+- **One tab has that `pageUrl` with `takeHash` too:** a tab whose memory holds its games, after a link is pasted over
+  the page. `keepEntries` (`tabPage.svelte.ts`) gives the pasted entry its state by SvelteKit's `replaceState`, and
+  `takeHash` keeps it. The state stays in the tab's own history. Only the router reads that address there: PostHog's
+  client reads the page's address alone.
 - **`openPage` keeps its null** (`packages/site/src/tabPage.svelte.ts`): it loads the page right after, and the router
   then starts anew on the entry.
 - **What Back shows:** what a reload of the bare address shows. Practice shows its card without the link's start, and
   the import page goes to `/tools`, as on the jam sites before.
 - **The checks:** `tests/back-address.spec.ts` goes Back and Forward over each page. It also notes the address at the
-  analytics' start, in the page, at the start's own read of the internal traffic's flag. So it needs no timing: with
-  the address changed one microtask late, the cases failed. `scripts/history-state.test.mjs` refuses a new call that
-  gives the entry an empty state. It names the two known places, `openPage` and the board editors (abscls-czrte).
+  analytics' start, in the page, at the start's own read of the internal traffic's flag. So it needs no timing: with the
+  address changed one microtask late, the cases failed. `scripts/history-state.test.mjs` refuses a new call that gives
+  the entry another state than its own. It names the two known places, `openPage` and the board editors (abscls-czrte).
