@@ -37,7 +37,6 @@ for (const form of ["bar", "gauge"] as const)
 
 // The scores change at each turn of the game.
 test("Practice's row is fitted again for a text of another shape, and not for other digits", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 });
   await hedgeSchoolGame(page, "bar");
   await expectFitForShape(page, PRACTICE);
 });

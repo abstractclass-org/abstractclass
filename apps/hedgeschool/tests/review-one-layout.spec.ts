@@ -43,7 +43,6 @@ for (const [site, open] of Object.entries(OPEN)) for (const win of ["bar", "gaug
 
 // A search's results change the row's digits up to 10 times a second.
 test("the review's row is fitted again for a text of another shape, and not for other digits", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 });
   await OPEN["Hedge School"](page, "bar");
   await expectFitForShape(page, REVIEW);
 });

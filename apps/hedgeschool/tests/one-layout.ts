@@ -66,9 +66,15 @@ export async function expectOneLayout(page: Page, of: RowPage, width: number, he
 /** Checks that the row is fitted again when its text can break at other places, and not for other digits (fitStrip): a
  *  fit computes the styles of the whole page. A text that takes one more line is fitted before the page's observers run:
  *  a new size of the board in an observer's call is an error on the page ("ResizeObserver loop completed with
- *  undelivered notifications"). */
+ *  undelivered notifications"). In one column a row that fills its room is not measured again whatever its text, so the
+ *  digits need the wide window too. */
 export async function expectFitForShape(page: Page, of: RowPage) {
-  await layout(page, of);
+  for (const [width, height] of [[390, 760], [1300, 760]] as const) {
+    await layoutAt(page, of, width, height);
+    await fitForShape(page, of, `${width} x ${height}`);
+  }
+}
+async function fitForShape(page: Page, of: RowPage, at: string) {
   const seen = await page.evaluate(async ({ main, strip }) => {
     const root = document.querySelector<HTMLElement>(main)!, row = root.querySelector(strip)!.firstElementChild!;
     const score = row.querySelector("[data-player-card] strong")!, digits = score.firstChild as Text, own = digits.data;
@@ -100,9 +106,9 @@ export async function expectFitForShape(page: Page, of: RowPage) {
     styles.disconnect();
     return { before, longer, results, after, errors };
   }, { main: of.main, strip: STRIP });
-  expect(seen.longer.height, "the row with one more line").toBeGreaterThan(seen.before.height + 10);
-  expect(seen.longer.writes, "writes of the room for one more line").toBeGreaterThan(0);
-  expect.soft(seen.results, "with other digits").toEqual({ height: seen.longer.height, writes: 0 });
-  expect(seen.after.height, "without the line again").toBe(seen.before.height);
-  expect.soft(seen.errors, "the page's errors").toEqual([]);
+  expect(seen.longer.height, `${at}: the row with one more line`).toBeGreaterThan(seen.before.height + 10);
+  expect(seen.longer.writes, `${at}: writes of the room for one more line`).toBeGreaterThan(0);
+  expect.soft(seen.results, `${at}: with other digits`).toEqual({ height: seen.longer.height, writes: 0 });
+  expect(seen.after.height, `${at}: without the line again`).toBe(seen.before.height);
+  expect.soft(seen.errors, `${at}: the page's errors`).toEqual([]);
 }
