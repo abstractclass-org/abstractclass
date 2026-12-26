@@ -37,6 +37,7 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
   import { gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
@@ -398,14 +399,14 @@
   </div>
 {:else if failure}
   <div class={MESSAGE}>
-    <p class="error-quote" role="alert">{failure}</p>
+    <p class="error-quote" role="alert"><AlertText line={failure} /></p>
     {#if !kept}<p class="mt-2">You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
   </div>
 {:else if !shown}
   {#if shown === undefined}<p class="{MESSAGE} text-muted hidden review-game:block">Reading the game with the engine's rules…</p>{/if}
   <div class={["contents", shown === undefined && "review-game:hidden"]}><ReviewHome chosen={shown !== undefined} /></div>
 {:else if game?.error && !game.rulesReady}
-  <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "game", ENGINE_NAME)}</p>
+  <p class="{MESSAGE} text-error" role="alert"><AlertText line={unreadLine(game, "game", ENGINE_NAME)} /></p>
 {:else if R}
   <LinesOver {tabOnly} {game} back={lines.back} class="{MESSAGE} mb-0" />
   <ReviewView view={blueprintsView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} game={game ?? undefined}

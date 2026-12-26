@@ -22,6 +22,7 @@
   // game reaches, or a move that the rules refuse, starts no game, and the page says why. The page's flow is the
   // practice's (@abstractclass/practice/page.svelte.ts).
   import { onMount } from "svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import PlayerCard from "@abstractclass/review/PlayerCard.svelte";
   import PlayerRow from "@abstractclass/review/PlayerRow.svelte";
@@ -171,7 +172,7 @@
           description="Practise Blueprints against {ENGINE_NAME} in your browser: choose its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME, page.again)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert"><AlertText line={engineLine("unstarted", ENGINE_NAME, page.again)} /></p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="The network that {ENGINE_NAME} plays with."

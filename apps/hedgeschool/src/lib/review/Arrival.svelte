@@ -24,6 +24,7 @@
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
@@ -221,7 +222,8 @@
         <a href="/tools">tools page</a>. Tampermonkey then offers the update.{/if}
     {/snippet}
   {:else}
-    <p class="error-quote" role="alert">{phase.load ? "Hedge School could not load the review" : "Hedge School could not import the game"}: {phase.problem}</p>
+    <p class="error-quote" role="alert"><AlertText
+      line={`${phase.load ? "Hedge School could not load the review" : "Hedge School could not import the game"}: ${phase.problem}`} /></p>
     <!-- The line that helps for the failure: the paste keeps the game in the same store, so a store that failed gets
          its own line (keepHelp). Text that a player follows, in strict Simplified Technical English. -->
     {#if phase.help}<p>{phase.help}</p>

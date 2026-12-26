@@ -11,6 +11,7 @@
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { openArrived } from "@abstractclass/site/tabPage.svelte.ts";
@@ -57,7 +58,7 @@
 {:else if phase.at === "receiving"}
   <p class="text-muted">Waiting for {phase.sender} to send the review…</p>
 {:else}
-  <p class="error-quote" role="alert">{phase.message}</p>
+  <p class="error-quote" role="alert"><AlertText line={phase.message} /></p>
   <!-- After a game that the browser did not keep, the line that helps (keepHelp): the paste and the tools keep games in
        the same store. Text that a player follows, in strict Simplified Technical English. -->
   {#if phase.help}<p>{phase.help}</p>

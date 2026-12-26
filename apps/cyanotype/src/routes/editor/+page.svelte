@@ -17,6 +17,7 @@
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
   import type { Player } from "@abstractclass/analysis/game.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
   import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
@@ -132,7 +133,7 @@
 
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
   {#if editor.failed}
-    <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
+    <p class="text-error col-span-full" role="alert"><AlertText line={engineLine("unstarted", ENGINE_NAME)} /></p>
   {:else}
     <!-- The board with both hands in its box: in a row above and below the field, or in a column on each side of a wide
          area. On a computer it takes the window's height under the header, and on a phone a fixed height, above the

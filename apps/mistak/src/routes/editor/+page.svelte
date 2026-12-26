@@ -14,6 +14,7 @@
   // The analytics start once the position has left the address.
   import Board from "#lib/board/Board.svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
   import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
@@ -111,7 +112,7 @@
 
 <main class="box-content grid grid-cols-[minmax(0,1fr)] items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)]">
   {#if editor.failed}
-    <p class="text-error col-span-full" role="alert">{engineLine("unstarted", ENGINE_NAME)}</p>
+    <p class="text-error col-span-full" role="alert"><AlertText line={engineLine("unstarted", ENGINE_NAME)} /></p>
   {:else}
     <section class="grid gap-2 min-w-0 max-w-[40rem] w-full justify-self-center" aria-label="The position being set up">
       <Board position={shown} onsquare={click} onremove={remove} onpoint={square => (pointed = square)} {named} />

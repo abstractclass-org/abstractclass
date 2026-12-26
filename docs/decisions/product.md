@@ -17091,3 +17091,41 @@ pass a build that lost `VITE_EDITION`. When a site leaves the early access, its 
 abscls-99r4w. Read in posthog-js 1.447.4 and run in Node: of 12 reports of one error type at once, 9 pass. After that,
 one each 10 seconds does not pass, and one each 20 seconds does. Only the client's own capture of uncaught errors and
 unhandled rejections asks this limit. `captureException` does not.
+
+### Each alert that can come with its page waits 100 milliseconds (2026-12-27)
+
+abscls-nh9w0. The line in the place of a board had this wait already (the entry above). The other alerts of Practice,
+the review, the board editors and the lines over a board did not.
+
+- **One component:** `packages/site/src/AlertText.svelte` holds the wait. The alert around it keeps its role, its class
+  and its place, so no word and no look changes. `BoardFailure.svelte` uses it too.
+- **Which alerts wait:** each one that can come with no action of the player, but for the book's line (below). The times
+  are from headless Chromium 153 on the development servers of the three sites, on a busy machine. They count from the
+  page's title after a link of the site, and from the start of the page's code after a full load.
+
+  | Line | Time, in milliseconds |
+  | --- | --- |
+  | Practice and the board editor, the engine's manifest at 404 | 4 to 10 after a link, 11 to 27 after a load |
+  | Practice and the board editor, the engine's worker fails at its start | 48 to 353 |
+  | Practice, a start that the rules refuse | 89 to 296 |
+  | The board editor, a text typed before the page's code ran (Cyanotype, Mistak) | 1 to 2 |
+  | The Review tab, a file chosen before the page's code ran | 10 to 13 |
+  | The review, a game that is not here, a link that does not read, a site that is no partner | 2 before to 42 after |
+  | The review of a kept game, the engine's manifest at 404 | 11 to 21 |
+  | The review of a kept game that the engine fails to read | 196 to 406 |
+  | The panel, a kept line that the engine fails to read (Hedge School) | 309 |
+  | The Analysis board's notice of what it cannot open | 254 to 720 |
+
+  The last three were later than the wait here. They wait for the engine alone, as Practice's refused start does, which
+  came at 89 milliseconds on one site and at 296 on another. A faster machine can bring them sooner, so they wait too.
+  So does Practice's line for a kept game that the page cannot make, whose time was not measured.
+- **Which alerts do not wait:** those that only an action brings. They are the fields of Practice's settings, the lines
+  at a practice game's end, a delete that failed, the Import, the Review tab's paste, the network put back, and a game
+  that the browser did not keep. The book's line does not wait either: it came 531 to 578 milliseconds after the page,
+  when two files had loaded or failed, and a status said before it that the book loads.
+- **A toast keeps its own wait.** It hides its text from sight too, and its text drives its close and its focus.
+- **Not changed:** the import pages of Cyanotype and Mistak, whose line for a record that does not read came 4 and 5
+  milliseconds after the page. Hedge School's import page shows its arrival's line, which waits now.
+- **Tests:** `load-failure.spec.ts` has a case for each kind of line, on each site where the line is in the site's own
+  page. The page's clock stands still, and the case reads the alert before and after the wait. No screen reader was
+  tried.

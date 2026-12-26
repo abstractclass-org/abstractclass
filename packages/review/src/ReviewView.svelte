@@ -162,6 +162,7 @@
            type Display, type LayerSetting, type LineMove, type NotePart, type ViewGame } from "./game.ts";
   import { askOrder, changeMap, differenceMap, differenceReading, mapStep, ownershipMap, signInk, valueText, type AreaMark,
            type MapStyle } from "./ownership.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import SettingChoice from "@abstractclass/site/SettingChoice.svelte";
   import SettingToggle from "@abstractclass/site/SettingToggle.svelte";
   import { SETTINGS_HEAD, SWITCH, SWITCH_THUMB, settingId } from "@abstractclass/site/settings.ts";
@@ -2210,7 +2211,7 @@
   {@const komiNotice = trainedKomiNotice(game?.komi ?? 0, view.trainedKomi, view.komiUnit)}
   {#if komiNotice}<p class="mb-2.5 px-3 py-2 rounded-md bg-panel-2 text-xs" role="status" data-komi-notice>{komiNotice}</p>{/if}
   {#if game?.engineError}
-    <p class="mb-2.5 text-sm text-error select-text" role="alert">{engineLine("error", view.engineName, opensAgain)}</p>
+    <p class="mb-2.5 text-sm text-error select-text" role="alert"><AlertText line={engineLine("error", view.engineName, opensAgain)} /></p>
   {:else if progress}
     <!-- One height for the review's slot, while it runs and once it is done, each line on one line: the report and the
          moves under it never move as the review goes (Cloudflare measured the page's layout shift). The second line

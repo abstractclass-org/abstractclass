@@ -22,6 +22,7 @@
   import { analytics } from "#lib/analytics.svelte.ts";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
   import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
@@ -170,7 +171,7 @@
 
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,600px)_minmax(280px,1fr)]">
   {#if editor.failed}
-    <p class="text-error col-span-full" role="alert">{engineLine("unstarted")}</p>
+    <p class="text-error col-span-full" role="alert"><AlertText line={engineLine("unstarted")} /></p>
   {:else if !shown}
     <p class="text-muted col-span-full">Setting up the board with the engine's rules…</p>
   {:else}

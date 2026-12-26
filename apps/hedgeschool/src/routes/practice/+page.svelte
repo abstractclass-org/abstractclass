@@ -11,6 +11,7 @@
   import { onMount } from "svelte";
   import Board from "#lib/board/Board.svelte";
   import { EdgeInput } from "#lib/board/edgeInput.svelte.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import Icon from "@abstractclass/site/Icon.svelte";
   import SettingToggle from "@abstractclass/site/SettingToggle.svelte";
   import { SETTINGS_HEAD } from "@abstractclass/site/settings.ts";
@@ -147,7 +148,7 @@
           description="Practise Enclosure against the engine's bot in your browser: choose its network, visits, variety and komi, then review the game." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", undefined, page.again)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert"><AlertText line={engineLine("unstarted", undefined, page.again)} /></p></main>
 {:else if page.phase === "settings"}
   {@render settingsCard()}
 {:else if page.phase === "game"}

@@ -23,13 +23,13 @@
 // CYANOTYPE_PARTNER_BASE_URL and MISTAK_PARTNER_BASE_URL too.
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
-import { keepAll } from "./keep-before.ts";
+import { keepAll, keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
 import { blockStorage, expectReported, expectTabReview, fillStorage, fillStorageAfterWrites } from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { CYANOTYPE_BUILD, LOCAL_PARTNER, MISTAK_BUILD, noPartnerBuild, partnerTag,
          type PartnerBuild } from "./partner-build.ts";
-import { loadReviewFile } from "./review-file.ts";
+import { fileInput, loadReviewFile } from "./review-file.ts";
 import { answerPostHog, expectLoadReport, expectOneBoardReport, keepBeacons, loadReports, lookLikeAVisitor, named,
          withBeacons, type Sent } from "./posthog.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -39,6 +39,7 @@ import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES } from "./mistak-review.t
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { ALERT_DELAY } from "../../../packages/site/src/alertDelay.ts";
 import { answerRequests, failOnce } from "./engine-fault.ts";
+import { holdScripts } from "./script-hold.ts";
 import { stopClock } from "./stop-clock.ts";
 import { holdNetworks } from "./network-hold.ts";
 import { leavePage } from "./review-events.ts";
@@ -46,7 +47,7 @@ import { boardLink, boardOfRecord } from "../src/lib/game/board.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { OPENINGS_ID } from "../src/lib/game/store.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { boardLink as cyanotypeLink, boardOfRecord as cyanotypeBoard } from "../../cyanotype/src/lib/game/board.ts";
 import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
@@ -301,6 +302,94 @@ for (const site of SITES) {
       await page.clock.runFor(ALERT_DELAY);
       expect(await alert(page).ariaSnapshot()).toBe(`- alert: ${line}`);
     });
+
+    // Practice's, the review's and the editors' lines that can come with their page, or as soon as the engine answers,
+    // with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte). `says`: a part of the
+    // line. `open`: brings the page, after the clock stops.
+    const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
+    const record = new URLSearchParams({ record: site.illegal });
+    const early: { line: string; says: string; before?: (page: Page, at: (path: string) => string) => Promise<unknown>;
+                   open: (page: Page, at: (path: string) => string) => Promise<unknown> }[] = [
+      { line: "Practice's line for an engine that does not start, after a link of the header",
+        says: unstarted(site, "Load the page"),
+        before: async (page, at) => { await noManifest(page); await page.goto(at("/about"), { waitUntil: "networkidle" }); },
+        open: page => page.getByRole("banner").locator('a[href="/practice"]').click() },
+      { line: "the editor's line for an engine that does not start", says: unstarted(site, "Load the page"),
+        before: noManifest, open: (page, at) => page.goto(at("/editor")) },
+      { line: "Practice's line for a start that the rules refuse", says: "Practice cannot start from this record",
+        open: (page, at) => page.goto(at(`/practice#${record}`)) },
+      { line: "the review's line for a game that is not here", says: "This browser has no game none.",
+        open: (page, at) => page.goto(at("/review#game=none")) },
+      { line: "the review's line for a shared review that does not read", says: "the link is from another version",
+        open: (page, at) => page.goto(at("/review#packed=AAAA")) },
+      { line: "the review's line for a site that is no partner", says: "the link names a site that is not one of",
+        open: (page, at) => page.goto(at("/review#" + new URLSearchParams({ from: "https://example.com" }))) },
+      { line: "the review's line for a kept game that the engine fails to read", says: failed(site, "Load the page"),
+        before: async (page, at) => {
+          await page.goto(at("/review"));
+          await loadReviewFile(page, { name: "review.json", mimeType: "application/json", buffer: Buffer.from(site.file) });
+          await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 120_000 });
+          await failDescribes(page);
+        },
+        open: page => page.reload() },
+      // The parts that every site's page shows from the packages: one site is enough
+      ...(site !== HEDGE_SCHOOL ? [] : [
+        { line: "the Review tab's line for a file chosen before the page's code ran",
+          says: "This is not a Hedge School review file.",
+          open: async (page: Page, at: (path: string) => string) => {
+            const hold = await holdScripts(page);
+            await page.goto(at("/review"), { waitUntil: "commit" });
+            await fileInput(page).setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+            expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
+            hold.release();
+          } },
+        { line: "Practice's line for a kept game that the page cannot make",
+          says: "The page has an error. Start a new game.",
+          before: async (page: Page, at: (path: string) => string) => { // as engine-failure.spec.ts keeps it
+            const manifest = await page.request.get(at("/engine/manifest.json")).then(r => r.json());
+            const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
+            await keepBefore(page, PRACTICE_GAME_KEY, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0,
+              name: "", seed: 1, moves: [], builds: null, started: new Date().toISOString() });
+          },
+          open: (page: Page, at: (path: string) => string) => page.goto(at("/practice")) },
+        { line: "the panel's line for a link's board whose line the engine fails to read",
+          says: failed(site, "Load the page"), before: (page: Page) => failLineOnce(page, site.line),
+          open: (page: Page, at: (path: string) => string) => page.goto(at(site.board)) },
+        { line: "the Analysis board's notice of a kept board that it cannot open",
+          says: "The Analysis board cannot open your own analysis",
+          before: (page: Page) => keepBoard(page, { ...boardOfLine([]), komi: 1_000_000 }),
+          open: (page: Page, at: (path: string) => string) => page.goto(at("/analysis")) },
+      ]),
+      ...(site.name !== "Cyanotype" ? [] : [
+        { line: "the editor's reason for a text typed before the page's code ran", says: "a position has seven fields",
+          open: async (page: Page, at: (path: string) => string) => {
+            const hold = await holdScripts(page);
+            await page.goto(at("/editor"), { waitUntil: "commit" });
+            const field = page.getByLabel("Position, in the notation");
+            await field.fill("not a position");
+            await field.press("Enter");
+            expect(hold.held(), "the page's scripts are held").toBeGreaterThan(0);
+            hold.release();
+          } },
+      ]),
+    ];
+    for (const { line, says, before, open } of early) {
+      test(`${line} shows at once, and the alert says it ALERT_DELAY later`, async ({ page, baseURL }) => {
+        const url = (path: string) => at(path, baseURL), shown = alert(page).filter({ hasText: says });
+        await stopClock(page);
+        await before?.(page, url);
+        await open(page, url);
+        // The page's own timers must run before some of the lines come. A step is short, so that the line has most of its
+        // wait left when it shows.
+        await expect(async () => {
+          if (!await shown.isVisible()) await page.clock.runFor(ALERT_DELAY / 5);
+          expect(await shown.isVisible()).toBe(true);
+        }).toPass({ timeout: 120_000, intervals: [50] });
+        expect(await shown.ariaSnapshot()).toBe("- alert");
+        await page.clock.runFor(ALERT_DELAY);
+        expect(await shown.ariaSnapshot()).toContain(says);
+      });
+    }
 
     // The page's line says to load it again as soon as the engine fails, so the report does not wait for the network,
     // which the case holds. It is no refusal by the rules (`rules`).

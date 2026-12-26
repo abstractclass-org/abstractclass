@@ -10,6 +10,7 @@
   import type { NotKept } from "@abstractclass/analysis/games.ts";
   import type { TabOnly } from "@abstractclass/storage/db.ts";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import NotKeptLine from "./NotKeptLine.svelte";
   import { UNMADE_LINES, broughtLine, type Brought, type PracticeRules, type Unmade } from "./practice.ts";
 
@@ -28,17 +29,17 @@
 </script>
 
 {#if place === "game"}
-  {#if page.notice}<p class="mt-1 text-xs error-quote" role="alert">{page.notice}</p>{/if}
+  {#if page.notice}<p class="mt-1 text-xs error-quote" role="alert"><AlertText line={page.notice} /></p>{/if}
 {:else}
   {#if page.notKept || page.tabOnly || page.unmade}
     <!-- A grid with the card's gap (PracticeCard), so that the lines lie as the card's other lines do -->
     <div class="grid grid-cols-1 gap-1 scroll-mt-2" {@attach page.linesAt}>
       <NotKeptLine why={page.notKept} />
       {#if page.tabOnly}<TabOnlyLine why={page.tabOnly} last told={!!page.notKept} class="mb-1" />{/if}
-      {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert">{UNMADE_LINES[page.unmade]}</p>{/if}
+      {#if page.unmade}<p class="mb-1 text-sm text-error" role="alert"><AlertText line={UNMADE_LINES[page.unmade]} /></p>{/if}
     </div>
   {/if}
-  {#if page.notice}<p class="mb-1 text-sm error-quote" role="alert">{page.notice}</p>{/if}
+  {#if page.notice}<p class="mb-1 text-sm error-quote" role="alert"><AlertText line={page.notice} /></p>{/if}
   {#if page.abortedId && !page.notKept}<p class="mb-1 text-sm" role="status">The game you aborted is in <a href="/review">Your games</a>, unfinished.</p>{/if}
   {#if page.brought}<p class="mb-1 text-sm">{broughtLine(page.brought, words, page.gameRules)}</p>{/if}
   {#if page.dropped}<p class="mb-1 text-sm" role="status">This site does not have the network of your last game. You cannot

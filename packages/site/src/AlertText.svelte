@@ -1,0 +1,19 @@
+<script lang="ts">
+	// The text (`line`) of an alert that can come with its page or a moment after it: after a link of the site, a failed
+	// engine's line can come a frame after the page and its title. A screen reader may not say an alert that comes into
+	// the page with its text. So the alert is empty to a screen reader for ALERT_DELAY (alertDelay.ts says why), while
+	// the line shows at once. A line whose words change in that time is said once. The caller's element has the role and
+	// the look, and comes only with a line: <p class="text-error" role="alert"><AlertText line={failure} /></p>. An
+	// alert that only an action of the player brings needs no wait and has its text itself.
+	import { ALERT_DELAY } from "./alertDelay.ts";
+
+	let { line }: { line: string } = $props();
+
+	let held = $state(true);
+	$effect(() => {
+		const timer = setTimeout(() => (held = false), ALERT_DELAY);
+		return () => clearTimeout(timer);
+	});
+</script>
+
+{#if held}<span aria-hidden="true">{line}</span>{:else}{line}{/if}

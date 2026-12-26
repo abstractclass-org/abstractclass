@@ -83,6 +83,7 @@
   import { loadManifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { openHeld } from "@abstractclass/import/openReview.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
@@ -304,7 +305,7 @@
       <span class="flex-1 min-w-56 text-xs text-muted">A review file that {site} exported, from this browser or another. You
         can also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
-    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 error-quote" role="alert">{fileProblem.text}</p>
+    {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 error-quote" role="alert"><AlertText line={fileProblem.text} /></p>
       {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 

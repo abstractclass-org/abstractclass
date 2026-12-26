@@ -9,6 +9,7 @@
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
   import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
@@ -37,7 +38,7 @@
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
-  {#if editor.fieldError}<p class="text-xs error-quote" role="alert">{editor.fieldError}</p>{/if}
+  {#if editor.fieldError}<p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError} /></p>{/if}
 </div>
 
 <PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />

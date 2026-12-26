@@ -15,6 +15,7 @@
   // record or a start (recordCheck.ts): a start that no game reaches, or a move that the rules refuse, starts no game,
   // and the page says why. The page's flow is the practice's (@abstractclass/practice/page.svelte.ts).
   import { onMount } from "svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Icon from "@abstractclass/site/Icon.svelte";
   import { takeHash } from "@abstractclass/site/takeHash.ts";
@@ -165,7 +166,7 @@
           description="Practise Tak against {ENGINE_NAME} in your browser: choose the board's size, its visits, variety and komi, then play." />
 
 {#if page.failed}
-  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert">{engineLine("unstarted", ENGINE_NAME, page.again)}</p></main>
+  <main class="max-w-160 mx-auto my-6 px-4"><p class="text-error" role="alert"><AlertText line={engineLine("unstarted", ENGINE_NAME, page.again)} /></p></main>
 {:else if page.phase === "settings"}
   <PracticeCard bind:choices={page.choices} networks={NETWORKS.map(n => [n.id, networkLabel(n.name, megabytes(n.bytes))])}
                 networkHelp="{ENGINE_NAME} runs with a test network that has no training. Its moves mean nothing yet."
