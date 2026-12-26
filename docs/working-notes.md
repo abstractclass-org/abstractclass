@@ -15,13 +15,16 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `--deploy`, which refuses such a file. To run the other tests alone, set `SKIP_ENGINE_TESTS=1`: the engine tests then
   skip. A new engine test takes its `test` from `@abstractclass/engine/testing/engineTests.ts`. The packages' tests
   need no engine files.
-- **A check needs the worktree's own npm install.** Node and tsc look for a package in the folders above too. So in a
-  worktree in `worktrees/` with no install, a half one or an old one, a check can take the main checkout's packages and
-  pass or fail for that tree. `npm run check:all`, `npm run engine`, the social card's script, the hub's board script
-  and the root scripts' tests that read a package then stop, with one line that gives the command to run
-  (`scripts/installed.mjs`). With no install at all, those tests skip themselves. `npm run check` and `npm test` in a
-  workspace, a site's build and the browser tests do not stop: run `npm ci` at the root first, and again after a rebase
-  or a merge that changes an installed package in `package-lock.json`.
+- **A check needs the worktree's own npm install.** Without it, the check stops or fails with one of two messages:
+  `no finished npm install here` or `the npm install here is not package-lock.json's`. Stop this checkout's previews,
+  run the `npm ci` command that the message gives, then run the check again. (On Windows, `npm ci` fails on a folder
+  that a running program holds, and leaves a half install.) The reason: Node and tsc look for a package in the folders
+  above too. For a worktree in `worktrees/`, those are the main checkout's. So with no install, a half one or an old
+  one, a check can pass or fail for that tree. `scripts/installed.mjs` guards `npm run check:all`, `npm run engine`, the
+  social card's script and the hub's board script. It also guards the root scripts' tests that read a package, but with
+  no install at all those tests skip. Nothing guards `npm run check` and `npm test` in a workspace, a site's build and
+  the browser tests. Run `npm ci` at the root before them, and again after a rebase or a merge that changes an installed
+  package in `package-lock.json`.
 - **Before a commit, run `npm run check:all` at the root.** It runs the Tests workflow's checks before its browser
   tests, with the workflow's settings (the list is in `scripts/check-all.mjs`), and its last line gives each step's
   result. It takes minutes and builds the site: start it through `scripts/machine run` in the planning folder. Its

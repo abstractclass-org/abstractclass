@@ -981,6 +981,9 @@ counts only when it goes away from a changed line of markup.
 - **The guard** (`scripts/installed.mjs`): `npm run check:all`, `npm run engine`, the social card's script and the
   hub's board script stop at their start with exit code 2 and one line that gives the `npm ci` command. The two root
   tests that read a package fail with that line, and with no install at all they skip, as the Documents workflow needs.
+- **The guard comes before the packages:** these scripts load them after it, with `await import()`.
+  Node finds the file of each static import before it runs a line. With static imports, a clone that has no install in
+  a folder above ended with Node's `Cannot find package` in place of the guard's line.
 - **A finished install** has `node_modules/.package-lock.json`, which npm writes last. A run that was cut leaves
   packages without it.
 - **An old install** has other packages in that file than `package-lock.json`. The guard compares each package's

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { installFault } from "./installed.mjs";
@@ -27,9 +27,10 @@ function write(root, files) {
   }
 }
 
-/** A checkout with LOCK and the other `files`, removed after the test. */
+/** A checkout with LOCK and the other `files`, removed after the test. Its path has no link in it, as a script's own
+ *  path has none: macOS's temporary folder is a link. */
 function checkout(t, files = {}) {
-  const root = mkdtempSync(join(tmpdir(), "installed-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "installed-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   write(root, { "package-lock.json": LOCK, ...files });
   return root;
@@ -97,29 +98,16 @@ test("check:all refuses at its start, before any step", t => {
   assert.match(run(root, "scripts/check-all.mjs", "--only", "hub-sizes").stdout, /=== check:all: hub-sizes: node/);
 });
 
-// Each script runs in a worktree below a main checkout that has every package, as in worktrees/. A stand-in for each
-// module that the script imports says that it was called.
-const SCRIPTS = ["apps/cyanotype/scripts/engine.mjs", "apps/hedgeschool/scripts/engine.mjs",
-                 "apps/mistak/scripts/engine.mjs", "apps/hedgeschool/scripts/social-card.mjs",
-                 "apps/hub/scripts/enclosure-board.mjs"];
-for (const script of SCRIPTS) {
-  test(`${script} refuses, and does not take the main checkout's packages`, t => {
-    const main = checkout(t), tree = join(main, "worktrees/tree");
-    write(tree, { "package-lock.json": LOCK });
-    copy(tree, script, "scripts/installed.mjs");
-    mkdirSync(join(main, "node_modules/@abstractclass"), { recursive: true });
-    const imports = readFileSync(join(REPO, script), "utf8").matchAll(/^import \{ (.+) \} from "([@.][^"]+)";$/gm);
-    for (const [, names, from] of imports) {
-      if (from.endsWith("/installed.mjs")) continue;
-      const stand = names.split(", ")
-        .map(name => `export const ${name} = () => { throw new Error("called"); };`).join("\n");
-      const [, pkg, file] = from.match(/^@abstractclass\/([^/]+)\/(.+)$/) ?? [];
-      if (!pkg) { write(join(tree, dirname(script)), { [from]: stand }); continue; }
-      write(join(main, "packages", pkg), { [file]: stand });
-      symlinkSync(join(main, "packages", pkg), join(main, "node_modules/@abstractclass", pkg), "junction");
-    }
-    const { status, stdout, stderr } = run(tree, script);
+// These trees hold no package, nor any other module that the script loads. Node finds the file of each static import
+// before it runs a line, so the script gives its line only when it checks the install before it loads anything.
+for (const script of ["apps/cyanotype/scripts/engine.mjs", "apps/hedgeschool/scripts/engine.mjs",
+                      "apps/mistak/scripts/engine.mjs", "apps/hedgeschool/scripts/social-card.mjs",
+                      "apps/hub/scripts/enclosure-board.mjs"]) {
+  test(`${script} refuses before it loads a package`, t => {
+    const root = checkout(t);
+    copy(root, script, "scripts/installed.mjs");
+    const { status, stdout, stderr } = run(root, script);
     assert.deepEqual([status, stdout, stderr.trimEnd()],
-                     [2, "", `${script.match(/([\w-]+)\.mjs$/)[1]}: ${installFault(tree)}`]);
+                     [2, "", `${script.match(/([\w-]+)\.mjs$/)[1]}: ${installFault(root)}`]);
   });
 }
