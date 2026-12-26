@@ -13,7 +13,7 @@ import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
 import { CYANOTYPE, ILLEGAL, MOVES, STORED, exportedFile, loadStoredFile, noReview, openReviewTab,
          reviewStoredFile } from "./cyanotype-review.ts";
 import { lookLikeAVisitor, type Sent } from "./posthog.ts";
-import { eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
+import { EVENT_WAIT, eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 
 /** The game's length as the events give it: the stored review's game has MOVES moves. */
 const EDGES = range(MOVES, EDGE_RANGES);
@@ -34,13 +34,13 @@ const events = (page: Page, name: string) => eventsNamed(page, sent, name);
 test("a review file's load and its exports, from the review and from the Review tab, are counted", async ({ page }) => {
   test.setTimeout(240_000);
   await reviewStoredFile(page);
-  await expect.poll(() => events(page, "load_saved")).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
+  await expect.poll(() => events(page, "load_saved"), EVENT_WAIT).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
   await exportedFile(page, /^Review file/);
   await exportedFile(page, /^Annotated record as a file/);
   await openReviewTab(page);
   await exportedFile(page, /^Review file/);
   await exportedFile(page, /^Annotated record as a file/);
-  await expect.poll(() => events(page, "export")).toEqual([
+  await expect.poll(() => events(page, "export"), EVENT_WAIT).toEqual([
     { export_kind: "review_file" }, { export_kind: "record_file" }, { export_kind: "review_file" }, { export_kind: "record_file" },
   ]);
 });
@@ -49,7 +49,7 @@ test("a review file that cannot load is counted", async ({ page }) => {
   await fileInput(page).setInputFiles(
     { name: "review.json", mimeType: "application/json", buffer: Buffer.from('{"format":"cyanotype-review"}') });
   await expect(page.getByText(/^Cyanotype could not load this file/)).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "file" }]);
+  await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "file" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 
@@ -59,7 +59,7 @@ test("a review file whose game the rules refuse is counted as rejected", async (
                                         buffer: Buffer.from(JSON.stringify({ ...stored, record: ILLEGAL })) });
   await expect(page.getByText(/^Cyanotype could not load this file: Cyanotype cannot review this game/))
     .toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
+  await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 
@@ -67,8 +67,8 @@ test("a review snapshot's open and its Review again are counted", async ({ page 
   test.setTimeout(240_000);
   await loadStoredFile(page, earlierReview(STORED));
   await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "review_open")).toEqual([expect.objectContaining({ done_before: true, edges: EDGES })]);
-  await expect.poll(() => events(page, "feature")).toEqual([{ feature_name: "snapshot opened" }]);
+  await expect.poll(() => events(page, "review_open"), EVENT_WAIT).toEqual([expect.objectContaining({ done_before: true, edges: EDGES })]);
+  await expect.poll(() => events(page, "feature"), EVENT_WAIT).toEqual([{ feature_name: "snapshot opened" }]);
   const opens = await events(page, "review_open");
   await page.getByRole("button", { name: "Review again" }).click();
   // The new review's line, with the engine off: its sweep has started, after the page's check that sends no second

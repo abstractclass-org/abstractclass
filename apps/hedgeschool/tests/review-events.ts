@@ -14,9 +14,15 @@ export async function keepEvents(context: BrowserContext): Promise<Sent[]> {
   return sent;
 }
 
+/** How long a poll waits for an event that the page has captured. PostHog's client holds its events for up to 3 seconds
+ *  and sends them together (posthog-js, request-queue.js, DEFAULT_FLUSH_INTERVAL_MS, which the sites do not set), so
+ *  Playwright's 5 seconds leave a slow machine 2 for the page's own work. A request that fails goes again only after 3
+ *  to 6 seconds more (retry-queue.js). A poll ends as soon as its events are there. */
+export const EVENT_WAIT = { timeout: 30_000 };
+
 /** Waits for a page view: the build measures. A build without the key sends none, and the case fails here. */
 export const expectMeasured = (sent: Sent[]) =>
-  expect.poll(() => sent.some(e => e.event === "$pageview"), { timeout: 15_000 }).toBe(true);
+  expect.poll(() => sent.some(e => e.event === "$pageview"), EVENT_WAIT).toBe(true);
 
 /** The site's parameters of each event named `name` that the pages in the tab of `page` sent so far. */
 export const eventsNamed = async (page: Page, sent: Sent[], name: string) => named(await withBeacons(page, sent), name);
@@ -27,5 +33,5 @@ export async function leavePage(page: Page, sent: Sent[], to: string) {
   const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
   const before = await leaves();
   await page.goto(to);
-  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect.poll(leaves, EVENT_WAIT).toBeGreaterThan(before);
 }

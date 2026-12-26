@@ -16604,3 +16604,23 @@ engine's twins in Tak are the move turned or mirrored: each gives another positi
   title changed its words alone. That review holds 140 symmetric twins, and no twin that gives the same position.
 - **No other text of Mistak's names the twins:** not "How reviews work", the notation page or a help text.
 - **The test:** `apps/mistak/src/lib/review/takView.test.ts` reads the title through the site's own view.
+
+### The events tests wait 30 seconds for an event (2026-12-26)
+
+abscls-6bkhb. A case of `apps/hedgeschool/tests/mistak-events.spec.ts` failed at times under load: the export events
+were not there within Playwright's 5 seconds. The events came late. None was lost.
+
+- **Why 5 seconds are too few:** PostHog's client (posthog-js 1.447.4) holds its events for up to 3 seconds from the
+  first one, then sends them together. The sites keep that default. A request that fails goes again 3 to 6 seconds
+  later.
+- **Late, not lost:** in 13 slowed runs that reached the exports, each export event came, the last one 11.1 seconds
+  after its poll began. Chromium's own CPU throttle slowed the page. A 14th run stopped before the exports, as its
+  review page was not there within 120 seconds.
+- **The limit:** `EVENT_WAIT` in `tests/review-events.ts`, 30 seconds, for each poll on events in Mistak's and
+  Cyanotype's specs, and for the helper's waits for a page view and a page leave (15 seconds before). A poll ends as
+  soon as its events are there.
+- **The proof:** with the CPU 40 times slower while the export polls wait, the 5-second test failed 3 of 3 times and
+  the new one passed 5 of 5.
+- **A general slowdown shows the fault only at times:** the 5-second test failed 2 of 6 runs at 4 times slower, 1 of 3
+  at 6 times, and none of 3 at 10 or at 16 times. The new test passed 5 of 5 at 6 times slower, with a case limit of
+  600 seconds. At 4 times slower it passed 3 of 5: the other two used up the case's own 240 seconds, which stay.

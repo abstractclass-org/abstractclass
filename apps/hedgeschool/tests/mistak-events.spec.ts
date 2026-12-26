@@ -15,7 +15,7 @@ import { MISTAK, MISTAK_REVIEW, NO_MISTAK, atMistak, openMistakReview, readMista
          savedExport } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { lookLikeAVisitor, type Sent } from "./posthog.ts";
-import { eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
+import { EVENT_WAIT, eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 
 /** The stored review's game's length, as the events give it. */
 const EDGES = range(parseRecord(readMistakReview().record).moves.length, EDGE_RANGES);
@@ -42,21 +42,21 @@ const asFile = (contents: object) =>
 test("a review file's load and its exports, from the review and from the Review tab, are counted", async ({ page }) => {
   test.setTimeout(240_000);
   await openMistakReview(page);
-  await expect.poll(() => events(page, "load_saved")).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
+  await expect.poll(() => events(page, "load_saved"), EVENT_WAIT).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
   const both = [{ export_kind: "review_file" }, { export_kind: "record_file" }];
   await savedExport(page, /^Review file/);
   await savedExport(page, /^Annotated record as a file/);
-  await expect.poll(() => events(page, "export")).toEqual(both);
+  await expect.poll(() => events(page, "export"), EVENT_WAIT).toEqual(both);
   await reviewTab(page);
   await savedExport(page, /^Review file/);
   await savedExport(page, /^Annotated record as a file/);
-  await expect.poll(() => events(page, "export")).toEqual([...both, ...both]);
+  await expect.poll(() => events(page, "export"), EVENT_WAIT).toEqual([...both, ...both]);
 });
 
 test("a review file that cannot load is counted", async ({ page }) => {
   await loadReviewFile(page, asFile({ format: "mistak-review" }));
   await expect(page.getByText(/^Mistak could not load this file/)).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "file" }]);
+  await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "file" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 
@@ -64,7 +64,7 @@ test("a review file whose game the rules refuse is counted as rejected", async (
   await loadReviewFile(page, asFile({ ...readMistakReview(), record: ILLEGAL }));
   await expect(page.getByText(/^Mistak could not load this file: Mistak cannot review this game: the rules refuse/))
     .toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "load_failed")).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
+  await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 
@@ -72,8 +72,8 @@ test("a review snapshot's open and its Review again are counted", async ({ page 
   test.setTimeout(240_000);
   await openMistakReview(page, earlierReview(MISTAK_REVIEW));
   await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => events(page, "review_open")).toEqual([expect.objectContaining({ done_before: true, edges: EDGES })]);
-  await expect.poll(() => events(page, "feature")).toEqual([{ feature_name: "snapshot opened" }]);
+  await expect.poll(() => events(page, "review_open"), EVENT_WAIT).toEqual([expect.objectContaining({ done_before: true, edges: EDGES })]);
+  await expect.poll(() => events(page, "feature"), EVENT_WAIT).toEqual([{ feature_name: "snapshot opened" }]);
   const opens = await events(page, "review_open");
   await page.getByRole("button", { name: "Review again" }).click();
   // The new review's line, with the engine off: its sweep has started, after the page's check that sends no second
