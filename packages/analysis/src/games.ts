@@ -38,7 +38,7 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
   },
   // The page opens the store once, so it must load again before it can keep anything
   otherTab: {
-    why: "Another tab of this site stops this page from opening its storage.",
+    why: "Another tab of this site blocks this browser's storage for the site.",
     help: "Close the other tabs of this site. Load the page again. Then try again.",
   },
 };
@@ -48,12 +48,12 @@ const LET_KEEP = "open this site in a window that is not private. Make sure that
 const CLOSE_TABS = "close the other tabs of this site. Then load the page again.";
 
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
- *  that the game is in this tab alone (tabOnlyLines). Text that a player follows: strict Simplified Technical
- *  English. */
+ *  that the game is in this tab alone (tabOnlyLines). The help of `otherTab` asks for a load of the page, so it says
+ *  what that load removes. Text that a player follows: strict Simplified Technical English. */
 const KEEP_GAMES: Record<StoreFailure, string> = {
   blocked: `To keep your games, ${LET_KEEP}`,
   full: `To keep your games, ${MAKE_SPACE}`,
-  otherTab: `To keep your games, ${CLOSE_TABS}`,
+  otherTab: `To keep your next games, ${CLOSE_TABS} That load removes the games that are in this tab only.`,
 };
 
 /** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
@@ -114,9 +114,13 @@ export function notKeptText(why: WhyNotKept, what: Changed, spaceTold = false): 
 
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the store did not open in this visit
  *  (db.ts, refusedAtOpen), when it did not: a game that the tab's memory held before the page loaded again is gone, and
- *  the words say so. Each site adds its own next step. */
-export const missingGame = (id: string, refused: StoreFailure | null) => `This browser has no game ${id}.`
-  + (refused ? ` ${NOT_KEPT[refused].why} The site keeps a game only until you close its tab or load the page again.` : "");
+ *  the words say so. A store that another tab blocks can hold the game (`otherTab`): the words then say that the page
+ *  cannot look for it, and how to look again. Each site adds its own next step. */
+export function missingGame(id: string, refused: StoreFailure | null): string {
+  if (refused === "otherTab") return `This page cannot look for game ${id}. ${NOT_KEPT.otherTab.why} To look for the game, ${CLOSE_TABS}`;
+  return `This browser has no game ${id}.`
+    + (refused ? ` ${NOT_KEPT[refused].why} The site keeps a game only until you close its tab or load the page again.` : "");
+}
 
 /** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. `held`: the
  *  game's id when the tab's memory holds it after a fault (gameTabOnly), so that its page can open its review, else

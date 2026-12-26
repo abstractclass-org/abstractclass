@@ -7,7 +7,9 @@
 // faultWrites) keeps the game in the tab's memory too, on these ways and the review file's: the page reports the fault
 // as it always did (the same event, import_failed or load_failed, once, and no store_refused, which counts refusals
 // alone), then the review opens with the fault's line (expectFaultReview). A value that the browser cannot copy
-// (uncopyableWrites) keeps nothing, not even in the tab: the line as before, no review, and one console error. The game
+// (uncopyableWrites) keeps nothing, not even in the tab: the line as before, no review, and one console error. While
+// an older tab blocks the store (olderTab), the store can hold games. Its two cases check what the page says, that the
+// store does not stay open once the older tab closes, and that the help opens a kept game. The game
 // is the layout test's (tests/fixtures/hedgefund-review.json), with the engine's search off. Each test opens a fresh
 // browser context, so its store starts empty. Run: npx playwright test tests/keep-failure.spec.ts --project=chromium.
 import { readFileSync } from "node:fs";
@@ -15,10 +17,13 @@ import { expect, test, type Page } from "./page-log.ts";
 import { fileInput } from "./review-file.ts";
 import { keepAll } from "./keep-before.ts";
 import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectReported, expectTabReview,
-         failAfterLoad, failBeforeLoad, faultWrites, missingText, uncopyableWrites } from "./not-kept.ts";
+         failAfterLoad, failBeforeLoad, faultWrites, keepInOlderTab, laterOpen, missingText, olderTab,
+         uncopyableWrites } from "./not-kept.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
+import { paths } from "./start-moves.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
+import { STORES, VERSION } from "../../../packages/storage/src/db.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
@@ -90,6 +95,34 @@ for (const failure of STORE_FAILURES) {
     });
   });
 }
+
+test.describe(NOT_KEPT.otherTab.title, () => {
+  // Each case opens the store once while the older tab is open: the browser fires `blocked` at the first open alone, and
+  // a later one (a second load, or another tab) waits behind it with no event
+  test("the paste's review says to close the other tabs, and the late store does not stay open", async ({ page, context }) => {
+    const older = await olderTab(context);
+    await page.goto("/review");
+    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+    await page.getByLabel("A game record").fill(text);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expectTabReview(page, "otherTab");
+    await older.close();
+    // The browser now opens the store for the page, whose tab holds the game: the page upgrades it and closes it
+    expect(await laterOpen(context)).toEqual({ from: VERSION, stores: Object.values(STORES).sort() });
+    await expectTabReview(page, "otherTab");
+  });
+
+  test("a kept game's address says that the page cannot look for it, and its help opens the game", async ({ page, context }) => {
+    const older = await olderTab(context), id = "kept-game", words = page.getByText(/^This (page|browser) .* game/);
+    await keepInOlderTab(older, id, text);
+    await page.goto(`/review#game=${id}`);
+    await expect(words).toHaveText(missingText(id, "otherTab", " Import it in the Review tab."), { timeout: 60_000 });
+    await older.close();
+    await page.reload();
+    await expect.poll(async () => (await paths(page)).length, { timeout: 60_000 }).toBeGreaterThan(1);
+    await expect(page.locator("[data-tab-only]")).toHaveCount(0);
+  });
+});
 
 test.describe("a fault of the store", () => {
   lookLikeAVisitor();

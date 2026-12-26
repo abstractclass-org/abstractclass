@@ -16657,11 +16657,18 @@ were not there within Playwright's 5 seconds. The events came late. None was los
   the player to use a window that is not private. That does not help there.
 - **The kind `otherTab`** (`StoreFailure` and `WhyNotKept`) has its words in each place that has words for `blocked`:
   close the other tabs of the site, then load the page again. The page opens the store once in a visit, so it keeps
-  nothing before that load. The event `store_refused` sends the new kind too.
+  nothing before that load. That load loses the games that the tab alone holds, and the help says so. The store can hold
+  the game of a review's address, so the page says that it cannot look for the game, and not that the browser has none.
+  The event `store_refused` sends the new kind too.
 - **The late connection closes.** The browser still opens the store when the other tab closes. The page uses the tab's
   memory by then, and an open connection that nothing uses would block a later upgrade.
 - **Nothing shows yet.** The store's version stays 3, and only a later version can meet an older tab. No code of the
   site closes its connection when a newer version asks for it (`onversionchange`), so each open older tab blocks the
   upgrade.
+- **A second open gets no event.** The browser fires `blocked` at the first open that waits, and queues each later one
+  behind it. So a second load of the page, or a second new tab, waits with no words until the older tab closes (seen in
+  Chromium 153, with the code before this change too). The store's next version needs an answer to this first.
 - **Checked** in unit tests with an open request made by hand (`otherTab.test.ts` in `packages/storage` and in
-  `packages/analysis`), and not in a browser.
+  `packages/analysis`), and in Chromium with an older tab made by hand (`olderTab` in `tests/not-kept.ts`, two cases in
+  `tests/keep-failure.spec.ts`). The late open upgrades the store as a normal one does, and closes. A late open that
+  fails leaves no connection open.

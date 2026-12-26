@@ -16,8 +16,10 @@ come first, and the look. The site is static, and the engine runs in the visitor
    be added later without rework. Until then, puzzle difficulty is predicted, not rated from attempts. A browser can
    refuse to keep the site's data: its settings block site data, a private window has no store, or the store is full.
    Another tab of the site that holds an older version of the store open also stops a page from opening it. The help is
-   then to close the site's other tabs and to load the page again. In each case the tab holds the player's games and
-   their reviews in its memory, and every page of the site works with them, until the tab closes or the page loads again
+   then to close the site's other tabs and to load the page again. The help also says that this load removes the games
+   that are in the tab only. The store can hold games then, so the review of a game's address says that the page cannot
+   look for the game, and not that the browser has none. In each case the tab holds the player's games and their reviews
+   in its memory, and every page of the site works with them, until the tab closes or the page loads again
    (`@abstractclass/storage`, `db.ts`). The site says so where such a game shows, with how to keep games. A store that
    opens keeps all that it holds: the site deletes nothing in it and moves nothing out of it. No store holds the
    engine's network files for the tab. A write that fails for another reason (a fault of the store) keeps the game in

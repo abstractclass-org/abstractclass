@@ -19,7 +19,7 @@ globalThis.indexedDB = {
 } as unknown as IDBFactory;
 const { GameAnalysis } = await import("./analysis.svelte.ts");
 
-const WHY = "Another tab of this site stops this page from opening its storage.";
+const WHY = "Another tab of this site blocks this browser's storage for the site.";
 
 test("another tab blocks the store: the tab holds the game, and its lines say to close the other tabs", async () => {
   const store = gameStore<{ moves: string[] }>({ parse: text => ({ moves: text.split(" ") }),
@@ -30,10 +30,12 @@ test("another tab blocks the store: the tab holds the game, and its lines say to
   const { line, help } = tabOnlyLines("otherTab");
   assert.deepEqual({ line, help }, {
     line: `${WHY} You can review this game until you close this tab or load the page again.`,
-    help: "To keep your games, close the other tabs of this site. Then load the page again.",
+    help: "To keep your next games, close the other tabs of this site. Then load the page again. That load removes the "
+      + "games that are in this tab only.",
   });
-  assert.equal(missingGame("xy", await refusedAtOpen()), `This browser has no game xy. ${WHY} The site keeps a game only `
-    + "until you close its tab or load the page again.");
+  // The browser can have the game: this page cannot read the store
+  assert.equal(missingGame("xy", await refusedAtOpen()), `This page cannot look for game xy. ${WHY} To look for the game, `
+    + "close the other tabs of this site. Then load the page again.");
 });
 
 test("another tab blocks the store: the error of a game that is not kept, and its help", () => {

@@ -1,16 +1,12 @@
 // A browser that refuses to keep a game (@abstractclass/storage/db.ts), for the browser tests of each refused keep: its
-// two setups (blocked site data, and a store that is full), and what each page shows then. The tab's memory holds the
+// setups (blocked site data, a store that is full, and an older tab), and what each page shows then. The tab's memory holds the
 // game, so its review opens, with the line that says that this tab alone holds it, why, and how to keep games
 // (@abstractclass/analysis/games.ts, tabOnlyLines). The texts are the ones that the pages show, written here again, so
 // that a change of the words fails the tests.
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./page-log.ts";
 import { named, withBeacons, type Sent } from "./posthog.ts";
-import { NAME, STORES, type StoreFailure as AnyFailure } from "../../../packages/storage/src/db.ts";
-
-/** The failures that the browser cases make. Another tab that blocks the store ("otherTab") needs a later version of the
- *  database than an open tab has: unit tests check it (otherTab.test.ts in packages/storage and packages/analysis). */
-type StoreFailure = Exclude<AnyFailure, "otherTab">;
+import { NAME, STORES, VERSION, type StoreFailure } from "../../../packages/storage/src/db.ts";
 
 /** For each reason that the browser refused a game (@abstractclass/storage/db.ts, StoreFailure): the cases' title,
  *  why, as the pages say it, and the line that tells how to keep games. */
@@ -26,6 +22,12 @@ export const NOT_KEPT = {
     why: "This browser's storage for the site is full.",
     keep: "To keep your games, make space on this device, or delete the data of other sites in the browser's settings.",
   },
+  otherTab: {
+    title: "an older tab that blocks the store",
+    why: "Another tab of this site blocks this browser's storage for the site.",
+    keep: "To keep your next games, close the other tabs of this site. Then load the page again. That load removes the "
+      + "games that are in this tab only.",
+  },
 } as const satisfies Record<StoreFailure, { title: string; why: string; keep: string }>;
 
 /** Until when the player can review a game that this tab alone holds: "this game", or "your last game" (`last`,
@@ -38,7 +40,9 @@ const untilText = (last = false) => `You can review ${last ? "your last game" : 
 export const tabOnlyText = (failure: StoreFailure, last = false) =>
   `${NOT_KEPT[failure].why} ${untilText(last)} ${NOT_KEPT[failure].keep}`;
 
-export const STORE_FAILURES = Object.keys(NOT_KEPT) as StoreFailure[];
+/** The refusals that the cases of each way in and of Practice make (failBeforeLoad, failAfterLoad). An older tab (olderTab)
+ *  has its own cases, in keep-failure.spec.ts. */
+export const STORE_FAILURES = ["blocked", "full"] as const satisfies StoreFailure[];
 
 /** Blocked site data: the browser opens no database, in each page of `target` (a page, or its browser context, for
  *  the pages that it opens) from its next load. The engine's check runs in its worker, and passes before the store
@@ -173,6 +177,55 @@ export async function fillStorageAfterWrites(page: Page) {
   })), { message: "Chromium refuses a write", intervals: [1_000], timeout: 60_000 }).toBe("QuotaExceededError");
 }
 
+/** An older tab of the site, made by hand: a static page of the site's origin, which runs none of its code, makes the
+ *  site's database at the version before the site's, and keeps it open. The browser then fires `blocked` at the first
+ *  open by a page of the site in `context`. A later open waits behind that one with no event, until the tab closes.
+ *  Answers the tab. */
+export async function olderTab(context: BrowserContext): Promise<Page> {
+  const tab = await context.newPage();
+  await tab.goto("/robots.txt");
+  await tab.evaluate(([name, version, stores]) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open(name, version);
+    open.onupgradeneeded = () => { for (const store of stores) open.result.createObjectStore(store); };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => { (window as { older?: IDBDatabase }).older = open.result; resolve(); };
+  }), [NAME, VERSION - 1, [STORES.analysis, STORES.games]] as const);
+  return tab;
+}
+
+/** Keeps a game with the record `record` as `id` in the store of `tab` (olderTab), by the connection that it holds. */
+export const keepInOlderTab = (tab: Page, id: string, record: string) => tab.evaluate(([store, id, record]) =>
+  new Promise<void>((resolve, reject) => {
+    const tx = (window as { older?: IDBDatabase }).older!.transaction(store, "readwrite");
+    tx.objectStore(store).put({ version: 1, id, record, added: new Date().toISOString() }, id);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  }), [STORES.games, id, record] as const);
+
+/** A later release's open of the site's database, one version after the site's, from a static page of its own. It waits
+ *  for the opens that came before it. Answers "blocked" when a page still holds the database open. Else it answers the
+ *  version and the stores that it finds, and deletes the database. */
+export async function laterOpen(context: BrowserContext): Promise<"blocked" | { from: number; stores: string[] }> {
+  const page = await context.newPage();
+  await page.goto("/robots.txt");
+  const found = await page.evaluate(([name, version]) => new Promise<"blocked" | { from: number; stores: string[] }>((resolve, reject) => {
+    const open = indexedDB.open(name, version);
+    let from = version;
+    open.onblocked = () => resolve("blocked");
+    open.onupgradeneeded = e => { from = e.oldVersion; };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const stores = [...open.result.objectStoreNames];
+      open.result.close();
+      const remove = indexedDB.deleteDatabase(name);
+      remove.onerror = () => reject(remove.error);
+      remove.onsuccess = () => resolve({ from, stores });
+    };
+  }), [NAME, VERSION + 1] as const);
+  await page.close();
+  return found;
+}
+
 /** For a case of each failure: the part of the failure `failure` that comes before the page loads, blocked site data
  *  (blockStorage), in `target`. A full store comes once a page of the site has loaded (failAfterLoad). */
 export async function failBeforeLoad(failure: StoreFailure, target: Page | BrowserContext) {
@@ -231,9 +284,14 @@ async function reviewAddress(page: Page): Promise<string> {
 }
 
 /** The page loaded again: the tab's memory is gone, and the review says that this browser has no game `id`, why, and
- *  that a game stays only until its tab closes or the page loads again. `tail`: the site's own next step. */
-export const missingText = (id: string, failure: StoreFailure, tail = "") => `This browser has no game ${id}. `
-  + `${NOT_KEPT[failure].why} The site keeps a game only until you close its tab or load the page again.${tail}`;
+ *  that a game stays only until its tab closes or the page loads again. While an older tab blocks the store, the browser
+ *  can have the game: the review says that it cannot look for it, why, and what to do. `tail`: the site's own next
+ *  step. */
+export const missingText = (id: string, failure: StoreFailure, tail = "") => (failure === "otherTab"
+  ? `This page cannot look for game ${id}. ${NOT_KEPT.otherTab.why} To look for the game, close the other tabs of this site. `
+    + "Then load the page again."
+  : `This browser has no game ${id}. ${NOT_KEPT[failure].why} The site keeps a game only until you close its tab or load the `
+    + "page again.") + tail;
 
 /** The review of a game that this browser lacks, on a site that gives its next step in a paragraph of its own
  *  (Cyanotype's and Mistak's review pages): the line that says so, `line` (missingText, or the line alone when the

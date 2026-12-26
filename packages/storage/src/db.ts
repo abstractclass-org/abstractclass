@@ -36,7 +36,9 @@ let db: Promise<IDBDatabase | StoreFailure> | null = null;
 /** Opens the store once: the database, or why the browser opens none (StoreFailure). A store that does not open is a
  *  refusal: the tab's memory takes its place (`refused`). Another tab that holds an older version open blocks the
  *  upgrade (`onblocked`), and the browser still opens the store when that tab closes. The page has the tab's memory by
- *  then, so that late connection closes: left open, it would block a later upgrade in its turn. */
+ *  then, so that late connection closes: left open, it would block a later upgrade in its turn. The browser fires
+ *  `blocked` at the first open that waits alone: a later load or tab gets no event, and waits until the older tab
+ *  closes. */
 function openDb(): Promise<IDBDatabase | StoreFailure> {
   db ??= new Promise<IDBDatabase | StoreFailure>(resolve => {
     try {

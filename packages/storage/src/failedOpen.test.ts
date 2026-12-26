@@ -1,5 +1,5 @@
-// Checks the store in a browser whose open request fails with an error that is not about space: the kind stays
-// "blocked", which another tab's block (otherTab.test.ts) does not have. Its own file, because db.ts opens the store
+// Checks the store in a browser whose open request fails with an error that is not about space: the kind is "blocked".
+// An open that another tab blocks has a kind of its own (otherTab.test.ts). Its own file, because db.ts opens the store
 // once in a run. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
