@@ -16506,6 +16506,7 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   | Line | Sites | Segoe UI | DejaVu Sans |
   |---|---|---|---|
   | The import page | Hedge School, Cyanotype | 17 to 20 | 65 to 70 |
+  | The import page's two ways, a game with other rules | Hedge School | 42 | 91 |
   | A shared review's arrival, a partner's arrival | all three | 17 to 20 | 65 to 70 |
   | The review of a game that the browser does not have | Hedge School, Cyanotype | 20 | 70 |
   | The Review tab, a review file | all three | 59 | 107 |
@@ -16516,13 +16517,19 @@ arrow keys, by turn and by move, with the display's layers on and the engine off
   | The board's Import dialog, past its box | all three | 5 | 50 |
   | The toast of a partner's refusal to save, past its box | all three | 14 | 59 |
 
-  At 390 pixels, only the review file's line in DejaVu Sans was too wide, by 37. After the change each line fits.
+  At 390 pixels, two lines were too wide, in DejaVu Sans alone: the review file's by 37, and the two ways' by 21. After
+  the change each line fits.
 - **The choice:** one shared class, `error-quote` (`packages/site/src/site.css`). It gives the error's colour and
   `overflow-wrap: anywhere`. The lines differ in their margins, sizes, boxes and ids, so a shared component would take
   each of these as a setting. Most of the lines stand in a grid or a flex row, where `break-word` does not help.
   `anywhere` also breaks the word in a box with its own width. The four lines that had the rule take the class too.
+  The import page's two ways quote the record's `Rules` tag in the text's own colour, so that line has the break alone
+  (`packages/import`, `ToolChoice.svelte`).
 - **Which lines take it:** a line that quotes what a player, a link, a file or another site gave. An error's line with
-  the site's own words keeps `text-error`. The board editor's refusal fits, and stays as it is.
-- **The check:** `scripts/error-lines.test.mjs` asks for `text-error` on each alert. It also takes a shared class of
-  `site.css` that applies `text-error`.
+  the site's own words keeps `text-error`.
+- **What stays too wide:** the board editor's refusal of a typed position (`fieldError` in each site's editor page). At
+  320 pixels, the page is too wide by 28 on Hedge School and by 28 to 39 on Cyanotype, in DejaVu Sans alone. On Mistak
+  it is too wide by 22 in Segoe UI and by 75 in DejaVu Sans.
+- **The check:** `scripts/error-lines.test.mjs` asks for `text-error` on each alert. It also takes the shared classes
+  in its list (`ERROR_CLASSES`), and checks in `site.css` that each one applies `text-error`.
 - **Short words:** the lines' boxes are the same before and after, at 320, 390 and 1280 pixels, in the two fonts.

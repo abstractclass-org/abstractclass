@@ -12,19 +12,21 @@
 //     were as wide as the name, and it ran out of the question before a delete (packages/import, ToolChoice.svelte, and
 //     packages/review, SharedIntro.svelte and GameList.svelte). These cases fail in Segoe UI too.
 //   - A refusal that quotes a long word: each page's line was as wide as the word, or the word ran out of its box
-//     (the class `error-quote` of packages/site, site.css). These cases fail in Segoe UI too. A partner's own message has
-//     its case in load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
+//     (the class `error-quote` of packages/site, site.css). So was the import page's refusal of a game with other rules
+//     (packages/import, ToolChoice.svelte). These cases fail in Segoe UI too. A partner's own message has its case in
+//     load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
+import { newMenu } from "./keep-board.ts";
 import { answeredAndOff, keepBefore } from "./keep-before.ts";
 import { keptRows, openKeptGames } from "./kept-game.ts";
 import { CYANOTYPE, LITE, toolLink } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
-import { fileInput } from "./review-file.ts";
+import { loadReviewFile } from "./review-file.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -250,10 +252,9 @@ const REFUSED: Record<string, { record: string; format: string; packed: string }
     packed: encodeMistak({ ...SENDER, tags: { Size: "5", Komi: LONG_NAME }, moves: ["a1"] }) },
 };
 
-/** What is too wide with the refusal that quotes LONG_NAME, once it shows: the page (scrollsSideways), and the line's
- *  text past the line's own box. Empty when both fit. */
-async function refusalTooWide(page: Page): Promise<string[]> {
-  const line = page.getByRole("alert").filter({ hasText: LONG_NAME });
+/** What is too wide with the refusal that quotes LONG_NAME (`line`, by default the page's alert), once it shows: the
+ *  page (scrollsSideways), and the line's text past the line's own box. Empty when both fit. */
+async function refusalTooWide(page: Page, line = page.getByRole("alert").filter({ hasText: LONG_NAME })): Promise<string[]> {
   await expect(line).toBeVisible({ timeout: 60_000 });
   const wide = await scrollsSideways(page), past = await line.evaluate(e => e.scrollWidth - e.clientWidth);
   return past > 0 ? [...wide, `the line's text, ${past} pixels past its box`] : wide;
@@ -274,6 +275,14 @@ for (const s of SITES) {
     await visit("/import", { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: NAMED[s.site].from, record });
     expect(await refusalTooWide(page), "the import page").toEqual([]);
 
+    if (s.site === "Hedge School") { // before the click, under each way's button
+      await page.goto("about:blank"); // another hash alone would not load the page again
+      await visit("/import", { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: NAMED[s.site].from,
+        record: `[Rules "${LONG_NAME}"]\n\n1. D10-G10` });
+      expect(await refusalTooWide(page, page.locator("section p", { hasText: LONG_NAME }).first()),
+             "the import page's ways").toEqual([]);
+    }
+
     await page.goto(s.at(`/review#packed=${packed}`));
     await page.getByRole("button", { name: "Review it" }).click({ timeout: 60_000 });
     expect(await refusalTooWide(page), "the shared review's arrival").toEqual([]);
@@ -282,8 +291,7 @@ for (const s of SITES) {
     expect(await refusalTooWide(page), "the review of a game that the browser lacks").toEqual([]);
 
     await page.goto(s.at("/review"));
-    await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
-    await fileInput(page).setInputFiles({ name: "review.json", mimeType: "application/json",
+    await loadReviewFile(page, { name: "review.json", mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify({ format, version: 1, record, branches: null, analyses: [] })) });
     expect(await refusalTooWide(page), "the Review tab's line for a file").toEqual([]);
 
@@ -296,8 +304,7 @@ for (const s of SITES) {
     expect(await refusalTooWide(page), "the Analysis board").toEqual([]);
 
     await page.goto(s.at("/analysis"));
-    await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 60_000 });
-    await page.getByRole("menuitem", { name: /^Import/ }).click();
+    await newMenu(page, /^Import/);
     const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
     await dialog.getByLabel("Moves").fill(record);
     await dialog.getByRole("button", { name: "Import" }).click();
@@ -306,8 +313,7 @@ for (const s of SITES) {
     await visit("/practice", { record });
     expect(await refusalTooWide(page), "Practice's card").toEqual([]);
 
-    await page.goto(s.at("/practice"));
-    await page.getByRole("button", { name: /^Play as (Blue|White)$/ }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: /^Play as (Blue|White)$/ }).click();
     await expect(page.locator("[data-player-card]").first()).toBeVisible({ timeout: 60_000 });
     await page.goto("about:blank"); // another hash alone would not load the page again
     await visit("/practice", { record });
@@ -317,7 +323,7 @@ for (const s of SITES) {
 
 // The toast is one part of all three sites (packages/site, Toast.svelte). Hedge School alone has a partner in every
 // build. The review is one that the partner kept, with its results: the Export menu needs a finished review.
-test("a partner's refusal to save, at 320 pixels, breaks a long word inside the toast", async ({ page, context }) => {
+test("a partner's refusal to save, at 320 pixels, breaks a long word inside the toast", async ({ page, context, baseURL }) => {
   const partner = "https://www.enclosuregame.com", save = `${partner}/save`, messages = "hedge-school";
   await servePartner(context, partner);
   await context.route(save, route => route.fulfill({ contentType: "text/html", body: `<!doctype html><script>
@@ -327,7 +333,7 @@ test("a partner's refusal to save, at 320 pixels, breaks a long word inside the 
   </script>` }));
   await answeredAndOff(context); // the partner opens the review in a new tab
   const review = await openKeptReview(page, partner, { messages,
-    address: new URL("/review#" + new URLSearchParams({ from: partner, save }), test.info().project.use.baseURL).href,
+    address: new URL("/review#" + new URLSearchParams({ from: partner, save }), baseURL).href,
     file: readFileSync("tests/fixtures/hedgefund-review.json", "utf8") });
   await setWidth(review, 320);
   await expect(review.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });

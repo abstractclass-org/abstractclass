@@ -32,7 +32,8 @@
          opens the board where the review is refused -->
     <button class="btn-primary justify-self-start" type="button" autofocus={w === focused} disabled={!!w.refusal}
             onclick={w.onclick}>{w.label}</button>
-    <p class="text-sm">{w.refusal ?? w.text}</p>
+    <!-- A refusal can quote a tag of the record (Hedge School's `Rules`), so it breaks inside a long word. -->
+    <p class="text-sm [overflow-wrap:anywhere]">{w.refusal ?? w.text}</p>
   </section>
 {/snippet}
 
