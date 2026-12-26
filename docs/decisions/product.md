@@ -16986,7 +16986,8 @@ network is loaded.
 - **A network that does not load:** the analysis itself cannot tell it from one that still loads. It does not need to:
   the review pages, the Analysis boards and Openings show the engine's line in the place of the moves then. The choice
   of another network drops the results that a Great rests on: each evaluated move then waits for its own searches. When
-  that network does not load, the page takes up the network used before, and the moves get their labels again.
+  that network does not load, the page takes up the network used before, and the moves get their labels again. Where
+  that one did not load either, the engine's line shows.
 - **For the three sites:** the rule is in `packages/analysis`, and it is the same by edge or move and by turn.
 - **Tests:** `analysis.test.ts` has the states, and `network-loading.spec.ts` holds the network back on Hedge School's
   Analysis board, reads "Evaluating…", then lets the network load and waits for "Great".

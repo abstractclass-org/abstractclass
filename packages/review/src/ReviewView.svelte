@@ -1414,7 +1414,7 @@
   // from mistakes hides does not count: the label would tell of it.
   function branchLabel(p: string[]): Label | null {
     const key = pathKey(p), node = branches[key];
-    if (!node?.judged || game?.awaitsGreat(key)) return null; // a Great's searches still run: "Evaluating…"
+    if (!node?.judged || game?.awaitsGreat(key)) return null; // a Great's searches run or are to come: "Evaluating…"
     const parent = p.slice(0, -1), { player } = node.move;
     const own = judgeBranchMove(view, analysisAt(parent), valuesAfter(node.position, analysisAt(p), scoreKind, labelVisits), player,
                                 node.move.edge, scoreKind, labelVisits, game?.secondAt(parent), game?.earlierAt(parent, player));
@@ -1479,7 +1479,7 @@
     const node = branches[pathKey(p)], paths = branchTurnPaths(p);
     if (!node || !paths) return null;
     if (!paths.every(q => mainIndex(q, mainNames) !== null || branches[pathKey(q)]?.judged)) return null;
-    if (game?.awaitsGreat(pathKey(p))) return { paths, judgment: null }; // a Great's searches still run
+    if (game?.awaitsGreat(pathKey(p))) return { paths, judgment: null }; // a Great's searches run or are to come
     const parent = p.slice(0, -1), twice = paths.length > 1;
     const start = p.slice(0, twice ? -2 : -1), turn = paths.map(q => moveInto(q)?.edge ?? null);
     return { paths, judgment: judgeTurn(view, node.move.player, turn, analysisAt(start), twice ? analysisAt(parent) : undefined,
