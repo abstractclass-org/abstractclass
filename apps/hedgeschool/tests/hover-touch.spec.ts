@@ -6,11 +6,17 @@
 // so their cases run on Hedge School and on Cyanotype (CYANOTYPE_BASE_URL, which skips with a message when its preview
 // has none of the engine's files). The board is Hedge School's own: its candidates, its marks and its points. A
 // Cyanotype board and hand start a hover only for a mouse already (Board.svelte, Hand.svelte). The engine is off.
+// The accent border of a hovered button is one rule for every site (site.css in packages/site), so its cases run on
+// the three sites' board editors, Mistak's too (MISTAK_BASE_URL).
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
-import { noReview, reviewTestGame } from "./cyanotype-review.ts";
+import { CYANOTYPE as CYANOTYPE_URL, noReview, reviewTestGame } from "./cyanotype-review.ts";
+import { keepBefore } from "./keep-before.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+import { MISTAK as MISTAK_URL, NO_MISTAK } from "./mistak-review.ts";
 import { openReviewFile } from "./review-file.ts";
 import { toMove } from "./move-header.ts";
+import { CONSENT_KEY } from "../src/lib/keys.ts";
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 /** How long a tap and a long press hold, and how long the cases wait after a release, which is longer than the
@@ -217,5 +223,58 @@ test.describe("Hedge School: the board on a touch screen", () => {
     await expect(board(page).locator("g.cand-note")).toHaveCount(1);
     await page.mouse.move(1, 1);
     await expect(board(page).locator("g.cand-note")).toHaveCount(0);
+  });
+});
+
+// A browser keeps `:hover` on a tapped button until the next tap elsewhere, so the button's accent border must ask for a
+// device that hovers. "Standard start" stays on the page after a tap, opens nothing and has no chosen state, and a new
+// editor already shows the start that it loads. The mouse's case needs a desktop context, as the point's tint does.
+for (const site of [
+  { name: "Hedge School", base: "", missing: async () => "",
+    decline: (page: Page) => keepBefore(page, CONSENT_KEY, { games: "denied" }) },
+  { name: "Cyanotype", base: CYANOTYPE_URL, missing: noReview, decline: (page: Page) => declineGames(page.context()) },
+  { name: "Mistak", base: MISTAK_URL, missing: async () => (MISTAK_URL ? "" : NO_MISTAK),
+    decline: (page: Page) => declineMistakGames(page.context()) },
+]) test.describe(`${site.name}: a button's border`, () => {
+  test.beforeEach(async ({ page }) => {
+    const why = await site.missing(page);
+    test.skip(!!why, why);
+    await site.decline(page); // the consent banner would cover the page
+  });
+
+  async function openButton(page: Page) {
+    await page.goto(site.base ? new URL("/editor", site.base).href : "/editor");
+    const button = page.getByRole("button", { name: "Standard start" });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    return button;
+  }
+  const border = (button: Locator) => button.evaluate(b => getComputedStyle(b).borderTopColor);
+  const hovered = (button: Locator) => button.evaluate(b => b.matches(":hover"));
+
+  test.describe("on a touch screen", () => {
+    test.use(PHONE);
+    test(`${site.name}: a tapped button keeps no accent border`, async ({ page }) => {
+      const button = await openButton(page), before = await border(button);
+      await touchOn(page, button, TAP_MS);
+      await expect.poll(() => hovered(button), { message: "the browser keeps :hover on the tapped button" }).toBe(true);
+      expect(await border(button), "the tapped button's border").toBe(before);
+    });
+  });
+
+  test.describe("on a desktop", () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+    test(`${site.name}: a button under a mouse has the accent border`, async ({ page }) => {
+      const button = await openButton(page);
+      const accent = await button.evaluate(b => {
+        const probe = b.parentElement!.appendChild(document.createElement("i"));
+        probe.style.color = "var(--accent)";
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+      expect(await border(button), "the border with no pointer on the button").not.toBe(accent);
+      await button.hover();
+      await expect.poll(() => border(button), { message: "the hovered button's border" }).toBe(accent);
+    });
   });
 });

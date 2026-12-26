@@ -171,7 +171,10 @@
     padding: 0.3rem 0.7rem;
     cursor: pointer;
   }
-  button:hover:not(:disabled) { border-color: var(--accent); }
+  /* Only for a device that hovers: a browser keeps `:hover` on a tapped button until the next tap elsewhere. */
+  @media (hover: hover) {
+    button:hover:not(:disabled) { border-color: var(--accent); }
+  }
   button:disabled { opacity: 0.5; cursor: default; }
   /* A label that holds a switch or a checkbox toggles it on a click, and one that holds a file input opens the file
      chooser, so it takes the button's pointer, while the control is not disabled. A label that names its control by

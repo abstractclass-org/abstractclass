@@ -334,7 +334,9 @@ cut edges that are on the board, so a line drawn over the board can show edges t
       `packages/review/src/byMouse.ts`, wraps each of these handlers, and no hover listens to `mouseenter`,
       `mousemove` or `mouseleave`. A browser also keeps the `:hover` state on a tapped element until the next tap
       elsewhere. So a candidate's light is a class that `byMouse` sets, and the point's tint is a `:hover` rule inside
-      `@media (hover: hover)`, as Tailwind's `hover:` variant is. The browser cases are in `tests/hover-touch.spec.ts`.
+      `@media (hover: hover)`, as Tailwind's `hover:` variant is. The accent border of a hovered button is one rule for
+      every page of the sites (`packages/site/src/site.css`), inside the same query. The browser cases are in
+      `tests/hover-touch.spec.ts`.
 15. **The engine's best line as a variation** under a Mistake's or a Blunder's note (Lichess shows the engine's line
     after a mistake as a variation): candidate 1's line from where the mistake started (by turn, from the turn's start),
     as far as the search trusts it (by visits, as the listed line), behind candidate 1's badge.
