@@ -24,6 +24,7 @@ import { fileInput } from "./review-file.ts";
 import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, checkStored, engineAtReview, expectNoSearch, keepEngineAt,
          keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { settingsPanel } from "./settings-panel.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -79,13 +80,6 @@ async function resultsWithNoSearch(page: Page) {
   await expect(page.locator("table").filter({ hasText: "Visits" }).first().locator("[data-name]").first()).toBeAttached();
   await page.waitForTimeout(2000); // a search of the position would start meanwhile
   await expectNoSearch(page);
-}
-/** Opens the engine settings: their panel. */
-async function settingsPanel(page: Page) {
-  const button = page.getByRole("button", { name: "Engine settings" }), panel = page.getByRole("region", { name: "Engine settings" });
-  if (!(await panel.isVisible())) await button.click();
-  await expect(panel).toBeVisible();
-  return panel;
 }
 /** The panel's note of a board that keeps its own network, Mistak's: the board keeps it, not the engine settings. */
 const NOTE = `This board came from an analysis file. It keeps its own network, ${NAME}. At first this is ` +

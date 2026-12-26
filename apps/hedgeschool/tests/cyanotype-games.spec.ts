@@ -17,6 +17,7 @@ import { ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, REFUSED, keptGame, noReview, openReviewTab, pasteRecord, readStored, storeReview,
          testRecord } from "./cyanotype-review.ts";
 import { keptRows } from "./kept-game.ts";
+import { openSettings } from "./settings-panel.ts";
 
 /** The test game up to the end of turn `turns`, with the players `blue` and `red`. */
 const game = (blue: string, red: string, turns: number) => testRecord(turns)
@@ -198,11 +199,9 @@ test.describe("with the engine's files", () => {
     await page.waitForURL(url => url.hash.startsWith("#game=review-15-"), { timeout: 120_000 });
     // The page loads again at the review's address: its engine settings show the game's own, its depth per move
     // Standard's 1,024 visits
-    const button = page.getByRole("button", { name: "Engine settings" });
-    await button.click({ timeout: 120_000 });
+    const panel = await openSettings(page, 120_000);
     const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
     expect((await keptGame(page, id)).settings).toEqual({ network, visits: 1024 });
-    const panel = page.getByRole("region", { name: "Engine settings" });
     await expect(panel).toContainText("This game came with a network and depth per move, from a review file or a shared link.");
     await expect(panel.getByRole("radio", { name: "Standard" })).toHaveAttribute("aria-checked", "true");
     // The browser's own settings stay Lite's, for every other game

@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { holdFiles, type Held } from "./network-hold.ts";
 import { network } from "./networks.ts";
 import { firstTurns } from "./records.ts";
+import { settingsPanel } from "./settings-panel.ts";
 
 export const FIXTURE_PATH = "tests/fixtures/hedgefund-review.json";
 const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<string, unknown> & { record: string };
@@ -28,10 +29,7 @@ export const NEW_GAME = { name: "new-game.json", mimeType: "application/json",
 
 /** Opens the engine settings' panel, and gives its Network setting. */
 export async function networkSetting(page: Page) {
-  const button = page.getByRole("button", { name: "Engine settings" });
-  const panel = page.getByRole("region", { name: "Engine settings" });
-  if (!(await panel.isVisible())) await button.click();
-  return panel.getByRole("radiogroup", { name: "Network" });
+  return (await settingsPanel(page)).getByRole("radiogroup", { name: "Network" });
 }
 
 export type { Held };

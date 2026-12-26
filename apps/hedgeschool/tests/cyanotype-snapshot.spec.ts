@@ -22,6 +22,7 @@ import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { EARLIER_REVIEWED, earlierReview } from "./review-file.ts";
 import { STORED, chooseReviewFile, expectNoSearch, exportedFile, keptGame, loadStoredFile, noReview, openReviewTab,
          readStored, reviewStoredFile } from "./cyanotype-review.ts";
+import { openSettings } from "./settings-panel.ts";
 
 /** The move list once it holds still: each button's text and title (by turn, a turn's quality label is on its own
  *  button). */
@@ -75,8 +76,7 @@ test("a review file's game keeps its network and depth, Custom at Lite's visits 
   const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
   const { network } = readStored();
   expect((await keptGame(page, id)).settings).toEqual({ network, visits: 512 });
-  await page.getByRole("button", { name: "Engine settings" }).click();
-  const panel = page.getByRole("region", { name: "Engine settings" });
+  const panel = await openSettings(page);
   await expect(panel).toContainText("This game came with a network and depth per move, from a review file or a shared link.");
   const depth = panel.getByRole("radiogroup", { name: "Depth per move" });
   const box = panel.getByRole("spinbutton", { name: "Custom", exact: true });

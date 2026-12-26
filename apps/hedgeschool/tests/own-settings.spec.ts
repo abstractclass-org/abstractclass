@@ -4,6 +4,7 @@
 // settings: its review's mark names 0.1 Lite, and it stores none. The engine is off, so nothing searches.
 import { test, expect, type Page } from "./page-log.ts";
 import { loadReviewFile } from "./review-file.ts";
+import { settingsPanel } from "./settings-panel.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json", EARLIER = "b10c128-s66625408-d13350730";
@@ -30,14 +31,6 @@ const removeSettings = (page: Page, id: string) => page.evaluate(id => new Promi
   };
 }), id);
 
-/** Opens the review's engine settings. */
-async function settings(page: Page) {
-  const button = page.getByRole("button", { name: "Engine settings" }), panel = page.getByRole("region", { name: "Engine settings" });
-  await button.waitFor();
-  if (!(await panel.isVisible())) await button.click();
-  return panel;
-}
-
 test("Custom at a preset's visits keeps its row, and a game from a review file stores each change", async ({ page }) => {
   await page.goto("/review");
   await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ on: false })), ENGINE_KEY);
@@ -46,10 +39,10 @@ test("Custom at a preset's visits keeps its row, and a game from a review file s
   const id = new URL(page.url()).hash.match(/game=([^&]+)/)![1];
   // The file's load names the game in the address (@abstractclass/review, ReviewTab.svelte), then the Review tab reloads to
   // review it (src/routes/review/+page.svelte, otherGame). Only the reloaded page has the review's controls, and
-  // settings() waits for them: a goto here can meet the reload.
+  // settingsPanel() waits for them: a goto here can meet the reload.
 
   for (const kind of ["stored", "mark"]) {
-    const panel = await settings(page);
+    const panel = await settingsPanel(page);
     const depth = panel.getByRole("radiogroup", { name: "Depth per move" });
     const box = panel.getByRole("spinbutton", { name: "Custom", exact: true });
     await expect(depth.getByRole("radio", { name: "Lite" })).toHaveAttribute("aria-checked", "true");

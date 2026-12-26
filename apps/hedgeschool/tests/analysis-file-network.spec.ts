@@ -29,6 +29,7 @@ import { CYANOTYPE, LITE, keptResults, noReview, putResults, readStored, testRec
 import { countEngineWork, expectNoSearch } from "./engine-work.ts";
 import { LOCK, asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
+import { settingsPanel } from "./settings-panel.ts";
 // Hedge School's keys in local storage: the engine's settings, the display settings, and the consent notice's answer
 import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } from "../src/lib/keys.ts";
 
@@ -104,13 +105,6 @@ async function resultsWithNoSearch(page: Page) {
   await expect(page.locator("table").filter({ hasText: "Visits" }).first().locator("[data-name]").first()).toBeAttached();
   await page.waitForTimeout(2000); // a search of the position would start meanwhile
   await expectNoSearch(page);
-}
-/** Opens the engine settings: their panel. */
-async function settingsPanel(page: Page) {
-  const button = page.getByRole("button", { name: "Engine settings" }), panel = page.getByRole("region", { name: "Engine settings" });
-  if (!(await panel.isVisible())) await button.click();
-  await expect(panel).toBeVisible();
-  return panel;
 }
 /** The panel's note of a board that keeps its own network, `name`. */
 const note = (name: string) => `This board came from an analysis file. It keeps its own network, ${name}. At first this is ` +
