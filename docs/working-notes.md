@@ -105,9 +105,10 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 - **The tests on Cyanotype:** the tests that open a Cyanotype page run only when `CYANOTYPE_BASE_URL` gives the address
   of a running Cyanotype preview. They are the specs `cyanotype-*.spec.ts`, and the Cyanotype cases of other specs,
   such as `analysis-file-network.spec.ts`, `analysis-own-via.spec.ts`, `analytics.spec.ts`,
-  `editor-typed-early.spec.ts`, `engine-measure.spec.ts`, `exports.spec.ts`, `kept-games.spec.ts`,
-  `kept-lines-failure.spec.ts`, `komi-limit.spec.ts`, `last-move-result.spec.ts`, `layout.spec.ts`,
-  `not-kept-note.spec.ts`, `notices.spec.ts`, `review-walk.spec.ts` and `unread-line.spec.ts`. A spec
+  `corner-card.spec.ts`, `editor-typed-early.spec.ts`, `engine-measure.spec.ts`, `exports.spec.ts`,
+  `kept-games.spec.ts`, `kept-lines-failure.spec.ts`, `komi-limit.spec.ts`, `last-move-result.spec.ts`,
+  `layout.spec.ts`, `narrow.spec.ts`, `not-kept-note.spec.ts`, `notices.spec.ts`, `review-walk.spec.ts` and
+  `unread-line.spec.ts`. A spec
   that has such cases reads the variable, or takes `CYANOTYPE` or `noReview` from `tests/cyanotype-review.ts`. Outside
   CI, without the variable, Playwright skips them with no error: their lines in the output show `-`, not `ok` or `✓`.
   In CI, a run with no variable stops before any test (`apps/hedgeschool/playwright.config.ts` gives the reason). The
