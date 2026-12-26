@@ -36,6 +36,6 @@
   <button type="button" class="btn-primary" disabled={!analyzable} onclick={editor.analyze}
           title={analyzable ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
   {#each buttons as [name, onclick] (name)}
-    <button type="button" class="text-sm" {onclick}>{name}</button>
+    <button type="button" class="text-sm" onclick={() => editor.press(onclick)}>{name}</button>
   {/each}
 </div>

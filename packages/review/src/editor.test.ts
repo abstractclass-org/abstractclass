@@ -89,6 +89,21 @@ test("the engine's arrival leaves the field's text and its reason, and the next 
   assert.deepEqual([editor.field, editor.fieldError], ["one", ""]);
 });
 
+test("a button's position takes the place of a text that did not read, also when the board holds it already", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  const unread = async () => { editor.field = "no word"; editor.readField(); await settle(); };
+  await unread();
+  assert.deepEqual([editor.field, editor.fieldError], ["no word", "not a word: no word"]);
+  editor.press(() => { page.word = "start"; }); // the position that the board holds
+  await settle();
+  assert.deepEqual([editor.field, editor.fieldError, page.asked], ["start", "", ["start"]]);
+  await unread();
+  editor.press(() => { page.word = "other"; });
+  await settle();
+  assert.deepEqual([editor.field, editor.fieldError, page.stored["test:editor"], page.asked], ["other", "", "other", ["start", "other"]]);
+});
+
 test("Copy and Analyze take the position, not the field's text", async t => {
   const page = open(t), { editor } = page;
   editor.field = "no word";

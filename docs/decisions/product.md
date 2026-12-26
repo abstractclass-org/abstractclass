@@ -16749,3 +16749,14 @@ one point, so the later one covered the earlier one, on the page and in the save
 - **Not tried:** no screen reader.
 - **The tests:** `tests/error-page.spec.ts`, on the three sites. The cases that stop a page's clock share
   `tests/stop-clock.ts`.
+
+### Standard start clears a text that did not read, also when the board holds it (2026-12-26)
+
+abscls-w1iof. With the standard start on the board, a text that did not read stayed in the position's field with its
+reason after a click on Standard start, on the three sites. The field follows the position, and the position had not
+changed.
+
+- **The cure:** the shell runs the buttons under the position itself (`press` in
+  `packages/review/src/editor.svelte.ts`). It then shows the position in the field and clears the reason. The engine's
+  arrival still leaves such a text with its reason.
+- **The test:** `packages/review/src/editor.test.ts`. **No test covers** the click in a browser.

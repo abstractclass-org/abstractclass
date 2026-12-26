@@ -278,7 +278,8 @@ engine does by itself.
       board.
     - **Analyze** opens the Analysis board from the position (`/analysis#position=…`), after the board asks before it
       replaces its analysis.
-    - **Standard start** and **Remove all edges** reset it.
+    - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field
+      that did not read goes, with its reason, also when the board holds that position already.
 11. **An analysis file opens with its own network,** as a review file's game reviews with its own (design 09). The
     browser's store keys each result by its network, so a board that searched with another network would not read the
     file's results. It would search every position again, and each move evaluated would say "Evaluating…" meanwhile.

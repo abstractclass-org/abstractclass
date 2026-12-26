@@ -40,13 +40,7 @@ export class BoardEditor<A> {
     onDestroy(() => { this.left = true; this.worker?.terminate(); });
     // At each change, the field shows the position and the browser keeps it. An effect of its own: when the engine
     // arrives, a text in the field that did not read keeps its reason.
-    $effect(() => {
-      const n = site.notation();
-      if (n === null) return;
-      this.position = this.field = n;
-      this.fieldError = "";
-      writeLocal(site.key, n);
-    });
+    $effect(() => this.showPosition());
     // At each change, and when the engine arrives, the engine reads the position. Only the latest answer counts.
     $effect(() => {
       const n = site.notation();
@@ -59,6 +53,15 @@ export class BoardEditor<A> {
       });
       return () => { latest = false; };
     });
+  }
+
+  /** The field shows the position, with no reason, and the browser keeps it. */
+  private showPosition() {
+    const n = this.site.notation();
+    if (n === null) return;
+    this.position = this.field = n;
+    this.fieldError = "";
+    writeLocal(this.site.key, n);
   }
 
   /** The position from the address, which leaves it before the analytics start (design 22, takeHash), else the one that
@@ -95,6 +98,13 @@ export class BoardEditor<A> {
 
   /** Enter in the field, or its change: sets up its position, or shows why it does not read. */
   readField = () => { this.fieldError = this.site.read(this.field, "typed") ?? ""; };
+
+  /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already: the
+   *  effect above does not run then, and a text that did not read would stay with its reason. */
+  press(set: () => void) {
+    set();
+    this.showPosition();
+  }
 
   copy = async () => {
     await navigator.clipboard.writeText(this.position);
