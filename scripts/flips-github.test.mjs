@@ -101,9 +101,8 @@ test("a run that was not read to its end is a FAIL", async t => {
     [{ "runs/77": none }, `GitHub did not give the run, ${again}`, 4],
     [{ "attempts/1/jobs": failed() }, `GitHub did not give the run's jobs, ${again}`, 30],
     [{ "attempts/1/jobs": noJob }, 'no job "flips": the run ended as success', 1],
-    [{ "jobs/5/logs": failed() }, `GitHub did not give the log of a run that ended as success, ${again}`, 30],
-    [{ "runs/77": cut, "jobs/5/logs": none },
-      `GitHub did not give the log of a run that ended as cancelled, ${again}`, 4],
+    [{ "jobs/5/logs": failed() }, `GitHub did not give the run's log, ${again}`, 30],
+    [{ "runs/77": cut, "jobs/5/logs": none }, "no result line: the run ended as cancelled", 4],
     [{ "runs/77": cut, "jobs/5/logs": part }, "no result line: the run ended as cancelled", 4],
   ]) {
     const { code, last, asked } = await call(t, { answers });

@@ -157,8 +157,10 @@ export async function main(args, tools) {
   if (!jobs) return unread("the run's jobs");
   const job = JSON.parse(jobs).jobs.find(({ name }) => name === "flips");
   if (!job) return end(fail(`no job "flips": the run ended as ${run.conclusion}`));
-  const log = await ask(`${API}/actions/jobs/${job.id}/logs`, text => resultIn(linesOf(text)));
-  if (!log) return unread(`the log of a run that ended as ${run.conclusion}`);
+  // A run that was cut before a place was free has no log
+  const cut = run.conclusion === "cancelled" ? "" : undefined;
+  const log = await ask(`${API}/actions/jobs/${job.id}/logs`, text => resultIn(linesOf(text))) ?? cut;
+  if (log === undefined) return unread("the run's log");
   for (const line of linesOf(log)) if (/^flips: [\w.-]+: (NOT )?as it must/.test(line)) say(line);
   const minutes = (from, to) => ((Date.parse(to) - Date.parse(from)) / 60_000).toFixed(1);
   say(`flips-github: ${minutes(run.created_at, job.started_at)} min of waiting, `
