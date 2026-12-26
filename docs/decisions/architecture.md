@@ -886,3 +886,18 @@ one commit each (abscls-shfz.18.25). `apps/` and `packages/` have 58 lines fewer
   widths have the same header, footer, accessibility tree, menus, consent banner and Support Us dialog, in 254 states.
 - **The browser tests:** 74 cases passed in headless Chromium 153.0.8010.12, on the tools, Support Us, and the layout of
   each site's pages, menu and "Early Access" link.
+
+### One rule for when a site's layout starts the analytics (2026-12-26)
+
+- **The fault:** Mistak's layout started the analytics on `/import` with no game in the address. That page goes on to
+  the tools and must count nothing ([design 22](../design/22-site-map.md)). The layouts of Hedge School and Cyanotype
+  left the page out (abscls-5kvv2).
+- **The cause:** each layout wrote the rule itself, and Mistak's copy had only one of its two conditions.
+- **The change:** `layoutStartsAnalytics` in `packages/site/src/addressHash.ts` takes the page's route and the part of
+  the address after its `#`. The three layouts call it. Hedge School and Cyanotype start the analytics where they did.
+- **What went to PostHog,** in headless Chromium 153.0.8010.12, with a test that answers in PostHog's place: when the
+  tools page takes 3 seconds to come, a page view and a page leave of `/import`. With no delay, on a local server,
+  neither went (5 runs of Mistak's development server and one of its production build). So Mistak's count of `/import`
+  before this change can hold visits with no game, from slow networks.
+- **The check:** a case in `tests/analytics.spec.ts` on each site, where the tools page takes 3 seconds. With the
+  import page's condition taken out of the function, it fails on each of the three production builds.
