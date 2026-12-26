@@ -29,8 +29,8 @@
 // The script lets each error go on as before: the error page and the error reports stay. The error page has the same
 // line and button, so the notice stands down for it (`standDown`, which ErrorPage.svelte calls as it shows): the box
 // goes, and none comes while that page shows. What failed until the player leaves it counts no more: on the next page
-// that a link opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in the HTML,
-// whose code did not run, calls nothing: the notice stays, as the player's one way out.
+// that a link opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in
+// the HTML, whose code did not run, calls nothing: the notice stays, as the player's one way out.
 //
 // For a screen reader, the notice's alert comes into the page empty and gets its words ALERT_DELAY later. MDN's page on
 // the alert role says that an alert that comes with its message in it "generally does not lead to an announcement, as
@@ -40,6 +40,7 @@
 // and the error page does not say them again (`standDown`).
 
 import type { Handle } from "@sveltejs/kit/hooks";
+import { ALERT_DELAY } from "./alertDelay.ts";
 
 /** The notice's words (strict Simplified Technical English: the player follows them). "Load the page again" is the
  *  way out that the Practice page's own notices use (@abstractclass/practice's practice.ts). */
@@ -63,11 +64,6 @@ export const MODULE_NOT_LOADED = new RegExp(`${NAMES_MODULE}|${NAMES_NONE}`);
 
 /** The window's event that tells the script that the error page shows. */
 const ERROR_PAGE_SHOWS = "load-notice-stand-down";
-
-/** How long an alert, or a toast's status (Toast.svelte), is in the page, empty, before it gets its text, in
- *  milliseconds. A screen reader must know the element before its text changes. The time is React Aria's: "found most times less than 100ms were not consistent when
- *  announcing with Safari" (LiveAnnouncer.tsx in github.com/adobe/react-spectrum). */
-export const ALERT_DELAY = 100;
 
 /** The value of the notice's attribute data-load-notice once its words have stood for ALERT_DELAY. */
 const SAID = "said";

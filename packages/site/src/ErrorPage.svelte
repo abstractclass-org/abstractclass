@@ -7,19 +7,23 @@
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import PageMeta from "./PageMeta.svelte";
-  import { ALERT_DELAY, LOAD_NOTICE, standDown } from "./loadNotice.ts";
+  import { ALERT_DELAY } from "./alertDelay.ts";
+  import { LOAD_NOTICE, standDown } from "./loadNotice.ts";
   import { HOME_ACTION, NOT_FOUND_LINE, errorLine } from "./pageError.ts";
   import { PROSE } from "./prose.ts";
 
   let { site }: { /** The site's name, for the page's title. */ site: string } = $props();
   const line = $derived(errorLine(page.status, page.error));
 
-  // Each page that fails by a link is announced once to a screen reader. SvelteKit's announcer tells the page's title.
-  // It is silent at the first link after a full load that failed, and where its text stays the same (the same failure
-  // twice). There the alert says the line. The announcer is silent at a full load too: there the alert says the line,
-  // but for an address that the site does not have: that page takes the place of no other. The alert is empty first and
-  // gets the line ALERT_DELAY later (loadNotice.ts says why). It is hidden from sight and apart from the heading, which
-  // so shows at once and keeps its name in Chromium's accessibility tree.
+  // Each page that fails is announced to a screen reader. By a link, SvelteKit's announcer tells the page's title. The
+  // alert says the line where the announcer does not tell the failure:
+  // - at a full load, but for an address that the site does not have: that page takes the place of no other,
+  // - at the first link after a full load that failed, and where the announcer's text stays the same (the same failure
+  //   twice),
+  // - where a page stops as it renders, or later: this page comes in after the announcer's turn. After a link, the
+  //   announcer has then told the title of the page before.
+  // The alert is empty first and gets the line ALERT_DELAY later (alertDelay.ts says why). It is hidden from sight and
+  // apart from the heading, which so shows at once and keeps its name in Chromium's accessibility tree.
   /** How long the alert keeps the line, in milliseconds, so that a player who reads through the page meets the line
    *  once. The time is React Aria's (LIVEREGION_TIMEOUT_DELAY in its LiveAnnouncer.tsx). */
   const ALERT_STAYS = 7000;
@@ -37,7 +41,8 @@
     }, ALERT_DELAY);
   }
   onMount(() => {
-    // For a full load: the load notice can have said the line. By a link, afterNavigate comes next and starts anew.
+    // At a full load the load notice can have said the line. Where a link's page failed before it rendered,
+    // afterNavigate comes next and starts anew.
     if (!standDown() && line !== NOT_FOUND_LINE) announce();
     return () => clearTimeout(timer);
   });

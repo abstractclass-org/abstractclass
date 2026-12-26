@@ -2,13 +2,14 @@
 // (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). A link to a page whose code does not load is the failure that
 // the load notice (tests/load-notice.spec.ts) cannot see: SvelteKit catches the failure of the page's node, and shows
 // the site's error page with the notice's words and button. An address that the site does not have shows the site's own
-// line. Each page that fails is announced once: the cases read what the page's live regions get, and try no screen
-// reader. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
-// MISTAK_BASE_URL for Mistak's.
+// line. Each page that fails is announced, but for such an address at a full load: the cases read what the page's live
+// regions get, and try no screen reader. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL
+// for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
 import { stopClock } from "./stop-clock.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
-import { ALERT_DELAY, LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
+import { ALERT_DELAY } from "../../../packages/site/src/alertDelay.ts";
+import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 import { HOME_ACTION, NOT_FOUND_LINE, STOPPED_LINE } from "../../../packages/site/src/pageError.ts";
 
 /** Keeps in each page, before its scripts, each text that a live region gets (an alert, SvelteKit's announcer), in
@@ -26,6 +27,11 @@ const keepSaid = (page: Page) => page.addInitScript(() => {
   }).observe(document, { childList: true, characterData: true, subtree: true });
 });
 
+/** Answers each request of a route's code with `code`, a module that throws. It loads, so the error page's line is the
+ *  one for each other error than a module that did not load. */
+const answerPageCode = (page: Page, code: string) =>
+  page.route(PAGE_NODES, route => route.fulfill({ contentType: "text/javascript", body: code }));
+
 /** What the live regions got so far. */
 const saidNow = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
 
@@ -35,6 +41,9 @@ async function said(page: Page) {
   await page.evaluate(wait => new Promise(resolve => setTimeout(resolve, wait)), 3 * ALERT_DELAY);
   return saidNow(page);
 }
+
+/** The same, of the alerts alone. */
+const alerts = async (page: Page) => (await said(page)).filter(text => text.startsWith("alert"));
 
 for (const { name: site, at, skip } of SITES) {
   test.describe(site, () => {
@@ -57,7 +66,7 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page.locator("[data-load-notice]")).toHaveCount(0);
         // SvelteKit's announcer tells a screen reader the title, so no alert says the line too.
         await expect(page.locator("#svelte-announcer")).toHaveText(`Page did not load · ${site}`);
-        expect((await said(page)).filter(text => text.startsWith("alert"))).toEqual([]);
+        expect(await alerts(page)).toEqual([]);
 
         await page.unroute(PAGE_NODES);
         await Promise.all([page.waitForEvent("load"),
@@ -117,20 +126,29 @@ for (const { name: site, at, skip } of SITES) {
 
     test("a page that an error of its own stops at a full load is announced once", async ({ page }) => {
       await keepSaid(page);
-      // The route's code loads, and throws as it starts: no module failed to load, so the line is the one for each other
-      // error. SvelteKit's announcer says nothing at a full load.
-      await page.route(PAGE_NODES, route => route.fulfill({ contentType: "text/javascript",
-                                                            body: 'throw new Error("the case stops this page");' }));
+      await answerPageCode(page, 'throw new Error("the case stops this page");');
       await page.goto(at("/practice"));
       await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(STOPPED_LINE.text);
       await expect(page).toHaveTitle(new RegExp(`^Page error · ${site}$`));
+      // SvelteKit's announcer says nothing at a full load.
       await expect.poll(() => said(page)).toEqual([`alert: ${STOPPED_LINE.text}`]);
+    });
+
+    test("a page that a link opens and that stops as it renders is announced", async ({ page }) => {
+      await keepSaid(page);
+      await page.goto(at("/about"), { waitUntil: "networkidle" });
+      await answerPageCode(page, 'export const component = () => { throw new Error("the case stops this page"); };');
+      await page.getByRole("banner").getByRole("link", { name: "Practice", exact: true }).click();
+      await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(STOPPED_LINE.text);
+      // The error page comes in after SvelteKit's announcer has told a title, the one of the page before.
+      await expect.poll(() => alerts(page)).toEqual([`alert: ${STOPPED_LINE.text}`]);
     });
 
     test("an address that the site does not have shows the site's line and a link to the home page",
       async ({ page }) => {
         await keepSaid(page);
-        // The server's HTML holds the line already: the page's code has started once the network is idle.
+        // The preview's HTML holds the line before the page's code runs. Cloudflare's 404.html does not: the scripts
+        // put the line in it. The code has started once the network is idle.
         await page.goto(at("/no-such-page"), { waitUntil: "networkidle" });
         await expect(errorPage(page).getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_LINE.text);
         await expect(page).toHaveTitle(new RegExp(`^Page not found · ${site}$`));

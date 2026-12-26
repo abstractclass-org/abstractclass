@@ -87,7 +87,7 @@ const viewOf = (page: Page) => page.getByRole("img", { name: "Blueprints board" 
 /** The labels of `badges` or of a frame's moves, in the order of their names: the board draws the hands' apart. */
 const labelsIn = (labelled: { label: string }[]) => labelled.map(l => l.label).sort();
 
-/** Opens the home page with its clock stopped: only `page.clock.runFor` moves its timers and its animation frames. */
+/** Opens the home page with its clock stopped (stop-clock.ts). */
 async function openStepped(page: Page) {
   await page.addInitScript(() => { Math.random = () => 0; });
   await stopClock(page);

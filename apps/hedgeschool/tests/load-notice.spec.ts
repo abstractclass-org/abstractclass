@@ -12,7 +12,8 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { stopClock } from "./stop-clock.ts";
 import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
-import { ALERT_DELAY, LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
+import { ALERT_DELAY } from "../../../packages/site/src/alertDelay.ts";
+import { LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
 

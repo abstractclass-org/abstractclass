@@ -160,14 +160,19 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      - **A module of the page's code that did not load:** the load notice's words, "Part of this page did not load.",
        and its button "Load the page again". The usual case is a link to a page whose code does not load. On a full
        load of such a page, the load notice stands down (above), so the page shows it once.
-     - **For a screen reader,** each page that fails by a link is announced once. SvelteKit's announcer tells the
-       page's title. It says nothing at the first link after a full load that failed, and where its text does not change
-       (the same failure twice). There an alert of the error page, hidden from sight, says the line. On a full load the
-       announcer says nothing, and the alert says the line. Only an address that the site does not have has no alert
-       there: that page takes the place of no other. The alert, and the notice's box, are in the page empty first and
-       get their text 100 milliseconds later, because an alert is for a change of its content (MDN's page on the alert
-       role). When the load notice had the time to say the words, as on a very slow computer, the error page's alert
-       stays empty.
+     - **For a screen reader,** each page that fails is announced. By a link, SvelteKit's announcer tells the page's
+       title. Where the announcer does not tell the failure, an alert of the error page, hidden from sight, says the
+       line:
+       - at a full load. An address that the site does not have gets no alert there: that page takes the place of no
+         other.
+       - at the first link after a full load that failed.
+       - where the announcer's text does not change (the same failure twice).
+       - where an error stops a page as it renders, or later. After a link, the announcer has then told the title of
+         the page before.
+
+       The alert, and the notice's box, are in the page empty first and get their text 100 milliseconds later, because
+       an alert is for a change of its content (MDN's page on the alert role). When the load notice had the time to say
+       the words, as on a very slow computer, the error page's alert stays empty.
      - **An address that the site does not have:** "There is no page at this address.", with a link to the home page.
      - **Each other error:** "An error stopped this page.", with the button "Load the page again".
 

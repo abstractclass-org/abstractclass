@@ -12,7 +12,7 @@
   // so that a screen reader says the text (W3C's technique ARIA22: https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22).
   // The empty status has no size, and moves nothing.
   import { tick } from "svelte";
-  import { ALERT_DELAY } from "./loadNotice.ts";
+  import { ALERT_DELAY } from "./alertDelay.ts";
 
   let { text = "", failed = false, action, onclose, ms }:
     { text?: string; failed?: boolean; action?: { label: string; onclick: () => void }; onclose?: () => void; ms?: number | null } = $props();

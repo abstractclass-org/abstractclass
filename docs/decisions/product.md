@@ -16732,16 +16732,20 @@ one point, so the later one covered the earlier one, on the page and in the save
 
 ### A page that stops with an error at a full load is announced (2026-12-26)
 
-- **The fault:** a full load that stopped with another error than code that did not load ("An error stopped this page.")
-  gave no live region a text. SvelteKit's announcer is silent at a full load, and the error page's alert got a text
-  there only for the line of code that did not load. Seen in Chromium 153.0.8010.12 on the development servers of the
-  three sites.
-- **The change:** at a full load the alert gets each line but the one of an address that the site does not have. That
-  page takes the place of no other. By a link nothing changes, and nothing that a player sees changes.
-- **The case** answers the request of the route's code with a module that throws as it starts. The module loads, so the
-  error is no "module that did not load". This needs no change of a site's code, and no page with data of its own.
-- **One wait:** a toast that comes into the page with its text holds it back for the same reason and by the same source
-  as the alerts, so `Toast.svelte` takes `ALERT_DELAY` too.
-- **Not tried:** no screen reader, as in the entry above.
+- **The fault:** a full load that stopped with another error than code that did not load ("An error stopped this
+  page.") gave no live region a text. SvelteKit's announcer is silent there, and the error page's alert spoke only for
+  code that did not load. Seen in Chromium 153.0.8010.12 on the development servers of the three sites.
+- **The change:** as the error page comes in, its alert gets each line but the one of an address that the site does not
+  have. That page takes the place of no other: Cloudflare answers with `404.html`, an empty page that the scripts fill.
+  Nothing that a player sees changes.
+- **Two more failures get the alert** (seen on Hedge School's development server). Nothing announced an error that
+  stops a page that is open. And where a link's page throws as it renders, SvelteKit shows the error page after its
+  announcer's turn: the announcer told only the title of the page before. When two such pages follow each other, the
+  announcer tells the title of the first one's error page, and the alert says the second one's line too.
+- **The cases** answer the request of the route's code with a module that throws, as it starts or as it renders. This
+  needs no change of a site's code.
+- **One wait** (`packages/site/src/alertDelay.ts`) for the alerts and for a toast that comes into the page with its
+  text. With the constant in `loadNotice.ts`, a toast's page would import the load notice's scripts for one number.
+- **Not tried:** no screen reader.
 - **The tests:** `tests/error-page.spec.ts`, on the three sites. The cases that stop a page's clock share
   `tests/stop-clock.ts`.
