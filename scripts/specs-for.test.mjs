@@ -1,19 +1,30 @@
 // The script that names the browser specs which a branch can touch (specs-for.mjs), on made-up repositories of two
-// commits: the pages before the change and after it.
+// commits: the pages before the change and after it. The script needs Svelte's parser, one of npm ci's packages. The
+// Documents workflow runs these tests with no npm ci, and skips them. With a half or an old npm install they fail
+// (installed.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { installFault } from "./installed.mjs";
 import { gitEnv } from "./package-css.mjs";
-import { MANY, specsOf } from "./specs-for.mjs";
+
+const FAULT = installFault();
+/** The options of a test that needs Svelte's parser. */
+const WITH_SVELTE = { skip: !existsSync(join(import.meta.dirname, "../node_modules")) && "no npm ci here" };
+// Not a static import: with no npm ci it ends this file before a test can skip.
+const { MANY, specsOf } = FAULT ? {} : await import("./specs-for.mjs");
 
 const TESTS = "apps/hedgeschool/tests/";
 
 /** A repository whose first commit holds the files `before`, and its second one the files `change` over them (null: a
  *  deleted file). */
 function repository(t, before, change) {
+  assert.equal(FAULT, undefined);
   const root = realpathSync(mkdtempSync(join(tmpdir(), "specs-for-test-")));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const git = (...args) => {
@@ -50,7 +61,7 @@ ${line}
 <p>The link carries the game.</p>
 `;
 
-test("a line break in a page's text names the spec that reads the heading above it (abscls-vckbo)", t => {
+test("a line break in a page's text names the spec that reads the heading above it (abscls-vckbo)", WITH_SVELTE, t => {
   const { specs } = found(t, {
     [INTRO]: intro("<p><strong>{players.blue} against {players.red}</strong>, {moves} edges.</p>"),
     [`${TESTS}arrival-address.spec.ts`]: 'import { test } from "./page-log.ts";\n' +
@@ -60,7 +71,7 @@ test("a line break in a page's text names the spec that reads the heading above 
   assert.deepEqual(specs, { "tests/arrival-address.spec.ts": [`2: "A shared review" of ${INTRO}:5`] });
 });
 
-test("a selector's value is a text, and so is the start of a longer one (abscls-shfz.18.52)", t => {
+test("a selector's value is a text, and so is the start of a longer one (abscls-shfz.18.52)", WITH_SVELTE, t => {
   const bar = more => `<ShareBar ${more}title="Win chance from the engine's search" />\n`;
   const { specs } = found(t, {
     "packages/review/src/ReviewView.svelte": bar(""),
@@ -69,7 +80,8 @@ test("a selector's value is a text, and so is the start of a longer one (abscls-
   assert.deepEqual(specs, { "tests/layout.spec.ts": ['1: "Win chance" of packages/review/src/ReviewView.svelte:1'] });
 });
 
-test("a text or a word that goes away, a text of a module and a data- attribute each name their spec", t => {
+test("a text or a word that goes away, a text of a module and a data- attribute each name their spec",
+     WITH_SVELTE, t => {
   const { specs } = found(t, {
     "packages/review/src/A.svelte": "<p>Nothing to show yet</p>\n",
     "packages/review/src/words.ts": 'export const FULL = "The store is full";\n',
@@ -88,7 +100,7 @@ test("a text or a word that goes away, a text of a module and a data- attribute 
   assert.deepEqual(Object.keys(specs), ["tests/a.spec.ts", "tests/b.spec.ts", "tests/c.spec.ts", "tests/d.spec.ts"]);
 });
 
-test("a changed spec is named, and so is each spec that imports a changed helper", t => {
+test("a changed spec is named, and so is each spec that imports a changed helper", WITH_SVELTE, t => {
   const { specs } = found(t, {
     [`${TESTS}a.spec.ts`]: "one;\n",
     [`${TESTS}b.spec.ts`]: 'import { x } from "./middle.ts";\n',
@@ -100,7 +112,7 @@ test("a changed spec is named, and so is each spec that imports a changed helper
     "tests/b.spec.ts": ["1: it imports helper.ts, which the diff changes"] });
 });
 
-test("a test's title, an expect's message, a class, a plain word and a number name no spec", t => {
+test("a test's title, an expect's message, a class, a plain word and a number name no spec", WITH_SVELTE, t => {
   const page = more =>
     `<p class="flex shrink-0"${more}>The engine answers</p>\n<button${more}>Delete</button> <b>0.55</b>\n`;
   const { specs, notes } = found(t, {
@@ -112,7 +124,7 @@ test("a test's title, an expect's message, a class, a plain word and a number na
   assert.deepEqual({ specs, notes }, { specs: {}, notes: [] });
 });
 
-test("a text that many specs hold names none of them, and the output says how many", t => {
+test("a text that many specs hold names none of them, and the output says how many", WITH_SVELTE, t => {
   const specsWith = count => Object.fromEntries(Array.from({ length: count }, (_, i) =>
     [`${TESTS}s${i}.spec.ts`, 'page.getByText("Load the game");\n']));
   const change = { "packages/review/src/A.svelte": "<p>Load the game</p>\n" };
@@ -122,7 +134,7 @@ test("a text that many specs hold names none of them, and the output says how ma
       "none is named or counted for it"] });
 });
 
-test("a file that every page of a site imports gives all of them, in words", t => {
+test("a file that every page of a site imports gives all of them, in words", WITH_SVELTE, t => {
   const { notes } = found(t, {
     "apps/mistak/src/routes/+layout.svelte":
       '<script>\n  import "@abstractclass/site/site.css";\n  import { b } from "#lib/b.ts";\n</script>\n',
@@ -138,7 +150,8 @@ test("a file that every page of a site imports gives all of them, in words", t =
     .map(file => `${file}: all of them: every page of mistak uses it`));
 });
 
-test("a file that every page has with no import gives all of them, and one that is not read has a note", t => {
+test("a file that every page has with no import gives all of them, and one that is not read has a note",
+     WITH_SVELTE, t => {
   const wide = ["apps/hub/package.json", "apps/hub/src/app.html", "apps/hub/src/hooks.client.ts",
     "apps/hub/static/_headers", "apps/hub/vite.config.ts"];
   const unread = ["apps/hub/src/lib/book.json", "apps/hub/static/icon.png", `${TESTS}fixtures/page.html`];
@@ -151,7 +164,7 @@ test("a file that every page has with no import gives all of them, and one that 
     `not read, so find their specs yourself: ${unread.toSorted().join(", ")}`] });
 });
 
-test("a file that moves with no changed line is not left out", t => {
+test("a file that moves with no changed line is not left out", WITH_SVELTE, t => {
   const page = "<h1>About the site</h1>\n", helper = "export const x = 1;\n", spec = "one;\ntwo;\nthree;\n";
   const routes = "apps/hub/src/routes/";
   const { specs, notes } = found(t, {
@@ -169,7 +182,8 @@ test("a file that moves with no changed line is not left out", t => {
   });
 });
 
-test("the command prints each reason, the notes and the counts, and refuses a BASE that Git does not know", t => {
+test("the command prints each reason, the notes and the counts, and refuses a BASE that Git does not know",
+     WITH_SVELTE, t => {
   const root = repository(t, { [`${TESTS}a.spec.ts`]: "one;\n" },
     { [`${TESTS}a.spec.ts`]: "two;\n", "apps/hub/static/a.txt": "a\n" });
   for (const file of ["specs-for.mjs", "package-css.mjs", "package-imports.mjs", "sites.mjs"]) {
