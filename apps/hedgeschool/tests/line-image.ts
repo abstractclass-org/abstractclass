@@ -112,7 +112,9 @@ export const numbersDrawn = (page: Page, drawing?: string) => page.evaluate(draw
     document.body.append(host);
   }
   const root = drawing ? host : document.querySelector(".board-wrap")!;
-  const shapes = [...root.querySelectorAll<SVGCircleElement | SVGPolygonElement>("g.line :is(circle, polygon):has(+ text)")];
+  // An image's board has no classes, and no number but the line's
+  const shapes = [...root.querySelectorAll<SVGCircleElement | SVGPolygonElement>(
+    `${drawing ? "g >" : "g.line"} :is(circle, polygon):has(+ text)`)];
   // The line takes no pointer, and elementFromPoint finds only what takes one: here the shapes, and not their texts,
   // whose boxes are higher than the discs where the board is small
   const setPointerEvents = (ofShape: string, ofText: string) => shapes.forEach(shape => {

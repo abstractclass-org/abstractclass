@@ -29,7 +29,7 @@ test("two numbers on one midpoint move apart, each along its own edge, and the o
   assert.deepEqual([places[0], places[3]], [middle(line[0]), middle(line[3])]);
   for (const i of [1, 2]) {
     assert.ok(onEdge(line[i], places[i]).off < 1e-9, `number ${i + 1} is on its edge`);
-    assert.ok(Math.abs(apart(places[i], middle(line[i])) - 0.5) < 1e-9);
+    assert.ok(Math.abs(apart(places[i], middle(line[i])) - 0.65) < 1e-9);
   }
   assert.ok(places[1][0] < places[2][0], "the earlier number is on the left");
   assert.ok(apart(places[1], places[2]) > CLEAR);
@@ -39,7 +39,7 @@ test("two numbers on one midpoint move apart, each along its own edge, and the o
 
 test("an edge that the line plays again has its two numbers on its two halves", () => {
   const line = edges("J7-L10 J7-L10"), [a, b] = numberPlaces(line);
-  assert.ok(Math.abs(apart(a, b) - 1) < 1e-9);
+  assert.ok(Math.abs(apart(a, b) - 1.3) < 1e-9);
   assert.ok(a[1] > b[1], "the earlier number is above");
 });
 

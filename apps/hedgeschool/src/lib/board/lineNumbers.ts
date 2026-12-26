@@ -6,10 +6,11 @@ import type { Edge } from "#lib/engine/notation.ts";
 type Point = readonly [number, number];
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** How far a number moves from its edge's midpoint. Two edges that cross make an angle of 90 degrees or more on one side,
- *  so their numbers are then 0.7 apart or more, and two discs touch at 0.65 (a radius of 0.3 and half an outline of 0.05,
- *  twice). On an edge of length 1 the number moves by SHARE of the half edge, so that it does not stand on the end. */
-const STEP = 0.5, SHARE = 0.7;
+/** How far a number moves from its edge's midpoint. Nearly all the crossings of the stored lines are of two edges of
+ *  length 3.16 whose angle has the sine 0.6. The number's middle is then 0.39 from the other edge, which its disc (a
+ *  radius of 0.3 and half an outline of 0.05) does not touch. On a shorter edge the number moves by SHARE of the half
+ *  edge, so that it does not stand on the end. */
+const STEP = 0.65, SHARE = 0.7;
 
 /** The two ends that a number can move to along its edge, the upper left one first (y goes up), then its midpoint. */
 function placesOn([x1, y1, x2, y2]: Edge): Point[] {

@@ -196,16 +196,19 @@ test("Hedge School: two edges of a line with one midpoint each have their number
   await page.setViewportSize({ width: 1376, height: 952 });
   await HEDGE_SCHOOL_REVIEW.open(page);
   // The first choice after edge 2: its edges 2 and 3 cross at their midpoints
-  const line = "K9-N11 D9-G10 D10-G9", numbers = ["1 on K9-N11", "2 on D9-G10", "3 on D10-G9"];
+  const line = ["K9-N11", "D9-G10", "D10-G9"];
+  // Alone, edge 2 has its number on its midpoint
+  const drawn = (n: number) => line.slice(0, n).join(" ");
+  const numbers = (n: number) => line.slice(0, n).map((e, i) => `${i + 1} on ${e}`);
   await toMove(page, 2);
   await keepImageBoards(page);
   for (const n of [2, 3]) {
     await lineEdges(page).nth(n - 1).hover();
-    await expect.poll(() => onEdges(page, line), `the page, up to edge ${n} of the line`).toEqual(numbers.slice(0, n));
+    await expect.poll(() => onEdges(page, drawn(n)), `the page, up to edge ${n} of the line`).toEqual(numbers(n));
   }
   for (const n of [2, 3]) {
     const board = await lineImageBoard(page, lineEdges(page).nth(n - 1));
-    expect(await onEdges(page, line, board), `the image, up to edge ${n} of the line`).toEqual(numbers.slice(0, n));
+    expect(await onEdges(page, drawn(n), board), `the image, up to edge ${n} of the line`).toEqual(numbers(n));
   }
 });
 
