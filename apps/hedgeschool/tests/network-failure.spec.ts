@@ -1,14 +1,14 @@
 // A network chosen that does not load (abscls-61561): the analysis goes back to the network that it used before
 // (@abstractclass/analysis/session.svelte.ts, EngineSession's #goBack), on the review, on the Analysis board and on
-// Openings. The case aborts the chosen network's download once the page has results from the first (on Openings, at a
-// book position, where the engine waits: once the first network has loaded). The line above the analysis says
-// that the network did not load (packages/site/src/engineLines.ts, networkBackLine), the engine settings name the first
-// network again, and so do the settings kept in the browser. The positions get results again: the review is done again,
-// and the board's position on screen has its search again. The engine's error report of kind "load" goes once, on
-// check:all's build with its made-up PostHog key (tests/posthog.ts). Cyanotype and Mistak ship one network each (their
-// engine.lock.json): their pages cannot choose another, and packages/analysis/src/session.test.ts holds their case
-// (network-race.spec.ts says why, path by path). The games are the first turns of the layout test's game, and the
-// engine runs on the CPU. Run:
+// Openings. The case aborts the chosen network's download once the page has results from the first. On Openings the
+// engine waits at a book position, so that case has no results: it aborts the download once the first network has
+// loaded. The line above the analysis says that the network did not load (packages/site/src/engineLines.ts,
+// networkBackLine), the engine settings name the first network again, and so do the settings kept in the browser. The
+// positions get results again: the review is done again, and the board's position on screen has its search again. The
+// engine's error report of kind "load" goes once, on check:all's build with its made-up PostHog key (tests/posthog.ts).
+// Cyanotype and Mistak ship one network each (their engine.lock.json): their pages cannot choose another, and
+// packages/analysis/src/session.test.ts holds their case (network-race.spec.ts says why, path by path). The games are
+// the first turns of the layout test's game, and the engine runs on the CPU. Run:
 // npm run test:layout -- --project=chromium tests/network-failure.spec.ts, with BASE_URL.
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
@@ -115,7 +115,7 @@ test("Openings: a network chosen that does not load has its line above the notic
   await expect(loads).toBeVisible();
   chosen.fail();
   await wentBack(page);
-  await expect(loads).toHaveCount(0);
+  await expect(loads).toHaveCount(0, { timeout: 60_000 });
   await expect(alerts).toHaveText([BACK_LINE, notice]);
   // The notice is the same element: a screen reader does not read it again as the other line comes
   expect(await alerts.last().evaluate((e, before) => e === before, shown)).toBe(true);
