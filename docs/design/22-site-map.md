@@ -145,9 +145,9 @@ ask where it goes (design 21): with that choice, "import" again names what the p
        the notice, but Safari does not.
      - **It stands down for the error page,** which has the same line and button. On a full load of a page whose route's
        code fails, the notice comes first. It goes when the error page shows, and none comes while that page shows. What
-       failed before then counts no more on a page that the player opens next by a link. The error page tells the script
-       once its own code runs. So on an error page that is only in the HTML the notice stays: it is then the player's
-       one way out.
+       failed until the player leaves that page counts no more on the page that a link opens next. The error page tells
+       the script once its own code runs. So on an error page that is only in the HTML the notice stays: it is then the
+       player's one way out.
 
      The script stops no error: the site's error page still shows, and the error reports still go. It styles the
      box itself, so the box shows when the site's style did not load either. The build puts the two scripts in each

@@ -28,8 +28,8 @@
 // out (the root layout's addressHash.ts) fails on Safari with no link of the page's HTML, and shows no notice there.
 // The script lets each error go on as before: the error page and the error reports stay. The error page has the same
 // line and button, so the notice stands down for it (`standDown`, which ErrorPage.svelte calls as it shows): the box
-// goes, and none comes while that page shows. What failed before then counts no more: on the next page that a link
-// opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in the HTML,
+// goes, and none comes while that page shows. What failed until the player leaves it counts no more: on the next page
+// that a link opens, only a new failure of a node that nothing handles shows the notice. An error page that is only in the HTML,
 // whose code did not run, calls nothing: the notice stays, as the player's one way out.
 
 import type { Handle } from "@sveltejs/kit/hooks";
@@ -106,7 +106,7 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
     document.body.appendChild(box);
   }
   function show() {
-    if (shown || (errorPage && errorPage.isConnected)) return;
+    if (shown) return;
     shown = true;
     if (document.body) addBox(); else addEventListener("DOMContentLoaded", addBox);
   }
@@ -121,7 +121,16 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
     for (var i = 0; i < links.length; i++) if (own((links[i] as HTMLLinkElement).href, safariUnhandled)) return true;
     return false;
   }
+  /** Whether the error page shows. It gives the player the way out, so no failure counts while it does. */
+  function onErrorPage() {
+    return errorPage !== null && errorPage.isConnected;
+  }
+  function forgetLinks() {
+    var marked = document.querySelectorAll("[" + failed + "]");
+    for (var i = 0; i < marked.length; i++) marked[i].removeAttribute(failed);
+  }
   function onLoadError(error: { message?: unknown } | null | undefined, unhandled: boolean) {
+    if (onErrorPage()) return;
     var message = String(error && error.message), failure = named.exec(message);
     if (failure) {
       if (own(failure[1], unhandled)) show();
@@ -137,11 +146,13 @@ function watchLoad(text: string, action: string, failed: string, namesModule: st
   addEventListener("unhandledrejection", function (e) { onLoadError(e.reason, true); });
   // A link's event after Safari's message: the listener of markFailedLinks, added before this one, has marked the
   // link. The error of another element changes no mark, so the check finds what it found before.
-  addEventListener("error", function () { if (safari && !shown && safariOwn()) show(); }, true);
+  addEventListener("error", function () {
+    if (onErrorPage()) forgetLinks(); else if (safari && !shown && safariOwn()) show();
+  }, true);
   addEventListener(errorPageShows, function () {
-    var box = document.querySelector("[data-load-notice]"), marked = document.querySelectorAll("[" + failed + "]");
+    var box = document.querySelector("[data-load-notice]");
     if (box) box.remove();
-    for (var i = 0; i < marked.length; i++) marked[i].removeAttribute(failed);
+    forgetLinks();
     errorPage = document.querySelector("[data-error-page]");
     preloaded = {};
     shown = safari = safariUnhandled = false;

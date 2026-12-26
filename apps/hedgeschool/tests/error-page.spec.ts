@@ -4,12 +4,10 @@
 // the site's error page with the notice's words and button. An address that the site does not have shows the site's own
 // line. Run: npm run test:layout -- tests/error-page.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and
 // MISTAK_BASE_URL for Mistak's.
-import { expect, test, type Page } from "./page-log.ts";
-import { PAGE_NODES, SITES, blockPostHog } from "./three-sites.ts";
+import { expect, test } from "./page-log.ts";
+import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
 import { LOAD_NOTICE } from "../../../packages/site/src/loadNotice.ts";
 import { HOME_ACTION, NOT_FOUND_LINE } from "../../../packages/site/src/pageError.ts";
-
-const errorPage = (page: Page) => page.locator("[data-error-page]");
 
 for (const { name: site, at, skip } of SITES) {
   test.describe(site, () => {

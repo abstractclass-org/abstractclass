@@ -16634,17 +16634,18 @@ were not there within Playwright's 5 seconds. The events came late. None was los
   worked.
 - **The choice:** the error page tells the notice's script that it shows, with an event of the window (`standDown` in
   `packages/site/src/loadNotice.ts`). The script takes the box away, and shows none while that page is there. It also
-  forgets what failed before, so that the page that a link opens next shows no notice for it.
+  forgets what failed before and while that page shows, so that the page that a link opens next shows no notice for it.
 - **Not by the element alone:** a script that looks for `[data-error-page]` would also find an error page that is only
   in the HTML and whose code did not run. There the notice is the player's one way out. The preview's own 404 page is
   such a page.
 - **For a screen reader:** SvelteKit's announcer says nothing at a full load, so the notice's alert was the only thing
   announced. The box can go before a reader has spoken it. So the error page's line has the role alert there, on an
-  element in the heading, which keeps the heading's role. By a link the announcer tells the title, and the line has no
-  such role. On a slow connection a reader can say the line twice: once for the notice, and once for the error page.
-  This follows from the markup. No screen reader was tried.
+  element around the heading, which keeps its role and its name: in Chromium 153's accessibility tree a heading that
+  holds an alert has an empty name. By a link the announcer tells the title, and the line has no such role. On a slow
+  connection a reader can say the line twice: once for the notice, and once for the error page. This follows from the
+  markup. No screen reader was tried.
 - **The line's colour** stays as it was, in the page's own ink. `scripts/error-lines.test.mjs` names the error page as
-  the one exception to its rule on alerts (`HEADING_ALERTS`).
+  the one exception to its rule on alerts (`HEADING_ALERT`).
 - **One list of the browsers' words** for a module that did not load: `loadNotice.ts` has it, and its script,
   `pageError.ts` and the browser tests take it from there.
 - **The tests:** `tests/load-notice.spec.ts` has the two cases, in Chromium and in WebKit.

@@ -15,7 +15,8 @@
   const line = $derived(errorLine(page.status, page.error));
   onMount(standDown);
   // By a link, SvelteKit's announcer tells a screen reader the page's title. It says nothing at a full load, where the
-  // notice that stands down had the role alert: there the line has it.
+  // notice that stands down had the role alert: there the line has it. The role is around the heading, not in it: a
+  // heading that holds an alert has no name in Chromium's accessibility tree.
   let byLink = $state(navigating.to !== null);
   beforeNavigate(() => { byLink = true; });
 </script>
@@ -23,7 +24,7 @@
 <PageMeta title="{line.title} · {site}" noindex />
 
 <main class={PROSE} data-error-page>
-  <h1><span role={!byLink && line === NOT_LOADED_LINE ? "alert" : undefined}>{line.text}</span></h1>
+  <div role={!byLink && line === NOT_LOADED_LINE ? "alert" : undefined}><h1>{line.text}</h1></div>
   {#if line.action === "reload"}
     <p><button class="btn-primary" type="button" onclick={() => location.reload()}>{LOAD_NOTICE.action}</button></p>
   {:else}

@@ -8,7 +8,7 @@ import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, inCaptureOrder, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { firstTurns } from "./records.ts";
 import { toolLink } from "./cyanotype-review.ts";
-import { PAGE_NODES, pageAt } from "./three-sites.ts";
+import { PAGE_NODES, errorPage, pageAt } from "./three-sites.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
 const MISTAK = process.env.MISTAK_BASE_URL;
@@ -111,14 +111,14 @@ for (const { site, missing = false, base, record: text, game = "a tool's game",
       await open(page, sent);
       await page.route(PAGE_NODES, route => route.abort());
       await page.getByRole("banner").getByRole("link", { name: "Notation", exact: true }).click();
-      await expect(page.locator("[data-error-page]")).toBeVisible();
+      await expect(errorPage(page)).toBeVisible();
       // A hover's preload that failed and the link's own load each make one report.
       await expect.poll(() => reports(sent).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
       for (const report of reports(sent)) {
         expect(report.properties).toMatchObject({ error_kind: "page" });
         expect(exceptions([report])[0].value).toMatch(/dynamically imported module/);
       }
-      await expect(page.locator("[data-error-page]")).not.toContainText(/module|Internal Error|500/);
+      await expect(errorPage(page)).not.toContainText(/module|Internal Error|500/);
     });
 
     test("an engine that fails to load, on the Analysis board opened with a record, and an error with a player's name are reported without them", async ({ context }) => {

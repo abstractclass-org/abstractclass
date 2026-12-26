@@ -10,7 +10,7 @@
 // addresses (playwright.config.ts), so each case stops PostHog's requests. Run: npm run test:layout --
 // tests/load-notice.spec.ts, with CYANOTYPE_BASE_URL for Cyanotype's cases and MISTAK_BASE_URL for Mistak's.
 import { expect, test, type Page } from "./page-log.ts";
-import { PAGE_NODES, SITES, blockPostHog } from "./three-sites.ts";
+import { PAGE_NODES, SITES, blockPostHog, errorPage } from "./three-sites.ts";
 import { LOAD_NOTICE, MODULE_NOT_LOADED } from "../../../packages/site/src/loadNotice.ts";
 
 const START = "**/_app/immutable/entry/start.*.js";
@@ -19,7 +19,6 @@ const START = "**/_app/immutable/entry/start.*.js";
 const tabReady = (page: Page) => expect(page.locator("[data-ready]")).toHaveCount(1, { timeout: 60_000 });
 
 const notice = (page: Page) => page.locator("[data-load-notice]");
-const errorPage = (page: Page) => page.locator("[data-error-page]");
 
 /** The page's own code: the addresses of the modules that its HTML preloads. */
 async function preloads(page: Page, address: string): Promise<Set<string>> {
@@ -36,11 +35,21 @@ const keepNotice = (page: Page) => page.addInitScript(() => {
   }).observe(document, { childList: true, subtree: true });
 });
 
-/** Fails a module in the page with the words of a browser, which nothing handles, and waits for the notice's script. */
-const failModule = (page: Page, message: string) => page.evaluate(text => {
+/** Fails a link of the page's head as Vite's loader adds one, when the pointer is on a link to a page whose code does not
+ *  load, and waits until the notice's scripts have heard it. */
+const failLink = (page: Page, href: string) => page.evaluate(address => new Promise<void>(resolve => {
+  const link = Object.assign(document.createElement("link"), { rel: "modulepreload", href: address });
+  link.onerror = () => resolve();
+  document.head.append(link);
+}), href);
+
+/** Fails a module in the page with the words of a browser, which nothing handles, and waits until the notice's script
+ *  has heard it. The script listens since the head, so its listener runs before this one, and adds the notice at once:
+ *  after this call the notice is there, or this failure brings none. */
+const failModule = (page: Page, message: string) => page.evaluate(text => new Promise<void>(resolve => {
+  addEventListener("unhandledrejection", () => resolve(), { once: true });
   void Promise.reject(new TypeError(text));
-  return new Promise(resolve => setTimeout(resolve, 100));
-}, message);
+}), message);
 
 for (const { name: site, at, skip } of SITES) {
   // Hedge School's and Cyanotype's home pages have a replay.
@@ -71,7 +80,7 @@ for (const { name: site, at, skip } of SITES) {
     });
 
     test("a page whose route's code does not load says so once: the error page takes the notice's place",
-      async ({ page }) => {
+      async ({ page, browserName }) => {
         // The route's own nodes, not the root layout's or the error page's: SvelteKit catches the failure and shows its
         // error page, so only Vite's `vite:preloadError` tells the script. A node's unhandled failure is the 404
         // case's.
@@ -86,6 +95,11 @@ for (const { name: site, at, skip } of SITES) {
         await expect(page.getByRole("button", { name: LOAD_NOTICE.action })).toHaveCount(1);
         // The notice had the role alert. The line has it now: SvelteKit's announcer says nothing at a full load.
         await expect(page.getByRole("alert")).toHaveText([LOAD_NOTICE.text]);
+        // The heading keeps its name beside that alert, in the tree that Chromium gives a screen reader.
+        if (browserName === "chromium") {
+          const { nodes } = await (await page.context().newCDPSession(page)).send("Accessibility.getFullAXTree");
+          expect(nodes.filter(n => n.role?.value === "heading").map(n => n.name?.value)).toContain(LOAD_NOTICE.text);
+        }
       });
 
     test("the notice stays away while the error page shows, and comes for a later failure on another page",
@@ -98,8 +112,9 @@ for (const { name: site, at, skip } of SITES) {
         await expect(notice(page)).toHaveCount(0);
         await failModule(page, failedNode);
         await expect(notice(page)).toHaveCount(0);
+        await failLink(page, node);
 
-        // A link to a page that works: what failed before counts no more there.
+        // A link to a page that works: what failed before, and while the error page showed, counts no more there.
         await page.unroute(PAGE_NODES);
         await page.getByRole("banner").getByRole("link", { name: "Notation", exact: true }).click();
         await expect(page.getByRole("heading", { level: 1, name: /^The notation of / })).toBeVisible();

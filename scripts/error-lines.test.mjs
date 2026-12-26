@@ -13,8 +13,8 @@
 //
 // A failure names the file, the line and the rule. Rule 1 does not see a role that a spread or a variable gives (no
 // file has one), nor an alert that a script makes. There is one, in packages/site/src/loadNotice.ts: its box shows when
-// the site's code did not load, has its own style, and keeps its text in the page's colour (--text). The files of
-// HEADING_ALERTS are the exceptions to rule 1.
+// the site's code did not load, has its own style, and keeps its text in the page's colour (--text). HEADING_ALERT is
+// the one exception to rule 1.
 //
 // Run: node --test "scripts/*.test.mjs" (npm run check:all does, in its step json-keys). Rule 1 needs the packages of
 // npm ci. The Documents workflow runs these tests with no npm ci, and skips it. With a half or an old npm install it
@@ -50,8 +50,9 @@ const ALERT_RULE = 'an element with role="alert" says that something failed, so 
 const BLUNDER_RULE = "text-blunder and its token --blunder are the ink of the quality label Blunder and stand only in "
   + "their places (BLUNDER_PLACES in scripts/error-lines.test.mjs). An error's text takes text-error";
 
-/** The files whose alert keeps the page's own colour: the error page's line is the page's heading. */
-const HEADING_ALERTS = ["packages/site/src/ErrorPage.svelte"];
+/** The one alert that keeps the page's own colour, the error page's line, which is the page's heading: the file, and a
+ *  part of the line that holds it. */
+const HEADING_ALERT = { file: "packages/site/src/ErrorPage.svelte", line: "<h1>{line.text}</h1>" };
 
 /** The classes that give an error's colour: text-error, and the shared classes of site.css that apply it. */
 const ERROR_CLASSES = ["text-error", "error-quote"];
@@ -102,10 +103,10 @@ test("each role=\"alert\" of the sites and the packages has text-error", WITH_SV
   const parse = await svelteParse();
   const files = sources(".svelte");
   assert.ok(files.some(([, text]) => text.includes('role="alert"')), "the search found the sites' alerts");
-  const uncoloured = files.map(([file, text]) => [file, uncolouredAlerts(parse, file, text)]);
-  assert.deepEqual(uncoloured.flatMap(([file, alerts]) => HEADING_ALERTS.includes(file) ? [] : alerts), []);
-  // Each file of the list still has its alert.
-  assert.deepEqual(HEADING_ALERTS.filter(file => !uncoloured.some(([f, alerts]) => f === file && alerts.length > 0)), []);
+  const heading = new Map(files).get(HEADING_ALERT.file).split("\n").findIndex(l => l.includes(HEADING_ALERT.line)) + 1;
+  // The heading's alert and no other: a second alert in that file fails, and so does the exception with no alert left.
+  assert.deepEqual(files.flatMap(([file, text]) => uncolouredAlerts(parse, file, text)),
+    [`${HEADING_ALERT.file}:${heading}: ${ALERT_RULE}`]);
 });
 
 test("Blunder's ink stands only in its places, and each place still holds it", () => {
