@@ -670,8 +670,10 @@ edit in the same commit), so their changes still apply.
   (`pageScroll.ts`). `sound.ts` and `SoundSettings.svelte`: the move sounds and their settings (design 08), which a
   game's view gives the view (`sounds`). `ConfirmDialog.svelte`: the question before an action that the player cannot
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
-  `btn-danger` from `site.css`. `download.ts`: a file that a page gives the player to save. `addressHash.ts`: whether
-  the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error reports'
+  `btn-danger` from `site.css`. `BoardLines.svelte`: the lines over each site's Analysis board and over Openings, the
+  network put back and the notice of what the board cannot open. `download.ts`: a file that a page gives the player to
+  save. `addressHash.ts`: whether the part of an address after its `#` holds a game (`holdsGame`), for the analytics'
+  start and the error reports'
   scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). Each site's `+layout.svelte` asks it whether
   to start the analytics on a page (`layoutStartsAnalytics`). `takeHash.ts`: takes the part after the `#` out of the
   address before the analytics start, for a page that a link brings a game or a position (design 22, item 3).

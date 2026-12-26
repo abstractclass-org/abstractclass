@@ -47,6 +47,7 @@
   import { engineError, siteError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
   import { POSITION_RANGES, range } from "@abstractclass/site/measure.ts";
+  import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { siteBook } from "#lib/book/place.svelte.ts";
   import { OpeningsPlace } from "#lib/book/openings.svelte.ts";
@@ -369,8 +370,7 @@
   <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 error-quote" role="alert">{notice}</p>{/if}
+  <BoardLines back={lines.back} {notice} class={MESSAGE} />
   {#if broughtKomi}
     <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
   {/if}

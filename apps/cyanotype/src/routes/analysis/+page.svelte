@@ -50,6 +50,7 @@
   import { boardOpens, reportCheck } from "@abstractclass/site/checkReport.ts";
   import { boardAgain, engineLine, sessionLines, inSiteWords, unreadLine, type Again } from "@abstractclass/site/engineLines.ts";
   import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
+  import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import Icon from "@abstractclass/site/Icon.svelte";
   import { practiceHref as practiceAddress } from "@abstractclass/practice/practice.ts";
@@ -381,8 +382,7 @@
   <p class="{MESSAGE} text-error" role="alert">{unreadLine(game, "board", ENGINE_NAME, again)}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 error-quote" role="alert">{notice}</p>{/if}
+  <BoardLines back={lines.back} {notice} class={MESSAGE} />
   <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}

@@ -60,6 +60,7 @@
   import { practiceHref as practiceAddress } from "@abstractclass/practice/practice.ts";
   import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
   import { EDGE_RANGES, range } from "@abstractclass/site/measure.ts";
+  import BoardLines from "@abstractclass/site/BoardLines.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
 
   const MESSAGE = "box-content max-w-[1100px] mx-auto my-8 px-4";
@@ -395,8 +396,7 @@
   <p class="{MESSAGE} text-error">{unreadLine(game, "board", undefined, again)}</p>
 {:else if R && game && start}
   {@const g = game}
-  {#if lines.back}<p class="{MESSAGE} mb-0 text-error" role="alert">{lines.back}</p>{/if}
-  {#if notice}<p class="{MESSAGE} mb-0 error-quote" role="alert">{notice}</p>{/if}
+  <BoardLines back={lines.back} {notice} class={MESSAGE} />
   <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={enclosureView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
