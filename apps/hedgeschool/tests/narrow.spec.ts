@@ -64,7 +64,13 @@ async function open(page: Page, { at }: (typeof SITES)[number], path: string) {
     await page.goto(toolLink({ at: 5 }));
     await expect(page.getByRole("button", { name: "Analyze on the board" })).toBeVisible({ timeout: 120_000 });
   } else await page.goto(at(path));
-  if (path.startsWith("/editor")) await expect(page.locator("#position-text")).toBeVisible({ timeout: 120_000 });
+  if (path.startsWith("/editor")) {
+    const field = page.locator("#position-text");
+    await expect(field).toBeVisible({ timeout: 120_000 });
+    // Cyanotype's and Mistak's fields are in the prerendered page, empty, and the page's code writes the position there
+    // as it starts. A fill at that moment leaves its text behind the position.
+    await expect(field).toHaveValue(/\S/, { timeout: 120_000 });
+  }
 }
 
 /** Waits until every font face that the page asked for has loaded and the layout has followed. The position's
