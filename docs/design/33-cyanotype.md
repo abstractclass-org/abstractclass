@@ -1879,8 +1879,9 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `src/lib/review/recordCheck.ts`: a record's check by the engine's rules, for the import page, the player's games and
   the Analysis board, with its test on the engine in Node (`recordCheck.engine.test.ts`).
   `src/routes/bookmarklet.js/`, `cyanotype.user.js/` and `cyanotype.meta.js/`: the tools' files, which
-  `static/_headers` serves with `no-cache`. `vite.config.ts`: the build's address for the userscript, the
-  userscript's versions, and the engine package's two settings ("The engine's files", item 5), as Hedge School's.
+  `static/_headers` serves with `no-cache`. `apps/hedgeschool/tests/userscripts.spec.ts`: the browser test of the
+  served userscript. `vite.config.ts`: the build's address for the userscript, the userscript's versions, and the
+  engine package's two settings ("The engine's files", item 5), as Hedge School's.
 - `packages/import/` (`@abstractclass/import`): the tools' frame, the hash after the `#`, the import's events, the
   import page's choice for a tool's game (`ToolChoice.svelte`, with `import.css` for its classes) and the review's
   opening of a kept game (`openReview.ts`), which both sites share (design 29, item 10).

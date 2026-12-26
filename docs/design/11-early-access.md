@@ -354,8 +354,9 @@ playtak's pages").
     browser, for Cyanotype's userscript too (design 33). The browser test runs each served script on stand-ins of the
     pages that its header matches. It checks the button's place, label and picture, the menu's entry, and the game that
     a click opens on the import page and on the board. The stand-ins (`tests/fixtures/strategyjam-enclosure.html`,
-    `strategyjam-blueprints.html` and `meaf-game.html`) are written by hand, with made-up players. The test's browser
-    resolves no address of the two sites. The test does not check the reload as a watcher's view on meaf.us.
+    `strategyjam-blueprints.html` and `meaf-game.html`) are written by hand from what the page code reads, with made-up
+    players. So the test does not show that the sites' own pages still have these parts. Its browser resolves no
+    address of the two sites. The test does not check the reload as a watcher's view on meaf.us.
 
 ## Alternatives
 
