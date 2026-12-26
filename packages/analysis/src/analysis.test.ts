@@ -1054,6 +1054,45 @@ test("the Analysis board's moves evaluated ask for the earlier position too, and
   assert.equal(review.game.greatChecks.total, 0); // no earlier result, so no Great to confirm
 });
 
+test("a move that may be Great waits while the network loads, and not where no search can come", async () => {
+  /** The game with x evaluated, which the kept results make the only good move, and the label that they give it. The
+   *  position before b has no result, so the Great still asks for its search. */
+  const opened = async () => {
+    const { game, at, branchX } = await greatBranch();
+    await branchX(at(0.6), true);
+    game.analysis = [at(0.5), undefined, at(0.6, [["x", 0.6], ["z", 0.45]]), at(0.6), at(0.6)];
+    game.engineReady = false; // the network loads
+    return game;
+  };
+  const game = await opened();
+  assert.equal(game.awaitsGreat("a b x"), true);
+  assert.equal(game.awaitsGreat("a b c"), false); // the game's own move: not asked to evaluate
+  // The engine off: no search starts once the network is loaded.
+  game.setPaused(true);
+  assert.equal(game.awaitsGreat("a b x"), false);
+  game.setPaused(false);
+  assert.equal(game.awaitsGreat("a b x"), true);
+  // The network is loaded: the move waits on, until its searches end.
+  game.engineReady = true;
+  assert.equal(game.awaitsGreat("a b x"), true);
+  // Another network is chosen and does not load: its choice dropped the results that the Great would rest on.
+  game.dropAnalysis();
+  assert.equal(game.awaitsGreat("a b x"), false);
+  // A review snapshot never loads a network, and searches nothing.
+  const snapshot = await opened();
+  snapshot.freeze("test", "m");
+  assert.equal(snapshot.awaitsGreat("a b x"), false);
+});
+
+test("a turn of two that the board evaluated waits for its Great while the network loads", async () => {
+  const { game, at } = await greatBranch(BOARD_ID, { moves: ["a", "b", "c", "d", "e"], rules: turnsOfTwo });
+  game.engineReady = false;
+  // The turn b c is the only good turn from position 1, and the position before the turn a has no result.
+  game.analysis = [undefined, at(0.44, [["b", 0.44], ["x", 0.6]]), at(0.46, [["c", 0.46], ["y", 0.5]]), at(0.46), at(0.46), at(0.46)];
+  game.judgedMain = { "a b": true, "a b c": true };
+  assert.deepEqual([game.awaitsGreat("a b c"), game.awaitsGreat("a b")], [true, true]);
+});
+
 test("a turn of two that the board evaluates asks for the position before the other player's last turn, and waits for it", async () => {
   const enclosure = { moves: ["a", "b", "c", "d", "e"], rules: turnsOfTwo };
   const { game, at, asked } = await greatBranch(BOARD_ID, enclosure);

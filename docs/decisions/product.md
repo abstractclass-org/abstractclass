@@ -16972,3 +16972,20 @@ cut. Both numbers were drawn at one point, so the later one hid the earlier one,
   players can cut each other's edge at one midpoint again and again: 72 legal edges put 12 numbers there, which took 7
   seconds.
 - **No package:** the rule shares nothing with Cyanotype's `stackY`, which stays in its site.
+
+### A move that may be Great waits while the network loads (2026-12-27)
+
+abscls-1e5d, a leftover of abscls-oytq. On a new visit, the results that the browser kept show before the engine's
+network is loaded.
+
+- **The fault:** a move that the player had asked to evaluate, and that may be Great, showed Best from the kept results.
+  When the network was loaded, the searches of its Great started, the move showed "Evaluating…", and then Great.
+- **The rule now:** the move shows "Evaluating…" from the start, as each other move that is still evaluated does
+  (`GameAnalysis.awaitsGreat`). It waits only where the searches will come. With the engine off, and in a review
+  snapshot, it shows Best, as before.
+- **A network that does not load:** the analysis itself cannot tell it from one that still loads. It does not need to:
+  the review pages, the Analysis boards and Openings show the engine's line in the place of the moves then. After the
+  choice of another network, no move waits: that choice drops the results that a Great rests on.
+- **For the three sites:** the rule is in `packages/analysis`, and it is the same by edge or move and by turn.
+- **Tests:** `analysis.test.ts` has the states, and `network-loading.spec.ts` holds the network back on Hedge School's
+  Analysis board, reads "Evaluating…", then lets the network load and waits for "Great".
