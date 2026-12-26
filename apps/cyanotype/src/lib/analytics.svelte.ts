@@ -16,7 +16,6 @@ export const analytics = new Analytics({
   isInternal,
 });
 
-export const ASKS_CONSENT = analytics.asksConsent;
 // The banner and the Privacy page's choices take `analytics` itself.
-export const { consentChosen, linksGames, startAnalytics, track, trackOnce, engineError, siteError, setVisitor,
+export const { linksGames, startAnalytics, track, trackOnce, engineError, siteError, setVisitor,
                browserNumber, keptNumber, forgetNumber } = analytics;

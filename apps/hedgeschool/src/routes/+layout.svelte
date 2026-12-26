@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { EARLY_ACCESS, ENGINE_FILES, OPENINGS, SITE_NAME, SITE_ORIGIN } from '#lib/edition.ts';
-	import { ASKS_CONSENT, analytics, consentChosen, startAnalytics } from '#lib/analytics.svelte.ts';
+	import { analytics, startAnalytics } from '#lib/analytics.svelte.ts';
 	import { flushPractice } from '#lib/practice/send.ts';
 	import { removeUnreadResults } from '@abstractclass/analysis/cache.ts';
 	import { layoutStartsAnalytics } from '@abstractclass/site/addressHash.ts';
@@ -43,11 +43,8 @@
 	const support = new Support(analytics);
 
 	// The visit counts start here, where layoutStartsAnalytics says so (design 22). Where the address holds a game, the
-	// arrival step (Arrival.svelte) or the page that takes it out starts them. The banner shows in the browser only,
-	// never in the prerendered page.
-	let mounted = $state(false);
+	// arrival step (Arrival.svelte) or the page that takes it out starts them.
 	onMount(() => {
-		mounted = true;
 		if (layoutStartsAnalytics(page.route.id, location.hash)) startAnalytics();
 		void flushPractice(); // the practice games that could not be sent before (design 25)
 		// The stored analyses that no reader reads: once after a change of their shape, and an earlier engine's that no
@@ -98,4 +95,4 @@
 
 <!-- The card's collie, at 48 pixels: its head and chest (design 12). -->
 {#snippet collie()}<Collie size={48} />{/snippet}
-{#if mounted && ASKS_CONSENT && !consentChosen()}<ConsentBanner {analytics} site={SITE_NAME} title="Help the school get better" mark={collie} />{/if}
+<ConsentBanner {analytics} site={SITE_NAME} title="Help the school get better" mark={collie} />

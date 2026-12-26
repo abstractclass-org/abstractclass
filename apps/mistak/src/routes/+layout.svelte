@@ -8,7 +8,7 @@
   import { page } from "$app/state";
   import { layoutStartsAnalytics } from "@abstractclass/site/addressHash.ts";
   import { removeUnreadResults } from "@abstractclass/analysis/cache.ts";
-  import { ASKS_CONSENT, analytics, consentChosen, startAnalytics } from "#lib/analytics.svelte.ts";
+  import { analytics, startAnalytics } from "#lib/analytics.svelte.ts";
   import { flushPractice } from "#lib/practice/send.ts";
   import ConsentBanner from "@abstractclass/site/ConsentBanner.svelte";
   import favicon from "#lib/assets/favicon.svg";
@@ -29,11 +29,8 @@
   const SUPPORT_WORDS = `${SITE_NAME} is free. Tips through Ko-fi train ${ENGINE_NAME} and run the site.`;
 
   // The visit counts start here, where layoutStartsAnalytics says so (Hedge School's design 22). Where the address
-  // holds a game, the page that takes it out starts them. The banner shows in the browser only, never in the
-  // prerendered page.
-  let mounted = $state(false);
+  // holds a game, the page that takes it out starts them.
   onMount(() => {
-    mounted = true;
     if (layoutStartsAnalytics(page.route.id, location.hash)) startAnalytics();
     void flushPractice(); // the practice games that could not be sent before (Hedge School's design 25)
     // The stored analyses that no reader reads: once after a change of their shape, and an earlier engine's that no
@@ -62,4 +59,4 @@
 
 <!-- The card's logo, at 48 pixels, as on both sites. -->
 {#snippet logo()}<Logo size={48} />{/snippet}
-{#if mounted && ASKS_CONSENT && !consentChosen()}<ConsentBanner {analytics} site={SITE_NAME} title="Help Mistak get better" mark={logo} />{/if}
+<ConsentBanner {analytics} site={SITE_NAME} title="Help Mistak get better" mark={logo} />
