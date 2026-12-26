@@ -792,7 +792,7 @@
               {@const disc = discAt(drawnAnchors, i)}
               {#if disc}
                 <!-- The number, in a small disc at the anchor cell's corner: the cell stays in view. Where the line places
-                     twice on one anchor cell, both numbers are the cell's, the earlier one above. -->
+                     twice on one anchor hex, both numbers stand on it, the earlier one above. -->
                 {@const [cx, cy] = disc}
                 {@const r = DISC.r}
                 <circle {cx} {cy} {r} stroke-width={DISC.outline} class="line-badge p{l.move.player}" />

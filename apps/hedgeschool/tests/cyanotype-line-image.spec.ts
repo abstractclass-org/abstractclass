@@ -7,7 +7,7 @@
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
 // old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
-// anchor cell, both numbers stand on that cell and nothing hides either. The engine is off. Without the engine's
+// anchor hex, both numbers stand on it and nothing hides either. The engine is off. Without the engine's
 // files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
@@ -242,9 +242,11 @@ async function fieldNumbers(page: Page, drawing?: string): Promise<string[]> {
     const discs = [...root.querySelectorAll<SVGCircleElement>("g > circle:has(+ text)")];
     // The line takes no pointer, and elementFromPoint finds only what takes one: here the discs, and not their texts,
     // whose boxes are higher than the discs where the board is small
-    const take = (on: boolean) => discs.forEach(disc => [disc, disc.nextElementSibling as SVGTextElement].forEach((e, i) =>
-      on ? e.style.setProperty("pointer-events", i ? "none" : "all") : e.style.removeProperty("pointer-events")));
-    take(true);
+    const setPointerEvents = (ofDisc: string, ofText: string) => discs.forEach(disc => {
+      disc.style.pointerEvents = ofDisc;
+      (disc.nextElementSibling as SVGTextElement).style.pointerEvents = ofText;
+    });
+    setPointerEvents("all", "none");
     const found = discs.map(disc => {
       const [x, y, r] = ["cx", "cy", "r"].map(name => Number(disc.getAttribute(name)));
       const seen = [[0, 0], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]].every(([dx, dy]) => {
@@ -253,7 +255,7 @@ async function fieldNumbers(page: Page, drawing?: string): Promise<string[]> {
       });
       return { number: disc.nextElementSibling!.textContent, x, y, seen };
     });
-    take(false);
+    setPointerEvents("", "");
     host.remove();
     return found;
   }, drawing);
@@ -266,7 +268,7 @@ test("the engine's line shows both numbers of two placements on one anchor cell"
   await storeReview(page, {}, { results: readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses });
   await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
-  // The first choice after move 86: 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5. Its moves 1 and 5 have one anchor cell.
+  // The first choice after move 86: 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5. Its moves 1 and 5 have one anchor hex.
   const lengths = [[3, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "2 on -8,7"]],
                    [4, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "5 on -6,5", "2 on -8,7"]]] as const;
   await toMove(page, 86);

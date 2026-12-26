@@ -826,9 +826,9 @@ build). The decision log gives the measurements that led to each choice.
    drawn, and a player's later edit can move a blueprint's frame. So each edit's number and arrow go to where its cell
    and its old place are in the hands shown, at each length of the line (`boardLine` in `src/lib/review/boardLine.ts`,
    with `movesInHands` in `src/lib/board/position.ts`). Where a line moves one cell twice, or places twice on one
-   anchor cell of the field, both numbers stand at that cell, the earlier one above (`src/lib/board/stack.ts`). On the
+   anchor hex of the field, both numbers stand there, the earlier one above (`src/lib/board/stack.ts`). On the
    field the earlier number keeps its place, and the later one stands right below it: a number above the place would be
-   in the middle of the next cell and read as that cell's. In a hand the later number keeps the place. Where the
+   in the middle of the next hex and read as that hex's. In a hand the later number keeps the place. Where the
    earlier one then has no room under the hand's top edge, both stand lower. An edit candidate has its rank in a small
    badge at its cell's corner, in the hand.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
