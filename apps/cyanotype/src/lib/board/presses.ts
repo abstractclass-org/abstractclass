@@ -19,11 +19,11 @@ export class Presses {
     this.#down.add(id);
     this.#hold();
   }
-  /** A press's release or its cancel. With `click`, a click can follow, and the hold goes on until `clicked`. The end of
+  /** A press's release or its cancel. With `clickFollows`, a click can come, and the hold goes on until `clicked`. The end of
    *  a press that is not held, or that has ended, does nothing. */
-  end(id: number, click: boolean) {
+  end(id: number, clickFollows: boolean) {
     if (!this.#down.delete(id)) return;
-    if (click) {
+    if (clickFollows) {
       clearTimeout(this.#wait);
       this.#wait = setTimeout(() => this.clicked(), CLICK_WAIT);
     }

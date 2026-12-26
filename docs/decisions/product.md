@@ -16830,8 +16830,8 @@ press. The click was then lost. "A click on Cyanotype's board while the view fit
   in. On a zoomed page it waits 350 ms for a second tap (webkit.org/blog/5610/more-responsive-tapping-on-ios, of 2015).
   No iPhone was tried.
 - **The hold's end:** the window hears the release, so a release off the hand ends the hold too. When the pressed
-  element had gone, Chromium sent the release to the element under the pointer, and no event before it. A cancel ends
-  the hold at once, and a new first press takes the place of one whose release was lost.
+  element had gone, Chromium sent the release to the element under the pointer, and it sent no cancel. A cancel ends the
+  hold at once, and a new first press takes the place of one whose release was lost.
 - **A lost release:** when an alert of the browser opened during the press, or the button came up over a frame, the
   window heard no release and no cancel. The view then kept its old fit while the player stepped through the moves,
   until the next click of the mouse. The mouse's next move had no button down each time, so the hold ends there.
