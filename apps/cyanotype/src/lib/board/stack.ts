@@ -19,7 +19,8 @@ export const DISC = { r: 0.38, outline: 0.08, dx: 0.6, dy: -0.52 } as const;
 const sameAnchor = (a: Hex | null, b: Hex | null) => !!a && !!b && sameHex(a, b);
 /** The middle of the disc of a line's move `i`, on its anchor cell. `anchors` has each move's anchor hex, or null for a
  *  move with no number on the field (an edit). Where the line places twice on one anchor cell, the later number stands
- *  below the earlier one. Above it, a number would stand in the middle of the next cell and read as that cell's. */
+ *  below the earlier one, which keeps its place. Above it, a number would stand in the middle of the next cell and read
+ *  as that cell's. Two numbers fit on the cell: a third would be on the cell below, and no stored line has one. */
 export function discAt(anchors: readonly (Hex | null)[], i: number): [number, number] | null {
   const at = anchors[i];
   if (!at) return null;

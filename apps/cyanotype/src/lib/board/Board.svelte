@@ -795,7 +795,7 @@
                      twice on one anchor cell, both numbers are the cell's, the earlier one above. -->
                 {@const [cx, cy] = disc}
                 {@const r = DISC.r}
-                <circle {cx} {cy} {r} class="line-badge p{l.move.player}" />
+                <circle {cx} {cy} {r} stroke-width={DISC.outline} class="line-badge p{l.move.player}" />
                 <text x={cx} y={cy + 0.42 * r} style:font-size="{1.2 * r}px" class="badge-number">{i + 1}</text>
               {/if}
             {/each}
@@ -977,7 +977,7 @@
   .active .rank { stroke: var(--text); stroke-width: 0.1; }
   .badge-number { font-size: 0.8px; fill: var(--on-badge); text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; }
   .line { pointer-events: none; }
-  .line-badge { stroke: var(--board-bg); stroke-width: 0.08; } /* stack.ts's DISC.outline */
+  .line-badge { stroke: var(--board-bg); }
   .line-badge.p0 { fill: var(--blue); }
   .line-badge.p1 { fill: var(--red); }
   /* The player's own move, in the mover's colour. */
