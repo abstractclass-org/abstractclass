@@ -72,12 +72,12 @@ function orStop(read, prefix = "") {
  *  - `practiceGames`: true for a site that stores practice games. The check, after the engine's files, sends one POST
  *    that is not JSON to the site's Function on /api/practice-games, which answers 400 and stores nothing. A site whose
  *    Function can have no database yet gives a check of its own in `ownChecks`.
- *  - `ownChecks(base, check)`: the site's own checks, after those. `await check(name, run)` prints a line
- *    and counts it. `run()` sends the requests and gives `[pass, detail]`. When a request fails, the line says FAIL
- *    with the reason.
- *  The site's script gives `menu`, `leadHome`, `practiceGames` and `ownChecks` in its own file, not from a file that it imports: their
- *  lines say "(from this checkout)" when the site's script or this file differs from the commit's, and Git compares
- *  only these two files. */
+ *  - `ownChecks(base, check)`: the site's own checks, after those. `await check(name, run)` prints a line and counts
+ *    it. `run()` sends the requests and gives `[pass, detail]`. When a request fails, the line says FAIL with the
+ *    reason.
+ *  The site's script gives `menu`, `leadHome`, `practiceGames` and `ownChecks` in its own file, not from a file that it
+ *  imports: their lines say "(from this checkout)" when the site's script or this file differs from the commit's, and
+ *  Git compares only these two files. */
 export async function releaseCheck({ lock: lockUrl, folder, branchOf, menu, leadHome = [], practiceGames,
                                      ownChecks }) {
   // The file in whose folder Git runs (releaseLock.ts): the lock, else the site's package.json. A commit's lock: with

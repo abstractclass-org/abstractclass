@@ -31,9 +31,8 @@ const positionAt = (n: number): WordPosition =>
 class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string> {
   kepts: (KeptPractice | null)[]; // each keep, as the site's storage would hold it
   browser: { full: boolean }; // `full`: the site's storage refuses each write, and still forgets the game
-  ended = 0; // the calls of `finished`: a game's end by the rules or by Resign
   store: () => Promise<string> = async () => "kept-id"; // the site's keep in Your games
-  records: string[] = []; // each record that it got
+  records: string[] = []; // each record that it got: one for a game's end
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
@@ -83,10 +82,6 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
     return this.store();
   }
   protected storedGame = storedGame;
-  protected finished() {
-    this.ended++;
-    return super.finished();
-  }
 }
 
 /** A bot that answers `genmove` with `words`, in order, and each other command with nothing. With `hold`, a `genmove`
@@ -131,7 +126,7 @@ test("a whole game: the bot plays its turns, the player plays theirs, and the ru
   assert.equal(game.rules, null);
   assert.equal(game.thinkingSince, null);
   assert.equal(typeof game.lastTurnMs, "number");
-  assert.equal(game.ended, 1);
+  assert.deepEqual(game.records, [": b1 r1 b2 r2 b3 r3 over"]); // one end, by the rules
   assert.equal(game.kepts.at(-1), null); // no longer the game in progress
   assert.equal(bot.terminated, true);
 });
@@ -166,7 +161,7 @@ test("Resign while the bot searches: the bot wins, its worker ends, and its sear
   assert.equal(game.status, "over");
   assert.equal(game.resigned, true);
   assert.equal(game.error, "");
-  assert.equal(game.ended, 1);
+  assert.deepEqual(game.records, [":  resigned"]); // one end, with no move
   assert.equal(game.kepts.at(-1), null);
 });
 
@@ -200,7 +195,7 @@ test("Abort ends the game at any time, and answers the site's id of the game", a
   await game.start();
   assert.equal(await game.abort(), "kept-id");
   assert.equal(bot.terminated, true);
-  assert.equal(game.ended, 0); // an aborted game has no end
+  assert.deepEqual(game.records, [": b1 *"]); // an aborted game has no result
   assert.equal(game.kepts.at(-1), null);
 });
 
@@ -375,7 +370,8 @@ test("Resign while the rules answer the move that ends the game: one end, the re
   const writes = game.kepts.length;
   release();
   await going;
-  assert.deepEqual([game.status, game.resigned, game.ended, game.kepts.length], ["over", true, 1, writes]);
+  assert.deepEqual([game.status, game.resigned, game.kepts.length], ["over", true, writes]);
+  assert.deepEqual(game.records, [": b1 r1 b2 r2 b3 resigned"]);
 });
 
 test("a move whose answer the end did not wait for counts nowhere, and the browser keeps it while the game goes on", async () => {
@@ -503,10 +499,13 @@ test("a game kept with moves, whose bot started in no form, keeps its moves from
   const game = new WordGame(k, null!, PracticeBot.failed("words", new Error("the engine worker failed: no message")));
   await game.start();
   assert.equal(game.status, "failed");
-  assert.deepEqual(game.played.map(m => m.word), ["b1", "r1"]); // each site's aborted() keeps them in Your games
+  assert.deepEqual(game.played.map(m => m.word), ["b1", "r1"]);
   assert.equal(game.positions.length, 3);
   assert.equal(game.kept.form, null); // the stored game names no form (Hedge School's design 25)
   assert.deepEqual(game.kepts, []); // the game in progress stays as the browser keeps it, for a new load of the page
+  assert.equal(await game.abort(), "kept-id"); // Abort keeps its moves in Your games
+  assert.deepEqual(game.records, [": b1 r1 *"]);
+  assert.equal(game.stored("aborted", null)?.record, ": b1 r1 *"); // and the site gets them
 });
 
 test("a start that the site's check refuses stops the game before the bot gets it, as the bot's refusal, with no report", async () => {

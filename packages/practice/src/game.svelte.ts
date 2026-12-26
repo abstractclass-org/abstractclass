@@ -4,10 +4,11 @@
 // take back their last turn, resign or abort. The flow keeps the stored game's fields too (Hedge School's design 25):
 // the game's id, where the bot runs, each move's time and each takeback. Each site gives its game's own parts: what the
 // game keeps, its start, the rules of a position, how it reads a move, its record, and how Your games and the site's
-// store take it. A game's end keeps it in Your games (save), and stored() gives what goes to the site. A game that the browser refuses to keep is in the tab's memory: it has its id, and the
-// page hears it (onKept) and says that the game lasts until the tab closes. A game that the browser does not keep
-// after a fault is in the tab's memory too: the page hears why (onNotKept), then its id (onKept), and offers its
-// review. A game that the browser cannot copy has no id, and the page offers no review.
+// store take it. A game's end keeps it in Your games (save), and stored() gives what goes to the site. A game that the
+// browser refuses to keep is in the tab's memory: it has its id, and the page hears it (onKept) and says that the game
+// lasts until the tab closes. A game that the browser does not keep after a fault is in the tab's memory too: the page
+// hears why (onNotKept), then its id (onKept), and offers its review. A game that the browser cannot copy has no id, and
+// the page offers no review.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { NotKept } from "@abstractclass/analysis/games.ts";
 import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts";
@@ -119,10 +120,10 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   }
 
   /** The game is over, by the rules or by Resign: it goes into Your games. */
-  protected async finished(): Promise<void> { await this.save(); }
+  private async finished(): Promise<void> { await this.save(); }
   /** An aborted game goes into Your games as unfinished (`*`) when it has moves, so that it can still be reviewed.
    *  Answers its id, or null. */
-  protected async aborted(): Promise<string | null> { return this.played.length ? this.save() : null; }
+  private async aborted(): Promise<string | null> { return this.played.length ? this.save() : null; }
 
   /** Keeps the game in Your games. Answers its id, also of a game that the tab's memory holds after a fault, or null when
    *  nothing holds the game: the page then offers no review. When the browser did not keep it, the page hears why

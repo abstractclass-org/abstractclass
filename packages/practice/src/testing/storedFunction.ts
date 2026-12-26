@@ -40,7 +40,7 @@ interface StoredFunctionSite<Side extends string> {
   game(over?: Partial<StoredPractice<Side>>): StoredPractice<Side>; // a game that the site keeps, with the fields of `over`
   sides: readonly [Side, Side]; // the players' words in a stored game
   count: { edges: number } | { moves: number }; // the schema's column of the moves, and that game's
-  refused?(): Record<string, StoredPractice<Side>>; // games that the site's own rules refuse, by what is wrong
+  refused?: Record<string, StoredPractice<Side>>; // games that the site's own rules refuse, by what is wrong
 }
 
 const BROWSER = "c9d8e7f6-a5b4-4c3d-8e2f-1a0b9c8d7e6f";
@@ -96,7 +96,7 @@ export function storedFunctionTests<Side extends string>(site: StoredFunctionSit
     const { kept, deleted, count } = database();
     assert.equal(await kept("{not json"), 400);
     assert.equal(await kept(game({ side: "green" as never })), 400);
-    for (const [wrong, refused] of Object.entries(site.refused?.() ?? {})) assert.equal(await kept(refused), 400, wrong);
+    for (const [wrong, refused] of Object.entries(site.refused ?? {})) assert.equal(await kept(refused), 400, wrong);
     assert.equal(await kept("x".repeat(70_000)), 413); // a body over the size limit
     assert.equal(await deleted("*"), 400);
     assert.equal(count(), 0);

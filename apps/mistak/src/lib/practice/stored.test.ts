@@ -76,12 +76,12 @@ test("a record's moves are its main line's, with the stack opening's 2 and the f
 storedFunctionTests({
   migrations: MIGRATIONS, handlers: { onRequestPost, onRequestDelete }, game: over => game({}, over),
   sides: ["white", "black"], count: { moves: MOVES.length },
-  refused: () => ({
+  refused: {
     "a move that Tak's rules refuse": game({ undone: [{ at: 2, undone: ["2@5,-2"] }] }),
     "a side that Tak has not": game({}, { side: "blue" as never }),
     "a komi outside the size's limit": game({ komi: 3.5, start: emptyBoard(5) }),
     "a komi that is not in half flats": game({ komi: 1.25 }),
-  }),
+  },
 });
 
 /** The browser's storage, in memory, for the sender's queue. */

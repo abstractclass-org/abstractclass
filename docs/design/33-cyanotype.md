@@ -1882,8 +1882,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   `engine.lock.json`, and names the engine's release or the network.
 - `apps/cyanotype/scripts/release-check.mjs`: the check of a deployed site ([hosting.md](../hosting.md), "Deploy,
   check and roll back"), with the checks that both sites share (`packages/site/src/release-check.mjs`). It gives them
-  the one page that leads home in the early access, `/lab/board` ("Decision", item 11), and adds Hedge School's check
-  of the practice games' Function: a request that is not JSON answers 400.
+  the one page that leads home in the early access, `/lab/board` ("Decision", item 11), and takes their check of the
+  practice games' Function (`practiceGames`): a request that is not JSON answers 400.
 - `apps/cyanotype/src/lib/game/`: the game's notation and records, as Hedge School's `src/lib/game/` holds
   Enclosure's records. `notation.ts`: the moves (Blueprints' part of the game interface: `moves`), their capture
   marks, and the turns. `record.ts`: the record, on the shared frame. `check.ts`: the capture marks' check against
