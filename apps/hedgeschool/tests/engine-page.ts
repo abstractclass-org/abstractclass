@@ -1,0 +1,39 @@
+// The pages that run the engine, on each site, for the specs of an engine that fails (engine-failure.spec.ts) and of a
+// page that the visitor leaves as its engine loads (engine-leave.spec.ts): the sites with their engines, the line of an
+// engine that did not start, and a visitor's page with PostHog answered.
+import type { BrowserContext, Page } from "./page-log.ts";
+import { answerPostHog, keepBeacons, type Sent } from "./posthog.ts";
+import { declineGames } from "./cyanotype-consent.ts";
+import { declineMistakGames } from "./mistak-consent.ts";
+import { keepBefore } from "./keep-before.ts";
+import { SITES } from "./three-sites.ts";
+import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
+
+/** Each site's engine, as its lines name it, and the key of its engine settings. */
+const ENGINES: Record<string, { engine: string; engineKey: string }> = {
+  "Hedge School": { engine: "The engine", engineKey: ENGINE_KEY },
+  "Cyanotype": { engine: "StampDuty", engineKey: CYANOTYPE_ENGINE_KEY },
+  "Mistak": { engine: "Takumi", engineKey: MISTAK_ENGINE_KEY },
+};
+
+/** The three sites (three-sites.ts), each with its engine. */
+export const ENGINE_SITES = SITES.map(site => ({ ...site, ...ENGINES[site.name] }));
+
+/** The line of a page whose engine did not start. */
+export const UNSTARTED = (engine: string) => `${engine} did not start. Load the page again.`;
+
+/** A new page of `context` for a site of ENGINE_SITES, and the events that the context's pages send to PostHog, the
+ *  beacons too. The visitor has answered the consent notices, and the site's engine is on, on the CPU. */
+export async function openEnginePage(context: BrowserContext, { name, engineKey }: { name: string; engineKey: string }):
+  Promise<{ page: Page; sent: Sent[] }> {
+  const sent = await answerPostHog(context);
+  await keepBeacons(context);
+  const page = await context.newPage();
+  await declineGames(context);
+  if (name === "Mistak") await declineMistakGames(context);
+  await keepBefore(page, CONSENT_KEY, { games: "denied" });
+  await keepBefore(page, engineKey, { on: true, review: "lite", gpu: "off" });
+  return { page, sent };
+}

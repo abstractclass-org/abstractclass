@@ -166,3 +166,15 @@ export async function expectOneBoardReport(page: Page, sent: Sent[],
   await expect.poll(async () => named(await withBeacons(page, sent), opened).length, { timeout: 60_000 }).toBe(1);
   expect(await loadReports(page, sent)).toEqual([expect.arrayContaining(["RuntimeError: unreachable"])]);
 }
+
+/** The reports of the engine's errors, of every kind: the event engine_error, and PostHog's exception. */
+export const engineReports = (sent: Sent[]) => sent.filter(e => e.event === "engine_error" || e.event === "$exception");
+
+/** Every event of the tab of `page`, once its page has gone for the site's Privacy page, at the address `privacy`. */
+export async function allEvents(page: Page, privacy: string, sent: Sent[]): Promise<Sent[]> {
+  const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
+  const before = await leaves();
+  await page.goto(privacy);
+  await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(before);
+  return withBeacons(page, sent);
+}
