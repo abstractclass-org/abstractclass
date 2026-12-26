@@ -11,7 +11,7 @@
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import type { Route } from "@playwright/test";
 import { lookLikeAVisitor, toPostHog, withBeacons, type Sent } from "./posthog.ts";
-import { keepEvents } from "./review-events.ts";
+import { expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -70,10 +70,6 @@ for (const { name, at, skip } of SITES) {
         [NUMBER_KEYS[name], "0123456789abcdef"] as const);
     });
 
-    /** PostHog's client has started: a report of the page would go. */
-    const measures = () =>
-      expect.poll(() => sent.filter(e => e.event === "$pageview").length, { timeout: 30_000 }).toBeGreaterThan(0);
-
     /** Opens the Privacy page and confirms the delete of the practice games. */
     async function startDelete() {
       await page.goto(at("/privacy"));
@@ -85,16 +81,13 @@ for (const { name, at, skip } of SITES) {
      *  one from the network does (engine-leave.spec.ts says why). `atStart` runs as its request starts, when the page
      *  left has had its `beforeunload` and no `pagehide`. */
     async function reportsOfLeave(context: BrowserContext, atStart = async (): Promise<unknown> => undefined) {
-      await measures();
+      await expectMeasured(sent); // PostHog's client has started: a report of the page would go
       await context.route(url => url.pathname === "/about", async route => {
         await atStart();
         await new Promise(resolve => setTimeout(resolve, 1_500));
         await route.continue();
       });
-      await page.goto(at("/about"));
-      // The page leave has come by the beacons: every event of that page has come.
-      const leaves = async () => (await withBeacons(page, sent)).filter(e => e.event === "$pageleave").length;
-      await expect.poll(leaves, { timeout: 15_000 }).toBeGreaterThan(0);
+      await leavePage(page, sent, at("/about"));
       return kinds(await withBeacons(page, sent));
     }
 
@@ -102,7 +95,7 @@ for (const { name, at, skip } of SITES) {
      *  them at the link, and Chromium goes on with them until the route fails them. Ends after the hold and the 3
      *  seconds in which PostHog's client sends its events: a report that went both at once and after the hold shows. */
     async function stayAndFail(context: BrowserContext, fail: () => Promise<unknown>) {
-      await measures();
+      await expectMeasured(sent);
       let answered!: () => void;
       const noContent = new Promise<void>(resolve => (answered = resolve));
       await context.route(url => url.pathname === "/no-content", async route => {
@@ -124,7 +117,7 @@ for (const { name, at, skip } of SITES) {
 
     test("a page left while a link's page loads: no error report", async ({ context }) => {
       await page.goto(at("/privacy"));
-      await measures();
+      await expectMeasured(sent);
       const { loading, fail } = await hold(context, isPageCode);
       await page.locator("header a[href='/analysis']").first().click();
       await loading;
@@ -162,10 +155,13 @@ for (const { name, at, skip } of SITES) {
         const { loading, fail } = await hold(context, isReplay);
         await page.goto(at("/"));
         await loading;
-        await measures();
+        await expectMeasured(sent);
         await fail();
         // Less than the hold: PostHog's client sends its events after up to 3 seconds.
         await expect.poll(() => kinds(sent), { timeout: HOLD_MS - 1_000 }).toEqual(["uncaught"]);
+        // Every event of the page comes as it goes: no second report.
+        await leavePage(page, sent, at("/about"));
+        expect(kinds(await withBeacons(page, sent))).toEqual(["uncaught"]);
       });
     }
   });

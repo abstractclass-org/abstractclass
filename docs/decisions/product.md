@@ -17061,7 +17061,8 @@ millisecond after `beforeunload`. A module that the leave stops gives the page n
 IndexedDB (a game of the Review tab's list) gave no error in either browser. An export and an image that a leave stops
 were not tried: no fetch was found in what they do.
 
-**The rule** is the same `Leaving` for all the error reports (design 17, "Error reports", item 8). No page changed.
+**The rule** is the same `Leaving` for the caught failures and the unhandled rejections (design 17, "Error reports",
+item 8). No page changed.
 
 **PostHog's own report** could not wait in `before_send`: it must answer at once, and the event does not say that the
 error was a rejection. A null there drops the event, and with it the real failure of a page that stays: in WebKit, a
@@ -17069,6 +17070,8 @@ link that opens no page stops the request too. So the site puts its own handler 
 PostHog's client sets as `window.onunhandledrejection`, and calls the client's from it, at once or after the wait. The
 report stays the client's own. A `captureException` from a listener of the site's was the other way: it marks the
 error as handled, and so changes what the report holds. The handler reads how posthog-js 1.447.4 works. An update that
-sets its handler in another way takes the rule away, and `tests/site-leave.spec.ts` then fails.
+sets its handler in another way takes the rule away, and `tests/site-leave.spec.ts` then fails. Three such changes were
+made by hand: a handler set by `addEventListener`, a start of the client's extensions that comes later, and a handler
+that the client sets again. Each fails the case of the home page left while its replay loads, in Chromium.
 
 **Uncaught errors** (`window.onerror`) go at once, as before: no case was found in which a leave causes one.

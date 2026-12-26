@@ -249,8 +249,10 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
    - A page that comes back from the back/forward cache (`pageshow`) reports again at once.
 
    PostHog's own report of an unhandled rejection waits before PostHog's client makes it, not in `before_send`.
-   `before_send` must answer at once, and its event does not say that the error was a rejection. The report that goes
-   after the wait holds what it would hold with no wait, but its time is the end of the wait.
+   `before_send` must answer at once, and its event does not say that the error was a rejection.
+
+   A report that goes after the wait holds the same error. PostHog's client adds the time and the page's address when
+   the report goes. If the visitor opens another page of the site during the wait, the report names that page.
 
    The rule has known limits, so the reports can count a few failures wrongly:
    - A real failure in the 10 seconds after a `beforeunload` that did not lead away waits. If the visitor then leaves

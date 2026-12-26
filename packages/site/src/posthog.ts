@@ -83,13 +83,14 @@ export function startPostHog(key: string, properties: Record<string, string | nu
   return posthog;
 }
 
-/** Puts the rule of a page that goes (leaving.ts) before the client's own report of an unhandled rejection: WebKit gives
- *  the page one when the leave stops a module's download that no code catches, as the home page's replay. The client
- *  sets its handler as `window.onunhandledrejection` while it starts (posthog-js 1.447.4, exception-autocapture.js), and
- *  a report that waits goes to that handler later, so it holds what the client's reports hold. `before_send` does not
- *  fit: it must answer at once, and its event does not say whether the error was a rejection. The client sets its
- *  handler once here: only the project's remote settings (advanced_disable_flags turns them off) or a later set_config
- *  would set it again, without this rule. The page's uncaught errors go at once. */
+/** Puts the rule of a page that goes (leaving.ts) before the client's own report of an unhandled rejection: WebKit
+ *  gives the page one when the leave stops a module's download that no code catches, as the home page's replay. The
+ *  client sets its handler as `window.onunhandledrejection` while it starts (posthog-js 1.447.4,
+ *  exception-autocapture.js). A report that waits goes to that handler later: the same error, with the time and the
+ *  page's address of then. The client sets its handler once here: only the project's remote settings
+ *  (advanced_disable_flags turns them off) or a later set_config would set it again, without this rule
+ *  (tests/site-leave.spec.ts then fails). Design 17, "Error reports", says why `before_send` does not fit. The page's
+ *  uncaught errors go at once. */
 function holdRejections(leaving: Leaving) {
   const capture = window.onunhandledrejection;
   if (!capture) return;
