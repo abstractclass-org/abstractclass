@@ -101,7 +101,8 @@ function watchNames([auto, font]: readonly [boolean, string]) {
   const seen = new MutationObserver(take);
   seen.observe(document, { childList: true, subtree: true });
   // A font of `family` loads, by default one of the table's own. The face is made from the file's bytes, so it is loaded
-  // at once, and it draws nothing: no text has its weight, or its one character.
+  // at once, and it draws nothing: no text has its weight, or its one character. It hides an installed font of its name
+  // (Segoe UI): no width changes, because system-ui comes before that name in the table's font.
   w.loadFont = family => {
     family ??= getComputedStyle(box!.querySelector("table")!).fontFamily.match(/"([^"]+)"/)![1];
     const bytes = Uint8Array.from(atob(font), c => c.charCodeAt(0));

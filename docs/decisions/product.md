@@ -16387,12 +16387,12 @@ follows pushes the room down.
   compute the styles of its probe twice, once for each weight. The two later runs held no new name.
 - **The cause:** each load of a font cleared the set of the measured names. The font that loads with the page is Fira
   Code. The names are measured in the table's font, which is the system's on the three sites.
-- **The decision:** the key of the set also counts the loaded web fonts that the table's font names. Only a change of
-  the key clears the set. A late font of the table's own still has every name measured again.
+- **The decision:** the key of the set also counts the loaded web fonts that the table's font names. The load of a font
+  clears the set only when it changes the key. A late font of the table's own still has every name measured again.
 - **Both events stay.** Chromium 153 gives `loadingdone`, then `ready`. Playwright's WebKit 26.6 gives only `ready`.
-- **The result,** in Chrome's trace of a stored review's reload, in Playwright's Chromium 153, headless, at 1,366 × 657
-  pixels, in Segoe UI and in DejaVu Sans: 2 style passes in place of 6. Each pass computes 717 elements on Hedge
-  School, 283 on Cyanotype with its moves as text, and 122 on Mistak, as before. In glyphs there was no pass, and there
-  is none.
+- **How it was measured:** Chrome's trace of a stored review's reload, in Playwright's Chromium 153, headless, at
+  1,366 × 657 pixels, in Segoe UI and in DejaVu Sans.
+- **The result:** 2 style passes in place of 6. Each pass computes 717 elements on Hedge School, 283 on Cyanotype with
+  its moves as text, and 122 on Mistak, as before. In glyphs there was no pass, and there is none.
 - **Not taken:** both weights in one probe with two columns. It makes one pass of two, over the same number of elements
   in all. A probe outside the table's box gains nothing: the elements of a pass are the probe's own.
