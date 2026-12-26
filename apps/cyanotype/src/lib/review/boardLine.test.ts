@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LineMove } from "@abstractclass/review/game.ts";
-import { hexKey, parseHex, TOUCHING, type Hex } from "../board/hex.ts";
+import { hexKey, parseHex, sameHex, TOUCHING, type Hex } from "../board/hex.ts";
 import { cellKey } from "../board/input.ts";
 import type { Blueprint, BlueprintNumber, Hand, HandHex, Kind, Player } from "../board/position.ts";
 import { parseMove } from "../game/notation.ts";
@@ -29,7 +29,7 @@ class TrackedHand {
       this.cells.push({ kind, blueprint, hex: parseHex(key) })));
   }
   of(blueprint: number) { return this.cells.filter(c => c.blueprint === blueprint); }
-  at(blueprint: number, hex: Hex) { return this.of(blueprint).find(c => hexKey(c.hex) === hexKey(hex)); }
+  at(blueprint: number, hex: Hex) { return this.of(blueprint).find(c => sameHex(c.hex, hex)); }
   shown(blueprint: number, hex: Hex): HandHex {
     return { blueprint: (blueprint + 1) as BlueprintNumber, hex: minus(hex, this.origins[blueprint]) };
   }

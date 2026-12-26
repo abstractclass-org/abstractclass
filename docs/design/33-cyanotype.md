@@ -1021,14 +1021,15 @@ note where the browser refuses the copy, the saved file, and the rule of the cap
 gives its own parts:
 
 1. **The board** (`src/lib/board/image.ts`): Cyanotype's board with the position where the line starts, the line's
-   moves numbered as the board draws a line (`boardLine` gives them for both), the captures, the hands after the
-   line's last move drawn, and the player's notes. No candidates and no labels. While no move of the line is drawn (an
-   image with no line, and the start's frame of the animated image), the board marks the move that led to the position
-   and the earlier move of its turn, as the board on the page marks the turn's moves ("Turn's marks" in Blueprints'
-   glossary). `turnInHands` gives an earlier edit in the frames of the image's hands too. The shared board of an image
-   (`ImageBoard` in `packages/review/src/game.ts`) gives the earlier move in its field `earlier`. Hedge School's image
-   does not read it: its board marks the last edge alone. The board is square, as Hedge School's is: 600 pixels on a
-   side as it is drawn, with one hand in a row above the field and one below it, as on a phone.
+   moves numbered as the board draws a line (`boardLine` gives them for the page and for the image), the captures, the
+   hands after the line's last move drawn, and the player's notes. No candidates and no labels. While no move of the
+   line is drawn (an image with no line, and the start's frame of the animated image), the board marks the move that
+   led to the position and the earlier move of its turn, as the board on the page marks the turn's moves ("Turn's
+   marks" in Blueprints' glossary). `turnInHands` gives an earlier edit in the frames of the image's hands too. The
+   shared board of an image (`ImageBoard` in `packages/review/src/game.ts`) gives the earlier move in its field
+   `earlier`. Hedge School's image does not read it: its board marks the last edge alone. The board is square, as
+   Hedge School's is: 600 pixels on a side as it is drawn, with one hand in a row above the field and one below it, as
+   on a phone.
 2. **The fit holds the line.** The board's fit holds the position's cells and also each placement of the line, so the
    image shows each move that it numbers. Each frame of the animated image has the same view: its fit holds the whole
    line's placements, and the captures of the move before the line, as the board on screen keeps its view while a line

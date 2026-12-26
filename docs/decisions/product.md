@@ -16583,11 +16583,11 @@ old place at a wrong hex, on the page and in the saved image.
 
 - **The change:** `movesInHands` (`apps/cyanotype/src/lib/board/position.ts`) gives the moves of both players in the
   frames of the hands shown. `boardLine` uses it for the page and for the image, and `turnInHands` uses it for a turn.
-- **How often:** the stored results of the review's tests hold 1,505 lines as the page draws them (each position's
-  deepest search, its candidates with enough visits, and the part of each line that the search trusts). In 66 of them
-  a player edits twice, and 21 of those had a wrong mark: 17 a wrong number and 4 a wrong old place only. In 17 lines
-  a later edit put a cell before a blueprint's anchor cell, and in 4 it took the anchor cell. After the change none is
-  wrong, at any length. The lines are the engine's, from games of StampDuty against itself.
+- **How often:** the stored results of the review's tests hold 1,505 lines as the page draws them. These are the lines
+  of each position's deepest search, for the candidates with enough visits, as far as the search trusts each line. In
+  66 of them a player edits twice, and 21 of those had a wrong mark: 17 a wrong number and 4 a wrong old place only. In
+  17 lines a later edit put a cell before a blueprint's anchor cell, and in 4 it took the anchor cell. After the change
+  none is wrong, at any length. The lines are the engine's, from games of StampDuty against itself.
 - **Two numbers on one cell:** no stored line moves one cell twice. The two discs would cover each other, so they stand
   as a turn's two labels do, the earlier one above.
 - **Two small faults of a turn's marks:** a blueprint that the turn's first edit emptied had two dashed outlines on its
