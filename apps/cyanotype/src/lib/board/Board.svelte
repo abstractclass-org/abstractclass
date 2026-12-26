@@ -49,6 +49,7 @@
   import { brushFor, drawnNote, ringed, ringPoints, sameEndpoints, toggleNote, type BoardNote, type NoteBrush }
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
+  import { DISC, discAt } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -167,6 +168,8 @@
   // The hands shown: the position's, or a line's after its last move drawn. A line's edits are in those hands' frames.
   const drawn = $derived(line ?? []);
   const hands = $derived(drawn.findLast(l => l.hands)?.hands ?? position.blueprints);
+  // Each move's anchor hex, where its number stands: none for an edit.
+  const drawnAnchors = $derived(drawn.map(l => (l.move.type === "place" ? l.move.at : null)));
   // The candidates show while no line does, so that the board's only numbers are the line's. Their edits are in the
   // position's frames too, and a line shows its own hands.
   const showCandidates = $derived(layers.candidates && !drawn.length);
@@ -786,11 +789,12 @@
               {/if}
             {/each}
             {#each drawn as l, i (i)}
-              {#if l.move.type === "place"}
-                {@const [x, y] = center(l.move.at)}
-                <!-- The number, in a small disc at the anchor cell's corner: the cell stays in view. -->
-                {@const r = 0.38}
-                {@const [cx, cy] = [x + 0.6, y - 0.52]}
+              {@const disc = discAt(drawnAnchors, i)}
+              {#if disc}
+                <!-- The number, in a small disc at the anchor cell's corner: the cell stays in view. Where the line places
+                     twice on one anchor cell, both numbers are the cell's, the earlier one above. -->
+                {@const [cx, cy] = disc}
+                {@const r = DISC.r}
                 <circle {cx} {cy} {r} class="line-badge p{l.move.player}" />
                 <text x={cx} y={cy + 0.42 * r} style:font-size="{1.2 * r}px" class="badge-number">{i + 1}</text>
               {/if}
@@ -973,7 +977,7 @@
   .active .rank { stroke: var(--text); stroke-width: 0.1; }
   .badge-number { font-size: 0.8px; fill: var(--on-badge); text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; }
   .line { pointer-events: none; }
-  .line-badge { stroke: var(--board-bg); stroke-width: 0.08; }
+  .line-badge { stroke: var(--board-bg); stroke-width: 0.08; } /* stack.ts's DISC.outline */
   .line-badge.p0 { fill: var(--blue); }
   .line-badge.p1 { fill: var(--red); }
   /* The player's own move, in the mover's colour. */

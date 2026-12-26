@@ -6,11 +6,13 @@
 // The board's colour shows in the field, under the hand above it. An image of the position after a turn's second move
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
-// old place on its own cell's hexes, at each length, on the page and in its image. The engine is off. Without the
-// engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
+// old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
+// anchor cell, both numbers stand on that cell and neither covers the other. The engine is off. Without the engine's
+// files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
+import { hexAt, hexKey } from "../../cyanotype/src/lib/board/hex.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
@@ -216,6 +218,47 @@ for (const { name, after, open, at } of LINES) test(`the engine's line marks its
     await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
     const [board] = await imageBoards(page);
     expect(await numbersIn(page, board), `the image, up to move ${k + 1} of the line`).toEqual(marks);
+  }
+});
+
+/** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), from the top down: each
+ *  number with the hex where its disc's middle is, and the numbers whose discs touch or cover it. The field's SVG has
+ *  the plane's units, so a disc's place is in its attributes. */
+async function fieldNumbers(page: Page, drawing?: string): Promise<string[]> {
+  const discs = await page.evaluate(drawing => {
+    const root = drawing ? new DOMParser().parseFromString(drawing, "image/svg+xml") : document.querySelector(".board-wrap")!;
+    return [...root.querySelectorAll("g > circle + text")].map(text => {
+      const n = (name: string) => Number(text.previousElementSibling!.getAttribute(name));
+      return { number: text.textContent, x: n("cx"), y: n("cy"), r: n("r") };
+    });
+  }, drawing);
+  return discs.toSorted((a, b) => a.y - b.y || a.x - b.x).map(a => {
+    const covers = discs.filter(b => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r).map(b => b.number);
+    return `${a.number} on ${hexKey(hexAt(a.x, a.y))}${covers.length ? `, with ${covers}` : ""}`;
+  });
+}
+
+test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
+  test.setTimeout(180_000);
+  await storeReview(page, {}, { results: readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses });
+  await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
+  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
+  // The first choice after move 86: 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5. Its moves 1 and 5 have one anchor cell.
+  const four = ["4 on -6,4", "1 on -6,5", "3 on -4,5", "2 on -8,7"];
+  const five = ["4 on -6,4", "1 on -6,5", "3 on -4,5", "5 on -6,5", "2 on -8,7"];
+  await toMove(page, 86);
+  await keepImageBoards(page);
+  const moves = page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
+  await expect(moves, "the moves of the line").toHaveCount(5);
+  for (const [k, numbers] of [[3, four], [4, five]] as const) {
+    await moves.nth(k).hover();
+    await expect.poll(() => fieldNumbers(page), `the field on the page, up to move ${k + 1} of the line`).toEqual(numbers);
+  }
+  for (const [k, numbers] of [[3, four], [4, five]] as const) {
+    await moves.nth(k).click({ button: "right" });
+    await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save static" }).click()]);
+    const [board] = await imageBoards(page);
+    expect(await fieldNumbers(page, board), `the field in the image, up to move ${k + 1} of the line`).toEqual(numbers);
   }
 });
 

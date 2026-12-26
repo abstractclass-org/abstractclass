@@ -2,6 +2,7 @@
   import { boxOf, center, GRID_TILE, GRID_TILE_PATH, hexAt, hexKey, hexPath, shift, TOUCHING, type Box, type Hex } from "./hex.ts";
   import { cellKey } from "./input.ts";
   import { blueprintCells, PLAYER_NAMES, sameHandHex, type BlueprintNumber, type Hand, type HandHex, type Player } from "./position.ts";
+  import { stackY } from "./stack.ts";
   import type { Size } from "./view.ts";
   import Cell from "./Cell.svelte";
   import { CELL_SIZE } from "./cellMarks.ts";
@@ -108,11 +109,10 @@
   };
   const chipsOf = (n: BlueprintNumber) => marks.placed.filter(c => c.blueprint === n).sort((a, b) => a.rank - b.rank);
   /** The height in the hand of the round badge, of radius `r`, of `ats[i]`, whose place on its cell is at `y`. The badges
-   *  of one cell stand one above the other, the first of them highest, and all inside the hand's top edge. */
-  function badgeY(ats: readonly HandHex[], i: number, y: number, r: number): number {
-    const room = (part: readonly HandHex[]) => part.filter(o => sameHandHex(o, ats[i])).length * (2 * r + 1);
-    return Math.max(r + 1 + room(ats.slice(0, i)), y - room(ats.slice(i + 1)));
-  }
+   *  of one cell stand one above the other, the first of them highest (stack.ts): up from that place, but all inside
+   *  the hand's top edge, so down from there where the room ends. */
+  const badgeY = (ats: readonly HandHex[], i: number, y: number, r: number): number =>
+    Math.max(stackY(ats, i, sameHandHex, r + 1, 2 * r + 1, "down"), stackY(ats, i, sameHandHex, y, 2 * r + 1, "up"));
   /** A panel's chips that fit in one row beside its number (chips.ts): the best, then "+N". */
   const chipsIn = (n: BlueprintNumber, width: number) => chipRow(chipsOf(n), width - 2 * INSET - LABEL - 2, LABEL, 2, moreWidth);
   /** The "+N" chip's width: its text's, in the label's bold 9-pixel font, and the label's width at least. */

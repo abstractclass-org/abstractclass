@@ -16712,3 +16712,16 @@ were not there within Playwright's 5 seconds. The events came late. None was los
 - **The colour check** (`scripts/error-lines.test.mjs`) passes over an alert that is hidden from sight (`sr-only`), so
   it needs no exception by name (`HEADING_ALERT`) any more.
 - **The tests:** `tests/error-page.spec.ts` and `tests/load-notice.spec.ts`, on the three sites.
+
+### Cyanotype: two numbers of a line on one anchor cell (2026-12-26)
+
+abscls-ke987. The engine's line can place twice with the anchor cell on one hex of the field. Both numbers were drawn at
+one point, so the later one covered the earlier one, on the page and in the saved image.
+
+- **The change:** the later number stands right below the earlier one, and both are on their own cell. `stackY`
+  (`apps/cyanotype/src/lib/board/stack.ts`) is the one rule for the field and for the hands.
+- **How often:** 3 of the 1,505 stored lines that the page draws, and 41 of the 10,368 whole lines of two moves or more.
+  No line has more than two numbers on one hex. The discs of two different anchor hexes never touch, so no other line
+  changes. The lines are the engine's, from games of StampDuty against itself.
+- **Why down on the field:** in a hand the earlier number goes up from the usual place. On the field that puts it in the
+  middle of the upper right cell, where it reads as that cell's number.
