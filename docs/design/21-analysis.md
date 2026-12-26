@@ -225,6 +225,8 @@ engine does by itself.
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.
       The position leaves the address at once, and the browser keeps the one being made, so that a reload keeps it.
+      A link that the player opens over the editor, such as one pasted in its tab, loads the page again (`openLinked`,
+      design 29, item 11). The link's position then takes the place of the one being made, as in a new tab.
     - **Three tools:** Blue's edges, Red's edges, and the marks. An edge is two clicks: its two points, at most 3 apart
       in each direction (the engine's 48 directions), or a drag from one to the other. The same edge again removes it,
       and the other player's tool gives it to that player. A mark is an edge of the turn: the waiting player's edges of

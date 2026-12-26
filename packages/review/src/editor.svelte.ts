@@ -1,14 +1,14 @@
 // The board editor's page (Hedge School's design 21, item 10), what every site's /editor shares: the opening (the
-// position from the address, the browser or the player's early typing), the engine's start and its end, the engine's
-// latest answer on the position or its failure, the position's field, Copy, Analyze and the events (design 17). Each
-// site gives its notation, its reader and its question to the engine (EditorSite), and the page's text, board, tools
-// and numbers. EditorPosition.svelte shows the field, the engine's answer and Analyze, and EditorKeys.svelte the keys
-// and clicks.
+// position from the address, the browser or the player's early typing), a link that the player opens over the page, the
+// engine's start and its end, the engine's latest answer on the position or its failure, the position's field, Copy,
+// Analyze and the events (design 17). Each site gives its notation, its reader and its question to the engine
+// (EditorSite), and the page's text, board, tools and numbers. EditorPosition.svelte shows the field, the engine's
+// answer and Analyze, and EditorKeys.svelte the keys and clicks.
 // Make it as the page's component starts: it starts effects.
 import { onDestroy, onMount, tick } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
 import type { Analytics } from "@abstractclass/site/analytics.svelte.ts";
-import { assignPage } from "@abstractclass/site/tabPage.svelte.ts";
+import { assignPage, openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { takeHash } from "@abstractclass/site/takeHash.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 
@@ -46,6 +46,13 @@ export class BoardEditor<A> {
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
     onDestroy(() => { this.left = true; this.worker?.terminate(); });
+    // A link with a position that the player opens in this tab, such as one pasted over the page, changes the `#`
+    // alone: the page loads again for it. The shell listens, not EditorPosition: no site shows that when the engine did
+    // not start, and Hedge School shows it only after the engine's first answer.
+    onMount(() => {
+      addEventListener("hashchange", openLinked);
+      return () => removeEventListener("hashchange", openLinked);
+    });
     // At each change, the field shows the position and the browser keeps it. An effect of its own: when the engine
     // arrives, a text in the field that did not read keeps its reason.
     $effect(() => this.showPosition());

@@ -1,10 +1,10 @@
 // Checks the board editor's shell (editor.svelte.ts, BoardEditor), which the three sites' editors share: which position
-// it opens with, that the position leaves the address before the analytics start, that only the engine's latest answer
-// counts, that the engine's arrival leaves a refused text's reason in the field, that a button's position takes both
-// away, that an engine that does not start, or that fails after its start, makes one report, and that a page left ends
-// its worker and reports nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts,
-// engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts,
-// cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
+// it opens with, that the position leaves the address before the analytics start, that a link opened over the page
+// loads it again, that only the engine's latest answer counts, that the engine's arrival leaves a refused text's reason
+// in the field, that a button's position takes both away, that an engine that does not start, or that fails after its
+// start, makes one report, and that a page left ends its worker and reports nothing. The pages in the browser: Hedge
+// School's tests/editor-refused.spec.ts, engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts,
+// editor-typed-early.spec.ts, cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
@@ -39,6 +39,23 @@ test("a text typed before the page's code ran counts last, and shows why it does
   const wrong = open(t, { hash: "#position=brought", typed: "no word" });
   await settle();
   assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError], ["brought", "no word", "not a word: no word"]);
+});
+
+test("a link with a position opened over the page loads it again, also when the engine did not start", async t => {
+  const page = open(t);
+  page.log.length = 0;
+  page.link("#position=other");
+  page.link(""); // Back to the page's own address brings no position
+  assert.deepEqual(page.log, ["load #position=other"]);
+  const none = open(t, { manifest: Promise.resolve(false) });
+  await settle();
+  assert.equal(none.editor.failed, true);
+  none.log.length = 0;
+  none.link("#position=other");
+  assert.deepEqual(none.log, ["load #position=other"]);
+  none.leave();
+  none.link("#position=third");
+  assert.deepEqual(none.log, ["load #position=other"], "a page left hears nothing");
 });
 
 test("only the engine's latest answer counts, and the last one stays while the engine reads", async t => {

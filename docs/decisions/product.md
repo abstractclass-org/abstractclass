@@ -16782,3 +16782,19 @@ changed.
   `packages/review/src/editor.svelte.ts`). It then shows the position in the field and clears the reason. The engine's
   arrival still leaves such a text with its reason.
 - **The test:** `packages/review/src/editor.test.ts`. **No test covers** the click in a browser.
+
+### A link pasted over an open board editor opens its position (2026-12-26)
+
+abscls-onxqe. With `/editor` open, a second link with a position, pasted in the same tab, did nothing on the three
+sites. The board kept its position, and the link's stayed in the address. After About and Back, About stayed on the
+screen. A change of the `#` part alone loads no page.
+
+- **The cure:** `openLinked` on the window's `hashchange`, in the editors' shell
+  (`packages/review/src/editor.svelte.ts`). The page loads again, takes the position out of the address, and then
+  starts the analytics.
+- **In the shell, not in a component:** no page shows `EditorPosition.svelte` when the engine did not start, and Hedge
+  School's page does not show it before the engine's first drawing. A link must open then too.
+- **The position that the player was making goes,** as with a link in a new tab: the browser keeps one position, and the
+  link's takes its place.
+- **The tests:** a case for each site in `tests/back-address.spec.ts`, and `packages/review/src/editor.test.ts` for an
+  engine that did not start.

@@ -39,6 +39,8 @@ export class EditorTestPage {
   failures: ((e: Error) => void)[] = [];
   readonly editor: BoardEditor<string>;
   readonly leave: () => void;
+  /** Opens a link to the page in its tab: the address's `#` part changes, and the page hears it. */
+  readonly link: (hash: string) => void;
 
   /** `typed`: a text in the field from before the page's code ran. `manifest`: the site's engine files, or none. */
   constructor({ hash = "", kept, typed = "", manifest = Promise.resolve(true) }:
@@ -46,7 +48,10 @@ export class EditorTestPage {
     worker = null;
     this.stored = kept === undefined ? {} : { "test:editor": kept };
     const location = { hash, pathname: "/editor", href: "https://site.test/editor", origin: "https://site.test",
-                       assign: (url: string) => { this.log.push(`open ${url}`); } };
+                       assign: (url: string) => { this.log.push(`open ${url}`); },
+                       reload: () => { this.log.push(`load ${location.hash}`); } };
+    const hears = new Set<() => void>();
+    this.link = hash => { location.hash = hash; for (const hear of hears) hear(); };
     const globals = {
       location,
       history: { state: null, replaceState: (_: unknown, __: string, url: string) => {
@@ -55,6 +60,8 @@ export class EditorTestPage {
       } },
       localStorage: { getItem: (k: string) => this.stored[k] ?? null, setItem: (k: string, v: string) => { this.stored[k] = v; } },
       navigator: { clipboard: { writeText: async (text: string) => { this.log.push(`copy ${text}`); } } },
+      addEventListener: (type: string, hear: () => void) => { if (type === "hashchange") hears.add(hear); },
+      removeEventListener: (_: string, hear: () => void) => { hears.delete(hear); },
       Worker: FakeWorker,
       fetch: async (url: string) => (url === "/engine/manifest.json" ? new Response(await manifest ? MANIFEST : null, { status: await manifest ? 200 : 404 }) : new Response("")),
     };

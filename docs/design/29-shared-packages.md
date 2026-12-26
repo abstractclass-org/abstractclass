@@ -412,7 +412,8 @@ edit in the same commit), so their changes still apply.
     `inLinkWords` gives the line that says to open the link again, and `openLinked` loads the page again when the
     player opens the link in the same tab (`holdsGame`). A shared review's or a partner's arrival shows no game yet, so
     its `openArrived` does so for a kept game's address too (`opensGame`), which the review page opens. The Analysis
-    board, Practice and Hedge School's Openings have `openLinked`. The board's `boardAgain` tells from the way in that
+    board, the board editors, Practice and Hedge School's Openings have `openLinked`. The editors have it at all times,
+    as a link can come over an open editor. The board's `boardAgain` tells from the way in that
     the address names (`via`, design 22) whether a link brought the board: another site's, a tool's, or the site's own
     ("Open in Analysis" on Openings, a game in Your games). Once the link has left the address, the board's line says to
     open the link again until the browser keeps the link's board, the rules refuse it, or the player keeps their own.

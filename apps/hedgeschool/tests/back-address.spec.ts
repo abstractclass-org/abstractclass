@@ -1,7 +1,8 @@
 // Back and Forward over a page that took a link's start or game out of its address (takeHash in
 // packages/site/src/takeHash.ts), on the three sites (abscls-xkmk3, abscls-czrte): Practice from the Analysis board,
 // Practice from a link that brings no start, a tool's game on the import page, the board editor from a link with a
-// position, and Hedge School's arrival step on the review (Arrival.svelte). Once the part after the `#` has left the
+// position and from a second link pasted over it (abscls-onxqe), and Hedge School's arrival step on the review
+// (Arrival.svelte). Once the part after the `#` has left the
 // address, a link of the header opens another page. Back then shows the page that its address names, and Forward the
 // other page again. The import page has lost its game by then, so Back to it goes on to the tools page, as `/import`
 // alone does. The entry of the history that lost the router's state kept the other page on the screen at Back, under
@@ -27,20 +28,25 @@ import { SITES } from "./three-sites.ts";
 
 lookLikeAVisitor();
 
-/** A made-up game of each site, the tool that sends it, and a position for the board editor. */
-const GAMES: Record<string, { record: string; tool: string; site: string; position: string }> = {
-  "Hedge School": { record: "1. A10-D9 *", tool: "bookmarklet", site: "meaf.us", position: STANDARD_START },
-  Cyanotype: { record: testRecord(2), tool: "bookmarklet", site: "strategyjam.org", position: CYANOTYPE_START },
-  Mistak: { record: '[Size "5"]\n\n1. a1 e5 *\n', tool: "userscript", site: "playtak.com", position: "x5/x5/x5/x5/2,x4 2 1" },
+/** A made-up game of each site, the tool that sends it, and two positions for the board editor. */
+const GAMES: Record<string, { record: string; tool: string; site: string; position: string; second: string }> = {
+  "Hedge School": { record: "1. A10-D9 *", tool: "bookmarklet", site: "meaf.us", position: STANDARD_START, second: "- - b1 0/0 0" },
+  Cyanotype: { record: testRecord(2), tool: "bookmarklet", site: "strategyjam.org", position: CYANOTYPE_START,
+               second: CYANOTYPE_START.replace(/^\S+ \S+/, "- -") }, // no cell on the board
+  Mistak: { record: '[Size "5"]\n\n1. a1 e5 *\n', tool: "userscript", site: "playtak.com",
+            position: "x5/x5/x5/x5/2,x4 2 1", second: "x5/x5/x5/x5/x4,2 2 1" },
 };
 type Game = (typeof GAMES)[string];
 const hash = (parts: Record<string, string>) => `#${new URLSearchParams(parts)}`;
 
-/** A page that takes the part after the `#` out of its address: its path, what it shows, and where Back to it leads. */
+/** A page that takes the part after the `#` out of its address: its path, what it shows, and where Back to it leads.
+ *  `holds`: the position in the board editor's field, at the opening and after Back. */
 interface Place {
   place: string; path: string; shows: RegExp; back: { path: string; shows: RegExp }; only?: string;
+  holds?: (game: Game) => string;
   open(page: Page, at: (path: string) => string, game: Game): Promise<unknown>;
 }
+const editorField = (page: Page) => page.locator("#position-text");
 const PRACTICE = { path: "/practice", shows: /^Practice against bot$/ };
 const EDITOR = { path: "/editor", shows: /^Board editor$/ };
 const PLACES: Place[] = [
@@ -54,8 +60,14 @@ const PLACES: Place[] = [
   { place: "a tool's game on the import page", path: "/import", shows: /^A game from /,
     back: { path: "/tools", shows: /^Bring your games from / },
     open: (page, at, { record, tool, site }) => page.goto(at(`/import${hash({ tool, v: "1", site, at: "1", record })}`)) },
-  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR,
+  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR, holds: game => game.position,
     open: (page, at, { position }) => page.goto(at(`/editor${hash({ position })}`)) },
+  { place: "the board editor from a second link pasted over it", ...EDITOR, back: EDITOR, holds: game => game.second,
+    open: async (page, at, { position, second }) => {
+      await page.goto(at(`/editor${hash({ position })}`));
+      await expect(editorField(page)).toHaveValue(position, { timeout: 60_000 }); // the page's code runs
+      await page.goto(at(`/editor${hash({ position: second })}`)); // it changes the `#` alone, as a paste over the page
+    } },
   { place: "a shared review that cannot be read", only: "Hedge School", path: "/review", shows: /could not/,
     back: { path: "/review", shows: /^Review your / },
     open: (page, at) => page.goto(at(`/review${hash({ packed: "none" })}`)) },
@@ -87,7 +99,7 @@ const heading = (page: Page, text: RegExp) =>
   page.locator("main").locator("h1, [role=alert]").filter({ hasText: text }).first();
 
 for (const { name, at, skip } of SITES) {
-  for (const { place, path, shows, back, only, open } of PLACES) {
+  for (const { place, path, shows, back, only, holds, open } of PLACES) {
     if (only && only !== name) continue;
     test(`${name}: Back and Forward over ${place}`, async ({ page, context }) => {
       test.setTimeout(180_000);
@@ -99,6 +111,8 @@ for (const { name, at, skip } of SITES) {
       await open(page, at, GAMES[name]);
       await expect(page).toHaveURL(url => url.pathname === path && !url.hash, { timeout: 60_000 });
       await expect(heading(page, shows)).toBeVisible({ timeout: 60_000 });
+      const held = holds?.(GAMES[name]);
+      if (held) await expect(editorField(page), "the link's position").toHaveValue(held, { timeout: 60_000 });
 
       // The link brought a `#` part. The analytics started once, and the address had none by then, nor at the requests
       const noted = () => page.evaluate(() => (window as unknown as { noted: Noted }).noted);
@@ -118,6 +132,7 @@ for (const { name, at, skip } of SITES) {
       await page.goBack();
       await expect(heading(page, back.shows)).toBeVisible({ timeout: 20_000 });
       await expect(page).toHaveURL(url => url.pathname === back.path && !url.hash);
+      if (held) await expect(editorField(page), "the position after Back").toHaveValue(held);
       await page.goForward();
       await about();
 
