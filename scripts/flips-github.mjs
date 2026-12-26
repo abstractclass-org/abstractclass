@@ -85,7 +85,7 @@ async function readCall(args, { git, gh, check }) {
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
   }
-  const notes = await lookAhead(runs, commit, git);
+  const notes = lookAhead(runs, commit, git);
   const found = check(textsOf(runs).join("\n"));
   if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
   const there = gh(["api", `${API}/commits/${commit}`, "--jq", ".sha"]);

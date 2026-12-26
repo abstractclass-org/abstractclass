@@ -1206,15 +1206,18 @@ whose `case` was in two titles, took minutes on GitHub and then failed, with the
 now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 
 - **A right table is never refused.** A run is refused only when no case that could have its title holds `must` in one
-  line, or when two titles that always run together hold the `case` text. A title with an unknown part could be any
-  title. What stays open is a line of the output, and the run goes on.
-- **TypeScript's parser reads the titles,** as the sites install it already. A search by pattern does not see which
-  describe, loop or branch holds a case. GitHub's runner starts `flips.mjs` with no packages: there it checks the edits
-  and the `"FILE:LINE:"` form alone, as `flips-github.mjs` has checked the rest before the start.
+  line, or when two plain titles that hold the `case` text both run. What stays open is a line of the output, and the
+  run goes on.
+- **The look reads the spec by its lines and needs no package.** The Documents workflow runs the scripts' tests with no
+  `npm ci`, and GitHub's runner starts `flips.mjs` before its own. A title is known when it is one plain string. Its
+  case is sure to run when, by the indents, it stands in nothing but describes with such titles.
+- **TypeScript's parser was built first and left out.** It also read the known parts of a title that is built when the
+  spec runs, and which branch or loop holds a case. It settled about twice as many runs (below), and its tests failed
+  where no package is installed.
 - **`flips.mjs` now also refuses an edit whose text is not there once.** Before, that run failed and the others went on.
   So one refusal names every fault of the table.
 - **Measured** on the browser specs at `31a58d9d`, whose 796 cases in the source are 1,471 when they run (Playwright's
-  `--list`). 12,541 runs that name one case and a line that it holds once, or "passes": none was refused, 12,013 were
-  settled and 528 went on with a line. By its full title, with its describes, a case was settled for 787 of the 792 that
-  were tried. Of 1,262 runs whose text finds several cases, 121 were refused, 1,112 got a line and 29 got none: their
-  text ends just where an unknown part of the title begins.
+  `--list`). 12,541 runs that name one case and a line that it holds once, or "passes": none was refused, 5,876 were
+  settled and 6,665 went on with a line. The parser settled 12,013. The rest are in a loop over the sites, for the most
+  part. Of 1,262 runs whose text finds several cases, 54 were refused, 1,201 got a line and 7 got none. The parser
+  refused 121.

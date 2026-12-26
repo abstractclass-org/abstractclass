@@ -148,7 +148,7 @@ test(TITLE, () => {
 `;
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 /** Looks at runs of a.spec.ts, each a change of a control, and gives the notes. */
-function ahead(changes, files = {}) {
+async function ahead(changes, files = {}) {
   const all = { "apps/hedgeschool/tests/a.spec.ts": AHEAD, "apps/mistak/b.ts": "one\ntwo\n", ...files };
   const git = (command, ...args) => {
     if (command === "ls-tree") return { status: 0, stdout: Object.keys(all).join("\n") };
@@ -205,36 +205,40 @@ test("a run's own edits of the spec count", async () => {
   await assert.rejects(ahead([{ must: "toBe(8)", edits: [put] }, { must: "toBe(8)" }]), /^Error: r2 cannot[^;]*$/);
 });
 
-test("a title that is built when the spec runs is never refused for what its text does not settle", async () => {
-  // The literal part of the title names the case, though the rest is not known
-  const back = { case: "Mistak: Back over a link" };
-  assert.deepEqual(await ahead([{ ...back, must: "toBe(4)" }, back]), []);
-  // Another title may be the case: it goes on
-  for (const [change, why] of [
-    [{ ...back, must: "toBe(7)" }, /a\.spec\.ts:16/], // it fits best, and TITLE's case holds the line
-    [{ case: "Mistak: Back over" }, /a\.spec\.ts:16 has a part/], // as often as there are places
-    [{ case: "zzz", must: "toBe(7)" }, /no title/],
-    [{ case: "a title of its own", must: "toBe(7)" }, /no title/],
-    [{ case: "a board" }, /a\.spec\.ts:23, a\.spec\.ts:25/], // one of two branches
-    [{ case: ": the list" }, /a\.spec\.ts:19 .*loop/], // as often as the loop runs
-  ]) {
-    const notes = await ahead([change]);
+test("what the text of the spec does not settle is not refused, and a line says so", async () => {
+  const file = "apps/hedgeschool/tests/a.spec.ts";
+  const open = async (change, files) => {
+    const notes = await ahead([change], files);
     assert.equal(notes.length, 1, change.case);
-    assert.match(notes[0], /^not checked before the start: r1: /);
-    assert.match(notes[0], why);
+    assert.match(notes[0], /^not checked before the start: r1: the text of a\.spec\.ts does not show/);
+  };
+  const back = { case: "Mistak: Back over a link" };
+  for (const change of [
+    back, { ...back, must: "toBe(4)" }, // a title that is built when the spec runs
+    { ...back, must: "toBe(7)" }, // the line of another case, whose title is not known
+    { case: "a board" }, { case: "a board, wide", must: "toBe(6)" }, // one of two branches
+    { case: "zzz" },
+  ]) await open(change);
+  // A plain title in a loop, on a line of its own, in a describe with another title, and in a comment
+  const inLoop = 'for (const name of NAMES) {\n  test("a", () => {});\n  test("a b", () => {});\n}\n';
+  const below = 'test("a", () => {});\ntest(\n  "a b", () => {});\nfor (const name of NAMES) test("a c", () => {});\n';
+  const inDescribe = 'test.describe(NAME, () => {\n  test("a", () => {});\n  test("a b", () => {});\n});\n';
+  for (const text of [inLoop, inDescribe]) await open({ case: "a" }, { [file]: text.replaceAll('"a', '"zz') });
+  for (const text of [below, 'test("a", () => {});\n/*\ntest("a b", () => {});\n*/\n']) {
+    assert.deepEqual(await ahead([{ case: "zz" }], { [file]: text.replaceAll('"a', '"zz') }), []);
   }
-  // No case that could have the title holds the line: whichever it is, the run cannot come out right
-  await assert.rejects(ahead([{ ...back, must: "sent" }]), /"sent" stands in 0 lines of the case .*a\.spec\.ts:1/);
-  // A loop or a describe that ends early between two titles runs one of them alone
-  for (const [head, exit] of [["for (const name of NAMES) {", "continue"], ["test.describe(() => {", "return"]]) {
-    const tail = head.startsWith("for") ? "}" : "});", name = "apps/hedgeschool/tests/a.spec.ts";
-    const spec = `${head}\n  test("zz", () => {});\n  if (LITTLE) ${exit};\n  test("zz b", () => {});\n${tail}\n`;
-    assert.equal((await ahead([{ case: "zz" }], { [name]: spec })).length, 1, exit);
-  }
-  const only = AHEAD.replace("test(TITLE", "test.only(TITLE");
-  assert.equal((await ahead([{ case: "a link" }], { "apps/hedgeschool/tests/a.spec.ts": only })).length, 1);
+  // A title with a tag, and a spec in which one case alone runs
+  const tag = 'test("zz", { tag: "@b" }, () => {\n  toBe(1);\n});\ntest(NAME, () => {});\n';
+  await open({ case: "zz @b", must: "toBe(1)" }, { [file]: tag });
+  const only = 'test("zz", () => {});\ntest.only("zz b", () => {\n  toBe(1);\n});\ntest("zz c", () => {});\n';
+  await open({ case: "zz", must: "toBe(1)" }, { [file]: only });
+  // The case's function on the line after the title
+  assert.deepEqual(await ahead([{ case: "zz", must: "toBe(1)" }],
+    { [file]: 'test("zz",\n  async () => {\n    toBe(1);\n  });\n' }), []);
+  // No case holds the line once: whichever it is, the run cannot come out right
+  await assert.rejects(ahead([{ ...back, must: "sent" }]), /no case .* "sent" in one line: it is at a\.spec\.ts:1, /);
   // Runs with the same reason share its line
-  assert.match((await ahead([{ case: "zzz" }, { case: "zzz" }]))[0], /: r1, r2: /);
+  assert.match((await ahead([{ case: "zzz" }, back]))[0], /: r1, r2: /);
 });
 
 test("one refusal names the faults of all runs, on one line", async () => {

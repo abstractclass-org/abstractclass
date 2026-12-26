@@ -18,7 +18,8 @@
 // Before any run it reads the files at REV, with each run's edits, and refuses a table with a run that cannot come out
 // right: a file or an edit's text is not there, two titles hold the `case` text, or `must` is not in one line of the
 // case. A title can be built when the spec runs. What the text of the spec then leaves open is not refused: the run
-// goes on, and a line "flips: not checked before the start: <the runs>: <why>" says so (lookAhead).
+// goes on, and a line "flips: not checked before the start: <the runs>: <why>" says so (lookAhead). This needs no
+// package, so GitHub's runner does the same before its npm ci.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -96,11 +97,12 @@ export function filesOf({ spec, edits = [] }, read) {
   return edited(edits, read);
 }
 
+const indent = line => line.search(/\S/);
+
 /** The last line of the case that starts at `line` (both from 1). The case ends before the next line that is indented
  *  no more than its first. */
 function caseEnd(lines, line) {
-  const indent = text => text.search(/\S/), own = indent(lines[line - 1]);
-  const next = lines.findIndex((text, i) => i >= line && text.trim() && indent(text) <= own);
+  const next = lines.findIndex((text, i) => i >= line && text.trim() && indent(text) <= indent(lines[line - 1]));
   return next < 0 ? lines.length : next;
 }
 
@@ -138,126 +140,57 @@ export function verdict(report, must, linesOf) {
   return [must !== "passes" && text.includes(must), words];
 }
 
-/** The cases in the text of a spec, by TypeScript's parser `ts`: each one's line and its title as --grep reads it, with
- *  the project, the file and the describes before it. `parts` are the pieces of the title that the text holds: what
- *  stands between two of them is known only when the spec runs. `gate` is the body of the loop, the branch or the
- *  function around the case, or the case's own statement where a `continue` or a `return` can pass it over. Cases with
- *  one gate run together or not at all, and a case with none always runs. */
-function casesOf(ts, spec, text) {
-  const source = ts.createSourceFile(spec, text, ts.ScriptTarget.Latest, true), cases = [];
-  const join = (a, b) => [...a.slice(0, -1), a.at(-1) + b[0], ...b.slice(1)];
-  const partsOf = node => {
-    if (ts.isStringLiteralLike(node)) return [node.text];
-    if (ts.isTemplateExpression(node)) return [node.head.text, ...node.templateSpans.map(span => span.literal.text)];
-    const isSum = ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
-    return isSum ? join(partsOf(node.left), partsOf(node.right)) : ["", ""];
-  };
-  const isFunction = node => ts.isArrowFunction(node) || ts.isFunctionExpression(node);
-  const callee = node => ts.isCallExpression(node) ? node.expression.getText(source) : "";
-  const isSuite = node => /^test\.describe\b/.test(callee(node)) && node.arguments.some(isFunction);
-  // test.skip(condition, reason) in a case is no case
-  const isCase = node => callee(node) === "test" ? node.arguments.length > 0
-    : /^test\.(skip|fixme|fail)$/.test(callee(node)) && !isFunction(node.arguments[0] ?? node)
-      && isFunction(node.arguments.at(-1));
-  const exits = node => ts.isReturnStatement(node) || ts.isBreakOrContinueStatement(node)
-    || (!ts.isFunctionLike(node) && ts.forEachChild(node, exits));
-  /** Whether `node` runs whenever what holds it does. */
-  const always = (node, holder) => ts.isSourceFile(holder) || ts.isExpressionStatement(holder)
-    || (ts.isBlock(holder) && !exits(holder))
-    || (isFunction(holder) && isSuite(holder.parent)) || (isFunction(node) && isSuite(holder));
-  let only = false;
-  const visit = node => {
-    only ||= /^test\b.*\.only$/.test(callee(node));
-    if (isCase(node)) {
-      let parts = partsOf(node.arguments[0]), gate;
-      for (let at = node, up = at.parent; up; at = up, up = up.parent) {
-        if (!always(at, up)) gate ??= at;
-        if (isFunction(at) && isSuite(up) && up.arguments[0] !== at) {
-          parts = join(join(partsOf(up.arguments[0]), [" "]), parts);
-        }
-      }
-      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-      cases.push({ line, gate, title: parts.join("${...}"), parts: join([`chromium ${spec} `], parts) });
+/** The lines of a spec that open a case. `title` is what --grep reads, where the lines give it as plain strings. The
+ *  case is `sure` to run, once, when it is in nothing but describes with such titles or none. */
+function casesOf(spec, text) {
+  const lines = text.replace(/^ *\/\*[^]*?\*\//gm, comment => comment.replace(/./g, "")).split("\n");
+  // The case's function can start on the line after the title
+  const titleOf = (i, call) => lines[i].trim().startsWith(`${call}(`) ? `${lines[i].trim()} ${lines[i + 1]?.trim()}`
+    .slice(call.length).match(/^\((["'`])((?:(?!\1|\\|\$\{).)*)\1, (async )?\(/)?.[2] : undefined;
+  return lines.flatMap((line, i) => {
+    if (!/(?<![.\w])test(\.(skip|fixme|fail|only))?\(/.test(line)) return [];
+    const titles = [titleOf(i, "test")];
+    for (let j = i - 1, inner = line; j >= 0; j--) {
+      if (!lines[j].trim() || indent(lines[j]) >= indent(inner)) continue;
+      inner = lines[j];
+      titles.unshift(inner.trim().startsWith("test.describe(() => {") ? "" : titleOf(j, "test.describe"));
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return only ? [] : cases; // a test.only takes the other cases away
-}
-
-/** How a title with these known `parts` can hold `text`: the text starts at the end of one part or in the gap after it,
- *  holds the next ones, and ends in the same way. `chars` are the characters of it that are in the parts, as many as
- *  can be. The title is `open` when it has a gap outside the text, so that more cases can hold the text. */
-function fitOf(text, parts) {
-  let best = { chars: 0, open: false };
-  for (const i of parts.keys()) {
-    let at = parts[i].length;
-    while (!text.startsWith(parts[i].slice(-at || Infinity))) at--;
-    for (let k = i + 1, sum = at; k < parts.length; k++) {
-      let end = Math.min(parts[k].length, text.length - at);
-      while (!text.endsWith(parts[k].slice(0, end))) end--;
-      const fit = { chars: sum + end, open: i > 0 || k < parts.length - 1 };
-      if (fit.chars > best.chars || (fit.chars === best.chars && !fit.open)) best = fit;
-      const next = text.indexOf(parts[k], at);
-      if (next < 0) break;
-      at = next + parts[k].length;
-      sum += parts[k].length;
-    }
-  }
-  return best;
-}
-
-/** What the text of a run's spec says of its `case` and `must`: a `fault` when the run cannot come out right, whatever
- *  the spec does when it runs, or a `note` with what the text leaves open. */
-function caseFault({ spec, case: words, must }, text, cases) {
-  const file = basename(spec), lines = text.split("\n"), wanted = words.toLowerCase(), quoted = JSON.stringify(words);
-  const places = numbers => numbers.map(number => `${file}:${number}`).join(", ");
-  const low = cases.map(one => {
-    const parts = one.parts.map(part => part.toLowerCase()); // as --grep reads
-    return { ...one, parts, ...fitOf(wanted, parts) };
+    const title = titles.at(-1) && titles.filter(Boolean).join(" ");
+    return { line: i + 1, title, sure: !titles.includes(undefined) && !text.includes(".only(") };
   });
-  const holders = low.filter(({ parts }) => parts.some(part => part.includes(wanted)));
-  const both = [...Map.groupBy(holders, ({ gate }) => gate).values()].find(same => same.length > 1);
-  if (both) {
-    const named = both.slice(0, 5).map(({ line, title }) => `${file}:${line} ${JSON.stringify(title)}`).join(", ");
-    const more = both.length > 5 ? ` and ${both.length - 5} more` : "";
-    return { fault: `${both.length} titles hold ${quoted}, and --grep finds each: ${named}${more}` };
+}
+
+/** What the text of a run's spec says of its `case` and `must`: a `fault` when the run cannot come out right, or that
+ *  the text leaves it `open`. */
+function caseFault({ spec, case: words, must }, text) {
+  const file = basename(spec), lines = text.split("\n"), cases = casesOf(spec, text);
+  const holders = cases.filter(({ title }) =>
+    title && `chromium ${spec} ${title}`.toLowerCase().includes(words.toLowerCase()));
+  const sure = holders.filter(one => one.sure);
+  if (sure.length > 1) {
+    const named = sure.map(({ line, title }) => `${file}:${line} ${JSON.stringify(title)}`).join(", ");
+    return { fault: `${sure.length} titles hold ${JSON.stringify(words)}, and --grep finds each: ${named}` };
   }
-  const sure = holders.find(({ gate }) => !gate);
-  // The titles that most of the text fits. One word's length is no fit
-  const most = Math.max(5, ...low.map(({ chars }) => chars));
-  const fits = holders.length ? holders : low.filter(({ chars }) => chars === most);
-  const byText = must !== "passes" && !NAMED.test(must);
+  // With no sure case, each one that is not sure can be the run's
+  const could = sure.length ? sure : cases.filter(one => !one.sure);
   const times = ({ line }) => lines.slice(line - 1, caseEnd(lines, line)).filter(one => one.includes(must)).length;
-  if (byText) {
-    // Any title with a part that is not known can be the case's
-    const could = sure ? [sure] : low.filter(one => holders.includes(one) || one.parts.length > 1);
-    if (could.length && could.every(one => times(one) !== 1)) {
-      const [one] = sure ? could : [...fits, ...could];
-      const held = lines.flatMap((line, i) => line.includes(must) ? i + 1 : []);
-      const cure = held.length ? `it is at ${places(held)}, and a must like "${file}:${held[0]}:" names one line`
-        : `no line of ${file} holds it, and a must like "FILE:LINE:" names a line of another file`;
-      return { fault: `${JSON.stringify(must)} stands in ${times(one)} lines of the case `
-        + `(${file}:${one.line}-${caseEnd(lines, one.line)}), not in one: ${cure}` };
-    }
+  if (must !== "passes" && !NAMED.test(must) && could.length && could.every(one => times(one) !== 1)) {
+    const at = lines.flatMap((line, i) => line.includes(must) ? `${file}:${i + 1}` : []), [one] = could;
+    const what = JSON.stringify(must), there = at.length
+      ? `it is at ${at.join(", ")}, and a must like "${at[0]}:" names one line`
+      : `no line of ${file} has it, and a must like "FILE:LINE:" names a line of another file`;
+    return { fault: sure.length
+      ? `${what} stands in ${times(one)} lines of the case (${file}:${one.line}-${caseEnd(lines, one.line)}): ${there}`
+      : `no case that can have the title holds ${what} in one line: ${there}` };
   }
-  if (!fits.length) return { note: `no title in the text of ${file} holds ${quoted}` };
-  const at = places(fits.map(({ line }) => line));
-  if (fits.length > 1) return { note: `which of the titles at ${at} hold ${quoted} shows only when the spec runs` };
-  if (holders.length && !sure) return { note: `the case at ${at} is in a loop, a branch or a function` };
-  if (!holders.length && fits[0].open) return { note: `the title at ${at} has a part that ${quoted} does not give` };
-  if (byText && times(fits[0]) !== 1) {
-    return { note: `the title at ${at} fits best, and the line of "must" is in a case with another title that is built `
-      + "when the spec runs" };
-  }
-  return {};
+  return { open: holders.length !== 1 || !sure.length };
 }
 
 /** Looks at the runs before any of them starts, in the files at `commit` with each run's edits. It throws why the table
  *  is refused, with the faults of all runs, and gives the lines about the runs that the text does not settle. `git`
  *  runs a Git command in the repository. */
-export async function lookAhead(runs, commit, git) {
-  const texts = new Map(), parsed = new Map(), faults = [], notes = new Map();
+export function lookAhead(runs, commit, git) {
+  const texts = new Map(), faults = [], notes = new Map();
   const read = file => {
     if (!texts.has(file)) {
       const { status, stdout } = git("show", `${commit}:${file}`);
@@ -272,35 +205,25 @@ export async function lookAhead(runs, commit, git) {
     const [, name, number] = must.match(NAMED), line = Number(number);
     all ??= git("ls-tree", "-r", "--name-only", "--full-tree", commit).stdout.split("\n");
     const files = all.filter(file => basename(file) === name).map(file => now(file).replace(/\n$/, "").split("\n"));
+    const found = files.filter(lines => line > 0 && line <= lines.length).map(lines => placeOf(name, lines, line));
+    if (found.some(place => place.startsWith(must))) return undefined;
     if (!files.length) return `no file ${name}, which "must" names`;
-    const there = files.filter(lines => line > 0 && line <= lines.length);
-    if (!there.length) {
-      return `${name} has ${files.map(lines => lines.length).join(" or ")} lines, and "must" names line ${line}`;
-    }
-    const found = there.map(lines => placeOf(name, lines, line));
-    if (!found.some(place => place.startsWith(must))) {
-      return `"must" is ${JSON.stringify(must)}, and the line is ${JSON.stringify(found[0])}`;
-    }
+    return found.length ? `"must" is ${JSON.stringify(must)}, and the line is ${JSON.stringify(found[0])}`
+      : `${name} has ${files.map(lines => lines.length).join(" or ")} lines, and "must" names line ${line}`;
   };
-  // GitHub's runner has no packages here. flips-github.mjs has looked at the table before
-  const ts = await import("typescript").then(module => module.default, () => undefined);
   for (const run of runs) {
     const add = why => faults.push(`${run.name} cannot start at ${commit.slice(0, 8)}: ${why}`);
-    const leave = why => notes.set(why, [...notes.get(why) ?? [], run.name]);
     let files;
     try { files = filesOf(run, read); } catch (error) { add(error.message); continue; }
-    const now = file => files.get(file) ?? read(file), text = now(TESTS + run.spec);
+    const now = file => files.get(file) ?? read(file);
     const named = NAMED.test(run.must) && lineFault(run.must, now);
-    if (named) add(named);
-    if (!ts) { leave("the package typescript, which reads the spec, is not installed"); continue; }
-    const key = `${run.spec}\n${text}`;
-    if (!parsed.has(key)) parsed.set(key, casesOf(ts, run.spec, text));
-    const { fault, note } = caseFault(run, text, parsed.get(key));
-    if (fault) add(fault);
-    if (note) leave(note);
+    const { fault, open } = caseFault(run, now(TESTS + run.spec));
+    for (const why of [named, fault]) if (why) add(why);
+    if (open) notes.set(run.spec, [...notes.get(run.spec) ?? [], run.name]);
   }
   if (faults.length) throw new Error(faults.join("; "));
-  return [...notes].map(([why, names]) => `not checked before the start: ${names.join(", ")}: ${why}`);
+  return [...notes].map(([spec, names]) => `not checked before the start: ${names.join(", ")}: `
+    + `the text of ${basename(spec)} does not show for sure which one case has the title`);
 }
 
 /** The verdict on a run with `times`, from the verdicts on its repeats. There are fewer of them when one ended the
@@ -534,7 +457,7 @@ async function readCall(args) {
   if (unknown !== undefined) throw new Error(`no run has the name "${unknown}"`);
   const runs = all.filter(run => only?.includes(run.name) ?? true)
     .map(run => ({ ...run, sites: [run.sites].flat(), edits: run.edits ?? [] }));
-  const notes = await lookAhead(runs, commit, (...words) => git(root, ...words));
+  const notes = lookAhead(runs, commit, (...words) => git(root, ...words));
   const out = values.out ? resolve(values.out) : mkdtempSync(join(tmpdir(), "flips-logs-"));
   mkdirSync(out, { recursive: true });
   return { runs, notes, left: all.length - runs.length, root, commit, out, port: Number(values.port ?? 0) };

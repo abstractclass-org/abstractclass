@@ -160,9 +160,10 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     line as `"FILE:LINE:"`, which the refusal gives.
   - **`"FILE:LINE:"`:** the file or the line is not there.
 
-  Some titles are built when the spec runs, for example in a loop over the sites. What the spec's text leaves open is
-  not refused. The run goes on, and a line "not checked before the start" names it and says why. No look at the text
-  shows that another check, before the line that `must` names, now stops the case: only the run shows that.
+  The look needs no package, so it is the same on GitHub's runner. It knows the title of a case that is one plain
+  string, in no loop and under no condition. What the spec's text leaves open is not refused, for example a title
+  that is built in a loop over the sites. The run goes on, and a line "not checked before the start" names it. No look
+  at the text shows that another check, before the line that `must` names, now stops the case: only the run shows that.
 
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
   job of `scripts/machine run` (2 threads). There `--only NAME` does one run of the table again. The headers of the two
