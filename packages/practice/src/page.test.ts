@@ -375,13 +375,13 @@ class SlowGame extends PracticeGame<KeptPractice, { scores: [number, number] }, 
   mover = 0 as const;
   protected over = false;
   protected async prepare() { await this.fromRules(); }
-  protected async fromRules() { this.positions = [{ scores: [0, 0] }]; }
+  protected async fromRules() { [this.positions, this.played] = [[{ scores: [0, 0] }], [{ player: 0 }]]; } // Abort keeps it
   protected async add() { return () => {}; }
   protected async humanRules() { return null; }
-  protected async finished() { await this.aborted(); }
-  protected async aborted() {
-    return this.saveWith(() => new Promise((r, no) => { this.saves.push(why => (why ? no(why) : r("id"))); }));
-  }
+  protected recordResult() { return "*"; }
+  record() { return ""; }
+  protected keepRecord() { return new Promise<string>((r, no) => { this.saves.push(why => (why ? no(why) : r("id"))); }); }
+  protected storedGame = () => null;
 }
 
 /** The page's work so far: its promises, and the effects that they start. */

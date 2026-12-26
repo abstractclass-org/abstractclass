@@ -13,11 +13,11 @@
 // (`blueprints-set-position`), and its moves after it as `play`. The moves brought are the game's start: a takeback
 // stops at them. The turns, the takeback, Resign and Abort are the practice's (@abstractclass/practice/game.svelte.ts).
 // A game that the browser refuses to keep has its review in this tab. A game that a fault keeps out of the player's
-// games has its review in this tab too, and the page says why (the practice's saveWith).
+// games has its review in this tab too, and the page says why (the practice's save).
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { refusal } from "@abstractclass/practice/bot.ts";
 import { PracticeGame as BaseGame } from "@abstractclass/practice/game.svelte.ts";
-import { gtpColor, resignResult, type PracticeOutcome } from "@abstractclass/practice/practice.ts";
+import { gtpColor, resignResult } from "@abstractclass/practice/practice.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { boardMove, playerOf, sitePosition, stepOf, type DescribeReply, type GamePosition } from "../board/described.ts";
@@ -30,7 +30,7 @@ import { keepGame } from "../game/store.ts";
 import { answeredStartProblem, rulesBy } from "../review/recordCheck.ts";
 import { ENGINE_NAME } from "../site.ts";
 import { botCommands, endResult, practiceRecord, type KeptPractice } from "./stampduty.ts";
-import { sendPractice, storedGame, type StoredPractice } from "./send.ts";
+import { sendPractice, storedGame } from "./send.ts";
 import { browserNumber } from "../analytics.svelte.ts";
 
 /** A move played: its player, its text with its capture mark, and what the board draws of it. */
@@ -112,7 +112,7 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
 
   /** The record's result: the bot's win when the player resigned, the scores' once the rules have ended the game,
    *  else `*`. */
-  private recordResult(): string {
+  protected recordResult(): string {
     return this.resigned ? resignResult(this.human) : this.result ?? "*";
   }
 
@@ -122,25 +122,8 @@ export class PracticeGame extends BaseGame<KeptPractice, SitePosition, PlayedMov
                           this.resigned ? "resignation" : this.over ? "normal" : undefined);
   }
 
-  /** The game as the site stores it (Hedge School's design 25), with the player's outcome and the browser's number
-   *  (null without the visitor's consent). Null for a game with no move played against the bot. */
-  stored(outcome: PracticeOutcome, browser: string | null): StoredPractice | null {
-    return storedGame(this.kept, this.record({ ...this.kept, name: "" }), this.recordResult(), outcome, browser);
-  }
-
-  /** Keeps the game in the player's games: at its end, or unfinished when the player aborts it. Answers its id, or
-   *  null when nothing holds it: the page then offers no review. The page says why the browser did not keep it. */
-  private async save(): Promise<string | null> {
-    const text = this.record();
-    return this.saveWith(() => keepGame(text, parseRecord(text)));
-  }
-
-  /** The game is over, by the rules or by Resign: it goes into the player's games. */
-  protected async finished() { await this.save(); }
-
-  /** An aborted game goes into the player's games as unfinished (`*`) when it has moves, so that it can still be
-   *  reviewed. */
-  protected async aborted() { return this.played.length ? this.save() : null; }
+  protected keepRecord(record: string) { return keepGame(record, parseRecord(record)); }
+  protected storedGame = storedGame;
 
   /** A move played, by either side: its position from the rules, then what adds the two to the game. */
   protected async add(moves: string[]) {

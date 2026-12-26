@@ -3,8 +3,8 @@
 // plays its turn, timed, then the player gets the rules of their move, until the rules end the game. The player can
 // take back their last turn, resign or abort. The flow keeps the stored game's fields too (Hedge School's design 25):
 // the game's id, where the bot runs, each move's time and each takeback. Each site gives its game's own parts: what the
-// game keeps, its start, the rules of a position, how it reads a move, and what its end does (each site keeps the game
-// in Your games, by saveWith). A game that the browser refuses to keep is in the tab's memory: it has its id, and the
+// game keeps, its start, the rules of a position, how it reads a move, its record, and how Your games and the site's
+// store take it. A game's end keeps it in Your games (save), and stored() gives what goes to the site. A game that the browser refuses to keep is in the tab's memory: it has its id, and the
 // page hears it (onKept) and says that the game lasts until the tab closes. A game that the browser does not keep
 // after a fault is in the tab's memory too: the page hears why (onNotKept), then its id (onKept), and offers its
 // review. A game that the browser cannot copy has no id, and the page offers no review.
@@ -15,7 +15,8 @@ import { errorText } from "@abstractclass/engine/errors.ts";
 import { botFault, refusal, type BotFault, type PracticeBot } from "./bot.ts";
 import type { BotMode } from "./botMessages.ts";
 import { dropSides, gtpColor, isSetUpStart, otherInPlace, replaceCopy, takePlace, takebackCount, type KeptPractice,
-         type KeptStore, type PracticeRules } from "./practice.ts";
+         type KeptStore, type PracticeOutcome, type PracticeRules } from "./practice.ts";
+import type { BlueRed, StoredPractice } from "./stored.ts";
 
 /** Whose move it is, or the game's state when nobody moves. "playing": the player's move, or a takeback, on its way to
  *  the bot and the rules. */
@@ -40,9 +41,9 @@ export async function keptOrTold<T>(keep: () => Promise<T>, tell: (why: NotKept)
   }
 }
 
-/** A practice game. `K` is the game that the site keeps, `P` a position, `M` a move played and `R` the rules of the
- *  player's move. */
-export abstract class PracticeGame<K extends KeptPractice, P, M extends { player: Player }, R> {
+/** A practice game. `K` is the game that the site keeps, `P` a position, `M` a move played, `R` the rules of the
+ *  player's move, and `Side` the players' words in the stored game. */
+export abstract class PracticeGame<K extends KeptPractice, P, M extends { player: Player }, R, Side extends string = BlueRed> {
   positions = $state.raw<P[]>([]); // each position from the start
   played = $state.raw<M[]>([]); // each move
   status = $state<PracticeStatus>("starting");
@@ -100,16 +101,35 @@ export abstract class PracticeGame<K extends KeptPractice, P, M extends { player
   protected undid(_undone: string[]): void {}
   /** The rules of the player's move on the latest position. */
   protected abstract humanRules(): Promise<R>;
-  /** The site's part of the game's end, by the rules or by Resign. */
-  protected async finished(): Promise<void> {}
-  /** The site's part of Abort: answers the id of the game that the site keeps, or null. */
-  protected async aborted(): Promise<string | null> { return null; }
+  /** The record's result: the bot's win when the player resigned, the rules' result once they have ended the game, else
+   *  `*`. */
+  protected abstract recordResult(): string;
+  /** The game's record, with the result. `kept` gives the settings and the name. */
+  abstract record(kept?: K): string;
+  /** Keeps a record in Your games (each site's keepGame): answers its id, or throws NotKept. */
+  protected abstract keepRecord(record: string): Promise<string>;
+  /** The game as the site stores it: the site's sender's storedGame (send.ts). */
+  protected abstract storedGame(kept: K, record: string, result: string, outcome: PracticeOutcome,
+                                browser: string | null): StoredPractice<Side> | null;
 
-  /** For finished() and aborted(): keeps the game in Your games by the site's `keep`, which answers its id or throws
-   *  NotKept. Answers the id, also of a game that the tab's memory holds after a fault, or null when nothing holds the
-   *  game. When the browser did not keep it, the page hears why (onNotKept). The page hears the answer too (onKept). */
-  protected async saveWith(keep: () => Promise<string>): Promise<string | null> {
-    const id = (this.savedId = await keptOrTold(keep, this.onNotKept));
+  /** The game as the site stores it (Hedge School's design 25), with the player's outcome and the browser's number (null
+   *  without the visitor's consent): its record has no name. Null for a game with no move played against the bot. */
+  stored(outcome: PracticeOutcome, browser: string | null): StoredPractice<Side> | null {
+    return this.storedGame(this.kept, this.record({ ...this.kept, name: "" }), this.recordResult(), outcome, browser);
+  }
+
+  /** The game is over, by the rules or by Resign: it goes into Your games. */
+  protected async finished(): Promise<void> { await this.save(); }
+  /** An aborted game goes into Your games as unfinished (`*`) when it has moves, so that it can still be reviewed.
+   *  Answers its id, or null. */
+  protected async aborted(): Promise<string | null> { return this.played.length ? this.save() : null; }
+
+  /** Keeps the game in Your games. Answers its id, also of a game that the tab's memory holds after a fault, or null when
+   *  nothing holds the game: the page then offers no review. When the browser did not keep it, the page hears why
+   *  (onNotKept). The page hears the answer too (onKept). */
+  private async save(): Promise<string | null> {
+    const record = this.record();
+    const id = (this.savedId = await keptOrTold(() => this.keepRecord(record), this.onNotKept));
     this.onKept(id);
     return id;
   }

@@ -7,15 +7,12 @@ import assert from "node:assert/strict";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import type { PracticeBot } from "../bot.ts";
 import type { PracticeGame } from "../game.svelte.ts";
-import type { KeptPractice, KeptStore, PracticeOutcome } from "../practice.ts";
+import type { KeptPractice, KeptStore } from "../practice.ts";
 import { memorySides } from "./stores.ts";
-import type { StoredPractice } from "../stored.ts";
 
 type Rules = Pick<EngineWorker, "describe" | "describeGame">;
 type EngineTest = (name: string, run: () => Promise<void>) => unknown; // the engine package's engineTest
-type SiteGame<K extends KeptPractice> = PracticeGame<K, unknown, { player: 0 | 1 }, unknown> & {
-  stored(outcome: PracticeOutcome, browser: string | null): StoredPractice<string> | null;
-};
+type SiteGame<K extends KeptPractice> = PracticeGame<K, unknown, { player: 0 | 1 }, unknown, string>;
 
 /** A site's part: its game (`create`, as its page's), a kept game on the player's turn, the player's next move and the
  *  bot's answer to it, the record of a game in Your games by its id, and the count of a record's moves (stored.ts). */

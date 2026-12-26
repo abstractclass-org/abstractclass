@@ -30,7 +30,7 @@ import { practiceEvents } from "./practiceEvents.ts";
 /** A site's practice game, as the page uses it. A position has the game's own result where the scores do not decide its
  *  end (PositionInfo.result). */
 type Game<K extends KeptPractice> =
-  PracticeGame<K, { scores: readonly [number, number]; result?: GameResult }, { player: Player }, unknown>;
+  PracticeGame<K, { scores: readonly [number, number]; result?: GameResult }, { player: Player }, unknown, string>;
 
 /** What a site gives its Practice page. */
 export interface PracticeSite<K extends KeptPractice, G extends Game<K>> {

@@ -88,6 +88,10 @@ class OneGame extends PracticeGame<KeptPractice, { player: Player }, { player: P
     this.rulesStep("humanRules");
     return "rules";
   }
+  protected recordResult() { return "*"; }
+  record() { return ""; }
+  protected async keepRecord() { return "id"; }
+  protected storedGame = () => null;
 }
 
 const noStore = { load: () => null, keep: () => false, sides: memorySides<KeptPractice>() }; // a game that no browser keeps

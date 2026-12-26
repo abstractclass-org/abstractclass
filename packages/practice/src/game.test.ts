@@ -11,6 +11,7 @@ import { EngineError, type EngineWorker } from "@abstractclass/engine/client.ts"
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { PracticeBot, refusal } from "./bot.ts";
 import { keptStore, type KeptPractice, type KeptStore, type PracticeRules } from "./practice.ts";
+import { practiceSender } from "./send.ts";
 import { memorySides, memoryStorage } from "./testing/stores.ts";
 
 const { PracticeGame, keptOrTold } = await import("./game.svelte.ts");
@@ -18,6 +19,9 @@ const { PracticeGame, keptOrTold } = await import("./game.svelte.ts");
 const LENGTH = 6; // the moves of a whole game
 interface WordPosition { player: Player; over: boolean; scores: [number, number] }
 interface WordMove { player: Player; word: string }
+
+const { storedGame } = practiceSender({ outbox: "words:outbox", stores: false, version: "0.1.0", linksGames: () => false,
+                                        keptNumber: () => null, forgetNumber: () => {} });
 
 /** The position after `n` moves: each move is a point for its player. */
 const positionAt = (n: number): WordPosition =>
@@ -27,8 +31,9 @@ const positionAt = (n: number): WordPosition =>
 class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string> {
   kepts: (KeptPractice | null)[]; // each keep, as the site's storage would hold it
   browser: { full: boolean }; // `full`: the site's storage refuses each write, and still forgets the game
-  ended = 0; // the calls of `ended`, the site's part of a game's end
-  setAside = "set-aside-id"; // what `aborted` answers
+  ended = 0; // the calls of `finished`: a game's end by the rules or by Resign
+  store: () => Promise<string> = async () => "kept-id"; // the site's keep in Your games
+  records: string[] = []; // each record that it got
   problem: string | null = null; // what `startProblem` answers: the site's check of the start
   checkFails: Error | null = null; // the engine's failure in that check, which `startProblem` throws
   rulesFail: Error | null = null; // what the rules throw for the moves kept: their refusal, or the engine's failure
@@ -71,8 +76,17 @@ class WordGame extends PracticeGame<KeptPractice, WordPosition, WordMove, string
     await this.ruled();
     return `${this.kept.moves.length} moves`;
   }
-  protected async finished() { this.ended++; }
-  protected async aborted(): Promise<string | null> { return this.setAside; }
+  protected recordResult() { return this.resigned ? "resigned" : this.over ? "over" : "*"; }
+  record(k: KeptPractice = this.kept) { return `${k.name}: ${this.played.map(m => m.word).join(" ")} ${this.recordResult()}`; }
+  protected keepRecord(record: string) {
+    this.records.push(record);
+    return this.store();
+  }
+  protected storedGame = storedGame;
+  protected finished() {
+    this.ended++;
+    return super.finished();
+  }
 }
 
 /** A bot that answers `genmove` with `words`, in order, and each other command with nothing. With `hold`, a `genmove`
@@ -184,23 +198,40 @@ test("the rules of the player's move stay through the bot's turn, until the play
 test("Abort ends the game at any time, and answers the site's id of the game", async () => {
   const bot = fakeBot(["b1"]), game = gameOf(kept(1), bot);
   await game.start();
-  assert.equal(await game.abort(), "set-aside-id");
+  assert.equal(await game.abort(), "kept-id");
   assert.equal(bot.terminated, true);
   assert.equal(game.ended, 0); // an aborted game has no end
   assert.equal(game.kepts.at(-1), null);
 });
 
-/** The test game that keeps its end in Your games, as each site's game does (saveWith): `store` is the site's keep. */
+/** The test game with its rules in the bot's place, which notes what the page hears of a game that is not kept. */
 class KeptWordGame extends WordGame {
-  store: () => Promise<string> = async () => "kept-id";
   told: NotKept[] = []; // what the page heard (onNotKept)
   constructor(k: KeptPractice, bot: ReturnType<typeof fakeBot>) {
     super(k, null!, bot as unknown as PracticeBot);
     this.onNotKept = why => this.told.push(why);
   }
-  protected async finished() { await this.saveWith(() => this.store()); }
-  protected async aborted() { return this.saveWith(() => this.store()); }
 }
+
+test("Your games gets the game's record, and the site's store the same with no name: the result of each end", async () => {
+  for (const [end, result, outcome] of [["resign", "resigned", "resigned"], ["abort", "*", "aborted"]] as const) {
+    const game = new KeptWordGame(kept(1, { name: "Ada" }), fakeBot(["b1"]));
+    await game.start();
+    await game[end]();
+    const words = game.played.map(m => m.word).join(" ");
+    assert.deepEqual(game.records, [`Ada: ${words} ${result}`], end);
+    const stored = game.stored(outcome, "a number")!;
+    assert.deepEqual([stored.record, stored.result, stored.outcome, stored.browser], [`: ${words} ${result}`, result, outcome, "a number"]);
+    assert.equal(game.kept.name, "Ada"); // the game in this browser keeps its name
+  }
+});
+
+test("Abort before any move keeps nothing in Your games, and gives the site nothing", async () => {
+  const game = new KeptWordGame(kept(0, { human: 0 }), fakeBot([]));
+  await game.start();
+  assert.equal(await game.abort(), null);
+  assert.deepEqual([game.records, game.savedId, game.stored("aborted", null)], [[], null, null]);
+});
 
 test("a game's end goes into Your games: the game has its id, and the page hears nothing", async () => {
   const game = new KeptWordGame(kept(1), fakeBot(["b1"]));
@@ -463,7 +494,8 @@ test("a bot that started in no form stops the game's start with its error, repor
   assert.equal(game.error, "the engine worker failed: no message");
   assert.equal(game.mode, null); // it runs in no form
   assert.equal(reported.length, 1);
-  assert.equal(await game.abort(), "set-aside-id"); // the way out, as after a later failure
+  assert.equal(await game.abort(), null); // the way out, as after a later failure: with no move, nothing to keep
+  assert.deepEqual([game.unsaved, reported.length], [false, 1]); // the Abort did not fail
 });
 
 test("a game kept with moves, whose bot started in no form, keeps its moves from the rules and names no form", async () => {
@@ -489,7 +521,7 @@ test("a start that the site's check refuses stops the game before the bot gets i
   assert.deepEqual(reported, []); // the fault is in the game kept, not in the engine or the site
   assert.deepEqual(bot.lines, []); // the bot got nothing
   assert.deepEqual(game.played.map(m => m.word), ["b1", "r1"]); // from the rules alone: Abort keeps them
-  assert.equal(await game.abort(), "set-aside-id");
+  assert.equal(await game.abort(), "kept-id");
 });
 
 test("an engine that fails in the check of a kept start stops the game with one report, and keeps the moves", async () => {
