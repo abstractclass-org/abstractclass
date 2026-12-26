@@ -5,9 +5,9 @@
 //
 // Each case holds the engine's files until the page has painted its line for the check, as on a slow first visit. It
 // reads the top of each part in every frame: the browser's layout shift alone is small in a tall or wide window, also
-// when the parts jump, and a slow engine divides one load's jumps into two windows of it. The case reads the layout
-// shift too, with the consent card answered alone. With the card open, the page also keeps an empty room for the card at
-// its end (site.css, `#page::after`): that room's part of the layout shift is not this spec's to check.
+// when the parts jump, and a slow engine divides one load's jumps into two windows of it. The case checks the layout
+// shift too, but only with the consent card answered. With the card open, the page also keeps an empty room for the
+// card at its end (site.css, `#page::after`): that room's part of the layout shift is not this spec's to check.
 // Mistak's game is a long one, with long names. No case rests on a move that an engine chooses.
 // Run: npm run test:layout -- --project=chromium tests/import-still.spec.ts, with CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
