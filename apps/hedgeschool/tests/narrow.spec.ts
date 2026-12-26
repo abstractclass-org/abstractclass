@@ -15,8 +15,8 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
 import { keptRows, openKeptGames } from "./kept-game.ts";
-import { CYANOTYPE, LITE, testRecord, toolLink } from "./cyanotype-review.ts";
-import { MISTAK, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
+import { CYANOTYPE, LITE, toolLink } from "./cyanotype-review.ts";
+import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -197,9 +197,9 @@ const SENDER = { module: "00000000", model: "00000000", visits: 512, branches: [
 const NAMED: Record<string, { record: string; from: string; packed: (record: string) => string }> = {
   "Hedge School": { record: `[Blue "${LONG_NAME}"]\n[Red "Bo"]\n\n1. D10-G10 2. N11-Q10 L10-N11 *`,
     from: "strategyjam.org", packed: record => encodeShare({ ...SENDER, ...parseRecord(record) }) },
-  "Cyanotype": { record: `[Blue "${LONG_NAME}"]\n[Red "Bo"]\n\n${testRecord(2).replace(/^\[.*\]\s*$/gm, "").trim()}\n`,
+  "Cyanotype": { record: `[Blue "${LONG_NAME}"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 *`,
     from: "strategyjam.org", packed: record => encodeCyanotype({ ...SENDER, ...parseCyanotype(record) }) },
-  "Mistak": { record: `[Player1 "${LONG_NAME}"]\n[Player2 "Bo"]\n[Size "5"]\n\n1. a1 e5\n2. c3 *\n`,
+  "Mistak": { record: `[Player1 "${LONG_NAME}"]\n[Player2 "Bo"]\n${THREE_MOVES}`,
     from: "playtak.com", packed: record => encodeMistak({ ...SENDER, ...parseMistak(record) }) },
 };
 

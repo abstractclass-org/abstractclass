@@ -21,8 +21,8 @@
 <!-- Text that a player follows: strict Simplified Technical English. -->
 <h1 class="text-2xl font-bold">A shared review</h1>
 <!-- `anywhere`: a name wider than its line breaks inside the word, as on the import page (ToolChoice.svelte). -->
-<p><strong class="[overflow-wrap:anywhere]">{players.blue} against {players.red}</strong>,
-  {moves} {moves === 1 ? words.move : words.moves}{branches
+<p><strong class="[overflow-wrap:anywhere]">{players.blue} against {players.red}</strong>, {moves} {moves === 1
+  ? words.move : words.moves}{branches
   ? `, with ${branches} ${branches === 1 ? "move" : "moves"} in the sender's variations` : ""}.</p>
 <p>The link carries the game, not the engine's work. <strong>Your browser reviews the game again</strong>, as it does
   a game that you import. The review shows each result when the engine finds it. With the sender's engine, network

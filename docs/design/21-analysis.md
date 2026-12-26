@@ -76,11 +76,11 @@ engine does by itself.
      `packages/analysis/src/boardLink.ts`).
    - **A game from the bookmarklet or the userscript** (design 11): the import page (`/import`, design 22) asks first,
      "Review the game" or "Analyze on the board" (`src/lib/review/Arrival.svelte`, in the choice's frame that
-     Cyanotype shares, `packages/import/src/ToolChoice.svelte`). A player's name that is wider than its line breaks
-     inside the word there, on a shared review's arrival, in the Review tab's list of games and in the question before
-     a delete. The players' cards and "Continue your last review" cut it with "…". A player who watches a game on
+     Cyanotype shares, `packages/import/src/ToolChoice.svelte`). A player who watches a game on
      meaf.us or strategyjam.org often wants to show how a move could have gone, not to wait for the review of the whole
-     game.
+     game. When a player's name is wider than the line, this page breaks it inside the word. So do a shared review's
+     arrival, the Review tab's list of games and the question before a delete. The players' cards and "Continue your
+     last review" cut the name with "…".
      - **Review the game** keeps the game in the list of games, and reviews it.
      - **Analyze on the board** keeps no game in the list. The page goes to `/analysis#record=…&at=…&via=…`
        (`analysisAddress` in `packages/import/src/importHash.ts`): the game's moves are the main line, so each line that
