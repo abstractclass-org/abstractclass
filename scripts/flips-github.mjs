@@ -1,0 +1,154 @@
+// Runs a flips table on GitHub's runner (.github/workflows/flips.yml), and not in this machine's queue: the proof that a
+// browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
+//   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."]
+// TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
+// table imports or reads is read here, from the current folder, and not at REV.
+// REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
+// BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.
+// The variables are for the builds, in place of CI's (VARIABLES below).
+// The table, the run and its log are public. So planning's scripts/private-check reads the table's texts first.
+// Its last line is flips.mjs's own result with the run's number: "flips: PASS (N of N as they must), GitHub run ID"
+// (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). A run that was cut, that
+// gave no result or that does not fit the table is a FAIL. A call that is stopped leaves its run going on GitHub.
+// The runner is Linux. What stays in this machine's queue (node scripts/flips.mjs in scripts/machine run) is a case
+// whose fault shows on Windows or in Segoe UI alone.
+// Tests: node --test "scripts/*.test.mjs"
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { allSteps } from "./check-all.mjs";
+import { readTable } from "./flips.mjs";
+
+/** The builds' variables in CI (scripts/check-all.mjs), as flips.yml has them too. */
+export const VARIABLES = "VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on";
+const LIMIT = 65_535; // characters of a run's inputs, by GitHub's workflow syntax
+const API = "repos/{owner}/{repo}"; // gh fills these in from the current folder's origin
+const WAIT = 20_000, TRIES = 30; // ms between two looks at the run, and the failed gh calls in a row that end them
+
+/** Why the builds cannot take these variables, or undefined. flips.mjs gives each build check:all's own environment, so
+ *  another value for one of those would change nothing, and the table would pass for a build that nobody made. */
+export function variablesFault(variables) {
+  const builds = allSteps.filter(({ name }) => /(^|-)build$/.test(name));
+  for (const variable of variables.split(" ").filter(Boolean)) {
+    const [, name, value] = variable.match(/^(VITE_[A-Z0-9_]+)=([\w.:/-]*)$/) ?? [];
+    if (!name) return `${JSON.stringify(variable)} is not VITE_NAME=value`;
+    const set = builds.map(({ env }) => env[name]).find(own => own !== undefined && own !== value);
+    if (set !== undefined) return `check:all builds with ${name}=${set}, and that value wins`;
+  }
+}
+
+/** Every text in a value: its strings as they are. JSON's \n would join a letter to the word after it. */
+export const textsOf = value => typeof value === "string" ? [value]
+  : value && typeof value === "object" ? Object.values(value).flatMap(textsOf) : [];
+
+/** The result line of a run and its exit code, by the run's conclusion and its job's log. */
+export function resultOf({ conclusion, log, count, commit }) {
+  const lines = stripVTControlCharacters(log).split(/\r?\n/).map(line => line.replace(/^\uFEFF?\S+Z /, ""));
+  const result = lines.findLast(line => /^flips: (PASS|FAIL|refused)\b/.test(line));
+  const fail = why => ({ line: `flips: FAIL (${why})`, code: 1 });
+  if (!result) return fail(`no result line: the run ended as ${conclusion}`);
+  if (result.startsWith("flips: refused")) return { line: result, code: 2 };
+  if (result.startsWith("flips: FAIL")) return { line: result, code: 1 };
+  if (conclusion !== "success") return fail(`the run ended as ${conclusion} after "${result}"`);
+  const fits = lines.some(line => line.startsWith(`flips: ${count} runs at ${commit.slice(0, 8)},`))
+    && result.startsWith(`flips: PASS (${count} of ${count} as they must`);
+  return fits ? { line: result, code: 0 } : fail(`the log is not of ${count} runs at ${commit.slice(0, 8)}`);
+}
+
+const words = ({ stderr, stdout }) => (stderr || stdout || "no answer").trim().split("\n").at(-1);
+
+/** What the run needs. It throws the reason of a refusal. */
+async function readCall(args, { git, gh, check }) {
+  const options = Object.fromEntries(["commit", "ref", "variables"].map(name => [name, { type: "string" }]));
+  const { values, positionals: [file, ...more] } = parseArgs({ args, allowPositionals: true, options });
+  const { ref = "dev", variables = VARIABLES } = values;
+  if (!file || more.length) throw new Error("give one table file");
+  if (!values.commit) throw new Error("give the commit under test: --commit REV");
+  const fault = variablesFault(variables);
+  if (fault) throw new Error(fault);
+  const root = git("rev-parse", "--show-toplevel").stdout.trim();
+  const commit = git("rev-parse", "--verify", "--quiet", `${values.commit}^{commit}`).stdout.trim();
+  if (!commit) throw new Error(`${values.commit} is no commit of this repository`);
+  const runs = await readTable(file, root), table = JSON.stringify(runs);
+  if (table.length + variables.length + commit.length > LIMIT) {
+    throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
+  }
+  const found = check(textsOf(runs).join("\n"));
+  if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
+  const there = gh(["api", `${API}/commits/${commit}`, "--jq", ".sha"]);
+  if (/HTTP 4(04|22)/.test(there.stderr)) {
+    throw new Error(`GitHub does not have ${commit}. This push sends it: git push origin ${commit}:refs/heads/BRANCH`);
+  }
+  if (there.stdout.trim() !== commit) throw new Error(`GitHub did not say whether it has ${commit}: ${words(there)}`);
+  return { ref, count: runs.length, commit, inputs: { table, commit, variables } };
+}
+
+/** Runs the call and gives its exit code. `tools` are the programs it starts, so that a test can stand in for them. */
+export async function main(args, tools) {
+  const { gh, say, wait } = tools;
+  let call, id;
+  try {
+    call = await readCall(args, tools);
+    const start = gh(["api", "-X", "POST", `${API}/actions/workflows/flips.yml/dispatches`, "--input", "-"],
+      JSON.stringify({ ref: call.ref, inputs: call.inputs }));
+    if (start.status) throw new Error(`GitHub did not start the run on ${call.ref}: ${words(start)}`);
+    // GitHub answers with the id of the run that this call started, so no other run can stand in for it
+    try { id = JSON.parse(start.stdout).workflow_run_id; } catch { /* no id */ }
+  } catch (error) {
+    say(`flips: refused: ${error.message}`);
+    return 2;
+  }
+  const end = ({ line, code }) => { say(`${line}, GitHub run ${id ?? "unknown"}`); return code; };
+  const lost = why => end({ line: `flips: FAIL (${why})`, code: 1 });
+  if (!id) return lost("GitHub started a run and did not give its id");
+
+  /** gh's answer, asked again while it fails, or undefined. */
+  async function ask(...path) {
+    for (let tries = 0; tries < TRIES; tries++) {
+      if (tries) await wait(WAIT);
+      const answer = gh(["api", ...path]);
+      if (!answer.status && answer.stdout) return answer.stdout;
+    }
+  }
+  let run, told;
+  while (run?.status !== "completed") {
+    if (run) await wait(WAIT);
+    const answer = await ask(`${API}/actions/runs/${id}`);
+    if (!answer) return lost("gh could not read the run");
+    run = JSON.parse(answer);
+    if (run.status !== told) say(`flips-github: ${told = run.status}: ${run.html_url}`);
+  }
+  const jobs = JSON.parse(await ask(`${API}/actions/runs/${id}/jobs`) ?? "{}").jobs ?? [];
+  const job = jobs.find(({ name }) => name === "flips");
+  if (!job) return lost(`no job "flips": the run ended as ${run.conclusion}`);
+  // A cut job can have no log
+  const log = await ask("--allow-escape-sequences", `${API}/actions/jobs/${job.id}/logs`) ?? "";
+  for (const [, line] of stripVTControlCharacters(log).matchAll(/^\S+Z (flips: [\w.-]+: (?:NOT )?as it must.*)$/gm)) {
+    say(line);
+  }
+  const minutes = (from, to) => ((Date.parse(to) - Date.parse(from)) / 60_000).toFixed(1);
+  say(`flips-github: ${minutes(run.created_at, job.started_at)} min of waiting, `
+    + `${minutes(job.started_at, job.completed_at)} min of work`);
+  return end(resultOf({ conclusion: run.conclusion, log, ...call }));
+}
+
+if (import.meta.main) {
+  const run = (command, args, input) => {
+    const result = spawnSync(command, args, { encoding: "utf8", input, windowsHide: true, maxBuffer: 2 ** 28 });
+    return result.error ? { status: 1, stdout: "", stderr: result.error.message } : result;
+  };
+  const git = (...args) => run("git", args);
+  // The planning folder holds this repository's main checkout
+  const planning = dirname(dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.trim()));
+  const checker = join(planning, "scripts/private-check");
+  process.exitCode = await main(process.argv.slice(2), {
+    git,
+    gh: (args, input) => run("gh", args, input),
+    check: text => existsSync(checker) ? run(process.platform === "win32" ? "python" : "python3", [checker], text)
+      : { status: 1, stdout: "", stderr: `${checker} is not there` },
+    wait: sleep,
+    say: console.log,
+  });
+}

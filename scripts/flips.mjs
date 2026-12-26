@@ -11,6 +11,7 @@
 //   must     a text of the line where the case must fail, which one line of the case holds, or "passes".
 //            "FILE:LINE:" names a line of a helper, or one of two equal lines
 //   minutes  the case's time limit (5 when left out)
+// scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -293,6 +294,15 @@ async function flip(runs, { root, tree, commit, out, port }) {
   return bad;
 }
 
+/** The runs of a table file, for the sites of the repository at `root`. It throws the reason of a refusal. */
+export async function readTable(table, root) {
+  const all = table.endsWith(".mjs") ? (await import(pathToFileURL(resolve(table)))).default
+    : JSON.parse(readFileSync(table, "utf8"));
+  const fault = tableFault(all, gameSites(root).map(({ folder }) => folder));
+  if (fault) throw new Error(fault);
+  return all;
+}
+
 /** The call's runs and settings. It throws the reason of a refusal. */
 async function readCall(args) {
   const options = Object.fromEntries(["commit", "only", "out", "port"].map(name => [name, { type: "string" }]));
@@ -303,10 +313,7 @@ async function readCall(args) {
   const commit = git(root, "rev-parse", "--verify", "--quiet", `${values.commit ?? "HEAD"}^{commit}`).stdout.trim();
   if (!commit) throw new Error(`${values.commit} is no commit`);
   if (!/^\d{4,5}$/.test(values.port ?? "4000")) throw new Error(`${values.port} is no port`);
-  const all = table.endsWith(".mjs") ? (await import(pathToFileURL(resolve(table)))).default
-    : JSON.parse(readFileSync(table, "utf8"));
-  const fault = tableFault(all, gameSites(root).map(({ folder }) => folder));
-  if (fault) throw new Error(fault);
+  const all = await readTable(table, root);
   const only = values.only?.split(","), unknown = only?.find(name => !all.some(run => run.name === name));
   if (unknown !== undefined) throw new Error(`no run has the name "${unknown}"`);
   const runs = all.filter(run => only?.includes(run.name) ?? true)

@@ -1,0 +1,88 @@
+# A flips table on GitHub's runner: the proof that a browser case fails when its cure is taken back (scripts/flips.mjs).
+# Start it with scripts/flips-github.mjs, which sends the table, waits for the run and prints its result:
+#   node scripts/flips-github.mjs TABLE --commit REV
+# The flips.mjs that runs is the one of the branch that the run starts on. The code under test is the commit's.
+# It is a workflow of its own, not a job of tests.yml: GitHub lists a job that an `if` leaves out as skipped, and a run of
+# Tests has to show its seven jobs and no other. So no run of this file is a run of Tests.
+# The repository is public, and so are the table, the run and its log.
+name: Flips
+run-name: Flips table at ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      table:
+        description: The table as JSON (scripts/flips.mjs gives its keys)
+        required: true
+        type: string
+      commit:
+        description: The full hash of the commit under test
+        required: true
+        type: string
+      variables:
+        description: The builds' variables, NAME=value, with a space between two
+        default: VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  flips:
+    runs-on: ubuntu-latest
+    # A table of 6 to 19 runs was expected to take 12 to 25 minutes on two threads of a desktop machine.
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    # The inputs reach a step's shell through env alone: an expression inside `run` would run what the input says.
+    env:
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # flips.mjs makes its worktree at the commit, so the clone needs the commit, but none of its history.
+      - name: Fetch the commit under test
+        run: |
+          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "flips: refused: the commit is not a full hash"; exit 2; }
+          git fetch --quiet --no-tags --depth=1 origin "$COMMIT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # The browser of the commit's own Playwright. flips.mjs runs npm ci, the engines' steps and the builds itself.
+      - name: Install the commit's Chromium
+        run: |
+          version=$(git show "$COMMIT:package-lock.json" |
+            jq -er '.packages["node_modules/@playwright/test"].version')
+          npx --yes "playwright@$version" install --with-deps --only-shell chromium
+      # CI is empty: with CI set, playwright.config.ts stops a run in which a site has no address, and flips.mjs gives
+      # none to a site that the table does not name. A case that skips itself is still no pass: flips.mjs takes only a
+      # case that passed or failed.
+      - name: The table
+        env:
+          CI: ""
+          TABLE: ${{ inputs.table }}
+          VARIABLES: ${{ inputs.variables }}
+        run: |
+          read -ra variables <<< "$VARIABLES"
+          for variable in "${variables[@]}"; do
+            [[ $variable =~ ^VITE_[A-Z0-9_]+=[A-Za-z0-9_.:/-]*$ ]] ||
+              { echo "flips: refused: a variable is not VITE_NAME=value"; exit 2; }
+            export "${variable?}"
+          done
+          printf '%s' "$TABLE" > "$RUNNER_TEMP/table.json"
+          unset TABLE VARIABLES
+          code=0
+          node scripts/flips.mjs "$RUNNER_TEMP/table.json" --commit "$COMMIT" --out "$RUNNER_TEMP/flips" |
+            tee "$RUNNER_TEMP/flips.txt" || code=${PIPESTATUS[0]}
+          { echo '```text'; grep '^flips: ' "$RUNNER_TEMP/flips.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      # A red table's logs, reports and screenshots, for a week.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flips
+          path: ${{ runner.temp }}/flips/
+          retention-days: 7
