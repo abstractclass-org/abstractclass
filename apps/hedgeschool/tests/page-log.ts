@@ -10,21 +10,30 @@
 // context that the case makes (browser.newContext, browser.newPage) and a context that a beforeAll made. It gives each
 // event to the case that runs when the event comes (test.info()). The beforeAll of a file runs in the first case's
 // Before Hooks, before the case's page log starts, so the first case's log also has what the beforeAll's pages did, at
-// times before 0 s. A beforeEach and an afterEach run while the log is open. The case's own context closes before its
-// log ends: Playwright tears an auto fixture down last. In a test, that close gave no event, with a request in flight.
-// An event after the case's end (an afterAll, the time between two cases) goes in no log. When a case fails before its
-// page log starts (a beforeAll that fails), Playwright stops the worker in that case's cleanup, and the reader then
-// writes and attaches the case's page-log.txt. Playwright's trace keeps the same events, but it also writes each
-// response's body, the engine's files too, for every case.
+// times before 0 s. A beforeEach and an afterEach run while the log is open. The log ends when the case's body and its
+// afterEach hooks have ended, before its own context closes. An event after the case's end (an afterAll, the time
+// between two cases) goes in no log. When a case fails before its page log starts (a beforeAll that fails), Playwright
+// stops the worker in that case's cleanup, and the reader then writes and attaches the case's page-log.txt.
+// Playwright's trace keeps the same events, but it also writes each response's body, the engine's files too, for every
+// case.
 //
 // A page error is also a promise that fails with no catch, on a page with PostHog's client too (reportRejections,
 // below). A page error fails no case by itself, since a case that blocks a request can cause one by intent. A case that
 // allows none listens to `pageerror` and expects no error. For a case that passes, the reporter lists its page errors
 // at the run's end.
+//
+// The route handlers of a case end with it (endRoutes), when its body and its afterEach hooks have ended. A handler
+// that still reads a response there fails as its page closes ("Response has been disposed"), and Playwright gives that
+// error to the case that is open at that moment (abscls-jxc5.126). An error that a handler throws before that fails the
+// case. The case's own context ends in the fixture `context`, just before Playwright closes it. A context that the case
+// made ends in the fixture `pageLog`, which also closes it if the case did not. `pageLog` knows such a context by the
+// time: it was not there when the fixture started. A context that a beforeAll made was there, so it stays as it is for
+// the next case. A context for several cases is therefore made in a beforeAll. The log ends before the routes do: what
+// a page does after that is no event of the case. A browser that a case launches itself is not in this.
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
-  type TestInfo, type WebError } from "@playwright/test";
+  type Route, type TestInfo, type WebError } from "@playwright/test";
 import { PAGE_ERROR, PAGE_LOG } from "./page-log-reporter.ts";
 
 export { expect } from "@playwright/test";
@@ -60,9 +69,22 @@ const TEST_FONTS = process.env.HS_TEST_FONTS;
 const testFonts = TEST_FONTS ? ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"]
   .map(file => readFileSync(`${TEST_FONTS}/${file}`).toString("base64")) : null;
 
-// The worker's reader gives each case its lines at the case's end.
-export const test = base.extend<{ pageLog: void }, { pageLogReader: (info: TestInfo) => Line[] }>({
-  context: async ({ context }, use) => {
+/** Ends the route handlers of `context` and of its pages: an error that one throws from now on is caught, and a
+ *  request that starts from now on is aborted, so that none goes to a server for want of its handler. Both calls stand
+ *  together: Playwright's client changes its list of routes at once, so the browser always has a route. Without the
+ *  pages' own route, Playwright lets the requests that a page's handlers hold go on. Nothing waits for the browser's
+ *  answer, which a crashed page or one in an endless loop could keep back. */
+function endRoutes(context: BrowserContext) {
+  const abort = (route: Route) => route.abort().catch(() => undefined);
+  void Promise.allSettled([context, ...context.pages()].flatMap(on =>
+    [on.unrouteAll({ behavior: "ignoreErrors" }), on.route("**/*", abort)]));
+}
+
+/** The worker's reader: `end` ends a case's log, and `take` ends it and gives its lines. */
+interface PageLogReader { end: (info: TestInfo) => void; take: (info: TestInfo) => Line[] }
+
+export const test = base.extend<{ pageLog: void }, { pageLogReader: PageLogReader }>({
+  context: async ({ context, pageLogReader }, use, testInfo) => {
     if (testFonts) await context.addInitScript(([regular, bold]) => {
       const add = () => {
         const style = document.createElement("style");
@@ -74,6 +96,8 @@ body{font-family:"HS test font" !important}`;
       if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
     }, testFonts);
     await use(context);
+    pageLogReader.end(testInfo);
+    endRoutes(context);
   },
   pageLogReader: [async ({ browser }, use) => {
     // The lines of each case whose log is not written yet, and the cases whose page log has ended
@@ -110,12 +134,13 @@ body{font-family:"HS test font" !important}`;
     };
     browser.contexts().forEach(readContext);
     browser.on("context", readContext);
-    await use(info => {
-      ended.add(info);
+    const end = (info: TestInfo) => { ended.add(info); };
+    await use({ end, take: info => {
+      end(info);
       const lines = open.get(info) ?? [];
       open.delete(info);
       return lines;
-    });
+    } });
     browser.off("context", readContext);
     // A case that failed before its page log started: a beforeAll's failure. Its lines are the beforeAll's. The
     // attachment lets scripts/site-suite read a machine fault there too.
@@ -128,11 +153,14 @@ body{font-family:"HS test font" !important}`;
     }
   }, { scope: "worker", auto: true }],
 
-  pageLog: [async ({ pageLogReader }, use, testInfo) => {
+  pageLog: [async ({ browser, pageLogReader }, use, testInfo) => {
     testInfo.annotations.push({ type: PAGE_LOG });
-    const start = Date.now();
+    const start = Date.now(), before = new Set(browser.contexts());
     await use();
-    const lines = pageLogReader(testInfo);
+    const lines = pageLogReader.take(testInfo);
+    const made = browser.contexts().filter(c => !before.has(c));
+    made.forEach(endRoutes);
+    await Promise.all(made.map(c => c.close()));
     for (const { pageError } of lines) {
       if (pageError === undefined) continue;
       const description = pageError.split("\n", 2).map(line => line.trim()).join("\n");
@@ -141,9 +169,9 @@ body{font-family:"HS test font" !important}`;
     if (testInfo.status !== testInfo.expectedStatus) {
       // A file, not an attachment's body: Playwright writes no body to test-results, and its list cuts it short.
       const path = testInfo.outputPath("page-log.txt");
-      const before = lines.some(line => line.time < start)
+      const head = lines.some(line => line.time < start)
         ? "Times before 0 s: before the case started, in its file's beforeAll.\n" : "";
-      await writeFile(path, logText(lines, start, before));
+      await writeFile(path, logText(lines, start, head));
       await testInfo.attach("page-log", { path, contentType: "text/plain" });
     }
   }, { auto: true }],

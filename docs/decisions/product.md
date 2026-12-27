@@ -17195,3 +17195,17 @@ it was 9.
   the ones for whole lines.
 - **The sizes are choices:** 14 pixels and 65% of a hex's width, judged on pictures of the seed12 game. No player's
   reading was measured.
+
+### Each browser case ends its route handlers (2026-12-27)
+
+abscls-jxc5.126. A handler that still read a response as its case ended failed a run now and then, with "Response has
+been disposed". `tests/page-log.ts` now ends the handlers of each case's contexts, and `site-leave.spec.ts` has lost its
+own line for it.
+
+- **A route that aborts every request takes the handlers' place.** `unrouteAll` alone lets the page's next requests go
+  to the server.
+- **`setOffline` is not used.** In a probe it did not end in 5 seconds on a page in an endless loop (Chromium 153 and
+  WebKit 26.6) or on a crashed page (Chromium). In WebKit a held request still reached the server after it.
+- **What stays:** a request that a handler holds can still go on to its server as the page closes. WebKit did that
+  before this change too.
+- **A context that a case makes is closed at the case's end.** A context for several cases is made in a `beforeAll`.
