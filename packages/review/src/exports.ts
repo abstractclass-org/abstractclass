@@ -1,12 +1,18 @@
 // The Export menu's entries (ExportMenu.svelte, Hedge School's designs 13 and 21): what each export makes, its label,
 // and what it tells the player. Each page lists its own entries: the review's, the Analysis board's. The entries that
-// every site's pages share are here, so that their words stay one, with the delivery of the review's files, of its
-// link and of the Analysis board's exports.
-import { DISCORD_LIMIT } from "@abstractclass/analysis/share.ts";
+// every site's pages share are here, so that their words stay one, with the delivery of the review's exports and of the
+// Analysis board's.
+import { shippedModels } from "@abstractclass/analysis/files.ts";
+import type { ReadGame } from "@abstractclass/analysis/games.ts";
+import { branchNodes, type KeptBranches, type KeptNode } from "@abstractclass/analysis/kept.ts";
+import { DISCORD_LIMIT, type ReviewRun } from "@abstractclass/analysis/share.ts";
+import type { Manifest } from "@abstractclass/engine/client.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+import type { GamePartner } from "@abstractclass/import/partners.ts";
 import { download } from "@abstractclass/site/download.ts";
 import { inSiteWords, type Again } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
+import { STORES, dbGet } from "@abstractclass/storage/db.ts";
 
 /** What an export makes, by name (Hedge School's design 17): a share link, a review file or an analysis file, the
  *  annotated record copied or as a file, or the review file saved to a partner site. */
@@ -86,6 +92,49 @@ export async function deliverFileOrRecord(kind: ExportKind, name: string, file: 
   if (kind === "record_copy") await navigator.clipboard.writeText(text);
   else download(recordName, text, "text/plain");
 }
+
+/** What a site gives for the exports of its reviews (reviewDelivery), `R` its game's record. */
+export interface ReviewSite<R> {
+  /** The site's version, which the review file names. */
+  version: string;
+  /** The site's store of games, and its review files (@abstractclass/analysis's games.ts and reviewFile.ts). */
+  loadGame: (id: string) => Promise<ReadGame<R> | undefined>;
+  fileName: (record: string, id: string) => string;
+  exportReview: (id: string, version: string, models: Set<string> | null) => Promise<unknown>;
+  /** The link that shares a review: its record, its variations, and the engine, network and visits of its review. */
+  link: (origin: string, record: R, branches: KeptNode[], run: ReviewRun) => string;
+  /** Sends a review file to the partner site that its game came from (@abstractclass/import/partners.ts, partnerSite,
+   *  which checks the partner's page). */
+  saveToPartner: (partner: GamePartner, file: Promise<{ name: string; review: unknown }>) => Promise<void>;
+}
+
+/** The delivery of a review's exports (Hedge School's design 13), on the review page and beside each game in the Review
+ *  tab, with a site's parts. It delivers an export of the game `id`, whose record is `record`:
+ *  - the review file, to the partner site that the game came from (`partner`, Hedge School's design 18);
+ *  - the link that shares the review, copied. It names what the game's mark names: its deepest review that ran to its
+ *    end, also when the depth set now is another;
+ *  - the review file as a download, with the results of the networks that `manifest` ships;
+ *  - the annotated record, which `annotated` writes when it is asked for, copied or as a download.
+ *  It answers what to tell the player, when that is more than the menu's own note. */
+export const reviewDelivery = <R>(site: ReviewSite<R>) =>
+  async (kind: ExportKind, id: string, record: string, manifest: Manifest | null,
+         annotated: () => string | Promise<string>, partner?: GamePartner): Promise<ExportResult | void> => {
+    const name = site.fileName(record, id), file = () => site.exportReview(id, site.version, shippedModels(manifest));
+    if (kind === "partner_save") {
+      if (!partner) throw new Error("this game came from no partner site");
+      // No await before this call: the save page opens within the click. The file goes to it once the page is ready.
+      await site.saveToPartner(partner, file().then(review => ({ name, review })));
+      return { note: `Saved to ${partner.name}.` };
+    }
+    if (kind === "share_link") {
+      const stored = await site.loadGame(id), mark = stored?.game.reviewed;
+      if (!stored || !mark) throw new Error("the game's review is not done");
+      const branches = branchNodes((await dbGet<KeptBranches>(STORES.branches, id)) ?? null);
+      return copyReviewLink(site.link(location.origin, stored.record, branches, mark));
+    }
+    if (kind === "analysis_file") throw new Error("the review has no such export");
+    return deliverFileOrRecord(kind, name, file, annotated);
+  };
 
 /** The annotated record, copied or as a file: the review's and the Analysis board's last entries. */
 export const RECORD_EXPORTS: ExportItem[] = [

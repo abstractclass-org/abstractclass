@@ -6,8 +6,8 @@ import { resolveObjectURL } from "node:buffer";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords, type Again } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
-import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure, shareNote,
-         wholeBranches, type BoardExport } from "./exports.ts";
+import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure,
+         reviewDelivery, shareNote, wholeBranches, type BoardExport, type ExportKind, type ReviewSite } from "./exports.ts";
 
 /** The clipboard, as the browser gives it: the texts written to it. */
 const copied: string[] = [];
@@ -96,4 +96,52 @@ test("an open page's record: the variations on the screen, or a line where the e
 
 test("the Analysis board's record names the site and the network", () => {
   assert.equal(boardRecordNote("Test", "Lite", "b10c128"), "Test's Analysis board, with Lite (the network b10c128).");
+});
+
+/** A game's review of a test site, in a browser with no database (Node): the calls that the site's parts get. */
+const PARTNER = { name: "a partner", save: "https://partner.example/save" };
+const MANIFEST = { artifacts: [{ kind: "model", sha256: "net1" }, { kind: "module", sha256: "wasm" }] } as never;
+function testSite(parts: Partial<ReviewSite<string>> = {}) {
+  const calls: unknown[] = [];
+  const deliver = reviewDelivery<string>({
+    version: "v1",
+    loadGame: async () => undefined,
+    fileName: (record, id) => `${record}-${id}.json`,
+    exportReview: async (id, version, models) => { calls.push(["file", id, version, [...models ?? []]]); return { id }; },
+    link: () => { throw new Error("no link asked for"); },
+    saveToPartner: async (partner, file) => { calls.push(["save", partner, await file]); },
+    ...parts,
+  });
+  return { calls, run: (kind: ExportKind, partner?: typeof PARTNER) => deliver(kind, "g1", "rec", MANIFEST, () => "1. a *", partner) };
+}
+
+test("a review saved to its partner: the site's save gets the partner and the file, and the note names the partner", async () => {
+  const { calls, run } = testSite();
+  assert.deepEqual(await run("partner_save", PARTNER), { note: "Saved to a partner." });
+  assert.deepEqual(calls, [["file", "g1", "v1", ["net1"]], ["save", PARTNER, { name: "rec-g1.json", review: { id: "g1" } }]]);
+  assert.deepEqual(await files(), [], "no download");
+});
+
+test("the save starts within the click, before the file is ready, and its failure goes on", async () => {
+  let started = false;
+  const { run } = testSite({ exportReview: () => new Promise(() => {}), saveToPartner: () => { started = true; return Promise.reject(new Error("no answer")); } });
+  const saving = run("partner_save", PARTNER);
+  assert.equal(started, true, "called with no wait");
+  await assert.rejects(saving, /no answer/);
+});
+
+test("a game that came from no partner site has nowhere to save its review", async () => {
+  const { calls, run } = testSite();
+  await assert.rejects(run("partner_save"), /this game came from no partner site/);
+  assert.deepEqual(calls, []);
+});
+
+test("a review's file, record and link: the file with the shipped networks, and no link before the review is done", async () => {
+  const { calls, run } = testSite();
+  await run("review_file");
+  await run("record_file");
+  assert.deepEqual(await files(), [["rec-g1.json", '{"id":"g1"}'], ["rec-g1.txt", "1. a *"]]);
+  assert.deepEqual(calls, [["file", "g1", "v1", ["net1"]]]);
+  await assert.rejects(run("share_link"), /the game's review is not done/);
+  await assert.rejects(run("analysis_file"), /the review has no such export/);
 });

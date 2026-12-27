@@ -11,8 +11,9 @@
   import { importRecord } from "#lib/game/import.ts";
   import { pastedSource, readPasted } from "#lib/game/paste.ts";
   import { fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
-  import { SITE_NAME, SITE_VERSION } from "#lib/edition.ts";
-  import { deliverExport, loadReviewFile, reviewExports } from "#lib/game/reviewFile.ts";
+  import { SITE_NAME } from "#lib/edition.ts";
+  import { loadReviewFile } from "#lib/game/reviewFile.ts";
+  import { deliverExport, reviewExports } from "./reviewExports.ts";
   import { annotatedFromStore } from "#lib/review/exportText.ts";
   import { WORDS } from "#lib/review/gameFacts.ts";
   import { engineError, setVisitor, siteError, track } from "#lib/analytics.svelte.ts";
@@ -44,7 +45,7 @@
            }}
            exports={{
              items: reviewExports,
-             run: (kind, id, record, m) => deliverExport(kind, id, record, m, SITE_VERSION, () => annotatedFromStore(id, m)),
+             run: (kind, id, record, m) => deliverExport(kind, id, record, m, () => annotatedFromStore(id, m)),
            }}
            events={{ track, setVisitor, engineError, siteError, trackExport, trackImport, trackImportFailed, trackLoad,
                      trackLoadFailed }}>
