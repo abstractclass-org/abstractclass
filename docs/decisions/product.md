@@ -17208,8 +17208,15 @@ own line for it.
   WebKit 26.6) or on a crashed page (Chromium). In WebKit a held request still reached the server after it.
 - **What stays:** a request that a handler holds can still go on to its server as the page closes. WebKit did that
   before this change too.
-- **A context that a case makes is closed at the case's end.** A context for several cases is made in a `beforeAll`.
+- **A context that a case makes is closed at the case's end,** after its page log is written. A context for several
+  cases is made in a `beforeAll`.
+- **The proof keeps its case open.** Nothing in Playwright waits for a handler's error, so the error can come after its
+  case has ended. It then goes to the next case, or to none. In a probe with the handlers not ended, 5 of 24 errors
+  came too late for their case (Chromium 153). The cases of `page-log.spec.ts` wait for the handler in an `afterAll`,
+  which is still part of the case.
 
 abscls-jxc5.127. A case that reads PostHog's events on a server without `VITE_POSTHOG_KEY` now fails at its first look
 at them and says why (`tests/posthog.ts`). The sign is the site's own analytics module, served with no key in it, and
-not a shorter wait. A check that a page sent no event fails there too, as it would pass and show nothing.
+not a shorter wait. A check that a page sent no event fails there too, as it would pass and show nothing. The module is
+known by the attribute of Cloudflare's script, and a case of `page-log.spec.ts` on each site fails when that no longer
+tells it.

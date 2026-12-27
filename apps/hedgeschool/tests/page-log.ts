@@ -74,7 +74,7 @@ const testFonts = TEST_FONTS ? ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"]
  *  together: Playwright's client changes its list of routes at once, so the browser always has a route. Without the
  *  pages' own route, Playwright lets the requests that a page's handlers hold go on. Nothing waits for the browser's
  *  answer, which a crashed page or one in an endless loop could keep back. */
-function endRoutes(context: BrowserContext) {
+export function endRoutes(context: BrowserContext) {
   const abort = (route: Route) => route.abort().catch(() => undefined);
   void Promise.allSettled([context, ...context.pages()].flatMap(on =>
     [on.unrouteAll({ behavior: "ignoreErrors" }), on.route("**/*", abort)]));
@@ -160,7 +160,6 @@ body{font-family:"HS test font" !important}`;
     const lines = pageLogReader.take(testInfo);
     const made = browser.contexts().filter(c => !before.has(c));
     made.forEach(endRoutes);
-    await Promise.all(made.map(c => c.close()));
     for (const { pageError } of lines) {
       if (pageError === undefined) continue;
       const description = pageError.split("\n", 2).map(line => line.trim()).join("\n");
@@ -174,5 +173,7 @@ body{font-family:"HS test font" !important}`;
       await writeFile(path, logText(lines, start, head));
       await testInfo.attach("page-log", { path, contentType: "text/plain" });
     }
+    // Last: a close that fails or does not end must not lose the log.
+    await Promise.all(made.map(c => c.close()));
   }, { auto: true }],
 });

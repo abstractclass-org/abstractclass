@@ -2,11 +2,13 @@
 // with no catch gives Playwright's page error, also when the page goes at once, and in a page of the case's own context
 // and of a context that the case makes. Without the page log's script in the page (reportRejections) these cases see no
 // error. No request reaches PostHog.
+// On each site too, a page shows whether its server has PostHog's key (posthog.ts, hasKey).
 // Then the end of a case's route handlers (endRoutes): one that still reads a response as its case ends does not fail
-// the case, and the routes of a context that a beforeAll made serve each case of the file. These open a file of Hedge
-// School's that is no page of the site, so nothing else runs in the browser.
-import { expect, test, type BrowserContext } from "./page-log.ts";
-import { toPostHog } from "./posthog.ts";
+// the case, no request goes to the server for want of its handler, and the routes of a context that a beforeAll made
+// serve each case of the file. These open a file of Hedge School's that is no page of the site, so nothing else runs in
+// the browser.
+import { endRoutes, expect, test, type BrowserContext } from "./page-log.ts";
+import { answerPostHog, showsKey, toPostHog } from "./posthog.ts";
 
 /** A file of Hedge School's that runs no script. */
 const FILE = "/robots.txt";
@@ -44,28 +46,69 @@ for (const { site, base, variable } of SITES) {
       if (!own) await page.close();
     });
   }
+
+  // The sign rests on the site's analytics module, which holds the attribute of Cloudflare's script and the key. When
+  // the two part, or the attribute gets another name, a server with no key no longer says so in the other specs.
+  test(`${site}: a page shows that its server has PostHog's key`, async ({ context, page }) => {
+    test.skip(base === undefined, `${variable} gives no ${site} preview`);
+    await answerPostHog(context);
+    await page.goto(base ? new URL("/about", base).href : "/about");
+    await expect.poll(() => showsKey(page.url()), { timeout: 15_000 }).toBe(true);
+  });
 }
 
 for (const made of [false, true]) {
   for (const on of ["context", "page"] as const) {
     const where = made ? "a context that the case makes" : "the case's own context";
-    test(`a ${on}'s route handler that still reads a response as the case ends, in ${where}`, async (
-      { browser, context: own, baseURL }) => {
-      const context = made ? await browser.newContext({ baseURL }) : own, page = await context.newPage();
-      const closed = new Promise(resolve => page.once("close", resolve));
-      let hold!: () => void;
-      const held = new Promise<void>(resolve => (hold = resolve));
-      await { context, page }[on].route("**/held", async route => {
-        const response = await route.fetch({ url: new URL(FILE, baseURL).href });
-        hold();
-        await closed;
-        await response.text(); throw new Error("the read of a case that has ended");
+    test.describe(() => {
+      // The case stays open until its handler has ended: a later error would go to the next case, or to none.
+      let over: Promise<void> | undefined;
+      test.afterAll(() => over);
+      test(`a ${on}'s route handler that still reads a response as the case ends, in ${where}`, async (
+        { browser, context: own, baseURL }) => {
+        const context = made ? await browser.newContext({ baseURL }) : own, page = await context.newPage();
+        const held = Promise.withResolvers<void>(), closed = Promise.withResolvers<void>();
+        page.once("close", () => closed.resolve());
+        await { context, page }[on].route("**/held", async route => {
+          const response = await route.fetch({ url: new URL(FILE, baseURL).href });
+          const ended = Promise.withResolvers<void>();
+          over = ended.promise;
+          held.resolve();
+          await closed.promise;
+          try {
+            await response.text();
+            throw new Error("the read of a case that has ended");
+          } finally {
+            setImmediate(ended.resolve); // Playwright has the error by then
+          }
+        });
+        await page.goto(FILE);
+        await page.evaluate(() => { void fetch("/held").catch(() => undefined); });
+        await held.promise;
       });
-      await page.goto(FILE);
-      await page.evaluate(() => { void fetch("/held").catch(() => undefined); });
-      await held;
     });
   }
+}
+
+for (const on of ["context", "page"] as const) {
+  test(`the end of a ${on}'s route handlers: a held request stays held, and a new one is aborted`, async (
+    { context, page }) => {
+    await page.goto(FILE);
+    const held = Promise.withResolvers<void>();
+    await { context, page }[on].route("**/held", () => {
+      held.resolve();
+      return new Promise(() => undefined); // no answer
+    });
+    const first = await page.evaluateHandle(() => ({
+      result: fetch("/held").then(r => `HTTP ${r.status}`, () => "aborted"),
+    }));
+    await held.promise;
+    endRoutes(context);
+    // A request that Playwright lets go on has the server's answer within milliseconds.
+    expect(await first.evaluate(({ result }) =>
+      Promise.race([result, new Promise(resolve => setTimeout(resolve, 1_000, "held"))]))).toBe("held");
+    expect(await page.evaluate(() => fetch("/new").then(r => `HTTP ${r.status}`, () => "aborted"))).toBe("aborted");
+  });
 }
 
 test.describe("a context that a beforeAll made", () => {

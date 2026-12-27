@@ -106,6 +106,9 @@ export async function answerPostHog(context: BrowserContext): Promise<Sent[]> {
   });
 }
 
+/** Whether the server of the page at `url` has a PostHog key, as the pages have shown it so far (hasKey). */
+export const showsKey = (url: string) => withKey.get(new URL(url).origin);
+
 /** The properties that PostHog's client adds to every event: its own (`$…`), the project's key and the visitor's id,
  *  and the site's properties of the page (the visitor's `games_stored`, and `internal`). */
 const ADDED = new Set(["token", "distinct_id", "games_stored", "internal"]);

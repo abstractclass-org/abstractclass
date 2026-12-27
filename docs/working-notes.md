@@ -325,8 +325,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 
   Give the tests the addresses in `BASE_URL`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A worker takes its own ports.
   Open the pages once before the first run: two of Cyanotype's cases failed on the first visits to a new server, and
-  passed on the next run. `error-page.spec.ts` and `load-notice.spec.ts` need a build: they stop the
-  files under `/_app/immutable/`, which a development server does not have.
+  passed on the next run. `error-page.spec.ts` and `load-notice.spec.ts` need a build: they stop the files under
+  `/_app/immutable/`, which a development server does not have.
 - **This machine is often loaded** by the engine repository's training: its speed numbers are no baseline then.
   Compare two builds in pairs: each pair is one build's set of runs, then the other's, back to back, and the build
   that runs first takes turns. Before each set, read the machine's state (`scripts/machine status` in the planning
