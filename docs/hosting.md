@@ -17,7 +17,7 @@ entries before it).
 | The host | Cloudflare Pages, the project `hedgeschool`, with no Git connection | Serves the files that the deploy uploads, and runs the two Functions. Also at `hedgeschool.pages.dev`. |
 | The engine | GitHub Releases of the public repository `abstractclass-org/enclosure-engine` | The module and the networks, pinned by SHA-256 in `engine.lock.json`. The build downloads them. |
 | Visit counts | PostHog (one project for all the sites, section 4) and Cloudflare Web Analytics, both with no cookies | Counted in the browser (`src/lib/analytics.svelte.ts`). Cyanotype uses the same two (section 9). |
-| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On a push to `dev` whose commit has no green run yet, and in each run by hand: the check, the unit tests, the browser tests in Chromium on Linux and on Windows, and the load notice's cases in WebKit ("Deploy, check and roll back"). |
+| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On a push to `dev` that no green run of its commit covers, and in each run by hand: the check, the unit tests, the browser tests in Chromium on Linux and on Windows, and the load notice's cases in WebKit ("Deploy, check and roll back"). |
 | Documents | GitHub Actions (`.github/workflows/docs.yml`) | On each push to `dev`: refuses an added line over 120 characters in a Markdown file of the pushed range. |
 | Flips | GitHub Actions (`.github/workflows/flips.yml`) | By hand alone, with `scripts/flips-github.mjs`: the proof that a browser case fails when its cure is taken back ([working-notes.md](working-notes.md), "The proof that a browser case can fail"). |
 | Practice games | Cloudflare D1: `hedgeschool-games` for production, `hedgeschool-games-preview` for the previews. Cyanotype has `cyanotype-games` and `cyanotype-games-preview` | A Pages Function (`functions/api/practice-games.ts`) keeps each game against HedgeFund when it ends (design 25). Cyanotype's own Function keeps its games against StampDuty (section 9). |
@@ -824,23 +824,28 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
 ## Deploy, check and roll back
 
-- **Check the tests first:** release only a commit whose run of the workflow **Tests** passed (GitHub, the
-  repository's **Actions** tab). A run has seven test jobs, which run at the same time (`.github/workflows/tests.yml`).
-  A push cancels no run of the Tests and waits for no other commit's Tests, so each commit keeps its result.
+- **Check the tests first:** release only a commit that passed the workflow **Tests** in a run of its own, started by
+  hand on `dev`. A coordinator starts that run before the owner is asked whether to release the commit:
+  1. Start it while `dev` is at the commit: `gh workflow run tests.yml --ref dev`.
+  2. Find its id: `gh run list --workflow tests.yml --event workflow_dispatch --branch dev --commit <the full hash>`. A
+     run shows there some seconds after its start. When none shows after a minute, `dev` was at another commit.
+  3. Read it when it has ended: `gh run view <id>` shows the run and its seven test jobs. Each must be green.
+
+  Only this run counts for the release. The green mark beside the commit is not enough: it can come from the branch's
+  run, or from a push that ran no test (the next paragraph). The run by hand is a second sample, which finds the cases
+  that fail by chance.
 
   **A push does not repeat a green run.** The commit that a branch merges has a green run already, so the push to `dev`
-  first looks for a run that covers it. That is a run of the Tests at the same commit that ended green, with each of the
-  seven test jobs green in its newest attempt. With one, the test jobs stay out, and GitHub lists them as skipped. The
-  job `after-deploy` names that run in the job's summary and in the last line of its step "Wait for the Deploy of this
-  commit": `after-deploy: covered by run <id>, attempt <n>: <url>`. **A covered run counts by the run that it names:**
-  its own green mark says nothing more. In every other case the test jobs run: no such run, a red, cancelled or
-  unfinished one, one that lacks a test job, or no answer from GitHub. A run by hand always runs every job.
+  first looks for a run that covers it: the run of the Tests with the newest result at the same commit, if each of its
+  seven test jobs is green. With one, the test jobs stay out, and GitHub lists them as skipped. The job `after-deploy`
+  names that run in the job's summary and in the last line of its step "Look for a run that covers this one, or wait for
+  the Deploy": `after-deploy: covered by run <id>, attempt <n>: <url>`. **A covered run counts by the run that it
+  names:** its own green mark says nothing more. In every other case the test jobs run, for example when the newest
+  result is red or cancelled, or when GitHub gives no answer. A run by hand always runs every job, and so does a run
+  that is started again with **Re-run all jobs**.
 
-  **The commit of a release gets a run of its own.** Before the question to the owner whether to release a commit, start
-  one run on `dev` by hand, while `dev` is at that commit: `gh workflow run tests.yml --ref dev`. Check that the list of
-  the commit's runs by hand shows it with the branch `dev`:
-  `gh run list --workflow tests.yml --event workflow_dispatch --commit <the full hash>`. That run counts for the
-  release, not the covering one. It is a second sample, which finds the cases that fail by chance.
+  A run has seven test jobs, which run at the same time (`.github/workflows/tests.yml`). A push cancels no run of the
+  Tests and waits for no other commit's Tests, so each commit keeps its result.
 
   **The Deploy goes first.** GitHub runs 20 jobs at once for the organization. A push to `dev` starts one job of Tests,
   `after-deploy`, beside the Deploy's jobs. When no run covers the commit, the seven test jobs start when that Deploy

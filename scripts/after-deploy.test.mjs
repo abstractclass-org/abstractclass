@@ -23,26 +23,28 @@ async function call(...answers) {
   const why = await afterDeploy(COMMIT, "dev", {
     gh: args => { asked.push(args); return answers.length > 1 ? answers.shift() : answers[0]; },
     wait: async ms => { time += ms; },
-    now: () => time,
+    elapsed: () => time,
     say: line => said.push(line),
   });
   return { why, asked, said, time };
 }
 
-const OWN = 9; // the id of the run that asks
+// Each run started at the hour of its number, and GitHub lists the newest first
 const run = (id, more) => ({ id, head_sha: COMMIT, status: "completed", conclusion: "success", run_attempt: 1,
-  html_url: `https://run/${id}`, ...more });
+  run_started_at: `2026-12-27T0${id}:00:00Z`, html_url: `https://run/${id}`, ...more });
+const asking = run(9, { status: "in_progress", conclusion: null }); // the list holds the run that asks too
 const green = ["after-deploy", ...TEST_JOBS].map(name => ({ name, conclusion: "success" }));
 /** The green jobs, with this conclusion for the one with this name. */
 const but = (name, conclusion) => green.map(job => job.name === name ? { name, conclusion } : job);
-// GitHub lists a job with a matrix that its `if` left out once, without its parts
-const covered = [green[0], ...["test", "test-webkit", "test-windows"].map(name => ({ name, conclusion: "skipped" }))];
+// GitHub reads a job's `if` before its matrix. So it lists a job that was left out once, by the text of its `name:`
+const covered = [green[0], ...["test (${{ matrix.part }})", "test-webkit", "test-windows (${{ matrix.part }})"]
+  .map(name => ({ name, conclusion: "skipped" }))];
 
 /** Calls coveringRun with these runs in GitHub's list, and the jobs of each by its id. A string is a raw answer. */
 function cover(runs, jobs = {}) {
   const asked = [], said = [];
   const raw = value => typeof value === "string" ? { status: 0, stdout: value, stderr: "" } : value;
-  const found = coveringRun(COMMIT, OWN, {
+  const found = coveringRun(COMMIT, {
     gh: ([, path]) => {
       asked.push(path);
       const id = path.match(/runs\/(\d+)\/jobs/)?.[1];
@@ -55,7 +57,7 @@ function cover(runs, jobs = {}) {
 }
 
 test("a green run at the commit covers the push, when each test job of its newest attempt is green", () => {
-  const { id, asked } = cover([run(OWN, { status: "in_progress", conclusion: null }), run(5, { run_attempt: 2 })]);
+  const { id, asked } = cover([asking, run(5, { run_attempt: 2 })]);
   assert.equal(id, 5);
   assert.deepEqual(asked, [
     `repos/{owner}/{repo}/actions/workflows/tests.yml/runs?head_sha=${COMMIT}&per_page=100`,
@@ -66,20 +68,36 @@ test("a green run at the commit covers the push, when each test job of its newes
 for (const [name, runs] of Object.entries({
   "no run": [],
   "a red run": [run(5, { conclusion: "failure" })],
-  "a cancelled run": [run(5, { conclusion: "cancelled" })],
-  "an unfinished run": [run(5, { status: "in_progress", conclusion: null })],
+  "an unfinished run": [asking],
   "a run at another commit": [run(5, { head_sha: "f".repeat(40) })],
-  "the run itself": [run(OWN)],
 })) test(`${name} covers nothing, and its jobs are not read`, () => {
   const { id, asked } = cover(runs);
   assert.equal(id, undefined);
   assert.equal(asked.length, 1);
 });
 
-for (const name of TEST_JOBS) test(`a run without a green ${name} covers nothing`, () => {
-  assert.equal(cover([run(5)], { 5: green.filter(job => job.name !== name) }).id, undefined);
+for (const conclusion of ["failure", "cancelled"]) test(`the newest result decides, beside a ${conclusion}`, () => {
+  const { id, said } = cover([asking, run(6, { conclusion }), run(5)]);
+  assert.equal(id, undefined);
+  assert.deepEqual(said, [`after-deploy: no covering run: the newest run that counts is ${conclusion}: https://run/6`]);
+  assert.equal(cover([run(6), run(5, { conclusion })]).id, 6);
+  // A run that was started again keeps its place in the list
+  const again = run(5, { conclusion, run_attempt: 2, run_started_at: run(7).run_started_at });
+  assert.equal(cover([run(6), again]).id, undefined);
+});
+
+test("a newer run that has not ended hides no green one, unless it was started again after a result", () => {
+  const waiting = { status: "queued", conclusion: null };
+  assert.equal(cover([asking, run(6, waiting), run(5)]).id, 5);
+  assert.equal(cover([asking, run(6, { ...waiting, run_attempt: 2 }), run(5)]).id, undefined);
+});
+
+test("a run without each test job green covers nothing", () => {
+  for (const name of TEST_JOBS) {
+    assert.equal(cover([run(5)], { 5: green.filter(job => job.name !== name) }).id, undefined, name);
+  }
   for (const conclusion of ["failure", "cancelled", "skipped", null]) {
-    assert.equal(cover([run(5)], { 5: but(name, conclusion) }).id, undefined, `${conclusion}`);
+    assert.equal(cover([run(5)], { 5: but(TEST_JOBS[0], conclusion) }).id, undefined, `${conclusion}`);
   }
 });
 
@@ -139,13 +157,6 @@ test("a Deploy that does not end stops the wait at the limit", async () => {
   assert.equal(time, LIMIT);
 });
 
-test("the wait's limit counts from the script's start, so the first question takes no time of its step", async () => {
-  let time = LIMIT;
-  const why = await afterDeploy(COMMIT, "dev",
-    { gh: () => deploy("in_progress"), wait: async ms => { time += ms; }, now: () => time, say() {}, start: 0 });
-  assert.match(why, /^the limit passed after 15.0 min/);
-});
-
 test("a call that fails is asked again, and is no missing Deploy", async () => {
   const { why, said } = await call(...Array(20).fill(failed), deploy("completed", "success"));
   assert.equal(why, "the Deploy ended as success after 5.0 min: https://run/5");
@@ -163,7 +174,7 @@ test("calls that all fail, or that give no list, stop the wait at the limit", as
 });
 
 /** Calls the script as the workflow does, with a gh that gives the first answer whose key is in the path. */
-function callScript(answers) {
+function callScript(answers, attempt = 1) {
   const fake = `import child from "node:child_process";
     import { syncBuiltinESMExports } from "node:module";
     const answers = ${JSON.stringify(Object.entries(answers))};
@@ -180,7 +191,7 @@ function callScript(answers) {
     for (const file of Object.values(files)) writeFileSync(file, "");
     const { status, stdout, stderr } = spawnSync(process.execPath,
       ["--import", `data:text/javascript,${encodeURIComponent(fake)}`, script, COMMIT, "dev"],
-      { encoding: "utf8", env: { ...process.env, ...files, GITHUB_RUN_ID: `${OWN}` } });
+      { encoding: "utf8", env: { ...process.env, ...files, GITHUB_RUN_ATTEMPT: `${attempt}` } });
     assert.equal(status, 0, stderr);
     return { stdout, output: readFileSync(files.GITHUB_OUTPUT, "utf8"),
       summary: readFileSync(files.GITHUB_STEP_SUMMARY, "utf8") };
@@ -189,13 +200,23 @@ function callScript(answers) {
   }
 }
 
-// In a Node without import.meta.main (older than 22.18) the script does nothing and exits with 0: these two fail there.
+// In a Node without import.meta.main (older than 22.18) the script does nothing and exits with 0: these three fail
+// there.
+const covering = {
+  "/tests.yml/": answer({ workflow_runs: [asking, run(5, { run_attempt: 2 })] }),
+  "/runs/5/jobs": answer({ jobs: green }),
+  "/deploy.yml/": deploy("completed", "success"),
+};
 test("a covered call names the run in its last line, the summary and the output, and waits for no Deploy", () => {
   const line = "after-deploy: covered by run 5, attempt 2: https://run/5\n";
-  assert.deepEqual(callScript({
-    "/tests.yml/": answer({ workflow_runs: [run(OWN), run(5, { run_attempt: 2 })] }),
-    "/runs/5/jobs": answer({ jobs: green }),
-  }), { stdout: line, output: "covered=5\n", summary: line });
+  assert.deepEqual(callScript(covering), { stdout: line, output: "covered=5\n", summary: line });
+});
+
+test("a run that is started again is not covered, so a red run turns green by its tests alone", () => {
+  assert.deepEqual(callScript(covering, 2), {
+    stdout: "after-deploy: the Tests start: the Deploy ended as success after 1.0 min: https://run/5\n",
+    output: "", summary: "",
+  });
 });
 
 test("any other call ends with the line that says why the wait ended, and gives no output", () => {

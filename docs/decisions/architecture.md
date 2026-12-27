@@ -1309,11 +1309,14 @@ then ran the same seven jobs on the same commit again.
 - **No run of `dev` does more than a branch's:** `tests.yml` has no secret and keeps no artifact but a failure's. It
   starts by a push to `dev` or by hand, never for a pull request, so a run at the same commit ran the same workflow on
   the same files.
-- **The change:** the job `after-deploy` first looks for a green run at the commit, with each test job of today's
-  `tests.yml` green by its name in the newest attempt (`coveringRun` in `scripts/after-deploy.mjs`). It names that run
-  in its log, its summary and its output `covered`, and the test jobs stay out.
-- **The Tests run by default.** Only a run's id in `covered` keeps them out. A failed call, a step past its limit or a
-  lost runner leaves the output empty.
+- **The change:** the job `after-deploy` first asks GitHub for a run that covers the push (`coveringRun` in
+  `scripts/after-deploy.mjs`). It names that run in its log, its summary and its output `covered`, and the test jobs
+  stay out. An empty output runs them: a failed call, a step past its limit or a lost runner.
+- **The newest result decides.** A red or cancelled run that is newer than a green one at the commit is a doubt, so the
+  Tests run. This costs nothing: of the 155 pushes to `dev` in the newest 400 runs (from 2026-12-08), 154 had a green
+  run at their commit, and it was the newest result each time.
+- **A run that is started again runs every job.** `58823f04` has a green run of its branch beside `dev`'s red one. A
+  cover would turn that red run green with no test.
 - **A covered run covers nothing.** It ends green with its test jobs skipped, so its conclusion alone would pass a
   commit that no job tested. So the script reads each job. It has a list of their names, and
   `scripts/test-parts.test.mjs` compares the list with `tests.yml`.

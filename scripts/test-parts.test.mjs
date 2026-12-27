@@ -1,10 +1,10 @@
 // Tests that the parts of the browser tests in .github/workflows/tests.yml take each spec file once, on Linux (the job
 // test) and on Windows (test-windows). A part's pattern goes to Playwright's --grep or --grep-invert, which test it
 // against the case's project, file and titles, joined by spaces.
-// Also that each check of check:all runs in each run of the workflow: "test (long)" runs them all, and each other job
-// the engine and build steps. And that the parts of a job, which install the same browser, share one cache of it.
-// And that each job of the tests starts after the job after-deploy, unless that job named a run that covers this one, and
-// that the script of that job knows each test job by its name.
+// Also that each check of check:all runs in each run that no other run covers: "test (long)" runs them all, and each
+// other job the engine and build steps. And that the parts of a job, which install the same browser, share one cache of
+// it. And that each job of the tests starts after the job after-deploy, unless that job named a run that covers this
+// one, and that the script of that job knows each test job by its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
