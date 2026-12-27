@@ -30,7 +30,7 @@
         load: async text => site.loadReviewFile(text, await site.manifest()),
         keep: setGamePartner,
       });
-      site.trackLoad("partner_review", site.moves(file.record), { with_results: file.analyses.length > 0 });
+      site.trackLoad("partner_review", site.moveCount(file.record), { with_results: file.analyses.length > 0 });
       openReview(id);
     } catch (e) {
       phase = { at: "failed", help: keepHelp(e),

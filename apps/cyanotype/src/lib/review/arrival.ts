@@ -17,6 +17,6 @@ import { manifestToLoad } from "./recordCheck.ts";
 export const ARRIVAL: ArrivalSite = {
   name: SITE_NAME, engine: ENGINE_NAME, words: WORDS, paste: "a game record", source: "strategyjam.org",
   manifest: manifestToLoad, decodeShare, importShare,
-  receiveKeptReview, loadReviewFile, moves: record => parseRecord(record).moves.length, playerNames, networkName,
+  receiveKeptReview, loadReviewFile, moveCount: record => parseRecord(record).moves.length, playerNames, networkName,
   track, trackLoad, trackLoadFailed, engineError,
 };

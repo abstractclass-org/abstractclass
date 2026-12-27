@@ -22,9 +22,10 @@ export interface ArrivalSite extends Pick<ReturnType<typeof importEvents>, "trac
   source: string;
   /** The engine's manifest, or a throw of why the site has none. */
   manifest: () => Promise<Manifest>;
-  /** Reads a shared review's text (`packed`), and keeps its game with the sender's network, null when the site does not
-   *  ship it. The engine's rules check the game first. It answers the game's id. */
+  /** Reads a shared review's text (`packed`). */
   decodeShare: (packed: string) => SharedReview;
+  /** Keeps a shared review's game with the sender's network, null when the site does not ship it. The engine's rules
+   *  check the game first. It answers the game's id. */
   importShare: (shared: SharedReview, network: string | null) => Promise<string>;
   /** Receives a review that a partner site kept: partnerSite's own (@abstractclass/import/partners.ts), which checks
    *  the link's partner, the page that sends the file, and the save page. */
@@ -32,7 +33,7 @@ export interface ArrivalSite extends Pick<ReturnType<typeof importEvents>, "trac
   /** Checks a review file and keeps its game and its results. */
   loadReviewFile: (text: string, manifest: Manifest) => Promise<LoadedReview>;
   /** The number of moves of a file's record. */
-  moves: (record: string) => number;
+  moveCount: (record: string) => number;
   playerNames: (tags: Record<string, string>) => { blue: string; red: string };
   networkName: (id: string) => string;
   /** The site's analytics (Hedge School's design 17), beside its load events. */
