@@ -17151,3 +17151,24 @@ board back without a new load of the page, which would lose the lesson's progres
 - **The page itself has no browser case,** as Learn is not in the Early Access edition. It was checked by hand on the
   development server of the full edition, in two cases. In one, the engine failed at the check. In the other, an illegal
   edge was entered before the engine gave the legal edges.
+
+### Cyanotype: a line's numbers beside their hexes late in a game (2026-12-27)
+
+A number of the engine's line was 14 pixels wide only while a hex was about 32 pixels wide or more. At the board's own
+fit, after move 86 of the stored seed12 game, it was 4 pixels wide on a wide page and 2 on a phone. In the image's file
+it was 9.
+
+- **The three ways:** (A) a least size: the number stands beside its small hex with a short line to it. (B) the image
+  shows the part of the board round the line, with a small map of the whole. (C) the board zooms in when a player
+  chooses a line.
+- **Why A:** it is the one way that works on the page and in the image, and the view stays as the player left it. B does
+  nothing for the page. C moves the board at each choice and does nothing for the image. Neither reaches 14 pixels for a
+  line that is spread over the field.
+- **The measure:** 7 stored games, 627 positions, 11,924 of the engine's lines with 38,236 numbers, at the board's fit
+  on a page 1,376 pixels wide, on one 390 wide and in the image. It ran the rule in Node, without a browser. No number
+  was under 14 pixels, touched another, moved as the line grew, or was hidden while its hex showed. Each found a place.
+- **Places from the earlier numbers alone:** in 3% of the lines on the wide page, 5% on the phone and 4% in the image, a
+  later move's dot is under an earlier number. A rule that knows the whole line would avoid that, but the board gets
+  only the moves that show. The rest of the short line still shows, so the rule stays simple.
+- **Short lines:** half are under 14 pixels long, and 99 of 100 under 20. A few are long, up to 251 pixels on the wide
+  page: their hexes show only in the narrow strip between the hands' panel and the field's edge.

@@ -12,10 +12,17 @@ import { boardLine } from "../review/boardLine.ts";
 import type Board from "./Board.svelte";
 import type { Hex } from "./hex.ts";
 import { turnInHands } from "./position.ts";
+import { NUMBER_MIN } from "./stack.ts";
 
 /** The board's size as it is drawn for an image, square. It sets the scale of the parts that the board sizes in
  *  pixels (the hands, their text, the gaps): the canvas then scales the drawing to the image's width. */
 const AREA = { width: 600, height: 600 } as const;
+
+/** The width, in pixels, at which the image is reckoned to be looked at: there, a number of the line is as wide as the
+ *  page's least number (stack.ts, NUMBER_MIN). The file is 1,200 pixels wide or more, and a chat shows it smaller. At 600
+ *  a number is 14 pixels wide, and on a phone that shows the image 390 pixels wide, 9. A smaller width here would
+ *  make the numbers larger, and they would cover more of the field. */
+const SHOWN_WIDTH = 600;
 
 /** A board's line as the board draws it. */
 const lineOf = (b: ImageBoard<Blueprints>) => (b.line.length ? boardLine(b.line, b.position.blueprints) : null);
@@ -49,7 +56,7 @@ export const imageBoard = (b: ImageBoard<Blueprints>, all: readonly ImageBoard<B
   line: lineOf(b),
   notes: b.notes,
   still: true,
-  image: { ...AREA, fit: fitOf(all) },
+  image: { ...AREA, fit: fitOf(all), number: NUMBER_MIN * AREA.width / SHOWN_WIDTH },
 });
 
 /** The board's drawing: the field's SVG and each hand's, joined into one SVG in the board's proportions. */

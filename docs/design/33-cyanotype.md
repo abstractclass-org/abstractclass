@@ -825,7 +825,8 @@ build). The decision log gives the measurements that led to each choice.
    numbers in this form: a number beside the hex would read as the blueprint's number, and the board numbers the
    line's moves. The form "Dots" keeps the board's numbers in its dots.
 6. **The board's numbers:** a line's move has its number in a small disc at its anchor cell's corner, so that the cell
-   shows. An edit's number is at its cell's corner, in the hand. The board shows the hands after the line's last move
+   shows. Where the hexes are small, the number stands beside its hex ("A number is never too small to read" below). An
+   edit's number is at its cell's corner, in the hand. The board shows the hands after the line's last move
    drawn, and a player's later edit can move a blueprint's frame. So each edit's number and arrow go to where its cell
    and its old place are in the hands shown, at each length of the line (`boardLine` in `src/lib/review/boardLine.ts`,
    with `movesInHands` in `src/lib/board/position.ts`). Where a line moves one cell twice, or places twice on one
@@ -834,6 +835,24 @@ build). The decision log gives the measurements that led to each choice.
    in the middle of the next hex and read as that hex's. In a hand the later number keeps the place. Where the
    earlier one then has no room under the hand's top edge, both stand lower. An edit candidate has its rank in a small
    badge at its cell's corner, in the hand.
+   - **A number is never too small to read** (`numberPlaces` in `src/lib/board/stack.ts`): the field shows the whole
+     game, so a hex is about 9 pixels wide after move 86 on a wide page, and 5 on a phone. A number of a line on the
+     field is 14 pixels wide or more. While its usual place gives it that width, nothing changes. In smaller hexes the
+     disc keeps 14 pixels and stays on its hex. When it would take more than 65% of the hex's width, it hides the cell,
+     so it stands beside the hex, with a short line to a dot on the hex. The lines and the dots are under all the
+     numbers. The numbers of one line change together, because their hexes have one size. Only a number that has no room
+     on its hex (a second one, or one at the field's edge) leaves it a little earlier.
+   - **The place beside the hex:** the nearest one that touches no earlier number, is on no earlier short line and
+     covers no anchor hex of the line up to its own. Its own short line goes under no earlier number. Where no place has
+     all of this, the number takes the nearest place that touches no other. In a field with no room left, it is as small
+     as before, in its usual place. A number depends on the ones before it alone, so none moves while more of the line
+     shows. A later move's dot can then be under an earlier number. The rest of its short line still shows.
+   - **What lies over the field:** a number whose hex shows stands clear of the hands' panel, the zoom buttons and the
+     field's edges. A number whose hex is hidden can be hidden too.
+   - **When the places change:** at a new line, at each step of a zoom, and at the end of a pan or of a drag of the
+     panel. During a pan the numbers move with the cells.
+   - **Another site** whose field grows would take `numberPlaces` from here into a package, with its own hexes' middles
+     and its own usual place. Hedge School's and Mistak's boards have a fixed size and do not need it.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the
@@ -1036,11 +1055,15 @@ gives its own parts:
    shared board of an image (`ImageBoard` in `packages/review/src/game.ts`) gives the earlier move in its field
    `earlier`. Hedge School's image does not read it: its board marks the last edge alone. The board is square, as
    Hedge School's is: 600 pixels on a side as it is drawn, with one hand in a row above the field and one below it, as
-   on a phone.
+   on a phone. The line's numbers follow the page's rule (item 6 of "The review and the Analysis board"). The file is
+   1,200 pixels wide or more, and a chat shows it smaller. The constant `SHOWN_WIDTH` holds the width at which a number
+   is 14 pixels wide: 600. This width is a choice, and no chat's width was measured. In a file 1,310 pixels wide a
+   number is about 31 pixels wide.
 2. **The fit holds the line.** The board's fit holds the position's cells and also each placement of the line, so the
    image shows each move that it numbers. Each frame of the animated image has the same view: its fit holds the whole
    line's placements, and the captures of the move before the line, as the board on screen keeps its view while a line
    plays. The board on screen does not fit the line: it would move under the pointer each time that a line shows.
+   The numbers keep their places too: a number depends on the view and on the numbers before it alone.
 3. **One SVG of three.** The board is three SVGs: the field and each hand. The review package's drawing of a board of
    several SVGs (`joinedSvg`) copies each one with its computed styles, at its place on the board, into one SVG. The
    gaps between them show the caption's background. The copy writes in the notes' joins and paint order too, which

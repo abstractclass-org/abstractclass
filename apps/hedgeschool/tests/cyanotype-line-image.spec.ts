@@ -7,8 +7,9 @@
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
 // old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
-// anchor hex, both numbers stand on it and nothing hides either. The engine is off. Without the engine's
-// files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
+// anchor hex, both numbers belong to it and nothing hides either. Late in a game each number can be read, on a wide page,
+// on a phone and in the image, and a pan moves none beside the cells. The engine is off. Without the engine's files the
+// tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
 import { downloaded, expectThemedImages, generateImage, imageBoards, keepImageBoards, lineImageBoard, numbersDrawn, type ImageChecks }
   from "./line-image.ts";
-import { toMove } from "./move-header.ts";
+import { candidateRows, toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 
 /** Where the board's colour shows in Cyanotype's image: the field's top left corner, under Blue's hand. The board is
@@ -201,24 +202,85 @@ for (const { name, after, open, at } of LINES) test(`the engine's line marks its
   }
 });
 
-/** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), from the top down: each
- *  number with the hex where its disc's middle is, and "hidden" where a player does not see its whole disc
- *  (line-image.ts, numbersDrawn). */
-const fieldNumbers = async (page: Page, drawing?: string) => (await numbersDrawn(page, drawing))
-  .toSorted((a, b) => a.y - b.y || a.x - b.x)
-  .map(d => `${d.number} on ${hexKey(hexAt(d.x, d.y))}${d.seen ? "" : ", hidden"}`);
+/** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), in the line's order: each
+ *  number with its hex, which is where its short line starts, or else where its disc's middle is, and "hidden" where a
+ *  player does not see its whole disc (line-image.ts, numbersDrawn). */
+const fieldNumbers = async (page: Page, drawing?: string) => named(await numbersDrawn(page, drawing));
+const named = (numbers: Awaited<ReturnType<typeof numbersDrawn>>) => numbers
+  .map(d => `${d.number} on ${hexKey(hexAt(...(d.from ?? [d.x, d.y]) as [number, number]))}${d.seen ? "" : ", hidden"}`);
+
+/** Opens the stored review of the seed12 game after move 86, whose first choice is 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5: its
+ *  moves 1 and 5 have one anchor hex. At the board's own fit a hex is about 9 pixels wide there, on a wide page. The
+ *  board shows a line at once, and not one move at a time (`lineSteps`). */
+async function lateLine(page: Page) {
+  const results = readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses;
+  await storeReview(page, { lineSteps: false }, { results });
+  await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
+  await expect(page.getByText(/^Review done/)).toBeAttached({ timeout: 120_000 });
+  await toMove(page, 86);
+}
+const LATE = ["1 on -6,5", "2 on -8,7", "3 on -4,5", "4 on -6,4", "5 on -6,5"];
+
+/** Checks that a player can read each number of that line, on the page or in an image's board: its disc is `least` pixels
+ *  wide or more, shows whole, and touches no other. */
+async function expectReadable(page: Page, least: number, drawing?: string) {
+  const numbers = await numbersDrawn(page, drawing), circles = numbers.map(n => n.circle);
+  expect(named(numbers), "the numbers with their hexes").toEqual(LATE);
+  expect(Math.min(...circles.map(c => 2 * c.r)), "the narrowest number, in pixels").toBeGreaterThan(least - 0.01);
+  const gaps = circles.flatMap((a, i) => circles.slice(0, i).map(b => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r));
+  expect(Math.min(...gaps), "the smallest gap between two numbers, in pixels").toBeGreaterThan(0);
+}
+const lineMoves = (page: Page) => page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
+/** Chooses the first candidate, so that its whole line stays on the board. */
+const chooseFirst = async (page: Page) => {
+  await candidateRows(page).first().locator("td").nth(1).click();
+  await expect.poll(async () => (await numbersDrawn(page)).length).toBe(LATE.length);
+};
+
+for (const [width, height] of [[1376, 952], [390, 844]]) test(`late in a game each number of the line can be read, ${width} wide`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width, height });
+  await lateLine(page);
+  if (width < 800) await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+  await chooseFirst(page);
+  await page.locator(".board-wrap").first().evaluate(e => e.scrollIntoView({ block: "center" }));
+  await expectReadable(page, 14);
+});
+
+test("late in a game each number of the line can be read in the saved image", async ({ page }) => {
+  test.setTimeout(180_000);
+  await lateLine(page);
+  await keepImageBoards(page);
+  await expect(lineMoves(page), "the moves of the line").toHaveCount(LATE.length);
+  // The board is drawn 600 pixels wide, the width at which the image is reckoned to be looked at (image.ts, SHOWN_WIDTH)
+  await expectReadable(page, 14, await lineImageBoard(page, lineMoves(page).last()));
+});
+
+test("a pan moves the line's numbers with the cells, and sets their places again at its end", async ({ page }) => {
+  test.setTimeout(180_000);
+  await lateLine(page);
+  await chooseFirst(page);
+  const places = async () => (await numbersDrawn(page)).map(({ x, y }) => [x, y]);
+  const before = await numbersDrawn(page), box = (await page.locator(".field > svg").first().boundingBox())!;
+  const third = before[2], from = [box.x + 0.6 * box.width, box.y + 0.85 * box.height] as const;
+  // Until the field's right edge cuts the third number in half. Its hex, on the number's left, still shows
+  const by = box.x + box.width - third.circle.x;
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + by, from[1], { steps: 8 });
+  await expect.poll(async () => Math.abs((await numbersDrawn(page))[2].circle.x - box.x - box.width), "the pan").toBeLessThan(2);
+  expect(await places(), "the places while the player pans").toEqual(before.map(({ x, y }) => [x, y]));
+  await page.mouse.up();
+  await expect.poll(async () => (await numbersDrawn(page))[2].seen, "the third number shows whole after the pan").toBe(true);
+  expect((await places())[2], "its place after the pan").not.toEqual([third.x, third.y]);
+});
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
   test.setTimeout(180_000);
-  await storeReview(page, {}, { results: readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses });
-  await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
-  await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
-  // The first choice after move 86: 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5. Its moves 1 and 5 have one anchor hex.
-  const lengths = [[3, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "2 on -8,7"]],
-                   [4, ["4 on -6,4", "1 on -6,5", "3 on -4,5", "5 on -6,5", "2 on -8,7"]]] as const;
-  await toMove(page, 86);
+  await lateLine(page);
+  const lengths = [[3, LATE.slice(0, 4)], [4, LATE]] as const;
   await keepImageBoards(page);
-  const moves = page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
+  const moves = lineMoves(page);
   await expect(moves, "the moves of the line").toHaveCount(5);
   for (const [k, numbers] of lengths) {
     await moves.nth(k).hover();

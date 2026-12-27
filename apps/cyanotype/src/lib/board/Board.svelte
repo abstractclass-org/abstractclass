@@ -50,7 +50,7 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { DISC, discAt } from "./stack.ts";
+  import { DISC, NUMBER_MIN, numberPlaces } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -119,8 +119,9 @@
     targets?: Hex[];
     // A board for an image (the image of a line, board/image.ts): this area, given and not measured, so that the board
     // draws in the task that mounts it, and the hexes that its fit holds besides the cells (`fit`): the line's
-    // placements, the same in each frame of an animated image, so that the image shows each one in one view.
-    image?: (Size & { fit: Hex[] }) | null;
+    // placements, the same in each frame of an animated image, so that the image shows each one in one view. And the
+    // least width of a line's number in this area (`number`), as an image shows smaller than it is drawn.
+    image?: (Size & { fit: Hex[]; number: number }) | null;
     // The part of the plane that the fit holds in place of the cells (the home page's scene, home/sceneView.ts), so
     // that the board zooms in on it. The rest of the field draws round it, as far as the area reaches. Only with the
     // hands in boxes: the hands' panel fits round the cells (`fitted`).
@@ -239,6 +240,13 @@
    *  makes the hexes small. Its dashes keep their proportion to it. */
   const gameTurnWidth = $derived(Math.max(0.13, 1.5 / view.scale));
   const vb = $derived(viewBox(view, field));
+  // The places of the line's numbers (stack.ts), taken from the view and from what lies over the field: again at each step
+  // of a zoom, and after a pan or a drag of the panel, at its end. While the player pans, the numbers move with the cells
+  // (`panFrom`, the view where the pan began).
+  let panFrom = $state.raw<View | null>(null);
+  const numbersView = $derived(panFrom?.scale === view.scale ? panFrom : view);
+  const numbers = $derived(numberPlaces(drawnAnchors,
+    { view: numbersView, field, over: still ? [] : hasPanel ? [panelAt, zoomRect] : [zoomRect] }, image?.number ?? NUMBER_MIN));
   /** Shows all the cells: the fit, with the panel again. */
   function fitAll() { manual = null; placedByPlayer = false; }
   // A drag of the panel's top strip moves it, and a drag of its handle resizes it. Each keeps the pointer's offset from
@@ -513,10 +521,14 @@
     if (!pointers.has(ev.pointerId)) return;
     pointers.set(ev.pointerId, p);
     if (gesture?.kind === "pinch" && pointers.size === 2) {
+      panFrom = null;
       manual = pinch(gesture.start, field, gesture.from, twoFingers());
     } else if (gesture?.kind === "press") {
       if (!gesture.moved && Math.hypot(p.x - gesture.x, p.y - gesture.y) > DRAG_PX) gesture.moved = true;
-      if (gesture.moved) manual = pan(gesture.start, p.x - gesture.x, p.y - gesture.y);
+      if (gesture.moved) {
+        panFrom = gesture.start;
+        manual = pan(gesture.start, p.x - gesture.x, p.y - gesture.y);
+      }
     }
   }
   /** A pointer up, or its press cancelled (`click` false). The press ends first, in the view that it held. Then, with
@@ -545,6 +557,7 @@
       return;
     }
     if (!pointers.delete(ev.pointerId)) return;
+    panFrom = null;
     if (gesture?.kind === "press" && !gesture.moved && click) {
       const p = local(ev), h = hexUnder(p), c = placementAt(h), touch = ev.pointerType !== "mouse";
       if (notes.length) onnotes?.([]);
@@ -604,6 +617,17 @@
   {@const [x, y] = center(h)}
   <rect x={x - 0.6} y={y - 0.6} width="1.2" height="1.2" rx="0.28" class="rank" />
   <text {x} y={y + 0.27} class="badge-number">{rank}</text>
+{/snippet}
+
+<!-- The last hint's ring, with a halo in the board's colour, so that it reads on a cell of either player. A circle, where
+     a note's ring is a hex. It keeps its size on the screen where a big game makes the hexes small. -->
+{#snippet hintRing()}
+  {#if ringHex}
+    {@const [cx, cy] = center(ringHex)}
+    <g transform="translate({cx} {cy}) scale({Math.max(1, RING_SCALE / view.scale)})">
+      <circle r="0.62" class="ring-halo" /><circle r="0.62" class="ring" />
+    </g>
+  {/if}
 {/snippet}
 
 {#snippet handOf(p: Player)}
@@ -786,8 +810,9 @@
         {/if}
 
         <!-- The engine's line from the candidate pointed at or pinned (KaTrain's and Lizzie's way): each placement's
-             cells faded and dashed in the mover's colour, numbered from the candidate, which is 1, on its hex. Its
-             captured cells are drawn as the last move's are. A line's edits are numbered in the hands. -->
+             cells faded and dashed in the mover's colour, numbered from the candidate, which is 1. Its captured cells
+             are drawn as the last move's are. A line's edits are numbered in the hands. The numbers go over the hint's
+             ring, which can be on a hex of the line. -->
         {#if drawn.length}
           <g class="line">
             {#each lineCaptured as c, i (i)}
@@ -800,14 +825,26 @@
                 {/each}
               {/if}
             {/each}
+            {@render hintRing()}
+            <!-- The numbers (stack.ts, numberPlaces): each in a small disc at the anchor cell's corner, so that the cell
+                 stays in view, or beside its hex where the hexes are small. Then a short line leads to it from a dot on the
+                 hex, under all the discs. -->
             {#each drawn as l, i (i)}
-              {@const disc = discAt(drawnAnchors, i)}
-              {#if disc}
-                <!-- The number, in a small disc at the anchor cell's corner: the cell stays in view. Where the line places
-                     twice on one anchor hex, both numbers stand on it, the earlier one above. -->
-                {@const [cx, cy] = disc}
-                {@const r = DISC.r}
-                <circle {cx} {cy} {r} stroke-width={DISC.outline} class="line-badge p{l.move.player}" />
+              {@const at = numbers[i]}
+              {#if at?.from}
+                {@const [x, y] = at.from}
+                {@const w = 1.5 / view.scale}
+                {@const d = `M${x} ${y}L${at.x} ${at.y}`}
+                <path {d} stroke-width={3 * w} class="line-leader" />
+                <path {d} stroke-width={w} class="line-leader p{l.move.player}" />
+                <circle cx={x} cy={y} r={Math.max(0.3, 2 / view.scale)} stroke-width={w / 2} class="line-dot p{l.move.player}" />
+              {/if}
+            {/each}
+            {#each drawn as l, i (i)}
+              {@const at = numbers[i]}
+              {#if at}
+                {@const { x: cx, y: cy, r } = at}
+                <circle {cx} {cy} {r} stroke-width={DISC.outline * (r / DISC.r)} class="line-badge p{l.move.player}" />
                 <text x={cx} y={cy + 0.42 * r} style:font-size="{1.2 * r}px" class="badge-number">{i + 1}</text>
               {/if}
             {/each}
@@ -837,14 +874,7 @@
           </g>
         {/if}
 
-        <!-- The last hint's ring, with a halo in the board's colour, so that it reads on a cell of either player. A
-             circle, where a note's ring is a hex. It keeps its size on the screen where a big game makes the hexes small. -->
-        {#if ringHex}
-          {@const [cx, cy] = center(ringHex)}
-          <g transform="translate({cx} {cy}) scale({Math.max(1, RING_SCALE / view.scale)})">
-            <circle r="0.62" class="ring-halo" /><circle r="0.62" class="ring" />
-          </g>
-        {/if}
+        {#if !drawn.length}{@render hintRing()}{/if}
 
         <!-- The quality labels of the turn just played, as Hedge School's board draws its badges. -->
         {#each boardLabels as b, i (i)}
@@ -989,9 +1019,12 @@
   .active .rank { stroke: var(--text); stroke-width: 0.1; }
   .badge-number { font-size: 0.8px; fill: var(--on-badge); text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; }
   .line { pointer-events: none; }
-  .line-badge { stroke: var(--board-bg); }
-  .line-badge.p0 { fill: var(--blue); }
-  .line-badge.p1 { fill: var(--red); }
+  .line-badge, .line-dot { stroke: var(--board-bg); }
+  .line-badge.p0, .line-dot.p0 { fill: var(--blue); }
+  .line-badge.p1, .line-dot.p1 { fill: var(--red); }
+  .line-leader { fill: none; stroke: var(--board-bg); stroke-linecap: round; }
+  .line-leader.p0 { stroke: var(--blue); }
+  .line-leader.p1 { stroke: var(--red); }
   /* The player's own move, in the mover's colour. */
   .input { pointer-events: none; }
   .input.p0 { --own: var(--blue); }

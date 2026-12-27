@@ -103,7 +103,9 @@ export async function lineImageBoard(page: Page, move: Locator): Promise<string>
 /** The numbers of the engine's line on the board on the page, or on an image's board (`drawing`): each with the middle of
  *  its disc or triangle, in the units of the board's SVG. `seen` is false where a player does not see the whole of its
  *  inscribed circle: something lies over its middle or near its edge (another number, or a panel over the board), or
- *  that point is out of the board. */
+ *  that point is out of the board. `circle` is that circle in the window, in CSS pixels: an image's board is measured at
+ *  the size that the site draws it. `from` is the start of the short line that leads to the number from its place on the
+ *  board, null where it has none. */
 export const numbersDrawn = (page: Page, drawing?: string) => page.evaluate(drawing => {
   const host = document.createElement("div");
   if (drawing) {
@@ -128,6 +130,11 @@ export const numbersDrawn = (page: Page, drawing?: string) => page.evaluate(draw
     const y = mean(corners.map(p => p.y));
     return [mean(corners.map(p => p.x)), y, Math.max(...corners.map(p => p.y)) - y];
   };
+  /** The start of the straight path that ends at the middle of a shape. */
+  const startOf = (shape: SVGElement, x: number, y: number) => {
+    const path = [...shape.parentElement!.querySelectorAll("path")].find(p => p.getAttribute("d")!.endsWith(`L${x} ${y}`));
+    return path ? path.getAttribute("d")!.match(/^M(\S+) (\S+)L/)!.slice(1).map(Number) : null;
+  };
   setPointerEvents("all", "none");
   const found = shapes.map(shape => {
     const [x, y, r] = circleOf(shape);
@@ -135,7 +142,9 @@ export const numbersDrawn = (page: Page, drawing?: string) => page.evaluate(draw
       const at = new DOMPoint(x + dx * r, y + dy * r).matrixTransform(shape.getScreenCTM()!);
       return document.elementFromPoint(at.x, at.y) === shape;
     });
-    return { number: shape.nextElementSibling!.textContent, x, y, seen };
+    const on = shape.getScreenCTM()!, middle = new DOMPoint(x, y).matrixTransform(on);
+    return { number: shape.nextElementSibling!.textContent, x, y, seen, from: startOf(shape, x, y),
+             circle: { x: middle.x, y: middle.y, r: r * on.a } };
   });
   setPointerEvents("", "");
   host.remove();
