@@ -50,7 +50,7 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { DISC, NUMBER_MIN, numberPlaces } from "./stack.ts";
+  import { NUMBER_MIN, numberPlaces, outlineAt } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -828,7 +828,7 @@
             {@render hintRing()}
             <!-- The numbers (stack.ts, numberPlaces): each in a small disc at the anchor cell's corner, so that the cell
                  stays in view, or beside its hex where the hexes are small. Then a short line leads to it from a dot on the
-                 hex, under all the discs. -->
+                 hex, under all the discs. The dots go over all the lines, so that a later number's line hides none. -->
             {#each drawn as l, i (i)}
               {@const at = numbers[i]}
               {#if at?.from}
@@ -837,14 +837,20 @@
                 {@const d = `M${x} ${y}L${at.x} ${at.y}`}
                 <path {d} stroke-width={3 * w} class="line-leader" />
                 <path {d} stroke-width={w} class="line-leader p{l.move.player}" />
-                <circle cx={x} cy={y} r={Math.max(0.3, 2 / view.scale)} stroke-width={w / 2} class="line-dot p{l.move.player}" />
+              {/if}
+            {/each}
+            {#each drawn as l, i (i)}
+              {@const from = numbers[i]?.from}
+              {#if from}
+                <circle cx={from[0]} cy={from[1]} r={Math.max(0.3, 2 / view.scale)} stroke-width={0.75 / view.scale}
+                        class="line-dot p{l.move.player}" />
               {/if}
             {/each}
             {#each drawn as l, i (i)}
               {@const at = numbers[i]}
               {#if at}
                 {@const { x: cx, y: cy, r } = at}
-                <circle {cx} {cy} {r} stroke-width={DISC.outline * (r / DISC.r)} class="line-badge p{l.move.player}" />
+                <circle {cx} {cy} {r} stroke-width={outlineAt(r)} class="line-badge p{l.move.player}" />
                 <text x={cx} y={cy + 0.42 * r} style:font-size="{1.2 * r}px" class="badge-number">{i + 1}</text>
               {/if}
             {/each}

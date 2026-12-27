@@ -17,6 +17,9 @@ export function stackY<T>(ats: readonly T[], i: number, same: (a: T, b: T) => bo
  *  from the middle of its hex, at the upper right corner, so that the cell stays in view. */
 export const DISC = { r: 0.38, outline: 0.08, dx: 0.6, dy: -0.52 } as const;
 
+/** The outline of a disc of the radius `r`: two discs of one hex have it alone between them. */
+export const outlineAt = (r: number) => DISC.outline * (r / DISC.r);
+
 const sameAnchor = (a: Hex | null, b: Hex | null) => !!a && !!b && sameHex(a, b);
 /** The middle of the disc of a line's move `i` in its usual place, on its anchor hex, where the discs have the radius
  *  `r`. `anchors` has each move's anchor hex, or null for a move with no number on the field (an edit). Where the line
@@ -27,15 +30,19 @@ export function discAt(anchors: readonly (Hex | null)[], i: number, r: number = 
   const at = anchors[i];
   if (!at) return null;
   const [x, y] = center(at);
-  return [x + DISC.dx, stackY(anchors, i, sameAnchor, y + DISC.dy, (2 * DISC.r + DISC.outline) * (r / DISC.r), "down")];
+  return [x + DISC.dx, stackY(anchors, i, sameAnchor, y + DISC.dy, 2 * r + outlineAt(r), "down")];
 }
 
-/** The least width of a line's number on the screen, in pixels. Its digits are then about 8 pixels high. */
+/** The least width of a line's number on the screen, in pixels. Its digits are then about 8 pixels high. This size and
+ *  `ON_HEX` are our choices, judged on pictures of a stored game. */
 export const NUMBER_MIN = 14;
 /** The widest disc that stands on its hex, as a part of the hex's width: a wider one hides the cell. */
 const ON_HEX = 0.65;
 /** The pixels kept free between a number beside its hex and the other numbers. */
 const ROOM = 1.5;
+/** How far a number beside its hex keeps its edge from the middle of an anchor hex, in the plane's units: a hex's edges
+ *  are 0.87 from its middle. */
+export const HEX_ROOM = 0.9;
 /** The directions from a hex in which its number looks for a place, in twelfths of a turn from the upper right, where the
  *  usual place is. */
 const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6];
@@ -50,8 +57,7 @@ export interface NumberPlace { x: number; y: number; r: number; from: Point | nu
 
 /** The distance of a point from the line between two points. */
 function fromLine([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
-  const dx = bx - ax, dy = by - ay, along = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1);
-  const t = Math.min(1, Math.max(0, along));
+  const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.hypot(ax + t * dx - x, ay + t * dy - y);
 }
 
@@ -81,8 +87,7 @@ export function numberPlaces(anchors: readonly (Hex | null)[], { view, field, ov
     if (!at) { out.push(null); return; }
     const middle = center(at), [ux, uy] = discAt(anchors, i, r)!, seen = shows(...middle, 0);
     const good = (x: number, y: number, gap = room) => (!seen || shows(x, y, r)) && apart(x, y, gap);
-    // On the hexes, the discs of one hex have their outlines alone between them (discAt)
-    const onHex = 2 * r <= ON_HEX * Math.sqrt(3) && sameHex(hexAt(ux, uy), at) && good(ux, uy, DISC.outline * (r / DISC.r));
+    const onHex = 2 * r <= ON_HEX * Math.sqrt(3) && sameHex(hexAt(ux, uy), at) && good(ux, uy, outlineAt(r));
     if (r === DISC.r || onHex) {
       out.push({ x: ux, y: uy, r, from: null });
       return;
@@ -98,7 +103,7 @@ export function numberPlaces(anchors: readonly (Hex | null)[], { view, field, ov
       return null;
     };
     const [sx, sy] = discAt(anchors, i)!;
-    out.push(beside((x, y) => offLines([x, y], middle) && taken.every(([tx, ty]) => Math.hypot(tx - x, ty - y) >= r + 0.9))
+    out.push(beside((x, y) => offLines([x, y], middle) && taken.every(([tx, ty]) => Math.hypot(tx - x, ty - y) >= r + HEX_ROOM))
       // No such place: the nearest one that is clear of the numbers alone. In a full field, small in the usual place
       ?? beside(() => true) ?? { x: sx, y: sy, r: DISC.r, from: null });
   });

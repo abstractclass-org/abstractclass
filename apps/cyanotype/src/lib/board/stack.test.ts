@@ -2,9 +2,9 @@
 // in the hands. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { center, hexAt, TOUCHING, type Hex } from "./hex.ts";
-import { DISC, discAt, NUMBER_MIN, numberPlaces, stackY, type NumberPlace, type Sight } from "./stack.ts";
-import { toArea } from "./view.ts";
+import { center, hexAt, sameHex, TOUCHING, type Hex } from "./hex.ts";
+import { DISC, discAt, HEX_ROOM, NUMBER_MIN, numberPlaces, stackY, type NumberPlace, type Sight } from "./stack.ts";
+import { toArea, toPlane } from "./view.ts";
 
 const same = (a: string, b: string) => a === b;
 const heights = (places: string, way: "down" | "up") => [...places].map((_, i) => stackY([...places], i, same, 10, 2, way));
@@ -107,7 +107,7 @@ test("where the hexes get smaller, a number grows on its hex, then stands beside
   // The short line starts at the middle of the number's own hex
   beside.forEach((p, i) => assert.deepEqual(p!.from, center(line[i])));
 });
-const sameHexAt = (p: NumberPlace, h: Hex) => String(hexAt(p.x, p.y)) === String(h);
+const sameHexAt = (p: NumberPlace, h: Hex) => sameHex(hexAt(p.x, p.y), h);
 
 test("beside the hexes, no number touches another or stands on an anchor hex before it", () => {
   const seven: Hex[] = [[0, 0], ...TOUCHING];
@@ -117,7 +117,7 @@ test("beside the hexes, no number touches another or stands on an anchor hex bef
     const places = numberPlaces(line, bare(scale));
     assertReadable(places, scale);
     places.forEach((p, i) => line.slice(0, i + 1).forEach(a => {
-      if (p && a) assert(Math.hypot(p.x - center(a)[0], p.y - center(a)[1]) >= p.r + 0.9 - 1e-9);
+      if (p && a) assert(Math.hypot(p.x - center(a)[0], p.y - center(a)[1]) >= p.r + HEX_ROOM - 1e-9);
     }));
   }
 });
@@ -141,8 +141,7 @@ test("two numbers of one hex beside it have a line each, from the one dot", () =
 
 test("a number whose hex shows stands where it shows whole", () => {
   // Hexes at the field's edges, and beside the panel and the zoom's buttons
-  const at = (sight: Sight, px: number, py: number): Hex => hexAt((px - 655 / 2) / sight.view.scale + sight.view.cx,
-                                                                   (py - 688 / 2) / sight.view.scale + sight.view.cy);
+  const at = ({ view, field }: Sight, px: number, py: number): Hex => hexAt(...toPlane(view, field, px, py));
   for (const scale of [PHONE, PAGE, 9, 13]) {
     const sight = wide(scale), spots = [[8, 8], [8, 680], [647, 400], [315, 100], [480, 245], [543, 665], [600, 643], [300, 8]];
     const line = spots.map(([x, y]) => at(sight, x, y));

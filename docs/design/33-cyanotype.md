@@ -839,9 +839,10 @@ build). The decision log gives the measurements that led to each choice.
      game, so a hex is about 9 pixels wide after move 86 on a wide page, and 5 on a phone. A number of a line on the
      field is 14 pixels wide or more. While its usual place gives it that width, nothing changes. In smaller hexes the
      disc keeps 14 pixels and stays on its hex. When it would take more than 65% of the hex's width, it hides the cell,
-     so it stands beside the hex, with a short line to a dot on the hex. The lines and the dots are under all the
-     numbers. The numbers of one line change together, because their hexes have one size. Only a number that has no room
-     on its hex (a second one, or one at the field's edge) leaves it a little earlier.
+     so it stands beside the hex, with a short line to a dot on the hex. The 14 pixels and the 65% are choices, judged
+     on pictures of a stored game. The lines are under all the dots, and the dots are under all the numbers. The numbers
+     of one line change together, because their hexes have one size. Only a number that has no room on its hex (a second
+     one, or one at the field's edge) leaves it a little earlier.
    - **The place beside the hex:** the nearest one that touches no earlier number, is on no earlier short line and
      covers no anchor hex of the line up to its own. Its own short line goes under no earlier number. Where no place has
      all of this, the number takes the nearest place that touches no other. In a field with no room left, it is as small

@@ -17172,3 +17172,9 @@ it was 9.
   only the moves that show. The rest of the short line still shows, so the rule stays simple.
 - **Short lines:** half are under 14 pixels long, and 99 of 100 under 20. A few are long, up to 251 pixels on the wide
   page: their hexes show only in the narrow strip between the hands' panel and the field's edge.
+- **The lines that a player sees are shorter:** the measure took each line whole, but the page cuts a line where the
+  search trusts it no more (`trustedLine`). In the 1,380 cut lines of two moves or more, the longest short line was 21
+  pixels on the wide page, 55 on the phone and 25 in the image. A later move's dot was under an earlier number in 2.0%,
+  3.3% and 2.6% of them. A deeper search trusts more of a line, so it comes nearer to the first figures.
+- **The sizes:** 14 pixels was the size that the work started from, and the 65% of a hex's width came with the first
+  draft. Both were judged on pictures of the seed12 game. No player's reading was measured.
