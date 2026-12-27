@@ -81,9 +81,10 @@ test("a pair gives way to a later number that would hide one of the two", () => 
 
 test("many numbers on one midpoint take no time that a player notices", () => {
   // Two players can cut each other's edge there again and again: legal play puts 12 numbers of 72 edges on one midpoint
-  const line = edges(Array(6).fill("D9-G10 D10-G9").join(" ")), start = performance.now();
+  // The process's own time on the CPU, not the clock's: on a loaded machine the clock runs on while the test waits
+  const line = edges(Array(6).fill("D9-G10 D10-G9").join(" ")), start = process.cpuUsage();
   assert.equal(numberPlaces(line).length, 12);
-  const ms = performance.now() - start;
+  const { user, system } = process.cpuUsage(start), ms = (user + system) / 1000;
   assert.ok(ms < 1000, `${Math.round(ms)} ms`);
 });
 

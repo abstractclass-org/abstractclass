@@ -119,8 +119,10 @@ const SCRIPTS = {
 };
 for (const [script, args] of Object.entries(SCRIPTS)) {
   test(`${script} refuses Edge with no variable`, () => {
-    const run = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 30_000 });
-    assert.ifError(run.error); // ETIMEDOUT: the script did not reach the gate in time, so its stderr says nothing
+    // The limit only ends a script that went past the gate and does not end by itself. It is no measure of speed: a
+    // script takes about a second on a free machine, and a loaded one can be slow to start it.
+    const run = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 300_000 });
+    assert.ifError(run.error); // ETIMEDOUT: the script did not end in the limit, so its stderr may not say why
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /HS_EDGE=1/);
   });

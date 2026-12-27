@@ -262,14 +262,19 @@ function headersOf(path: string): Promise<void> {
   });
 }
 
+/** The time limit of the two tests below, in milliseconds. It only ends a test that waits for ever, on a loader that
+ *  does not stop a request or settle a lookup. It is no measure of speed: the tests take under a second on a free
+ *  machine, and on a loaded one the first took over 20 s. */
+const HANG = 300_000;
+
 // The case runs on its own clock (setTimeout's mock): the time limit ends only when the case moves the clock, after
 // the server has the request. Real time, which a busy machine stretches, moves nothing. The server answers at once, or
-// never, so the case waits for each answer and for no time. The test's own timeout fails a loader that does not stop a
-// request, and `t.after` then closes the server. Node's fetch (undici) also starts its own timers with setTimeout. The
-// case moves the clock 30 s at most in each round. That ends no timeout of fetch's that matters: its headers and body
-// timeouts are 300 s, and an idle connection that its keep-alive timer closes gives way to a new one.
+// never, so the case waits for each answer and for no time. The test's own limit (HANG) fails a loader that does not
+// stop a request, and `t.after` then closes the server. Node's fetch (undici) also starts its own timers with
+// setTimeout. The case moves the clock 30 s at most in each round. That ends no timeout of fetch's that matters: its
+// headers and body timeouts are 300 s, and an idle connection that its keep-alive timer closes gives way to a new one.
 test("a part that does not answer in the time limit counts as not loaded: its headers, its body, or an error",
-     { timeout: 20_000 }, async t => {
+     { timeout: HANG }, async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const server = await bookServer();
   t.after(() => server.close());
@@ -305,7 +310,7 @@ test("a part that does not answer in the time limit counts as not loaded: its he
 });
 
 test("the time limit holds any reader: the index, a part that does not answer, and one that answers just in time",
-     { timeout: 10_000 }, async t => {
+     { timeout: HANG }, async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const never: BookReader = () => new Promise(() => {});
   const index = openBook("/x.json", never);
