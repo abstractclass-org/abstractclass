@@ -88,6 +88,14 @@
   --color-on-badge: var(--on-badge);
   --color-blunder: var(--blunder);
 }
+/* The widths at which the row above the board takes three lines (PlayerCard.svelte says how each comes about): with the
+   bar between the players, and with the gauge. This is their one place: the container queries read them by name
+   (@max-cards-bar/bar), as a query cannot read a custom property, and --wrap-at takes them with --theme().
+   `reference`: the page's own CSS gets no such property. */
+@theme inline reference {
+  --container-cards-bar: calc(8.5rem + 37.6ch);
+  --container-cards-gauge: calc(2.5rem + 37.6ch);
+}
 
 /* The pages' one column (design 06), on a screen and on paper: the query of ONE_COLUMN (oneColumn.ts) and of the
    review's layout (ReviewView.svelte). Practice's frame and its side column take it. Its variant on a screen only,

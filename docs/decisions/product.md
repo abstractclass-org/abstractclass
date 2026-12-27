@@ -17274,3 +17274,18 @@ The outline has a cost: it cuts a thin strip out of the cells and the stars that
 - **Checked** in unit tests (`newerTab.test.ts`, `newerOpen.test.ts`, `deletedDb.test.ts`, `silentOpen.test.ts` and
   `slowUpgrade.test.ts` in `packages/storage`), and on the three sites with a later release's open made by hand
   (`tests/newer-tab.spec.ts`).
+
+### The player cards' two widths have one place (2026-12-28)
+
+abscls-2auas. The widths at which the row above the board takes three lines (8.5rem + 37.6ch and 2.5rem + 37.6ch) stood
+in `PlayerCard.svelte` four times each. They are now two container widths of the theme in `review.css`,
+`--container-cards-bar` and `--container-cards-gauge`. A container query cannot read a custom property, but Tailwind
+writes a theme's width into it.
+
+- **`@theme inline reference`** writes the value in each rule and adds no property to the page. With `inline` alone, the
+  two properties also stood in `:root`, where nothing read them.
+- **The page's CSS is the same.** Each site's CSS was compiled with Tailwind's compiler before and after, and compared
+  with the new class names put back to the old ones. The rules are the same. Two rules of `--wrap-at` changed places,
+  and no element has both.
+- **`scripts/package-css.mjs`** reads the theme's container widths too: the variants `@NAME:`, `@min-NAME:` and
+  `@max-NAME:`, and the utilities that take one, such as `max-w-NAME`.

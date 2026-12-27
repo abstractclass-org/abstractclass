@@ -129,10 +129,10 @@ edit in the same commit), so their changes still apply.
    `packages/` and `apps/`, in any of their fields. It also refuses an import of an `@abstractclass` package that the
    importer's package.json does not list, because the first check sees only the
    listed dependencies. A third check (`scripts/package-css.mjs`) refuses a CSS name that a package takes and that
-   only a package outside its `dependencies` defines: a class, a variant, a theme colour or font, or a custom
-   property. A site that does not import that package's CSS shows the part without its style. A name that only the
-   apps give to a package, such as `--accent`, is in the script's `APP_NAMES` with its reason. For each such name,
-   the check prints the apps that do not give it.
+   only a package outside its `dependencies` defines: a class, a variant, a theme colour, font, breakpoint or
+   container width, or a custom property. A site that does not import that package's CSS shows the part without its
+   style. A name that only the apps give to a package, such as `--accent`, is in the script's `APP_NAMES` with its
+   reason. For each such name, the check prints the apps that do not give it.
 2. **The game interface** (`packages/analysis/src/game.ts`): what a site gives the analysis about its game.
 
    ```ts

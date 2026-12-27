@@ -21,7 +21,8 @@
   // pixels). Each card takes 18.8ch and its padding (0.75rem). The row adds its two gaps (0.5rem each) and, with the
   // bar, the bar's 6rem: 8.5rem + 37.6ch with the bar (27.5rem in Segoe UI), 2.5rem + 37.6ch with the gauge (21.5rem in
   // Segoe UI). In ch, the widths grow with the font's digits, as the numbers do. In rem, they held Segoe UI's numbers,
-  // and DejaVu Sans's ran past their cards.
+  // and DejaVu Sans's ran past their cards. review.css holds the two widths (--container-cards-bar and
+  // --container-cards-gauge).
   export const stripBox = (gauge: boolean) => (gauge ? "@container/gauge" : "@container/bar");
   /** The room of the row above the board, with its margin (0.5rem), as --strip on the page's <main>, in the review
    *  (ReviewView.svelte) and in Practice (PracticeFrame.svelte in packages/practice): two lines (--strip-2: 2.8125rem, a
@@ -37,7 +38,7 @@
    *  have the same font and font size as the row's box, where the container queries resolve their ch. */
   export const stripRoom = (gauge: boolean) => ["[--strip-2:3.3125rem]",
     "[--strip:calc(var(--strip-2)+clamp(0px,calc((var(--wrap-at)+0.005px-var(--board-2))*10000),1.375rem))]",
-    gauge ? "[--wrap-at:calc(2.5rem+37.6ch)]" : "[--wrap-at:calc(8.5rem+37.6ch)]"];
+    gauge ? "[--wrap-at:--theme(--container-cards-gauge)]" : "[--wrap-at:--theme(--container-cards-bar)]"];
   // Mistak's app.css ([data-card-text]) takes the numbers of stripRow and playerBox: change them together.
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_minmax(6rem,1fr)_auto]"];
@@ -45,10 +46,10 @@
     p === 0 ? "items-start" : "items-end"];
   export const playerName = (p: Player) => ["flex items-baseline gap-1.5 min-w-0 max-w-full", p === 1 && "flex-row-reverse"];
   export const playerNumbers = (p: Player) => ["flex items-baseline gap-x-1 text-sm text-muted tabular-nums whitespace-nowrap",
-    "@max-[calc(8.5rem+37.6ch)]/bar:flex-col @max-[calc(2.5rem+37.6ch)]/gauge:flex-col",
-    p === 1 && "text-right @max-[calc(8.5rem+37.6ch)]/bar:items-end @max-[calc(2.5rem+37.6ch)]/gauge:items-end"];
+    "@max-cards-bar/bar:flex-col @max-cards-gauge/gauge:flex-col",
+    p === 1 && "text-right @max-cards-bar/bar:items-end @max-cards-gauge/gauge:items-end"];
   /** The dot between the points and the second number, which the narrowest row leaves out. */
-  export const NUMBER_DOT = "@max-[calc(8.5rem+37.6ch)]/bar:hidden @max-[calc(2.5rem+37.6ch)]/gauge:hidden";
+  export const NUMBER_DOT = "@max-cards-bar/bar:hidden @max-cards-gauge/gauge:hidden";
   /** A card's text in place of the second number (Tak's reserve, "30 stones, 1 capstone"): it breaks where its text
    *  lets it, in each form of the row, when the card is narrower than the line. The rows' widths are set by Enclosure's
    *  numbers, and Tak's text is longer. The text keeps each number with its word (takView.ts). */

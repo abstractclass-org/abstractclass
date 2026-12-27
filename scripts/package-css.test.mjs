@@ -150,6 +150,27 @@ test("a package's own max-NAME variant is not another package's custom variant N
                    [[2, "touch:hidden", "the variant touch:"]]);
 });
 
+test("a theme's container width is a container's variant, a width and a property", t => {
+  const root = repository(t, PACKAGES, {
+    "packages/review/src/review.css": "@theme inline reference { --container-cards: 27rem; }",
+    "packages/practice/src/Game.svelte": "<p class=\"@max-cards/bar:flex\">", // the view is its dependency
+    "packages/site/src/Row.svelte": [
+      "<p class=\"@max-cards/bar:flex\">", "<p class=\"not-@cards:flex\">", "<p class=\"md:max-w-cards\">",
+      "<p class=\"[--wrap-at:--theme(--container-cards)]\">",
+      "<p class=\"@max-md:flex max-w-md @container/cards max-cards:flex h-cards\">", // none of them takes the name
+    ].join("\n"),
+    "packages/site/src/row.css": ".menu { @variant @max-cards { display: none; } }",
+  });
+  const { refused, unread } = check(root);
+  assert.deepEqual(unread, []);
+  assert.deepEqual(refused.map(({ file, line, text, name }) => [file, line, text, name]).sort(), [
+    ["packages/site/src/Row.svelte", 1, "@max-cards/bar:flex", "the container width cards"],
+    ["packages/site/src/Row.svelte", 2, "not-@cards:flex", "the container width cards"],
+    ["packages/site/src/Row.svelte", 3, "md:max-w-cards", "the container width cards"],
+    ["packages/site/src/Row.svelte", 4, "--container-cards", "the property --container-cards"],
+    ["packages/site/src/row.css", 1, "@variant @max-cards", "the container width cards"],
+  ]);
+});
 test("a package's own max-NAME variant is not another package's breakpoint NAME", t => {
   const root = repository(t, PACKAGES, {
     "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",

@@ -5,15 +5,17 @@
 //
 // This check reads the CSS files of each folder in packages/ (as codeFiles walks them) and the names that they define:
 // each `@utility`, each `@custom-variant`, each class of a selector, each custom property (`--name:`), and the theme's
-// colours, fonts and breakpoints (`--color-NAME`, `--font-NAME` and `--breakpoint-NAME` in a `@theme` block: the
-// utilities bg-NAME, text-NAME, font-NAME and the others of COLOUR_UTILITIES, and the variants NAME:, min-NAME: and
-// max-NAME:). It then reads each package's code and CSS (.ts, .mts, .js, .mjs, .svelte and .css, not its tests and not
-// its comments) for the names that it takes: a class, a variant (`NAME:`, `@variant NAME`), a colour utility, and a
-// custom property (`var(--NAME)`, Tailwind's `(--NAME)`, and a string that is one property's name, as getPropertyValue
-// reads it). It refuses a name that some package's CSS defines and that the using package neither defines nor reaches
-// through its @abstractclass dependencies, peer and optional ones included (FIELDS). A devDependency does not count: it
-// serves the package's tests, and an app does not get its CSS through it. The check reads a name only where the code
-// writes it whole: a class that the code computes (`var(--${label})`) it cannot see.
+// colours, fonts, breakpoints and container widths (`--color-NAME`, `--font-NAME`, `--breakpoint-NAME` and
+// `--container-NAME` in a `@theme` block: the utilities bg-NAME, text-NAME, font-NAME and the others of
+// COLOUR_UTILITIES, the variants NAME:, min-NAME: and max-NAME:, and for a container's width the variants @NAME:,
+// @min-NAME: and @max-NAME: and WIDTH_UTILITIES). It then reads each package's code and CSS (.ts, .mts, .js, .mjs,
+// .svelte and .css, not its tests and not its comments) for the names that it takes: a class, a variant (`NAME:`,
+// `@variant NAME`), a colour or a width utility, and a custom property (`var(--NAME)`, Tailwind's `--theme(--NAME)` and
+// `(--NAME)`, and a string that is one property's name, as getPropertyValue reads it). It refuses a name that some
+// package's CSS defines and that the using package neither defines nor reaches through its @abstractclass dependencies,
+// peer and optional ones included (FIELDS). A devDependency does not count: it serves the package's tests, and an app
+// does not get its CSS through it. The check reads a name only where the code writes it whole: a class that the code
+// computes (`var(--${label})`) it cannot see.
 //
 // In a Git work tree the check reads only the files that Git does not ignore (gitKept): the files of a checkout, and a
 // new file before its commit. A worktree's saved builds (apps/*/runs/) hold compiled CSS with Tailwind's utilities,
@@ -52,9 +54,13 @@ const COLOUR_UTILITIES = [
   "outline", "ring", "ring-offset", "inset-ring", "shadow", "inset-shadow", "drop-shadow", "text-shadow", "fill",
   "stroke", "decoration", "accent", "caret", "divide", "placeholder", "from", "via", "to",
 ];
+/** The utilities that take a container's width of the theme: `PREFIX-NAME` for a `--container-NAME` (found by a compile
+ *  of each with Tailwind 4.3). */
+const WIDTH_UTILITIES = ["w", "min-w", "max-w", "basis", "columns", "inline", "min-inline", "max-inline"];
 /** The theme's namespaces that this check reads, each with the kind of its names' keys (usePattern). A `@theme` block
  *  with a name of another namespace is refused, so that no name passes unread: add the namespace here. */
-const NAMESPACES = new Map([["color", "colour"], ["font", "font"], ["breakpoint", "breakpoint"]]);
+const NAMESPACES = new Map([["color", "colour"], ["font", "font"], ["breakpoint", "breakpoint"],
+  ["container", "container"]]);
 
 /** The names that a package's CSS defines again and that Tailwind already gives: they stay Tailwind's, and any package
  *  may take them. site.css redefines dark: (to follow the site's theme), sets white again after it clears Tailwind's
@@ -64,6 +70,7 @@ const TAILWIND_NAMES = {
   colour: new Set(["white", "black"]),
   font: new Set(["sans", "serif", "mono"]),
   breakpoint: new Set(["sm", "md", "lg", "xl", "2xl"]),
+  container: new Set(["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"]),
 };
 
 /** The names that packages take and that no package defines: each app's CSS gives them (apps/<app>/src/app.css), each
@@ -103,8 +110,8 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 const parse = key => { const i = key.indexOf(":"); return [key.slice(0, i), key.slice(i + 1)]; };
 
 /** The names that the CSS `text` defines, each as a key (`utility:NAME`, `variant:NAME`, `class:NAME`, `var:--NAME`,
- *  `colour:NAME`, `font:NAME`, `breakpoint:NAME`) with its line, and each theme name of a namespace that this check
- *  does not read. */
+ *  `colour:NAME`, `font:NAME`, `breakpoint:NAME`, `container:NAME`) with its line, and each theme name of a namespace
+ *  that this check does not read. */
 export function definitions(text) {
   const css = withoutComments(text, true), names = [], unread = [];
   const add = (key, index) => names.push({ key, line: lineOf(css, index) });
@@ -149,8 +156,13 @@ function usePattern(key) {
     case "variant": return variantLike(escape(name));
     // Tailwind gives min- and max- to the theme's breakpoints, and to no @custom-variant.
     case "breakpoint": return variantLike(`(?:min-|max-)?${escape(name)}`);
-    // var(--NAME), Tailwind's text-(--NAME), and a string that is the name alone ("--NAME", as getPropertyValue reads).
-    case "var": return new RegExp(`(?:var\\(|-\\()\\s*${escape(name)}(?![\\w-])|(["'\\x60])${escape(name)}\\1`, "g");
+    // A container's variant can name its container (@max-NAME/bar:). Its width is a utility's too (max-w-NAME).
+    case "container": return new RegExp(`${variantLike(`@(?:min-|max-)?${escape(name)}(?:/[\\w-]+)?`).source}|` +
+      classLike(`(?:${WIDTH_UTILITIES.join("|")})-${escape(name)}`).source, "g");
+    // var(--NAME), Tailwind's --theme(--NAME) and text-(--NAME), and a string that is the name alone ("--NAME", as
+    // getPropertyValue reads).
+    case "var": return new RegExp(
+      `(?:var\\(|theme\\(|-\\()\\s*${escape(name)}(?![\\w-])|(["'\\x60])${escape(name)}\\1`, "g");
     default: throw new Error(`Not a kind of name: ${key}`);
   }
 }
@@ -266,7 +278,7 @@ const isTest = file => /\.(?:test|spec)\.[mc]?[jt]s$/.test(file) || /\/(?:tests?
 
 /** Each kind of name in words. */
 const KINDS = { utility: "the class", class: "the class", variant: "the variant", colour: "the colour",
-                font: "the font", breakpoint: "the breakpoint", var: "the property" };
+                font: "the font", breakpoint: "the breakpoint", container: "the container width", var: "the property" };
 /** A name's key in words: "the class btn-danger", "the colour blunder", "the property --danger". */
 function described(key) {
   const [kind, name] = parse(key);
