@@ -244,9 +244,9 @@ async function engineChecks(base, lock, check, checkRequest, cacheOf) {
   const missing = lock.artifacts.filter(a => stored.get(a.id)?.sha256 !== a.sha256).map(a => a.id);
   check(`the manifest names the ${lock.artifacts.length} files of the lock`, missing.length === 0, missing.join(", "));
 
-  const engineModule = lock.artifacts.find(a => a.kind === "module");
-  const moduleEntry = stored.get(engineModule.id);
-  await checkRequest(`the module ${engineModule.id} is application/wasm and immutable`, async () => {
+  const cpuModule = lock.artifacts.find(a => a.kind === "module");
+  const moduleEntry = stored.get(cpuModule.id);
+  await checkRequest(`the CPU module ${cpuModule.id} is application/wasm and immutable`, async () => {
     if (!moduleEntry) return [false, "not in the manifest"];
     const r = await fetch(base + moduleEntry.url, { method: "HEAD" });
     const type = r.headers.get("content-type");

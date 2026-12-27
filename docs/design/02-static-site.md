@@ -17,12 +17,12 @@ A server that searches for every visitor costs money for every visitor. A static
 
 ## Decision
 
-1. **The site is static files:** the pages, the engine's WebAssembly module, the network, and precomputed data. All
-   analysis for a visitor runs on the visitor's CPU.
+1. **The site is static files:** the pages, the CPU module, the network, and precomputed data. All analysis for a
+   visitor runs on the visitor's CPU.
 2. **This repository is separate from the engine repository.** It uses the engine as versioned artifacts: a tagged
    WebAssembly build and a model. It never copies engine or rules code.
-3. **Parallelism comes from Web Workers.** Each worker holds one instance of the module and searches its own
-   positions. The module itself has one thread.
+3. **Parallelism comes from Web Workers.** Each worker holds one instance of the CPU module and searches its
+   own positions. The CPU module itself has one thread.
 4. **Heavy work runs offline.** Puzzle mining and deep searches run on the GPU with the native engine. Their results
    ship as static JSON.
 5. **Decisions live where the thing decided lives.** Engine, rules, fork and protocol decisions stay in the engine
@@ -39,7 +39,7 @@ A server that searches for every visitor costs money for every visitor. A static
 - **Cost:** the visitor's CPU does the work. The host only serves files, and the files are cached.
 - **One rules engine:** a copy of the rules here could drift from the site with no test to catch it. The engine
   repository already checks its engine against the site's own rules code with 0 mismatches.
-- **Workers without threads inside the module:** threads in WebAssembly need `SharedArrayBuffer`. That needs the
+- **Workers without threads inside the CPU module:** threads in WebAssembly need `SharedArrayBuffer`. That needs the
   headers `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`, which many static hosts cannot set and
   which block embedded content from other sites. A game review has about 120 positions, which divide among workers
   with no shared state.
@@ -54,7 +54,7 @@ A server that searches for every visitor costs money for every visitor. A static
 - **A server that runs the engine:** stronger searches for each visitor, but a cost for each visitor, and a queue
   when many visitors come. Rejected for the visitor's own analysis. The offline jobs give deep results where they
   matter most.
-- **Threads in the module:** one position searched faster on many cores. It needs the special headers above.
+- **Threads in the CPU module:** one position searched faster on many cores. It needs the special headers above.
   Rejected, because many positions at a time keep the cores busy without them.
 - **A rules engine in TypeScript for the board:** a fast board with no WebAssembly. Rejected, because it is a second
   rules engine.
@@ -63,11 +63,12 @@ A server that searches for every visitor costs money for every visitor. A static
 
 - The strength of a review depends on the visitor's machine. A slow machine gets fewer visits a position, or waits
   longer. The budget is a product setting, set from measurements in the browser.
-- The first visit downloads the module and the network (7.6 MB for b10c128, 21.7 MB for b15c192). The host must
+- The first visit downloads the CPU module and the network (7.6 MB for b10c128, 21.7 MB for b15c192). The host must
   serve large files and allow long caching.
-- The board needs the rules too (legal edges, captures, regions, scores). These come from the engine's module, so
-  the engine interface must include the rules, not only the search.
-- Every analysis result that is stored or shipped records the engine build and the model that made it.
+- The board needs the rules too (legal edges, captures, regions, scores). These come from the CPU module, so the engine
+  interface must include the rules, not only the search.
+- Every analysis result that is stored or shipped records the engine and the model that made it. The browser's store
+  names the engine by its search ([design 05](05-review-analysis.md), item 3).
 
 ## Where it is
 

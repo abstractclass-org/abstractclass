@@ -135,12 +135,12 @@ searching it again, and to share it as text that others can read.
      `packages/engine/src/startCheck.ts`). An engine that fails in the check (a worker that does not start, fails or
      ends, a trap of its module) refuses nothing: the page gives the line "The engine has an error. Load the page
      again." (`engineLine`), and the analytics count the import as `engine` (design 17).
-6. **Another engine:** the browser's store keys the results by the engine's build and network. An import keeps the
-   file's mark when the site ships its network file, whatever the engine, and a mark of the site's engine stays over
-   an earlier engine's. A file from an earlier engine therefore opens as a review snapshot of its review (design 20),
-   and Review again searches with the site's engine. The mark keeps the search that the file's review names. An older
-   file's review names none: its review snapshot reads every key of the store (design 20). An import into a site that
-   ships another network keeps the game and the variations, and the review searches again.
+6. **Another engine:** the browser's store keys the results by the engine's search and the network's SHA-256 (design 05,
+   item 3). An import keeps the file's mark when the site ships its network file, whatever the engine, and a mark of the
+   site's engine stays over an earlier engine's. A file from an earlier engine therefore opens as a review snapshot of
+   its review (design 20), and Review again searches with the site's engine. The mark keeps the search that the file's
+   review names. An older file's review names none: its review snapshot reads every key of the store (design 20). An
+   import into a site that ships another network keeps the game and the variations, and the review searches again.
 7. **A deeper result answers a shallower question:** a review asks for each position at its own budget (32 visits, the
    label stage, the review's depth), and takes the deepest result the store has at that budget or deeper
    (`cacheGetAtLeast` in `packages/analysis/src/cache.ts`), as the review already takes a deeper result it holds in

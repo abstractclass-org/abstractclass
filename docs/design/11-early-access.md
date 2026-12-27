@@ -87,12 +87,13 @@ Enclosure meet in a Discord, and the site can serve them before puzzles and less
    ([requests/03-release-artifacts.md](../requests/03-release-artifacts.md)). The release has the module, both
    networks, as the engine settings offer both, and a notice of the licences of what is compiled into the module.
    The site ships that notice beside the module, and the notices page lists the works and links to it.
-   - **A new engine:** the stored results' keys name the engine's build and the network's file. A game reviewed before a
-     release opens as a review snapshot of that review, with Review again (design 20). Where the browser lacks the
-     earlier results, the game is searched again, and the player is told why (`reviewAgainWhy` in
-     `src/lib/game/store.ts`): a dialog says that the engine was updated, once in a visit for each game and build, and a
-     line under the review's progress says it while the review runs. In the Review tab, the game's Export, off until the
-     review is done, says it too. A network or a depth that the player chose is not an update, and has no notice.
+   - **A new engine:** the stored results' keys name the engine's search and the network's SHA-256 (design 05, item 3).
+     A release that keeps both keeps every review as it is. A game reviewed before a release with a new search opens as
+     a review snapshot of that review, with Review again (design 20). Where the browser lacks the earlier results, the
+     game is searched again, and the player is told why (`reviewAgainWhy` in `src/lib/game/store.ts`): a dialog says
+     that the engine was updated, once in a visit for each game and build, and a line under the review's progress says
+     it while the review runs. In the Review tab, the game's Export, off until the review is done, says it too. A
+     network or a depth that the player chose is not an update, and has no notice.
 7. **Analytics: Cloudflare's and PostHog's.** Neither sets cookies or keeps data in the browser, so neither asks for
    consent. PostHog runs in its cookieless mode (`cookieless_mode: 'always'`): it counts visitors by a hash of the IP
    address, the browser and a salt of the day, on its servers. One PostHog project, in PostHog's US region, takes the
