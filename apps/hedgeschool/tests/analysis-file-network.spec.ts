@@ -27,6 +27,7 @@ import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/gam
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
 import { countEngineWork, expectNoSearch } from "./engine-work.ts";
+import { headerLine } from "./network-hold.ts";
 import { LOCK, asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
 import { settingsPanel } from "./settings-panel.ts";
@@ -100,8 +101,7 @@ async function loadOnBoard(page: Page, origin: string, file: ReturnType<typeof a
  *  engine has its network, the position's candidates show, and the count saw no search a moment later. */
 async function resultsWithNoSearch(page: Page) {
   await boardShows(page);
-  const line = page.getByRole("progressbar", { name: "This position's search" }).locator("..");
-  await expect(line).toContainText("visits", { timeout: 180_000 }); // the engine's network is loaded
+  await expect(await headerLine(page)).toContainText("visits", { timeout: 180_000 }); // the engine's network is loaded
   await expect(page.locator("table").filter({ hasText: "Visits" }).first().locator("[data-name]").first()).toBeAttached();
   await page.waitForTimeout(2000); // a search of the position would start meanwhile
   await expectNoSearch(page);

@@ -123,9 +123,6 @@
    *  text size, the title gives the line in full before the reason (hiddenTabCut). */
   const HIDDEN_TAB = { text: "A review in a hidden tab can be slower.",
                        title: "When you cannot see this tab, the browser can give the review less processor time." };
-  /** The words while the engine's network loads (design 06, item 7): the review's line and the engine header's line say
-   *  the same. Text that a player follows: strict Simplified Technical English. */
-  export const NETWORK_LOADS = "Loading the engine's network…";
   export { reviewSkeleton };
   /** The game's parts that the skeleton shows (the view's game interface, game.ts): its empty board, the word of the
    *  players' second number or its widest card text, the score's word, and the players' names. */
@@ -175,6 +172,7 @@
   import { learnText, openLearnText } from "./learnText.ts";
   import LabelBadge from "./LabelBadge.svelte";
   import { fitSizes } from "./nameSize.ts";
+  import { NETWORK_LOADS } from "./networkLoads.ts";
   import { NOT_ANALYZED, noSearchReason, unlabeledText } from "./searchWait.ts";
   import { searchFill, visitsText } from "./searchLine.ts";
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";

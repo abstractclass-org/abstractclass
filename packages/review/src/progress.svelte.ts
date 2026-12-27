@@ -11,7 +11,8 @@ import { untrack } from "svelte";
 import { SWEEP_VISITS, MAP_VISITS } from "@abstractclass/analysis/cache.ts";
 import type { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
 import type { GameTypes } from "@abstractclass/analysis/game.ts";
-import { NETWORK_LOADS, type ReviewProgress } from "./ReviewView.svelte";
+import { NETWORK_LOADS } from "./networkLoads.ts";
+import type { ReviewProgress } from "./ReviewView.svelte";
 
 export interface ProgressOptions<G extends GameTypes> {
   game: () => GameAnalysis<G> | null; // the review's analysis, once it has one

@@ -4,8 +4,8 @@
 // holdNetwork) is made from the same hold, holdFiles.
 import type { Page, Route } from "@playwright/test";
 
-/** The engine header's words while the network loads (NETWORK_LOADS in packages/review/src/ReviewView.svelte). */
-export const NETWORK_WORDS = "Loading the engine's network…";
+/** The engine header's words while the network loads. */
+export { NETWORK_LOADS as NETWORK_WORDS } from "../../../packages/review/src/networkLoads.ts";
 
 /** A network's file held until `release` runs. `asked` says whether the page asked for it. */
 export type Held = { asked: () => boolean; release: () => void };
