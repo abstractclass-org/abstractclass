@@ -4,6 +4,7 @@
 // path, and a playtak link with `?load=` in its query, so they need no request. A short PTN Ninja link holds an id
 // (shortLink.ts).
 import lz from "lz-string";
+import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { pastedError, RecordError as SharedRecordError, withTags } from "@abstractclass/record/record.ts";
 import { takeRecord, type GameRecord } from "../game/record.ts";
 import { GAME_ID, PLAYTAK_PATH } from "./playtakProxy.ts";
@@ -96,8 +97,8 @@ export function readWay(given: string): Way {
   return { way: "pasted", record: text };
 }
 
-/** A message as a sentence: the reader's messages start in lower case. */
-const sentence = (message: string) => message.charAt(0).toUpperCase() + message.slice(1).replace(/\.?$/, ".");
+/** A message as a sentence, ended once (errorSentence): the reader's messages start in lower case. */
+const sentence = (message: string) => errorSentence(message.charAt(0).toUpperCase() + message.slice(1));
 
 /** Reads a record that came in. The Error of a record whose text the player sees (`pasted`) says where its problem
  *  is. */

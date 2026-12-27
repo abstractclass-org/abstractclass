@@ -223,6 +223,12 @@ test("an address's number is a number only, and its record is a record only", as
   assert.throws(() => bringRecord("123", true));
 });
 
+test("a refusal that ends with the player's own mark gets no second stop", () => {
+  for (const mark of ["?", "!"])
+    assert.throws(() => bringRecord(`[Size "5"]\n\n1. a9${mark}`, false),
+                  { message: `Not a move, a number or a result: a9${mark}` });
+});
+
 test("a number that JavaScript cannot hold exactly is refused as a sentence, at its place in a pasted record", () => {
   const max = Number.MAX_SAFE_INTEGER, over = "9".repeat(21);
   assert.throws(() => bringRecord(`[TPS "x5/x5/x5/x5/x5 1 ${over}"]\n\n1. a1`, true), {

@@ -1,15 +1,16 @@
 /** A caught error as text for the page: its message, without the "Error: " that String() puts before it. */
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A text that ends its sentence itself: with ".", "?", "!" or "…", and any closing quotes or brackets after it. A "…"
- *  right after 10 digits ends nothing: it marks a long number that the site cut (Mistak's game/record.ts). */
-const ENDED = /(?:[.?!]|(?<!\d{10})…)["'”’»)\]}]*$/;
+/** A text that ends its sentence itself: with ".", "?", "!" or "…", and any closing quotes or brackets after it. */
+const ENDED = /[.?!…]["'”’»)\]}]*$/;
+/** A "…" right after 10 digits ends no sentence: it marks a long number that the site cut (Mistak's game/record.ts). */
+const CUT_NUMBER = /\d{10}…["'”’»)\]}]*$/;
 
 /** A caught error, or a problem's text, as the end of a whole sentence on the page: its text (errorText) with no space
- *  or line break at its end, ended once (ENDED). */
+ *  or line break at its end, ended once (ENDED, CUT_NUMBER). */
 export const errorSentence = (e: unknown) => {
   const text = errorText(e).trimEnd();
-  return ENDED.test(text) ? text : `${text}.`;
+  return ENDED.test(text) && !CUT_NUMBER.test(text) ? text : `${text}.`;
 };
 
 /** Why a site's review refuses a game, as the page says it: the site's name `site`, then the problem as a whole
