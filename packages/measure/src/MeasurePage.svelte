@@ -8,8 +8,9 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { PROSE } from "@abstractclass/site/prose.ts";
   import { GPU_SEARCHES } from "@abstractclass/analysis/gpu.svelte.ts";
+  import { listText } from "@abstractclass/analysis/listText.ts";
   import { EngineMeasure, type MeasureSite } from "./run.svelte.ts";
-  import { gpuText, listText, poolRate, rate, reviewMinutes, type Step } from "./measure.ts";
+  import { gpuText, poolRate, rate, reviewMinutes, type Step } from "./measure.ts";
 
   let { name, site }: { name: string; site: () => MeasureSite } = $props();
   let m = $state<EngineMeasure | null>(null);

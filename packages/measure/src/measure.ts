@@ -164,8 +164,6 @@ export const poolRate = (p: PoolResult) => p.rates.reduce((a, b) => a + b, 0);
 /** The GPU worker's speed as a multiple of a CPU worker's, as the setting's line gives it (gpu.svelte.ts): "6.5". */
 const ratio = (g: { gpu: number; cpu: number }) => String(Number((g.gpu / g.cpu).toPrecision(2)));
 const seconds = (ms: number) => (ms / 1000).toFixed(1);
-/** Numbers in words: "1, 2, 3 and 4". */
-export const listText = (xs: number[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 function adapterText(w: DeviceFacts["webgpu"]): string {
   if (w === "none") return "none (no navigator.gpu)";

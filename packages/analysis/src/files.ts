@@ -11,6 +11,7 @@ import { atShape, cachePutFile, isAnalysisKey, ofModels, parentKeyMoves, readAna
 import { boardLines, type KeptBoard } from "./kept.ts";
 import { boardPositionKeys } from "./boardLink.ts";
 import { heldThen, keepHelp, loadFailure, type LoadFailure } from "./games.ts";
+import { listText } from "./listText.ts";
 import { isKomi, komiLimitProblem, limitAt, type KomiLimit, type KomiUnit } from "@abstractclass/record/record.ts";
 import { STORES, dbEntriesWhere } from "@abstractclass/storage/db.ts";
 import { modelOf, moduleOf, type Manifest } from "@abstractclass/engine/client.ts";
@@ -276,7 +277,7 @@ export function networkQuestion(found: Extract<FileNetwork, { kind: "several" | 
     const each = found.networks.map(n => `${name(n.network)} (${n.results.toLocaleString("en")} result${n.results === 1 ? "" : "s"})`);
     return {
       title: "Choose a network for this analysis",
-      text: `This analysis file has results from ${found.networks.length} networks: ${listed(each)}. The board uses ` +
+      text: `This analysis file has results from ${found.networks.length} networks: ${listText(each)}. The board uses ` +
         "one network at a time. It shows the results of that network, and it searches with that network.",
       choices: found.networks.map(n => ({ network: n.network, name: name(n.network) })),
     };
@@ -290,8 +291,6 @@ export function networkQuestion(found: Extract<FileNetwork, { kind: "several" | 
     choices: offered.map(network => ({ network, name: name(network) })),
   };
 }
-/** Words in a list: "a", "a and b", "a, b and c". */
-const listed = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 /** The network of the board that opens an analysis file (fileNetwork): the file's own, or the network that the player
  *  chooses (`choose`, which answers null for a cancel) when the file holds several or one that has gone. Answers the

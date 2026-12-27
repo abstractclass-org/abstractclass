@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  browserOf, estimateSeconds, GPU_MEASURE, listText, poolName, poolSizes, positionsOf, resultsText, reviewMinutes,
+  browserOf, estimateSeconds, GPU_MEASURE, poolName, poolSizes, positionsOf, resultsText, reviewMinutes,
   spreadOrder, stepsSeconds, type MeasureResults, type Step,
 } from "./measure.ts";
 
@@ -49,12 +49,6 @@ test("the estimate counts each pool size, and the GPU part where the browser has
 
 test("a review's minutes: the sweep and the label stage of every position", () => {
   assert.equal(reviewMinutes(120, 512, 136), (120 * 544) / 136 / 60);
-});
-
-test("numbers in words", () => {
-  assert.equal(listText([1, 2, 3, 4, 6, 8]), "1, 2, 3, 4, 6 and 8");
-  assert.equal(listText([1, 2]), "1 and 2");
-  assert.equal(listText([1]), "1");
 });
 
 const DEVICE: MeasureResults["device"] = {
