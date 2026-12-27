@@ -115,10 +115,20 @@ test("a kept review: the page asks its opener in the site's messages, loads the 
     const receiving = receiveKeptReview(from, "https://www.partner.example/save", steps);
     assert.deepEqual(fake.posted, [{ to: "opener", origin: from, data: { type: "site-here:ready", protocol: PROTOCOL } }]);
     assert.deepEqual(waited, ["partner.example"]);
-    await fake.receive(opener, from, { type: "hedge-school:review", review: { no: 1 } }); // another site's message
+    await fake.receive(opener, "https://partner.example", { type: "site-here:review", review: { no: 1 } }); // another origin
+    await fake.receive({}, from, { type: "site-here:review", review: { no: 2 } }); // another page
+    await fake.receive(opener, from, { type: "hedge-school:review", review: { no: 3 } }); // another site's message
     await fake.receive(opener, from, { type: "site-here:review", review: { format: "x" } });
     assert.deepEqual(await receiving, { id: "abc", text: '{"format":"x"}' });
     assert.deepEqual(kept, [["abc", { name: "partner.example", save: "https://www.partner.example/save" }]]);
+  });
+  // A save page that is no partner's: the review loads, and the game keeps no save page
+  const foreign = fakeWindow(opener);
+  await withWindow(foreign, async () => {
+    const receiving = receiveKeptReview(from, "https://example.com/save", { ...steps, load: async text => ({ id: "def", text }) });
+    await foreign.receive(opener, from, { type: "site-here:review", review: {} });
+    assert.equal((await receiving).id, "def");
+    assert.equal(kept.length, 1);
   });
   for (const other of ["https://example.com", ""]) { // "": a link's empty `from` (importHash.ts)
     await withWindow(fake, () => assert.rejects(receiveKeptReview(other, null, steps),
