@@ -22,7 +22,7 @@
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
-  import { analysisAddress, readImportHash, staleTool, type ImportHash,
+  import { NO_RECORD, analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
@@ -75,9 +75,9 @@
     let source: ImportSource = "older_tool", failure: ImportFailure = "link";
     try {
       const sent = readImportHash(hash), text = sent.record;
-      if (!sent.from) source = sent.link ? "site_link" : sent.tool ? toolSource(sent.tool, sent.site) : source;
-      if (sent.from) { await receiveReview(sent.from, sent.save); return; }
-      if (sent.link && !text) throw new Error("the link has no record=, which carries the game");
+      if (sent.from === null) source = sent.link ? "site_link" : sent.tool ? toolSource(sent.tool, sent.site) : source;
+      if (sent.from !== null) { await receiveReview(sent.from, sent.save); return; }
+      if (sent.link && !text) throw new Error(NO_RECORD);
       failure = "record";
       const record = parseRecord(text);
       failure = "rejected";

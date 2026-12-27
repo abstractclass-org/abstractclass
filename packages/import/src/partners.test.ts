@@ -120,8 +120,10 @@ test("a kept review: the page asks its opener in the site's messages, loads the 
     assert.deepEqual(await receiving, { id: "abc", text: '{"format":"x"}' });
     assert.deepEqual(kept, [["abc", { name: "partner.example", save: "https://www.partner.example/save" }]]);
   });
-  await withWindow(fake, () => assert.rejects(receiveKeptReview("https://example.com", null, steps),
-                                              { message: "the link names a site that is not one of The Site's partners" }));
+  for (const other of ["https://example.com", ""]) { // "": a link's empty `from` (importHash.ts)
+    await withWindow(fake, () => assert.rejects(receiveKeptReview(other, null, steps),
+                                                { message: "the link names a site that is not one of The Site's partners" }));
+  }
   await withWindow(fakeWindow(), () => assert.rejects(receiveKeptReview(from, null, steps),
     { message: "partner.example's page is gone, or did not let this page answer it. Open the review again from partner.example." }));
   assert.deepEqual(loaded, ['{"format":"x"}']);

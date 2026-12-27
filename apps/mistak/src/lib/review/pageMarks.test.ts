@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ANALYSIS_PAGE_SCRIPT, REVIEW_PAGE_SCRIPT } from "./pageMarks.ts";
+import { reviewLoads } from "@abstractclass/import/importHash.ts";
 import { pageMarks } from "@abstractclass/review/testing/pageMarks.ts";
 import { LAST_REVIEW_KEY } from "#lib/site.ts";
 
@@ -11,12 +12,11 @@ const record = '[Size "5"]\n\n1. a1 e5 2. c3 c2 *';
 const ORIGIN = "https://mistak.abstractclass.org";
 const marks = pageMarks(REVIEW_PAGE_SCRIPT, ORIGIN);
 
-/** Whether the page's code finds a game in the address (src/routes/review/+page.svelte): a shared review (`packed`) or
- *  a partner's kept review (`from`) after the `#`, else a kept game's id (the first `game`, when it is not empty). The
- *  script must agree with it. This is a copy of the page's rule, so a change to the page's must come here too. */
+/** Whether the page's code finds a game in the address (src/routes/review/+page.svelte): a review to load after the `#`
+ *  (reviewLoads), else a kept game's id (the first `game`, when it is not empty). The script must agree with it. */
 function namesGame(address: string): boolean {
-  const hash = new URLSearchParams(new URL(address, ORIGIN).hash.slice(1));
-  return hash.has("packed") || hash.has("from") || !!hash.get("game");
+  const { hash } = new URL(address, ORIGIN);
+  return reviewLoads(hash) || !!new URLSearchParams(hash.slice(1)).get("game");
 }
 
 test("an address that names a game marks the page, in each of its forms", () => {

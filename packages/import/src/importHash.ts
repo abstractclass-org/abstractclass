@@ -11,16 +11,17 @@
 //   - A game that the site fetches by its id from a play site, in a parameter that the site names (readImportHash's
 //     `idParam`): Mistak's `playtak=<id>`, a playtak game's number, which its own Function fetches (Mistak's design
 //     34, item 5, "A game fetched by its id"). The sites without one give no `idParam`.
-// - The review's (`/review`): `game`, a game kept in this browser. Its arrival step takes the others (reviewArrives):
-//   `packed`, a shared review, `from`, the origin of a partner's page that kept a review, which then sends the review
-//   file by a window message, and a tool's game from a tool older than the import page.
+// - The review's (`/review`): `game`, a game kept in this browser, and two loads (reviewLoads): `packed`, a shared
+//   review, and `from`, the origin of a partner's page that kept a review, which then sends the review file by a window
+//   message. Hedge School's review also takes a tool's game, from a tool older than its import page (reviewArrives).
 // - The Analysis board's (`/analysis`): `record`, `packed` (a shared analysis), and `at`, the position on screen.
 
 export type Tool = "bookmarklet" | "userscript";
 
 /** The record after the `#`, and what sent it: a tool, its version, the site it ran on and the position that its page
  *  showed, none for an older tool's bare record, or a link from another site with its save page, or the partner's page
- *  that sends a kept review. */
+ *  that sends a kept review (`from`: "" for a link that names it with no value and holds no record, which no partner's
+ *  page sends). */
 export interface ImportHash {
   record: string; tool: Tool | null; version: string; site: string | null; at: number | null; link: boolean; save: string | null;
   from: string | null;
@@ -31,6 +32,10 @@ import { hashParams } from "@abstractclass/site/addressHash.ts";
 
 /** What sent a record, for a way in that does not say. */
 const NO_SENDER = { tool: null, version: "", site: null, at: null, link: false, save: null, from: null } as const;
+
+/** Why an import page refuses a link that names no `record`, or an empty one: the end of its line, after the start that
+ *  each site gives it. */
+export const NO_RECORD = "the link has no record=, which carries the game";
 
 /** Whether the part after the `#` is a tool's game (bookmarklet.ts, userscript.ts). */
 const fromTool = (hash: string) => hash.startsWith("tool=");
@@ -57,9 +62,12 @@ function readSent(hash: string): ImportHash {
              version: p.get("v") ?? "", site: p.get("site"), at: /^\d+$/.test(at) ? Number(at) : null };
   }
   // A link without `record` (one that names it `pgn`, for example) gives an empty record, which the import page refuses
-  // by name.
+  // by name (NO_RECORD). An empty `from` beside a record names no sender: the record is the link's game.
   const p = hashParams(hash);
-  if (p) return { ...NO_SENDER, record: p.get("record") ?? "", link: true, save: p.get("save"), from: p.get("from") };
+  if (p) {
+    const record = p.get("record") ?? "", from = p.get("from");
+    return { ...NO_SENDER, record, link: true, save: p.get("save"), from: from || (record ? null : from) };
+  }
   return { ...NO_SENDER, record: decodeURIComponent(hash) };
 }
 
@@ -79,11 +87,16 @@ export function staleTool(sent: Pick<ImportHash, "tool" | "version">, current: R
   return sent.version === current[sent.tool] ? null : sent.tool;
 }
 
-/** Whether the review's arrival step takes the part after its `#` (design 22): a shared review, a partner's page that
- *  sends a kept review back, or a tool's game from a tool older than the import page. The import page takes the other
- *  games from outside. For a link's record or an older tool's bare record, the review shows the Review tab, and the
- *  analytics wait while the record stays in the address (holdsGame). */
-export function reviewArrives(hash: string): boolean {
-  const h = hash.replace(/^#/, ""), p = hashParams(h);
-  return fromTool(h) || !!p && (p.has("packed") || p.has("from"));
+/** Whether the part after a review's `#` brings a review to load: a shared review (`packed`), or a partner's page that
+ *  sends a kept review back (`from`). Each site's review takes both, and Cyanotype's and Mistak's take nothing else from
+ *  outside. */
+export function reviewLoads(hash: string): boolean {
+  const p = hashParams(hash.replace(/^#/, ""));
+  return !!p && (p.has("packed") || p.has("from"));
 }
+
+/** Whether the arrival step of Hedge School's review takes the part after its `#` (design 22, Arrival.svelte): a review
+ *  to load (reviewLoads), or a tool's game from a tool older than the import page. The import page takes the other games
+ *  from outside. For a link's record or an older tool's bare record, the review shows the Review tab, and the analytics
+ *  wait while the record stays in the address (holdsGame). */
+export const reviewArrives = (hash: string): boolean => fromTool(hash.replace(/^#/, "")) || reviewLoads(hash);

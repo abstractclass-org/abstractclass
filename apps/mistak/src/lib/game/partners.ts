@@ -7,9 +7,12 @@ export type { GamePartner } from "@abstractclass/import/partners.ts";
 /** The partner sites, by name and hosts: none until a site asks to be a partner. */
 const PARTNERS: Partner[] = [];
 
+/** The start of the messages' names: `mistak:ready`. */
+export const MESSAGES = "mistak";
+
 /** The partners' code with Mistak's parts: its messages (`mistak:ready`, `:review`, `:saved` and `:failed`), its name,
  *  its list, and the partners' test (a local build made with VITE_PARTNER_TEST=1). */
 export const { partnerOf, gamePartner, saveToPartner, receiveKeptReview } = partnerSite({
-  messages: "mistak", name: "Mistak", partners: PARTNERS,
+  messages: MESSAGES, name: "Mistak", partners: PARTNERS,
   test: import.meta.env?.VITE_PARTNER_TEST === "1",
 });

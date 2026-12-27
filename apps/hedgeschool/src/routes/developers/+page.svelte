@@ -18,9 +18,8 @@
   import Testing from "@abstractclass/import/developers/Testing.svelte";
   import WhatCanChange from "@abstractclass/import/developers/WhatCanChange.svelte";
   import { SITE_NAME, SITE_ORIGIN } from "#lib/edition.ts";
+  import { MESSAGES } from "#lib/game/partners.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
-
-  const MESSAGES = "hedge-school"; // the messages' names (game/partners.ts)
 </script>
 
 <PageMeta title="For developers · {SITE_NAME}"

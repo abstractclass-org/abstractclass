@@ -125,7 +125,8 @@ export function partnerSite(site: PartnerSite) {
 
   /** Asks the partner's page that opened this one for the review file it kept (Hedge School's design 18), and
    *  resolves with it. `from` is that page's origin, which the link names. The page must open this one with
-   *  window.open: a link with a target cuts the tie, and so does a Cross-Origin-Opener-Policy of same-origin. */
+   *  window.open: a link with a target cuts the tie. So does a Cross-Origin-Opener-Policy of same-origin on either page,
+   *  and one of same-origin-allow-popups on this page, which the partner's page opens (each site's static/_headers). */
   function receiveFromPartner(partner: Partner, from: string): Promise<unknown> {
     const opener = window.opener as Window | null;
     if (!opener) return Promise.reject(new Error(`${partner.name}'s page is gone, or did not let this page answer it. Open the review again from ${partner.name}.`));

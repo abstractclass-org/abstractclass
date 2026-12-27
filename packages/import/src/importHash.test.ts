@@ -3,7 +3,7 @@
 // sends a kept review, and the ways in that the review takes. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analysisAddress, readImportHash, reviewArrives, staleTool } from "./importHash.ts";
+import { analysisAddress, readImportHash, reviewArrives, reviewLoads, staleTool } from "./importHash.ts";
 
 const record = '[Event "a word game"]\n\n1. ab 2. cd ef *\n';
 const NONE = { tool: null, version: "", site: null, at: null, link: false, save: null, from: null };
@@ -26,6 +26,11 @@ test("another site's link, a partner's page that sends a kept review, and an old
   assert.deepEqual(readImportHash(String(new URLSearchParams({ pgn: record }))), { ...NONE, record: "", link: true });
   assert.deepEqual(readImportHash(String(new URLSearchParams({ from: "https://partner.example" }))),
                    { ...NONE, record: "", link: true, from: "https://partner.example" });
+  // An empty `from` names no sender. Alone it stays, for the refusal of a sender that is no partner (partners.ts), and
+  // beside a record the link brings its game.
+  assert.deepEqual(readImportHash("from="), { ...NONE, record: "", link: true, from: "" });
+  assert.deepEqual(readImportHash("from=&save=x"), { ...NONE, record: "", link: true, save: "x", from: "" });
+  assert.deepEqual(readImportHash(String(new URLSearchParams({ from: "", record }))), { ...NONE, record, link: true });
   // A bare record starts with a tag, a turn or a move, never with a name and "=", even when it holds one.
   const bare = '[Event "a=b"]\n\n1. ab *';
   assert.deepEqual(readImportHash(encodeURIComponent(bare)), { ...NONE, record: bare });
@@ -52,10 +57,20 @@ test("a game that the site fetches by its id: its parameter gives the id, and wi
 
 // Which part holds a game (holdsGame) and a bare record's parameters (hashParams): @abstractclass/site's
 // addressHash.test.ts.
-test("which part after the `#` the review's arrival step takes", () => {
-  for (const hash of ["#packed=AQx", "#from=https%3A%2F%2Fpartner.example", "#tool=userscript&v=old&record=x"])
+test("which part after the `#` each site's review loads, and which Hedge School's arrival step takes too", () => {
+  for (const hash of ["#packed=AQx", "packed=AQx", "#packed=", "#from=https%3A%2F%2Fpartner.example", "#from=", "#game=abc&from=x"]) {
+    assert.equal(reviewLoads(hash), true, hash);
     assert.equal(reviewArrives(hash), true, hash);
-  for (const hash of ["#record=x", "#1.%20ab", "#record=x&tool=bookmarklet", "#game=abc", ""]) assert.equal(reviewArrives(hash), false, hash);
+  }
+  // A tool's game, from a tool older than the import page: Hedge School's alone, whatever its record holds
+  for (const hash of ["#tool=userscript&v=old&record=x", "tool=userscript&record=packed%3Dx"]) {
+    assert.equal(reviewLoads(hash), false, hash);
+    assert.equal(reviewArrives(hash), true, hash);
+  }
+  for (const hash of ["#record=x", "#1.%20ab", "#record=x&tool=bookmarklet", "#game=abc", ""]) {
+    assert.equal(reviewLoads(hash), false, hash);
+    assert.equal(reviewArrives(hash), false, hash);
+  }
 });
 
 test("the Analysis board's address: the record, the page's position or the game's end, and the source if any", () => {

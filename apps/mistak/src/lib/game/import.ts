@@ -2,7 +2,7 @@
 // review does not take it (a size, an opening or a komi that the network does not learn: record.ts, takeRecord),
 // checked by the engine's rules (a start or a move that they refuse, a flattening mark that they do not confirm:
 // review/recordCheck.ts), given its flattening marks, and kept in this browser (store.ts). So the list keeps no game
-// that the review refuses. The Review tab's paste, a review file and a shared review's page (review/SharedArrival.svelte)
+// that the review refuses. The Review tab's paste, a review file and a shared review's page (@abstractclass/review/SharedArrival.svelte)
 // come here (importRecord), and so does the import page's review, with the check that the page ran already
 // (keepChecked). Each shows the outcome.
 import { cannotReview } from "@abstractclass/engine/errors.ts";

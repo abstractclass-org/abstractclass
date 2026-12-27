@@ -22,7 +22,7 @@
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
-  import { analysisAddress, readImportHash, staleTool, type FetchHash,
+  import { NO_RECORD, analysisAddress, readImportHash, staleTool, type FetchHash,
            type Tool } from "@abstractclass/import/importHash.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
@@ -42,7 +42,8 @@
   import { toolSource, trackImport, trackImportFailed, type ImportFailure, type ImportSource } from "#lib/game/sources.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
   import SiteFooter from "#lib/SiteFooter.svelte";
-  import PartnerArrival from "#lib/review/PartnerArrival.svelte";
+  import PartnerArrival from "@abstractclass/review/PartnerArrival.svelte";
+  import { ARRIVAL } from "#lib/review/arrival.ts";
 
   const MESSAGE = "box-content max-w-184 mx-auto my-6 px-4 grid gap-4";
 
@@ -69,7 +70,7 @@
       if (sent.tool) source = toolSource(sent.tool);
       // A partner's page that sends a kept review (`from=`): the review's arrival step. A shared review (`packed=`)
       // does not come in here.
-      if (sent.from) { phase = { at: "partner", from: sent.from, save: sent.save }; return; }
+      if (sent.from !== null) { phase = { at: "partner", from: sent.from, save: sent.save }; return; }
       // Mistak's tools always send their version, so a record with no tool (a link's) has no tool to update.
       const old = staleTool(sent, { bookmarklet: String(BOOKMARK_VERSION), userscript: __USERSCRIPT_CODE__ });
       stale = old === "older" ? null : old;
@@ -78,8 +79,7 @@
         phase = { at: "playtak" };
         brought = await bringPlaytak(sent.id, fetch);
       } else {
-        if (!sent.record.trim()) throw new Error(sent.link ? "the link has no record=, which carries the game"
-          : "this link does not hold a game record");
+        if (!sent.record.trim()) throw new Error(sent.link ? NO_RECORD : "this link does not hold a game record");
         failure = "record";
         brought = bringRecord(sent.record, false);
       }
@@ -174,7 +174,7 @@
   {:else if phase.at === "keeping"}
     <p class="text-muted">Importing the game…</p>
   {:else if phase.at === "partner"}
-    <PartnerArrival from={phase.from} save={phase.save} />
+    <PartnerArrival site={ARRIVAL} from={phase.from} save={phase.save} />
   {:else if phase.at === "failed"}
     <p class="error-quote" role="alert"><AlertText line={phase.message} /></p>
     <!-- `help`: the line that helps after a game that the browser did not keep (keepHelp), in strict Simplified

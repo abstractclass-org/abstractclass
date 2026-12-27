@@ -41,6 +41,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
   import { gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
+  import { reviewLoads } from "@abstractclass/import/importHash.ts";
   import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
@@ -62,8 +63,9 @@
   import { deliverExport, reviewExports } from "#lib/review/reviewExports.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
   import { annotatedText } from "#lib/review/exportText.ts";
-  import SharedArrival from "#lib/review/SharedArrival.svelte";
-  import PartnerArrival from "#lib/review/PartnerArrival.svelte";
+  import SharedArrival from "@abstractclass/review/SharedArrival.svelte";
+  import PartnerArrival from "@abstractclass/review/PartnerArrival.svelte";
+  import { ARRIVAL } from "#lib/review/arrival.ts";
   import ReviewHome from "#lib/review/ReviewHome.svelte";
   import { REVIEW_PAGE_SCRIPT, markReviewPage } from "#lib/review/pageMarks.ts";
   import { PRACTICE_EVENT } from "#lib/practice/stampduty.ts";
@@ -207,7 +209,7 @@
   const otherGame = () => {
     if (shown === undefined) return;
     const hash = addressHash();
-    if (gameIn(hash) !== shown || hash.has("packed") || hash.has("from")) reloadPage();
+    if (gameIn(hash) !== shown || reviewLoads(location.hash)) reloadPage();
   };
   afterNavigate(otherGame);
   onMount(() => {
@@ -230,7 +232,7 @@
     const hash = addressHash(), link = hash.get("packed"), from = hash.get("from");
     // A shared review, or a partner's kept review. The analytics start once the game has left the address (async: it
     // changes once it resolves).
-    if (link !== null || from !== null) {
+    if (reviewLoads(location.hash)) {
       await replaceState("/review", {});
       startAnalytics();
       if (link !== null) packed = link;
@@ -386,9 +388,9 @@
           description="Review your Blueprints game: StampDuty, the engine in your browser, judges each move, and shows where the game turned and what was better." />
 
 {#if packed !== null}
-  <SharedArrival {packed} class={MESSAGE} />
+  <SharedArrival site={ARRIVAL} {packed} class={MESSAGE} />
 {:else if fromPartner}
-  <main class="{MESSAGE} grid gap-4"><PartnerArrival {...fromPartner} /></main>
+  <main class="{MESSAGE} grid gap-4"><PartnerArrival site={ARRIVAL} {...fromPartner} /></main>
 {:else if elsewhere}
   <!-- Text that a player follows: strict Simplified Technical English. -->
   <div class={MESSAGE}>

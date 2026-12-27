@@ -1,7 +1,7 @@
 <script lang="ts">
   // A shared review's intro (`/review#packed=…`, Hedge School's design 13, item 8, Cyanotype's design 33): what the
   // link holds, that this browser reviews the game again, and what the sender's review ran with, before anything runs.
-  // Each site reads the link and keeps the game (Hedge School's Arrival.svelte, Cyanotype's SharedArrival.svelte), and
+  // The arrival step reads the link and keeps the game (SharedArrival.svelte, and Hedge School's Arrival.svelte), and
   // gives this its game's words and its own names for the network and the depth. "Review it" calls `onreview`.
   import type { GameWords } from "./game.ts";
 
