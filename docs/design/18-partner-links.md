@@ -51,7 +51,8 @@ must make costs both of them a release.
    `hedge-school:ready` (`protocol: 1`) to it, and the partner's page answers `hedge-school:review` with the file, or
    `hedge-school:failed`. The review takes the file only from the page that opened it, on that origin, and only
    from a partner. It loads the file as the Review tab does, and the review opens at once, with the engine's results
-   (`receiveKeptReview` in `packages/import/src/partners.ts`). The link can name the save page too, so that the game
+   (`receiveKeptReview` in `packages/import/src/partners.ts`). A link with an empty `from=` and no record names no
+   partner, and gets the refusal of a site that is not one. The link can name the save page too, so that the game
    can be saved again: the partner passes `save` on this link too. In the browser that ran the review, the partner's
    first link also opens it again at once: the game's
    id comes from its moves, and the browser keeps the engine's results. The player can always load the file in the
