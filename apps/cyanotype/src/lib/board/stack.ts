@@ -1,6 +1,6 @@
 // Where the marks of one place stand (design 33, "The board's numbers"): one above the other, the earliest highest. The
 // numbers of the engine's line on the field (Board.svelte) and in the hands (Hand.svelte), and the hands' quality labels.
-// Geometry only.
+// And where a line's numbers stand on a field of small hexes, each beside its hex (`numberPlaces`). Geometry only.
 import { center, hexAt, sameHex, type Hex } from "./hex.ts";
 import { clamp, toArea, type Rect, type Size, type View } from "./view.ts";
 

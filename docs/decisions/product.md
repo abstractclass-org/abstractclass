@@ -17164,17 +17164,19 @@ it was 9.
 - **Why A:** it is the one way that works on the page and in the image, and the view stays as the player left it. B does
   nothing for the page. C moves the board at each choice and does nothing for the image. Neither reaches 14 pixels for a
   line that is spread over the field.
-- **The measure:** 7 stored games, 627 positions, 11,924 of the engine's lines with 38,236 numbers, at the board's fit
-  on a page 1,376 pixels wide, on one 390 wide and in the image. It ran the rule in Node, without a browser. No number
-  was under 14 pixels, touched another, moved as the line grew, or was hidden while its hex showed. Each found a place.
-- **Places from the earlier numbers alone:** in 3% of the lines on the wide page, 5% on the phone and 4% in the image, a
-  later move's dot is under an earlier number. A rule that knows the whole line would avoid that, but the board gets
-  only the moves that show. The rest of the short line still shows, so the rule stays simple.
+- **The measure:** 7 stored games, 627 positions, 11,924 of the engine's lines with 38,236 numbers. Each line was
+  placed at the board's fit on a page 1,376 pixels wide, on one 390 wide and in the image. The rule ran in Node,
+  without a browser. No number was under 14 pixels, touched another, moved as the line grew, or was hidden while its
+  hex showed. Each found a place.
+- **Places from the earlier numbers alone:** a later move's dot can be under an earlier number. That is so in 3% of
+  the lines on the wide page, 5% on the phone and 4% in the image. A rule that knows the whole line would avoid that,
+  but the board gets only the moves that show. The rest of the short line still shows, so the rule stays simple.
 - **Short lines:** half are under 14 pixels long, and 99 of 100 under 20. A few are long, up to 251 pixels on the wide
   page: their hexes show only in the narrow strip between the hands' panel and the field's edge.
-- **The lines that a player sees are shorter:** the measure took each line whole, but the page cuts a line where the
-  search trusts it no more (`trustedLine`). In the 1,380 cut lines of two moves or more, the longest short line was 21
-  pixels on the wide page, 55 on the phone and 25 in the image. A later move's dot was under an earlier number in 2.0%,
-  3.3% and 2.6% of them. A deeper search trusts more of a line, so it comes nearer to the first figures.
-- **The sizes:** 14 pixels was the size that the work started from, and the 65% of a hex's width came with the first
-  draft. Both were judged on pictures of the seed12 game. No player's reading was measured.
+- **The lines that a player sees are shorter:** the measure took each line whole. The page cuts a line where the
+  search trusts it no more (`trustedLine`). The 7 games have 1,380 such cut lines of two moves or more. Their longest
+  short line was 21 pixels on the wide page, 55 on the phone and 25 in the image. A later move's dot was under an
+  earlier number in 2.0%, 3.3% and 2.6% of them. A deeper search trusts more of a line, so its figures are nearer to
+  the ones for whole lines.
+- **The sizes are choices:** 14 pixels and 65% of a hex's width, judged on pictures of the seed12 game. No player's
+  reading was measured.

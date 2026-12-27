@@ -838,22 +838,26 @@ build). The decision log gives the measurements that led to each choice.
    - **A number is never too small to read** (`numberPlaces` in `src/lib/board/stack.ts`): the field shows the whole
      game, so a hex is about 9 pixels wide after move 86 on a wide page, and 5 on a phone. A number of a line on the
      field is 14 pixels wide or more. While its usual place gives it that width, nothing changes. In smaller hexes the
-     disc keeps 14 pixels and stays on its hex. When it would take more than 65% of the hex's width, it hides the cell,
-     so it stands beside the hex, with a short line to a dot on the hex. The 14 pixels and the 65% are choices, judged
-     on pictures of a stored game. The lines are under all the dots, and the dots are under all the numbers. The numbers
-     of one line change together, because their hexes have one size. Only a number that has no room on its hex (a second
-     one, or one at the field's edge) leaves it a little earlier.
-   - **The place beside the hex:** the nearest one that touches no earlier number, is on no earlier short line and
-     covers no anchor hex of the line up to its own. Its own short line goes under no earlier number. Where no place has
-     all of this, the number takes the nearest place that touches no other. In a field with no room left, it is as small
-     as before, in its usual place. A number depends on the ones before it alone, so none moves while more of the line
-     shows. A later move's dot can then be under an earlier number. The rest of its short line still shows.
-   - **What lies over the field:** a number whose hex shows stands clear of the hands' panel, the zoom buttons and the
-     field's edges. A number whose hex is hidden can be hidden too.
-   - **When the places change:** at a new line, at each step of a zoom, and at the end of a pan or of a drag of the
-     panel. During a pan the numbers move with the cells.
-   - **Another site** whose field grows would take `numberPlaces` from here into a package, with its own hexes' middles
-     and its own usual place. Hedge School's and Mistak's boards have a fixed size and do not need it.
+     disc keeps 14 pixels and stays on its hex. A disc wider than 65% of the hex's width hides the cell. Then the
+     number stands beside the hex, with a short line to a dot on the hex. The 14 pixels and the 65% are choices,
+     judged on pictures of a stored game. The short lines are under all the dots, and the dots are under all the
+     numbers. The numbers of one line leave their hexes together, because their hexes have one size. A number that has
+     no room on its hex (a second one, or one at the field's edge) leaves it at a slightly larger hex size.
+   - **The place beside the hex:** the nearest one that is free. A free place touches no earlier number and is on no
+     earlier short line. It covers no anchor hex of the line up to its own. Its own short line goes under no earlier
+     number. Where no place has all of this, the number takes the nearest place that touches no other. In a field with
+     no room left, it is as small as before, in its usual place. A number depends on the ones before it alone, so none
+     moves while more of the line shows. A later move's dot can then be under an earlier number. The rest of its short
+     line still shows.
+   - **What lies over the field:** in small hexes, a number whose hex shows stands clear of the hands' panel, the zoom
+     buttons and the field's edges. A number whose hex is hidden can be hidden too. A number that is wide enough in
+     its usual place stays there, also where the panel or an edge covers it.
+   - **When the places change:** at a new line, at each step of a zoom or a pinch, and when the field changes its
+     size. A pan or a drag of the panel changes them at its end. During a pan with one pointer the numbers move with
+     the cells.
+   - **Another site** whose field grows would take `numberPlaces` from here into a package, with its own hexes'
+     middles and its own usual place. Hedge School's and Mistak's boards have a fixed size and keep their own places.
+     On a phone their numbers are also under 14 pixels wide, by a calculation from their code.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the
