@@ -1276,6 +1276,8 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 - **`errorSentence` adds a period only to a text that does not end its sentence itself:** with ".", "?", "!" or "…",
   and any closing quotes or brackets after it (abscls-5papt). The texts that can end so are a partner's own words in
   its `failed` message, and a refusal that ends with the player's own text, such as a move with the mark `?` or `!`.
+  A "…" right after 10 digits still gets a period: it marks a long number that Mistak cuts, and on the Analysis board
+  another sentence follows it. A space or a line break at the text's end goes.
 - **A review file has no size limit, because no real file comes near a harm.** Measured in Node 26, not in a browser:
 
   | The file | Size | `JSON.stringify` | `readSiteFile` |

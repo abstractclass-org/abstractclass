@@ -1,13 +1,14 @@
 /** A caught error as text for the page: its message, without the "Error: " that String() puts before it. */
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A text that ends its sentence itself: with ".", "?", "!" or "…", and any closing quotes or brackets after it. */
-const ENDED = /[.?!…]["'”’»)\]}]*$/;
+/** A text that ends its sentence itself: with ".", "?", "!" or "…", and any closing quotes or brackets after it. A "…"
+ *  right after 10 digits ends nothing: it marks a long number that the site cut (Mistak's game/record.ts). */
+const ENDED = /(?:[.?!]|(?<!\d{10})…)["'”’»)\]}]*$/;
 
-/** A caught error, or a problem's text, as the end of a whole sentence on the page: its text (errorText), ended once.
- *  A text that does not end its sentence itself (ENDED) gets a period. */
+/** A caught error, or a problem's text, as the end of a whole sentence on the page: its text (errorText) with no space
+ *  or line break at its end, ended once (ENDED). */
 export const errorSentence = (e: unknown) => {
-  const text = errorText(e);
+  const text = errorText(e).trimEnd();
   return ENDED.test(text) ? text : `${text}.`;
 };
 

@@ -22,7 +22,7 @@ test("a text that ends its sentence itself gets no second stop, a closing quote 
   for (const ended of ["Is this your game?", "Sign in first!", "the page still loads…",
     'the page says "sign in."', 'the page asks "who are you?"', "the page says 'no!'", "the page says “wait…”",
     "the page asks ‘who?’", "sign in (is this your game?)", "sign in (at the top.)", 'sign in (it says "now!")',
-    "sign in [now!]"]) {
+    "sign in [now!]", "try again in 5…"]) {
     assert.equal(errorSentence(ended), ended);
     assert.equal(errorSentence(new Error(ended)), ended);
   }
@@ -33,6 +33,17 @@ test("a closing quote or bracket with no stop before it still gets a period", ()
   assert.equal(errorSentence("nothing may follow the result (1-0)"), "nothing may follow the result (1-0).");
   assert.equal(errorSentence("is it (a) or b"), "is it (a) or b.");
   assert.equal(errorSentence("Who? nobody"), "Who? nobody."); // a stop inside the text ends nothing
+});
+
+test("a number that the site cut with … still gets a period: the … ends no sentence", () => {
+  assert.equal(errorSentence("a number before a move must be 9007199254740991 or less: 9999999999…"),
+               "a number before a move must be 9007199254740991 or less: 9999999999….");
+});
+
+test("a space or a line break at a text's end does not hide its stop, and none stands before the period", () => {
+  assert.equal(errorSentence("Sign in first.\n"), "Sign in first.");
+  assert.equal(errorSentence("Is this your game? "), "Is this your game?");
+  assert.equal(errorSentence("the Result tag is not a result: who "), "the Result tag is not a result: who.");
 });
 
 test("a review's refusal names the site, then the problem as a sentence's end", () => {
