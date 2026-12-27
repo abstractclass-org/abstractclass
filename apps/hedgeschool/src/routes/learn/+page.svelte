@@ -11,6 +11,7 @@
   import { COURSE, lineBoard, type Lesson, type Step } from "#lib/learn/lessons.ts";
   import { unplayedEdge } from "#lib/learn/unplayedEdge.ts";
   import type { Edge, Position } from "#lib/review/enclosure.ts";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
 
   let lesson = $state.raw<Lesson | null>(null); // raw: the course's own object, so that indexOf finds it
@@ -159,7 +160,8 @@
           {:else}
             <p class="font-bold">{step.goal}</p>
             {#if step.task}
-              {#if noEngine}<p class="text-sm text-error" role="alert">The engine did not start. This page cannot check your edge.</p>
+              <!-- The engine starts as the lesson opens, so its line can come with the lesson's text -->
+              {#if noEngine}<p class="text-sm text-error" role="alert"><AlertText line="The engine did not start. This page cannot check your edge." /></p>
               {:else}<EdgeInputHint {input} player={board.player} />{/if}
               {#if wrong}<p class="text-mistake">Not quite. {wrong}</p>
               {:else if failed}<p class="text-error" role="alert">{failed}</p>{/if}

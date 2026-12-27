@@ -180,6 +180,45 @@ async function expectLine(page: Page, line: string, timeout = 60_000) {
  *  shows. */
 const expectNoHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
 
+/** Opens Learn by a link in the page, as the full edition's header has one. The early edition's builds hold the page,
+ *  and only its `load` (learn/+page.ts) leads its address home. So the page's module comes without its `load`, from a
+ *  build or from the development server. The page's clock is stopped. */
+async function openLearnPage(page: Page, at: (path: string) => string) {
+  await page.route("**/_app/immutable/nodes/*.js", async route => {
+    const response = await route.fetch(), code = await response.text();
+    await route.fulfill({ response, body: code.includes("Learn the game")
+      ? code.replace(/,[\w$]+ as universal\b|\b[\w$]+ as universal,/, "") : code });
+  });
+  await page.route("**/routes/learn/+page.ts*", route =>
+    route.fulfill({ contentType: "text/javascript", body: "export {};" }));
+  await page.goto(at("/about"), { waitUntil: "networkidle" });
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "/learn";
+    link.textContent = "Learn, for this test";
+    document.querySelector("main")!.prepend(link);
+  });
+  await page.getByRole("link", { name: "Learn, for this test" }).click();
+  await expect(async () => {
+    await page.clock.runFor(ALERT_DELAY / 5); // SvelteKit follows a link after a frame of the clock
+    expect(await page.getByRole("heading", { name: "Learn the game" }).isVisible()).toBe(true);
+  }).toPass({ timeout: 60_000, intervals: [50] });
+}
+/** Notes each alert and status whose content changes from now on. Answers the call that gives their roles, in the order
+ *  of the changes. */
+async function regionOrder(page: Page) {
+  await page.evaluate(() => {
+    const roles: string[] = (window as { regionOrder?: string[] }).regionOrder = [];
+    new MutationObserver(changes => {
+      for (const { target } of changes) {
+        const role = target instanceof Element && target.getAttribute("role");
+        if (role && ["alert", "status"].includes(role) && roles.at(-1) !== role) roles.push(role);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as { regionOrder?: string[] }).regionOrder);
+}
+
 for (const site of SITES) {
   test.describe(site.name, () => {
     const at = (path: string, baseURL: string | undefined) => new URL(path, site.base ?? baseURL).href;
@@ -308,10 +347,11 @@ for (const site of SITES) {
     // with their page, or as soon as the engine or the store answers, with no action of the player. Each has the same
     // wait (packages/site/src/AlertText.svelte). `title`: the line, in the case's title. `says`: a part of it.
     // `within`: what holds its alert, where the page before says the same in an alert of its own. `open`: brings the
-    // page, after the clock stops.
+    // page, after the clock stops. `under`: a part of the status that stands under the alert, which has the same wait
+    // and comes after the alert.
     const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
     type Bring = (page: Page, at: (path: string) => string) => Promise<unknown>;
-    const early: { title: string; says: string; within?: string; before?: Bring; open: Bring }[] = [
+    const early: { title: string; says: string; within?: string; under?: string; before?: Bring; open: Bring }[] = [
       { title: "Practice's line for an engine that does not start, after a link of the header",
         says: unstarted(site, "Load the page"),
         before: async (page, at) => { await noManifest(page); await page.goto(at("/about"), { waitUntil: "networkidle" }); },
@@ -338,7 +378,7 @@ for (const site of SITES) {
       // The import page keeps the link's game and opens its review by itself. It says the fault too, until the router
       // opens the review.
       { title: "the review's line for a link's game that only this tab holds after a fault of the store",
-        says: FAULT.why, within: "[data-tab-only]", before: page => faultWrites(page),
+        says: FAULT.why, within: "[data-tab-only]", under: FAULT.until(), before: page => faultWrites(page),
         open: (page, at) => page.goto(at("/import#" + new URLSearchParams({ record: site.record }))) },
     ];
     /** Keeps a practice game as the game in progress, with no moves where the case gives none. `builds` null: a game
@@ -374,7 +414,7 @@ for (const site of SITES) {
       // A tab closed during the save of a game's end leaves the game in progress. The page resumes it at its end, and
       // saves it again.
       { title: "Practice's line for a resumed game that a fault of the store keeps out of Your games",
-        says: FAULT.practice, open: (page, at) => page.goto(at("/practice")),
+        says: FAULT.practice, under: FAULT.until(true), open: (page, at) => page.goto(at("/practice")),
         before: async (page, at) => { await keepPractice([], ours.moves)(page, at); await faultWrites(page); } },
       { title: "Practice's line for a resumed game whose save fails in the site's own code",
         says: "The page has an error. Your last game is not in Your games.",
@@ -398,6 +438,10 @@ for (const site of SITES) {
           await page.goto(at("/about"), { waitUntil: "networkidle" });
         },
         open: page => page.getByRole("banner").locator('a[href="/openings"]').click() },
+      { title: "Learn's line for an engine that does not start, after a lesson opens",
+        says: "The engine did not start. This page cannot check your edge.",
+        before: async (page, at) => { await noManifest(page); await openLearnPage(page, at); },
+        open: page => page.getByRole("button", { name: "Edges" }).click() },
       { title: "the engine measure's line for a site with no engine", says: "The measure cannot run here: ",
         before: noManifest, open: (page, at) => page.goto(at("/lab/measure")) },
       { title: "the panel's line for a link's board whose line the engine fails to read",
@@ -420,7 +464,7 @@ for (const site of SITES) {
           hold.release();
         } },
     );
-    for (const { title, says, within, before, open } of early) {
+    for (const { title, says, within, under, before, open } of early) {
       test(`${title} shows at once, and the alert says it ALERT_DELAY later`, async ({ page, baseURL }) => {
         const url = (path: string) => at(path, baseURL);
         const shown = (within ? page.locator(within).getByRole("alert") : alert(page)).filter({ hasText: says });
@@ -434,8 +478,15 @@ for (const site of SITES) {
           expect(await shown.isVisible()).toBe(true);
         }).toPass({ timeout: 120_000, intervals: [50] });
         expect(await shown.ariaSnapshot()).toBe("- alert");
+        const status = page.getByRole("status").filter({ hasText: under });
+        if (under) expect(await status.ariaSnapshot()).toBe("- status");
+        const order = await regionOrder(page);
         await page.clock.runFor(ALERT_DELAY);
         expect(await shown.ariaSnapshot()).toContain(says);
+        if (under) {
+          expect(await status.ariaSnapshot()).toContain(under);
+          expect(await order()).toEqual(["alert", "status"]);
+        }
       });
     }
 

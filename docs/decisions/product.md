@@ -17275,6 +17275,28 @@ The outline has a cost: it cuts a thin strip out of the cells and the stars that
   `slowUpgrade.test.ts` in `packages/storage`), and on the three sites with a later release's open made by hand
   (`tests/newer-tab.spec.ts`).
 
+### Learn's line for a failed engine, a status under an alert, and the focus after the book's "Try again" (2026-12-28)
+
+abscls-4fnie. Three gaps that the wait of 100 milliseconds for alerts (2026-12-27) left.
+
+- **Learn's line waits too:** "The engine did not start. This page cannot check your edge." The engine starts as a
+  lesson opens, so its line can come with the lesson's text.
+- **A status under such an alert waits as long.** Before, the status had its text at once and the alert 100 milliseconds
+  later, so the status came first. [WAI-ARIA 1.2, aria-live](https://www.w3.org/TR/wai-aria-1.2/#aria-live) says: "User
+  agents or assistive technologies MAY choose to clear queued changes when an assertive change occurs." An alert is
+  assertive and a status is polite, so a screen reader may drop the status's words. The text allows this and does not
+  require it. It does not say what happens to words that are being spoken.
+  - The status of `TabOnlyLine.svelte` waits under its own alert and under Practice's (`NotKeptLine.svelte`). The two
+    waits are equal, and they end in the page's order: the alert's, then the status's.
+  - A status with no alert keeps its text from the start, as the line after a newer version of the site does.
+  - No screen reader was tried.
+- **The focus after "Try again"** under "The book did not load.": the button goes away while the book loads, and the
+  focus fell to the page's start. After a press by key, the focus now goes to the switch's chosen side, "Book", as it
+  does when the key o hides the rows. A mouse's click changes nothing, as in `Toast.svelte`. In Chromium 153 and WebKit
+  26.6, a click by Enter or Space has a `detail` of 0, and a mouse's has 1.
+- **Learn has a browser case now,** in `load-failure.spec.ts`. The early edition's builds hold the page, and only its
+  `load` leads the address home. The case takes that `load` out of the page's module and opens the page by a link.
+
 ### The player cards' two widths have one place (2026-12-28)
 
 abscls-2auas. The widths at which the row above the board takes three lines (8.5rem + 37.6ch and 2.5rem + 37.6ch) stood

@@ -217,8 +217,9 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
      threat. "Keys and clicks" lists it.
    - Tab puts the focus in the table. There the up and down keys move between the rows, Enter or Space plays the move,
      and the focused row's line is drawn. Escape returns the focus to the page. When the key o hides the rows while one
-     has the focus, the focus goes to the switch. A move that leaves the book removes the table, and the focus returns
-     to the page.
+     has the focus, the focus goes to the switch. So it does when a key presses "Try again", which goes away while the
+     book loads. A mouse's click there leaves the focus to the browser. A move that leaves the book removes the table,
+     and the focus returns to the page.
    - Each chevron is a button that says whether it is open and how many moves it holds. The position on screen is the
      move list's current item. The count of the position's book moves ("4 book moves, 1 trap") comes once a step, as
      a polite announcement. Each label's badge and each symbol has its words as its accessible name.

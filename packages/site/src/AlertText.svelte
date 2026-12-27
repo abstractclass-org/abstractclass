@@ -6,6 +6,11 @@
 	// the look, and comes only with a line: <p class="text-error" role="alert"><AlertText line={failure} /></p>. An
 	// alert that only an action of the player brings needs no wait and has its text itself. A file chosen or a text typed
 	// before the page's code ran is no such action: its line comes with the page.
+	//
+	// A status that comes into the page with such an alert, under it, takes its text from here too
+	// (packages/review/src/TabOnlyLine.svelte). With its text at once, the status would come first, and a screen reader
+	// may drop a waiting status when an alert comes (WAI-ARIA 1.2, https://www.w3.org/TR/wai-aria-1.2/#aria-live). The
+	// two waits are equal, so they end in the page's order: the alert's, then the status's.
 	import { ALERT_DELAY } from "./alertDelay.ts";
 
 	let { line }: { line: string } = $props();

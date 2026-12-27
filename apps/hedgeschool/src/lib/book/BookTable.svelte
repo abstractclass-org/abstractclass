@@ -12,9 +12,9 @@
   //
   // The keys (item 9): Tab puts the focus on the table's row (one stop for the whole table), the up and down keys move
   // between the rows, Enter or Space plays the row's edges (or a trap and its refutation), and Escape returns the focus
-  // to the page. When the key o hides the rows while one has the focus, the focus goes to the switch. A move out of
-  // the book removes the table, and the focus returns to the page. On a phone (item 10), a tap anywhere on a row plays
-  // it.
+  // to the page. When the key o hides the rows while one has the focus, the focus goes to the switch, and so it does
+  // when a key presses "Try again". A move out of the book removes the table, and the focus returns to the page. On a
+  // phone (item 10), a tap anywhere on a row plays it.
   import type { Snippet } from "svelte";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import LabelBadge from "@abstractclass/review/LabelBadge.svelte";
@@ -106,13 +106,21 @@
   // The rows go: no row stays pointed at. After the key o, a row that had the focus gives it to the switch's chosen
   // side, which stays, not to the page's start. Before the update, while the row is still there.
   let chips = $state<HTMLElement | null>(null);
+  const focusSwitch = () => chips?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   $effect.pre(() => {
     if (showsBook) return;
     pointed = null;
     if (!box?.contains(document.activeElement)) return;
     refocus = false;
-    queueMicrotask(() => chips?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
+    queueMicrotask(focusSwitch);
   });
+  /** "Try again" goes away while the book loads. For a player at the keys, the focus goes to the switch before, as the
+   *  next Tab would else start at the page's top. A click by key has no count of clicks (`detail`), and a mouse's click
+   *  leaves the focus to the browser, as in Toast.svelte. */
+  function tryAgain(e: MouseEvent) {
+    if (e.detail === 0) focusSwitch();
+    onretry();
+  }
   const edgesOf = (item: Item) => (item.refutation ? [...item.row.edges, ...item.row.trap!.refutation] : item.row.edges);
   const play = (item: Item) => { pointed = null; onplay(edgesOf(item), item.refutation); };
 
@@ -188,7 +196,7 @@
     <!-- The alert is the line alone: with the button in it, it would not be empty while the line waits -->
     <div class="py-2">
       <p class="text-error" role="alert"><AlertText line="The book did not load. Check your connection, then try again." /></p>
-      <button type="button" class="btn-secondary mt-1.5 px-3 py-0.5 text-xs" onclick={onretry}>Try again</button>
+      <button type="button" class="btn-secondary mt-1.5 px-3 py-0.5 text-xs" onclick={tryAgain}>Try again</button>
     </div>
   {:else if position && !rows.length}
     <p class="py-2">{endSentence(position)}</p>

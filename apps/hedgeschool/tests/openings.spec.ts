@@ -247,6 +247,32 @@ test.describe("desktop", () => {
     await expect(page.locator("button[aria-expanded]:focus")).toHaveAttribute("aria-expanded", "true");
   });
 
+  test("Try again under the book's error: a key's press gives the focus to the switch, and a mouse's leaves it", async ({ page }) => {
+    await setUp(page);
+    // The table needs the book's index. The part that holds the position is what fails (error-lines.spec.ts).
+    const part = /\/test-book\/(?!.*index\.json)/;
+    await page.route(part, route => route.abort());
+    await page.goto("/openings");
+    const again = table(page).getByRole("button", { name: "Try again" });
+    const chosen = table(page).getByRole("button", { name: "Book", exact: true });
+    await expect(again).toBeVisible({ timeout: 60_000 });
+    // By mouse, the book fails once more. The button that had the focus is gone, and the focus stays the browser's.
+    const asked = page.waitForRequest(part);
+    await again.click();
+    await asked;
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    await expect(chosen).not.toBeFocused();
+    // By key, the book loads
+    await page.unroute(part);
+    await again.focus();
+    await page.keyboard.press("Enter");
+    await expect(chosen).toBeFocused();
+    await expect(table(page).locator("tr[data-item]").first()).toBeVisible({ timeout: 30_000 });
+    await expect(chosen).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(table(page).getByRole("button", { name: "Candidates", exact: true })).toBeFocused();
+  });
+
   // The engine's settings of the tests of the threat and of a move evaluated: the fewest visits that give the values
   const SMALL = { visits: 256, review: "custom", customReview: 256, gpu: "off", workers: 1 };
   /** The position on screen has no result, and the engine header says why. */
