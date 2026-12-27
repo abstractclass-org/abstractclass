@@ -95,7 +95,8 @@ let last: Map<string, Map<string, unknown>> | null = null;
  *  before this is kept.
  *  - A newer version (`newVersion`): the store is closed to this page for the rest of its visit ("newerTab"). The last
  *    transaction reads the games and the variations, after the writes that run, and the calls that come meanwhile wait
- *    for it.
+ *    for it. It also waits for the writes of the analyses, which it does not read: such a write, ending later, would take
+ *    a newer value of its key out of the tab's memory (forget).
  *  - A deletion (`newVersion` null): no newer version is there, so nothing is refused, and the page says nothing. Its
  *    next call opens the store anew, after the deletion, and finds the records gone, as when another tab deletes them. */
 function giveWay(d: IDBDatabase, newVersion: number | null) {
@@ -107,7 +108,7 @@ function giveWay(d: IDBDatabase, newVersion: number | null) {
   db = new Promise<StoreFailure>(resolve => {
     const found = new Map<string, Map<string, unknown>>(), end = () => { last = found; resolve("newerTab"); };
     try {
-      const names = [STORES.games, STORES.branches], tx = d.transaction(names, "readonly");
+      const names = [STORES.games, STORES.branches], tx = d.transaction(Object.values(STORES), "readonly");
       for (const name of names) {
         const s = tx.objectStore(name), keys = s.getAllKeys(), values = s.getAll();
         values.onsuccess = () => { found.set(name, new Map(keys.result.map((k, i) => [String(k), values.result[i]]))); };
