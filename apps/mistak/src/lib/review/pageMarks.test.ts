@@ -24,7 +24,8 @@ test("an address that names a game marks the page, in each of its forms", () => 
     "/review#game=g1", "/review#game=g1&at=3", "/review#game=g1&game=",
     "/review#packed=AbC", `/review#${new URLSearchParams({ from: "https://www.example.org" })}`,
     `/review#${new URLSearchParams({ from: "https://www.example.org", save: "https://www.example.org/s" })}`,
-    "/review#packed=", // the page takes the link and says what is wrong with it
+    "/review#packed=", "/review#from=", // the page takes the link and says what is wrong with it
+    "/review#game=g1&packed=AbC", "/review#packed=AbC&game=g1", "/review#game=g1&from=x", // the review to load first
   ]) {
     assert.ok(namesGame(address), address);
     assert.deepEqual(marks(address), { reviewGame: "" }, address);
@@ -35,7 +36,7 @@ test("an address that names no game leaves the page unmarked: the Review tab sho
   // The page reads the first `game`: `#game=&game=g1` names none. Hedge School's older query (`?game=`) is not Mistak's.
   // A playtak game's number, a tool's game and a record are the import page's (design 34, item 10).
   for (const address of ["/review", "/review#", "/review#at=3", "/review#game=", "/review#game=&game=g1",
-                         "/review?game=g1", "/review#playtak=1",
+                         "/review?game=g1", "/review#playtak=1", "/review#packed", "/review#from",
                          `/review#${new URLSearchParams({ tool: "userscript", v: "1", record })}`,
                          `/review#${new URLSearchParams({ record })}`, `/review#${encodeURIComponent(record)}`]) {
     assert.ok(!namesGame(address), address);

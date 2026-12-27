@@ -58,16 +58,18 @@ export function toolLink(more: { tool?: string; v?: string; at?: number; record?
 }
 
 /** Another site's link to the import page, with these parameters after the `#`: `record`, `save`, `from`. */
-export const siteLink = (params: Record<string, string>) => new URL(`/import#${new URLSearchParams(params)}`, CYANOTYPE).href;
+export const siteLink = (params: Record<string, string>) =>
+  new URL(`/import#${new URLSearchParams(params)}`, CYANOTYPE).href;
 
-/** Waits until the import page has kept the test game and its review has opened by the game's id, and answers the id. The
- *  review's address comes first, then the page loads, and keeps the game as the last review. */
+/** Waits until the import page has kept the test game and its review has opened by the game's id, and answers the id.
+ *  The review's address comes first. Then the page loads, reads that game and keeps its id as the last review. */
 export async function reviewOpened(page: Page): Promise<string> {
-  const id = `review-${MOVES}-`;
-  await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=${id}`), { timeout: 120_000 });
-  await page.waitForFunction(([key, start]) => localStorage.getItem(key)?.startsWith(start), [LAST_REVIEW_KEY, id] as const,
+  await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=review-${MOVES}-`),
+                        { timeout: 120_000 });
+  const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
+  await page.waitForFunction(([key, game]) => localStorage.getItem(key) === game, [LAST_REVIEW_KEY, id] as const,
                              { timeout: 60_000, polling: 100 });
-  return new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
+  return id;
 }
 
 /** The Analysis board on a position of more views: the practice bot's test position

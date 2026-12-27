@@ -58,7 +58,8 @@ test("a game that the site fetches by its id: its parameter gives the id, and wi
 // Which part holds a game (holdsGame) and a bare record's parameters (hashParams): @abstractclass/site's
 // addressHash.test.ts.
 test("which part after the `#` each site's review loads, and which Hedge School's arrival step takes too", () => {
-  for (const hash of ["#packed=AQx", "packed=AQx", "#packed=", "#from=https%3A%2F%2Fpartner.example", "#from=", "#game=abc&from=x"]) {
+  for (const hash of ["#packed=AQx", "packed=AQx", "#packed=", "#from=https%3A%2F%2Fpartner.example", "#from=",
+                      "#game=abc&from=x"]) {
     assert.equal(reviewLoads(hash), true, hash);
     assert.equal(reviewArrives(hash), true, hash);
   }
@@ -67,7 +68,7 @@ test("which part after the `#` each site's review loads, and which Hedge School'
     assert.equal(reviewLoads(hash), false, hash);
     assert.equal(reviewArrives(hash), true, hash);
   }
-  for (const hash of ["#record=x", "#1.%20ab", "#record=x&tool=bookmarklet", "#game=abc", ""]) {
+  for (const hash of ["#record=x", "#1.%20ab", "#record=x&tool=bookmarklet", "#game=abc", "#packed", "#from", ""]) {
     assert.equal(reviewLoads(hash), false, hash);
     assert.equal(reviewArrives(hash), false, hash);
   }

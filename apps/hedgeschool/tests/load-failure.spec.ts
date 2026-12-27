@@ -533,6 +533,7 @@ for (const site of SITES) {
         await page.goto(at(`${path}#from=`, baseURL));
         await expect(alert(page)).toContainText(`${site.name} could not load the review: the link names a site that is `
                                                 + `not one of ${site.name}'s partners`, { timeout: 60_000 });
+        expect(new URL(page.url()).hash, "the link has left the address").toBe("");
         await expectFailed(page, "partner_review", "link");
       });
     }

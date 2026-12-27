@@ -7,7 +7,8 @@ import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords, type Again } from "@abstractclass/site/engineLines.ts";
 import { LineError } from "@abstractclass/site/lineError.ts";
 import { EXPORT_FAILED, boardRecordNote, copyReviewLink, deliverBoardExport, deliverFileOrRecord, exportFailure,
-         reviewDelivery, shareNote, wholeBranches, type BoardExport, type ExportKind, type ReviewSite } from "./exports.ts";
+         reviewDelivery, shareNote, wholeBranches, type BoardExport, type ExportKind,
+         type ReviewSite } from "./exports.ts";
 
 /** The clipboard, as the browser gives it: the texts written to it. */
 const copied: string[] = [];
@@ -107,24 +108,33 @@ function testSite(parts: Partial<ReviewSite<string>> = {}) {
     version: "v1",
     loadGame: async () => undefined,
     fileName: (record, id) => `${record}-${id}.json`,
-    exportReview: async (id, version, models) => { calls.push(["file", id, version, [...models ?? []]]); return { id }; },
+    exportReview: async (id, version, models) => {
+      calls.push(["file", id, version, [...models ?? []]]);
+      return { id };
+    },
     link: () => { throw new Error("no link asked for"); },
     saveToPartner: async (partner, file) => { calls.push(["save", partner, await file]); },
     ...parts,
   });
-  return { calls, run: (kind: ExportKind, partner?: typeof PARTNER) => deliver(kind, "g1", "rec", MANIFEST, () => "1. a *", partner) };
+  const run = (kind: ExportKind, partner?: typeof PARTNER) =>
+    deliver(kind, "g1", "rec", MANIFEST, () => "1. a *", partner);
+  return { calls, run };
 }
 
-test("a review saved to its partner: the site's save gets the partner and the file, and the note names the partner", async () => {
+test("a review saved to its partner: the site's save gets the file, and the note names the partner", async () => {
   const { calls, run } = testSite();
   assert.deepEqual(await run("partner_save", PARTNER), { note: "Saved to a partner." });
-  assert.deepEqual(calls, [["file", "g1", "v1", ["net1"]], ["save", PARTNER, { name: "rec-g1.json", review: { id: "g1" } }]]);
+  assert.deepEqual(calls, [["file", "g1", "v1", ["net1"]],
+                           ["save", PARTNER, { name: "rec-g1.json", review: { id: "g1" } }]]);
   assert.deepEqual(await files(), [], "no download");
 });
 
 test("the save starts within the click, before the file is ready, and its failure goes on", async () => {
   let started = false;
-  const { run } = testSite({ exportReview: () => new Promise(() => {}), saveToPartner: () => { started = true; return Promise.reject(new Error("no answer")); } });
+  const { run } = testSite({
+    exportReview: () => new Promise(() => {}),
+    saveToPartner: async () => { started = true; throw new Error("no answer"); },
+  });
   const saving = run("partner_save", PARTNER);
   assert.equal(started, true, "called with no wait");
   await assert.rejects(saving, /no answer/);
@@ -136,7 +146,7 @@ test("a game that came from no partner site has nowhere to save its review", asy
   assert.deepEqual(calls, []);
 });
 
-test("a review's file, record and link: the file with the shipped networks, and no link before the review is done", async () => {
+test("a review's file and record go out as downloads, and no link before the review is done", async () => {
   const { calls, run } = testSite();
   await run("review_file");
   await run("record_file");
