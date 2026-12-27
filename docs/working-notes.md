@@ -173,7 +173,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   - **`"FILE:LINE:"`:** the file or the line is not there.
   - **`edits`:** a file is not there, or it does not hold the text exactly once.
 
-  The look needs no package, so it is the same on GitHub's runner. It knows a case whose title is one plain string, in
+  These refusals need no package, so they are the same on GitHub's runner. The look also parses each edited `.ts`,
+  `.mjs`, `.js` and `.svelte` file, with the parsers in this machine's node_modules. An edit that leaves a syntax error
+  is not refused, and a line "a syntax error by the edit" names its run, file and line. Correct the edit, unless the
+  build has to fail.
+
+  The look knows a case whose title is one plain string, in
   no loop and under no condition, in a spec with no `test.only`. What the spec's text leaves open is not refused, for
   example a title that is built in a loop over the sites. The look then refuses a text in `must` only when helpers alone
   hold it. Else the run goes on, and a line "not checked before the start" names it. No look at the text shows that

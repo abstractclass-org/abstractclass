@@ -1210,6 +1210,12 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
   `must` stands in helpers alone. Every other run goes on, and a line of the output names it when it was not checked.
   One limit is known: a case with a plain title counts as running after its describe has returned early. No spec has
   this.
+- **An edit that leaves a syntax error is named, and not refused** (abscls-jxc5.133). Three runs of a table of 36 ended
+  with "build failed" after 17.7 minutes, as their edit left an `if` with nothing after it. The look now parses the
+  edited files with the parsers of the builds (rolldown's and Svelte's). It names a run only when the file parses
+  without the edit. A run can want a build that fails, so this is a line of the output. The parsers are in
+  node_modules, so `flips-github.mjs` finds the error before it starts GitHub's run, and the runner says that it did
+  not check.
 - **The first rule for a title that is not known was left out.** It refused the run when no line with `test(` opened a
   case that holds `must`. Small specs, run in Playwright, showed 11 forms of a right run that it refused, such as a case
   opened by another name than `test`, or made in another file. A failure counts only with its case's first line around

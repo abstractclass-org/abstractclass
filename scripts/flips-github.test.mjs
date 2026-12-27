@@ -8,9 +8,10 @@ import { main, resultOf, textsOf, variablesFault } from "./flips-github.mjs";
 
 const root = join(import.meta.dirname, "..");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+// The edited file is of a kind that no parser reads, as the packages can be missing here
 const TABLE = [
   { name: "red", sites: "mistak", spec: "a.spec.ts", case: "a game", must: "toBe(1)",
-    edits: [{ file: "apps/mistak/a.ts", text: "x\nhome", to: "y" }] },
+    edits: [{ file: "apps/mistak/a.css", text: "x\nhome", to: "y" }] },
   { name: "control", sites: "mistak", spec: "a.spec.ts", case: "a game", must: "passes" },
 ];
 const stamped = (...lines) => lines.map(line => `2026-12-26T05:00:00.1234567Z ${line}`).join("\n");
@@ -30,7 +31,7 @@ test(NAME, () => {
   expect(named).toBe(3);
 });
 `;
-const FILES = { "apps/hedgeschool/tests/a.spec.ts": SPEC, "apps/mistak/a.ts": "x\nhome" };
+const FILES = { "apps/hedgeschool/tests/a.spec.ts": SPEC, "apps/mistak/a.css": "x\nhome" };
 
 const at = time => `2026-12-26T${time}Z`;
 const times = { run_started_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
@@ -208,7 +209,7 @@ test("what cannot start is refused with its reason, and starts no run", async t 
   const change = more => ({ table: [{ ...TABLE[0], ...more }] }), [edit] = TABLE[0].edits;
   await refused(change({ spec: "tests/a.spec.ts" }), /red cannot start at 01234567: no file .*\/tests\/tests\/a\.spec\.ts$/);
   await refused(change({ edits: [{ ...edit, file: "apps/mistak/b.ts" }] }), /: no file apps\/mistak\/b\.ts$/);
-  await refused(change({ edits: [{ ...edit, text: "z" }] }), /a\.ts holds the text 0 times, not once: "z"$/);
+  await refused(change({ edits: [{ ...edit, text: "z" }] }), /a\.css holds the text 0 times, not once: "z"$/);
   await refused(change({ must: "toBe(2)" }), /red cannot start at 01234567: .* in 0 lines of the case .*"a\.spec\.ts:5:"/);
   await refused(change({ must: "a.spec.ts:99:" }), /a\.spec\.ts has 8 lines, and "must" names line 99$/);
   const two = [{ ...TABLE[0], must: "toBe(2)" }, { ...TABLE[1], spec: "b.spec.ts" }];

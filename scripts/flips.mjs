@@ -22,6 +22,10 @@
 // What the text of the spec leaves open is not refused: the run goes on, and a line "flips: not checked before the
 // start: <the runs>: <why>" says so (lookAhead). This needs no package, so GitHub's runner does the same before its
 // npm ci.
+// An edit that leaves a syntax error in a .ts, .mjs, .js or .svelte file is not refused. A line "flips: a syntax error
+// by the edit: <the runs>: FILE:LINE: <why>" names it. The parsers are those of the builds, in this checkout's
+// node_modules. GitHub's runner has none at that point, and a "not checked" line says so: scripts/flips-github.mjs has
+// looked before, on the machine that starts the run.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -203,11 +207,27 @@ function caseFault({ spec, case: words, must }, text) {
   return { open: holders.length !== 1 || !one };
 }
 
+/** The first syntax error of a file's text as "FILE:LINE: words", or undefined. `load` imports a parser, and it throws
+ *  when the parser is not there. */
+async function syntaxFault(file, text, load) {
+  if (file.endsWith(".svelte")) {
+    const { parse } = await load("svelte/compiler");
+    try { parse(text, { modern: true }); } catch (error) {
+      if (!error.start) throw error; // no fault of the text
+      return `${file}:${error.start.line}: ${error.message.split("\n")[0]}`;
+    }
+  } else if (/\.(ts|mjs|js)$/.test(file)) {
+    const { parseSync } = await load("rolldown/utils"); // Vite builds with it
+    const [error] = parseSync(file, text).errors, at = error?.labels?.[0]?.start;
+    if (error) return `${file}:${at === undefined ? "?" : text.slice(0, at).split("\n").length}: ${error.message}`;
+  }
+}
+
 /** Looks at the runs before any of them starts, in the files at `commit` with each run's edits. It throws why the table
- *  is refused, with the faults of all runs, and gives the lines about the runs that the text does not settle. `git`
- *  runs a Git command in the repository. */
-export function lookAhead(runs, commit, git) {
-  const texts = new Map(), faults = [], open = []; // pairs of a run's name and why
+ *  is refused, with the faults of all runs, and gives the lines about the runs that the text does not settle, and about
+ *  the edits that leave a syntax error. `git` runs a Git command in the repository, and `load` imports a parser. */
+export async function lookAhead(runs, commit, git, load = name => import(name)) {
+  const texts = new Map(), faults = [], open = [], broken = []; // pairs of a run's name and why
   const read = file => {
     if (!texts.has(file)) {
       const { status, stdout } = git("show", `${commit}:${file}`);
@@ -228,6 +248,18 @@ export function lookAhead(runs, commit, git) {
     return found.length ? `"must" is ${JSON.stringify(must)}, and the line is ${JSON.stringify(found[0])}`
       : `${name} has ${files.map(lines => lines.length).join(" or ")} lines, and "must" names line ${line}`;
   };
+  /** Names each file that parses without the run's edits and not with them. */
+  const lookAtSyntax = async (name, files) => {
+    try {
+      for (const [file, text] of files) {
+        const why = await syntaxFault(file, text, load);
+        if (why && !await syntaxFault(file, read(file), load)) broken.push([name, why]);
+      }
+    } catch (error) {
+      const why = error.code ?? error.message;
+      open.push([name, `the syntax of the edited files, as a parser does not work here (${why})`]);
+    }
+  };
   for (const run of runs) {
     const { name, must, edits = [] } = run, spec = TESTS + run.spec;
     try {
@@ -237,6 +269,7 @@ export function lookAhead(runs, commit, git) {
       for (const why of [named, look.fault]) if (why) faults.push([name, why]);
       const why = `the text of ${run.spec} does not show for sure which one case has the title`;
       if (look.open) open.push([name, why]);
+      await lookAtSyntax(name, files);
     } catch (error) { faults.push([name, error.message]); }
   }
   /** One text for the runs that have the same reason. */
@@ -245,7 +278,8 @@ export function lookAhead(runs, commit, git) {
   if (faults.length) {
     throw new Error(tell(faults, (names, why) => `${names} cannot start at ${commit.slice(0, 8)}: ${why}`).join("; "));
   }
-  return tell(open, (names, why) => `not checked before the start: ${names}: ${why}`);
+  return [...tell(open, (names, why) => `not checked before the start: ${names}: ${why}`),
+    ...tell(broken, (names, why) => `a syntax error by the edit: ${names}: ${why}`)];
 }
 
 /** The verdict on a run with `times`, from the verdicts on its repeats. There are fewer of them when one ended the
@@ -485,7 +519,7 @@ async function readCall(args) {
   if (!/^\d{4,5}$/.test(values.port ?? "4000")) throw new Error(`${values.port} is no port`);
   const { runs: chosen, left } = chosenRuns(await readTable(table, root), values.only);
   const runs = chosen.map(run => ({ ...run, sites: [run.sites].flat(), edits: run.edits ?? [] }));
-  const notes = lookAhead(runs, commit, (...words) => git(root, ...words));
+  const notes = await lookAhead(runs, commit, (...words) => git(root, ...words));
   const out = values.out ? resolve(values.out) : mkdtempSync(join(tmpdir(), "flips-logs-"));
   mkdirSync(out, { recursive: true });
   return { runs, notes, left, root, commit, out, port: Number(values.port ?? 0) };

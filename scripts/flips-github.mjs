@@ -4,7 +4,8 @@
 //     [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
 // table imports or reads is read here, from the current folder, and not at REV. Before the start it looks at the table
-// as flips.mjs does (that header says what is refused), with the files at REV.
+// as flips.mjs does (that header says what is refused), with the files at REV. It names here an edit that leaves a
+// syntax error, as GitHub's runner has no parser before its npm ci.
 // --only is flips.mjs's too. GitHub gets the chosen runs alone, and what this header says of the table is about them.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
 // BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.
@@ -91,7 +92,7 @@ async function readCall(args, { git, gh, check }) {
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
   }
-  const notes = lookAhead(runs, commit, git);
+  const notes = await lookAhead(runs, commit, git);
   const found = check(textsOf(runs).join("\n"));
   if (found.status) throw new Error(`private-check does not pass the table:\n${found.stdout}${found.stderr}`.trim());
   const there = gh(["api", `${API}/commits/${commit}`, "--jq", ".sha"]);

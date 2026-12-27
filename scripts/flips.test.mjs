@@ -158,8 +158,8 @@ test(TITLE, () => {
 });
 `;
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
-/** Looks at runs of a.spec.ts, each a change of a control, and gives the notes. */
-async function ahead(changes, files = {}) {
+/** Looks at runs of a.spec.ts, each a change of a control, and gives the notes. `load` can stand in for the parsers. */
+async function ahead(changes, files = {}, ...load) {
   const all = { "apps/hedgeschool/tests/a.spec.ts": AHEAD, "apps/mistak/b.ts": "one\ntwo\n", ...files };
   const git = (command, ...args) => {
     if (command === "ls-tree") return { status: 0, stdout: Object.keys(all).join("\n") };
@@ -167,7 +167,7 @@ async function ahead(changes, files = {}) {
     return text === undefined ? { status: 128, stdout: "" } : { status: 0, stdout: text };
   };
   const runs = changes.map((change, i) => ({ ...RUN, name: `r${i + 1}`, edits: [], must: "passes", ...change }));
-  return lookAhead(runs, COMMIT, git);
+  return lookAhead(runs, COMMIT, git, ...load);
 }
 
 test("a must that is not in one line of the case is refused, with the lines that hold it", async () => {
@@ -211,8 +211,9 @@ test("a case text that two titles hold is refused with both, for a control too",
 test("a run's own edits of the spec count", async () => {
   const file = "apps/hedgeschool/tests/a.spec.ts";
   const put = { file, text: "toBe(3);", to: "toBe(3);\n  expect(own).toBe(8);" };
+  const noErrors = async () => ({ parseSync: () => ({ errors: [] }) }); // the packages can be missing here
   assert.deepEqual(await ahead([{ must: "toBe(8)", edits: [put] },
-    { must: "a.spec.ts:6: expect(own)", edits: [put] }]), []);
+    { must: "a.spec.ts:6: expect(own)", edits: [put] }], {}, noErrors), []);
   await assert.rejects(ahead([{ must: "toBe(8)", edits: [put] }, { must: "toBe(8)" }]), /^Error: r2 cannot[^;]*$/);
 });
 
@@ -273,6 +274,34 @@ test("a right run is not refused for a case that the look does not know", async 
     const files = { "apps/hedgeschool/tests/a.spec.ts": `${text}test(NAME, () => {\n  toBe(9);\n});\n` };
     await assert.doesNotReject(ahead([{ case: "zz", must: "toBe(1)" }], files), text);
   }
+});
+
+// The files of the runs with a syntax error: `torn` has one without an edit too, and no parser reads `css`
+const ts = "packages/a.svelte.ts", svelte = "packages/A.svelte", torn = "packages/torn.ts", css = "packages/a.css";
+const PARSED = {
+  [ts]: '// \u2014 \u{1F600}\nlet a = $state<string>("");\nexport function f(why: string) {\n  if (why) a = why;\n}\n',
+  [svelte]: '<script lang="ts">\n  let { a }: { a: string } = $props();\n</script>\n\n{#if a}\n  <p>{a}</p>\n{/if}\n',
+  [torn]: "const a = {;\nconst b = 1;\n", [css]: "p { color: red; }\n",
+};
+const editOf = (file, text, to) => ({ edits: [{ file, text, to }] });
+const inTs = editOf(ts, "a = why;", ""), inSvelte = editOf(svelte, "{/if}", ""), inCss = editOf(css, "}", "");
+
+const WITH_PARSERS = { skip: !existsSync(join(import.meta.dirname, "../node_modules")) && "no npm ci here" };
+
+test("an edit that leaves a syntax error is named with its file, and not refused", WITH_PARSERS, async () => {
+  const right = [editOf(ts, "a = why;", 'a = "";'), editOf(svelte, "{#if a}", "{#if !a}")];
+  const notes = await ahead([inTs, inSvelte, ...right, editOf(torn, "b = 1;", ""), inCss, {},
+    { ...inTs, must: "toBe(3)" }], PARSED);
+  assert.equal(notes.length, 2, notes.join("\n"));
+  assert.match(notes[0], /^a syntax error by the edit: r1, r8: packages\/a\.svelte\.ts:5: \w[^\n]*$/);
+  assert.match(notes[1], /^a syntax error by the edit: r2: packages\/A\.svelte:5: \w[^\n]*$/);
+});
+
+test("with no packages the look goes on, and one line names the runs whose edits it did not parse", async () => {
+  const none = async () => { throw Object.assign(new Error("Cannot find package"), { code: "ERR_MODULE_NOT_FOUND" }); };
+  assert.deepEqual(await ahead([inTs, inSvelte, inCss, {}], PARSED, none), ["not checked before the start: "
+    + "r1, r2: the syntax of the edited files, as a parser does not work here (ERR_MODULE_NOT_FOUND)"]);
+  await assert.rejects(ahead([inTs, { must: "toBe(1)" }], PARSED, none), /^Error: r2 cannot start [^;]*$/);
 });
 
 test("one refusal names the faults of all runs, on one line", async () => {
