@@ -15,7 +15,7 @@ export { SITE_COPYRIGHT } from "@abstractclass/site/copyright.ts";
 /** The key under which this browser keeps the visitor's theme. Also in src/app.html, which reads it before the page
  *  draws. */
 export const THEME_KEY = "cyanotype:theme:1";
-/** The key under which this tab keeps each page's scroll place (SiteFrame). */
+/** The key under which an earlier build kept each page's scroll place in this tab. SiteFrame removes what it holds. */
 export const PLACES_KEY = "cyanotype:scroll-places:1";
 /** The keys under which this browser keeps the review's display settings, the engine's settings, the place and size
  *  of the hands' panel (the same on every page with the board), the id of the last game reviewed (the Review tab's
