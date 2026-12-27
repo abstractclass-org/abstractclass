@@ -51,7 +51,7 @@ test("a read joins the store's records and the memory's: in key order, each key 
   assert.deepEqual(await dbKeys(STORES.analysis), ["a1", "a2", "a3"]);
   assert.deepEqual(await dbEntriesWhere(STORES.analysis, k => k !== "a1"), [["a2", 2], ["a3", 30]]);
   assert.deepEqual(await dbGetMany(STORES.analysis, ["a3", "none", "a1"]), [30, undefined, 1]);
-  assert.deepEqual(heard, ["full"]); // the first refusal alone
+  assert.deepEqual(heard, ["full"]); // each reason once
 });
 
 test("a write that fails for another reason stays a fault, and the memory holds it with no refusal", async () => {

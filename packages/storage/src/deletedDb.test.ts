@@ -1,6 +1,6 @@
 // Checks the store in a page while another tab deletes the database: the browser asks the page to close, as for a newer
 // version. The page closes, and its next call opens the store anew. No newer version of the site is there, so nothing is
-// refused or said. Its own file, because db.ts opens the store once in a run. Run: npm test.
+// refused or said. Its own file, so that the store is new. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STORES, dbGet, dbKeep, holdsTabOnly, onRefusal, refusedAtOpen } from "./db.ts";

@@ -3,8 +3,8 @@
 // (@abstractclass/analysis/analysis.svelte.ts). A player's data lives here until a server exists
 // (docs/design/04-product-shape.md, item 1). When the browser refuses the store, the tab keeps the data in memory
 // (`tab`), so that the site works as usual until the tab closes or the page loads again:
-// - The store does not open (blocked site data, an older private window, or another tab that holds an older version of
-//   the database open): every call reads and writes the memory.
+// - The store does not open (blocked site data, an older private window, another tab that holds an older version of the
+//   database open, or a database that a newer version of the site has already): every call reads and writes the memory.
 // - A newer version of the site opens the store in another tab (`versionchange`): this page closes its connection, so
 //   that the newer one can upgrade the database, and every later call reads and writes the memory. A write that was
 //   called before it ends in the store. The page reads the games and the variations once more as it closes (`last`), so
@@ -365,7 +365,7 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
 }
 
 /** Keeps the rows that `make` gives, of `store`, in the tab's memory after the failure `outcome`: the browser's refusal
- *  (the store did not open, or a write was refused for space), or a fault. A refusal goes to its listeners (onRefusal),
+ *  (the page has no store, or a write was refused for space), or a fault. A refusal goes to its listeners (onRefusal),
  *  and a fault does not. `make` copies the values. Answers whether the memory holds the rows: not when the browser cannot
  *  copy a value (a fault in the code, which the console shows). */
 function keepInTab(store: string, make: () => [string, Omit<Row, "why" | "fault">][], { failure: why, atOpen }: Failed): boolean {

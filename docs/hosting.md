@@ -986,16 +986,18 @@ a push to `main` that the owner did not say to make. The owner's word to release
      hub (`https://abstractclass.org`).
   3. Go to **Deployments**. In the **All deployments** list, find two production deployments (branch `main`): the one
      to undo, which is live now, and the one of the release before it. Note the commit of each. The list holds the
-     previews (other branches) too. Skip them. For the hub, go to step 4. For the other sites, open a terminal in a
-     checkout of `dev`. Run `git fetch`. Then, for each of the two commits, run
-     `git grep "export const VERSION" <the commit> -- packages/storage/src/db.ts`. It prints one line with a number at
-     its end. If the two numbers are the same, go to step 4. If the commit to undo has the higher number, stop: a
-     rollback would hide the players' games. Tell the site's coordinator that the release needs a fix on `dev` in place
-     of a rollback.
-  4. Select the three dotted actions menu of the deployment of the release before, then **Rollback to this
+     previews (other branches) too. Skip them.
+  4. For Hedge School and Cyanotype, check the version of the browser's store. The hub has none.
+     - Open a terminal in a checkout of `dev`. Run `git fetch`.
+     - For each of the two commits, run `git grep "export const VERSION" <the commit> -- packages/storage/src/db.ts`.
+       It prints one line with a number at its end.
+     - If the two numbers are the same, go to step 5. If the commit to undo has the higher number, stop: a rollback
+       would hide the players' games. Tell the site's coordinator that the release needs a fix on `dev` in place of a
+       rollback.
+  5. Select the three dotted actions menu of the deployment of the release before, then **Rollback to this
      deployment**. A confirmation window opens. Confirm the rollback in it. The site's production deployment changes
      at once.
-  5. Check the site.
+  6. Check the site.
      - For Hedge School and Cyanotype, open a terminal in a checkout of `dev`. Run `git pull`, then `npm ci` at the
        repository's root. `git fetch` alone is not enough: it leaves the checkout's older check script, which can
        read the wrong lock. Then run the site's check:
@@ -1023,7 +1025,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
        from their change.
      - For the hub, open `https://abstractclass.org` in a browser and reload the page. The hub shows no version and
        has no check script: check that the change to undo is gone.
-  6. Before the next release, undo the bad change on `dev`. In a terminal, in a checkout of `dev`, run `git fetch`,
+  7. Before the next release, undo the bad change on `dev`. In a terminal, in a checkout of `dev`, run `git fetch`,
      then `git log --oneline <the commit of the release before>..<the commit of the deployment undone>`. It lists the
      commits of the release that you undid. Revert each bad one (`git revert <commit>`), or commit a fix. Then run
      `git push origin dev`. Otherwise the next push to `main` deploys the bad change again.

@@ -201,8 +201,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      - After a refused or failed write, the change is in the tab's memory alone. The next change that the store keeps
        takes it along, and the note goes. The store does not try again without a change, so the note asks for one more
        move.
-     - The site opens its store once in a visit. A store that did not open then keeps nothing, whatever the player does,
-       until the page loads again. So the note does not ask for one more move there.
+     - A store that the browser did not open keeps nothing, whatever the player does, until the page loads again. So the
+       note does not ask for one more move there.
      - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing
        may move. It does not close itself, because the player loses the change with the tab. The player can close it.
        It then comes back only for another reason, for a refusal after a write that the browser kept, or when the game
