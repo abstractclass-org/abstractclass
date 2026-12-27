@@ -155,8 +155,8 @@ jobs:
         working-directory: .
 
       # The two variables of Cloudflare's own build that vite.config.ts reads, as in the site's job: the branch (main
-      # names the live site's address) and the preview's address, for the userscript. A preview is at <branch>.<host>,
-      # where the host is the project's pages.dev address. That host is not always <project>.pages.dev: Pages adds
+      # names the live site's address, partner_test turns on the partners' test) and the preview's address, for the
+      # userscript. A preview is at <branch>.<host>, where the host is the project's pages.dev address. That host is not always <project>.pages.dev: Pages adds
       # characters when that address is taken (the project cyanotype is at cyanotype-ztp.pages.dev). So the step reads
       # the host from the project in Cloudflare's API (its `subdomain`), with the deploy's token and account. The build
       # needs the address, so Wrangler's deploy output, which comes after the build, cannot give it. When the API gives
@@ -240,7 +240,8 @@ jobs:
       - run: npm ci
         working-directory: .
 
-      # The branch and the preview's address, as in Cyanotype's job: the host is the project's pages.dev address, from
+      # The branch (main names the live site's address, partner_test turns on the partners' test) and the preview's
+      # address, as in Cyanotype's job: the host is the project's pages.dev address, from
       # Cloudflare's API (its `subdomain`), which is not always <project>.pages.dev. When the API gives no pages.dev
       # address, the job fails here and deploys nothing. The same answer gives the project's production branch (its
       # `production_branch`). The launch switch keeps a push to main from publishing Mistak, but in a project whose
