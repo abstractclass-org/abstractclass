@@ -850,8 +850,10 @@ build). The decision log gives the measurements that led to each choice.
      moves while more of the line shows. A later move's dot can then be under an earlier number. The rest of its short
      line still shows.
    - **What lies over the field:** in small hexes, a number whose hex shows stands clear of the hands' panel, the zoom
-     buttons and the field's edges. A number whose hex is hidden can be hidden too. A number that is wide enough in
-     its usual place stays there, also where the panel or an edge covers it.
+     buttons and the field's edges. A hex counts as shown when its whole dot shows. Where only a part of the dot
+     shows, the number stands right beside its hex, and the panel or an edge can hide it too. Far away, across the
+     panel, it would not read as that hex's number. A number that is wide enough in its usual place stays there, also
+     where the panel or an edge covers it.
    - **When the places change:** at a new line, at each step of a zoom or a pinch, and when the field changes its
      size. A pan or a drag of the panel changes them at its end. During a pan with one pointer the numbers move with
      the cells.

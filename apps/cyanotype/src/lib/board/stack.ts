@@ -43,6 +43,9 @@ const ROOM = 1.5;
 /** How far a number beside its hex keeps its edge from the middle of an anchor hex, in the plane's units: a hex's edges
  *  are 0.87 from its middle. */
 export const HEX_ROOM = 0.9;
+/** The radius of the dot on a hex whose number stands beside it, in the plane's units, at a view's scale: at least 2
+ *  pixels. */
+export const dotRadius = (scale: number) => Math.max(0.3, 2 / scale);
 /** The directions from a hex in which its number looks for a place, in twelfths of a turn from the upper right, where the
  *  usual place is. */
 const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6];
@@ -64,8 +67,9 @@ function fromLine([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
 /** The places of a line's numbers on the field (design 33, "The board's numbers"): each number is at least `least` pixels
  *  wide in the view. Where the hexes are large enough, each stands in its usual place. Else a number stands beside its
  *  anchor hex, at the nearest place that is clear of the numbers and the short lines before it and of the anchor hexes up
- *  to its own. A number whose hex shows stands where it shows whole. A place depends on the numbers before it alone, so
- *  no number moves as more of the line is drawn. */
+ *  to its own. A number whose hex shows stands where it shows whole. A hex shows when its whole dot does: a number across
+ *  the panel from a part of a dot would not read as that hex's. A place depends on the numbers before it alone, so no
+ *  number moves as more of the line is drawn. */
 export function numberPlaces(anchors: readonly (Hex | null)[], { view, field, over }: Sight, least = NUMBER_MIN):
   (NumberPlace | null)[] {
   const r = Math.max(DISC.r, least / 2 / view.scale), room = ROOM / view.scale, out: (NumberPlace | null)[] = [];
@@ -85,7 +89,7 @@ export function numberPlaces(anchors: readonly (Hex | null)[], { view, field, ov
   const reach = Math.hypot(field.width, field.height) / view.scale; // the farthest place in the field
   anchors.forEach((at, i) => {
     if (!at) { out.push(null); return; }
-    const middle = center(at), [ux, uy] = discAt(anchors, i, r)!, seen = shows(...middle, 0);
+    const middle = center(at), [ux, uy] = discAt(anchors, i, r)!, seen = shows(...middle, dotRadius(view.scale));
     const good = (x: number, y: number, gap = room) => (!seen || shows(x, y, r)) && apart(x, y, gap);
     const onHex = 2 * r <= ON_HEX * Math.sqrt(3) && sameHex(hexAt(ux, uy), at) && good(ux, uy, outlineAt(r));
     if (r === DISC.r || onHex) {

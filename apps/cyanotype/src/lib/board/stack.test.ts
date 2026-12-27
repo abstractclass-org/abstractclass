@@ -142,7 +142,8 @@ test("two numbers of one hex beside it have a line each, from the one dot", () =
 test("a number whose hex shows stands where it shows whole", () => {
   // Hexes at the field's edges, and beside the panel and the zoom's buttons
   const at = ({ view, field }: Sight, px: number, py: number): Hex => hexAt(...toPlane(view, field, px, py));
-  for (const scale of [PHONE, PAGE, 9, 13]) {
+  // At each of these scales the whole dot of each hex shows
+  for (const scale of [PHONE, PAGE, 9, 13.2]) {
     const sight = wide(scale), spots = [[8, 8], [8, 680], [647, 400], [315, 100], [480, 245], [543, 665], [600, 643], [300, 8]];
     const line = spots.map(([x, y]) => at(sight, x, y));
     shown(numberPlaces(line, sight)).forEach((p, i) => {
@@ -157,6 +158,21 @@ test("a number whose hex shows stands where it shows whole", () => {
   // A hex under the panel: its number stands as if no panel were there
   const under = wide(PAGE), hidden = [at(under, 480, 120)];
   assert.deepEqual(numberPlaces(hidden, under), numberPlaces(hidden, bare(PAGE)));
+});
+
+test("a hex of which only a part of the dot shows at the panel's edge gets no number across the panel", () => {
+  // In the strip of 6 pixels between the field's top edge and the panel, 160 pixels from the panel's left side
+  const hex: Hex = [0, 0], [x, y] = center(hex);
+  const strip = (py: number, scale: number) => wide(scale, x - (483 - 655 / 2) / scale, y - (py - 688 / 2) / scale);
+  const far = (sight: Sight) => {
+    const [p] = numberPlaces([hex], sight);
+    return Math.hypot(p!.x - x, p!.y - y) * sight.view.scale;
+  };
+  // The panel covers a part of the dot, then the field's edge cuts it: the number stands right beside its hex
+  for (const [py, scale] of [[5, PAGE], [1, PAGE], [3, 12]])
+    assert(far(strip(py, scale)) < 2 * NUMBER_MIN, `${py} at ${scale}`);
+  // The whole dot shows: the number shows whole too, on the panel's other side
+  assert(far(strip(3, PAGE)) > 160);
 });
 
 test("a long line finds a place for each number, and a full field makes them small", () => {

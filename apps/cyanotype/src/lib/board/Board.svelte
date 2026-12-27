@@ -50,7 +50,7 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { NUMBER_MIN, numberPlaces, outlineAt } from "./stack.ts";
+  import { dotRadius, NUMBER_MIN, numberPlaces, outlineAt } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -842,7 +842,7 @@
             {#each drawn as l, i (i)}
               {@const from = numbers[i]?.from}
               {#if from}
-                <circle cx={from[0]} cy={from[1]} r={Math.max(0.3, 2 / view.scale)} stroke-width={0.75 / view.scale}
+                <circle cx={from[0]} cy={from[1]} r={dotRadius(view.scale)} stroke-width={0.75 / view.scale}
                         class="line-dot p{l.move.player}" />
               {/if}
             {/each}
