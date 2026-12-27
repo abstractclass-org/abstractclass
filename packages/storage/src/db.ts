@@ -54,7 +54,10 @@ export const OPEN_WAIT = 10_000;
  *  then, so that late connection closes: left open, it would block a later upgrade in its turn. The browser fires
  *  `blocked` at the first open that waits alone. A later load or tab gets no event, and waits until the older tab closes:
  *  an open with no answer after OPEN_WAIT counts as blocked too. An upgrade that has begun is not blocked, so it takes the
- *  time that it needs. */
+ *  time that it needs. An older page that is closing its connection (giveWay) is no reason for `blocked` in Chromium,
+ *  WebKit and Firefox, also while its last transactions run: this open waits for them (seen in Chromium 153 and WebKit
+ *  26.6, read in Firefox's code). By the W3C's text the event would come (https://w3c.github.io/IndexedDB/#opening, step
+ *  10.4). */
 function openDb(): Promise<IDBDatabase | StoreFailure> {
   db ??= new Promise<IDBDatabase | StoreFailure>(resolve => {
     try {
