@@ -16,7 +16,7 @@ import { manifestToLoad } from "./recordCheck.ts";
 
 export const ARRIVAL: ArrivalSite = {
   name: SITE_NAME, engine: ENGINE_NAME, words: WORDS, paste: "a game's PTN", source: "playtak.com",
-  manifest: () => manifestToLoad(), decodeShare, importShare: (shared, network) => importShare(shared, network),
+  manifest: manifestToLoad, decodeShare, importShare,
   receiveKeptReview, loadReviewFile, moves: record => parseRecord(record).moves.length, playerNames, networkName,
   track, trackLoad, trackLoadFailed, engineError,
 };

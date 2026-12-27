@@ -5,8 +5,8 @@
   // School's shared review does: the engine's rules check it, as the import page checks a game, then the list keeps the
   // game, the sender's variations (beside the recipient's own for that game) and the sender's network and depth for its
   // review, when this site ships that network (a game's own settings, Hedge School's design 09). Other games review as
-  // before. A game that the rules refuse is not kept: the page says why. The link's open, its load and a failure count as
-  // Hedge School's do (its design 17): the review page has started the analytics, after the link left the address.
+  // before. A game that the rules refuse is not kept: the page says why. The link's open, its load and a failure count
+  // as Hedge School's do (its design 17): the review page has started the analytics, after the link left the address.
   import { onMount } from "svelte";
   import { sameSearch } from "@abstractclass/engine/client.ts";
   import { errorSentence } from "@abstractclass/engine/errors.ts";

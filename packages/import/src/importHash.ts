@@ -66,7 +66,7 @@ function readSent(hash: string): ImportHash {
   const p = hashParams(hash);
   if (p) {
     const record = p.get("record") ?? "", from = p.get("from");
-    return { ...NO_SENDER, record, link: true, save: p.get("save"), from: from || (record ? null : from) };
+    return { ...NO_SENDER, record, link: true, save: p.get("save"), from: record && !from ? null : from };
   }
   return { ...NO_SENDER, record: decodeURIComponent(hash) };
 }
@@ -88,7 +88,7 @@ export function staleTool(sent: Pick<ImportHash, "tool" | "version">, current: R
 }
 
 /** Whether the part after a review's `#` brings a review to load: a shared review (`packed`), or a partner's page that
- *  sends a kept review back (`from`). Each site's review takes both, and Cyanotype's and Mistak's take nothing else from
+ *  sends a kept review back (`from`). Each site's review takes both. Cyanotype's and Mistak's take nothing else from
  *  outside. */
 export function reviewLoads(hash: string): boolean {
   const p = hashParams(hash.replace(/^#/, ""));
@@ -96,7 +96,7 @@ export function reviewLoads(hash: string): boolean {
 }
 
 /** Whether the arrival step of Hedge School's review takes the part after its `#` (design 22, Arrival.svelte): a review
- *  to load (reviewLoads), or a tool's game from a tool older than the import page. The import page takes the other games
- *  from outside. For a link's record or an older tool's bare record, the review shows the Review tab, and the analytics
- *  wait while the record stays in the address (holdsGame). */
+ *  to load (reviewLoads), or a tool's game from a tool older than the import page. The import page takes the other
+ *  games from outside. For a link's record or an older tool's bare record, the review shows the Review tab, and the
+ *  analytics wait while the record stays in the address (holdsGame). */
 export const reviewArrives = (hash: string): boolean => fromTool(hash.replace(/^#/, "")) || reviewLoads(hash);

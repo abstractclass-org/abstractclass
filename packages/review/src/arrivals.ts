@@ -1,7 +1,7 @@
 // What a site gives to the two reviews that arrive after its review page's `#`: a shared one (SharedArrival.svelte) and
-// one that a partner site kept (PartnerArrival.svelte). Cyanotype's and Mistak's review pages show both, and their import
-// pages show the partner's. Each site gives its parts once, in its src/lib/review/arrival.ts. Hedge School's arrival step
-// (its Arrival.svelte) is its own: it takes a tool's game too.
+// one that a partner site kept (PartnerArrival.svelte). Cyanotype's and Mistak's review pages show both, and their
+// import pages show the partner's. Each site gives its parts once, in its src/lib/review/arrival.ts. Hedge School's
+// arrival step (its Arrival.svelte) is its own: it takes a tool's game too.
 import type { SharedReview } from "@abstractclass/analysis/share.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import type { importEvents } from "@abstractclass/import/importEvents.ts";
@@ -26,8 +26,8 @@ export interface ArrivalSite extends Pick<ReturnType<typeof importEvents>, "trac
    *  ship it. The engine's rules check the game first. It answers the game's id. */
   decodeShare: (packed: string) => SharedReview;
   importShare: (shared: SharedReview, network: string | null) => Promise<string>;
-  /** Receives a review that a partner site kept: partnerSite's own (@abstractclass/import/partners.ts), which checks the
-   *  link's partner, the page that sends the file, and the save page. */
+  /** Receives a review that a partner site kept: partnerSite's own (@abstractclass/import/partners.ts), which checks
+   *  the link's partner, the page that sends the file, and the save page. */
   receiveKeptReview: (from: string, save: string | null, steps: KeptReviewSteps<LoadedReview>) => Promise<LoadedReview>;
   /** Checks a review file and keeps its game and its results. */
   loadReviewFile: (text: string, manifest: Manifest) => Promise<LoadedReview>;

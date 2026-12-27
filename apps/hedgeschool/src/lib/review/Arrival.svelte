@@ -75,8 +75,8 @@
     let source: ImportSource = "older_tool", failure: ImportFailure = "link";
     try {
       const sent = readImportHash(hash), text = sent.record;
-      if (sent.from === null) source = sent.link ? "site_link" : sent.tool ? toolSource(sent.tool, sent.site) : source;
       if (sent.from !== null) { await receiveReview(sent.from, sent.save); return; }
+      source = sent.link ? "site_link" : sent.tool ? toolSource(sent.tool, sent.site) : source;
       if (sent.link && !text) throw new Error(NO_RECORD);
       failure = "record";
       const record = parseRecord(text);

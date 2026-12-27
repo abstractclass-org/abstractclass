@@ -4,7 +4,8 @@
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import type { ArrivalSite } from "./arrivals.ts";
 
-  let { site, message, help }: { site: Pick<ArrivalSite, "paste" | "source">; message: string; help: string | null } = $props();
+  let { site, message, help }:
+    { site: Pick<ArrivalSite, "paste" | "source">; message: string; help: string | null } = $props();
 </script>
 
 <p class="error-quote" role="alert"><AlertText line={message} /></p>

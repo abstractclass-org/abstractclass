@@ -2,8 +2,8 @@
 // does not take it (a game from a set-up start, setUpProblem), checked by the engine's rules (a move that they refuse,
 // a capture mark that they do not confirm: review/recordCheck.ts), given its capture marks, and kept in this browser
 // (store.ts). So the list keeps no game that the review refuses. The Review tab's paste and a shared review's page
-// (@abstractclass/review/SharedArrival.svelte) come here (importRecord), and so does the import page's review, with the check that
-// the page ran already (keepChecked). Each shows the outcome.
+// (@abstractclass/review/SharedArrival.svelte) come here (importRecord), and so does the import page's review, with the
+// check that the page ran already (keepChecked). Each shows the outcome.
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { cannotReview } from "@abstractclass/engine/errors.ts";
 import { keepShare } from "@abstractclass/analysis/games.ts";

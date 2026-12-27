@@ -1,12 +1,13 @@
 <script lang="ts">
-  // A review that a partner site kept, sent back (`#from=<origin>`, with the partner's `save=`: Hedge School's design 18,
-  // and design 33, "Partner sites", item 7). The partner's page opened this one with window.open. Cyanotype's and Mistak's
-  // review and import pages show this once the address has lost its `#` part and the analytics have started, as Hedge
-  // School's arrival step (its Arrival.svelte) takes `from=` on both. The shared step (@abstractclass/import/partners.ts,
-  // receiveKeptReview) finds the partner by the page's origin, posts the site's `ready` to it, and takes the review file
-  // from that page only. The file loads as one that the Review tab loads, and the game keeps the link's save page when it
-  // is the partner's. Then the review opens at once: with the file's results it searches nothing, and a review by an
-  // earlier engine opens as its snapshot. The load and a failure count as Hedge School's do (its design 17).
+  // A review that a partner site kept, sent back (`#from=<origin>`, with the partner's `save=`: Hedge School's design
+  // 18, and design 33, "Partner sites", item 7). The partner's page opened this one with window.open. Cyanotype's and
+  // Mistak's review and import pages show this once the address has lost its `#` part and the analytics have started,
+  // as Hedge School's arrival step (its Arrival.svelte) takes `from=` on both. The shared step
+  // (@abstractclass/import/partners.ts, receiveKeptReview) finds the partner by the page's origin, posts the site's
+  // `ready` to it, and takes the review file from that page only. The file loads as one that the Review tab loads, and
+  // the game keeps the link's save page when it is the partner's. Then the review opens at once: with the file's
+  // results it searches nothing, and a review by an earlier engine opens as its snapshot. The load and a failure count
+  // as Hedge School's do (its design 17).
   import { onMount } from "svelte";
   import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { keepHelp, loadFailure, setGamePartner } from "@abstractclass/analysis/games.ts";

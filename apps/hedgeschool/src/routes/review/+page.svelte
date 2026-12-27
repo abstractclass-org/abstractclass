@@ -50,9 +50,8 @@
   import { engineError, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { trackExport } from "#lib/game/sources.ts";
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
-  import type { ExportKind, ExportResult } from "@abstractclass/review/exports.ts";
   import { deliverExport, reviewExports } from "#lib/review/reviewExports.ts";
-  import { wholeBranches } from "@abstractclass/review/exports.ts";
+  import { wholeBranches, type ExportKind, type ExportResult } from "@abstractclass/review/exports.ts";
   import { annotatedText } from "#lib/review/exportText.ts";
   import type { Unit } from "#lib/review/enclosure.ts";
   import type { GameRecord } from "#lib/game/record.ts";
