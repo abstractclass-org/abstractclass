@@ -11,7 +11,7 @@ repository, one copy for the sites and the engines.
     glossary.
   - `glossary/<game>.md`: the game's own terms (its official words), what its site shows, and its engine's own
     words. Read the one of the game you work on: `blueprints.md` for Cyanotype, `enclosure.md` for Hedge School,
-    `tak.md` for Mistak.
+    `tak.md` for Mistak. `shanshenbu.md` is for 閃身步, a game with no site in this repository.
 - **The design documents** in `docs/design/` (`NN-topic.md`, one for each decision still in force, listed in
   `docs/design/README.md`). They are this repository's decision records (ADRs). Read the ones that touch the area
   you are about to work in.
@@ -39,14 +39,24 @@ glossary when its first term is settled, and adds it to the shared glossary's "C
 /
 ├── docs/design/           ← decision records, one for each decision in force
 ├── docs/decisions/        ← the archive, by topic
-├── packages/              ← the shared packages: engine, storage, analysis, review (design 29), record, site (design 33)
+├── packages/              ← the packages that the sites share (design 29)
+│   ├── engine/            ← the engine in the browser: the client, the workers and the pool
+│   ├── storage/           ← the browser's store: IndexedDB, local and session storage
+│   ├── analysis/          ← the game interface, the review's model, the move tree and the results' cache
+│   ├── record/            ← the game record's frame, with each game's moves and marks as a parameter
+│   ├── site/              ← the sites' frame: the header, the footer, the styles, the analytics
+│   ├── review/            ← the review's and the Analysis board's view
+│   ├── import/            ← the import's frame: the tools for a game site's pages and the hash that they send
+│   ├── practice/          ← the practice's part that is not one game's: the bot's settings, the kept game, the frame
+│   └── measure/           ← the engine measure on a visitor's device
+├── apps/hub/              ← the hub at abstractclass.org, the front door of the sites (design 26)
 ├── apps/hedgeschool/      ← Hedge School, Enclosure's site (design 26)
 ├── apps/cyanotype/        ← Cyanotype, Blueprints' site (design 33)
 └── apps/mistak/           ← Mistak, Tak's site (design 34)
 
 ../                        ← the planning repository
 ├── GLOSSARY.md            ← the shared terms, and the list of the games' glossaries
-└── glossary/              ← one glossary for each game: blueprints.md, enclosure.md, tak.md
+└── glossary/              ← one glossary for each game: blueprints.md, enclosure.md, shanshenbu.md, tak.md
 ```
 
 ## Use the glossary's vocabulary
