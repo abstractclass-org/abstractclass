@@ -1280,6 +1280,8 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
   "6000" must be from -5,052 to 5,052`. The sentence is about the tag, and "6000" alone does not say which value it is.
 - **A text over 100 characters is cut there,** with "…" inside the quotes. At the end of the sentence a long text did no
   harm. At its start it would push the reason out of view.
+- **A Unicode mark that turns the text's direction shows as U+FFFD,** the replacement character. At the end of the
+  sentence it turned only the player's own text and the place after it. At its start it would turn the site's words too.
 - **The rule for a "…" after 10 digits is gone** from `errorSentence` (the entry below). No refusal ends with Mistak's
   cut number now.
 

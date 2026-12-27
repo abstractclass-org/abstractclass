@@ -40,7 +40,7 @@ export function readBoardLink(packed: string, at: string | null, code: MoveCode,
                               start: (position: string | undefined) => string | null | undefined,
                               maxKomi: KomiLimit, unit: KomiUnit = "points"): { board: KeptBoard; at: number } {
   const s = decodeShare(packed, code), from = start(s.tags.Position), komi = komiOf(s.tags.Komi);
-  if (komi === null) throw new Error(`the link's komi ${quoted(s.tags.Komi ?? "")} is not ${komiKind(unit)}`);
+  if (komi === null) throw new Error(`the link's komi ${quoted(s.tags.Komi!)} is not ${komiKind(unit)}`);
   const beyond = komiLimitProblem(komi, limitAt(maxKomi, from ?? null), s.tags.Komi ?? komi, undefined, unit);
   if (beyond) throw new Error(beyond);
   return { board: { version: 2, main: [], nodes: s.branches, ...(from ? { start: from } : {}), ...(komi ? { komi } : {}) },

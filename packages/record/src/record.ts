@@ -111,15 +111,17 @@ export class RecordError extends Error {
   }
 }
 
-/** The most characters of a player's text that a refusal shows. The text stands before the problem, and a longer one would
- *  push the problem down the page. */
-const LONGEST_QUOTE = 100;
-/** A player's text in a refusal: in double quotes, as it is written, and past LONGEST_QUOTE with "…" for the rest. A
- *  refusal names the text first and ends with the site's own words, so that no mark of the player's ends its sentence. */
-export function quoted(text: string): string {
-  const characters = [...text]; // whole characters: a cut leaves no half of one
-  return `"${characters.length > LONGEST_QUOTE ? `${characters.slice(0, LONGEST_QUOTE).join("")}…` : text}"`;
-}
+/** A player's text of more than 100 characters, with its first 100. The text stands before the problem in a refusal, and a
+ *  longer one would push the problem down the page. The flag `u` counts whole characters: a cut leaves no half of one. */
+const LONG_QUOTE = /^(.{100}).+$/su;
+/** Unicode's marks that turn the direction of the text after them. They show nothing, and one in a player's text would
+ *  turn the site's own words after it around. */
+const DIRECTION_MARKS = /[\u202A-\u202E\u2066-\u2069]/g;
+/** A player's text in a refusal: in double quotes, as it is written, but with "…" for the rest of a long one (LONG_QUOTE)
+ *  and "\uFFFD" for each of DIRECTION_MARKS. A refusal names the text first and ends with the site's own words, so that no
+ *  mark of the player's ends its sentence. */
+export const quoted = (text: string): string =>
+  `"${text.replace(LONG_QUOTE, "$1…").replace(DIRECTION_MARKS, "\uFFFD")}"`;
 /** Why the site does not take a player's word: the word, then its `problem`. A problem that starts with "not" goes on
  *  from the word (`"a9?" is not a move`), and any other is a sentence of its own (`"3a1": a placement has no count`). */
 export const refusedWord = (word: string, problem: string): string =>

@@ -106,7 +106,16 @@ test("a player's text in quotes: as it is written, and a long one cut", () => {
   assert.equal(quoted("x".repeat(100)), `"${"x".repeat(100)}"`);
   assert.equal(quoted("x".repeat(5000)), `"${"x".repeat(100)}…"`);
   assert.equal(quoted("😀".repeat(101)), `"${"😀".repeat(100)}…"`); // no half of a character
+  assert.equal(quoted("a\n".repeat(51)), `"${"a\n".repeat(50)}…"`); // a line break counts as any character
   assert.equal(at(`1. ${"x9".repeat(2500)}`)[0], `"${"x9".repeat(50)}…" is not a word, a turn label or a result`);
+});
+
+test("a mark that turns the text's direction shows as \uFFFD, so that the site's words after it keep theirs", () => {
+  // The word's place is still its place in the player's text.
+  assert.deepEqual(at("1. apple b\u202E9"), ['"b\uFFFD9" is not a word, a turn label or a result', 9]);
+  assert.equal(quotedTag("Komi", "\u202A5\u202C"), 'the Komi tag "\uFFFD5\uFFFD"');
+  assert.equal(quoted("\u2067a\u2069"), '"\uFFFDa\uFFFD"');
+  assert.equal(quoted("שלום é"), '"שלום é"'); // letters written from the right turn no other word
 });
 
 test("a ] or a } that nothing opened is a RecordError at that character", () => {
