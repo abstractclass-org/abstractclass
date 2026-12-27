@@ -5,7 +5,7 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { BOARD_ID, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
-import { fileInput } from "./review-file.ts";
+import { chooseFile, fileInput } from "./review-file.ts";
 
 /** Keeps `board` as this browser's Analysis board, as the page keeps it (@abstractclass/storage/db.ts). It writes from
  *  a static file of the site's origin (`origin`, else the tests' base URL: Hedge School's), where none of the site's
@@ -58,7 +58,8 @@ export async function newMenu(page: Page, name: string | RegExp) {
  *  analysisFile.ts). */
 export async function loadAnalysisFile(page: Page, board: KeptBoard, format = "hedge-school-analysis") {
   const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x", board, analyses: [] };
-  await fileInput(page).setInputFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  const buffer = Buffer.from(JSON.stringify(file));
+  await chooseFile(fileInput(page), { name: "analysis.json", mimeType: "application/json", buffer });
 }
 /** The board on screen, as its analysis file keeps it: every search asks from its start, at its komi. */
 export async function savedBoard(page: Page): Promise<KeptBoard> {

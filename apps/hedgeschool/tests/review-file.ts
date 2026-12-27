@@ -3,7 +3,7 @@
 // (openWithVariation), and a kept line on Openings (keepOpenings), for the cases of kept variations: unread-line.spec.ts,
 // not-kept-note.spec.ts and kept-lines-failure.spec.ts.
 import { readFileSync } from "node:fs";
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { MAP_PREFIX, analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import type { KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -21,10 +21,15 @@ export const fileInput = (page: Page) => page.locator('input[type="file"][accept
 /** A review file: its path, or a file that a test makes (its name, type and contents). */
 export type ReviewFileInput = string | { name: string; mimeType: string; buffer: Buffer };
 
+/** Gives `file` to the page's file input `input`. It waits for the input up to `bound` ms, 60 s when left out, and then
+ *  fails with an error that names the input: a page whose code does not load ends there, not at the test's own limit. */
+export const chooseFile = (input: Locator, file: ReviewFileInput, bound = 60_000) =>
+  input.setInputFiles(file, { timeout: bound });
+
 /** Chooses the review file `file` in the Review tab, once the tab has opened (ReviewTab.svelte, `data-ready`). The
- *  page stores the game, names it in the address, then reloads to review it. */
-export async function loadReviewFile(page: Page, file: ReviewFileInput) {
-  await fileInput(page).and(page.locator("[data-ready]")).setInputFiles(file);
+ *  page stores the game, names it in the address, then reloads to review it. `bound`: chooseFile's. */
+export async function loadReviewFile(page: Page, file: ReviewFileInput, bound?: number) {
+  await chooseFile(fileInput(page).and(page.locator("[data-ready]")), file, bound);
 }
 
 /** What openReviewFile does before and after the file's load. Each setting that it gives is kept before each load of

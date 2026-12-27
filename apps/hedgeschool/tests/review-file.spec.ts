@@ -3,6 +3,7 @@
 // - a review file chosen before the page's code runs: the prerendered Review tab shows "Load a review file" before
 //   Svelte attaches its handler. When the tab opens, it reads the input's file. The test holds every script of the page
 //   until it has set the file, on the preview and on the dev server.
+// - the tests' own step that chooses a file (review-file.ts, chooseFile) ends at its bound when the tab never opens.
 // - a file's game comes in as a pasted record does (design 13, src/lib/game/import.ts): the engine's rules check its
 //   moves (an illegal edge and a cut mark on an edge that cuts nothing are named with their turns), its record gets
 //   its cut marks, and a browser that cannot keep games (blocked site data, a full store) says so in the paste's words,
@@ -49,6 +50,14 @@ test("a review file chosen before the page's code runs loads once the tab opens"
   await expect(input).not.toHaveAttribute("data-ready"); // the tab has not opened: its code waits
   hold.release();
   await page.waitForURL(/#game=/, { timeout: 60_000 });
+});
+
+test("a file's choice ends at its own bound when the tab never opens", async ({ page }) => {
+  await openHeldReview(page, await holdScripts(page), "/review"); // never released: the page's code does not run
+  // A bound of 1 s for this case alone. With no bound the step waits on, and the case says so after 20 s
+  const step = loadReviewFile(page, FIXTURE, 1000).then(() => "the file was chosen", (error: Error) => error.message);
+  const end = await Promise.race([step, page.waitForTimeout(20_000).then(() => "the step still waits")]);
+  expect(end).toMatch(/Timeout 1000ms exceeded[^]*data-ready/);
 });
 
 test("a review file's game gets the cut marks of the moves that cut, as a pasted record does", async ({ page }) => {
