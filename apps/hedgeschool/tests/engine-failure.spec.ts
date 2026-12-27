@@ -7,6 +7,7 @@ import { expect, test, type Page } from "./page-log.ts";
 import { engineReports, lookLikeAVisitor, reportMessages, withBeacons, type Sent } from "./posthog.ts";
 import { leavePage } from "./review-events.ts";
 import { ENGINE_SITES, openEnginePage, UNSTARTED, type SiteName } from "./engine-page.ts";
+import { openEditorPage } from "./editor-page.ts";
 import { keepBefore } from "./keep-before.ts";
 import { answerRequests, armFault, failOnce, FAULT_MESSAGE } from "./engine-fault.ts";
 import { loadReviewFile } from "./review-file.ts";
@@ -134,8 +135,8 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
     test("the Board editor's engine that fails later: the line, one report, and the position still changes", async ({ context }) => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await failLater(page);
-      await page.goto(at("/editor"));
-      const reached = page.getByText("A game can reach this position."), field = page.locator("#position-text");
+      const field = await openEditorPage(page, at("/editor"));
+      const reached = page.getByText("A game can reach this position.");
       await expect(reached).toBeVisible({ timeout: 120_000 });
       const analyze = page.getByRole("button", { name: "Analyze", exact: true });
       await expect(analyze).toBeEnabled();
