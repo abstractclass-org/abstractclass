@@ -1433,7 +1433,7 @@ Enclosure's alone.
 `partner_test`, and a local build with `VITE_PARTNER_TEST=1`, count `127.0.0.1` and `localhost` as "the local test
 site". Cyanotype's `vite.config.ts` sets it for that branch, as Hedge School's does. The deploy already builds a
 preview of Cyanotype for each branch that is not `main` or a `ci/` branch, `partner_test` too. `docs/hosting.md` gives
-the steps for both projects. On a local build with the switch,
+the steps for the three projects. On a local build with the switch,
 `apps/hedgeschool/scripts/cyanotype-partner-check.mjs` runs a partner's whole exchange ("Where it is").
 
 **Enclosure's alone, and not in Cyanotype:** enclosuregame.com as a partner, and the tools for meaf.us and

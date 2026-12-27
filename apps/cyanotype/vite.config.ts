@@ -6,18 +6,17 @@ import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
-import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
+import { buildCommit, buildOrigin, setPartnerTest } from '@abstractclass/site/buildSite.ts';
 
 // Cyanotype, Blueprints' site (docs/design/33-cyanotype.md), on Hedge School's build (apps/hedgeschool).
 
 // The commit, for the footer, and the site's address, for its tools (src/lib/game/tools.ts).
 const commit = buildCommit(), origin = buildOrigin('https://cyanotype.abstractclass.org');
 
-// The partner sites' test (src/lib/game/partners.ts, design 33, "Partner sites"), as Hedge School's: the deploy's build
-// of the branch partner_test also takes a partner's pages on the developer's own computer (localhost), so that a
-// partner can test before its own site is live. The live site and the dev preview never do. For a local build,
-// VITE_PARTNER_TEST=1 sets it. Vite reads the VITE_ variables after it loads this file.
-if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TEST ??= '1';
+// The partner sites' test (src/lib/game/partners.ts, design 33, "Partner sites"), as Hedge School's: only the deploy's
+// build of the branch partner_test, and a local build with VITE_PARTNER_TEST=1, take a partner's pages on the
+// developer's own computer.
+setPartnerTest();
 
 // The engine files that the stored results name (src/lib/game/earlierResults.ts), as Hedge School's: the CPU module and
 // the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored

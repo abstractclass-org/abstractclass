@@ -6,12 +6,17 @@ import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
-import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
+import { buildCommit, buildOrigin, setPartnerTest } from '@abstractclass/site/buildSite.ts';
 
 // Mistak, Tak's site (docs/design/34-tak-site.md), on Hedge School's and Cyanotype's build (apps/cyanotype).
 
 // The commit, for the footer, and the site's address, for its tools (src/lib/import/tools.ts).
 const commit = buildCommit(), origin = buildOrigin('https://mistak.abstractclass.org');
+
+// The partner sites' test (src/lib/game/partners.ts, design 34, "Import, export and the partners"), as Hedge School's:
+// only the deploy's build of the branch partner_test, and a local build with VITE_PARTNER_TEST=1, take a partner's
+// pages on the developer's own computer.
+setPartnerTest();
 
 // The engine files that the stored results name (src/lib/review/earlierResults.ts), as Cyanotype's: the CPU module and
 // the networks, by SHA-256. The site's first start after a release that changes one removes the results that no stored

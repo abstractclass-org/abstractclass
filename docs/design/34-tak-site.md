@@ -333,9 +333,14 @@ Takana is the community's review bot (`research/community.md`, 1.0). Each of its
 | The review file and the analysis file | 13, 21 | As it is | The site's own formats (`packages/analysis/src/reviewFile.ts`), with the site's format name. |
 | The annotated record | 13 | With a change | PTN with ptn.ninja's branches and engine notes (item 6). |
 | The shared link (`#packed=`) | 13, 22 | As it is | |
-| Partner sites | 18 | With a change | The frame in `packages/import`, an empty list, as Cyanotype's. |
+| Partner sites | 18 | With a change | The frame in `packages/import`, an empty list, as Cyanotype's. The partners' test too (below). |
 | The player's games, kept in this browser | 11, 22 | As it is | The shared store and `GameList.svelte`. |
 | The tools for a game site's pages: the bookmarklet, the userscript and the tools page | 11 | With a change | "The tools for playtak's pages". The loader and the tools page are `packages/import`'s. |
+
+**The partners' test** (Hedge School's design 18, "Consequences") is as on Cyanotype ([design 33](33-cyanotype.md),
+"Partner sites"). The build of the branch `partner_test`, and a local build with `VITE_PARTNER_TEST=1`, count
+`127.0.0.1` and `localhost` as "the local test site". The live site and the `dev` preview never do. `docs/hosting.md`
+gives the steps for the three projects.
 
 ### Practice
 

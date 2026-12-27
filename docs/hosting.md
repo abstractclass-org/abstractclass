@@ -129,11 +129,12 @@ What the repository holds for the deploy and for Pages:
   these two variables, with the names that Cloudflare's own build gave them. Its `CF_PAGES_URL` is the branch's
   preview address, `https://<branch>.hedgeschool.pages.dev`. The variable `SITE_ORIGIN` sets another address, for a
   test.
-- **A partner's test pages** (design 18, and Cyanotype's [design 33](design/33-cyanotype.md), "Partner sites"): the
-  build of the branch `partner_test` also takes a partner's save page and `from` on the developer's own computer
-  (`localhost`, `127.0.0.1`), so that a partner can test before its own site is live. Each site's `vite.config.ts`
-  sets `VITE_PARTNER_TEST` for that branch: Hedge School's, and Cyanotype's (section 9). The live sites and the `dev`
-  previews take only the partners' own https hosts.
+- **A partner's test pages** (design 18, Cyanotype's [design 33](design/33-cyanotype.md), "Partner sites", and Mistak's
+  [design 34](design/34-tak-site.md), "Import, export and the partners"): the build of the branch `partner_test` also
+  takes a partner's save page and `from` on the developer's own computer (`localhost`, `127.0.0.1`), so that a partner
+  can test before its own site is live. Each site's `vite.config.ts` sets `VITE_PARTNER_TEST` for that branch
+  (`setPartnerTest` in `packages/site/src/buildSite.ts`). The live sites and the `dev` previews take only the partners'
+  own https hosts.
 
   **The owner's steps, to give a partner a test site.**
 
@@ -141,12 +142,12 @@ What the repository holds for the deploy and for Pages:
      The workflow **Deploy** then puts each site on Pages as a preview, in its own project.
   2. Open the Cloudflare dashboard's **Workers & Pages** page,
      <https://dash.cloudflare.com/?to=/:account/workers-and-pages>. If the dashboard asks for an account, select the
-     account that holds the projects `hedgeschool` and `cyanotype`.
+     account that holds the projects `hedgeschool`, `cyanotype` and `mistak`.
   3. Select the Pages project of the partner's site: **hedgeschool** for a partner of Hedge School, **cyanotype** for
-     a partner of Cyanotype.
+     a partner of Cyanotype, **mistak** for a partner of Mistak.
   4. Go to **Deployments**. In the **All deployments** list, find the deployment of the branch `partner_test`. Copy
      its own address, not the branch's address: `https://<hash>.hedgeschool.pages.dev` in **hedgeschool**,
-     `https://<hash>.cyanotype-ztp.pages.dev` in **cyanotype**.
+     `https://<hash>.cyanotype-ztp.pages.dev` in **cyanotype**, `https://<hash>.mistak.pages.dev` in **mistak**.
   5. Give the partner that address. It shows that deployment only, and a later push gives a new address.
   6. To withdraw the address, select the deployment's **⋯** menu, then **Delete deployment**.
 

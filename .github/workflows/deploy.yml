@@ -241,13 +241,13 @@ jobs:
       - run: npm ci
         working-directory: .
 
-      # The branch (main names the live site's address) and the preview's address, as in Cyanotype's job. But Mistak's
-      # vite.config.ts does not read partner_test: only a local build with VITE_PARTNER_TEST=1 has its partners' test.
-      # The host is the project's pages.dev address, from Cloudflare's API (its `subdomain`), which is not always
-      # <project>.pages.dev. When the API gives no pages.dev address, the job fails here and deploys nothing. The same
-      # answer gives the project's production branch (its `production_branch`). The launch switch keeps a push to main
-      # from publishing Mistak, but in a project whose production branch is another one, a push to that branch would be
-      # production. So the job fails here, before it deploys anything, when the production branch is not main.
+      # The branch (main names the live site's address, partner_test turns on the partners' test) and the preview's
+      # address, as in Cyanotype's job. The host is the project's pages.dev address, from Cloudflare's API (its
+      # `subdomain`), which is not always <project>.pages.dev. When the API gives no pages.dev address, the job fails here
+      # and deploys nothing. The same answer gives the project's production branch (its `production_branch`). The launch
+      # switch keeps a push to main from publishing Mistak, but in a project whose production branch is another one, a
+      # push to that branch would be production. So the job fails here, before it deploys anything, when the production
+      # branch is not main.
       - name: The branch and its address
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

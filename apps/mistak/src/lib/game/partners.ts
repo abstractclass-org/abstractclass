@@ -11,7 +11,8 @@ const PARTNERS: Partner[] = [];
 export const MESSAGES = "mistak";
 
 /** The partners' code with Mistak's parts: its messages (`mistak:ready`, `:review`, `:saved` and `:failed`), its name,
- *  its list, and the partners' test (a local build made with VITE_PARTNER_TEST=1). */
+ *  its list, and the partners' test (the build of the branch partner_test, or a local build made with
+ *  VITE_PARTNER_TEST=1: vite.config.ts). */
 export const { partnerOf, gamePartner, saveToPartner, receiveKeptReview } = partnerSite({
   messages: MESSAGES, name: "Mistak", partners: PARTNERS,
   test: import.meta.env?.VITE_PARTNER_TEST === "1",

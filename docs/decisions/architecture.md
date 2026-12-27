@@ -1259,3 +1259,14 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 - **An empty `from=` with no record has one answer:** the link names a site that is not one of the partners. The
   import pages, and Hedge School's review, said that the link has no `record=`. An empty `from=` beside a record
   changes nothing: the record is imported.
+
+### One switch turns on the partners' test of the three sites (2026-12-27)
+
+- **Mistak had no partners' test on a preview.** Its `vite.config.ts` did not read the branch `partner_test`, so only a
+  local build took a partner's local pages. No reason for that was recorded. Now it does (abscls-ha9od).
+- **The decision is one function,** `setPartnerTest` in `packages/site/src/buildSite.ts`, which each site's
+  `vite.config.ts` calls. A copy of the line in a third file would be a third place to get the branch wrong.
+- **A unit test for each site loads that site's own `vite.config.ts`,** with no build: the setting is on for
+  `partner_test`, and off for `main`, `dev`, other branches and no branch. A test of the function alone would not see a
+  site that does not call it, or that sets the variable itself. A live site that has the setting on takes a page of
+  the player's own computer as a partner.

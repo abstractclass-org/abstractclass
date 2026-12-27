@@ -7,16 +7,14 @@ import { join, resolve, sep } from 'node:path';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
-import { buildCommit, buildOrigin } from '@abstractclass/site/buildSite.ts';
+import { buildCommit, buildOrigin, setPartnerTest } from '@abstractclass/site/buildSite.ts';
 
 // The commit, for the footer, and the site's address, for its tools (src/lib/game/tools.ts).
 const commit = buildCommit(), origin = buildOrigin('https://hedgeschool.abstractclass.org');
 
-// The partner sites' test (src/lib/game/partners.ts, design 18): the deploy's build of the branch partner_test also
-// takes a partner's pages on the developer's own computer (localhost), so that a partner can test before its own site
-// is live. The live site and the dev preview never do. For a local build, VITE_PARTNER_TEST=1 sets it. Vite reads the
-// VITE_ variables after it loads this file.
-if (process.env.CF_PAGES_BRANCH === 'partner_test') process.env.VITE_PARTNER_TEST ??= '1';
+// The partner sites' test (src/lib/game/partners.ts, design 18): only the deploy's build of the branch partner_test, and
+// a local build with VITE_PARTNER_TEST=1, take a partner's pages on the developer's own computer.
+setPartnerTest();
 
 // The test book's page (design 32, Openings): a build that the dev or preview server serves, with the test book
 // (`testBook`, below), has it in the early edition. The deploy's builds (CF_PAGES_BRANCH set) serve no test book, so

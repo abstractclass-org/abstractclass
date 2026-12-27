@@ -691,10 +691,12 @@ edit in the same commit), so their changes still apply.
   the address before the analytics start, for a page that a link brings a game or a position (design 22, item 3).
   `testing/sitemap.ts`: the
   test that each site runs on its sitemap's list against its own routes ([design 23](23-search.md)). `buildSite.ts`: the
-  build's commit and the site's address, for each site's `vite.config.ts`. `JamHeader.svelte`: the header of the jam
-  games' sites, with a site's name and logo (Hedge School's has other links and widths). `testing/buildValues.ts`: the
-  build's values for a test in Node that reads a site's `edition.ts`. `release-check.mjs`: the checks of a deployed site
-  that both sites share, moved from Hedge
+  build's commit, the site's address and the partners' test (`setPartnerTest`, which only the build of the branch
+  `partner_test` turns on), for each site's `vite.config.ts`. `testing/partnerTest.ts`: for a unit test that
+  gives it the site's `vite.config.ts`, the branches whose build turns that test on. `JamHeader.svelte`: the header of
+  the jam games' sites, with a site's name and logo (Hedge School's has other links and widths).
+  `testing/buildValues.ts`: the build's values for a test in Node that reads a site's `edition.ts`.
+  `release-check.mjs`: the checks of a deployed site that both sites share, moved from Hedge
   School's `scripts/release-check.mjs`. Each site's `scripts/release-check.mjs` runs them with its addresses and header,
   and adds its own checks ([hosting.md](../hosting.md), "Deploy, check and roll back"). The option `practiceGames`
   checks the Function that keeps the practice games, on Hedge School and Cyanotype. Mistak has its own check of it, as
