@@ -8,8 +8,9 @@
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
 // old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
 // anchor hex, both numbers belong to it and nothing hides either. Late in a game each number can be read, on a wide page,
-// on a phone and in the image, and a pan moves none beside the cells. The engine is off. Without the engine's files the
-// tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image there, for a look. Run:
+// on a phone and in the image. A number keeps its place while the line is drawn one move at a time, and a pan moves none
+// beside the cells. The engine is off. Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR
+// set, the spec also saves each image there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -211,10 +212,10 @@ const named = (numbers: Awaited<ReturnType<typeof numbersDrawn>>) => numbers
 
 /** Opens the stored review of the seed12 game after move 86, whose first choice is 3@-6,5 2@-8,7 3@-4,5 1@-6,4 3@-6,5: its
  *  moves 1 and 5 have one anchor hex. At the board's own fit a hex is about 9 pixels wide there, on a wide page. The
- *  board shows a line at once, and not one move at a time (`lineSteps`). */
-async function lateLine(page: Page) {
+ *  board shows a line at once, or one move at a time (`lineSteps`, the site's default). */
+async function lateLine(page: Page, lineSteps = false) {
   const results = readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses;
-  await storeReview(page, { lineSteps: false }, { results });
+  await storeReview(page, { lineSteps }, { results });
   await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
   await expect(page.getByText(/^Review done/)).toBeAttached({ timeout: 120_000 });
   await toMove(page, 86);
@@ -230,6 +231,8 @@ async function expectReadable(page: Page, least: number, drawing?: string) {
   const gaps = circles.flatMap((a, i) => circles.slice(0, i).map(b => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r));
   expect(Math.min(...gaps), "the smallest gap between two numbers, in pixels").toBeGreaterThan(0);
 }
+/** The places of the line's numbers beside the cells, in the units of the board's SVG. */
+const places = async (page: Page) => (await numbersDrawn(page)).map(({ x, y }) => [x, y]);
 const lineMoves = (page: Page) => page.getByRole("group", { name: "The engine's line" }).locator("[data-line-edge]");
 /** Chooses the first candidate, so that its whole line stays on the board. */
 const chooseFirst = async (page: Page) => {
@@ -256,11 +259,25 @@ test("late in a game each number of the line can be read in the saved image", as
   await expectReadable(page, 14, await lineImageBoard(page, lineMoves(page).last()));
 });
 
+test("a number keeps its place while the line is drawn one move at a time", async ({ page }) => {
+  test.setTimeout(180_000);
+  // On a phone, where a rule that knew the later moves would put number 1 in another place
+  await page.setViewportSize({ width: 390, height: 844 });
+  await lateLine(page, true);
+  await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+  await candidateRows(page).first().locator("td").nth(1).click();
+  const steps: number[][][] = []; // the places, by how many numbers show
+  await expect.poll(async () => { const now = await places(page); steps[now.length] = now; return now.length; }, { intervals: [100] })
+    .toBe(LATE.length);
+  const seen = steps.filter(step => step?.length);
+  expect(seen.length, "the steps seen").toBeGreaterThan(2);
+  for (const step of seen) expect(step, `the places with ${step.length} numbers`).toEqual(steps.at(-1)!.slice(0, step.length));
+});
+
 test("a pan moves the line's numbers with the cells, and sets their places again at its end", async ({ page }) => {
   test.setTimeout(180_000);
   await lateLine(page);
   await chooseFirst(page);
-  const places = async () => (await numbersDrawn(page)).map(({ x, y }) => [x, y]);
   const before = await numbersDrawn(page), box = (await page.locator(".field > svg").first().boundingBox())!;
   const third = before[2], from = [box.x + 0.6 * box.width, box.y + 0.85 * box.height] as const;
   // Until the field's right edge cuts the third number in half. Its hex, on the number's left, still shows
@@ -269,10 +286,10 @@ test("a pan moves the line's numbers with the cells, and sets their places again
   await page.mouse.down();
   await page.mouse.move(from[0] + by, from[1], { steps: 8 });
   await expect.poll(async () => Math.abs((await numbersDrawn(page))[2].circle.x - box.x - box.width), "the pan").toBeLessThan(2);
-  expect(await places(), "the places while the player pans").toEqual(before.map(({ x, y }) => [x, y]));
+  expect(await places(page), "the places while the player pans").toEqual(before.map(({ x, y }) => [x, y]));
   await page.mouse.up();
   await expect.poll(async () => (await numbersDrawn(page))[2].seen, "the third number shows whole after the pan").toBe(true);
-  expect((await places())[2], "its place after the pan").not.toEqual([third.x, third.y]);
+  expect((await places(page))[2], "its place after the pan").not.toEqual([third.x, third.y]);
 });
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
