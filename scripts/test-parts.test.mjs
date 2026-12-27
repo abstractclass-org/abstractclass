@@ -3,13 +3,14 @@
 // against the case's project, file and titles, joined by spaces.
 // Also that each check of check:all runs in each run of the workflow: "test (long)" runs them all, and each other job
 // the engine and build steps. And that the parts of a job, which install the same browser, share one cache of it.
-// And that each job of the tests starts after the job after-deploy, whatever that job gave.
+// And that each job of the tests starts after the job after-deploy, unless that job named a run that covers this one, and
+// that the script of that job knows each test job by its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CYANOTYPE_BUILD, partnerTag } from "../apps/hedgeschool/tests/partner-build.ts";
-import { CALL, EVERY, LIMIT } from "./after-deploy.mjs";
+import { CALL, EVERY, LIMIT, TEST_JOBS } from "./after-deploy.mjs";
 
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
@@ -78,11 +79,11 @@ const valueOf = (step, key) => step.match(new RegExp(`^ *${key}: (.+)$`, "m"))?.
 /** Whether a step runs the script that waits for the Deploy. */
 const isWait = step => valueOf(step, "run")?.startsWith("node scripts/after-deploy.mjs ");
 
-test("each test job starts after the wait for the Deploy, whatever the wait gave, and no job is skipped", () => {
+test("each test job starts after the job after-deploy, unless that job's output names a covering run", () => {
   assert.ok(jobs[WAIT], `tests.yml has the job ${WAIT}`);
   for (const job of testJobs) {
     assert.deepEqual(jobs[job].match(/^ {4}(needs|if|continue-on-error): .+$/gm),
-      [`    needs: ${WAIT}`, "    if: ${{ !cancelled() }}"], job);
+      [`    needs: ${WAIT}`, "    if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}"], job);
   }
   assert.doesNotMatch(jobs[WAIT], /^ {4}(needs|if):/m);
   const steps = stepsOf(WAIT);
@@ -93,6 +94,22 @@ test("each test job starts after the wait for the Deploy, whatever the wait gave
   const wait = steps.findIndex(isWait);
   const node = steps.findIndex(step => valueOf(step, "node-version-file") === ".node-version");
   assert.ok(node >= 0 && node < wait, "the script runs in the Node of .node-version");
+  // The output is the script's own, so it is empty when the step was left out, failed or was stopped
+  assert.deepEqual(jobs[WAIT].match(/^ {4}outputs:\n(?: {6}.+\n)+/m)?.[0].trim().split(/\n */),
+    ["outputs:", `covered: \${{ steps.${valueOf(steps[wait], "id")}.outputs.covered }}`]);
+});
+
+test("after-deploy.mjs looks for each test job of the workflow in a run, by the name that GitHub gives it", () => {
+  const names = testJobs.flatMap(job => {
+    const name = jobs[job].match(/^ {4}name: (.+)$/m)?.[1] ?? job;
+    const matrix = jobs[job].match(/^ {6}matrix:\n((?: {8,}.+\n)+)/m)?.[1].replace(/^ *#.*\n/gm, "");
+    if (!matrix) return [name];
+    // Only a matrix of parts alone can be read here. Another one needs its names worked out
+    const parts = matrix.match(/^ {8}part: \[(.+)\]\n$/)?.[1].split(", ");
+    assert.ok(parts && name.includes("${{ matrix.part }}"), `${job}: its matrix has the parts alone, and its name them`);
+    return parts.map(part => name.replace("${{ matrix.part }}", part));
+  });
+  assert.deepEqual([...TEST_JOBS].sort(), names.sort());
 });
 
 test("the wait for the Deploy ends before its step's limit, and the steps' limits before the job's", () => {

@@ -1,4 +1,5 @@
-# The site's tests on each push to dev (docs/hosting.md, "Deploy, check and roll back"): the type check, the unit tests,
+# The site's tests on a push to dev whose commit has no green run of them yet, and in each run by hand
+# (docs/hosting.md, "Deploy, check and roll back"): the type check, the unit tests,
 # and the browser tests in Chromium (the spec files in tests/, such as the layout sweep and the practice games' consent
 # across tabs), on Linux and on Windows, in three parts each. Beside them, the load notice's cases in WebKit on Linux.
 # On a production build with the practice games' storage on, so that the consent banner shows on every page, and the
@@ -7,7 +8,8 @@
 # Cyanotype's build (CYANOTYPE_BASE_URL), with its engine's release files, for the tests that open a Cyanotype page, and
 # Mistak's build (MISTAK_BASE_URL), for the tests that open a Mistak page. A run with either address empty stops
 # (apps/hedgeschool/playwright.config.ts). A release takes only a commit whose run passed, so each commit has a
-# concurrency group of its own: a push cancels no older commit's Tests, and waits for none. The deploy (deploy.yml)
+# concurrency group of its own: a push cancels no older commit's Tests, and waits for none. A push waits for a run of its
+# own commit that has not ended, and can then be covered by it. The deploy (deploy.yml)
 # runs the check and the unit tests again before each upload, in a group of its own, so deploys stay in order. The sweep
 # in Edge stays an option before a release. The repository is public, so the standard runners cost no minutes. Runs for
 # older commits still use runner time and count toward the limit of concurrent jobs: 20 on the free plan for all
@@ -16,6 +18,11 @@
 # Of three runs, one job waits for the first test-webkit to end (about 3 minutes). Of four that start in the same
 # minute, eight jobs wait, some for half an hour (docs/decisions/architecture.md, "The browser tests on Linux run in
 # three parts"). A push to dev also starts five short jobs of deploy.yml and docs.yml, which these counts leave out.
+#
+# A commit is tested once. A branch merges by a fast-forward to a commit with a green run, so the push to dev would run
+# the same jobs on the same commit again, for about 51 minutes. The job after-deploy looks for that run first. When it
+# finds one, it names the run, and the seven test jobs stay out: GitHub lists them as skipped, and the run ends green in
+# under a minute. Its result is then the named run's. A run by hand always runs every job.
 #
 # The Deploy goes first. A push to dev starts the Deploy and the Tests in the same second, and with two other runs open
 # the Deploy waited up to 10 minutes for places that its own push's Tests had taken. So the seven test jobs need the job
@@ -54,19 +61,24 @@ defaults:
     working-directory: apps/hedgeschool
 
 jobs:
-  # On a push, waits until the Deploy of this commit has ended, for up to 15 minutes. scripts/after-deploy.mjs holds the
-  # rules, and its last line in the log says why the wait ended. In a run by hand, all steps are left out, and the job
-  # ends at once. The job itself has no `if`: GitHub would list it as skipped, and a merge takes no run with a skipped
-  # job.
-  # The Tests run whatever this job does. A step that fails or passes its time limit leaves the job green
-  # (continue-on-error), and the steps' limits together are below the job's, which would leave it red. The test jobs
-  # have `if: ${{ !cancelled() }}`, so they also start after a runner that was lost. A cancelled run still ends.
+  # On a push, looks for a run that covers this one: a green run of this workflow at this commit, with each test job
+  # green. With one, the job ends at once and its output `covered` holds that run's id. Without one, it waits until the
+  # Deploy of this commit has ended, for up to 15 minutes. scripts/after-deploy.mjs holds the rules, and its last line in
+  # the log names the covering run or says why the wait ended. In a run by hand, all steps are left out, and the job ends
+  # at once with no output. The job itself has no `if`: GitHub would list it as skipped, and a merge takes no run by hand
+  # with a skipped job.
+  # The Tests run by default: only a run's id in `covered` keeps them out. A step that fails or passes its time limit
+  # gives no output and leaves the job green (continue-on-error), and the steps' limits together are below the job's,
+  # which would leave it red. The test jobs have `!cancelled()` in their `if`, so they also start after a runner that was
+  # lost. A cancelled run still ends.
   after-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
       actions: read
+    outputs:
+      covered: ${{ steps.wait.outputs.covered }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'push'
@@ -81,6 +93,7 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Wait for the Deploy of this commit
+        id: wait
         if: github.event_name == 'push'
         continue-on-error: true
         timeout-minutes: 17
@@ -111,7 +124,7 @@ jobs:
   test:
     name: test (${{ matrix.part }})
     needs: after-deploy
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -269,7 +282,7 @@ jobs:
   # parts test. The limit of 45 leaves about a quarter of an hour over that install, npm ci and the builds.
   test-webkit:
     needs: after-deploy
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -360,7 +373,7 @@ jobs:
   test-windows:
     name: test-windows (${{ matrix.part }})
     needs: after-deploy
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}
     runs-on: windows-latest
     timeout-minutes: 75
     strategy:

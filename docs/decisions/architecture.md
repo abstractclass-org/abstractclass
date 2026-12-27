@@ -1295,3 +1295,27 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 - **A limit would stand between two sizes that no player meets.** Mistak's review of a made game of 4,029 plies wrote a
   legal file of 159.5 MB, and it worked. The code's own words, "Invalid string length", come past about 537 million
   characters.
+
+### A push does not repeat the green run of its commit (2026-12-27)
+
+abscls-x2dd.73. A branch merges into `dev` by a fast-forward to a commit that has a green run of the Tests. The push
+then ran the same seven jobs on the same commit again.
+
+- **Measured** on the newest 60 runs of the Tests, from GitHub's list (`gh run list`), read on 2026-12-27: 23 of `dev`'s
+  25 runs repeated a commit that had its run on a branch. A green run of `dev` took about 51 minutes (the median). One
+  repeat differed from its branch's run: 52017863872 at `58823f04`, `test-windows (other)`, `site-leave.spec.ts`,
+  "browserContext.close: Failed to find context". By its log that is a race of the case, and no fault of the merged
+  code. The repeats took places of the 20 that the Deploys and the runs before a merge wait for.
+- **No run of `dev` does more than a branch's:** `tests.yml` has no secret and keeps no artifact but a failure's. It
+  starts by a push to `dev` or by hand, never for a pull request, so a run at the same commit ran the same workflow on
+  the same files.
+- **The change:** the job `after-deploy` first looks for a green run at the commit, with each test job of today's
+  `tests.yml` green by its name in the newest attempt (`coveringRun` in `scripts/after-deploy.mjs`). It names that run
+  in its log, its summary and its output `covered`, and the test jobs stay out.
+- **The Tests run by default.** Only a run's id in `covered` keeps them out. A failed call, a step past its limit or a
+  lost runner leaves the output empty.
+- **A covered run covers nothing.** It ends green with its test jobs skipped, so its conclusion alone would pass a
+  commit that no job tested. So the script reads each job. It has a list of their names, and
+  `scripts/test-parts.test.mjs` compares the list with `tests.yml`.
+- **What is lost:** the second sample, which finds the cases that fail by chance. So the commit of a release gets one
+  run by hand on `dev` before the question to the owner, and that run counts for the release.
