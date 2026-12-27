@@ -118,6 +118,8 @@
       [x2 - ux * (0.55 * unit + back) - uy * side, y2 - uy * (0.55 * unit + back) + ux * side];
     return { from: [x1, y1], neck: point(size), head: [point(0), point(1.6 * size, size), point(1.6 * size, -size)] };
   }
+  /** The edits of the turn so far, the last move's and an earlier one's. */
+  const turnEdits = $derived([...marks.turn, ...(marks.last ? [marks.last] : [])]);
   const chipsOf = (n: BlueprintNumber) => marks.placed.filter(c => c.blueprint === n).sort((a, b) => a.rank - b.rank);
   /** The height in the hand of the round badge, of radius `r`, of `ats[i]`, whose place on its cell is at `y`. The badges
    *  of one cell stand one above the other, the first of them highest (stack.ts): up from that place, but all inside
@@ -155,7 +157,7 @@
   {/if}
 {/snippet}
 
-<!-- The outlines of the edits' arrows, in the board's colour. -->
+<!-- The outlines of the edits' arrows, in the board's colour, in the hand's pixels. -->
 {#snippet outlines(edits: HandEdit[])}
   {#each edits as e, i (i)}
     {@const a = arrowOf(e)}
@@ -185,12 +187,20 @@
           <Cell hex={c.hex} owner={player} kind={c.kind} />
         {:else}
           <!-- A blueprint that an edit of the turn emptied gave its one cell, from 0,0: the old place's mark dashes it. -->
-          {#if ![...marks.turn, marks.last].some(e => e?.from.blueprint === p.n)}
+          {#if !turnEdits.some(e => e.from.blueprint === p.n)}
             <path d={hexPath(0, 0, CELL_SIZE)} class="empty-place" stroke-width={1.5 / unit}
                   stroke-dasharray="{3 / unit} {2 / unit}" />
           {/if}
         {/each}
       </g>
+      <!-- Every arrow's outline, as the field's short lines have (Board.svelte, line-leader): an arrow in the player's
+           colour shows on the player's cells. Each panel draws its part, over its cells and under its number and its
+           chips. So all are under the arrows, the rings and the numbers, and none hides another arrow. A faint arrow's
+           is as faint. In an SVG, not a group: the browser tests find the panel's scale by its one group. -->
+      <svg x={-d.left} y={-d.top} {width} {height}>
+        {@render outlines([...turnEdits, ...marks.candidates, ...marks.line])}
+        <g class="game-turn-outlines">{@render outlines(marks.ghost)}</g>
+      </svg>
     </svg>
     <rect x={d.left + INSET} y={d.top + INSET} width={LABEL} height={LABEL} rx="3" class="label" />
     <text x={d.left + INSET + LABEL / 2} y={d.top + INSET + LABEL / 2 + 4} class="label-number">{p.n}</text>
@@ -216,15 +226,9 @@
     {/if}
   {/each}
 
-  <!-- Every arrow's outline, as the field's short lines have (Board.svelte, line-leader): an arrow in the player's colour
-       shows on the player's cells. All are under the arrows, the rings and the numbers, so that none hides another arrow.
-       A faint arrow's is as faint. -->
-  {@render outlines([...marks.turn, ...(marks.last ? [marks.last] : []), ...marks.candidates, ...marks.line])}
-  <g class="game-turn-outlines">{@render outlines(marks.ghost)}</g>
-
   <!-- The edits of the turn so far, the last move's and an earlier one's: the cell's old place dashed, the cell ringed
        at its new place, an arrow between them. -->
-  {#each [...marks.turn, ...(marks.last ? [marks.last] : [])] as e, i (i)}
+  {#each turnEdits as e, i (i)}
     <path d={hexPath(...at(e.from), 0.86 * unit)} class="old-place" />
     <path d={hexPath(...at(e.to), 0.86 * unit)} class="new-place" />
     {@render arrow(e, "last")}

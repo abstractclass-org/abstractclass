@@ -839,7 +839,8 @@ build). The decision log gives the measurements that led to each choice.
      player's colour, and its head is on the cell at the new place. So each arrow in a hand has a thin outline in the
      board's colour, round its head and under its shaft. The rule is the same for the last move, the candidates, a
      line and the game's turn in learning from mistakes. All the outlines are under all the arrows, rings and numbers,
-     so that none hides another arrow. The game's turn there is faint, and its outline is as faint.
+     so that none hides another arrow. They are also under each blueprint's own number and its rank chips, which an
+     arrow can cross. The game's turn there is faint, and its outline is as faint.
    - **A number is never too small to read** (`numberPlaces` in `src/lib/board/stack.ts`): the field shows the whole
      game, so a hex is about 9 pixels wide after move 86 on a wide page, and 5 on a phone. A number of a line on the
      field is 14 pixels wide or more. While its usual place gives it that width, nothing changes. In smaller hexes the

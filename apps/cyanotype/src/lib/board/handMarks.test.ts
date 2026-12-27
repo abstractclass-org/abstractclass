@@ -6,9 +6,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import "@abstractclass/analysis/testing/svelteComponents.ts";
+import { render } from "svelte/server";
 import { boardMove } from "./described.ts";
 import { cellKey } from "./input.ts";
 import { editHand, turnInHands, type BoardMove, type Hand } from "./position.ts";
+import type { HandMarks } from "./Hand.svelte";
+
+const { default: HandView, blueprintBoxes, fitUnit } = await import("./Hand.svelte");
 
 const data = JSON.parse(readFileSync(new URL("./fixtures.json", import.meta.url), "utf8")) as
   { fixtures: { name: string; position: { blueprints: [Hand, Hand] } }[] };
@@ -82,4 +87,22 @@ test("no list of the hand's marks takes a cell's address as its key", () => {
   const lists = [...hand.matchAll(/\{#each (.*\bmarks\..*)\}$/gm)].map(m => m[1]);
   assert(lists.some(l => l.startsWith("marks.labels ")));
   assert.deepEqual(lists.filter(l => /cellKey|hexKey|\.hex\b/.test(l)), []);
+});
+
+test("an arrow's outline covers no blueprint's number and no rank chip", () => {
+  // A candidate's arrow from blueprint 1 to blueprint 3, across blueprint 2's panel, and a chip on each blueprint
+  const marks: HandMarks = {
+    last: null, turn: [], line: [], labels: [], ghost: [], ring: null,
+    candidates: [{ from: { blueprint: 1, hex: [0, 0] }, to: { blueprint: 3, hex: [0, -1] }, name: "1:0,0>3:0,-1", rank: 1 }],
+    placed: ([1, 2, 3] as const).map(n => ({ blueprint: n, name: `${n}@0,0`, rank: n + 1 })),
+  };
+  const size = { width: 312, height: 100 }, boxes = blueprintBoxes(START, marks), unit = fitUnit(size, "row", boxes);
+  const { body } = render(HandView, { props: { hand: START, player: 1, ...size, direction: "row", unit, boxes, marks } });
+  // SVG paints in the order of the text, and each panel's own drawing is clipped to the panel
+  const panels = body.split(/(?=<rect[^>]* class="panel)/).slice(1);
+  assert.equal(panels.length, 3);
+  for (const [i, panel] of panels.entries()) {
+    const outline = panel.lastIndexOf('class="arrow-outline'), number = panel.indexOf('class="label');
+    assert(outline >= 0 && outline < number, `blueprint ${i + 1}: its outline is under its number and its chips`);
+  }
 });

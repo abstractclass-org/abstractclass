@@ -6,12 +6,12 @@
 // The board's colour shows in the field, under the hand above it. An image of the position after a turn's second move
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
-// old place on its own cell's hexes, at each length, on the page and in its image. The head of
-// each edit's arrow stands out from the player's own cells there. Where the line places twice on one anchor hex, both
-// numbers belong to it and nothing hides either. Late in a game each number can be read, on a wide page,
-// on a phone and in the image. A number keeps its place while the line is drawn one move at a time, and a pan moves none
-// beside the cells. The engine is off. Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR
-// set, the spec also saves each image there, for a look. Run:
+// old place on its own cell's hexes, at each length, on the page and in its image. The head of each edit's arrow stands
+// out from the player's own cells there. Where the line places twice on one anchor hex, both numbers belong to it and
+// nothing hides either. Late in a game each number can be read, on a wide page, on a phone and in the image. A number
+// keeps its place while the line is drawn one move at a time, and a pan moves none beside the cells. The engine is off.
+// Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image
+// there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -247,7 +247,7 @@ async function expectHeadsSeen(page: Page, where: string, numbers: string[], dra
   const heads = await arrowHeads(page, drawing);
   expect(heads.map(h => h.number), `${where}: the arrows`).toEqual(numbers);
   expect(Math.min(...heads.map(h => h.points)), `${where}: the points read beside a head`).toBeGreaterThan(3);
-  expect(heads.filter(h => h.lost), `${where}: the heads that a cell hides`).toEqual([]);
+  expect(heads.filter(h => h.lost), `${where}: the heads with their own colour beside them`).toEqual([]);
 }
 
 test.describe("three pixels for one", () => {

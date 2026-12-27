@@ -17237,6 +17237,10 @@ Not chosen:
 - **An outline on the head alone.** The shaft stays lost on the player's cells. In learning from mistakes it is the
   shaft that shows which cell moves.
 - **Each outline drawn with its own arrow.** It hid the candidates' arrows beside it and broke the last move's ring.
+- **All outlines drawn over the finished panels.** They cut into the squares of the blueprints' numbers and into the
+  rank chips, by at most a pixel beside the arrow. No digit of a blueprint's number was cut. By the geometry of 476
+  candidates' arrows in six stored games, 9 touch a number's square in a hand 312 pixels wide. In hands at the board's
+  sides, 130 pixels wide, 12 touch a chip.
 - **An outline at full strength for the faint turn in learning from mistakes.** It was heavier than its arrow. In the
   dark theme a black bar cut the star of the cell that moves.
 
