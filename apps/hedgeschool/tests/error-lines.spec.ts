@@ -20,8 +20,8 @@ test("Openings: the book that did not load has the error's colour, and its butto
   await page.goto("/openings");
   const alert = page.getByRole("alert").filter({ hasText: "The book did not load." });
   await expect(alert).toBeVisible({ timeout: 60_000 });
-  await expectErrorColour(alert.getByText("The book did not load."));
-  await expectNoErrorColour(alert.getByRole("button", { name: "Try again" }));
+  await expectErrorColour(alert);
+  await expectNoErrorColour(page.getByRole("button", { name: "Try again" }));
 });
 
 test("Mistak's board lab: a refused position and one that no game reaches have the error's colour", async ({ page }) => {

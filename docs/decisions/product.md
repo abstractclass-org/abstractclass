@@ -17099,9 +17099,9 @@ the review, the board editors, the import pages and the lines over a board did n
 
 - **One component:** `packages/site/src/AlertText.svelte` holds the wait. The alert around it keeps its role, its class
   and its place, so no word and no look changes. `BoardFailure.svelte` uses it too.
-- **Which alerts wait:** each one that can come with no action of the player, but for three lines (below). The times
-  are from headless Chromium 153 on the development servers of the three sites, on a busy machine. They count from the
-  page's title after a link of the site, and from the start of the page's code after a full load.
+- **Which alerts wait:** each one that can come with no action of the player, but for those of two lab pages (below).
+  The times are from headless Chromium 153 on the development servers of the three sites, on a busy machine. They count
+  from the page's title after a link of the site, and from the start of the page's code after a full load.
 
   | Line | Time, in milliseconds |
   | --- | --- |
@@ -17122,16 +17122,25 @@ the review, the board editors, the import pages and the lines over a board did n
   So does Practice's line for a kept game that the page cannot make, whose time was not measured.
 - **Which alerts do not wait:** those that only an action brings. They are the fields of Practice's settings, a
   delete that failed, the Import, the Review tab's paste and the network put back.
-- **Three lines still without the wait** can come with no action of the player:
+- **Three lines got the wait later** (abscls-ri4xk). They can come with no action of the player too:
   - The review's line of a game that this tab alone holds after a fault of the browser's store (`TabOnlyLine.svelte`).
     When a link brings the game, the import page opens the review by itself. The line came 389 milliseconds after the
     review's title on Hedge School, 245 on Cyanotype and 166 on Mistak.
   - Practice's line of a last game that is not in Your games (`NotKeptLine.svelte`). A tab closed during the save of a
     game's end leaves the game in progress. The next visit resumes it at its end and saves it again. With a fault of the
-    store, the line came 459 milliseconds after the title on Mistak. By reading, the line of a save that failed in the
-    site's own code (`GameEnd.svelte`) can come in the same way.
-  - The book's line. It came 531 to 578 milliseconds after the page, and 354 after the title in a later measurement by a
-    link of the header. Two files had loaded or failed by then, and a status said before it that the book loads.
+    store, the line came 459 milliseconds after the title on Mistak. The line of a save that failed in the site's own
+    code (`GameEnd.svelte`) can come in the same way, and it waits too.
+  - The book's line (`BookTable.svelte`). It came 531 to 578 milliseconds after the page, and 354 after the title in a
+    later measurement by a link of the header. Two files had loaded or failed by then, and a status said before it that
+    the book loads. Its alert held the button "Try again" too. The alert is now the line alone, with the button under
+    it: with the button in it, the alert would not be empty while the line waits. The line itself says to try again.
+- **The engine measure's line** "The measure cannot run here" (`MeasurePage.svelte`) can come with its page, when the
+  site has no engine. It waits too (abscls-ri4xk). Its time was not measured.
+- **The engine lab's line** (`/lab/engine`) can come with its page too, when the site has no engine. It has no wait: the
+  page is a tool for development, and it is not in the early access.
+- **Two lines of Mistak's board lab** (`/lab/board`) have no wait. An address with a position (`?tps=`) can bring them:
+  the engine refuses the position, or no game can reach it. The page is for the site's own work, and no page links to
+  it. It is in the early access. The second line has a list of reasons, and `AlertText.svelte` takes one line of text.
 - **A toast keeps its own wait.** It hides its text from sight too, and its text drives its close and its focus.
 - **The import pages:** Hedge School's shows its arrival's line, and those of Cyanotype and Mistak have a line of their
   own. All three wait.

@@ -4,6 +4,7 @@
   // the browser: the default pool reads the device's cores). The page is noindex, and no page of the site links to it.
   // The address's `seconds` sets each pool size's time, for the browser test (the default is PHASE_SECONDS).
   import { onMount } from "svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { PROSE } from "@abstractclass/site/prose.ts";
   import { GPU_SEARCHES } from "@abstractclass/analysis/gpu.svelte.ts";
@@ -62,7 +63,7 @@
   {#if !m || m.status === "loading"}
     <p>Loading…</p>
   {:else if m.status === "error"}
-    <p class="text-error" role="alert">The measure cannot run here: {m.error}.</p>
+    <p class="text-error" role="alert"><AlertText line="The measure cannot run here: {m.error}." /></p>
   {:else}
     {#if m.status === "ready"}
       <p data-testid="measure-estimate">The measure takes approximately <strong>{minutes(m.estimate)}</strong> on this

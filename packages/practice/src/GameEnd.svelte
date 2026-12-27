@@ -8,6 +8,7 @@
   import type { NotKept } from "@abstractclass/analysis/games.ts";
   import type { TabOnly } from "@abstractclass/storage/db.ts";
   import TabOnlyLine from "@abstractclass/review/TabOnlyLine.svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import NotKeptLine from "./NotKeptLine.svelte";
   import { UNMADE_LINES, isSetUpStart, type PracticeRules, type Unmade } from "./practice.ts";
 
@@ -34,7 +35,7 @@
     <button type="button" class="text-sm" onclick={() => page.toSettings()}>New game</button>
   </div>
   <NotKeptLine why={page.notKept} />
-  {#if page.unmade}<p class="mt-3 mb-2 text-sm text-error" role="alert">{UNMADE_LINES[page.unmade]}</p>{/if}
+  {#if page.unmade}<p class="mt-3 mb-2 text-sm text-error" role="alert"><AlertText line={UNMADE_LINES[page.unmade]} /></p>{/if}
   {#if page.tabOnly}
     <TabOnlyLine why={page.tabOnly} told={!!page.notKept} class={page.notKept ? "mb-2" : "mt-3 mb-2"} />
   {/if}

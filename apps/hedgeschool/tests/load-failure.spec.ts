@@ -25,7 +25,8 @@ import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { keepAll, keepBefore } from "./keep-before.ts";
 import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
-import { blockStorage, expectReported, expectTabReview, fillStorage, fillStorageAfterWrites } from "./not-kept.ts";
+import { blockStorage, expectReported, expectTabReview, FAULT, faultWrites, fillStorage, fillStorageAfterWrites }
+  from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
 import { CYANOTYPE_BUILD, LOCAL_PARTNER, MISTAK_BUILD, noPartnerBuild, partnerTag,
          type PartnerBuild } from "./partner-build.ts";
@@ -303,12 +304,13 @@ for (const site of SITES) {
       expect(await alert(page).ariaSnapshot()).toBe(`- alert: ${line}`);
     });
 
-    // Practice's, the review's, the editors' and the import pages' lines that can come with their page, or as soon as
-    // the engine answers, with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte).
-    // `title`: the line, in the case's title. `says`: a part of it. `open`: brings the page, after the clock stops.
+    // The lines of Practice, the review, the editors, the import pages, the book and the engine measure that can come
+    // with their page, or as soon as the engine or the store answers, with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte).
+    // `title`: the line, in the case's title. `says`: a part of it. `within`: what holds its alert, where the page before
+    // says the same in an alert of its own. `open`: brings the page, after the clock stops.
     const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
     type Bring = (page: Page, at: (path: string) => string) => Promise<unknown>;
-    const early: { title: string; says: string; before?: Bring; open: Bring }[] = [
+    const early: { title: string; says: string; within?: string; before?: Bring; open: Bring }[] = [
       { title: "Practice's line for an engine that does not start, after a link of the header",
         says: unstarted(site, "Load the page"),
         before: async (page, at) => { await noManifest(page); await page.goto(at("/about"), { waitUntil: "networkidle" }); },
@@ -332,14 +334,19 @@ for (const site of SITES) {
           await failDescribes(page);
         },
         open: page => page.reload() },
+      // The import page keeps the link's game and opens its review by itself
+      { title: "the review's line for a link's game that only this tab holds after a fault of the store",
+        // The import page says it too, until the router opens the review
+        says: FAULT.why, within: "[data-tab-only]", before: page => faultWrites(page),
+        open: (page, at) => page.goto(at("/import#" + new URLSearchParams({ record: site.record }))) },
     ];
-    /** Keeps a practice game with no moves as the game in progress. `builds` null: a game that the page cannot make, as
-     *  in engine-failure.spec.ts. */
-    const keepPractice = (builds: string[] | null): Bring => async (page, at) => {
+    /** Keeps a practice game as the game in progress, with no moves where the case gives none. `builds` null: a game
+     *  that the page cannot make, as in engine-failure.spec.ts. */
+    const keepPractice = (builds: string[] | null, moves: string[] = []): Bring => async (page, at) => {
       const manifest = await page.request.get(at("/engine/manifest.json")).then(r => r.json());
       const network = (manifest.artifacts as { kind: string; id: string }[]).find(a => a.kind === "model")!.id;
       await keepBefore(page, PRACTICE_GAME_KEY, { version: 1, bot: { network, visits: 8, variety: "low" }, human: 0,
-        name: "", seed: 1, moves: [], builds, started: new Date().toISOString() });
+        name: "", seed: 1, moves, builds, started: new Date().toISOString() });
     };
     const refused = "/practice#" + new URLSearchParams({ record: site.illegal });
     // The parts that every site's page shows from the packages: one site is enough
@@ -363,6 +370,35 @@ for (const site of SITES) {
       { title: "Practice's line for a kept game that the page cannot make",
         says: "The page has an error. Start a new game.",
         before: keepPractice(null), open: (page, at) => page.goto(at("/practice")) },
+      // A tab closed during the save of a game's end leaves the game in progress. The page resumes it at its end, and
+      // saves it again.
+      { title: "Practice's line for a resumed game that a fault of the store keeps out of Your games",
+        says: FAULT.practice, open: (page, at) => page.goto(at("/practice")),
+        before: async (page, at) => { await keepPractice([], ours.moves)(page, at); await faultWrites(page); } },
+      { title: "Practice's line for a resumed game whose save fails in the site's own code",
+        says: "The page has an error. Your last game is not in Your games.",
+        open: (page, at) => page.goto(at("/practice")),
+        before: async (page, at) => {
+          await keepPractice([], ours.moves)(page, at);
+          // The save makes the game's id from a hash of its moves (store.ts, gameId). The engine's files have hashes too,
+          // which must work: the bot starts first.
+          await page.addInitScript(moves => {
+            const { digest } = SubtleCrypto.prototype;
+            SubtleCrypto.prototype.digest = function (algorithm, data) {
+              if (new TextDecoder().decode(data) === moves) throw new TypeError("a fault");
+              return digest.call(this, algorithm, data);
+            };
+          }, ours.moves.join(" "));
+        } },
+      { title: "the book's line for a part that does not load, after a link of the header",
+        says: "The book did not load. Check your connection, then try again.",
+        before: async (page, at) => {
+          await page.route(/\/test-book\/(?!.*index\.json)/, route => route.abort()); // as in error-lines.spec.ts
+          await page.goto(at("/about"), { waitUntil: "networkidle" });
+        },
+        open: page => page.getByRole("banner").locator('a[href="/openings"]').click() },
+      { title: "the engine measure's line for a site with no engine", says: "The measure cannot run here: ",
+        before: noManifest, open: (page, at) => page.goto(at("/lab/measure")) },
       { title: "the panel's line for a link's board whose line the engine fails to read",
         says: failed(site, "Load the page"), before: page => failLineOnce(page, site.line),
         open: (page, at) => page.goto(at(site.board)) },
@@ -383,9 +419,10 @@ for (const site of SITES) {
           hold.release();
         } },
     );
-    for (const { title, says, before, open } of early) {
+    for (const { title, says, within, before, open } of early) {
       test(`${title} shows at once, and the alert says it ALERT_DELAY later`, async ({ page, baseURL }) => {
-        const url = (path: string) => at(path, baseURL), shown = alert(page).filter({ hasText: says });
+        const url = (path: string) => at(path, baseURL);
+        const shown = (within ? page.locator(within).getByRole("alert") : alert(page)).filter({ hasText: says });
         await stopClock(page);
         await before?.(page, url);
         await open(page, url);

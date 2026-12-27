@@ -16,6 +16,7 @@
   // the book removes the table, and the focus returns to the page. On a phone (item 10), a tap anywhere on a row plays
   // it.
   import type { Snippet } from "svelte";
+  import AlertText from "@abstractclass/site/AlertText.svelte";
   import LabelBadge from "@abstractclass/review/LabelBadge.svelte";
   import { chancePct, moverWin, PLAYER_NAME } from "#lib/review/enclosure.ts";
   import { playerOf } from "#lib/engine/position.ts";
@@ -184,8 +185,9 @@
   {:else if at.state === "loading"}
     <p class="py-2 text-muted" role="status">Loading the book…</p>
   {:else if at.state === "failed"}
-    <div class="py-2" role="alert">
-      <p class="text-error">The book did not load. Check your connection, then try again.</p>
+    <!-- The alert is the line alone: with the button in it, it would not be empty while the line waits -->
+    <div class="py-2">
+      <p class="text-error" role="alert"><AlertText line="The book did not load. Check your connection, then try again." /></p>
       <button type="button" class="btn-secondary mt-1.5 px-3 py-0.5 text-xs" onclick={onretry}>Try again</button>
     </div>
   {:else if position && !rows.length}
