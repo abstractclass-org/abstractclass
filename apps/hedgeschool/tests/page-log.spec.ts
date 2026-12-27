@@ -47,8 +47,9 @@ for (const { site, base, variable } of SITES) {
     });
   }
 
-  // The sign rests on the site's analytics module, which holds the attribute of Cloudflare's script and the key. When
-  // the two part, or the attribute gets another name, a server with no key no longer says so in the other specs.
+  // The site's analytics module holds the attribute of Cloudflare's script, by which hasKey knows the module, and the
+  // key. If the attribute got another name, a server with no key would no longer say so in the other specs. If the key
+  // moved to another module, every server would count as one with no key.
   test(`${site}: a page shows that its server has PostHog's key`, async ({ context, page }) => {
     test.skip(base === undefined, `${variable} gives no ${site} preview`);
     await answerPostHog(context);

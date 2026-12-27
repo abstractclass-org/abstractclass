@@ -17210,10 +17210,10 @@ own line for it.
   before this change too.
 - **A context that a case makes is closed at the case's end,** after its page log is written. A context for several
   cases is made in a `beforeAll`.
-- **The proof keeps its case open.** Nothing in Playwright waits for a handler's error, so the error can come after its
-  case has ended. It then goes to the next case, or to none. In a probe with the handlers not ended, 5 of 24 errors
-  came too late for their case (Chromium 153). The cases of `page-log.spec.ts` wait for the handler in an `afterAll`,
-  which is still part of the case.
+- **The four cases of a late read stay open until their handler has ended.** Nothing in Playwright waits for a handler's
+  error, so the error can come after its case has ended. It then goes to the next case, or to none. In a probe with the
+  handlers not ended, 5 of 24 errors came too late for their case (Chromium 153). These cases of `page-log.spec.ts`
+  wait for the handler in an `afterAll`, which is still part of the case.
 
 abscls-jxc5.127. A case that reads PostHog's events on a server without `VITE_POSTHOG_KEY` now fails at its first look
 at them and says why (`tests/posthog.ts`). The sign is the site's own analytics module, served with no key in it, and
