@@ -454,7 +454,8 @@ test("a game in the tab's memory takes the result there, and a kept game whose w
 });
 
 test("the words for changes that the browser did not keep: why, then what helps in that case, or when they are lost", () => {
-  const start = "The browser did not keep your latest changes to this analysis, because ", said = (why: WhyNotKept) => {
+  const start = "The browser did not keep your latest changes to this analysis, because ";
+  const said = (why: Exclude<WhyNotKept, "newerTab">) => { // the site's frame says that one (NewerTabNote.svelte)
     const text = notKeptText(why, "analysis");
     assert.ok(text.startsWith(start));
     return text.slice(start.length);
