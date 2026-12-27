@@ -428,8 +428,10 @@ edit in the same commit), so their changes still apply.
     `boardRecordNote`). The analysis package holds the board's file load (`loadBoardFile`), its notice of what it cannot
     take (`boardRefusal`), and the Review tab's file load
     (`loadReviewTabFile`). The review package holds the shared review's intro (`SharedIntro.svelte`): what the link
-    holds, that the browser reviews the game again, and what the sender's review ran with. Each site reads the link
-    and keeps the game (Hedge School's `Arrival.svelte`, Cyanotype's `SharedArrival.svelte`), and gives the intro the
+    holds, that the browser reviews the game again, and what the sender's review ran with. The arrival step reads the
+    link and keeps the game. Cyanotype and Mistak share it (`SharedArrival.svelte`, and `PartnerArrival.svelte` for a
+    review that a partner kept), and each gives it one object of its own parts (`ArrivalSite`). Hedge School's
+    `Arrival.svelte` stays its own: it also takes an old tool's game, and its words differ. The site gives the intro the
     game's word for a move (`GameWords`, the view's `words`) and its names for the network and the depth. The intro is
     text that a player follows, in strict Simplified Technical English, so it has Cyanotype's words: "a game that you
     import", "when the engine finds it" and "a network that this site no longer has". A game of one move gets the
@@ -635,7 +637,10 @@ edit in the same commit), so their changes still apply.
   check (`onimport`). `src/ExportMenu.svelte`
   and `src/exports.ts`: the Export menu, with each page's entries (design 13), and the entries that both sites' pages
   share: the Analysis board's, the review's link, the review file and the annotated record, and the review's menu with
-  "Save to …" for a partner's game (`reviewExports`, design 18). Its light form (`light`), for a list with a menu in
+  "Save to …" for a partner's game (`reviewExports`, design 18). `reviewDelivery` delivers each entry of the review's
+  menu, with the site's store, link, file and partners as parameters. `src/SharedArrival.svelte`,
+  `src/PartnerArrival.svelte`, `src/ArrivalFailure.svelte` and `src/arrivals.ts`: Cyanotype's and Mistak's arrival
+  step. The Export menu's light form (`light`), for a list with a menu in
   each row, is a plain button with the closed trigger's look, name and attributes, and its own click puts the menu in
   its place, open. `src/NewMenu.svelte`: the
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site

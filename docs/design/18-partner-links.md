@@ -153,15 +153,16 @@ must make costs both of them a release.
 
 ## Where it is
 
-- `packages/import/src/importHash.ts` (the link). `packages/import/src/partners.ts`: the partners' checks, the
-  handshake, the test site and the receiving of a kept review. A site gives its parts to it (`partnerSite`): its
-  messages' name, its own name, its list and its test switch. Hedge School's parts: `src/lib/game/partners.ts`
-  (`PARTNERS`, `hedge-school`, `Hedge School`, `VITE_PARTNER_TEST`).
+- `packages/import/src/importHash.ts` (the link, and the words for one with no `record=`).
+  `packages/import/src/partners.ts`: the partners' checks, the handshake, the test site and the receiving of a kept
+  review. A site gives its parts to it (`partnerSite`): its messages' name, its own name, its list and its test
+  switch. Hedge School's parts: `src/lib/game/partners.ts` (`PARTNERS`, `hedge-school`, `Hedge School`,
+  `VITE_PARTNER_TEST`).
 - `src/lib/game/import.ts` (`variantProblem`), `src/lib/game/record.ts` (`gamePage`), `packages/analysis/src/games.ts`
   (the stored game's `partner`, `setGamePartner`).
 - `src/routes/import/+page.svelte` and `src/lib/review/Arrival.svelte` (the link's import, and a kept review's),
-  `src/lib/game/reviewFile.ts` (`deliverExport`, kind `partner_save`), `packages/review/src/exports.ts` ("Save to …"
-  in `reviewExports`), `packages/review/src/ReviewView.svelte` (the link back), `src/routes/review/+page.svelte`.
+  `packages/review/src/exports.ts` ("Save to …" in `reviewExports`, and its delivery in `reviewDelivery`, kind
+  `partner_save`), `packages/review/src/ReviewView.svelte` (the link back), `src/routes/review/+page.svelte`.
 - The public description: `src/routes/developers/+page.svelte`, linked from the footer
   (`packages/site/src/SiteFooter.svelte`). Its sections
   are in `packages/import/src/developers/`, which Cyanotype's page shares (design 33, "Partner sites", item 9). The

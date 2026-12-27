@@ -1243,3 +1243,19 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
 - **Not in it:** the browser specs, which CI runs on Linux and on Windows.
 - **A rule that reads text, not a parser:** the workflow Documents runs the script tests with no npm install, so the
   check takes no package. The test's header gives what it misses.
+
+### The last copies of the partner and arrival code move to the packages (2026-12-27)
+
+- **What moved:** the delivery of the review's Export menu, with "Save to …" (`reviewDelivery`), and Cyanotype's and
+  Mistak's arrival steps of a shared review and of a partner's review ([design 29](../design/29-shared-packages.md)).
+  The words for a link with no `record=` and the check of a link that loads a review (`reviewLoads`) are in one place.
+- **The whole delivery is shared, not its partner case alone.** The three functions differed only in the site's
+  store, link, file and partners, so one object of those parts replaces them.
+- **Hedge School's arrival step stays its own.** It also takes a game from a tool older than the import page, and its
+  first line and its line for a game that is not kept differ. One component would branch on the site or change words
+  that a player reads.
+- **The checks of a partner stay in `packages/import/src/partners.ts`** (design 18). The arrival step gets the site's
+  receiving function whole, so no parameter turns a check off.
+- **An empty `from=` with no record has one answer:** the link names a site that is not one of the partners. The
+  import pages, and Hedge School's review, said that the link has no `record=`. An empty `from=` beside a record
+  changes nothing: the record is imported.

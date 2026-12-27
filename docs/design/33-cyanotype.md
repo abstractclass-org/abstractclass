@@ -920,10 +920,10 @@ build). The decision log gives the measurements that led to each choice.
       files"). The annotated record follows them, copied or as a file (`src/lib/review/exportText.ts`): the review page
       writes it from its review, and the Review tab from the store ("The review snapshot and the annotated record from
       the store"). When a link is longer than a Discord message takes, the note after it says to send the review file.
-      The link's page (`src/lib/review/SharedArrival.svelte`) says what the link holds and what the sender's review ran
-      with, in the intro that Hedge School shows too (`packages/review/src/SharedIntro.svelte`). "Review it" keeps the
-      game in the player's games, as a pasted record: the engine's rules check it first, as the import page does, and a
-      game that they refuse is not kept. So a link that the rules refuse says why.
+      The link's page (`packages/review/src/SharedArrival.svelte`) says what the link holds and what the sender's
+      review ran with, in the intro that Hedge School shows too (`packages/review/src/SharedIntro.svelte`). "Review it"
+      keeps the game in the player's games, as a pasted record: the engine's rules check it first, as the import page
+      does, and a game that they refuse is not kept. So a link that the rules refuse says why.
     - **The recipient's review uses the sender's network and depth,** as Hedge School's: the game keeps them for its
       review (a game's own settings, Hedge School's design 09), when the site ships the sender's network. Other games
       review as before. With a network that the site does not ship, the review uses the recipient's, and the page
@@ -1385,15 +1385,17 @@ Enclosure's alone.
    with `window.open`, and sends the file when the review asks for it. The review loads it as a review file, and opens
    at once with the engine's results. A review by an earlier engine opens as a review snapshot (abscls-8tl1.35).
    **Shared:** the receiving step (the partner by its origin, the file received, loaded by the site's loader, and the
-   save page kept) becomes one function in `packages/import/src/partners.ts`. Its call and its text ("Waiting for …
-   to send the review…") stay in each site's arrival step. **Cyanotype's, and built:** its arrival step is
-   `src/lib/review/PartnerArrival.svelte`. The review takes `from=` as it takes a shared review: the address loses its
+   save page kept) is one function in `packages/import/src/partners.ts`. Its call and its text ("Waiting for …
+   to send the review…") are in `packages/review/src/PartnerArrival.svelte`, which Mistak has too. Hedge School's own
+   arrival step also takes an old tool's game. **Cyanotype's, and built:** `src/lib/review/arrival.ts` gives the
+   shared step Cyanotype's parts. The review takes `from=` as it takes a shared review: the address loses its
    `#` part, the analytics start, and then the step runs. The import page takes `from=` too, as Hedge School's does.
-   The review does not use `reviewArrives`, because that also takes a tool's game from a tool older than the import
-   page: Cyanotype has no such tool, and its review shows the Review tab for that address. With the file's results,
-   the review searches nothing. A failure says why in Hedge School's words: "Cyanotype could not load the review: …".
-   **The tie between the two pages:** Cyanotype sends no `Cross-Origin-Opener-Policy`, as Hedge School sends none.
-   A comment in its `static/_headers` says why.
+   The review uses `reviewLoads`, not Hedge School's `reviewArrives`, which also takes a tool's game from a tool older
+   than the import page. Cyanotype has no such tool, and its review shows the Review tab for that address. A link with
+   an empty `from=` and no record names no partner, and gets the refusal of a site that is not one. With the file's
+   results, the review searches nothing. A failure says why in Hedge School's words: "Cyanotype could not load the
+   review: …". **The tie between the two pages:** Cyanotype sends no `Cross-Origin-Opener-Policy`, as Hedge School
+   sends none. A comment in its `static/_headers` says why.
 8. **One save, which updates.** **Shared as it is:** the review file holds the whole review so far, and an opened
    file's variations merge with the browser's (`packages/analysis/src/kept.ts`).
 9. **One public description,** the /developers page, linked from the footer, the site map and the notation page.
@@ -1445,7 +1447,7 @@ same texts, the same events and the same tests. abscls-8tl1.74 moves the code, b
 - `apps/hedgeschool/src/lib/game/store.ts`: the stored game's `partner` and `setGamePartner` move to
   `packages/analysis/src/games.ts`.
 - `apps/hedgeschool/src/lib/game/reviewFile.ts`: the menu's entry "Save to …" moves to
-  `packages/review/src/exports.ts`. Each site's `deliverExport` keeps its partner case, which calls the shared
+  `packages/review/src/exports.ts`, and so does its delivery (`reviewDelivery`), which calls the site's
   `saveToPartner`.
 - `apps/hedgeschool/src/lib/review/Arrival.svelte`: the steps of `receiveReview` become the shared receiving
   function. The page's phases and texts stay.
@@ -2042,10 +2044,11 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   moves in a link, the review's link and its record), `board.ts` (the board's link), `analysisFile.ts` (the analysis
   file), `reviewFile.ts` (the review file, "The review files"), `src/lib/review/annotate.ts` (the annotated record),
   `reviewExports.ts` (the review's entries, the link from a game's mark, the review file and the annotated record),
-  `exportText.ts` (the review's annotated record, from its review and from the store) and `SharedArrival.svelte` (a
-  shared review's page), with their tests. The shared parts: `packages/analysis/src/share.ts`, `boardLink.ts`,
-  `files.ts`, `reviewFile.ts` and `annotate.ts`, and `packages/review/src/ExportMenu.svelte`, `exports.ts` and
-  `NewMenu.svelte` (design 29, "Where it is").
+  `exportText.ts` (the review's annotated record, from its review and from the store) and `arrival.ts`
+  (Cyanotype's parts of a shared review's page), with their tests. The shared parts:
+  `packages/analysis/src/share.ts`, `boardLink.ts`, `files.ts`, `reviewFile.ts` and `annotate.ts`, and
+  `packages/review/src/ExportMenu.svelte`, `exports.ts`, `SharedArrival.svelte` and `NewMenu.svelte` (design 29,
+  "Where it is").
 - The review snapshot and the annotated record from the store ("The review snapshot and the annotated record from the
   store"): `src/routes/review/+page.svelte` (`openSnapshot`, `reviewAgain`), `src/lib/review/storedReview.ts`
   (Cyanotype's step after the rules) and `exportText.ts`, on `packages/analysis/src/storedReview.ts`.
@@ -2132,9 +2135,10 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   ([working-notes.md](../working-notes.md), "Faults with the WebGPU flags").
 - Partner sites ("Partner sites"): `src/lib/game/partners.ts` (Cyanotype's parts of the shared code, on
   `packages/import/src/partners.ts`), the import page (a link's game with its save page),
-  `src/lib/review/reviewExports.ts` ("Save to …") and `src/lib/review/PartnerArrival.svelte` (a kept review sent
-  back, on the review and on the import page). `apps/hedgeschool/tests/cyanotype-import.spec.ts` tests a link's game
-  and a kept review sent from a site that is not a partner.
+  `src/lib/review/reviewExports.ts` ("Save to …") and `packages/review/src/PartnerArrival.svelte` (a kept review sent
+  back, on the review and on the import page), with Cyanotype's parts in `src/lib/review/arrival.ts`.
+  `apps/hedgeschool/tests/cyanotype-import.spec.ts` tests a link's game and a kept review sent from a site that is
+  not a partner.
 - `apps/hedgeschool/scripts/cyanotype-partner-check.mjs`: the check of a partner's whole exchange ("Partner sites",
   items 1 to 7), on a build of Cyanotype made with `VITE_PARTNER_TEST=1`. A partner's game page opens its link, the
   review opens with no choice, and the game keeps the save page. "Save to the local test site" then sends the review
