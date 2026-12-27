@@ -428,7 +428,7 @@ const MISTAK_TAKEN = `[Player1 "${"Ann".repeat(20)}"]\n[Player2 "Bob Example"]\n
   + `1. a1 f6\n2. c3 {${"long".repeat(30)}} d4\n3. Sb2 Cc4 *\n`;
 const MISTAK_REFUSED = MISTAK_TAKEN.replace('[Size "6"]', '[Size "8"]');
 const mistakImport = (record: string) => new URL(`/import#${new URLSearchParams({ record })}`, MISTAK).href;
-for (const [name, record, shows] of [["form", "", "Review your Tak game"], ["refusal", MISTAK_REFUSED, "another size: 8"],
+for (const [name, record, shows] of [["form", "", "Review your Tak game"], ["refusal", MISTAK_REFUSED, "a game of another size"],
                                      ["taken game", MISTAK_TAKEN, "View this game on playtak"]]) {
   test(`layout of Mistak's Review tab with its ${name}`, async ({ page }) => {
     test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
@@ -446,7 +446,7 @@ for (const [name, record, shows] of [["form", "", "Review your Tak game"], ["ref
 test("layout of Mistak's import page with its refusal", async ({ page }) => {
   test.skip(!MISTAK, NO_PREVIEW["Mistak"]);
   await page.goto(mistakImport(MISTAK_REFUSED));
-  await expect(page.getByRole("alert")).toContainText("another size: 8");
+  await expect(page.getByRole("alert")).toContainText("a game of another size");
   expect(await sweep(page, "Mistak's import page, refusal")).toBe("");
 });
 test("Mistak's import page takes a game out of its address into its review, and alone leads to the tools page", async ({ page }) => {
