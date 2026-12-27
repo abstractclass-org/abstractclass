@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { chosenRuns, edited, endAll, lookAhead, removeTree, tableFault, tally, verdict } from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
@@ -350,10 +351,19 @@ test("a worktree goes with its links, and what they point to stays", async t => 
 // The case hangs when "hang" was built, passes when "good" was, and fails at line 2 of the spec for any other text.
 // The third start alone is another one when "third" was built (it passes), "third-hang" (it hangs) or "third-late" (the
 // case passes its own time limit, which Playwright reports).
+// With the made-up clock no time limit hangs on the machine's speed: the runner's limits read their minutes from the
+// file CLOCK, a character for each. A start of the case takes 4 of them, and a hang takes one more every 50 ms.
 const VITE = `import { createServer } from "node:http";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 createServer((_, answer) => answer.end())
   .listen(port, "127.0.0.1", () => console.log("Local: http://127.0.0.1:" + port + "/"));`;
+const MADE_UP_CLOCK = `import { readFileSync } from "node:fs";
+const minutes = () => readFileSync(process.env.CLOCK, "utf8").length;
+globalThis.setTimeout = (call, ms) => {
+  const end = minutes() + ms / 60_000;
+  const timer = setInterval(() => { if (minutes() >= end) { clearInterval(timer); call(); } }, 50);
+  return timer;
+};`;
 const PLAYWRIGHT = `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 let built = readFileSync("../mistak/built.txt", "utf8");
@@ -363,8 +373,10 @@ if (built.startsWith("third")) {
   if (readFileSync("../mistak/starts.txt", "utf8") === "...") built = third[built];
 }
 if (!process.env.MISTAK_BASE_URL) throw new Error("no address");
-if (built === "hang") setInterval(() => {}, 1000);
+const take = minutes => { if (process.env.CLOCK) appendFileSync(process.env.CLOCK, ".".repeat(minutes)); };
+if (built === "hang") setInterval(() => take(1), 50);
 else {
+  take(4);
   const file = "a.spec.ts", location = { file: resolve("tests", file), line: 2 };
   const errors = built === "good" ? [] : [{ message: "no", location }];
   const result = { status: built === "late" ? "timedOut" : errors.length ? "failed" : "passed", errors };
@@ -372,7 +384,7 @@ else {
   writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify({ suites: [{ specs }] }));
 }`;
 
-function madeUpRepository(t) {
+function madeUpRepository(t, { clock = false } = {}) {
   const dir = folder(t), root = join(dir, "repo");
   const linked = {
     "packages/vite": { name: "vite", version: "1.0.0" },
@@ -404,11 +416,16 @@ else { writeFileSync("built.txt", text); writeFileSync("starts.txt", ""); }`,
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "a");
-  const env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir };
+  const env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir }, node = [];
+  if (clock) {
+    write(dir, { "clock.mjs": MADE_UP_CLOCK, "clock.txt": "" });
+    env.CLOCK = join(dir, "clock.txt");
+    node.push("--import", pathToFileURL(join(dir, "clock.mjs")).href);
+  }
   /** Runs a table in the repository. */
   const flips = (table, ...more) => {
     write(dir, { "table.json": table });
-    const args = [RUNNER, join(dir, "table.json"), "--out", join(dir, "out"), ...more];
+    const args = [...node, RUNNER, join(dir, "table.json"), "--out", join(dir, "out"), ...more];
     const { status, stdout } = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env });
     return { status, stdout, last: stdout.trim().split("\n").at(-1) };
   };
@@ -477,17 +494,18 @@ const sentOnce = () => expect(sent).toBe(1);
 });
 
 test("a run's repeats share its build and its limit is of one, and the last line counts runs", t => {
-  const { flips } = madeUpRepository(t);
+  const { flips } = madeUpRepository(t, { clock: true });
+  // Two starts take 8 minutes, and the limit is 5: a limit of the whole run would end the second
   const often = flips([run("fault", "broken", "toBe(1)", { times: 3 }), run("control", "", "passes", { times: 2 })]);
   assert.equal(often.last, "flips: PASS (2 of 2 as they must)", often.stdout);
   assert.match(often.stdout, /^flips: fault: as it must, \d+ s: 3 of 3: failed at a\.spec\.ts:2: expect\(sent\)/m);
   assert.match(often.stdout, /^flips: control: as it must, \d+ s: 2 of 2: passed$/m);
   const now = flips([run("race", "third", "toBe(1)", { times: 4 }),
-    run("hangs", "third-hang", "toBe(1)", { times: 5, minutes: 0.1 }), run("late", "third-late", "toBe(1)", { times: 5 })]);
+    run("hangs", "third-hang", "toBe(1)", { times: 5, minutes: 5 }), run("late", "third-late", "toBe(1)", { times: 5 })]);
   assert.equal(now.last, "flips: FAIL (race, hangs, late)", now.stdout);
   assert.match(now.stdout, /^flips: race: NOT as it must, \d+ s: 3 of 4 did; repeat 3: passed$/m);
   assert.match(now.stdout,
-    /^flips: hangs: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout: .* passed 0\.1 minutes .*; 2 not run$/m);
+    /^flips: hangs: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout: .* passed 5 minutes .*; 2 not run$/m);
   assert.match(now.stdout,
     /^flips: late: NOT as it must, \d+ s: 2 of 5 did; repeat 3: timeout of the case; 2 not run$/m);
   const wrong = flips([{ ...run("fault", "", "passes"), times: 1 }]);
@@ -505,5 +523,12 @@ test("a killed runner leaves no build, which its shell started, and no worktree"
   child.kill("SIGKILL");
   const build = Number(readFileSync(pid, "utf8"));
   await until("the build still runs", () => !isAlive(build));
-  await until("the worktree stays", () => git(root, "worktree", "list").trim().split("\n").length === 1);
+  // Git fails when it meets the removal of .git/worktrees, so a failed call is "not yet" here. The first call fails for
+  // certain: it names a repository that is not there.
+  const first = ["--git-dir=none"];
+  await until("the worktree stays", () => {
+    const args = [...first.splice(0), "worktree", "list"];
+    const { status, stdout } = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    return status === 0 && stdout.trim().split("\n").length === 1;
+  });
 });
