@@ -71,7 +71,7 @@ export interface Notation<Mark> {
    *  komi. The reader refuses a `Komi` tag beyond it: the analysis module searches there with no error, but its
    *  numbers mean nothing (Hedge School's design 24). A game of several board sizes gives the limit by the record's
    *  tags (KomiLimit), and the reader checks the komi when the tags end, so that a size's tag can come after it.
-   *  Without it, the reader takes any komi that a tag can give (KOMI). */
+   *  Without it, the reader takes a komi up to MOST_KOMI. */
   maxKomi?: KomiLimit<Record<string, string>>;
   /** What the game calls its komi's unit (null: it names none), and a komi as an example, for the messages about a
    *  `Komi` tag. Without it: points. */
@@ -169,20 +169,26 @@ export function tagValue(value: string | null | undefined): string | null {
   return v === "" || v === "?" || v === "-" ? null : v;
 }
 
-/** A `Komi` tag's value: a number of whole or half points, with its sign. */
-const KOMI = /^[+-]?\d{1,5}(?:\.[05])?$/;
+/** A `Komi` tag's value: a number of whole or half points, with its sign. It has any number of digits, so that a komi
+ *  too large for the game is refused by the game's limit, not as a text that is no number. */
+const KOMI = /^[+-]?\d+(?:\.[05])?$/;
+/** The largest komi, either way, that any game takes, whatever its own limit: Mistak's is Infinity for a size that its
+ *  network does not learn. A number holds each half point up to it exactly. */
+const MOST_KOMI = 99_999.5;
 
 /** The komi of a `Komi` tag's value (Hedge School's design 24): Red's starting score, as the engine counts it, and
  *  below 0 Blue's. KataGo takes whole and half points. No value, and PGN's `?` and `-` for none, are komi 0. Null for a
- *  value that is not a komi. */
+ *  value that is not a komi. A long value gives a rounded number, or Infinity: a caller refuses it with
+ *  komiLimitProblem before it uses the komi. */
 export function komiOf(value: string | undefined): number | null {
   const v = tagValue(value);
   if (v === null) return 0;
   return KOMI.test(v) ? Number(v) || 0 : null;
 }
 
-/** Whether `n` is a komi that a `Komi` tag can give (komiOf): a number of whole or half points. */
-export const isKomi = (n: unknown): n is number => typeof n === "number" && komiOf(String(n)) === n;
+/** Whether `n` is a komi that a game can take: a number of whole or half points, up to MOST_KOMI. */
+export const isKomi = (n: unknown): n is number =>
+  typeof n === "number" && Math.abs(n) <= MOST_KOMI && komiOf(String(n)) === n;
 
 /** The word after a komi in a site's texts: "points", Tak's "flats", or null for a game that writes the number alone
  *  (Enclosure, whose rules say "points" for the board's points). */
@@ -199,11 +205,13 @@ export const komiRange = (max: number, unit: KomiUnit = "points"): string =>
   withUnit(`from ${(-max).toLocaleString("en")} to ${max.toLocaleString("en")}`, unit);
 
 /** Why a komi is beyond the game's limit `max`, either way, or null within it: the record's limit, beyond which the
- *  game's analysis module gives numbers that mean nothing. `shown` is the komi as its source writes it, and `what`
- *  names the source: "the Komi tag" for a record and a board's link, which carry it as a tag.
- *  `the Komi tag "100000" must be from -90,980 to 90,980 points`. */
-export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit: KomiUnit = "points"): string | null =>
-  Math.abs(komi) > max ? `${what} ${quoted(String(shown))} must be ${komiRange(max, unit)}` : null;
+ *  game's analysis module gives numbers that mean nothing. A limit above MOST_KOMI counts as MOST_KOMI. `shown` is the
+ *  komi as its source writes it, and `what` names the source: "the Komi tag" for a record and a board's link, which
+ *  carry it as a tag. `the Komi tag "100000" must be from -90,980 to 90,980 points`. */
+export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit: KomiUnit = "points"): string | null => {
+  const most = Math.min(max, MOST_KOMI);
+  return Math.abs(komi) > most ? `${what} ${quoted(String(shown))} must be ${komiRange(most, unit)}` : null;
+};
 
 /** The tags of a game's start, in their order: its set-up start's `Position` tag, then its komi's `Komi` tag, each only
  *  where the game has one. No `Komi` tag at 0, so that such a game's record is as it was before the komi. */

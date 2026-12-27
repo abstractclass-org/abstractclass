@@ -62,6 +62,13 @@ test("the Komi tag: up to the engine's limit, 5,052 either way, and beyond it an
   assert.equal(parseRecord('[Komi "-5052"]\n\n1. D10-G10 *').komi, -5052);
   assert.throws(() => parseRecord('[Komi "-5052.5"]\n\n1. D10-G10 *'),
                 /: the Komi tag "-5052\.5" must be from -5,052 to 5,052$/);
+  // Of any number of digits: a long one shows its first 100 characters.
+  for (const komi of ["100000", "-100000", "100000.5", "-100000.5"])
+    assert.throws(() => parseRecord(`[Komi "${komi}"]\n\n1. D10-G10 *`),
+                  { message: `the Komi tag "${komi}" must be from -5,052 to 5,052` });
+  for (const sign of ["", "-"]) for (const half of ["", ".5"])
+    assert.throws(() => parseRecord(`[Komi "${sign}${"9".repeat(400)}${half}"]\n\n1. D10-G10 *`),
+                  { message: `the Komi tag "${(sign + "9".repeat(100)).slice(0, 100)}…" must be from -5,052 to 5,052` });
   // With no unit after a komi: the rules say "points" for the board's points
   assert.throws(() => parseRecord('[Komi "300 points"]\n\n1. D10-G10 *'),
                 /: the Komi tag "300 points" must be a whole or half number, such as "300" or "-300"$/);

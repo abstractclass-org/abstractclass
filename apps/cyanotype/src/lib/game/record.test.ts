@@ -43,6 +43,16 @@ test("the Komi tag: up to the engine's limit, 90,980 points either way, and beyo
   assert.equal(parseRecord('[Komi "-6000"]\n\n1. 2@-6,-2 *').komi, -6000); // beyond Enclosure's limit
   assert.throws(() => parseRecord('[Komi "-90980.5"]\n\n1. 2@-6,-2 *'),
                 /: the Komi tag "-90980\.5" must be from -90,980 to 90,980 points$/);
+  // Of any number of digits: a long one shows its first 100 characters.
+  for (const komi of ["100000", "-100000", "100000.5", "-100000.5"])
+    assert.throws(() => parseRecord(`[Komi "${komi}"]\n\n1. 2@-6,-2 *`),
+                  { message: `the Komi tag "${komi}" must be from -90,980 to 90,980 points` });
+  for (const sign of ["", "-"]) for (const half of ["", ".5"])
+    assert.throws(() => parseRecord(`[Komi "${sign}${"9".repeat(400)}${half}"]\n\n1. 2@-6,-2 *`),
+                  { message: `the Komi tag "${(sign + "9".repeat(100)).slice(0, 100)}…" must be from -90,980 to 90,980 points` });
+  // A text that is no number keeps its own error.
+  assert.throws(() => parseRecord('[Komi "100000x"]\n\n1. 2@-6,-2 *'),
+    { message: 'the Komi tag "100000x" must be a number of points, whole or half, such as "300" or "-300"' });
 });
 
 test("a record from a set-up start numbers its turns from the start's moves played", () => {

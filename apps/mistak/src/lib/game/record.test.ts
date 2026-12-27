@@ -267,6 +267,15 @@ test("the komi: half flats within the limit of the record's size", () => {
   assert.equal(refused('[Komi "4"]\n[TPS "x5/x5/x5/x5/x5 1 1"]\n\n1. a1')[0], 'the Komi tag "4" must be from -3 to 3 flats');
   assert.equal(refused('[Komi "0.25"]\n[Size "6"]\n\n1. a1')[0],
     'the Komi tag "0.25" must be a number of flats, whole or half, such as "2" or "-2"');
+  // Of any number of digits: a long one shows its first 10.
+  for (const [size, limit] of [[5, 3], [6, 5]]) for (const sign of ["", "-"]) for (const half of ["", ".5"]) {
+    const said = (komi: string) => refused(`[Size "${size}"]\n[Komi "${sign}${komi}${half}"]\n\n1. a1`)[0];
+    assert.equal(said("100000"), `the Komi tag "${sign}100000${half}" must be from -${limit} to ${limit} flats`);
+    assert.equal(said("9".repeat(400)), `the Komi tag "${sign}9999999999…" must be from -${limit} to ${limit} flats`);
+  }
+  // A size with no limit takes no komi of 6 digits either, and never Infinity.
+  for (const komi of ["100000", "9".repeat(400)])
+    assert.match(refused(`[Size "7"]\n[Komi "${komi}"]\n\n1. a1`)[0], /must be from -99,999\.5 to 99,999\.5 flats$/);
   // A board's check and the record's read one table.
   assert.equal(komiLimit("x5/x5/x5/x5/x5 1 1"), 3);
   assert.equal(komiLimit("x6/x6/x6/x6/x6/x5,1 2 7"), 5);

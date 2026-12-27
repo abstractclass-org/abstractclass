@@ -54,6 +54,10 @@ test("an analysis file whose komi is not one says so", () => {
   assert.equal(readAnalysisFile(file({ ...board, komi: 7.5 }), "Test", FORMAT, NO_LIMIT).board.komi, 7.5);
   for (const komi of [2.25, "300", null, 1e6])
     assert.throws(() => readAnalysisFile(file({ ...board, komi }), "Test", FORMAT, NO_LIMIT), /cannot read the analysis file's lines/, String(komi));
+  // A number that no Komi tag can give, as the file's text writes it: JSON reads the last three as Infinity.
+  for (const komi of ["100000", "-100000.5", "1".repeat(17), "9".repeat(400), `-${"9".repeat(400)}.5`, "1e400"])
+    assert.throws(() => readAnalysisFile(file({ ...board, komi: 7.5 }).replace("7.5", komi), "Test", FORMAT, NO_LIMIT),
+                  /cannot read the analysis file's lines/, komi);
 });
 
 test("an analysis file whose komi is beyond the game's limit says so (Hedge School's design 24)", () => {

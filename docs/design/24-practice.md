@@ -384,6 +384,9 @@ How strong each setting plays against people is not measured yet.
       the Import) takes the kept board's place at once. The notice then does not say that a new board is here: "The
       Analysis board cannot open your own analysis: its komi "6000" must be from -5,052 to 5,052." Each Notation
       page's Komi row states the limit.
+    - **A komi of any number of digits** in a `Komi` tag gets the limit's message too, because it is a number. No game
+      takes a komi beyond 99,999.5 either way, also where the game gives no limit (Mistak, for a size that its network
+      does not learn). An analysis file with such a komi gets the message of a file that the site cannot read.
     - **Past the network's trained range,** a notice: each game's network learns komi only out to ±3,000 points ("The
       komi's range, ±3,000 points"), and the limit is past that range. A record's komi between the range and the limit
       opens as before, because the komi is a fact of the game. The review and the Analysis board then show a notice at

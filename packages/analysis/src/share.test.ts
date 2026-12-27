@@ -6,6 +6,7 @@ import { BitReader, BitWriter, decodeShare, encodeShare, type MoveCode } from ".
 import { boardLink, boardPositionKeys, linkAt, readBoardLink } from "./boardLink.ts";
 import type { KeptBoard, KeptNode } from "./kept.ts";
 import { readTexts } from "@abstractclass/record/texts.ts";
+import { quoted } from "@abstractclass/record/record.ts";
 
 /** A game whose moves are words of lowercase letters: each as its length, then 5 bits a letter. */
 const WORDS: MoveCode = {
@@ -14,7 +15,7 @@ const WORDS: MoveCode = {
 };
 /** The `packed` of a board's link. */
 const packedOf = (b: KeptBoard) => new URLSearchParams(boardLink("https://example.com", b, 0, WORDS).split("#")[1]).get("packed")!;
-/** A komi limit that the tests do not reach: the largest that a tag gives is 99,999.5. */
+/** A komi limit that the tests do not reach: the largest that any game takes is 99,999.5. */
 const NO_LIMIT = Infinity;
 
 test("whole numbers, signed or not, come back as they were", () => {
@@ -86,6 +87,14 @@ test("a board's link refuses a komi beyond the game's limit, in the record's wor
   assert.equal(read(-5000).board.komi, -5000);
   for (const beyond of [5000.5, -6000])
     assert.throws(() => read(beyond), (e: Error) => e.message === `the Komi tag "${beyond}" must be from -5,000 to 5,000 points`);
+  // A link's tag can hold a number of any length: with no limit of the game's, it opens no board either.
+  for (const komi of ["100000", "-100000.5", "1".repeat(17), "9".repeat(400), `-${"9".repeat(400)}.5`]) {
+    const link = encodeShare({ module: "00000000", model: "00000000", visits: 1, tags: { Komi: komi }, moves: [], branches: [] }, WORDS);
+    assert.throws(() => readBoardLink(link, null, WORDS, p => p, 5000),
+                  { message: `the Komi tag ${quoted(komi)} must be from -5,000 to 5,000 points` });
+    assert.throws(() => readBoardLink(link, null, WORDS, p => p, NO_LIMIT),
+                  { message: `the Komi tag ${quoted(komi)} must be from -99,999.5 to 99,999.5 points` });
+  }
 });
 
 test("a board's link of a game of several board sizes: each size's komi limit, by the board's start", () => {

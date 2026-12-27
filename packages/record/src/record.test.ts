@@ -190,6 +190,29 @@ test("a game's limit on the komi: a Komi tag beyond it is an error that names th
   assert.equal(read('[Komi "99999"]\n\n1. apple *').komi, 99999);
 });
 
+/** Numbers of whole and half points that are too large for any game: from 6 digits to more than a number holds. */
+const HUGE = ["100000", "-100000", "+100000.5", "1".repeat(17), "1".repeat(22), "9".repeat(400), `-${"9".repeat(400)}.5`];
+
+test("a komi of any number of digits is a number: beyond the game's limit, the error names the limit", () => {
+  const bySize = { ...words, maxKomi: () => 5000 };
+  for (const komi of HUGE) for (const notation of [{ ...words, maxKomi: 5000 }, bySize])
+    assert.throws(() => readRecord(`[Event "x"]\n[Komi "${komi}"]\n\n1. apple *`, notation), (e: unknown) =>
+      e instanceof RecordError && e.offset === 12 && e.message === `the Komi tag ${quoted(komi)} must be from -5,000 to 5,000 points`);
+  // Zeros before a number do not change it.
+  assert.equal(read('[Komi "000005"]\n\n1. apple *').komi, 5);
+  assert.equal(read(`[Komi "-${"0".repeat(400)}7.5"]\n\n1. apple *`).komi, -7.5);
+  assert.equal(read('[Komi "-000000"]\n\n1. apple *').komi, 0);
+});
+
+test("a game with no komi limit of its own takes no komi beyond 99,999.5, and never Infinity", () => {
+  // Mistak's limit is Infinity for a size that its network does not learn.
+  for (const komi of HUGE) for (const notation of [words, { ...words, maxKomi: () => Infinity }])
+    assert.throws(() => readRecord(`[Komi "${komi}"]\n\n1. apple *`, notation),
+                  { message: `the Komi tag ${quoted(komi)} must be from -99,999.5 to 99,999.5 points` });
+  assert.equal(read('[Komi "-99999.5"]\n\n1. apple *').komi, -99999.5);
+  assert.equal(komiLimitProblem(Infinity, Infinity, "x"), 'the Komi tag "x" must be from -99,999.5 to 99,999.5 points');
+});
+
 test("a game of several board sizes: each size's komi limit, by the record's tags, in either order", () => {
   // Tak's limit depends on the size (Mistak's design 34, item 8): here 2 on 5x5 and 4 on 6x6, by a `Size` tag.
   const bySize = (text: string) =>
@@ -204,9 +227,9 @@ test("a game of several board sizes: each size's komi limit, by the record's tag
   assert.throws(() => bySize('[Komi "4"]\n[Size "5"]'), /from -2 to 2 points/);
 });
 
-test("isKomi: a number that a Komi tag can give, whole or half points", () => {
+test("isKomi: a number that a Komi tag can give, whole or half points, to 99,999.5 either way", () => {
   for (const n of [0, 300, -300, 120.5, -0.5, 99999.5]) assert.equal(isKomi(n), true, String(n));
-  for (const n of [6.25, 1e6, NaN, Infinity, "300", null, undefined]) assert.equal(isKomi(n), false, String(n));
+  for (const n of [6.25, 1e5, -1e5, 1e6, 1e17, 1e22, NaN, Infinity, -Infinity, "300", null, undefined]) assert.equal(isKomi(n), false, String(n));
 });
 
 test("setUpRefusal: the site's name in the text that sends a set-up start to the Analysis board", () => {
