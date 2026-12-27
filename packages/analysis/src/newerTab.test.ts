@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import { refusedAtOpen } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { cannotLook, gameStore, gameTabOnly, heldOfGame, listLine, missingGame, tabOnlyLines } from "./games.ts";
+import { cannotLook, gameNotFound, gameStore, gameTabOnly, heldOfGame, listLine, tabOnlyLines } from "./games.ts";
 import { words } from "./testing/game.ts";
 import { rulesPool } from "./testing/pool.ts";
 
@@ -41,7 +41,8 @@ test("a newer version has the store: a delete of a kept game fails, and the game
 
 test("a newer version has the store: the words, which leave the reason to the site's frame", async () => {
   const refused = await refusedAtOpen();
-  assert.equal(missingGame("xy", refused), "This page cannot look for game xy. To look for the game, load this page again.");
+  assert.deepEqual(await gameNotFound("xy"), { missing: false, why: "This page cannot look for game xy. To look for the "
+    + "game, load this page again." });
   assert.equal(tabOnlyLines("newerTab").until, "You can review this game until you close this tab or load the page again.");
   assert.deepEqual([listLine(refused, false), listLine(refused, true)], ["To see your games, load this page again.", ""]);
   assert.deepEqual([null, "full", "blocked", "otherTab", "newerTab"].map(why => cannotLook(why as never)),

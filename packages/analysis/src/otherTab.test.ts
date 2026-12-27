@@ -4,8 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
-import { refusedAtOpen } from "@abstractclass/storage/db.ts";
-import { NotKept, gameStore, gameTabOnly, keepHelp, listLine, missingGame, notKeptText, tabOnlyLines } from "./games.ts";
+import { NotKept, gameNotFound, gameStore, gameTabOnly, keepHelp, listLine, notKeptText, tabOnlyLines } from "./games.ts";
 import { BOARD_ID } from "./kept.ts";
 import { words } from "./testing/game.ts";
 import { rulesPool } from "./testing/pool.ts";
@@ -34,8 +33,8 @@ test("another tab blocks the store: the tab holds the game, and its lines say to
       + "games that are in this tab only.",
   });
   // The browser can have the game: this page cannot read the store
-  assert.equal(missingGame("xy", await refusedAtOpen()), `This page cannot look for game xy. ${WHY} To look for the game, `
-    + "close the other tabs of this site. Then load the page again.");
+  assert.deepEqual(await gameNotFound("xy"), { missing: false, why: `This page cannot look for game xy. ${WHY} To look for `
+    + "the game, close the other tabs of this site. Then load the page again." });
   // "Your games" says why it is not there, and what the load removes where this tab holds games
   const list = `${WHY} To see your games, close the other tabs of this site. Then load the page again.`;
   assert.equal(listLine("otherTab", false), list);

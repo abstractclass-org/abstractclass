@@ -60,8 +60,7 @@
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
-  import { cannotLook, gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
-  import { refusedAtOpen } from "@abstractclass/storage/db.ts";
+  import { gameNotFound, gameTabOnly, heldOfGame } from "@abstractclass/analysis/games.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
 
   const MESSAGE = "box-content max-w-[1100px] mx-auto my-8 px-4";
@@ -233,12 +232,11 @@
   async function readGame(id: string): Promise<string[]> {
     const stored = await loadGame(id);
     if (!stored) {
-      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted. Where
-      // another tab has the store, the browser can have the game: no count, and no import.
-      const refused = await refusedAtOpen();
-      if (cannotLook(refused)) throw new Error(missingGame(id, refused));
+      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted
+      const { missing, why } = await gameNotFound(id);
+      if (!missing) throw new Error(why);
       track("game_missing");
-      throw new Error(`${missingGame(id, refused)} Import it in the Review tab.`);
+      throw new Error(`${why} Import it in the Review tab.`);
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
     if (!gameTabOnly(id)) rememberReview(id);

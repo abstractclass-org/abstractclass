@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import { STORES, dbGet, dbPut, holdsTabOnly, tabChange } from "@abstractclass/storage/db.ts";
 import { readRecord, type GameRecord, type Notation } from "@abstractclass/record/record.ts";
-import { NotKept, gameStore, gameTabOnly, heldGame, heldOfGame, heldThen, keepHelp, keepThen, markReviewed,
+import { NotKept, gameNotFound, gameStore, gameTabOnly, heldGame, heldOfGame, heldThen, keepHelp, keepThen, markReviewed,
          notKeptText, setGamePartner, setGameSettings, tabOnlyLines, type StoredGame, type WhyNotKept } from "./games.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
@@ -117,6 +117,10 @@ test("the list: newest first, without a game whose record does not read, and wit
   await setGameSettings("w-old", { network: "n1", visits: 1024 });
   assert.deepEqual((await store.loadGame("w-old"))?.game.settings, { network: "n1", visits: 1024 });
   assert.equal((await store.loadGame("w-old"))?.game.record, "e f");
+});
+
+test("a game that the open store lacks is missing, and the words give no other reason", async () => {
+  assert.deepEqual(await gameNotFound("xy"), { missing: true, why: "This browser has no game xy." });
 });
 
 test("a delete removes the game, its variations and the last review's pointer to it, and leaves the others", async () => {

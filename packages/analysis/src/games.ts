@@ -12,7 +12,7 @@
 // does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so that its page can
 // show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too (NotKept's `held`),
 // and its page then opens its review.
-import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, tabChange, tabOnly,
+import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, refusedAtOpen, tabChange, tabOnly,
          type StoreFailure, type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -141,12 +141,19 @@ export function listLine(refused: StoreFailure | null, shown: boolean): string |
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the page has no store
  *  (db.ts, refusedAtOpen), when it has none: a game that the tab's memory held before the page loaded again is gone, and
  *  the words say so. A store that another tab has can hold the game (cannotLook): the words then say that the page
- *  cannot look for it, and how to look again. In the other cases each site adds its own next step. */
-export function missingGame(id: string, refused: StoreFailure | null): string {
+ *  cannot look for it, and how to look again. */
+function missingGame(id: string, refused: StoreFailure | null): string {
   if (refused === "otherTab") return `This page cannot look for game ${id}. ${NOT_KEPT.otherTab.why} To look for the game, ${CLOSE_TABS}`;
   if (refused === "newerTab") return `This page cannot look for game ${id}. To look for the game, load this page again.`;
   return `This browser has no game ${id}.`
     + (refused ? ` ${NOT_KEPT[refused].why} The site keeps a game only until you close its tab or load the page again.` : "");
+}
+/** For the review of a game that loadGame did not find, `id`: the review's words (`why`), and whether the game counts as
+ *  missing (`missing`). A missing game is the event `game_missing`, and each site adds its own next step, the import or
+ *  the paste. Where the page cannot look (cannotLook), the browser can have the game: no event, and no next step. */
+export async function gameNotFound(id: string): Promise<{ missing: boolean; why: string }> {
+  const refused = await refusedAtOpen();
+  return { missing: !cannotLook(refused), why: missingGame(id, refused) };
 }
 
 /** A game that the browser did not keep: `storeFailure` says why, and the message says it to the player. `held`: the

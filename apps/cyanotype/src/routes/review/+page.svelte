@@ -40,9 +40,8 @@
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
-  import { cannotLook, gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
+  import { gameNotFound, gameTabOnly, heldOfGame } from "@abstractclass/analysis/games.ts";
   import { reviewLoads } from "@abstractclass/import/importHash.ts";
-  import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
   import ExportMenu from "@abstractclass/review/ExportMenu.svelte";
   import { blueprints, type Blueprints, type ReviewData } from "#lib/review/blueprints.ts";
@@ -276,12 +275,11 @@
   async function readGame(id: string): Promise<GameRecord> {
     const stored = await loadGame(id);
     if (!stored) {
-      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted. Where
-      // another tab has the store, the browser can have the game: no count, and no line that offers the paste.
-      const refused = await refusedAtOpen();
-      canPaste = !cannotLook(refused);
-      if (canPaste) track("game_missing");
-      throw new Error(missingGame(id, refused));
+      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted
+      const { missing, why } = await gameNotFound(id);
+      canPaste = missing;
+      if (missing) track("game_missing");
+      throw new Error(why);
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
     if (!gameTabOnly(id)) rememberReview(id);
