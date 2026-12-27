@@ -118,6 +118,11 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `apps/cyanotype` and on a port other than Hedge School's. Then set `CYANOTYPE_BASE_URL` to the address of that
   preview, in the same way as `BASE_URL` (the note above on its address). The tests do not serve a build themselves,
   because a stale build would pass with no message.
+
+  The cases with the tag `@partner-build` need a second build of Cyanotype or of Mistak, which takes the pages of a
+  partner's test site. `CYANOTYPE_PARTNER_BASE_URL` and `MISTAK_PARTNER_BASE_URL` give the addresses of the previews of
+  these builds. Without its variable, such a case is skipped outside CI and fails in CI. `noPartnerBuild` in
+  `tests/partner-build.ts` gives the commands that make the build and start its preview.
 - **The proof that a browser case can fail:** a case that passes on the right code has shown nothing until it fails on
   wrong code. `scripts/flips.mjs` shows that for the runs of a table. Each run changes a text of the site, builds the
   site in a worktree of the runner's own, and names the line of the spec where the case must fail. A run whose `must`
