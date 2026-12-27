@@ -13,7 +13,8 @@ const GAME = "stampduty-twin-turn.txt", MOVES = 13;
 
 /** The hexes that the hands' marks are on, as the notation names them, read from the page: each mark's centre from its
  *  blueprint's anchor cell (the first in reading order), whose hex is 0,0. A label is at the upper right of its cell
- *  (Hand.svelte). A label or a ring on a hex with no cell ends with "no cell". */
+ *  (Hand.svelte). A label or a ring on a hex with no cell ends with "no cell". A panel's box is its group's, as in
+ *  cyanotype-line-image.spec.ts (numbersIn). */
 const handMarks = (page: Page) => page.evaluate(() => {
   const mid = (e: Element) => {
     const b = e.getBoundingClientRect();
@@ -23,7 +24,8 @@ const handMarks = (page: Page) => page.evaluate(() => {
     [...document.querySelectorAll("svg.hand")].flatMap(hand => [...hand.querySelectorAll(selector)].map(mark => {
       const at = mid(mark);
       for (const [n, panel] of [...hand.querySelectorAll(":scope > svg")].entries()) {
-        const unit = panel.querySelector<SVGGElement>("g")!.getScreenCTM()!.a, box = panel.getBoundingClientRect();
+        const group = panel.querySelector<SVGGElement>(":scope > g")!;
+        const unit = group.getScreenCTM()!.a, box = group.getBoundingClientRect();
         const x = at.x - dx * unit, y = at.y - dy * unit;
         if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
         const cells = [...panel.querySelectorAll("g.cell")].map(mid);

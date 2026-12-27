@@ -130,6 +130,8 @@ test("an image marks the turn's edits in the hands, the earlier one too, as the 
 /** The line's edits in the hands of the board on the page, or of an image's board (`drawing`): each number, with its
  *  cell's old place and its hex as the notation names them, read from the drawing. A number's disc is at the upper right
  *  of its cell, and its arrow starts at the old place (Hand.svelte). A blueprint's cell first in reading order is 0,0.
+ *  A panel's box is its group's, the grid and the cells: the panel's own holds the arrows' outlines too, also the part
+ *  that it cuts off, over another panel.
  *  A number on a hex with no cell ends with "no cell". The drawing of an image has no classes, so this reads both by
  *  their elements. */
 const numbersIn = (page: Page, drawing?: string) => page.evaluate(drawing => {
@@ -143,9 +145,9 @@ const numbersIn = (page: Page, drawing?: string) => page.evaluate(drawing => {
   for (const hand of root.querySelectorAll<SVGSVGElement>("svg")) {
     const panels = [...hand.querySelectorAll<SVGSVGElement>(':scope > svg[overflow="hidden"]')].map((panel, i) => {
       const cells = [...panel.querySelectorAll<SVGGElement>(":scope > g > g")].map(g => g.getScreenCTM()!);
-      const unit = panel.querySelector<SVGGElement>(":scope > g")!.getScreenCTM()!.a;
+      const group = panel.querySelector<SVGGElement>(":scope > g")!, unit = group.getScreenCTM()!.a;
       const first = cells.reduce((a, b) => (b.f < a.f - unit / 2 || (Math.abs(b.f - a.f) < unit / 2 && b.e < a.e) ? b : a));
-      return { n: i + 1, box: panel.getBoundingClientRect(), cells, unit, first };
+      return { n: i + 1, box: group.getBoundingClientRect(), cells, unit, first };
     });
     // The hex at a point of the hand's drawing, less `off` units to the right and up
     const hexAt = (x: number, y: number, off: number) => {

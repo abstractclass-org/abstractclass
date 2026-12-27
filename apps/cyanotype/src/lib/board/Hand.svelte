@@ -196,7 +196,7 @@
       <!-- Every arrow's outline, as the field's short lines have (Board.svelte, line-leader): an arrow in the player's
            colour shows on the player's cells. Each panel draws its part, over its cells and under its number and its
            chips. So all are under the arrows, the rings and the numbers, and none hides another arrow. A faint arrow's
-           is as faint. In an SVG, not a group: the browser tests find the panel's scale by its one group. -->
+           is as faint. In an SVG, not a group: the browser tests find the panel's scale and box by its one group. -->
       <svg x={-d.left} y={-d.top} {width} {height}>
         {@render outlines([...turnEdits, ...marks.candidates, ...marks.line])}
         <g class="game-turn-outlines">{@render outlines(marks.ghost)}</g>
