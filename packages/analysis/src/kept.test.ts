@@ -30,7 +30,7 @@ test("a kept board's komi beyond the game's limit, either way, is a problem in t
   assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, 5052), 5052), null);
   assert.equal(keptKomiProblem(boardOfLine(["ab"]), 5052), null);
   assert.equal(keptKomiProblem(null, 5052), null);
-  // With no limit of the game's (Mistak's of a size that its network does not learn): none to 99,999.5, and beyond it one
+  // Where the game gives no limit (Mistak, for a size that its network does not learn), a komi beyond 99,999.5 is a problem
   assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, -99_999.5), Infinity), null);
   for (const komi of [100_000, -Infinity])
     assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, komi), Infinity), `its komi "${komi}" must be from -99,999.5 to 99,999.5 points`);

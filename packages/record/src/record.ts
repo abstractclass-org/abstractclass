@@ -186,7 +186,7 @@ export function komiOf(value: string | undefined): number | null {
   return KOMI.test(v) ? Number(v) || 0 : null;
 }
 
-/** Whether `n` is a komi that a game can take: a number of whole or half points, up to MOST_KOMI. */
+/** Whether `n` is a komi that some game can take: a number of whole or half points, up to MOST_KOMI either way. */
 export const isKomi = (n: unknown): n is number =>
   typeof n === "number" && Math.abs(n) <= MOST_KOMI && komiOf(String(n)) === n;
 
