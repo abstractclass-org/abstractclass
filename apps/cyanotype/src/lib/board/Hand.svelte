@@ -107,6 +107,17 @@
     const p = panels[h.blueprint - 1], [x, y] = center(h.hex);
     return [p.ox + x * unit, p.oy + y * unit];
   };
+  /** An edit's arrow: its shaft, from the cell's old place to the neck, and its head's three points, the tip first, short
+   *  of the new place's centre. None where the two places are one. */
+  function arrowOf(e: HandEdit) {
+    const [x1, y1] = at(e.from), [x2, y2] = at(e.to), d = Math.hypot(x2 - x1, y2 - y1);
+    if (d <= unit) return null;
+    const ux = (x2 - x1) / d, uy = (y2 - y1) / d, size = 5;
+    /** The point `back` pixels before the tip, and `side` pixels beside the shaft. */
+    const point = (back: number, side = 0): [number, number] =>
+      [x2 - ux * (0.55 * unit + back) - uy * side, y2 - uy * (0.55 * unit + back) + ux * side];
+    return { from: [x1, y1], neck: point(size), head: [point(0), point(1.6 * size, size), point(1.6 * size, -size)] };
+  }
   const chipsOf = (n: BlueprintNumber) => marks.placed.filter(c => c.blueprint === n).sort((a, b) => a.rank - b.rank);
   /** The height in the hand of the round badge, of radius `r`, of `ats[i]`, whose place on its cell is at `y`. The badges
    *  of one cell stand one above the other, the first of them highest (stack.ts): up from that place, but all inside
@@ -135,21 +146,21 @@
   }
 </script>
 
-<!-- An arrow from a cell's old place to its new place, with its head short of the new place's centre. -->
+<!-- An arrow from a cell's old place to its new place. -->
 {#snippet arrow(e: HandEdit, cls: string)}
-  {@const [x1, y1] = at(e.from)}
-  {@const [x2, y2] = at(e.to)}
-  {@const d = Math.hypot(x2 - x1, y2 - y1)}
-  {#if d > unit}
-    {@const ux = (x2 - x1) / d}
-    {@const uy = (y2 - y1) / d}
-    {@const tx = x2 - ux * 0.55 * unit}
-    {@const ty = y2 - uy * 0.55 * unit}
-    {@const head = 5}
-    <line {x1} {y1} x2={tx - ux * head} y2={ty - uy * head} class="arrow {cls}" />
-    <polygon points="{tx},{ty} {tx - ux * head * 1.6 - uy * head},{ty - uy * head * 1.6 + ux * head} {tx - ux * head * 1.6 + uy * head},{ty - uy * head * 1.6 - ux * head}"
-             class="arrow-head {cls}" />
+  {@const a = arrowOf(e)}
+  {#if a}
+    <line x1={a.from[0]} y1={a.from[1]} x2={a.neck[0]} y2={a.neck[1]} class="arrow {cls}" />
+    <polygon points={a.head.join(" ")} class="arrow-head {cls}" />
   {/if}
+{/snippet}
+
+<!-- The outlines of the edits' arrows, in the board's colour. -->
+{#snippet outlines(edits: HandEdit[])}
+  {#each edits as e, i (i)}
+    {@const a = arrowOf(e)}
+    {#if a}<path d="M{a.from}L{a.neck}M{a.head.join("L")}Z" class="arrow-outline" />{/if}
+  {/each}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
@@ -204,6 +215,12 @@
       </g>
     {/if}
   {/each}
+
+  <!-- Every arrow's outline, as the field's short lines have (Board.svelte, line-leader): an arrow in the player's colour
+       shows on the player's cells. All are under the arrows, the rings and the numbers, so that none hides another arrow.
+       A faint arrow's is as faint. -->
+  {@render outlines([...marks.turn, ...(marks.last ? [marks.last] : []), ...marks.candidates, ...marks.line])}
+  <g class="game-turn-outlines">{@render outlines(marks.ghost)}</g>
 
   <!-- The edits of the turn so far, the last move's and an earlier one's: the cell's old place dashed, the cell ringed
        at its new place, an arrow between them. -->
@@ -307,6 +324,7 @@
   .label-number { fill: var(--on-badge); font: 700 11px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
   .old-place { fill: none; stroke: var(--last); stroke-width: 1.5; stroke-dasharray: 3 2; }
   .new-place { fill: none; stroke: var(--last); stroke-width: 2.5; }
+  .arrow-outline { fill: var(--board-bg); stroke: var(--board-bg); stroke-width: 3.5; stroke-linejoin: round; }
   .arrow { stroke-width: 1.5; fill: none; }
   .arrow.last { stroke: var(--last); }
   .arrow.cand { stroke: var(--candidate); stroke-width: 2.5; }
@@ -317,7 +335,7 @@
   .arrow-head.cand { fill: var(--candidate); }
   .first .arrow-head.cand { fill: var(--engine); }
   .arrow-head.line { fill: var(--own); }
-  .game-turn { opacity: 0.6; pointer-events: none; }
+  .game-turn, .game-turn-outlines { opacity: 0.6; pointer-events: none; }
   .game-turn-to { fill: none; stroke: var(--own); stroke-width: 1.5; stroke-dasharray: 3 2; }
   .ring-halo { fill: none; stroke: var(--board-bg); stroke-width: 5; pointer-events: none; }
   .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; pointer-events: none; }

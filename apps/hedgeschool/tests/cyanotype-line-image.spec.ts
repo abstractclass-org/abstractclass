@@ -6,8 +6,9 @@
 // The board's colour shows in the field, under the hand above it. An image of the position after a turn's second move
 // marks both moves of the turn, as the page does, and so does the start's frame of the animated image of a line from
 // there: a turn's placements on the field, and a turn's edits in the hands. The engine's line has each edit's number and
-// old place on its own cell's hexes, at each length, on the page and in its image. Where the line places twice on one
-// anchor hex, both numbers belong to it and nothing hides either. Late in a game each number can be read, on a wide page,
+// old place on its own cell's hexes, at each length, on the page and in its image. The head of
+// each edit's arrow stands out from the player's own cells there. Where the line places twice on one anchor hex, both
+// numbers belong to it and nothing hides either. Late in a game each number can be read, on a wide page,
 // on a phone and in the image. A number keeps its place while the line is drawn one move at a time, and a pan moves none
 // beside the cells. The engine is off. Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR
 // set, the spec also saves each image there, for a look. Run:
@@ -201,6 +202,68 @@ for (const { name, after, open, at } of LINES) test(`the engine's line marks its
     const board = await lineImageBoard(page, moves.nth(k));
     expect(await numbersIn(page, board), `the image, up to move ${k + 1} of the line`).toEqual(marks);
   }
+});
+
+/** The heads of the line's arrows in the hands, on the page or in an image's board (`drawing`), by their numbers. `points`
+ *  are places one pixel outside the head's two front edges, where no number covers them. `lost` are those with the head's
+ *  own colour in a screenshot: a player cannot see where the head ends there. */
+async function arrowHeads(page: Page, drawing?: string) {
+  if (drawing) await page.evaluate(drawing => {
+    const host = document.createElement("div");
+    host.id = "drawn-board";
+    host.innerHTML = drawing;
+    host.style.cssText = "position: fixed; left: 0; top: 0; z-index: 9999";
+    document.body.append(host);
+  }, drawing);
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(async png => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))]));
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d")!, scale = image.width / innerWidth;
+    ctx.drawImage(image, 0, 0);
+    const host = document.querySelector("#drawn-board");
+    const heads = [...(host ?? document.querySelector(".board-wrap")!).querySelectorAll<SVGPolygonElement>(
+      "line + polygon:has(+ circle + text)")].map(head => {
+      const on = head.getScreenCTM()!, [tip, ...back] = [...head.points].map(p => p.matrixTransform(on));
+      const colour = getComputedStyle(head).fill.match(/\d+/g)!.map(Number);
+      const discs = [...head.ownerSVGElement!.querySelectorAll("circle")].map(disc => disc.getBoundingClientRect());
+      const points = back.flatMap((end, i) => {
+        const [x, y] = [end.x - tip.x, end.y - tip.y], long = Math.hypot(x, y), other = back[1 - i];
+        // The edge's normal, away from the head's third corner
+        const out = Math.sign(y * (other.x - tip.x) - x * (other.y - tip.y)) / long;
+        return [0.1, 0.3, 0.5, 0.7, 0.9].map(t => [tip.x + t * x - out * y, tip.y + t * y + out * x]);
+      }).filter(([x, y]) => discs.every(d => Math.hypot(x - d.x - d.width / 2, y - d.y - d.height / 2) > d.width / 2 + 1));
+      const lost = points.filter(([x, y]) => {
+        const at = ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
+        return Math.hypot(...colour.map((c, i) => c - at[i])) < 60;
+      });
+      return { number: head.nextElementSibling!.nextElementSibling!.textContent, points: points.length, lost: lost.length };
+    });
+    host?.remove();
+    return heads.sort((a, b) => Number(a.number) - Number(b.number));
+  }, png);
+}
+/** Checks that the heads of the arrows `numbers` stand out from the cells under them. */
+async function expectHeadsSeen(page: Page, where: string, numbers: string[], drawing?: string) {
+  const heads = await arrowHeads(page, drawing);
+  expect(heads.map(h => h.number), `${where}: the arrows`).toEqual(numbers);
+  expect(Math.min(...heads.map(h => h.points)), `${where}: the points read beside a head`).toBeGreaterThan(3);
+  expect(heads.filter(h => h.lost), `${where}: the heads that a cell hides`).toEqual([]);
+}
+
+test.describe("three pixels for one", () => {
+  test.use({ deviceScaleFactor: 3 });
+  test("the head of an edit's arrow stands out from the player's own cells", async ({ page }) => {
+    test.setTimeout(180_000);
+    // The first of LINES: moves 1 and 4 are Red's and move 2 is Blue's, each onto the player's own blueprint 2
+    await reviewTestGame(page);
+    await toMove(page, 6);
+    await keepImageBoards(page);
+    const last = lineMoves(page).last();
+    await last.hover();
+    await expect.poll(async () => (await numbersIn(page)).length, "the numbers in the hands").toBe(3);
+    await expectHeadsSeen(page, "the page", ["1", "2", "4"]);
+    await expectHeadsSeen(page, "the image", ["1", "2", "4"], await lineImageBoard(page, last));
+  });
 });
 
 /** The line's numbers on the field of the board on the page, or of an image's board (`drawing`), in the line's order: each

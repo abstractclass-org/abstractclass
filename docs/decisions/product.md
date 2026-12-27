@@ -17220,3 +17220,24 @@ at them and says why (`tests/posthog.ts`). The sign is the site's own analytics 
 not a shorter wait. A check that a page sent no event fails there too, as it would pass and show nothing. The module is
 known by the attribute of Cloudflare's script, and a case of `page-log.spec.ts` on each site fails when that no longer
 tells it.
+
+### Cyanotype: an arrow in the hand has an outline in the board's colour (2026-12-27)
+
+The arrow of an edit has the player's colour, and its head is on the cell at the new place. On that player's cells the
+head could not be seen, and the shaft was lost where it crossed them (abscls-bd617). Now each arrow in a hand has an
+outline in the board's colour, one pixel wide at each side of a line's shaft
+([design 33](../design/33-cyanotype.md), "The board's numbers"). It was judged on pictures of stored lines and of
+turns in learning from mistakes: both colours, light and dark, 1376 and 390 wide, and the saved image of a line.
+No player's reading was measured.
+
+Not chosen:
+
+- **The arrow ends at the edge of the cell's hex, outside the cell.** In a thick blueprint the hex beside it holds a
+  cell too, so the head is still lost. For a move to the next hex only a loose triangle is left.
+- **An outline on the head alone.** The shaft stays lost on the player's cells. In learning from mistakes it is the
+  shaft that shows which cell moves.
+- **Each outline drawn with its own arrow.** It hid the candidates' arrows beside it and broke the last move's ring.
+- **An outline at full strength for the faint turn in learning from mistakes.** It was heavier than its arrow. In the
+  dark theme a black bar cut the star of the cell that moves.
+
+The outline has a cost: it cuts a thin strip out of the cells and the stars that an arrow crosses.
