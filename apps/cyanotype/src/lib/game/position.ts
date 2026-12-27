@@ -16,6 +16,7 @@
 // and the rest (enginePosition gives it the position in its own form). The site has no rules.
 import type { Player } from "@abstractclass/analysis/game.ts";
 import { LAST_COUNT, moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
+import { refusedWord } from "@abstractclass/record/record.ts";
 import { anchorOf, hexKey, parseHex, type Hex } from "../board/hex.ts";
 import type { Blueprint, Hand, Kind, SitePosition } from "../board/position.ts";
 
@@ -58,7 +59,7 @@ function readCells(field: string, what: string): [Hex, Kind][] {
   const seen = new Set<string>(), out: [Hex, Kind][] = [];
   for (const item of field.split(";")) {
     const m = CELL.exec(item);
-    if (!m) throw new Error(`not a cell of ${what}: "${item}" (a cell is q,r, then s for a star or w for a wall)`);
+    if (!m) throw new Error(refusedWord(item, `not a cell of ${what} (a cell is q,r, then s for a star or w for a wall)`));
     const h: Hex = [Number(m[1]), Number(m[2])], key = hexKey(h);
     if (seen.has(key)) throw new Error(`two cells are at ${key} in ${what}`);
     seen.add(key);
@@ -88,10 +89,10 @@ export function readPosition(text: string): SitePosition {
     throw new Error("a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played");
   const [blue, red, blueHand, redHand, mover, scores, count] = fields;
   const n = Number(count);
-  if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(`not a count of moves played from 0 to ${LAST_COUNT}: ${count}`);
+  if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(refusedWord(count, `not a count of moves played from 0 to ${LAST_COUNT}`));
   const s = /^(\d+)\/(\d+)$/.exec(scores);
-  if (!s) throw new Error(`not two scores: ${scores} (Blue's, then Red's, such as 0/24)`);
-  if (!/^[br][0-2]$/.test(mover)) throw new Error(`not a mover and its moves left: ${mover} (such as b1 or r2)`);
+  if (!s) throw new Error(refusedWord(scores, "not two scores (Blue's, then Red's, such as 0/24)"));
+  if (!/^[br][0-2]$/.test(mover)) throw new Error(refusedWord(mover, "not a mover and its moves left (such as b1 or r2)"));
   const turn = moverOf(n), expected = `${PLAYER_LETTERS[turn.player]}${turn.left}`;
   if (mover !== expected) throw new Error(`the mover field is ${mover}, but after ${n} moves played it is ${expected}`);
   const cells: Record<string, readonly [Player, Kind]> = {};

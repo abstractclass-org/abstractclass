@@ -29,7 +29,9 @@ test("the record it writes reads as any other", () => {
 
 test("what it refuses", () => {
   assert.throws(() => constellationRecord("[B:A9-D9 R:P10-S10] D9-A7"), /standard start/);
-  assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10] D10-T7"), /Not a point/);
+  assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10] D10-T7"), /^Error: "T7" is not a point of Constellation's board\.$/);
+  assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10] D10?"), /^Error: "D10\?" is not a point of Constellation's board\.$/);
+  assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10] D10"), /^Error: Turn 1: "D10" is not an edge\.$/);
   assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10] D10-A7-A4-A1"), /two at most/);
   assert.throws(() => constellationRecord("[B:A10-D10 R:P10-S10]"), /no moves/);
 });

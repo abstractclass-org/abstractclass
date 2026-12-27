@@ -2,7 +2,7 @@
 // PTN's tags, results, branches and placeholder. Tak's own moves are Mistak's (apps/mistak/src/lib/game). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { komiLimitProblem, komiRange, readRecord, RecordError, type Notation } from "./record.ts";
+import { komiLimitProblem, komiRange, quoted, quotedTag, readRecord, RecordError, type Notation } from "./record.ts";
 
 /** The test game: a start's number and player in a `Start` tag (`3 2`: the second player at number 3), and one result,
  *  `won`, that also reads in capitals. */
@@ -17,7 +17,7 @@ const words: Notation<null> = {
   ptn: {
     result: word => (["won", "lost", "*"].includes(word.toLowerCase()) ? word.toLowerCase() : null),
     tagName: name => (name.toLowerCase() === "size" ? "Size" : name),
-    tagsProblem: tags => (tags.Size === "9" ? { tag: "Size", problem: "no such size" }
+    tagsProblem: tags => (tags.Size === "9" ? { tag: "Size", problem: `${quotedTag("Size", tags.Size)} is no size` }
       : tags.Size === undefined ? { tag: null, problem: "no size" } : null),
   },
 };
@@ -36,7 +36,8 @@ test("two moves a number, and the record's own number again for the second move"
   assert.deepEqual(read("a b c").moves, ["a", "b", "c"]); // moves alone, with no numbers
   assert.deepEqual(refused("1. a 2. b"), ["the record gives number 2 where the notation gives 1", 5]);
   assert.deepEqual(refused("1. a b 3. c"), ["the record gives number 3 where the notation gives 2", 7]);
-  assert.deepEqual(refused("1. a b c"), ["the record gives no number before this move, where the notation gives 2: c", 7]);
+  assert.deepEqual(refused("1. a b c"), ['"c": the record gives no number before this move, where the notation gives 2', 7]);
+  assert.equal(refused("1. a b c?")[0], '"c?": the record gives no number before this move, where the notation gives 2');
   assert.deepEqual(refused("1... a b"), ["the record gives 1... where the notation gives 1.", 0]);
 });
 
@@ -56,11 +57,12 @@ test("a number that JavaScript holds exactly is read, and a larger one is refuse
   // the notation gives there.
   for (const number of ["9007199254740992", "9007199254740993"])
     assert.deepEqual(refused(`${max}. a b ${number}. c`, start),
-                     [`a number before a move must be ${max} or less: ${number}`, `${max}. a b `.length]);
+                     [`"${number}": a number before a move must be ${max} or less`, `${max}. a b `.length]);
   // 21 digits (1e+21 to Number) and 400 digits (Infinity), from the standard start too.
   for (const number of ["1" + "0".repeat(20), "9".repeat(400)]) {
-    assert.deepEqual(refused(`${number}. a`), [`a number before a move must be ${max} or less: ${number}`, 0]);
-    assert.deepEqual(refused(`1. a b ${number}... c`), [`a number before a move must be ${max} or less: ${number}`, 7]);
+    const problem = `${quoted(number)}: a number before a move must be ${max} or less`;
+    assert.deepEqual(refused(`${number}. a`), [problem, 0]);
+    assert.deepEqual(refused(`1. a b ${number}... c`), [problem, 7]);
   }
 });
 
@@ -75,10 +77,11 @@ test("the result: the form's own words, at the end or in the Result tag", () => 
                    ["the Result tag (won) is not the result that ends the moves (lost)", 7]);
   assert.deepEqual(refused("1. a b *", '[Size "6"]\n[Result "won"]\n\n'),
                    ["the Result tag (won) is not the result that ends the moves (*)", 7]);
-  assert.equal(refused("1. a b", '[Size "6"]\n[Result "b+12"]\n\n')[0], "the Result tag is not a result: b+12");
+  assert.equal(refused("1. a b", '[Size "6"]\n[Result "b+12"]\n\n')[0], 'the Result tag "b+12" is not a result');
+  assert.equal(refused("1. a b", '[Size "6"]\n[Result "who?"]\n\n')[0], 'the Result tag "who?" is not a result');
   assert.deepEqual(refused("1. a b won 2. c"), ["nothing may follow the result (won)", 11]);
   // PTN has no pass: the word goes to the game's reader, as any move's.
-  assert.equal(refused("1. a PASS")[0], "not a move: PASS");
+  assert.equal(refused("1. a PASS")[0], '"PASS" is not a move');
 });
 
 test("the main line ends where the first branch starts, after the result too", () => {
@@ -94,7 +97,7 @@ test("the main line ends where the first branch starts, after the result too", (
   // A comment that the next number follows is a comment of the main line, with a blank line before it or not.
   assert.deepEqual(read("1. a b\n\n{a note}\n2. c d").moves, ["a", "b", "c", "d"]);
   assert.equal(refused("1. a b 2. c d {2w1} 2. x y")[0], "the record gives number 2 where the notation gives 3"); // no blank line
-  assert.deepEqual(refused("1. a (1. b) c"), ["not a move: (1.", 5]); // PTN has no variations in ( )
+  assert.deepEqual(refused("1. a (1. b) c"), ['"(1." is not a move', 5]); // PTN has no variations in ( )
 });
 
 test("a branch after the last move: its name, not its number, ends the main line there", () => {
@@ -119,36 +122,38 @@ test("the tags: a value with no escapes, the form's names, and the form's check 
   assert.equal(read("1. a", '[size "6"]\n\n').tags.Size, "6");
   assert.equal(read("1. a", '[Size "6"][Event "a \\ b"]\n\n').tags.Event, "a \\ b");
   assert.equal(read("1. a", '[Size"6"]\n\n').tags.Size, "6");
-  assert.deepEqual(refused("1. a", '[Event "x"]\n[Size "9"]\n\n'), ["no such size: 9", 12 - '[Event "x"]\n[Size "9"]\n\n'.length]);
+  assert.deepEqual(refused("1. a", '[Event "x"]\n[Size "9"]\n\n'), ['the Size tag "9" is no size', 12 - '[Event "x"]\n[Size "9"]\n\n'.length]);
   assert.deepEqual(refused("1. a", ""), ["no size", 0]);
   assert.deepEqual(refused('1. [Size "9"] a'), ["tags come before the moves", 3]); // each tag is checked
   assert.deepEqual(refused("[Size \"6\"", ""), ["a tag must look like [Name \"value\"]", 0]);
 });
 
 test("the game's word for its komi, in each message", () => {
-  assert.equal(komiLimitProblem(5, 4, "5", "the Komi tag", "flats"), "the Komi tag must be from -4 to 4 flats: 5");
-  assert.equal(refused("1. a", '[Size "6"]\n[Komi "5"]\n\n')[0], "the Komi tag must be from -4 to 4 flats: 5");
+  assert.equal(komiLimitProblem(5, 4, "5", "the Komi tag", "flats"), 'the Komi tag "5" must be from -4 to 4 flats');
+  assert.equal(refused("1. a", '[Size "6"]\n[Komi "5"]\n\n')[0], 'the Komi tag "5" must be from -4 to 4 flats');
   assert.equal(refused("1. a", '[Size "6"]\n[Komi "x"]\n\n')[0],
-    'the Komi tag must be a number of flats, whole or half, such as "2" or "-2": x');
+    'the Komi tag "x" must be a number of flats, whole or half, such as "2" or "-2"');
+  assert.equal(refused("1. a", '[Size "6"]\n[Komi "2?"]\n\n')[0],
+    'the Komi tag "2?" must be a number of flats, whole or half, such as "2" or "-2"');
 });
 
 test("without a word for its komi, a game keeps each message in points", () => {
   // Hedge School's and Cyanotype's pages show these words, Practice's refusal notice too.
   assert.equal(komiRange(5052), "from -5,052 to 5,052 points");
-  assert.equal(komiLimitProblem(300.5, 300, "+300.5"), "the Komi tag must be from -300 to 300 points: +300.5");
-  assert.equal(komiLimitProblem(-6000, 5052, -6000, "its komi"), "its komi must be from -5,052 to 5,052 points: -6000");
+  assert.equal(komiLimitProblem(300.5, 300, "+300.5"), 'the Komi tag "+300.5" must be from -300 to 300 points');
+  assert.equal(komiLimitProblem(-6000, 5052, -6000, "its komi"), 'its komi "-6000" must be from -5,052 to 5,052 points');
   const plain: Notation<null> = { read: words.read, mark: words.mark, none: null, maxKomi: 300 };
   const says = (komi: string) => {
     try { readRecord(`[Komi "${komi}"]\n\n1. a b`, plain); } catch (e) { return (e as RecordError).message; }
   };
-  assert.equal(says("301"), "the Komi tag must be from -300 to 300 points: 301");
-  assert.equal(says("x"), 'the Komi tag must be a number of points, whole or half, such as "300" or "-300": x');
+  assert.equal(says("301"), 'the Komi tag "301" must be from -300 to 300 points');
+  assert.equal(says("x"), 'the Komi tag "x" must be a number of points, whole or half, such as "300" or "-300"');
   assert.equal(says("300"), undefined);
 });
 
 test("a move's place: the game knows the record's first move", () => {
   assert.deepEqual(read("1. opens b").moves, ["opens", "b"]);
-  assert.equal(refused("1. a opens")[0], "only the first move opens: opens");
+  assert.equal(refused("1. a opens")[0], '"opens": only the first move opens');
 });
 
 test("quality marks are dropped, and PTN's engine notes are comments here", () => {

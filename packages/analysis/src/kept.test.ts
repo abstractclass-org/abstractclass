@@ -25,29 +25,29 @@ test("at a komi and from a set-up start, the keys name them before the moves (ca
 
 test("a kept board's komi beyond the game's limit, either way, is a problem in the record's words; within it, none", () => {
   // Hedge School's design 24: a board kept from a link before the limit's check
-  assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, 6000), 5052), "its komi must be from -5,052 to 5,052 points: 6000");
-  assert.equal(keptKomiProblem(boardOfLine([], undefined, -5052.5), 5052), "its komi must be from -5,052 to 5,052 points: -5052.5");
+  assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, 6000), 5052), 'its komi "6000" must be from -5,052 to 5,052 points');
+  assert.equal(keptKomiProblem(boardOfLine([], undefined, -5052.5), 5052), 'its komi "-5052.5" must be from -5,052 to 5,052 points');
   assert.equal(keptKomiProblem(boardOfLine(["ab"], undefined, 5052), 5052), null);
   assert.equal(keptKomiProblem(boardOfLine(["ab"]), 5052), null);
   assert.equal(keptKomiProblem(null, 5052), null);
 });
 
 test("the notice of a kept board that cannot open names the new board, unless a board brought is on screen", () => {
-  const problem = "its komi must be from -5,052 to 5,052 points: 6000";
+  const problem = 'its komi "6000" must be from -5,052 to 5,052 points';
   // The kept board alone: a new board opens in its place, and the notice says so
-  assert.equal(keptBoardNotice(problem, false), "The Analysis board cannot open your own analysis: its komi must be " +
-    "from -5,052 to 5,052 points: 6000. A new board is here instead.");
+  assert.equal(keptBoardNotice(problem, false), 'The Analysis board cannot open your own analysis: its komi "6000" must be ' +
+    "from -5,052 to 5,052 points. A new board is here instead.");
   // A link, an analysis file, New or the Import brings a board that replaces it: no new board is on screen
-  assert.equal(keptBoardNotice(problem, true), "The Analysis board cannot open your own analysis: its komi must be " +
-    "from -5,052 to 5,052 points: 6000.");
+  assert.equal(keptBoardNotice(problem, true), 'The Analysis board cannot open your own analysis: its komi "6000" must be ' +
+    "from -5,052 to 5,052 points.");
   // A problem that ends with its own period keeps one
   assert.equal(keptBoardNotice("it has a komi. The board can analyze only at komi 0.", true),
     "The Analysis board cannot open your own analysis: it has a komi. The board can analyze only at komi 0.");
 });
 
 test("the opening's notice: the kept board that cannot open first, then the refusal of a board brought", () => {
-  const gone = "its komi must be from -5,052 to 5,052 points: 6000";
-  const KEPT = "The Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052 points: 6000.";
+  const gone = 'its komi "6000" must be from -5,052 to 5,052 points';
+  const KEPT = 'The Analysis board cannot open your own analysis: its komi "6000" must be from -5,052 to 5,052 points.';
   const refused = "The Analysis board cannot load this link: the link is cut.";
   assert.equal(openingNotice(null, null, false), "", "the kept board opens");
   assert.equal(openingNotice(null, null, true), "", "a board brought opens");

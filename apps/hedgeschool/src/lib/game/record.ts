@@ -21,7 +21,7 @@ const EDGE = new RegExp(`^${POINT}-${POINT}$`);
 /** The edge's one spelling: the lower point first (by column, then by row). Throws on a malformed edge. */
 export function canonicalEdge(text: string): string {
   const upper = text.toUpperCase();
-  if (!EDGE.test(upper)) throw new Error(`not an edge: ${text}`);
+  if (!EDGE.test(upper)) throw new Error(shared.refusedWord(text, "not an edge"));
   return edgeName(parseEdge(upper));
 }
 

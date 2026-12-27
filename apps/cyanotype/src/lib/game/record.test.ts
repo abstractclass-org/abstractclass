@@ -30,10 +30,11 @@ test("a malformed move is refused with its place in the text", () => {
     try { parseRecord(text); } catch (e) { assert.ok(e instanceof RecordError); return [e.message, e.offset]; }
     assert.fail(`no error: ${text}`);
   };
-  assert.deepEqual(at("1. 2@-6,-2 2. 4@1,1"), ["a blueprint's number is 1, 2 or 3: 4@1,1", 14]);
-  assert.deepEqual(at("1. 2@-6,-2x+0?"), ["a placement that scores no points has the mark x, not x+0: 2@-6,-2x+0?", 3]);
-  assert.deepEqual(at("1. 1:0,0>3:1,-1x"), ["only a placement has a capture mark: an edit captures no cells: 1:0,0>3:1,-1x", 3]);
-  assert.deepEqual(at("1. 2@-6 *"), ["not a move, a turn label or a result: 2@-6", 3]);
+  assert.deepEqual(at("1. 2@-6,-2 2. 4@1,1"), ['"4@1,1": a blueprint\'s number is 1, 2 or 3', 14]);
+  assert.deepEqual(at("1. 2@-6,-2x+0?"), ['"2@-6,-2x+0?": a placement that scores no points has the mark x, not x+0', 3]);
+  assert.deepEqual(at("1. 1:0,0>3:1,-1x"), ['"1:0,0>3:1,-1x": only a placement has a capture mark: an edit captures no cells', 3]);
+  assert.deepEqual(at("1. 2@-6 *"), ['"2@-6" is not a move, a turn label or a result', 3]);
+  assert.deepEqual(at("1. 2@-6? *"), ['"2@-6?" is not a move, a turn label or a result', 3]);
 });
 
 test("the Komi tag: up to the engine's limit, 90,980 points either way, and beyond it an error that names it", () => {
@@ -41,7 +42,7 @@ test("the Komi tag: up to the engine's limit, 90,980 points either way, and beyo
   assert.equal(parseRecord('[Komi "90980"]\n\n1. 2@-6,-2 *').komi, 90980);
   assert.equal(parseRecord('[Komi "-6000"]\n\n1. 2@-6,-2 *').komi, -6000); // beyond Enclosure's limit
   assert.throws(() => parseRecord('[Komi "-90980.5"]\n\n1. 2@-6,-2 *'),
-                /: the Komi tag must be from -90,980 to 90,980 points: -90980\.5$/);
+                /: the Komi tag "-90980\.5" must be from -90,980 to 90,980 points$/);
 });
 
 test("a record from a set-up start numbers its turns from the start's moves played", () => {

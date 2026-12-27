@@ -18,9 +18,9 @@ const unasked = failing(new Error("the engine got the position"));
 
 /** Positions that do not read, each with the reader's words. The last one reads, but not in the engine's form. */
 const UNREAD: [string, string][] = [
-  ["- - -|-|- -|-|- b1 5-3 0", "not two scores: 5-3 (Blue's, then Red's, such as 0/24)"],
+  ["- - -|-|- -|-|- b1 5-3 0", '"5-3" is not two scores (Blue\'s, then Red\'s, such as 0/24)'],
   ["0,0x - -|-|- -|-|- b1 0/0 0",
-   'not a cell of Blue\'s cells: "0,0x" (a cell is q,r, then s for a star or w for a wall)'],
+   '"0,0x" is not a cell of Blue\'s cells (a cell is q,r, then s for a star or w for a wall)'],
   ["-300,0;211,4 - -|-|- -|-|- b1 0/0 0",
    "the cells are 512 hexes from end to end, and the engine takes at most 511"],
 ];

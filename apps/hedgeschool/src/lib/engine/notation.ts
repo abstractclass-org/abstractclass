@@ -2,6 +2,7 @@
 // (columns A-T without I, rows 1-19 from the bottom), an edge as two points with the lower one first (by column,
 // then by row): "D10-E11". The board works in numbers, [x1, y1, x2, y2] with 0-18 and y up; these convert. The mirror
 // image of an edge and of a position, for the opening book (design 32), is here too.
+import { refusedWord } from "@abstractclass/record/record.ts";
 
 /** An edge as its two points: [x1, y1, x2, y2], 0-18, y up. */
 export type Edge = [number, number, number, number];
@@ -21,7 +22,7 @@ export const pointName = (x: number, y: number) => `${COLUMNS[x]}${y + 1}`;
 
 export function parsePoint(s: string): [number, number] {
   const x = COLUMNS.indexOf(s[0]), y = Number(s.slice(1)) - 1;
-  if (x < 0 || !(y >= 0 && y <= 18)) throw new Error(`not a point: ${s}`);
+  if (x < 0 || !(y >= 0 && y <= 18)) throw new Error(refusedWord(s, "not a point"));
   return [x, y];
 }
 

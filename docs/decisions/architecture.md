@@ -1271,6 +1271,18 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
   site that does not call it, or that sets the variable itself. A live site that has the setting on takes a page of
   the player's own computer as a partner.
 
+### A refusal names the player's own word first, in quotes (2026-12-27)
+
+- **The sentence starts with the word:** `"a9?" is not a move, a number or a result.` Before, it ended with the word,
+  and a "?" of the player's looked like the site's own question (abscls-1vv8t). `refusedWord` and `quotedTag` in
+  `packages/record/src/record.ts` write it for the three sites.
+- **A tag, a link's komi and a file's komi keep their name first,** with the value in quotes after it: `the Komi tag
+  "6000" must be from -5,052 to 5,052`. The sentence is about the tag, and "6000" alone does not say which value it is.
+- **A text over 100 characters is cut there,** with "…" inside the quotes. At the end of the sentence a long text did no
+  harm. At its start it would push the reason out of view.
+- **The rule for a "…" after 10 digits is gone** from `errorSentence` (the entry below). No refusal ends with Mistak's
+  cut number now.
+
 ### A failure line ends once, and a review file has no size limit (2026-12-27)
 
 - **`errorSentence` adds a period only to a text that does not end its sentence itself:** with ".", "?", "!" or "…",

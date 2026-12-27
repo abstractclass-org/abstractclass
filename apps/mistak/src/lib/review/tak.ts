@@ -11,6 +11,7 @@
 import * as shared from "@abstractclass/analysis/model.ts";
 import type { Game, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
 import type { GameResult } from "@abstractclass/analysis/result.ts";
+import { refusedWord } from "@abstractclass/record/record.ts";
 import { endingWords, type EndingData, type ViewTypes } from "@abstractclass/review/game.ts";
 import type { BoardNote } from "@abstractclass/review/notes.ts";
 import { boardOf, PLAYER_OF, type DescribeReply, type GamePosition, type Outcome, type Reserve,
@@ -102,7 +103,7 @@ export const stepOfAfter = (after: GamePosition): Step =>
 /** A move's name from a text: its one spelling (notation.ts). A text that is no move throws its problem. */
 export function parseMove(name: string): string {
   const read = readMove(name);
-  if (typeof read === "string") throw new Error(`${name}: ${read}`);
+  if (typeof read === "string") throw new Error(refusedWord(name, read));
   return read.name;
 }
 

@@ -35,15 +35,10 @@ test("a closing quote or bracket with no stop before it still gets a period", ()
   assert.equal(errorSentence("Who? nobody"), "Who? nobody."); // a stop inside the text ends nothing
 });
 
-test("a number that the site cut with … still gets a period: the … ends no sentence", () => {
-  assert.equal(errorSentence("a number before a move must be 9007199254740991 or less: 9999999999…"),
-               "a number before a move must be 9007199254740991 or less: 9999999999….");
-});
-
 test("a space or a line break at a text's end does not hide its stop, and none stands before the period", () => {
   assert.equal(errorSentence("Sign in first.\n"), "Sign in first.");
   assert.equal(errorSentence("Is this your game? "), "Is this your game?");
-  assert.equal(errorSentence("the Result tag is not a result: who "), "the Result tag is not a result: who.");
+  assert.equal(errorSentence("the game has no moves "), "the game has no moves.");
 });
 
 test("a review's refusal names the site, then the problem as a sentence's end", () => {

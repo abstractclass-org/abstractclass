@@ -8,7 +8,7 @@
 // refuses a board that is not a square of 3 to 8 squares a side, a number of the move that JavaScript cannot hold
 // exactly (over Number.MAX_SAFE_INTEGER), and text that is not TPS. Whether a game can reach the position, and the counts
 // of its stones, are the engine's to check.
-import { tagValue } from "@abstractclass/record/record.ts";
+import { refusedWord, tagValue } from "@abstractclass/record/record.ts";
 
 export type StoneKind = "flat" | "wall" | "capstone";
 /** A stone: 1 is White's and 2 is Black's, as TPS writes them. */
@@ -34,7 +34,8 @@ export function readPosition(text: string): Position | string {
       if (run) for (let n = Number(run[1] ?? 1); n > 0; n--) squares.push([]);
       else {
         const stack = /^([12]+)([SC])?$/.exec(square);
-        if (!stack) return `not a square of a position: ${square || "nothing between two commas"}`;
+        if (!stack) return square ? refusedWord(square, "not a square of a position")
+          : "not a square of a position: nothing between two commas";
         squares.push([...stack[1]].map((c, i): Stone => ({
           player: c === "1" ? 1 : 2,
           kind: i < stack[1].length - 1 || !stack[2] ? "flat" : stack[2] === "S" ? "wall" : "capstone",

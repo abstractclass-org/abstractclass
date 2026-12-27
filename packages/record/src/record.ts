@@ -47,15 +47,17 @@ export interface Ptn {
   result(word: string): string | null;
   /** A tag's name in its one spelling: PTN's names are case-insensitive. */
   tagName(name: string): string;
-  /** What is wrong with the tags once they end, and the tag it is about (null: the tags as a whole), or null. Its
-   *  message comes before the komi's limit. */
+  /** What is wrong with the tags once they end, as the page says it, and the tag that it is about, for its place (null:
+   *  the tags as a whole), or null. A problem of a tag starts with the tag and its value (quotedTag). Its message comes
+   *  before the komi's limit. */
   tagsProblem(tags: Record<string, string>): { tag: string | null; problem: string } | null;
 }
 
 /** What a game gives the record about its moves. */
 export interface Notation<Mark> {
-  /** The move of a word without its quality mark (never a pass), or what is wrong with the word. The reader adds the
-   *  word to the text: "not a move, a turn label or a result: Z1-A1". */
+  /** The move of a word without its quality mark (never a pass), or what is wrong with the word. The reader puts the
+   *  word before the text (refusedWord): "not a move, a turn label or a result" becomes
+   *  `"Z1-A1" is not a move, a turn label or a result`. */
   read(word: string, place: Place): ReadMove<Mark> | string;
   /** A mark as the record writes it: "" for none. */
   mark(mark: Mark): string;
@@ -108,6 +110,23 @@ export class RecordError extends Error {
     this.offset = offset;
   }
 }
+
+/** The most characters of a player's text that a refusal shows. The text stands before the problem, and a longer one would
+ *  push the problem down the page. */
+const LONGEST_QUOTE = 100;
+/** A player's text in a refusal: in double quotes, as it is written, and past LONGEST_QUOTE with "…" for the rest. A
+ *  refusal names the text first and ends with the site's own words, so that no mark of the player's ends its sentence. */
+export function quoted(text: string): string {
+  const characters = [...text]; // whole characters: a cut leaves no half of one
+  return `"${characters.length > LONGEST_QUOTE ? `${characters.slice(0, LONGEST_QUOTE).join("")}…` : text}"`;
+}
+/** Why the site does not take a player's word: the word, then its `problem`. A problem that starts with "not" goes on
+ *  from the word (`"a9?" is not a move`), and any other is a sentence of its own (`"3a1": a placement has no count`). */
+export const refusedWord = (word: string, problem: string): string =>
+  `${quoted(word)}${problem.startsWith("not ") ? " is" : ":"} ${problem}`;
+/** A tag with its value, as a refusal of the value starts: `the Size tag "9"`. The tag's name comes first, because the
+ *  value alone does not say what the sentence is about. */
+export const quotedTag = (name: string, value: string): string => `the ${name} tag ${quoted(value)}`;
 
 /** A quality mark at a move's end: PGN's six suffixes. */
 const QUALITY = /(!!|\?\?|!\?|\?!|!|\?)$/;
@@ -179,10 +198,10 @@ export const komiRange = (max: number, unit: KomiUnit = "points"): string =>
 
 /** Why a komi is beyond the game's limit `max`, either way, or null within it: the record's limit, beyond which the
  *  game's analysis module gives numbers that mean nothing. `shown` is the komi as its source writes it, and `what`
- *  names the source: "the Komi tag" for a record and a board's link, which carry it as a tag. "the Komi tag must be
- *  from -90,980 to 90,980 points: 100000". */
+ *  names the source: "the Komi tag" for a record and a board's link, which carry it as a tag.
+ *  `the Komi tag "100000" must be from -90,980 to 90,980 points`. */
 export const komiLimitProblem = (komi: number, max: number, shown: string | number, what = "the Komi tag", unit: KomiUnit = "points"): string | null =>
-  Math.abs(komi) > max ? `${what} must be ${komiRange(max, unit)}: ${shown}` : null;
+  Math.abs(komi) > max ? `${what} ${quoted(String(shown))} must be ${komiRange(max, unit)}` : null;
 
 /** The tags of a game's start, in their order: its set-up start's `Position` tag, then its komi's `Komi` tag, each only
  *  where the game has one. No `Komi` tag at 0, so that such a game's record is as it was before the komi. */
@@ -286,7 +305,7 @@ function readPtnTurns<Mark>(record: GameRecord<Mark>, notation: Notation<Mark>) 
         const given = Number(turn[1]);
         // A larger number changes when JavaScript reads it, and can read as the number that the notation gives there.
         if (given > Number.MAX_SAFE_INTEGER)
-          throw new RecordError(`a number before a move must be ${Number.MAX_SAFE_INTEGER} or less: ${turn[1]}`, at);
+          throw new RecordError(refusedWord(turn[1], `a number before a move must be ${Number.MAX_SAFE_INTEGER} or less`), at);
         if (given !== number) throw new RecordError(`the record gives number ${turn[1]} where the notation gives ${number}`, at);
         if (turn[2] === "..." && first) throw new RecordError(`the record gives ${word} where the notation gives ${number}.`, at);
         numbered ||= !record.moves.length;
@@ -304,7 +323,7 @@ function readPtnTurns<Mark>(record: GameRecord<Mark>, notation: Notation<Mark>) 
     move(word: string, at: number): void {
       const { number, first } = next();
       if (numbered && first && labelled !== record.moves.length)
-        throw new RecordError(`the record gives no number before this move, where the notation gives ${number}: ${word}`, at);
+        throw new RecordError(refusedWord(word, `the record gives no number before this move, where the notation gives ${number}`), at);
     },
   };
 }
@@ -333,10 +352,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
     if (!tagsEnded) {
       tagsEnded = true;
       const wrong = ptn?.tagsProblem(record.tags);
-      if (wrong) {
-        const { tag, problem } = wrong;
-        throw new RecordError(tag === null ? problem : `${problem}: ${record.tags[tag]}`, tag === null ? at : tagAt[tag]);
-      }
+      if (wrong) throw new RecordError(wrong.problem, wrong.tag === null ? at : tagAt[wrong.tag]);
     }
     checkKomi();
   };
@@ -360,15 +376,15 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
       if (name === "Komi") {
         const komi = komiOf(value);
         if (komi === null)
-          throw new RecordError(`the Komi tag must be ${komiKind(komiWords.unit)}, ` +
-                                `such as "${komiWords.example}" or "-${komiWords.example}": ${t.value}`, t.at);
+          throw new RecordError(`${quotedTag("Komi", t.value)} must be ${komiKind(komiWords.unit)}, ` +
+                                `such as "${komiWords.example}" or "-${komiWords.example}"`, t.at);
         record.komi = komi;
         komiTag = { value: t.value, at: t.at };
         if (typeof notation.maxKomi !== "function") checkKomi();
       }
       if (name === "Result") {
         const claimed = tagValue(value) === null ? "*" : resultOf(value.trim());
-        if (ptn && claimed === null) throw new RecordError(`the Result tag is not a result: ${value}`, t.at);
+        if (ptn && claimed === null) throw new RecordError(`${quotedTag("Result", value)} is not a result`, t.at);
         tagged = claimed === "*" ? null : claimed;
       }
       record.tags[name] = value;
@@ -406,7 +422,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
         const move = w.replace(QUALITY, ""); // the move without its quality mark
         const read = !ptn && move.toLowerCase() === "pass" ? { name: "pass", mark: notation.none, markAt: move.length }
           : notation.read(move, { tags: record.tags, first: !record.moves.length });
-        if (typeof read === "string") throw new RecordError(`${read}: ${w}`, t.at);
+        if (typeof read === "string") throw new RecordError(refusedWord(w, read), t.at);
         ptnTurns?.move(w, t.at);
         record.moves.push(read.name);
         record.marked.push(read.mark);

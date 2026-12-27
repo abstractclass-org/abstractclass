@@ -101,7 +101,7 @@ test("an analysis file beyond the komi that a record can give does not open, and
   const file = { format: ANALYSIS_FORMAT, version: 1, exported: "", site: "x", board: { ...BOARD, komi: 90_981 },
                  analyses: [[key("komi=90981"), { blueWin: 0.9 }]] };
   await assert.rejects(openAnalysisFile(JSON.stringify(file), MANIFEST, noQuestion),
-    (e: Error) => e.message === "the analysis file's komi must be from -90,980 to 90,980 points: 90981");
+    (e: Error) => e.message === 'the analysis file\'s komi "90981" must be from -90,980 to 90,980 points');
   assert.deepEqual([...db.rows(STORES.analysis).keys()], []);
 });
 

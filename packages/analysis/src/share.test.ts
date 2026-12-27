@@ -71,8 +71,13 @@ test("a board's link keeps its komi, and refuses a komi that is not one (Hedge S
   assert.equal("komi" in readBoardLink(packedOf(even), null, WORDS, p => p, NO_LIMIT).board, false);
   assert.deepEqual([...boardPositionKeys(even)], ["", "ab"]);
   // A link whose Komi tag is not a number of whole or half points cannot open.
-  const bad = encodeShare({ module: "00000000", model: "00000000", visits: 1, tags: { Komi: "2.25" }, moves: [], branches: [] }, WORDS);
-  assert.throws(() => readBoardLink(bad, null, WORDS, p => p, NO_LIMIT), /komi.*2\.25/);
+  for (const komi of ["2.25", "300?"]) {
+    const tags = { Komi: komi }, bad = encodeShare({ module: "00000000", model: "00000000", visits: 1, tags, moves: [], branches: [] }, WORDS);
+    assert.throws(() => readBoardLink(bad, null, WORDS, p => p, NO_LIMIT),
+                  { message: `the link's komi "${komi}" is not a number of points, whole or half` });
+    assert.throws(() => readBoardLink(bad, null, WORDS, p => p, NO_LIMIT, null),
+                  { message: `the link's komi "${komi}" is not a whole or half number` });
+  }
 });
 
 test("a board's link refuses a komi beyond the game's limit, in the record's words (Hedge School's design 24)", () => {
@@ -80,7 +85,7 @@ test("a board's link refuses a komi beyond the game's limit, in the record's wor
   assert.equal(read(5000).board.komi, 5000);
   assert.equal(read(-5000).board.komi, -5000);
   for (const beyond of [5000.5, -6000])
-    assert.throws(() => read(beyond), (e: Error) => e.message === `the Komi tag must be from -5,000 to 5,000 points: ${beyond}`);
+    assert.throws(() => read(beyond), (e: Error) => e.message === `the Komi tag "${beyond}" must be from -5,000 to 5,000 points`);
 });
 
 test("a board's link of a game of several board sizes: each size's komi limit, by the board's start", () => {
@@ -90,5 +95,5 @@ test("a board's link of a game of several board sizes: each size's komi limit, b
     readBoardLink(packedOf({ version: 2, main: [], nodes: [], start, komi }), null, WORDS, p => p ?? null, bySize);
   assert.equal(read(six, 4).board.komi, 4);
   assert.equal(read(five, -2).board.komi, -2);
-  assert.throws(() => read(five, 4), (e: Error) => e.message === "the Komi tag must be from -2 to 2 points: 4");
+  assert.throws(() => read(five, 4), (e: Error) => e.message === 'the Komi tag "4" must be from -2 to 2 points');
 });

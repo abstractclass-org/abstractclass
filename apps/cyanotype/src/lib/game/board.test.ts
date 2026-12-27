@@ -83,13 +83,13 @@ test("a link at a komi opens the board at it, up to the komi that a record can g
   assert.equal(readAtKomi(-300).board.komi, -300);
   assert.equal(readAtKomi(90_980).board.komi, 90_980);
   assert.equal(readAtKomi(-90_980).board.komi, -90_980);
-  assert.throws(() => readAtKomi(90_980.5), (e: Error) => e.message === "the Komi tag must be from -90,980 to 90,980 points: 90980.5");
-  assert.throws(() => readAtKomi(90_981), /from -90,980 to 90,980 points: 90981$/);
+  assert.throws(() => readAtKomi(90_980.5), (e: Error) => e.message === 'the Komi tag "90980.5" must be from -90,980 to 90,980 points');
+  assert.throws(() => readAtKomi(90_981), /the Komi tag "90981" must be from -90,980 to 90,980 points$/);
 });
 
 test("a kept board beyond the komi that a record can give does not open, and one within it does", () => {
   assert.equal(keptKomiProblem(null), null);
   assert.equal(keptKomiProblem({ ...BOARD, komi: -300 }), null);
   assert.equal(keptKomiProblem({ ...BOARD, komi: 90_980 }), null);
-  assert.match(keptKomiProblem({ ...BOARD, komi: 100_000 }) ?? "", /its komi must be from -90,980 to 90,980 points: 100000/);
+  assert.match(keptKomiProblem({ ...BOARD, komi: 100_000 }) ?? "", /^its komi "100000" must be from -90,980 to 90,980 points$/);
 });

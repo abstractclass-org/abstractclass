@@ -86,7 +86,7 @@ test("the refusals of a playtak link that holds its game: no game, an escape tha
   assert.equal(await problem("https://playtak.com/?load=%20"), "This playtak.com link holds no game.");
   assert.equal(await problem("https://playtak.com/?load=%E0%A4%A"), "The site cannot read the game in this link.");
   assert.equal(await problem(`https://playtak.com/?load=${encodeURIComponent(PTN.replace('[Size "6"]', '[Size "8"]'))}`),
-               "The engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size: 8.");
+               'The Size tag "8": the engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size.');
 });
 
 test("a record that has the PlayTakID tag keeps it", async () => {
@@ -116,7 +116,7 @@ test("the number's refusals: none on playtak, no answer, a page in its place, a 
 test("a fetched game is refused as pasted PTN is, without a line in a text that the player did not see", async () => {
   const eight = PTN.replace('[Size "6"]', '[Size "8"]');
   assert.equal(await problem("123", request(200, eight).fake),
-               "The engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size: 8.");
+               'The Size tag "8": the engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size.');
 });
 
 test("pasted PTN is read, with the result * and with none", async () => {
@@ -126,7 +126,7 @@ test("pasted PTN is read, with the result * and with none", async () => {
 
 test("a pasted record's refusal says where the problem is", async () => {
   assert.equal(await problem(PTN.replace('[Size "6"]', '[Size "8"]')),
-               "The engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size: 8 (line 3, column 1).");
+               'The Size tag "8": the engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size (line 3, column 1).');
   assert.match(await problem("hello"), /^[A-Z].*\(line 1, column \d+\)\.$/);
 });
 
@@ -151,7 +151,7 @@ test("a short PTN Ninja link is asked of its shortener, and its record is read, 
 test("a short link's game is refused by its tags, without a line in a text that the player did not see", async () => {
   const eight = JSON.stringify({ ptn: PTN.replace('[Size "6"]', '[Size "8"]') });
   assert.equal(await problem("https://ptn.ninja/s/abc123", request(200, eight, "application/json").fake),
-               "The engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size: 8.");
+               'The Size tag "8": the engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size.');
 });
 
 test("a short link whose id is none is refused before a request", async () => {
@@ -223,17 +223,17 @@ test("an address's number is a number only, and its record is a record only", as
   assert.throws(() => bringRecord("123", true));
 });
 
-test("a refusal that ends with the player's own mark gets no second stop", () => {
-  for (const mark of ["?", "!"])
+test("a refusal of a word with a mark at its end names the word first, and ends as a sentence", () => {
+  for (const mark of ["?", "!", ""])
     assert.throws(() => bringRecord(`[Size "5"]\n\n1. a9${mark}`, false),
-                  { message: `Not a move, a number or a result: a9${mark}` });
+                  { message: `"a9${mark}" is not a move, a number or a result.` });
 });
 
 test("a number that JavaScript cannot hold exactly is refused as a sentence, at its place in a pasted record", () => {
   const max = Number.MAX_SAFE_INTEGER, over = "9".repeat(21);
   assert.throws(() => bringRecord(`[TPS "x5/x5/x5/x5/x5 1 ${over}"]\n\n1. a1`, true), {
-    message: `A position's number of the move must be ${max} or less: x5/x5/x5/x5/x5 1 9999999999… (line 1, column 1).`,
+    message: `The TPS tag "x5/x5/x5/x5/x5 1 9999999999…": a position's number of the move must be ${max} or less (line 1, column 1).`,
   });
   assert.throws(() => bringRecord(`[Size "5"]\n\n1. a1 e5\n${over}. c3`, false),
-                { message: `A number before a move must be ${max} or less: 9999999999….` });
+                { message: `"9999999999…": a number before a move must be ${max} or less.` });
 });

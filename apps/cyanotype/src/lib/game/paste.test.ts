@@ -39,7 +39,7 @@ test("a record's own Position tag must be the position given, or absent", () => 
 });
 
 test("a record that cannot be read says where, in the pasted text", () => {
-  assert.throws(() => readPasted("1. 2@-6,-2\n2. 2@5"), /not a move, a turn label or a result: 2@5 \(line 2, column 4\)/);
+  assert.throws(() => readPasted("1. 2@-6,-2\n2. 2@5"), /^Error: "2@5" is not a move, a turn label or a result \(line 2, column 4\)\.$/);
   // The start's tag, put before the pasted text, is not in its lines.
-  assert.throws(() => readPasted("6. 2@5,-2\n2@5", MIDDLE), /not a move, a turn label or a result: 2@5 \(line 2, column 1\)/);
+  assert.throws(() => readPasted("6. 2@5,-2\n2@5", MIDDLE), /^Error: "2@5" is not a move, a turn label or a result \(line 2, column 1\)\.$/);
 });

@@ -382,7 +382,7 @@ How strong each setting plays against people is not measured yet.
       the link's check) does not open. A new board opens in its place, with the record's message as a notice. Cyanotype
       does the same for a kept board that it cannot open (design 33). A board brought (a link, an analysis file, New or
       the Import) takes the kept board's place at once. The notice then does not say that a new board is here: "The
-      Analysis board cannot open your own analysis: its komi must be from -5,052 to 5,052: 6000." Each Notation
+      Analysis board cannot open your own analysis: its komi "6000" must be from -5,052 to 5,052." Each Notation
       page's Komi row states the limit.
     - **Past the network's trained range,** a notice: each game's network learns komi only out to ±3,000 points ("The
       komi's range, ±3,000 points"), and the limit is past that range. A record's komi between the range and the limit

@@ -5,6 +5,7 @@
 import { byPoints, canonical, edgeName, parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
 import { otherPlayer, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
 import { countWithMover, LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
+import { refusedWord } from "@abstractclass/record/record.ts";
 // The turn structure is the one that Blueprints shares (@abstractclass/analysis/turns.ts).
 
 /** An edge on the editor's board. `marked`: an edge of the turn, written `*` (invincible: the last turn's, of the player
@@ -39,14 +40,14 @@ export function readPosition(text: string): EditorPosition {
   const edges = (field: string, player: Player): EditorEdge[] =>
     field === "-" ? [] : field.split(",").map(item => {
       const marked = /[*+]$/.test(item), name = marked ? item.slice(0, -1) : item;
-      if (!/^[A-HJ-T]\d{1,2}-[A-HJ-T]\d{1,2}$/.test(name)) throw new Error(`not an edge: ${item}`);
+      if (!/^[A-HJ-T]\d{1,2}-[A-HJ-T]\d{1,2}$/.test(name)) throw new Error(refusedWord(item, "not an edge"));
       return { edge: parseEdge(name), player, marked };
     });
-  if (!/^[br][0-2]$/.test(mover)) throw new Error(`not a mover and its edges left: ${mover}`);
+  if (!/^[br][0-2]$/.test(mover)) throw new Error(refusedWord(mover, "not a mover and its edges left"));
   const s = /^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(scores);
-  if (!s) throw new Error(`not two scores: ${scores}`);
+  if (!s) throw new Error(refusedWord(scores, "not two scores"));
   const n = Number(count);
-  if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(`not an edge count from 0 to ${LAST_COUNT}: ${count}`);
+  if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(refusedWord(count, `not an edge count from 0 to ${LAST_COUNT}`));
   return { edges: [...edges(blue, 0), ...edges(red, 1)], count: n, scores: [Number(s[1]), Number(s[2])] };
 }
 

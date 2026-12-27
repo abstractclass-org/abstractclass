@@ -185,9 +185,12 @@ const UNREACHED = "A1-B2,A10-D10 Q10-T10 b1 0/0 0";
 /** Why no game reaches it, in the engine's words (analysis-unreached.spec.ts). */
 const WHY = "Before the first edge, Blue has only its start edge, A10-D10. Blue has 2 edges, but in 0 edges Blue can " +
   "have placed at most 0, and starts with 1.";
-/** The links that the rules refuse: the fourth edge is the first's again (review-file.spec.ts), a mark on an edge that
- *  cuts nothing, a start that no game reaches, alone and with a move, and a position that does not read. */
+/** The links that the page refuses: a record with a word that is no edge, a fourth edge that is the
+ *  first's again (review-file.spec.ts), a mark on an edge that cuts nothing, a start that no game reaches, alone and
+ *  with a move, and a position that does not read. */
 const REFUSED: { what: string; link: Record<string, string>; notice: string }[] = [
+  { what: "a record that does not read", link: { record: "1. D10-G99? *" },
+    notice: 'Practice cannot start from this record: "D10-G99?" is not an edge, a turn label or a result.' },
   { what: "a record with a move that is not legal", link: { record: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *" },
     notice: "Practice cannot start from this record: Edge 4 (A10-D9), in turn 3, is not legal in its position. " +
       "Check the record from there." },

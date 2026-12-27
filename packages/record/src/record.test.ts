@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, readRecord, RecordError, setUpRefusal, startTags, withStartTag, withTags,
+  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, quoted, quotedTag, readRecord, RecordError,
+  refusedWord, setUpRefusal, startTags, withStartTag, withTags,
   readEnding, readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
 
@@ -81,14 +82,31 @@ test("a game with no set-up start refuses a Position tag, at the tag", () => {
 });
 
 test("errors name what is wrong and where", () => {
-  assert.deepEqual(at("1. apple 2. bee b4"), ["not a word, a turn label or a result: b4", 16]);
-  assert.deepEqual(at("1. apple#0!"), ["a move that takes nothing has no mark: apple#0!", 3]);
+  assert.deepEqual(at("1. apple 2. bee b4"), ['"b4" is not a word, a turn label or a result', 16]);
+  assert.deepEqual(at("1. apple#0!"), ['"apple#0!": a move that takes nothing has no mark', 3]);
   assert.deepEqual(at("1. apple 3. bee"), ["the record gives turn 3 where the notation gives turn 2", 9]);
   assert.deepEqual(at("1. apple *  2. bee"), ["nothing may follow the result (*)", 12]);
   assert.deepEqual(at('1. apple [Blue "x"]'), ["tags come before the moves", 9]);
   assert.deepEqual(at("1. apple (2. bee"), ["a ( has no closing )", 16]);
   assert.deepEqual(at("1. apple ) 2. bee"), ["a ) has no opening (", 9]);
   assert.deepEqual(at(""), ["the record has no moves", 0]);
+});
+
+test("a refused word stands first, in quotes, and the site's own words end the sentence", () => {
+  assert.deepEqual(at("1. apple b9?"), ['"b9?" is not a word, a turn label or a result', 9]);
+  assert.equal(refusedWord("a9?", "not a move"), '"a9?" is not a move');
+  assert.equal(refusedWord("3a1", "a placement has no count"), '"3a1": a placement has no count');
+  assert.equal(quotedTag("Size", "9"), 'the Size tag "9"');
+  assert.equal(quotedTag("Size", "who?"), 'the Size tag "who?"');
+});
+
+test("a player's text in quotes: as it is written, and a long one cut", () => {
+  // A quote or a line break in the text stays: the quotes around the text are the first and the last.
+  assert.deepEqual([quoted('a9"'), quoted("a\nb"), quoted("")], ['"a9""', '"a\nb"', '""']);
+  assert.equal(quoted("x".repeat(100)), `"${"x".repeat(100)}"`);
+  assert.equal(quoted("x".repeat(5000)), `"${"x".repeat(100)}…"`);
+  assert.equal(quoted("😀".repeat(101)), `"${"😀".repeat(100)}…"`); // no half of a character
+  assert.equal(at(`1. ${"x9".repeat(2500)}`)[0], `"${"x9".repeat(50)}…" is not a word, a turn label or a result`);
 });
 
 test("a ] or a } that nothing opened is a RecordError at that character", () => {
@@ -134,19 +152,19 @@ test("a komi's limit in the site's numbers, and why a komi passes it", () => {
   assert.equal(komiLimitProblem(5052, 5052, "5052"), null);
   assert.equal(komiLimitProblem(-5052, 5052, "-5052"), null);
   // The komi as its source writes it
-  assert.equal(komiLimitProblem(5052.5, 5052, "+5052.5"), "the Komi tag must be from -5,052 to 5,052 points: +5052.5");
+  assert.equal(komiLimitProblem(5052.5, 5052, "+5052.5"), 'the Komi tag "+5052.5" must be from -5,052 to 5,052 points');
   assert.equal(komiLimitProblem(-6000, 5052, -6000, "the file's komi"),
-    "the file's komi must be from -5,052 to 5,052 points: -6000");
+    'the file\'s komi "-6000" must be from -5,052 to 5,052 points');
 });
 
 test("a game that names no unit for its komi (null): each message has the number alone", () => {
   assert.equal(komiRange(5052, null), "from -5,052 to 5,052");
-  assert.equal(komiLimitProblem(6000, 5052, 6000, undefined, null), "the Komi tag must be from -5,052 to 5,052: 6000");
+  assert.equal(komiLimitProblem(6000, 5052, 6000, undefined, null), 'the Komi tag "6000" must be from -5,052 to 5,052');
   assert.deepEqual([komiKind(null), komiKind("points")], ["a whole or half number", "a number of points, whole or half"]);
   const plain = { ...words, maxKomi: 5052, komiWords: { unit: null, example: "300" } };
-  assert.throws(() => readRecord('[Komi "6000"]\n\n1. apple *', plain), /: the Komi tag must be from -5,052 to 5,052: 6000$/);
+  assert.throws(() => readRecord('[Komi "6000"]\n\n1. apple *', plain), /: the Komi tag "6000" must be from -5,052 to 5,052$/);
   assert.throws(() => readRecord('[Komi "x"]\n\n1. apple *', plain),
-                /: the Komi tag must be a whole or half number, such as "300" or "-300": x$/);
+                /: the Komi tag "x" must be a whole or half number, such as "300" or "-300"$/);
 });
 
 test("a game's limit on the komi: a Komi tag beyond it is an error that names the limit, thousands separated", () => {
@@ -156,7 +174,7 @@ test("a game's limit on the komi: a Komi tag beyond it is an error that names th
   for (const beyond of ["5000.5", "-5001", "99999"]) {
     assert.throws(() => limited(`[Event "x"]\n[Komi "${beyond}"]\n\n1. apple *`),
                   (e: unknown) => e instanceof RecordError && e.offset === 12 &&
-                    e.message === `the Komi tag must be from -5,000 to 5,000 points: ${beyond}`);
+                    e.message === `the Komi tag "${beyond}" must be from -5,000 to 5,000 points`);
   }
   // A value that is not a komi keeps its own error, and a game without a limit takes what the reader takes.
   assert.throws(() => limited('[Komi "abc"]\n\n1. apple *'), /whole or half/);
@@ -172,7 +190,7 @@ test("a game of several board sizes: each size's komi limit, by the record's tag
   assert.equal(bySize('[Size "5"]\n[Komi "2"]\n\n1. apple *').komi, 2);
   for (const text of ['[Size "5"]\n[Komi "4"]\n\n1. apple *', '[Komi "4"]\n[Size "5"]\n\n1. apple *'])
     assert.throws(() => bySize(text), (e: unknown) => e instanceof RecordError &&
-      e.offset === text.indexOf("[Komi") && e.message === "the Komi tag must be from -2 to 2 points: 4");
+      e.offset === text.indexOf("[Komi") && e.message === 'the Komi tag "4" must be from -2 to 2 points');
   // A record of tags alone ends its tags at its end: the komi's error comes before "no moves".
   assert.throws(() => bySize('[Komi "4"]\n[Size "5"]'), /from -2 to 2 points/);
 });
@@ -267,8 +285,8 @@ test("a start given apart becomes the record's Position tag, unless the record h
 test("a pasted record's problem says where it is in the pasted text, without the start's tag", () => {
   const problem = (text: string) => { try { read(text); } catch (e) { return e as RecordError; } throw new Error("read"); };
   const pasted = "apple\nbee 9z", tagged = withStartTag(pasted, "x");
-  assert.equal(pastedError(problem(pasted), pasted, pasted).message, "not a word, a turn label or a result: 9z (line 2, column 5).");
-  assert.equal(pastedError(problem(tagged), pasted, tagged).message, "not a word, a turn label or a result: 9z (line 2, column 5).");
+  assert.equal(pastedError(problem(pasted), pasted, pasted).message, '"9z" is not a word, a turn label or a result (line 2, column 5).');
+  assert.equal(pastedError(problem(tagged), pasted, tagged).message, '"9z" is not a word, a turn label or a result (line 2, column 5).');
 });
 
 test("the game's own page comes from a web address in Site, and from nothing else", () => {

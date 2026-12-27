@@ -44,7 +44,7 @@
   import { AREA_TITLE, CARD_NAMES, fmtMargin, LAYERS, MOVE_TEXT, moveNotation, type Player } from "#lib/review/enclosure.ts";
   import { resultOfScores, resultText } from "@abstractclass/review/game.ts";
   import { loadDisplay, saveDisplay } from "#lib/review/display.ts";
-  import { errorText } from "@abstractclass/engine/errors.ts";
+  import { errorSentence } from "@abstractclass/engine/errors.ts";
   import { takeHash } from "@abstractclass/site/takeHash.ts";
   import { browserNumber, engineError, startAnalytics, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { sendPractice } from "#lib/practice/send.ts";
@@ -94,7 +94,7 @@
       return { what: "record", brought: { start: setUpStart(record.tags.Position) ?? null, moves: record.moves },
         problem: rules => recordProblem(rules, record) };
     } catch (e) {
-      page.refuse("record", errorText(e));
+      page.refuse("record", errorSentence(e));
       return null;
     }
   }

@@ -7,6 +7,7 @@
 // apart, separated by a comma (`A7-A10,A7-D4`). Constellation's columns are A to S, with I. This site's are A to T
 // without I (GTP's), so a column keeps its place: P is Q, M is N, J is K. Its rows count from the bottom, as this
 // site's (checked on its board). Only games from the standard start are read.
+import { refusedWord } from "@abstractclass/record/record.ts";
 import { canonicalEdge } from "./record.ts";
 
 const START = /^\s*\[([^\]]*)\]/;
@@ -20,7 +21,7 @@ export const isConstellation = (text: string) => /^\s*\[(?:[A-Z]:\S*\s+)*B:\S+\s
 function point(p: string): string {
   const m = /^([A-S])(\d{1,2})$/.exec(p.toUpperCase());
   const row = m ? Number(m[2]) : 0;
-  if (!m || row < 1 || row > 19) throw new Error(`Not a point of Constellation's board: ${p}.`);
+  if (!m || row < 1 || row > 19) throw new Error(`${refusedWord(p, "not a point of Constellation's board")}.`);
   return OUR_COLUMNS[m[1].charCodeAt(0) - 65] + row;
 }
 
@@ -36,7 +37,7 @@ export function constellationRecord(text: string): string {
   const turns = items.map((item, k) => {
     const edges = item.split(",").flatMap(part => {
       const points = part.split("-").map(point);
-      if (points.length < 2) throw new Error(`Turn ${k + 1}: not an edge: ${part}.`);
+      if (points.length < 2) throw new Error(`Turn ${k + 1}: ${refusedWord(part, "not an edge")}.`);
       return points.slice(1).map((p, i) => canonicalEdge(`${points[i]}-${p}`));
     });
     if (edges.length > 2) throw new Error(`Turn ${k + 1} has ${edges.length} edges: a turn has two at most.`);

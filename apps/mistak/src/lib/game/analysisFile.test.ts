@@ -53,6 +53,6 @@ test("a file with no start, of a size that the network does not learn, or beyond
   await assert.rejects(async () => readAnalysisFile(await text({ ...BOARD, start: emptyBoard(4) })),
                        /the board of the analysis file is 4 × 4/);
   await assert.rejects(async () => readAnalysisFile(await text({ ...BOARD, start: emptyBoard(5), komi: 3.5 })),
-                       /the analysis file's komi must be from -3 to 3 flats: 3.5/);
+                       /the analysis file's komi "3\.5" must be from -3 to 3 flats$/);
   assert.equal(readAnalysisFile(await text({ ...BOARD, komi: 5 })).board.komi, 5);
 });

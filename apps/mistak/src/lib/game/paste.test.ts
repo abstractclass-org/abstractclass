@@ -32,7 +32,7 @@ test("a record keeps its own tags: its size, its start and its komi", () => {
 });
 
 test("a record whose start is not the position given is refused, and so is a size or a komi that the network does not learn", () => {
-  assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', SET_UP, 5), /the Size tag is not the size of the TPS tag's board \(5\)/);
+  assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', SET_UP, 5), /the Size tag "6" is not the size of the TPS tag's board \(5\)/);
   assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', "x5/x5/x5/x5/x5 1 1", 5),
                 /the record's start is not the position that you gave/);
   assert.throws(() => readPasted("a1 b2", "x4/x4/x4/x4 1 1", 5),
@@ -48,7 +48,9 @@ test("a position given apart is read as the board editor reads it, and its probl
 });
 
 test("a move that the notation does not read says where it is in the pasted text", () => {
-  assert.throws(() => readPasted("a1 e5\nc3 zz9", null, 5), /\(line 2, column 4\)\.$/);
+  for (const word of ["zz9", "a9?", "a9\""])
+    assert.throws(() => readPasted(`a1 e5\nc3 ${word}`, null, 5),
+                  { message: `"${word}" is not a move, a number or a result (line 2, column 4).` });
 });
 
 test("a number that JavaScript cannot hold exactly is refused with the readers' sentence, at its place", () => {
@@ -56,7 +58,7 @@ test("a number that JavaScript cannot hold exactly is refused with the readers' 
   assert.throws(() => readPasted("a1", `x5/x5/x5/x5/x5 1 ${over}`, 5),
                 { message: `a position's number of the move must be ${max} or less` });
   assert.throws(() => readPasted(`[Site "x"]\n[TPS "x5/x5/x5/x5/x5 1 ${over}"]\n\n1. a1`, null, 5),
-                { message: `a position's number of the move must be ${max} or less: x5/x5/x5/x5/x5 1 ${shown} (line 2, column 1).` });
+                { message: `the TPS tag "x5/x5/x5/x5/x5 1 ${shown}": a position's number of the move must be ${max} or less (line 2, column 1).` });
   assert.throws(() => readPasted(`a1 e5\n${over}. c3`, null, 5),
-                { message: `a number before a move must be ${max} or less: ${shown} (line 2, column 1).` });
+                { message: `"${shown}": a number before a move must be ${max} or less (line 2, column 1).` });
 });

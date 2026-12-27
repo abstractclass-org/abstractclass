@@ -152,7 +152,7 @@ test("the double black stack: the record names the opening and reads `2a1`, and 
   const read = sent(page);
   const r = parseRecord(read.record);
   assert.deepEqual([r.tags.Opening, r.moves.length], ["double black stack", 3]);
-  assert.throws(() => bringRecord(read.record, false), /does not take a game with another opening: double black stack\./);
+  assert.throws(() => bringRecord(read.record, false), /^Error: The Opening tag "double black stack": .* does not take a game with another opening\.$/);
 });
 
 test("what the page gives: no number for a loaded game, a name's quote, no position, and the end of an aborted game", () => {

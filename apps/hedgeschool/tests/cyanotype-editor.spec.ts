@@ -257,7 +257,7 @@ test("a kept board whose start no game reaches, and a link that does not read: b
   await keepUnreached(page);
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [], nodes: [], komi: 90_981 }, 0)); // beyond the cap
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^${KEPT_REFUSED} The Analysis board cannot load this link: `
-    + "the Komi tag must be from -90,980 to 90,980 points: 90981\\.$"), { timeout: 120_000 });
+    + 'the Komi tag "90981" must be from -90,980 to 90,980 points\\.$'), { timeout: 120_000 });
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible({ timeout: 120_000 }); // ready
   await expect(page.locator(".movelist button[data-path]")).toHaveCount(0);
 });
@@ -383,7 +383,7 @@ test("the Import, a link and an analysis file with a komi: the board opens at it
   await page.getByRole("menuitem", { name: /Load an analysis file/ }).click();
   await (await again).setFiles({ name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(beyond)) });
   await expect(page.getByRole("alert")).toHaveText(
-    "The Analysis board cannot load this file: the analysis file's komi must be from -90,980 to 90,980 points: 90981.");
+    'The Analysis board cannot load this file: the analysis file\'s komi "90981" must be from -90,980 to 90,980 points.');
   expect((await storedBoard(page))?.komi).toBe(500);
   // The editor's field takes a position, which has no komi: a record there is no position
   await page.goto(at("/editor"));

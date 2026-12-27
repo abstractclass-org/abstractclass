@@ -34,8 +34,8 @@ test("text that is no position is refused, with what is wrong", () => {
   assert.equal(problem("x3/x3 1 1"), "a board has 3 to 8 rows, and this one has 2");
   assert.equal(problem("x3/x2/x3 1 1"), "a board of 3 rows has 3 squares in each, and one row has 2");
   assert.equal(problem("x3/x4/x3 1 1"), "a board of 3 rows has 3 squares in each, and one row has 4");
-  for (const [square, text] of [["S1", "S1"], ["1SC", "1SC"], ["1S2", "1S2"], ["13", "13"], ["X0", "X0"], ["S", "S"]])
-    assert.equal(problem(`x3/${square},x2/x3 1 1`), `not a square of a position: ${text}`);
+  for (const [square, text] of [["S1", "S1"], ["1SC", "1SC"], ["1S2", "1S2"], ["13", "13"], ["X0", "X0"], ["S", "S"], ["x9", "X9"]])
+    assert.equal(problem(`x3/${square},x2/x3 1 1`), `"${text}" is not a square of a position`);
   assert.equal(problem("x3/1,,x/x3 1 1"), "not a square of a position: nothing between two commas");
 });
 

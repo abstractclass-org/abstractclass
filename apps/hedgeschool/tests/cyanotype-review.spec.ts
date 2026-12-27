@@ -428,7 +428,7 @@ test("the Analysis board opens a kept board at its komi, and not one beyond the 
     await expect(board.locator(".movelist button[data-path]")).toHaveCount(1, { timeout: 120_000 });
     await expect(board.getByRole("alert")).toHaveCount(0);
     // Beyond the limit: a new board
-    const gone = "The Analysis board cannot open your own analysis: its komi must be from -90,980 to 90,980 points: 90981.";
+    const gone = 'The Analysis board cannot open your own analysis: its komi "90981" must be from -90,980 to 90,980 points.';
     await board.goto(new URL("/about", CYANOTYPE).href);
     await keep(90_981);
     await board.goto(new URL("/analysis", CYANOTYPE).href);

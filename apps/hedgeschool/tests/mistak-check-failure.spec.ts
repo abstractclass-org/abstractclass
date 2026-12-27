@@ -36,7 +36,7 @@ const REFUSALS = [
   { kind: "a set-up start that no game reaches", record: '[TPS "x5/x5/x5/x5/1,1,x3 1 2"]\n\n2. c3 *\n',
     problem: /no game can reach its start\. Black has no piece on the board/ },
   { kind: "a reserve tag that is not the size's", record: THREE_MOVES.replace("\n\n", '\n[Flats "20"]\n\n'),
-    problem: /the Flats tag must be \d+, each player's stones on 5 × 5: 20/ },
+    problem: /the Flats tag "20" must be \d+, each player's stones on 5 × 5/ },
   { kind: "a move that the rules refuse", record: '[Size "5"]\n\n1. a1 e5\n2. a1 *\n',
     problem: /the rules refuse move 2\. a1: a1 is not empty/ },
   { kind: "a mark * on a move that flattens no wall", record: '[Size "5"]\n\n1. e5 a1\n2. b1 c1\n3. b1<* *\n',

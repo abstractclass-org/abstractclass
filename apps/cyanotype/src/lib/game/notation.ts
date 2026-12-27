@@ -9,7 +9,7 @@
 // rules: the engine checks that a move is legal. The move's name, its one spelling, is the string without its mark: the
 // move tree, the cache and the engine key on it (@abstractclass/analysis/game.ts).
 import type { Moves } from "@abstractclass/analysis/game.ts";
-import type { ReadMove } from "@abstractclass/record/record.ts";
+import { refusedWord, type ReadMove } from "@abstractclass/record/record.ts";
 export { turnFromCount } from "@abstractclass/analysis/turns.ts";
 
 export type BlueprintNumber = 1 | 2 | 3;
@@ -55,7 +55,7 @@ function readName(text: string): Move | string {
 /** The move of a name that is not "pass". Throws on a malformed name. */
 export function parseMove(name: string): Move {
   const move = readName(name);
-  if (typeof move === "string") throw new Error(`${move}: ${name}`);
+  if (typeof move === "string") throw new Error(refusedWord(name, move));
   return move;
 }
 

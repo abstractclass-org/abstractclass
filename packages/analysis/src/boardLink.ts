@@ -4,7 +4,7 @@
 // start goes in the link's tags as `Position`, and a komi as `Komi` (Hedge School's design 24), as a record carries
 // them. Each site packs its own moves (MoveCode).
 import {
-  komiKind, komiLimitProblem, komiOf, limitAt, startTags, type KomiLimit, type KomiUnit,
+  komiKind, komiLimitProblem, komiOf, limitAt, quoted, startTags, type KomiLimit, type KomiUnit,
 } from "@abstractclass/record/record.ts";
 import { positionKeys, type KeptBoard } from "./kept.ts";
 import { decodeShare, encodeShare, type MoveCode } from "./share.ts";
@@ -40,7 +40,7 @@ export function readBoardLink(packed: string, at: string | null, code: MoveCode,
                               start: (position: string | undefined) => string | null | undefined,
                               maxKomi: KomiLimit, unit: KomiUnit = "points"): { board: KeptBoard; at: number } {
   const s = decodeShare(packed, code), from = start(s.tags.Position), komi = komiOf(s.tags.Komi);
-  if (komi === null) throw new Error(`the link's komi is not ${komiKind(unit)}: ${s.tags.Komi}`);
+  if (komi === null) throw new Error(`the link's komi ${quoted(s.tags.Komi ?? "")} is not ${komiKind(unit)}`);
   const beyond = komiLimitProblem(komi, limitAt(maxKomi, from ?? null), s.tags.Komi ?? komi, undefined, unit);
   if (beyond) throw new Error(beyond);
   return { board: { version: 2, main: [], nodes: s.branches, ...(from ? { start: from } : {}), ...(komi ? { komi } : {}) },

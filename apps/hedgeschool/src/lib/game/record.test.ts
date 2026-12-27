@@ -61,10 +61,16 @@ test("the Komi tag: up to the engine's limit, 5,052 either way, and beyond it an
   assert.equal(parseRecord('[Komi "5052"]\n\n1. D10-G10 *').komi, 5052);
   assert.equal(parseRecord('[Komi "-5052"]\n\n1. D10-G10 *').komi, -5052);
   assert.throws(() => parseRecord('[Komi "-5052.5"]\n\n1. D10-G10 *'),
-                /: the Komi tag must be from -5,052 to 5,052: -5052\.5$/);
+                /: the Komi tag "-5052\.5" must be from -5,052 to 5,052$/);
   // With no unit after a komi: the rules say "points" for the board's points
   assert.throws(() => parseRecord('[Komi "300 points"]\n\n1. D10-G10 *'),
-                /: the Komi tag must be a whole or half number, such as "300" or "-300": 300 points$/);
+                /: the Komi tag "300 points" must be a whole or half number, such as "300" or "-300"$/);
+});
+
+test("a word that is no edge stands first in its refusal, in quotes", () => {
+  for (const word of ["D10-G99?", "D10-G99"])
+    assert.throws(() => parseRecord(`1. ${word} *`), { message: `"${word}" is not an edge, a turn label or a result` });
+  assert.throws(() => canonicalEdge("I10-J10"), { message: '"I10-J10" is not an edge' });
 });
 
 test("a bare list of edges", () => {

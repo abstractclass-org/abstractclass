@@ -48,14 +48,14 @@ test("a link with no position, one that is not TPS, or a size that the network d
 test("a link's komi is the board's, within its size's limit: 3 flats on 5x5, 5 on 6x6", () => {
   const link = (start: string, komi: number) => hashOf(boardLink("", { ...BOARD, start, komi }, 0)).get("packed")!;
   assert.equal(readBoardLink(link(FIVE, 2.5), null).board.komi, 2.5);
-  assert.throws(() => readBoardLink(link(FIVE, 4), null), /Komi tag must be from -3 to 3 flats: 4/);
+  assert.throws(() => readBoardLink(link(FIVE, 4), null), /Komi tag "4" must be from -3 to 3 flats$/);
   assert.equal(readBoardLink(link(SIX, 4), null).board.komi, 4);
 });
 
 test("a board kept here opens only with a start of a size that the network learns, and a komi within its limit", () => {
   assert.equal(keptBoardProblem(null), null);
   assert.equal(keptBoardProblem({ ...BOARD, start: SIX, komi: 4 }), null);
-  assert.equal(keptBoardProblem({ ...BOARD, start: FIVE, komi: 4 }), "its komi must be from -3 to 3 flats: 4");
+  assert.equal(keptBoardProblem({ ...BOARD, start: FIVE, komi: 4 }), 'its komi "4" must be from -3 to 3 flats');
   assert.equal(keptBoardProblem({ ...BOARD, start: undefined }), "your analysis has no position");
   assert.match(keptBoardProblem({ ...BOARD, start: emptyBoard(7) })!, /^the board of your analysis is 7 × 7/);
 });

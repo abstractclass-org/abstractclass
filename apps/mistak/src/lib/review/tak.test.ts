@@ -65,7 +65,7 @@ test("the sizes keep their own empty boards, so that 5x5's and 6x6's stored resu
 
 test("a move's name is its one spelling", () => {
   assert.deepEqual(["a1", "Fa1", "1a1>1", "3c3>12*", "Cc4'"].map(parseMove), ["a1", "a1", "a1>", "3c3>12", "Cc4"]);
-  assert.throws(() => parseMove("a1→"), /arrow/);
+  assert.throws(() => parseMove("a1→"), /^Error: "a1→": the arrow → is not read/);
 });
 
 test("the flat margin with its unit, on the half-flat grid", () => {

@@ -170,18 +170,18 @@ test("results: each of PTN's, from the moves' end or from the tag", () => {
     assert.equal(parseRecord(`[Result "${word}"]${SIX}1. a1 f6`).result, result === "*" ? null : result, word);
   }
   assert.equal(refused(`[Result "R-0"]${SIX}1. a1 f6 0-R`)[0], "the Result tag (R-0) is not the result that ends the moves (0-R)");
-  assert.equal(refused(`${SIX}1. a1 f6 b+12`)[0], "not a move, a number or a result: b+12");
+  assert.equal(refused(`${SIX}1. a1 f6 b+12`)[0], '"b+12" is not a move, a number or a result');
 });
 
 test("the double black stack: 2a1 is its first move alone", () => {
   const stack = (text: string) => `[Size "6"]\n[Opening "Double Black Stack"]\n\n${text}`;
   for (const text of ["1. 2a1 f6", "1. a1 f6", "1. 2A1 f6"]) assert.deepEqual(parseRecord(stack(text)).moves, ["a1", "f6"]);
   assert.deepEqual(parseRecord(stack("1. 2a1! f6")).moves, ["a1", "f6"]);
-  assert.equal(refused(SIX + "1. 2a1 f6")[0], "a placement has no count: 2a1"); // the swap opening places one
-  assert.equal(refused(stack("1. 2a1 2f6"))[0], "a placement has no count: 2f6");
-  assert.equal(refused(stack("1. 3a1 f6"))[0], "a placement has no count: 3a1");
+  assert.equal(refused(SIX + "1. 2a1 f6")[0], '"2a1": a placement has no count'); // the swap opening places one
+  assert.equal(refused(stack("1. 2a1 2f6"))[0], '"2f6": a placement has no count');
+  assert.equal(refused(stack("1. 3a1 f6"))[0], '"3a1": a placement has no count');
   assert.equal(refused(stack("1. 2a1 f6").replace("\n\n", '\n[TPS "x6/x6/x6/x6/x6/x5,1 1 2"]\n\n').replace("1. ", "2. "))[0],
-               "a placement has no count: 2a1");
+               '"2a1": a placement has no count');
 });
 
 test("the start: the size's empty board, or the TPS tag's in its one spelling", () => {
@@ -198,24 +198,24 @@ test("a refusal gives a number of more than 20 digits by its first 10 and …, a
 
 `;
   // The record's own number.
-  assert.deepEqual(refused(`${SIX}${long}. a1`), [`a number before a move must be ${MAX} or less: ${shown}`, SIX.length]);
-  // The TPS tag's text after the sentence: a number of the move that long is refused at the tag.
+  assert.deepEqual(refused(`${SIX}${long}. a1`), [`"${shown}": a number before a move must be ${MAX} or less`, SIX.length]);
+  // The TPS tag's text before the sentence: a number of the move that long is refused at the tag.
   assert.deepEqual(refused(`${start(long)}${long}. a1 b2`),
-                   [`a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${shown}`, 0]);
+                   [`the TPS tag "x5/x5/x5/x5/x5 1 ${shown}": a position's number of the move must be ${MAX} or less`, 0]);
   assert.deepEqual(refused(`[TPS "x5/x5/x5/x5/x5 1 ${zeros}"]
 
 1. a1`),
-                   ["a position's number of the move starts at 1: x5/x5/x5/x5/x5 1 0000000000…", 0]);
+                   ['the TPS tag "x5/x5/x5/x5/x5 1 0000000000…": a position\'s number of the move starts at 1', 0]);
   assert.equal(refused(`[Size "6"]
 [Size "${long}"]
 
 1. a1`)[0].includes(long), false);
   // 20 digits stay whole, in the import's refusals too.
   const whole = "9".repeat(20);
-  assert.equal(refused(`${start("3")}${whole}. a1`)[0], `a number before a move must be ${MAX} or less: ${whole}`);
+  assert.equal(refused(`${start("3")}${whole}. a1`)[0], `"${whole}": a number before a move must be ${MAX} or less`);
   assert.throws(() => takeRecord(`${start(long)}${long}. a1 b2`),
                 (e: Error) => e instanceof RecordError &&
-                  e.message === `a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${shown}`);
+                  e.message === `the TPS tag "x5/x5/x5/x5/x5 1 ${shown}": a position's number of the move must be ${MAX} or less`);
 });
 
 test("a number that JavaScript holds exactly is read, and a larger one is refused at its place", () => {
@@ -223,9 +223,9 @@ test("a number that JavaScript holds exactly is read, and a larger one is refuse
   assert.deepEqual(turnsOf(parseRecord(`${start(MAX)}${MAX}. a1 b2`)), [{ number: MAX, white: "a1", black: "b2" }]);
   // One over the limit, in the TPS tag and before a move. The test above has the longer numbers.
   assert.deepEqual(refused(`${start(MAX + 1)}1. a1`),
-                   [`a position's number of the move must be ${MAX} or less: x5/x5/x5/x5/x5 1 ${MAX + 1}`, 0]);
+                   [`the TPS tag "x5/x5/x5/x5/x5 1 ${MAX + 1}": a position's number of the move must be ${MAX} or less`, 0]);
   assert.deepEqual(refused(`${start(MAX)}${MAX}. a1 b2 ${MAX + 1}. c3`),
-                   [`a number before a move must be ${MAX} or less: ${MAX + 1}`, start(MAX).length + `${MAX}. a1 b2 `.length]);
+                   [`"${MAX + 1}": a number before a move must be ${MAX} or less`, start(MAX).length + `${MAX}. a1 b2 `.length]);
 });
 
 test("the opening: swap without a tag, in any case", () => {
@@ -237,17 +237,17 @@ test("the opening: swap without a tag, in any case", () => {
 
 test("a wrong record is refused, at the tag or the move that is wrong", () => {
   assert.deepEqual(refused("1. a1 f6"), ['the record must have a Size tag, such as [Size "6"]', 0]);
-  assert.deepEqual(refused('[Site "x"]\n[Size "9"]\n\n1. a1'), ["the Size tag must be a number from 3 to 8: 9", 11]);
-  assert.equal(refused('[Size "6"]\n[TPS "x5/x5/x5/x5/x5 1 1"]\n\n1. a1')[0], "the Size tag is not the size of the TPS tag's board (5): 6");
-  assert.equal(refused('[TPS "x5"]\n\n1. a1')[0], "a position must look like x5/x5/x5/x5/x5 1 1: x5");
-  assert.equal(refused('[Size "6"]\n[Opening "other"]\n\n1. a1')[0], "the Opening tag must be one of swap, no-swap, double black stack: other");
-  assert.equal(refused('[Size "6"]\n[position "x"]\n\n1. a1')[0], "a Tak record gives its start in a TPS tag, not in a Position tag: x");
-  assert.equal(refused('[Size "6"]\n[Position "x"]\n\n1. a1')[0], "a Tak record gives its start in a TPS tag, not in a Position tag: x");
+  assert.deepEqual(refused('[Site "x"]\n[Size "9"]\n\n1. a1'), ['the Size tag "9" must be a number from 3 to 8', 11]);
+  assert.equal(refused('[Size "6"]\n[TPS "x5/x5/x5/x5/x5 1 1"]\n\n1. a1')[0], 'the Size tag "6" is not the size of the TPS tag\'s board (5)');
+  assert.equal(refused('[TPS "x5"]\n\n1. a1')[0], 'the TPS tag "x5": a position must look like x5/x5/x5/x5/x5 1 1');
+  assert.equal(refused('[Size "6"]\n[Opening "other"]\n\n1. a1')[0], 'the Opening tag "other" must be one of swap, no-swap, double black stack');
+  assert.equal(refused('[Size "6"]\n[position "x"]\n\n1. a1')[0], 'the Position tag "x": a Tak record gives its start in a TPS tag, not in a Position tag');
+  assert.equal(refused('[Size "6"]\n[Position "x"]\n\n1. a1')[0], 'the Position tag "x": a Tak record gives its start in a TPS tag, not in a Position tag');
   assert.equal(refused(SIX)[0], "the record has no moves");
-  assert.deepEqual(refused(SIX + "1. a1 f6 2. 3c3>11"), ["the move takes 3 and drops 2: 3c3>11", SIX.length + 12]);
-  assert.equal(refused(SIX + "1. a1 f6 2. a2*")[0], "only a stack move flattens a wall (*): a2*");
+  assert.deepEqual(refused(SIX + "1. a1 f6 2. 3c3>11"), ['"3c3>11": the move takes 3 and drops 2', SIX.length + 12]);
+  assert.equal(refused(SIX + "1. a1 f6 2. a2*")[0], '"a2*": only a stack move flattens a wall (*)');
   assert.equal(refused(SIX + "1. a1 f6 3. a2")[0], "the record gives number 3 where the notation gives 2");
-  assert.equal(refused(SIX + "1. a1 pass")[0], "not a move, a number or a result: pass");
+  assert.equal(refused(SIX + "1. a1 pass")[0], '"pass" is not a move, a number or a result');
   // The rules are the engine's: a move that no position allows is a move here.
   assert.deepEqual(parseRecord('[Size "5"] 1. h8 Ch8 2. h8> h8').moves, ["h8", "Ch8", "h8>", "h8"]);
 });
@@ -260,13 +260,13 @@ test("the komi: half flats within the limit of the record's size", () => {
     assert.deepEqual([r.komi, r.tags.Komi], [half, tag]);
   }
   for (const komi of [".", ".0", ".25", "5."])
-    assert.match(refused(`[Size "6"]\n[Komi "${komi}"]\n\n1. a1`)[0], /^the Komi tag must be a number of flats/, komi);
+    assert.match(refused(`[Size "6"]\n[Komi "${komi}"]\n\n1. a1`)[0], /^the Komi tag "[\d.]+" must be a number of flats/, komi);
   assert.equal(parseRecord(`[Komi "5"]\n[Size "6"]\n\n1. a1`).komi, 5); // the size after the komi
-  assert.deepEqual(refused('[Komi "5"]\n[Size "5"]\n\n1. a1'), ["the Komi tag must be from -3 to 3 flats: 5", 0]);
-  assert.equal(refused('[Komi "5.5"]\n[Size "6"]\n\n1. a1')[0], "the Komi tag must be from -5 to 5 flats: 5.5");
-  assert.equal(refused('[Komi "4"]\n[TPS "x5/x5/x5/x5/x5 1 1"]\n\n1. a1')[0], "the Komi tag must be from -3 to 3 flats: 4");
+  assert.deepEqual(refused('[Komi "5"]\n[Size "5"]\n\n1. a1'), ['the Komi tag "5" must be from -3 to 3 flats', 0]);
+  assert.equal(refused('[Komi "5.5"]\n[Size "6"]\n\n1. a1')[0], 'the Komi tag "5.5" must be from -5 to 5 flats');
+  assert.equal(refused('[Komi "4"]\n[TPS "x5/x5/x5/x5/x5 1 1"]\n\n1. a1')[0], 'the Komi tag "4" must be from -3 to 3 flats');
   assert.equal(refused('[Komi "0.25"]\n[Size "6"]\n\n1. a1')[0],
-    'the Komi tag must be a number of flats, whole or half, such as "2" or "-2": 0.25');
+    'the Komi tag "0.25" must be a number of flats, whole or half, such as "2" or "-2"');
   // A board's check and the record's read one table.
   assert.equal(komiLimit("x5/x5/x5/x5/x5 1 1"), 3);
   assert.equal(komiLimit("x6/x6/x6/x6/x6/x5,1 2 7"), 5);
@@ -283,12 +283,12 @@ test("the reserve: the reader takes any tag, and the engine's reserve checks it"
   assert.equal(reservesProblem(tags(all), 6, own), null);
   for (const player of ["", "1", "2"]) {
     assert.equal(reservesProblem(tags(`[Flats${player} "31"]`), 6, own),
-                 `the Flats${player} tag must be 30, each player's stones on 6 × 6: 31`);
+                 `the Flats${player} tag "31" must be 30, each player's stones on 6 × 6`);
     assert.equal(reservesProblem(tags(`[Caps${player} "2"]`), 6, own),
-                 `the Caps${player} tag must be 1, each player's capstones on 6 × 6: 2`);
+                 `the Caps${player} tag "2" must be 1, each player's capstones on 6 × 6`);
   }
   assert.equal(reservesProblem(tags('[flats "no"]'), 6, own),
-               "the Flats tag must be 30, each player's stones on 6 × 6: no");
+               `the Flats tag "no" must be 30, each player's stones on 6 × 6`);
   // An empty tag names nothing.
   assert.equal(reservesProblem(tags('[Flats "?"]\n[Caps ""]'), 6, own), null);
 });
@@ -326,6 +326,18 @@ test("the import takes 5x5 and 6x6 with the swap opening, a komi in the size's r
     assert.deepEqual(takeRecord(`${tags}\n\n1. a1 b2 *\n`).moves.map(String), parseRecord(`${tags}\n\n1. a1 b2 *\n`).moves.map(String), tags);
 });
 
+test("a tag's value that ends in ? stands in quotes after the tag's name, and the site's words end the sentence", () => {
+  const six = (tag: string) => refused(`[Size "6"]\n${tag}\n\n1. a1`)[0];
+  assert.equal(refused('[Size "9?"]\n\n1. a1')[0], 'the Size tag "9?" must be a number from 3 to 8');
+  assert.equal(six('[Opening "swap?"]'), 'the Opening tag "swap?" must be one of swap, no-swap, double black stack');
+  assert.equal(six('[TPS "x5?"]'), 'the TPS tag "x5?": a position must look like x5/x5/x5/x5/x5 1 1');
+  assert.equal(six('[Komi "2?"]'), 'the Komi tag "2?" must be a number of flats, whole or half, such as "2" or "-2"');
+  assert.equal(six('[Result "who?"]'), 'the Result tag "who?" is not a result');
+  assert.equal(refused(SIX + "1. a9?")[0], '"a9?" is not a move, a number or a result');
+  assert.equal(refused('[TPS "x5/x5/x9,x4/x5/x5 1 1"]\n\n1. a1')[0],
+    'the TPS tag "x5/x5/x9,x4/x5/x5 1 1": "X9" is not a square of a position');
+});
+
 test("the import takes a record with the result * and with none", () => {
   assert.equal(takeRecord('[Size "6"]\n[Result "*"]\n\n1. a1 b2 *\n').result, "*");
   assert.equal(takeRecord('[Size "6"]\n\n1. a1 b2\n').result, null);
@@ -333,19 +345,19 @@ test("the import takes a record with the result * and with none", () => {
 
 test("the import refuses a size that the network does not learn", () => {
   const why = "the engine learned the sizes 5 × 5 and 6 × 6 only, so the site does not take a game of another size";
-  for (const size of [3, 4, 7, 8]) assert.equal(notTaken(`[Size "${size}"]`), `${why}: ${size}`);
+  for (const size of [3, 4, 7, 8]) assert.equal(notTaken(`[Size "${size}"]`), `the Size tag "${size}": ${why}`);
   assert.equal(notTaken('[TPS "x4/x4/x4/x4 1 1"]'), `${why}: 4`);
 });
 
 test("the import refuses an opening that the network does not learn", () => {
   const why = "the engine learned the swap opening only, so the site does not take a game with another opening";
-  assert.equal(notTaken('[Size "6"]\n[Opening "no-swap"]'), `${why}: no-swap`);
-  assert.equal(notTaken('[Size "6"]\n[Opening "double black stack"]'), `${why}: double black stack`);
+  assert.equal(notTaken('[Size "6"]\n[Opening "no-swap"]'), `the Opening tag "no-swap": ${why}`);
+  assert.equal(notTaken('[Size "6"]\n[Opening "double black stack"]'), `the Opening tag "double black stack": ${why}`);
 });
 
 test("the import refuses a komi out of the size's range", () => {
-  assert.match(notTaken('[Size "5"]\n[Komi "3.5"]'), /Komi tag must be from -3 to 3 flats: 3\.5$/);
-  assert.match(notTaken('[Size "6"]\n[Komi "-5.5"]'), /Komi tag must be from -5 to 5 flats: -5\.5$/);
+  assert.match(notTaken('[Size "5"]\n[Komi "3.5"]'), /Komi tag "3\.5" must be from -3 to 3 flats$/);
+  assert.match(notTaken('[Size "6"]\n[Komi "-5.5"]'), /Komi tag "-5\.5" must be from -5 to 5 flats$/);
 });
 
 test("of several refusals the import names the size first, then the opening and the komi", () => {

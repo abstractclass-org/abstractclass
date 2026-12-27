@@ -49,7 +49,7 @@ export function reservesProblem(tags: Record<string, string>, size: number,
     for (const player of ["", "1", "2"]) {
       const tag = kind + player, count = value(tags, tag);
       if (count !== null && Number(count) !== own[what])
-        return `the ${tag} tag must be ${own[what]}, each player's ${what} on ${size} × ${size}: ${count}`;
+        return `${shared.quotedTag(tag, count)} must be ${own[what]}, each player's ${what} on ${size} × ${size}`;
     }
   }
   return null;
@@ -60,24 +60,27 @@ export function reservesProblem(tags: Record<string, string>, size: number,
  *  reader checks it after these), and the engine checks the reserve (reservesProblem). */
 function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: string | null; problem: string } | null {
   const size = value(tags, "Size"), tps = value(tags, "TPS");
-  if (value(tags, "Position") !== null) return { tag: "Position", problem: "a Tak record gives its start in a TPS tag, not in a Position tag" };
-  if (size !== null && !/^[3-8]$/.test(size)) return { tag: "Size", problem: "the Size tag must be a number from 3 to 8" };
+  const at = (tag: string) => shared.quotedTag(tag, tags[tag]);
+  if (value(tags, "Position") !== null)
+    return { tag: "Position", problem: `${at("Position")}: a Tak record gives its start in a TPS tag, not in a Position tag` };
+  if (size !== null && !/^[3-8]$/.test(size)) return { tag: "Size", problem: `${at("Size")} must be a number from 3 to 8` };
   let side = Number(size);
   if (tps !== null) {
     const position = readPosition(tps);
-    if (typeof position === "string") return { tag: "TPS", problem: position };
+    if (typeof position === "string") return { tag: "TPS", problem: `${at("TPS")}: ${position}` };
     if (size !== null && side !== position.size)
-      return { tag: "Size", problem: `the Size tag is not the size of the TPS tag's board (${position.size})` };
+      return { tag: "Size", problem: `${at("Size")} is not the size of the TPS tag's board (${position.size})` };
     side = position.size;
   } else if (size === null) return { tag: null, problem: "the record must have a Size tag, such as [Size \"6\"]" };
   const opening = openingOf(tags);
-  if (opening === null) return { tag: "Opening", problem: `the Opening tag must be one of ${OPENINGS.join(", ")}` };
+  if (opening === null) return { tag: "Opening", problem: `${at("Opening")} must be one of ${OPENINGS.join(", ")}` };
   if (trained && !TRAINED_SIZES.includes(side)) {
     const problem = `${LEARNED_SIZES}, so the site does not take a game of another size`;
-    return size === null ? { tag: null, problem: `${problem}: ${side}` } : { tag: "Size", problem };
+    return size === null ? { tag: null, problem: `${problem}: ${side}` } : { tag: "Size", problem: `${at("Size")}: ${problem}` };
   }
   if (trained && opening !== "swap")
-    return { tag: "Opening", problem: "the engine learned the swap opening only, so the site does not take a game with another opening" };
+    return { tag: "Opening", problem: `${at("Opening")}: the engine learned the swap opening only, so the site does not take ` +
+      "a game with another opening" };
   return null;
 }
 
@@ -120,9 +123,10 @@ const notation = (trained: boolean): shared.Notation<boolean> => ({
 });
 const moveNotation = notation(false), takenNotation = notation(true);
 
-/** A number of more than 20 digits in a refusal's sentence: its first 10 digits stay, and "…" stands for the others. The
- *  reader takes a number of any length, such as a TPS tag's number of the move, and its sentences quote the record. */
-const LONG_NUMBER = /(\d{10})\d{11,}/g;
+/** A number of more than 20 digits in a refusal's sentence: its first 10 digits stay, and "…" stands for the others, also
+ *  for those that the shared reader cut (quoted). The reader takes a number of any length, such as a TPS tag's number of
+ *  the move, and its sentences quote the record. */
+const LONG_NUMBER = /(\d{10})\d{11,}…?/g;
 
 /** The shared reader's record of a text. A RecordError keeps its offset and its words, and its long numbers are short
  *  (LONG_NUMBER). */

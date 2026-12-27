@@ -60,7 +60,7 @@ test("an analysis file whose komi is beyond the game's limit says so (Hedge Scho
   const board = { version: 2, main: [], nodes: [] };
   assert.equal(readAnalysisFile(file({ ...board, komi: -5000 }), "Test", FORMAT, 5000).board.komi, -5000);
   assert.throws(() => readAnalysisFile(file({ ...board, komi: 5000.5 }), "Test", FORMAT, 5000),
-    (e: Error) => e.message === "the analysis file's komi must be from -5,000 to 5,000 points: 5000.5");
+    (e: Error) => e.message === 'the analysis file\'s komi "5000.5" must be from -5,000 to 5,000 points');
 });
 
 test("a game of several board sizes: an analysis file's and a kept board's komi within their size's limit", () => {
@@ -69,9 +69,9 @@ test("a game of several board sizes: an analysis file's and a kept board's komi 
   const board = (start: string, komi: number): KeptBoard => ({ version: 2, main: [], nodes: [], start, komi });
   assert.equal(readAnalysisFile(file(board(six, 4)), "Test", FORMAT, bySize).board.komi, 4);
   assert.throws(() => readAnalysisFile(file(board(five, 4)), "Test", FORMAT, bySize),
-    (e: Error) => e.message === "the analysis file's komi must be from -2 to 2 points: 4");
+    (e: Error) => e.message === 'the analysis file\'s komi "4" must be from -2 to 2 points');
   assert.equal(keptKomiProblem(board(six, -4), bySize), null);
-  assert.equal(keptKomiProblem(board(five, -4), bySize), "its komi must be from -2 to 2 points: -4");
+  assert.equal(keptKomiProblem(board(five, -4), bySize), 'its komi "-4" must be from -2 to 2 points');
 });
 
 const MANIFEST = { artifacts: [{ kind: "module", sha256: "m1", search: "s1" },

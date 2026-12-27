@@ -23,7 +23,7 @@ const kept = (komi: number) => boardOfLine(["D10-G10"], undefined, komi);
 /** The board's notice. */
 const notice = (page: Page) => page.getByRole("alert");
 /** The limit, in the record's words, with the komi beyond it. */
-const LIMIT = "must be from -5,052 to 5,052: 6000.";
+const LIMIT = '"6000" must be from -5,052 to 5,052.';
 /** The kept board's notice under a board brought in its place: no new board is on screen. */
 const KEPT_GONE = `The Analysis board cannot open your own analysis: its komi ${LIMIT}`;
 const KEPT_REFUSED = `${KEPT_GONE} A new board is here instead.`;
@@ -92,8 +92,7 @@ test("an analysis file at komi 6,000 does not open on the Analysis board, and th
   await page.goto("/analysis");
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible({ timeout: 60_000 });
   await loadAnalysisFile(page, board(6000));
-  await expect(notice(page)).toHaveText("The Analysis board cannot load this file: the analysis file's komi must be " +
-    "from -5,052 to 5,052: 6000.");
+  await expect(notice(page)).toHaveText(`The Analysis board cannot load this file: the analysis file's komi ${LIMIT}`);
 });
 
 for (const [site, url, range] of [
